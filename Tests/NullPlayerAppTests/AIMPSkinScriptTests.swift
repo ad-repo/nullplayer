@@ -14,6 +14,11 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertEqual(AIMPSkinScript.decodeEntities("A & B &lt; C"), "A & B < C")
         XCTAssertEqual(AIMPSkinScript.decodeEntities("&lt;&#62;"), "<>")
         XCTAssertEqual(AIMPSkinScript.decodeEntities("A &"), "A &")
+        XCTAssertEqual(AIMPSkinScript.decodeEntities("& &amp;&x & &gt;"), "& &&x & >")
+        // A long run of bare `&`s before one `;` reads in one pass, not one search to the `;` each.
+        let run = 200_000
+        XCTAssertEqual(AIMPSkinScript.decodeEntities(String(repeating: "&", count: run) + "lt;"),
+                       String(repeating: "&", count: run - 1) + "<")
     }
 
     func testInitializersAndParameterDefaults() throws {
@@ -415,6 +420,30 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertLessThan(budget.steps, 500, "spent by bytes, not steps")
     }
 
+    /// A set's ranges are charged to the budget as they are made: one statement assigning a set of
+    /// many whole ranges stops on the budget in a step, before its millions of members are made.
+    func testASetOfManyRangesSpendsTheBudget() throws {
+        let range = #"<expr><number text="0"/></expr><range/><expr><number text="255"/></expr>"#
+        let ranges = AIMPSkinScript.Budget.byteLimit / 256 + 1
+        let budget = AIMPSkinScript.Budget()
+        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: .probe), state: AIMPSkinState(), budget: budget)
+        let program = try AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("S", "<set>" + String(repeating: range, count: ranges) + "</set>"))
+        </compoundstmt></procedure></program>
+        """))
+        XCTAssertThrowsError(try engine.run(program)) { XCTAssertTrue($0 is AIMPSkinScript.Budget.Spent) }
+        XCTAssertLessThan(budget.steps, 10, "spent by the set's members, not steps")
+        // A small set still holds every member.
+        let small = try Self.run("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("S", "<set><expr><number text=\"1\"/></expr><range/><expr><number text=\"3\"/></expr></set>"))
+          \(Self.assign("Seen", "<number text=\"2\"/><op text=\"in\"/><dsgn><node text=\"S\"/></dsgn>"))
+        </compoundstmt></procedure></program>
+        """)
+        XCTAssertEqual(small.state.script.variables["seen"], "1")
+    }
+
     /// A handler the text limit stops is undone as one the step budget stops is, though the tick's
     /// step budget is not spent: what it set before the limit does not stay.
     func testAHandlerStoppedByTheTextLimitIsUndone() throws {
@@ -699,9 +728,12 @@ final class AIMPSkinScriptTests: XCTestCase {
         try engine.run(AIMPSkinScript.compile(Self.node("""
         <program><procedure><name text="Execute"/><compoundstmt><callstmt><dsgn><node text="FindObject"/><expr><string text="'Plain'"/></expr><node text="Set"/>
           <expr><string text="'Position'"/></expr><expr><number text="4"/></expr></dsgn></callstmt>
+        <callstmt><dsgn><node text="FindObject"/><expr><string text="'Scripted'"/></expr><node text="Set"/>
+          <expr><string text="'Position'"/></expr><expr><number text="5"/></expr></dsgn></callstmt>
         </compoundstmt></procedure></program>
         """)))
         XCTAssertEqual(engine.state.script["Plain"].counter, 1)
+        XCTAssertEqual(engine.state.script["Scripted"].counter, 2, "a scripted counter's too, its script run on the wrapped position")
     }
 
     /// A window that follows a counter follows where the counter's script leaves it: moved to 1 (the

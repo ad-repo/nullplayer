@@ -276,13 +276,14 @@ extension AIMPSkinScript.Run {
             // `ThemeSettingLayout`, whose script docks and undocks the library).
             // `movingCounter` writes the position itself, after keeping the old one: out of budget,
             // the counter stays where it was and this script stops too, so both run again.
-            let position = AIMPSkinScript.integer(value.number)
+            // Held through its `Module`, as a default, a binding or a key's step is: a scripted
+            // counter's script runs on the wrapped position, and only when that moves.
+            let position = flow.wrapped(AIMPSkinScript.integer(value.number), counter: name)
             let moved = AIMPSkinScript.integer(flow.value(name, "Position")) != position
             if moved, object.provider?.kind == .counter(scripted: true) {
                 try engine.movingCounter(name, to: position)
             } else {
-                // Held through its `Module`, as a default, a binding or a key's step is.
-                engine.state.script[name].counter = flow.wrapped(position, counter: name)
+                engine.state.script[name].counter = position
             }
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinScript.integer(value.number)

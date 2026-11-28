@@ -236,7 +236,7 @@ extension AIMPSkinMainView {
                 if let leave { runtime.runHandler(leave, sender: name, byUser: false) }
             }
             for handlers in drawn {
-                let inside = point.map(handlers.rect.contains) ?? false, was = pointerOverHandlers.keys.contains(handlers.name)
+                let inside = point.map(handlers.contains) ?? false, was = pointerOverHandlers.keys.contains(handlers.name)
                 if inside { pointerOverHandlers[handlers.name] = .some(handlers.leave) }
                 if inside, !was {
                     if let enter = handlers.enter { runtime.runHandler(enter, sender: handlers.name, byUser: false) }
@@ -250,6 +250,26 @@ extension AIMPSkinMainView {
                     pointerOverHandlers[handlers.name] = nil
                     if let leave = handlers.leave { runtime.runHandler(leave, sender: handlers.name, byUser: false) }
                 }
+            }
+        }
+    }
+
+    /// A frame drawn under a resting pointer: a control the pointer was over that the frame no longer
+    /// draws there (a page turned away) has its pointer left, as AppKit sends no move when what is
+    /// under a still pointer changes. Entering and moving wait for the pointer to move.
+    func leaveMouseHandlersNoLongerUnderPointer() {
+        guard !pointerOverHandlers.isEmpty, let runtime else { return }
+        var point: CGPoint?
+        if case .at(let at) = pointer { point = at }
+        let drawn = inputFrame?.mouseHandlers ?? []
+        let gone = pointerOverHandlers.filter { name, _ in
+            !drawn.contains { $0.name == name && point.map($0.contains) == true }
+        }
+        guard !gone.isEmpty else { return }
+        runtime.asOneEvent {
+            for (name, leave) in gone {
+                pointerOverHandlers[name] = nil
+                if let leave { runtime.runHandler(leave, sender: name, byUser: false) }
             }
         }
     }

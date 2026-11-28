@@ -334,7 +334,9 @@ extension AIMPSkinScript {
             case .number(let number): return .number(number)
             case .string(let text): return .string(text)
             // A set held as a value: its members, a range of whole numbers or of characters every one
-            // between its ends (a Pascal set holds at most 256), any other range by its ends.
+            // between its ends (a Pascal set holds at most 256), any other range by its ends. A range's
+            // members are charged to the budget before they are made, a byte each: a statement is one
+            // step, and one set of many ranges made millions of values in it.
             case .set(let members):
                 let values = try members.flatMap { member -> [Value] in
                     switch member {
@@ -343,11 +345,13 @@ extension AIMPSkinScript {
                         let (low, high) = (try evaluate(low), try evaluate(high))
                         if let from = Self.character(low), let to = Self.character(high) {
                             guard from <= to, to - from < 256 else { return [low, high] }
+                            try engine.budget.charge(Int(to - from) + 1)
                             return (from...to).compactMap { UnicodeScalar($0).map { .string(String(Character($0))) } }
                         }
                         guard let from = Int(exactly: low.number), let to = Int(exactly: high.number), from <= to,
                               !to.subtractingReportingOverflow(from).overflow, to - from < 256
                         else { return [low, high] }
+                        try engine.budget.charge(to - from + 1)
                         return (from...to).map { .number(Double($0)) }
                     }
                 }

@@ -121,6 +121,31 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertTrue(view.pointerOverHandlers.isEmpty, "not the new skin's")
     }
 
+    /// A frame drawn under a resting pointer leaves a control it no longer draws there, with no
+    /// pointer move; one still drawn under the pointer stays entered.
+    func testAFrameDrawnUnderAStillPointerLeavesWhatItNoLongerDraws() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        var frame = try XCTUnwrap(view.drawnFrame)
+        let lamp = AIMPSkinFrame.MouseHandlers(name: "Lamp", rect: CGRect(x: 0, y: 0, width: 20, height: 20), enter: nil, move: nil, leave: nil)
+        let knob = AIMPSkinFrame.MouseHandlers(name: "Knob", rect: CGRect(x: 0, y: 0, width: 40, height: 40), enter: nil, move: nil, leave: nil)
+        frame.mouseHandlers = [lamp, knob]
+        view.drawnFrame = frame
+        view.pointerMoved(to: CGPoint(x: 5, y: 5))
+        view.runMouseHandlers(at: CGPoint(x: 5, y: 5))
+        XCTAssertEqual(Set(view.pointerOverHandlers.keys), ["Lamp", "Knob"])
+        frame.mouseHandlers = [knob]
+        view.drawnFrame = frame
+        view.leaveMouseHandlersNoLongerUnderPointer()
+        XCTAssertEqual(Set(view.pointerOverHandlers.keys), ["Knob"], "the lamp no longer drawn: left; the knob still under it")
+        view.pointerMoved(to: nil)
+        view.leaveMouseHandlersNoLongerUnderPointer()
+        XCTAssertTrue(view.pointerOverHandlers.isEmpty, "the pointer outside the window: everything left")
+    }
+
     /// A UI scale change draws the skin again at it, not the old frame enlarged.
     func testAScaleChangeDrawsTheSkinAgainAtIt() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))

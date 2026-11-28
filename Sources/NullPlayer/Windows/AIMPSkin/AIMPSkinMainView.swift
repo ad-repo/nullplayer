@@ -209,6 +209,12 @@ final class AIMPSkinMainView: NSView {
 
     /// On screen, or drawn for the probe (no window): a closed window's frames are seen by nobody.
     var isOnScreen: Bool { window?.isVisible ?? drawsWithoutWindow }
+    /// Seen by the user: its window shown, not in the Dock, and not wholly covered; the probe's
+    /// windowless views too. The skin's clock and its timer wakes run only while a window is.
+    var isSeen: Bool {
+        guard let window else { return drawsWithoutWindow }
+        return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+    }
     /// Whether, with no window, the view counts as on screen: the probe's views do; a skin form's
     /// view waiting for its window (`AIMPSkinFormWindowMaterializer`) does not.
     var drawsWithoutWindow = true
@@ -235,6 +241,7 @@ final class AIMPSkinMainView: NSView {
     private func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
+        leaveMouseHandlersNoLongerUnderPointer()
         // What `AutoHide` hid in this form, for the skin's bindings (a change draws again).
         runtime?.noteAutoHidden(output.frame?.autoHidden ?? [], by: self)
         if let rects = drawnFrame?.namedRects.filter({ runtime?.skin.index.hoverSources.contains($0.key) == true }), rects != hoverRects { hoverRects = rects }

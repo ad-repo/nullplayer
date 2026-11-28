@@ -231,15 +231,18 @@ final class AIMPSkinRuntime {
     /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
     /// or covered by other windows draws nothing, runs no scripts and measures no levels.
     func updateClock() {
-        let seen = views.contains {
-            guard let window = $0.window else { return false }
-            return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
-        }
+        // The clock is for a window; the probe's windowless views tick on their own.
+        let seen = views.contains { $0.window != nil && $0.isSeen }
         let wanted = player.playState == .playing && seen
         guard wanted != (clock != nil) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.
             if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
+            // Every window hidden or covered: a wake armed while one was seen is dropped.
+            if !views.contains(where: \.isSeen) {
+                timerWake?.invalidate()
+                timerWake = nil
+            }
             return
         }
         clock?.invalidate()
@@ -307,7 +310,7 @@ final class AIMPSkinRuntime {
     private func wakeForTimers(after now: Double, late: Double) {
         timerWake?.invalidate()
         timerWake = nil
-        guard clock == nil, let due = nextTimerDue(), views.contains(where: { $0.isOnScreen }) else { return }
+        guard clock == nil, let due = nextTimerDue(), views.contains(where: \.isSeen) else { return }
         let delay = max(0.1, due - now - max(0, late))
         let wake = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {

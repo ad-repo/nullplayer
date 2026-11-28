@@ -348,7 +348,7 @@ enum AIMPSkinProbe {
             if hover.count == 2, let first = frame {
                 let point = CGPoint(x: hover[0], y: hover[1])
                 var hovered = settled
-                for handlers in first.mouseHandlers where handlers.rect.contains(point) {
+                for handlers in first.mouseHandlers where handlers.contains(point) {
                     for script in [handlers.enter, handlers.move].compactMap({ $0 }) {
                         hovered = scripts(host, hovered) {
                             $0.handle(script, sender: handlers.name,

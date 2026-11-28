@@ -15,10 +15,16 @@ struct AIMPSkinFrame: Sendable {
     /// A control's `OnMouseEnter`, `OnMouseMove` and `OnMouseLeave` handlers, where it was drawn.
     struct MouseHandlers: Sendable {
         let name: String
+        /// The control's rect, which `X` and `Y` are measured from.
         let rect: CGRect
         let enter: String?
         let move: String?
         let leave: String?
+        /// The part of `rect` in sight, when what holds it cuts it (a scroll view, a dock site).
+        var visibleRect: CGRect? = nil
+
+        /// Whether the pointer at `point` is over the control where it shows.
+        func contains(_ point: CGPoint) -> Bool { (visibleRect ?? rect).contains(point) }
     }
     var mouseHandlers: [MouseHandlers] = []
     /// Each gauge's value this frame and how fast it may rise and fall toward it, in its units

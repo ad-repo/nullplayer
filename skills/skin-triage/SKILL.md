@@ -172,10 +172,10 @@ at each control's frame centre. **Prove each instrument before the pass**: one k
 gesture (click, drag, hover, right-click) must read `works`; an instrument fixed mid-pass voids every
 verdict before it. The `.wal` sweep skips controls no script listens to (plain
 `action=` buttons, script-free sliders and toggles) and covers only each open window's opening
-layout. Classic and Original buttons are driven live in Phase 7. A gesture the family table above
-sends to Phase 7 because no headless flag takes it (AIMP's slider drags and right-clicks) reads
-`pending live`: it needs no proven instrument here and does not hold Phase 3 open; Phase 7 gives it
-its verdict.
+layout. Classic and Original buttons are driven live in Phase 7. A gesture sent to Phase 7 because
+no headless flag takes it (every Classic and Original button, and AIMP's slider drags and
+right-clicks in the family table above) reads `pending live`: it needs no proven instrument here and
+does not hold Phase 3 open; Phase 7 gives it its verdict.
 
 Prove each instrument with one positive line before trusting its silence, and take the noise control
 the sweep documents (a second baseline run) before reading a flipped verdict as real. **A `works`

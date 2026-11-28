@@ -142,8 +142,8 @@ enum AIMPSkinRenderer {
             ? item.items.filter { $0.name.flatMap { index.tabOf[$0]?.index } == docking.flow.activePage(item.name ?? "") }
             : item.items).filter { docking.flow.isShown($0) }
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
-        // between its volume and menu panels).
-        if children.contains(where: { $0.layout.dock?.isSide == true && $0.savedShown }) { return nil }
+        // between its volume and menu panels): any shown, a script's showing one saved hidden too.
+        if children.contains(where: { $0.layout.dock?.isSide == true }) { return nil }
         return children.lazy.compactMap { fixedStartWidth($0, docking: docking) }.first
     }
 

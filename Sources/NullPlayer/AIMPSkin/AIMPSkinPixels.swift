@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import os
 
 /// The decoded pixels of one skin's pictures, never more than `limit` at once
 /// (`AIMPSkinPolicy.decodedPixels`). A picture decodes when it is first drawn, not as the skin
@@ -188,9 +189,11 @@ final class AIMPSkinPixels: @unchecked Sendable {
         let frameWidth: Int
         let frameHeight: Int
         let count: Int
-        /// Each frame as a picture over its bytes, made with the strip: the strip never changes
-        /// after, so a frame is read from any thread without a lock.
-        private var views: [CGImage?] = []
+        /// Frames as pictures over their bytes, each made when first drawn: a header may claim
+        /// millions of 1×1 frames, and a picture made for each up front ran out of memory. At most
+        /// `viewLimit` are kept; past that the cache starts again.
+        private let views = OSAllocatedUnfairLock<[Int: CGImage]>(uncheckedState: [:])
+        private static let viewLimit = 1_024
 
         init(_ pixels: Data, width: Int, height: Int, frames: Int, stacked: Bool) {
             let frameWidth = stacked ? width : width / frames, frameHeight = stacked ? height / frames : height
@@ -215,13 +218,21 @@ final class AIMPSkinPixels: @unchecked Sendable {
                 }
                 bytes = packed as CFData
             }
-            // A header claiming more frames than the strip has pixels across (u32 frame counts) cuts
-            // frames of no size, which draw nothing: none are made, rather than billions of nils.
-            views = frameWidth > 0 && frameHeight > 0 ? (0..<frames).map(view) : []
         }
 
-        /// Frame `index`, clamped to the last; nil when the frames have no size.
-        func frame(_ index: Int) -> CGImage? { views.isEmpty ? nil : views[min(max(index, 0), views.count - 1)] }
+        /// Frame `index`, clamped to the last; nil when the frames have no size (a header claiming
+        /// more frames than the strip has pixels across).
+        func frame(_ index: Int) -> CGImage? {
+            guard frameWidth > 0, frameHeight > 0, count > 0 else { return nil }
+            let index = min(max(index, 0), count - 1)
+            if let made = views.withLockUnchecked({ $0[index] }) { return made }
+            guard let made = view(index) else { return nil }
+            views.withLockUnchecked { views in
+                if views.count >= Self.viewLimit { views.removeAll(keepingCapacity: true) }
+                views[index] = made
+            }
+            return made
+        }
 
         private func view(_ i: Int) -> CGImage? {
             guard frameWidth > 0, frameHeight > 0 else { return nil }

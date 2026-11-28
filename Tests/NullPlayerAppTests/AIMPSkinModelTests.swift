@@ -519,6 +519,24 @@ final class AIMPSkinModelTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 100)
     }
 
+    /// A side panel saved hidden that a script shows makes the fixed page beside it the middle of
+    /// the window, not its width, as one saved shown does.
+    func testASidePanelAScriptShowsLeavesTheWindowWidthFree() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutTabbedGroup" name="Views"><items><item class="LayoutContainer" name="Basic"><properties>
+            <property name="SizeMinimal" value="100,50"/><property name="AllowResizeByWidth" value="False"/></properties></item></items></item>
+          <item name="Side"><properties><property name="Alignment" value="laLeft"/><property name="Size" value="40,50"/>
+            <property name="Visible" value="False"/></properties></item>
+        </items></layout>
+        """
+        let skin = try Self.project([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 100, "the side panel hidden: the page is the window")
+        var state = AIMPSkinState()
+        state.script["Side"].visible = true
+        XCTAssertNil(AIMPSkinRenderer.fixedWidth(skin, state: state), "shown by a script: the page is beside it")
+    }
+
     func testDeclaredPlacementReadsSideAndOffset() throws {
         func placement(_ value: String, _ margins: String) throws -> AIMPSkin.Companion.DeclaredPlacement? {
             .init(try Self.node("<property name=\"Placement\" value=\"\(value)\" margins=\"\(margins)\"/>"))
@@ -683,6 +701,39 @@ final class AIMPSkinModelTests: XCTestCase {
         XCTAssertTrue(index.elsewhere.contains("Tray"))
         XCTAssertTrue(index.elsewhere.contains("Hidden"))
         XCTAssertFalse(index.elsewhere.contains("Here"), "held by a shown form too")
+    }
+
+    /// A control a dock site cuts shows its tooltip and hears the pointer only where it is in
+    /// sight; its pointer handlers still measure `X` and `Y` from its whole rect.
+    func testADockSitesCutReachesTheTooltipsAndPointerHandlersItHolds() throws {
+        let main = try Self.node(#"<layout><items><item name="Site" class="LayoutDockSite"><controls><control name="Lamp" class="Button"><properties><property name="OnMouseEnter" value="LampEnter"/></properties></control></controls></item></items></layout>"#)
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil)
+        let form = try XCTUnwrap(index.form(nil))
+        let site = try XCTUnwrap(form.item(named: "Site")), lamp = try XCTUnwrap(site.controls.first)
+        let whole = CGRect(x: 0, y: 0, width: 100, height: 100), inSight = CGRect(x: 0, y: 0, width: 100, height: 50)
+        let control = AIMPSkinLayout.Control(control: lamp, image: nil, placed: whole, rect: whole, cut: nil, look: .picture, targets: [],
+                                             hint: "Tip", gauges: [:], controls: [])
+        let held = AIMPSkinLayout.Item(item: site, rect: inSight, controls: [control], items: [])
+        let tree = AIMPSkinLayout.Tree(root: .init(item: form, rect: whole, controls: [], items: [held]), rootIsItem: false, autoHidden: [])
+        let offers = tree.offers
+        XCTAssertEqual(offers.hints.map(\.rect), [inSight], "no tooltip over the hidden half")
+        let handlers = try XCTUnwrap(offers.mouseHandlers.first)
+        XCTAssertEqual(handlers.rect, whole, "X and Y from the whole control")
+        XCTAssertTrue(handlers.contains(CGPoint(x: 50, y: 25)))
+        XCTAssertFalse(handlers.contains(CGPoint(x: 50, y: 75)), "not heard over the hidden half")
+    }
+
+    /// A counter a key fires is a command only while nothing reads it: an unopened form's tabbed
+    /// group reading it through its `ActivePage` makes it no command.
+    func testAnUnopenedGroupsPageLinkReadsItsCounter() throws {
+        func key(_ counter: String) -> String {
+            #"<control name="Key\#(counter)" class="Button"><properties><property name="Bindings"><link Source="\#(counter)" SourcePin="Position" TargetPin="Action"/></property></properties></control>"#
+        }
+        let main = try Self.node("<layout><items><item name=\"Deck\"><controls>\(key("Mode"))\(key("Other"))</controls></item></items></layout>")
+        let hidden = try Self.node(#"<layout><items><item name="Modes" class="LayoutTabbedGroup"><properties><property name="Bindings"><link Source="Mode" SourcePin="Position" TargetPin="ActivePage"/></property></properties><items><item name="ModeA"/><item name="ModeB"/></items></item></items></layout>"#)
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil, unopened: [(name: "Tray", form: hidden)])
+        XCTAssertFalse(index.commandCounters.contains("Mode"), "read by the unopened group's page")
+        XCTAssertTrue(index.commandCounters.contains("Other"), "fired and read by nothing")
     }
 
     /// A frame's size and the least size measure an item alike: what it holds docked, each child in

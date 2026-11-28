@@ -97,6 +97,8 @@ extension AIMPSkinIndex {
             let fires = node["TargetPin"] == "Action" || node["TargetPin"] == "ActionOnHold"
             if node["SourcePin"] == "Position", fires, node["Expression"] == nil { fired.insert(source) } else { readers.insert(source) }
         }
+        // A tabbed group's `ActivePage` reads its counter, an unopened form's group as well.
+        readers.formUnion(pageLinks.values.compactMap(\.source))
         commandCounters = fired.subtracting(readers)
         let menuNodes = providerNodes.filter { $0["class"] == "CustomContextMenu" && $0["name"] != nil }
         menuNames = Set(menuNodes.compactMap { $0["name"] })

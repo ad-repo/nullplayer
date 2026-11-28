@@ -63,7 +63,7 @@ enum AIMPSkinScript {
             try checkLimits()
         }
 
-        /// Charges `count` bytes of text work.
+        /// Charges `count` bytes of text work (or members a set's range makes, a byte each).
         func charge(_ count: Int) throws {
             bytes += count
             try checkLimits()

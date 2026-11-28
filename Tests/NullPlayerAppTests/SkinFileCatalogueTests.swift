@@ -97,6 +97,53 @@ final class SkinFileCatalogueTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: skins[0].url, encoding: .utf8), "1")
     }
 
+    /// A batch whose cleanup cannot remove a file its name prefers puts everything back: the skin it
+    /// replaced, the file it could not remove, and none of its own files.
+    func testInstallAllUndoesItselfWhenACleanupFails() async throws {
+        /// Refuses to move or delete `Beta.new`.
+        final class StuckFile: FileManager, @unchecked Sendable {
+            override func moveItem(at srcURL: URL, to dstURL: URL) throws {
+                if srcURL.lastPathComponent == "Beta.new" { throw CocoaError(.fileWriteNoPermission) }
+                try super.moveItem(at: srcURL, to: dstURL)
+            }
+            override func removeItem(at url: URL) throws {
+                if url.lastPathComponent == "Beta.new" { throw CocoaError(.fileWriteNoPermission) }
+                try super.removeItem(at: url)
+            }
+        }
+        try Data("oldA".utf8).write(to: folder.appendingPathComponent("Alpha.new"))
+        try Data("oldB".utf8).write(to: folder.appendingPathComponent("Beta.new"))
+        let source = folder.deletingLastPathComponent().appendingPathComponent("src-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let alpha = source.appendingPathComponent("Alpha.new"), beta = source.appendingPathComponent("Beta.old")
+        try Data("newA".utf8).write(to: alpha)
+        try Data("newB".utf8).write(to: beta)
+        let stuck = SkinInstallFolder("unused", at: folder, fileManager: StuckFile())
+        do {
+            _ = try await Catalogue.installAll([alpha, beta], into: stuck) { _ in }
+            XCTFail("the batch should have thrown")
+        } catch {}
+        XCTAssertEqual(files, ["Alpha.new", "Beta.new"])
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Alpha.new"), encoding: .utf8), "oldA")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Beta.new"), encoding: .utf8), "oldB")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [],
+                       "nothing left set aside or staged")
+    }
+
+    /// A batch whose cleanup succeeds removes the other files of each name, set aside, then gone.
+    func testInstallAllRemovesTheOtherFilesOfEachName() async throws {
+        try Data("oldB".utf8).write(to: folder.appendingPathComponent("Beta.old"))
+        let source = folder.deletingLastPathComponent().appendingPathComponent("src-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let beta = source.appendingPathComponent("Beta.new")
+        try Data("newB".utf8).write(to: beta)
+        _ = try await Catalogue.installAll([beta], into: catalogue.folder) { _ in }
+        XCTAssertEqual(files, ["Beta.new"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [])
+    }
+
     /// A skin installed over a file of its name in another case (`Deck.NEW`, put there by hand) is
     /// kept: on a case-insensitive disk the two are one file, which the cleanup must not delete.
     func testInstallingOverAnotherCaseKeepsTheSkin() async throws {

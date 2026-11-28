@@ -614,12 +614,30 @@ extension AIMPSkinLayout {
                 targets.append(AIMPSkinTarget(control: .init(value: Int.min + targets.count), name: name,
                                               kind: .viewScroll(view: name, maxTop: placed.maxTop, thumb: 0), rect: visible))
             }
-            let first = targets.count
+            let first = targets.count, firstHint = hints.count, firstHandlers = mouseHandlers.count
             placed.controls.forEach { read($0) }
             placed.items.forEach { read($0, isItem: true) }
             guard let clip else { return }
-            // Within a scroll view inside another, a target keeps the inner one's clip as well.
+            // Within a scroll view inside another, a target keeps the inner one's clip as well; so do
+            // the tooltips and pointer handlers of what it holds.
             targets.replaceSubrange(first..., with: Self.clipped(Array(targets[first...]), to: clip))
+            hints.replaceSubrange(firstHint..., with: hints[firstHint...].compactMap { hint in
+                let shown = hint.rect.intersection(clip)
+                return shown.isNull || shown.isEmpty ? nil : (shown, hint.text)
+            })
+            mouseHandlers.replaceSubrange(firstHandlers..., with: Self.clipped(Array(mouseHandlers[firstHandlers...]), to: clip))
+        }
+
+        /// `handlers` heard only within `clip` too, over any clip each has; those it hides wholly go.
+        /// Each keeps its `rect`, for its `X` and `Y`.
+        private static func clipped(_ handlers: [AIMPSkinFrame.MouseHandlers], to clip: CGRect) -> [AIMPSkinFrame.MouseHandlers] {
+            handlers.compactMap { handlers in
+                let shown = (handlers.visibleRect ?? handlers.rect).intersection(clip)
+                guard !shown.isNull, !shown.isEmpty else { return nil }
+                var handlers = handlers
+                if shown != handlers.rect { handlers.visibleRect = shown }
+                return handlers
+            }
         }
 
         /// `targets` taking clicks only within `clip` too, over any clip each has; those it hides
@@ -656,9 +674,11 @@ extension AIMPSkinLayout {
             let note = AIMPSkinLayout.unavailableNote
             let hint = placed.unavailable ? placed.hint.map { $0.isEmpty ? note : $0 + " (\(note.lowercased()))" } ?? note : placed.hint
             if let hint, !hint.isEmpty, !shown.isNull, !shown.isEmpty { hints.append((shown, hint)) }
+            // Its pointer handlers hear the pointer only where it draws too.
             if let name = control.name, input.onMouseEnter != nil || input.onMouseMove != nil || input.onMouseLeave != nil {
-                mouseHandlers.append(.init(name: name, rect: placed.rect, enter: input.onMouseEnter, move: input.onMouseMove,
-                                           leave: input.onMouseLeave))
+                let handlers = AIMPSkinFrame.MouseHandlers(name: name, rect: placed.rect, enter: input.onMouseEnter, move: input.onMouseMove,
+                                                           leave: input.onMouseLeave)
+                mouseHandlers += placed.cut.map { Self.clipped([handlers], to: $0) } ?? [handlers]
             }
             placed.controls.forEach { read($0) }
         }

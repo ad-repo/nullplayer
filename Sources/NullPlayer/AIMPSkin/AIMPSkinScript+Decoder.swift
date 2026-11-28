@@ -37,8 +37,11 @@ extension AIMPSkinScript {
         guard text.contains("&") else { return text }
         var out = ""
         var rest = Substring(text)
+        // The `;` ending a run of bare `&`s is found once for the run, not again for each of them.
+        var terminator: Substring.Index?
         while let amp = rest.firstIndex(of: "&") {
-            guard let semi = rest[amp...].firstIndex(of: ";") else { break }
+            if terminator.map({ $0 < amp }) ?? true { terminator = rest[amp...].firstIndex(of: ";") }
+            guard let semi = terminator else { break }
             out += rest[..<amp]
             // A bare `&` before the next one stays as written, and the next is read afresh.
             if let next = rest[rest.index(after: amp)..<semi].firstIndex(of: "&") {

@@ -37,8 +37,13 @@ struct SkinInstallFolder {
     /// installed skin as it was). Each installed skin a placement replaces is set aside until every
     /// placement has succeeded, and put back if one fails. `targets` pairs each source with its
     /// destination and staging suffix; a destination named twice is a programming error.
+    ///
+    /// `cleanup` runs once everything is placed, inside the same all or none: each file it hands to
+    /// `setAside` is moved out of the way, deleted once `cleanup` returns, and put back with every
+    /// replaced skin if it throws (the other files of an installed skin's name).
     func commitAll(_ targets: [(source: URL, destination: URL, suffix: String)],
-                   validate: (URL) async throws -> Void) async throws {
+                   validate: (URL) async throws -> Void,
+                   cleanup: (_ setAside: (URL) throws -> Void) async throws -> Void = { _ in }) async throws {
         precondition(Set(targets.map(\.destination.standardizedFileURL)).count == targets.count, "one destination per target")
         var staged: [(incoming: URL, destination: URL)] = []
         defer { for copy in staged { try? fileManager.removeItem(at: copy.incoming) } }
@@ -47,6 +52,7 @@ struct SkinInstallFolder {
             try await validate(staged[staged.count - 1].incoming)
         }
         var placed: [(destination: URL, original: URL?)] = []
+        var removed: [(file: URL, aside: URL)] = []
         do {
             for copy in staged {
                 var original: URL?
@@ -58,14 +64,21 @@ struct SkinInstallFolder {
                 placed.append((copy.destination, original))
                 try fileManager.moveItem(at: copy.incoming, to: copy.destination)
             }
+            try await cleanup { file in
+                let aside = url.appendingPathComponent(".replaced-\(UUID().uuidString)")
+                try fileManager.moveItem(at: file, to: aside)
+                removed.append((file, aside))
+            }
         } catch {
             for entry in placed.reversed() {
                 try? fileManager.removeItem(at: entry.destination)
                 if let original = entry.original { try? fileManager.moveItem(at: original, to: entry.destination) }
             }
+            for entry in removed.reversed() { try? fileManager.moveItem(at: entry.aside, to: entry.file) }
             throw error
         }
         for entry in placed { if let original = entry.original { try? fileManager.removeItem(at: original) } }
+        for entry in removed { try? fileManager.removeItem(at: entry.aside) }
     }
 
     /// The same commit for a family that validated the source already and imports synchronously.

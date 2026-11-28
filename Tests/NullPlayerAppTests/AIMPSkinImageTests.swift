@@ -128,6 +128,38 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(alpha(13), 0, "the left corner does not run out past the right edge")
     }
 
+    /// A strip of very many tiny frames makes a frame's picture as it is drawn, not every one up
+    /// front: the first, the last, and past the last (clamped) each read their own pixels.
+    func testAStripOfManyFramesMakesEachFrameAsItIsDrawn() throws {
+        let frames = 100_000
+        let image = Self.ase(width: frames, height: 1, frames: frames, stacked: false, budget: AIMPSkinPixelBudget()) { x, _ in
+            x == 0 ? 7 : x == frames - 1 ? 9 : 1
+        }
+        XCTAssertEqual(Self.blue(image.frame(0)), [7])
+        XCTAssertEqual(Self.blue(image.frame(frames - 1)), [9])
+        XCTAssertEqual(Self.blue(image.frame(frames * 2)), [9], "clamped to the last")
+        for i in stride(from: 1, to: 3_000, by: 1) { XCTAssertEqual(Self.blue(image.frame(i)), [1]) }
+        XCTAssertEqual(Self.blue(image.frame(0)), [7], "made again once the cache started over")
+    }
+
+    /// Stretch columns of unequal width, shrunk until the narrow one goes below nothing: the pieces
+    /// still drawn add up past the rect, and are cut at its edge, not drawn beside it.
+    func testStretchColumnsShrunkPastOneColumnStayInsideTheRect() throws {
+        let image = Self.ase(width: 100, height: 4, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [10, 1, 80, 10]) { _, _ in 9 }
+        XCTAssertNotNil(image.stretchColumns)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 200, height: 4, bitsPerComponent: 8, bytesPerRow: 200 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Widths 10, -4, 69, 5, 10: 94 pixels drawn for a 90-pixel rect.
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 50, y: 0, width: 90, height: 4))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ x: Int) -> UInt8 { bytes[2 * 200 * 4 + x * 4 + 3] }
+        XCTAssertEqual(alpha(50), 255)
+        XCTAssertEqual(alpha(139), 255)
+        XCTAssertEqual((140..<145).map(alpha), [0, 0, 0, 0, 0], "nothing past the rect's right edge")
+    }
+
     func testCoversBlurOncePerCoverAndLevel() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -185,13 +217,17 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
     private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
-                            blue: (Int, Int) -> UInt8, onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
+                            columns: [Int]? = nil, blue: (Int, Int) -> UInt8, onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
         var header = [UInt8](repeating: 0, count: 70)
         header.replaceSubrange(0..<8, with: Array("ASEIMG32".utf8))
         func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
         put(frames, at: 18)
         header[27] = stacked ? 1 : 0
         for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
+        if let columns {
+            header[44] = 1
+            for (i, value) in columns.enumerated() { put(value, at: 45 + 4 * i) }
+        }
         put(width, at: 62)
         put(height, at: 66)
         var pixels: [UInt8] = []

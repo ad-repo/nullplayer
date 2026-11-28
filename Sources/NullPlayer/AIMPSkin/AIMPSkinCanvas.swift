@@ -29,8 +29,9 @@ struct AIMPSkinCanvas {
                           CGFloat(r.count) + extra - (extra / 2).rounded(.down), CGFloat(sw - r.upperBound)]
             let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
             let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, sw - r.upperBound]
-            // Fixed pieces wider than the rect are cut at its edge, not drawn over what is beside it.
-            let overflows = CGFloat(sw - l.count - r.count) > rect.width
+            // Pieces wider than the rect are cut at its edge, not drawn over what is beside it: the
+            // fixed ones, or a stretched column shrunk below nothing while the other still draws.
+            let overflows = widths.reduce(0) { $0 + max($1, 0) } > rect.width
             if overflows { context.saveGState(); context.clip(to: rect) }
             defer { if overflows { context.restoreGState() } }
             var x = rect.minX
