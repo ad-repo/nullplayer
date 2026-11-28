@@ -241,7 +241,6 @@ final class AIMPSkinMainView: NSView {
     private func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
-        leaveMouseHandlersNoLongerUnderPointer()
         // What `AutoHide` hid in this form, for the skin's bindings (a change draws again).
         runtime?.noteAutoHidden(output.frame?.autoHidden ?? [], by: self)
         if let rects = drawnFrame?.namedRects.filter({ runtime?.skin.index.hoverSources.contains($0.key) == true }), rects != hoverRects { hoverRects = rects }
@@ -263,8 +262,11 @@ final class AIMPSkinMainView: NSView {
             // The size first: a form's window opened on the content change is fitted and placed at it.
             let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
             if rect != contentRect {
+                let crop = contentRect, viewBounds = bounds
                 contentRect = rect
                 onDisplaySizeChange?()
+                // The pointer, still where it was in the window, is over another skin pixel now.
+                repointAfterCropMove(from: crop, bounds: viewBounds)
                 // The library browser follows the crop: a crop moved at the same size refits nothing
                 // (`setFrameSize`), and `noteLibraryArea` above reported against the old one.
                 if libraryArea != nil { reportLibraryArea() }
@@ -274,6 +276,8 @@ final class AIMPSkinMainView: NSView {
                 onContentChange?()
             }
         }
+        // After the crop above: the pointer is compared in the frame's skin pixels.
+        leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
         if outlineMayMove || clock - shadowPulled >= 1 {
             shadowPulled = clock

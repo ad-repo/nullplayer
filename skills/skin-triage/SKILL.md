@@ -163,7 +163,7 @@ grep sweep output for them.
 | `.wal` | the interaction sweep over a folder holding only this skin (`harness.md` § *The interaction sweep*), then the click/hover and state flags in § *Debugging a skin*, and `wal_motion_sweep.sh` (§ *The motion sweep*) |
 | `.wmz` | the click/hover and state flags in `harness/probe-flags.md`; a control's corpus-wide reach by `harness/live-loop.md` § *Auditing one authored control* |
 | Audion | `audion-face-guide/reference/harness.md` § *Probe flags*; the oracle per state |
-| AIMP | `AIMP_RENDER_TARGETS`, then `AIMP_RENDER_CLICK`/`AIMP_RENDER_WHEEL`/`AIMP_RENDER_HOVER` per control, `AIMP_RENDER_PAGES`/`AIMP_RENDER_COUNTERS` per state, and `AIMP_RENDER_LIVE` for every safe control at once (`aimp-skin-guide/reference/harness.md` § *Flags*); no flag drags or right-clicks, so each slider's drag and each right-click are driven live in Phase 7 |
+| AIMP | `AIMP_RENDER_TARGETS`, then `AIMP_RENDER_CLICK`/`AIMP_RENDER_WHEEL`/`AIMP_RENDER_HOVER` per control, `AIMP_RENDER_PAGES`/`AIMP_RENDER_COUNTERS` per state, and `AIMP_RENDER_LIVE` for every safe control at once (`aimp-skin-guide/reference/harness.md` § *Flags*); no flag drags, double-clicks or right-clicks, so each drag (slider, knob, seek bar), each playlist double-click and each right-click are driven live in Phase 7 |
 
 **Test every button.** Every control in every window, layout, view, tab and drawer gets every gesture
 it can take, and **driven rows = Phase 2 control count**. Use the sweep first. Then drive whatever
@@ -173,8 +173,8 @@ gesture (click, drag, hover, right-click) must read `works`; an instrument fixed
 verdict before it. The `.wal` sweep skips controls no script listens to (plain
 `action=` buttons, script-free sliders and toggles) and covers only each open window's opening
 layout. Classic and Original buttons are driven live in Phase 7. A gesture sent to Phase 7 because
-no headless flag takes it (every Classic and Original button, and AIMP's slider drags and
-right-clicks in the family table above) reads `pending live`: it needs no proven instrument here and
+no headless flag takes it (every Classic and Original button, and AIMP's drags, playlist
+double-clicks and right-clicks in the family table above) reads `pending live`: it needs no proven instrument here and
 does not hold Phase 3 open; Phase 7 gives it its verdict.
 
 Prove each instrument with one positive line before trusting its silence, and take the noise control

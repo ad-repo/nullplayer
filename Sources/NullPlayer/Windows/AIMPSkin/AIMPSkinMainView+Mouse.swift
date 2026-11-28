@@ -274,6 +274,21 @@ extension AIMPSkinMainView {
         }
     }
 
+    /// The crop moved from `crop` (at view bounds `old`) under a resting pointer: AppKit sends no move,
+    /// so the pointer's skin pixel is taken again from where it is in the window (windowless, the
+    /// probe's: where it was in the view), through the new crop.
+    func repointAfterCropMove(from crop: CGRect, bounds old: CGRect) {
+        guard case .at(let at) = pointer else { return }
+        let viewPoint: NSPoint
+        if let window {
+            viewPoint = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        } else {
+            guard crop.width > 0, crop.height > 0 else { return }
+            viewPoint = NSPoint(x: (at.x - crop.minX) * old.width / crop.width, y: (at.y - crop.minY) * old.height / crop.height)
+        }
+        pointerMoved(to: canvasPoint(viewPoint))
+    }
+
     /// Redraws when the pointer enters or leaves a named item or control a skin may show or hide by;
     /// nil: it left the window.
     func pointerMoved(to point: CGPoint?) {
