@@ -1449,11 +1449,12 @@ state that is assigned **nowhere else**. Three rules, each earned:
   event unwinds — a handler that moves five things produces one round of `onResize`, and a timer that
   only advances an animation frame produces none. **A timer that writes geometry settles on every
   tick**, though: cPro's beat meter (`beatvisB.left`/`.right`) writes its bars' `w` many times a
-  second while music plays. So nothing hung on `geometryDidSettle` may lay the scene out unless it
-  needs a resolved frame. A script mutation drops every window's cached layout, so a
-  `resolvedGeometryRequested` lookup can re-lay-out several windows. B300's `fitLabels` read the
-  strip's width up front and held the main thread at ~150% CPU on cPro Bento (B488). cPro's "close side view" button collapses the pane
-  and relies on `area_right.onResize` to swap in its **open** button, which ships `visible="0"`; without
+  second while music plays. Each such settle still lays out every window whose frames moved, because
+  the resize diff needs a layout to know what moved. What a callback must not add is a lookup for one
+  frame: a script mutation drops every window's cached layout, so a `resolvedGeometryRequested`
+  lookup re-lays-out several windows. B300's `fitLabels` read the strip's width up front and held the
+  main thread at ~150% CPU on cPro Bento (B488); it now reads it only once a label is squeezed.
+  cPro's "close side view" button collapses the pane and relies on `area_right.onResize` to swap in its **open** button, which ships `visible="0"`; without
   the settle, closing the playlist hid the only control that could reopen it.
 - **Fire it when the window itself is resized, in the same turn** (B160). `windowDidResize` — the
   controller's for the skin's own windows, the materializer's for hosted ones — hands the proposed

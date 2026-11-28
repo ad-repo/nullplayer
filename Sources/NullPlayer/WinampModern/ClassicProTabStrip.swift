@@ -273,7 +273,8 @@ struct ClassicProTabStrip {
         }
         // The strip's width costs a full scene layout, and this runs after every script event that
         // moved something — cPro's beat meter moves every tick (B488) — so it is read only once a
-        // tab is known to need it.
+        // tab is known to need it. The restore above therefore runs even when no scene answers for
+        // the strip: a row that fits gets its long names back whether or not its width resolves.
         guard squeezed, let stripWidth = runtime.resolvedFrame(of: buttons, in: .parent)?.width else { return }
         let natural = row.map { label($0.text, $0.short) }
         let floors = Double(row.count) * Self.tabFloor

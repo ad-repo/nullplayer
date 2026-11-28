@@ -7,8 +7,9 @@ struct WinampModernGeometrySettle {
     /// Whether anything a script did during the current event could have moved an object. Only the
     /// mutations that can — geometry, visibility, parentage, splitter position — set it, so a timer that
     /// only swaps an image or text costs nothing. One that writes geometry settles on **every tick**:
-    /// cPro's beat meter writes its bars' `w` many times a second while music plays, so whatever
-    /// `geometryDidSettle` runs must not lay the scene out unless it needs a resolved frame (B488).
+    /// cPro's beat meter writes its bars' `w` many times a second while music plays. Each such settle
+    /// still costs one scene layout per container that moved, because only a layout says which frames
+    /// moved; what is gated is the extra lookup a callback makes for a single frame (B488).
     private var mayHaveChanged = false
     /// Guards the settle callback against the `onResize` dispatch it makes re-entering it.
     private var isSettling = false
