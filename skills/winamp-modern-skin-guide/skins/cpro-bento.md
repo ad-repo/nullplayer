@@ -69,7 +69,9 @@ synthesized and nothing left to the classic fallback.
   mid-letter (`Media Librar`) — what Winamp's own text clip would do too. After each script event
   that moved something (`geometryDidSettle`), `ClassicProTabStrip.fitLabels()` swaps the row to
   the script's own `nameShort`s once a long label is squeezed past its ink (the tab's padding is
-  spent first), and lays them out as the script's narrow branch does. The script's `alignFull`
+  spent first), and lays them out as the script's narrow branch does. It reads the strip's resolved
+  width only once a label is squeezed: it runs on every beat-meter tick, and the read is a full
+  layout (B488). The script's `alignFull`
   re-widens tabs without rewriting their text, so a short label in a tab wider than itself gets
   its long name back there. Engine two disabled short names in its own script and is left alone.
   Dragging a tab while the short names are forced uses the script's stored long widths until the

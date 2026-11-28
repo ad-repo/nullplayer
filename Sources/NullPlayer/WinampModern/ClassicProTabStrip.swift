@@ -242,8 +242,7 @@ struct ClassicProTabStrip {
     /// gets its long name back here. The host lays the short row out itself because the only script
     /// path that does, `alignByResize`, writes the long names straight back.
     func fitLabels() {
-        guard !family.shortNames.isEmpty,
-              let stripWidth = runtime.resolvedFrame(of: buttons, in: .parent)?.width else { return }
+        guard !family.shortNames.isEmpty else { return }
         let row = buttons.children
             .compactMap { group -> (group: WasabiObject, text: WasabiObject, long: String, short: String)? in
                 guard let tab = tab(of: group), tab.isInStrip,
@@ -272,7 +271,10 @@ struct ClassicProTabStrip {
             return entry.text.attributes["text"] != entry.short
                 && CGFloat(width(of: entry.group)) < inset + ink + Self.inkClearance
         }
-        guard squeezed else { return }
+        // The strip's width costs a full scene layout, and this runs after every script event that
+        // moved something — cPro's beat meter moves every tick (B488) — so it is read only once a
+        // tab is known to need it.
+        guard squeezed, let stripWidth = runtime.resolvedFrame(of: buttons, in: .parent)?.width else { return }
         let natural = row.map { label($0.text, $0.short) }
         let floors = Double(row.count) * Self.tabFloor
         let ratio = min(1, max(0, (Double(stripWidth) - floors) / (natural.reduce(0, +) - floors)))

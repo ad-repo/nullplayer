@@ -5,8 +5,10 @@ import Foundation
 /// Whether the current event owes the scene an `onResize` pass, and whether one is running.
 struct WinampModernGeometrySettle {
     /// Whether anything a script did during the current event could have moved an object. Only the
-    /// mutations that can — geometry, visibility, parentage, splitter position — set it, so a skin whose
-    /// timer merely advances an animation frame (cPro's beat display, every 10 ms) costs nothing.
+    /// mutations that can — geometry, visibility, parentage, splitter position — set it, so a timer that
+    /// only swaps an image or text costs nothing. One that writes geometry settles on **every tick**:
+    /// cPro's beat meter writes its bars' `w` many times a second while music plays, so whatever
+    /// `geometryDidSettle` runs must not lay the scene out unless it needs a resolved frame (B488).
     private var mayHaveChanged = false
     /// Guards the settle callback against the `onResize` dispatch it makes re-entering it.
     private var isSettling = false

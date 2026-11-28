@@ -90,6 +90,25 @@ final class WinampModernB350Tests: XCTestCase {
         XCTAssertEqual(labels(), ["Media Library", "Playlist", "Video", "Visualization", "Browser", "Now Playing"])
     }
 
+    /// `fitLabels` runs after every script event that moved something, and cPro's beat meter moves
+    /// every timer tick. Resolving the strip's width lays the whole scene out, so a row whose labels
+    /// fit must not ask for it: asking held the main thread at ~150% CPU on cPro Bento (B488).
+    func testARowThatFitsNeverResolvesTheStripsWidth() throws {
+        let scene = try makeScene()
+        var resolves = 0
+        scene.scripts.hooks.resolvedGeometryRequested = { _ in
+            resolves += 1
+            return (CGRect(x: 0, y: 0, width: 1200, height: 25), CGRect(x: 0, y: 0, width: 1200, height: 25))
+        }
+        for id in ["tab.ml", "tab.pl", "tab.video", "tab.vis", "tab.browser", "tab.np"] {
+            _ = scene.group(id).setAttribute("w", value: "200")
+        }
+
+        scene.strip.fitLabels()
+
+        XCTAssertEqual(resolves, 0)
+    }
+
     // MARK: - Closing
 
     /// The engine removes a tab only as it is switched away from, so an inactive tab is selected and
