@@ -12,6 +12,7 @@
 # The family (and so -uiMode) comes from the extension: .wsz/.whsz classic, .wal winampModern,
 # .wmz wmp. Nothing needs restoring afterwards: restoration is disabled with a *launch argument*
 # (NSArgumentDomain), never a `defaults write`, so the user's saved Save State on Quit choice is untouched.
+# Compact Mode is pinned off the same way.
 # NULLPLAYER_PLAY set by the caller (a file, a .cue, or a :-separated list) replaces the default
 # `music` playlist.
 # --restore leaves session restoration to the saved setting — only for testing restoration itself,
@@ -73,7 +74,9 @@ pkill -x NullPlayer 2>/dev/null || true
 while pgrep -x NullPlayer >/dev/null; do sleep 0.3; done
 
 ARGS=(-uiMode "$FAMILY")
-[ "$RESTORE" = 1 ] || ARGS+=(-rememberStateEnabled NO)
+# Compact Mode is restored from its own saved flag, not from Save State: left on, the launch hides
+# every regular window and the Dock icon and leaves only a status item (2026-11-28).
+[ "$RESTORE" = 1 ] || ARGS+=(-rememberStateEnabled NO -compactModeEnabled NO)
 ENVS=()
 case "$FAMILY" in
   classic)
