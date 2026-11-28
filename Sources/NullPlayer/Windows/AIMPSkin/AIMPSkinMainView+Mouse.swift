@@ -125,7 +125,7 @@ extension AIMPSkinMainView {
 
     /// The wheel scrolls the skin's own playlist under the pointer, three rows a notch.
     override func scrollWheel(with event: NSEvent) {
-        let target = inputFrame?.targets.last(where: { $0.rect.contains(canvasPoint(event)) })
+        let target = inputFrame?.targets.last(where: { $0.isInSight(at: canvasPoint(event)) })
         let lists = skinState.lists
         let rows = event.hasPreciseScrollingDeltas ? -event.scrollingDeltaY / 12 : -event.scrollingDeltaY * 3
         /// The whole rows the wheel moves: a trackpad's fractions of a row add up across its events
@@ -157,11 +157,13 @@ extension AIMPSkinMainView {
             // the trackpad's own distance.
             let point = canvasPoint(event)
             if let view = inputFrame?.targets.last(where: { target in
-                if case .viewScroll = target.kind { return target.rect.contains(point) } else { return false }
+                if case .viewScroll = target.kind { return target.isInSight(at: point) } else { return false }
             }), case .viewScroll(let name, let maxTop, _) = view.kind {
                 let distance = event.hasPreciseScrollingDeltas ? -event.scrollingDeltaY : -event.scrollingDeltaY * 40
+                // Kept fractional, so a slow trackpad swipe's sub-pixel moves add up; the layout
+                // places the view at the whole pixel (`AIMPSkinLayout`).
                 let top = CGFloat(skinState.script[name].scrollTop ?? 0)
-                skinState.script[name].scrollTop = Double(min(max(0, top + distance), maxTop).rounded())
+                skinState.script[name].scrollTop = Double(min(max(0, top + distance), maxTop))
                 return
             }
             let steps = wheelStepper.steps(for: event)
@@ -222,15 +224,21 @@ extension AIMPSkinMainView {
     }
 
     /// A control's pointer handlers, as one event: `OnMouseEnter` as the pointer comes over it,
-    /// `OnMouseMove` with its place in the control as `X` and `Y`, `OnMouseLeave` as it goes. Nil:
-    /// the pointer left the window.
+    /// `OnMouseMove` with its place in the control as `X` and `Y`, `OnMouseLeave` as it goes, or as
+    /// it is no longer drawn (a page turned away under the pointer). Nil: the pointer left the window.
     func runMouseHandlers(at point: CGPoint?) {
         guard let runtime else { return }
         runtime.asOneEvent {
-            for handlers in inputFrame?.mouseHandlers ?? [] {
-                let inside = point.map(handlers.rect.contains) ?? false, was = pointerOverHandlers.contains(handlers.name)
+            let drawn = inputFrame?.mouseHandlers ?? []
+            let names = Set(drawn.map(\.name))
+            for (name, leave) in pointerOverHandlers where !names.contains(name) {
+                pointerOverHandlers[name] = nil
+                if let leave { runtime.runHandler(leave, sender: name, byUser: false) }
+            }
+            for handlers in drawn {
+                let inside = point.map(handlers.rect.contains) ?? false, was = pointerOverHandlers.keys.contains(handlers.name)
+                if inside { pointerOverHandlers[handlers.name] = .some(handlers.leave) }
                 if inside, !was {
-                    pointerOverHandlers.insert(handlers.name)
                     if let enter = handlers.enter { runtime.runHandler(enter, sender: handlers.name, byUser: false) }
                 }
                 if inside, let move = handlers.move, let point {
@@ -239,7 +247,7 @@ extension AIMPSkinMainView {
                                        byUser: false)
                 }
                 if !inside, was {
-                    pointerOverHandlers.remove(handlers.name)
+                    pointerOverHandlers[handlers.name] = nil
                     if let leave = handlers.leave { runtime.runHandler(leave, sender: handlers.name, byUser: false) }
                 }
             }
@@ -298,7 +306,7 @@ extension AIMPSkinMainView {
 
     /// The topmost knob, slider or seek bar under a point.
     func draggable(at point: CGPoint) -> AIMPSkinTarget? {
-        inputFrame?.targets.last { $0.kind.isDraggable && $0.rect.contains(point) }
+        inputFrame?.targets.last { $0.kind.isDraggable && $0.isInSight(at: point) }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -434,7 +442,8 @@ extension AIMPSkinMainView {
             guard let position = step.position else { return }
             runtime?.setCounter(name, to: position)
         case .setValue(let provider, let value): runtime?.perform(.set(provider, value))
-        case .action(let action): runtime?.perform(.action(action))
+        // Through the view's own dispatch, as a click's: `acOptionSkins` opens the skins menu.
+        case .action(let action): perform(action, at: convert(event.locationInWindow, from: nil))
         default: super.rightMouseDown(with: event)
         }
     }

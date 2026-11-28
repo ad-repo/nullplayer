@@ -2532,11 +2532,13 @@ class WindowManager {
 
     /// Keeps what hangs under `window` attached after it changed size in place: every snap target
     /// docked below `oldFrame` moves by however far the window's bottom edge moved. For a skin window
-    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin).
+    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin). Its child
+    /// windows (`updateDockedChildWindows`) are left out: AppKit moved them with it already.
     func carryWindowsDockedBelow(_ window: NSWindow, from oldFrame: NSRect) {
         let deltaY = window.frame.minY - oldFrame.minY
         guard deltaY != 0 else { return }
-        shiftWindowsDocked(below: oldFrame, among: snapTargetWindows().filter { $0 !== window }, by: deltaY)
+        let children = window.childWindows ?? []
+        shiftWindowsDocked(below: oldFrame, among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
     }
 
     /// Moves the windows of `candidates` docked below `frame` (directly or transitively, within
@@ -3406,6 +3408,9 @@ class WindowManager {
     // MARK: - Library History
 
     func showLibraryHistory() {
+        // A skin that holds the library until it loads (AIMP) holds the whole History request: the
+        // browse mode set below has no browser to reach until then.
+        if skinSurfaceRouter?.deferUntilSkinLoads(.library, { [weak self] in self?.showLibraryHistory() }) == true { return }
         showPlexBrowser()
         plexBrowserBrowseMode = LibraryBrowseMode.history.rawValue
         plexBrowserWindowController?.window?.makeKeyAndOrderFront(nil)

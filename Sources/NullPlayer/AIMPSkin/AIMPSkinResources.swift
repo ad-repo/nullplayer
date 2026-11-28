@@ -72,13 +72,14 @@ extension AIMPSkinFont.Declaration {
         colorID = node.named["ColorID"]?["value"]
     }
 
-    /// Which of `Name`, `Height`, `Style` and `Color` it sets, as `AIMPSkinFont(declared:over:)` reads them.
+    /// Which of `Name`, `Height`, `Style`, `Color` and `ColorID` it sets, as `AIMPSkinFont(declared:over:)` reads them.
     var declaredSettings: AIMPSkinFont.Settings {
         var settings: AIMPSkinFont.Settings = []
         if let name = values["Name"], !name.isEmpty { settings.insert(.name) }
         if let height = values["Height"].flatMap(Int.init), height != .min { settings.insert(.height) }
         if values["Style"] != nil { settings.insert(.style) }
         if values["Color"].flatMap({ Int64($0) }) != nil { settings.insert(.color) }
+        if let colorID, !colorID.isEmpty { settings.insert(.colorID) }
         return settings
     }
 }

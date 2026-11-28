@@ -42,6 +42,43 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         XCTAssertEqual(unstyled.background, fallback.background, "a skin naming no colours wears AIMP mode's own")
     }
 
+    /// A script changing the table's row spacing reaches the browser, though the area stays put.
+    func testARowSpacingChangeReachesTheBrowserWithoutAResize() throws {
+        let (window, view, host) = try make()
+        defer { host.teardown(); window.orderOut(nil) }
+        let browser = try XCTUnwrap(host.browserView as? ClassicLibraryBrowserView)
+        XCTAssertEqual(browser.embeddedRowPadding, 0)
+        view.skinState.script["MLTable"].properties["Style.RowContentOffsets.Top"] = "8"
+        view.skinState.script["MLTable"].properties["Style.RowContentOffsets.Bottom"] = "8"
+        view.renderNow()
+        XCTAssertEqual(browser.embeddedRowPadding, 12)
+    }
+
+    /// The view holding the browser stops showing lists while another on screen still shows them:
+    /// that one takes it, as the controller wires `onGiveUp`.
+    func testAViewWhoseListsGoGivesTheBrowserToAnotherShowingThem() throws {
+        let (window, view, host) = try make()
+        defer { host.teardown(); window.orderOut(nil) }
+        let other = SkinnedBorderlessWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
+                                            backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        defer { other.orderOut(nil) }
+        let otherView = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        other.contentView = otherView
+        other.orderFront(nil)
+        var otherArea: NSRect? = NSRect(x: 0, y: 0, width: 50, height: 50)
+        host.onGiveUp = { host.libraryArea(otherArea, colours: nil, in: otherView) }
+        // The other view reported first; the deck's report took the browser after it.
+        host.libraryArea(otherArea, colours: nil, in: otherView)
+        view.reportLibraryArea()
+        XCTAssertTrue(host.browserView?.superview === view)
+        host.libraryArea(nil, colours: nil, in: view)
+        XCTAssertTrue(host.browserView?.superview === otherView, "taken by the view still showing lists")
+        otherArea = nil
+        host.libraryArea(nil, colours: nil, in: otherView)
+        XCTAssertNil(host.browserView?.superview, "no view shows lists")
+    }
+
     // MARK: - Helpers
 
     private func make() throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {

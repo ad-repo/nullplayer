@@ -87,13 +87,14 @@ struct AIMPSkinFont: Equatable, Sendable {
         var declared: Settings = []
     }
 
-    /// A font's `Name`, `Height`, `Style` and `Color` settings.
+    /// A font's `Name`, `Height`, `Style`, `Color` and `ColorID` settings.
     struct Settings: OptionSet, Equatable, Sendable {
         let rawValue: Int
         static let name = Settings(rawValue: 1 << 0)
         static let height = Settings(rawValue: 1 << 1)
         static let style = Settings(rawValue: 1 << 2)
         static let color = Settings(rawValue: 1 << 3)
+        static let colorID = Settings(rawValue: 1 << 4)
     }
 
     /// As drawn, through the resource aliases a script repointed (M5's and Soot's themes): what the
@@ -104,10 +105,14 @@ struct AIMPSkinFont: Equatable, Sendable {
             let now = AIMPSkinFont(resource: chain)
             let declared = resource.declared
             if name == resource.name, !declared.contains(.name) { font.name = now.name }
-            if height == resource.height, !declared.contains(.height) { font.height = now.height }
+            if height == resource.height, !declared.contains(.height) {
+                font.height = now.height
+                font.emHeight = now.emHeight
+            }
             if bold == resource.bold, !declared.contains(.style) { font.bold = now.bold }
             if color == resource.color, !declared.contains(.color) { font.color = now.color }
-            if colorID == nil { font.colorID = now.colorID }
+            // A `ColorID` the resource gave is the one it now names gives, none included.
+            if !declared.contains(.colorID) { font.colorID = now.colorID }
         }
         if let id = font.colorID, let argb = AIMPSkin.color(id, in: resources, links: links) { font.color = argb }
         return font

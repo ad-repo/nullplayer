@@ -42,6 +42,12 @@ final class AIMPSkinPixelBudget: @unchecked Sendable {
     /// Room for `count` pixels of `pixels`, letting the least recently drawn others go first.
     /// Under the lock.
     fileprivate func admit(_ pixels: AIMPSkinPixels, count: Int) {
+        // A picture released since it was admitted gives back its charge: left in, a new picture at
+        // its address would replace its entry and the charge would never be subtracted.
+        for (id, entry) in decoded where entry.pixels == nil {
+            resident -= entry.count
+            decoded[id] = nil
+        }
         while resident + count > limit {
             // Scanned in place: no filtered copy of the table per picture let go.
             guard let (id, oldest) = decoded.lazy.filter({ $0.key != ObjectIdentifier(pixels) })

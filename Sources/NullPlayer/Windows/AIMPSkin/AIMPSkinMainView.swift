@@ -40,6 +40,9 @@ final class AIMPSkinMainView: NSView {
         sizing.fit(runtime?.skin, form: formName, state: skinState)
         window?.invalidateCursorRects(for: self)
         hoverRects = [:]
+        // The old skin's controls under the pointer and its tooltip waiting to show are not the new one's.
+        pointerOverHandlers = [:]
+        hoverTip.point(at: "", screenPoint: .zero)
         if libraryArea != nil {
             libraryArea = nil
             reportLibraryArea()
@@ -61,6 +64,8 @@ final class AIMPSkinMainView: NSView {
     var onLibraryArea: ((AIMPSkinMainView, NSRect?, AIMPSkinControl.Library?) -> Void)?
     /// The library lists' area in the last frame, in skin pixels, and their colours.
     private var libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
+    /// The library table's row spacing when the area was last reported (`AIMPSkinLibraryHost.rowPadding`).
+    private var libraryRowPadding: CGFloat = 0
 
     /// Items for the top of the context menu (the skin's companion windows).
     var extraMenuItems: (() -> [NSMenuItem])?
@@ -70,7 +75,15 @@ final class AIMPSkinMainView: NSView {
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     weak var playlistCommands: AIMPSkinPlaylistMenuTarget?
     /// Window points per skin pixel.
-    var uiScale: CGFloat = 1 { didSet { if uiScale != oldValue { needsDisplay = true } } }
+    /// A change draws the skin again at the new scale (text and meters sharp, not the old frame
+    /// enlarged) and ends typing in the search box, whose field was laid out at the old one.
+    var uiScale: CGFloat = 1 {
+        didSet {
+            guard uiScale != oldValue else { return }
+            search.end()
+            requestRender()
+        }
+    }
     /// The form's size in skin pixels, and the user's sizing of it.
     var sizing = AIMPSkinSizing()
     /// The part of the canvas anything is drawn in, in skin pixels: the window shows only this.
@@ -137,7 +150,9 @@ final class AIMPSkinMainView: NSView {
     var pointer = AIMPSkinFrameFeedback.Pointer.outside
     var hoverRects: [String: CGRect] = [:]
     var hoverNames: Set<String> = []
-    var pointerOverHandlers: Set<String> = []
+    /// The controls with pointer handlers the pointer is over, each with its `OnMouseLeave` (nil:
+    /// none), run when the pointer goes or the control is no longer drawn.
+    var pointerOverHandlers: [String: String?] = [:]
     let windowShadow = SkinWindowShadow()
     /// The size of the frame the shadow last followed, and when it was last pulled (`show`).
     private var shadowFrameSize: CGSize?
@@ -238,10 +253,7 @@ final class AIMPSkinMainView: NSView {
         // Only a measure of the latest content: an older render finishing after a resize would
         // refit the window to a size already replaced (`contentDirty` keeps the next one measuring).
         if let measured = output.measured, output.generation.content == generation.content {
-            if hasContent != (measured.bounds != nil) {
-                hasContent = measured.bounds != nil
-                onContentChange?()
-            }
+            // The size first: a form's window opened on the content change is fitted and placed at it.
             let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
             if rect != contentRect {
                 contentRect = rect
@@ -249,6 +261,10 @@ final class AIMPSkinMainView: NSView {
                 // The library browser follows the crop: a crop moved at the same size refits nothing
                 // (`setFrameSize`), and `noteLibraryArea` above reported against the old one.
                 if libraryArea != nil { reportLibraryArea() }
+            }
+            if hasContent != (measured.bounds != nil) {
+                hasContent = measured.bounds != nil
+                onContentChange?()
             }
         }
         needsDisplay = true
@@ -284,8 +300,11 @@ final class AIMPSkinMainView: NSView {
             largest = max(largest, size)
             area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
         }
-        guard area?.rect != libraryArea?.rect || area?.colours != libraryArea?.colours else { return }
+        // The row spacing a script gives the table moves the browser's rows without moving the area.
+        let padding = AIMPSkinLibraryHost.rowPadding(skinState)
+        guard area?.rect != libraryArea?.rect || area?.colours != libraryArea?.colours || padding != libraryRowPadding else { return }
         libraryArea = area
+        libraryRowPadding = padding
         reportLibraryArea()
     }
 

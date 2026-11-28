@@ -183,6 +183,8 @@ final class AIMPSkinModelTests: XCTestCase {
         names.items.insert("Playlist")
         XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "1:02:05",
                        "the list's total, though an item is named after it")
+        XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
+        XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))
     }
 
     /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.
@@ -209,8 +211,9 @@ final class AIMPSkinModelTests: XCTestCase {
             (state.script["A"].counter, state.script["B"].counter) = (a, b)
             return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: link)
         }
-        XCTAssertEqual(inputs(1, 0), [1, 0])
+        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [1, 0], "its inputs, then its own expression")
         XCTAssertNotEqual(inputs(1, 0), inputs(0, 1_000))
+        XCTAssertEqual(inputs(1, 0), inputs(1, 0))
 
         var state = AIMPSkinState()
         (state.script["A"].counter, state.script["B"].counter) = (3, 4)
@@ -222,8 +225,34 @@ final class AIMPSkinModelTests: XCTestCase {
         state.script["Join"].expression = "%Value2"
         XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).concatenatorText("Outer"), "[4]",
                        "an `Expression` a script set")
-        XCTAssertEqual(flow.inputs(of: AIMPSkinLink(try Self.node(#"<link Source="Outer" SourcePin="Result" TargetPin="Handler"/>"#),
-                                                     names: skin.index.names)), [3, 4])
+        let outerLink = AIMPSkinLink(try Self.node(#"<link Source="Outer" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [3, 4])
+        // A script's new `Expression` on the inner one is a change to the outer one's trigger, its
+        // inputs unmoved.
+        XCTAssertNotEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: outerLink),
+                          flow.inputs(of: outerLink))
+    }
+
+    /// A concatenator whose own expression shows the clock triggers as the clock moves; one that
+    /// shows only its inputs does not.
+    func testAConcatenatorShowingTheClockTriggersOnIt() throws {
+        let join = { (name: String, expression: String) in
+            """
+            <provider name="\(name)" class="StringOperatorConcatenator"><properties><property name="Bindings">
+              <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="Value1"/>
+            </property><property name="Expression" value="\(expression)"/></properties></provider>
+            """
+        }
+        let schema = "<schema><providers>\(join("Clock", "%TC %TextValue1"))\(join("Title", "%TextValue1"))</providers></schema>"
+        let skin = try Self.project([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        func inputs(_ name: String, at time: Int) throws -> [Double] {
+            var player = AIMPSkinPlayerSnapshot.probe
+            player.timeOfDay = time
+            let link = AIMPSkinLink(try Self.node(#"<link Source="\#(name)" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()).inputs(of: link)
+        }
+        XCTAssertNotEqual(try inputs("Clock", at: 60), try inputs("Clock", at: 120))
+        XCTAssertEqual(try inputs("Title", at: 60), try inputs("Title", at: 120))
     }
 
     /// Concatenators that each read the next one four times over, eight deep, are read once per
@@ -638,6 +667,24 @@ final class AIMPSkinModelTests: XCTestCase {
         XCTAssertFalse(index.hiddenItems.contains("Third"))
     }
 
+    /// An unopened form's tabbed group follows its own `ActivePage` link, unless a shown group of
+    /// the name came first; and a name a shown form holds is not elsewhere, though an unopened one
+    /// repeats it.
+    func testUnopenedFormsGroupsKeepTheirPageLinksAndShownNamesStayHere() throws {
+        func group(_ name: String, link: String?) -> String {
+            let bindings = link.map { #"<properties><property name="Bindings"><link Source="\#($0)" SourcePin="Position" TargetPin="ActivePage"/></property></properties>"# } ?? ""
+            return #"<item name="\#(name)" class="LayoutTabbedGroup">\#(bindings)<items><item name="\#(name)A"/><item name="\#(name)B"/></items></item>"#
+        }
+        let main = try Self.node("<layout><items>\(group("Shared", link: nil))<item name=\"Here\"/></items></layout>")
+        let hidden = try Self.node("<layout><items>\(group("Hidden", link: "Mode"))\(group("Shared", link: "Mode"))<item name=\"Here\"/></items></layout>")
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil, unopened: [(name: "Tray", form: hidden)])
+        XCTAssertNotNil(index.pageLinks["Hidden"], "the unopened form's group's link")
+        XCTAssertNil(index.pageLinks["Shared"] ?? nil, "the shown namesake keeps its own, none")
+        XCTAssertTrue(index.elsewhere.contains("Tray"))
+        XCTAssertTrue(index.elsewhere.contains("Hidden"))
+        XCTAssertFalse(index.elsewhere.contains("Here"), "held by a shown form too")
+    }
+
     /// A frame's size and the least size measure an item alike: what it holds docked, each child in
     /// its slot with its `AlignmentMargins`, as the layout then places it. (The frame's measure used
     /// to leave the margins out of a pictureless holder, so its bar was inset to half its height.)
@@ -705,6 +752,39 @@ final class AIMPSkinModelTests: XCTestCase {
         XCTAssertFalse(layout.isHollow(tree.root.item))
     }
 
+    /// An eight-frame key (four frames off, four on) its `Accessibility` turns off shows the disabled
+    /// frame of the run its `State` shows: on, the fourth of the lit run (7), not the off run's (3).
+    @MainActor func testADisabledEightFrameKeyKeepsItsStatesRun() throws {
+        func frame(state: Int) throws -> Int? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls><control class="Button" name="Key"><properties><property name="Bindings">
+                <link Source="acPlayerPlay" SourcePin="Action" TargetPin="Action"/>
+                <link Source="Given" SourcePin="Value" TargetPin="State" Expression="\(state)"/>
+                <link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="0"/></property>
+                <property name="Skin" value="Key"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("Key.img", AIMPSkinPageSelectorTests.picture(20, 80, frames: 8))])
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                func inControls(_ controls: [AIMPSkinLayout.Control]) -> AIMPSkinLayout.Control? {
+                    for control in controls {
+                        if control.control.name == "Key" { return control }
+                        if let found = inControls(control.controls) { return found }
+                    }
+                    return nil
+                }
+                return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            return frame
+        }
+        XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
+        XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
+    }
+
     func testColoursFollowResourcesAndLinks() throws {
         func resource(_ xml: String) throws -> AIMPSkinResource { AIMPSkinResource(["Resource": try Self.node(xml)]) }
         let resources = [
@@ -764,6 +844,13 @@ final class AIMPSkinModelTests: XCTestCase {
         XCTAssertEqual(AIMPSkin.resource("Start", in: resources, links: ["Start": "R0"])?.entry?.value, "End", "a link, then the aliases")
         resources["R12"] = try resource(#"<property name="Resource" link="R3"/>"#)
         XCTAssertNil(AIMPSkin.resource("R0", in: resources), "a loop nine names round")
+        // A hostile 50,000-name chain resolves in one pass, the first-named last.
+        var long: [String: AIMPSkinResource] = ["L50000": try resource(#"<property name="Resource" value="End"/>"#)]
+        for step in 0..<50_000 { long["L\(step)"] = try resource("<property name=\"Resource\" link=\"L\(step + 1)\"/>") }
+        let chain = try XCTUnwrap(AIMPSkin.resource("L0", in: long)?.chain)
+        XCTAssertEqual(chain.count, 50_001)
+        XCTAssertEqual(chain.first?.value, "End", "the terminal resource first")
+        XCTAssertEqual(chain.last?.alias, "L1", "the first-named last")
     }
 
     /// A setting a control declares over its font resource stays when a script repoints the resource,
@@ -779,6 +866,29 @@ final class AIMPSkinModelTests: XCTestCase {
         let drawn = font.resolved(in: resources, links: ["Font.Big": "Font.Small"])
         XCTAssertEqual(drawn.height, 20, "declared, though the resource gave the same")
         XCTAssertEqual(drawn.name, "Tahoma", "left to the resource")
+    }
+
+    /// A repointed font resource brings its height's kind (letters' or line's) with its height, and
+    /// its `ColorID` in place of the one the old resource gave; a `ColorID` the control declared stays.
+    func testARepointedFontResourceBringsItsEmHeightAndColorID() throws {
+        func resource(_ xml: String) throws -> AIMPSkinResource { AIMPSkinResource(["Resource": try Self.node(xml)]) }
+        let resources = [
+            "Font.Light": try resource(#"<property name="Resource"><property name="Height" value="-20"/><property name="ColorID" value="Light"/></property>"#),
+            "Font.Dark": try resource(#"<property name="Resource"><property name="Height" value="20"/><property name="ColorID" value="Dark"/></property>"#),
+            "Light": try resource(#"<property name="Resource"><property name="Value" value="4294967295"/></property>"#),
+            "Dark": try resource(#"<property name="Resource"><property name="Value" value="4278190080"/></property>"#),
+        ]
+        let font = AIMPSkinFont(try Self.node(#"<property name="Font"><property name="ID" value="Font.Light"/></property>"#), resources: resources)
+        XCTAssertTrue(font.emHeight)
+        XCTAssertEqual(font.colorID, "Light")
+        let drawn = font.resolved(in: resources, links: ["Font.Light": "Font.Dark"])
+        XCTAssertEqual(drawn.height, 20)
+        XCTAssertFalse(drawn.emHeight, "the line's height, as the new resource has it")
+        XCTAssertEqual(drawn.colorID, "Dark", "the inherited ColorID follows the resource")
+        XCTAssertEqual(drawn.color, 0xFF00_0000)
+        let own = AIMPSkinFont(try Self.node(#"<property name="Font"><property name="ID" value="Font.Light"/><property name="ColorID" value="Light"/></property>"#),
+                               resources: resources)
+        XCTAssertEqual(own.resolved(in: resources, links: ["Font.Light": "Font.Dark"]).colorID, "Light", "declared by the control")
     }
 
     /// A resource's empty `link` names nothing: its nested `ID` does.

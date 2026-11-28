@@ -81,6 +81,9 @@ struct AIMPSkinDataflow {
         return remainder < 0 ? remainder + module : remainder
     }
 
+    /// `page` of a group of `count` pages, wrapping both ways, as a click or a script turns it.
+    static func wrappedPage(_ page: Int, count: Int) -> Int { ((page % count) + count) % count }
+
     /// The page a group shows: what its `ActivePage` binding reads, else what a key or script
     /// turned it to, else the first.
     func activePage(_ group: String, depth: Int = 0) -> Int {
@@ -169,10 +172,19 @@ struct AIMPSkinDataflow {
     func inputs(of link: AIMPSkinLink, depth: Int = 0) -> [Double] {
         guard case .concatenator(let name) = link.read, depth < DepthLimit.concatenators else { return [value(of: link)] }
         return memo.cached(\.inputs, name, depth: depth) {
-            var numbers = (skin.index.providers[name]?.bindings.links ?? []).flatMap { input -> [Double] in
+            let provider = skin.index.providers[name]
+            var numbers = (provider?.bindings.links ?? []).flatMap { input -> [Double] in
                 let numbers = inputs(of: input, depth: depth + 1)
                 guard input.pin == "FileInfo" else { return numbers }
                 return numbers + [Double(host.player.templateFingerprint(input.textFormat ?? "%T"))]
+            }
+            // Its own `Expression` too, as `concatenatorText` reads it: a script that replaces it
+            // changes the text with no input moving, and one showing the playing track's fields
+            // (`%TC`, `%T`) moves with them. Its inputs' fields (`%TextValue1`) are counted above.
+            let expression = state.script[name].expression ?? provider?.template ?? "%TextValue1"
+            numbers.append(Double(expression.hashValue))
+            if expression.replacingOccurrences(of: #"%(Text)?Value\d+"#, with: "", options: [.regularExpression, .caseInsensitive]).contains("%") {
+                numbers.append(Double(host.player.templateFingerprint(expression)))
             }
             if numbers.count > Self.mostInputs {
                 var hasher = Hasher()

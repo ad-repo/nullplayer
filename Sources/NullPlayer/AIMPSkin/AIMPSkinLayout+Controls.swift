@@ -30,20 +30,28 @@ extension AIMPSkinLayout {
             // Clicks too stop at the item's edge, a window's: Soot's play/pause, prev and next are
             // 400-px squares over their panels, each taking clicks only within its own.
             if !outlives(control) {
-                made.targets = made.targets.compactMap { target in
-                    guard !rect.contains(target.rect) else { return target }
-                    let shown = target.rect.intersection(rect)
-                    guard !shown.isNull, !shown.isEmpty else { return nil }
-                    var target = target
-                    target.visibleRect = shown
-                    return target
-                }
+                made.targets = Self.stopped(made.targets, at: rect)
+                // A view's scroll bar has its target once its view is laid out (`withScrollBars`).
+                if case .viewScrollBar = control.kind { made.hitClip = rect }
             }
             placed.append(made)
         }
         placed += held.filter(isPlaylist).compactMap { place($0, in: rect) }
         placed += held.filter(scrolls).compactMap { place($0, in: rect) }
         return placed
+    }
+
+    /// `targets` taking clicks only within their item's `rect`; those wholly outside it go. A
+    /// target's `rect` stays, for its mask, its local coordinates and a bar's thumb.
+    static func stopped(_ targets: [AIMPSkinTarget], at rect: CGRect) -> [AIMPSkinTarget] {
+        targets.compactMap { target in
+            guard !rect.contains(target.rect) else { return target }
+            let shown = target.rect.intersection(rect)
+            guard !shown.isNull, !shown.isEmpty else { return nil }
+            var target = target
+            target.visibleRect = shown
+            return target
+        }
     }
 
     /// A control placed in `parent`, then the controls nested in it (a `Panel` holding animators);
@@ -262,9 +270,13 @@ extension AIMPSkinLayout {
     }
 
     /// The playlist's scroll bar: the thumb as long as the share of the playlist's rows in view.
-    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, in rect: CGRect, playlistRows: Int) -> (Look, [AIMPSkinTarget]) {
+    /// Its range ends at the last row that can be at the top (`lastTop`); without a list laid out
+    /// before it, where `playlistRows` rows leave it.
+    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, in rect: CGRect, playlistRows: Int,
+                           lastTop: Int?) -> (Look, [AIMPSkinTarget]) {
         let lists = flow.state.lists
-        let total = flow.host.playlistIndices(matching: lists.playlistSearch).count, maxTop = max(0, total - playlistRows)
+        let total = flow.host.playlistIndices(matching: lists.playlistSearch).count
+        let maxTop = lastTop ?? max(0, total - playlistRows)
         let picture = flow.image(thumb)
         let top = min(max(0, lists.playlistTop), maxTop)
         let (length, share) = Self.thumb(picture, length: rect.height, visible: CGFloat(playlistRows), total: CGFloat(total),
@@ -296,15 +308,17 @@ extension AIMPSkinLayout {
     /// it, in drawing order (ten before any): the bar may sit in another item than its list (21 of
     /// the gate set's playlist windows).
     func withScrollBars(_ tree: Item) -> Item {
-        var shown = 10
+        var shown = 10, lastTop: Int?
         func resized(_ control: Control) -> Control {
             var control = control
-            if case .playlist(_, let rows, _, _) = control.look { shown = rows.visible }
+            if case .playlist(_, let rows, _, _) = control.look { (shown, lastTop) = (rows.visible, rows.lastTop) }
             if case .playlistScrollBar(let thumb) = control.control.kind {
-                (control.look, control.targets) = scrollBar(control.control, thumb: thumb, in: control.rect, playlistRows: shown)
+                (control.look, control.targets) = scrollBar(control.control, thumb: thumb, in: control.rect, playlistRows: shown,
+                                                            lastTop: lastTop)
             }
             if case .viewScrollBar(let view, let thumb) = control.control.kind, let scroll = scrolls[view] {
                 (control.look, control.targets) = viewScrollBar(control.control, view: view, scroll: scroll, thumb: thumb, in: control.rect)
+                if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
             }
             control.controls = control.controls.map(resized)
             return control
@@ -475,8 +489,9 @@ extension AIMPSkinLayout {
         if key.isKey, flow.boundValue(control, "Accessibility") == 0 {
             // One drawn in runs of three a state (normal, hot, pressed) has no disabled frame: it
             // shows its state's own. M5's radio dots switch themselves off once chosen, and frame
-            // 3 is the first lit one: every dot lit.
-            if isButton, count >= 4 { frame = perStateFrames == 3 ? stateFrame : 3 }
+            // 3 is the first lit one: every dot lit. In runs of four or more, the disabled frame is
+            // the fourth of its state's run: an on key turned off keeps its lit glyph.
+            if isButton, count >= 4 { frame = perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3 }
             return (look(frame), [])
         }
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and

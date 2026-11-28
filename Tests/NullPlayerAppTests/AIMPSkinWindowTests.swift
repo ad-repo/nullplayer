@@ -83,6 +83,57 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertNil(sizing.unmaximized)
     }
 
+    /// A drag from a maximized form, past four times its natural size: the edge it does not move
+    /// keeps its size, and the one it moves may stay up to where it started.
+    func testADragFromMaximizedKeepsTheEdgeItDoesNotMove() {
+        var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 4)
+        sizing.toggleMaximized(screen: CGSize(width: 1000, height: 800), scale: 1)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 800))
+        sizing.drag = (NSPoint(x: 500, y: 500), sizing.canvas, false, true)
+        XCTAssertNil(sizing.dragged(to: NSPoint(x: 500, y: 499), scale: 1), "held at the size it started from, its width kept")
+        XCTAssertEqual(sizing.dragged(to: NSPoint(x: 500, y: 600), scale: 1), CGSize(width: 1000, height: 700))
+        sizing.canvas = CGSize(width: 150, height: 60)
+        sizing.drag = (NSPoint(x: 500, y: 500), sizing.canvas, true, true)
+        XCTAssertEqual(sizing.dragged(to: NSPoint(x: 2000, y: 0), scale: 1), CGSize(width: 400, height: 200),
+                       "a form within its limits keeps them")
+    }
+
+    /// A control under the pointer that stops being drawn (a page turned away) has its pointer left;
+    /// a skin switch forgets the old skin's.
+    func testAControlNoLongerDrawnIsLeftAndASkinSwitchForgetsThem() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        var frame = try XCTUnwrap(view.drawnFrame)
+        frame.mouseHandlers = [.init(name: "Lamp", rect: CGRect(x: 0, y: 0, width: 20, height: 20), enter: nil, move: nil, leave: "LampLeave")]
+        view.drawnFrame = frame
+        view.runMouseHandlers(at: CGPoint(x: 5, y: 5))
+        XCTAssertEqual(view.pointerOverHandlers["Lamp"], .some("LampLeave"))
+        frame.mouseHandlers = []
+        view.drawnFrame = frame
+        view.runMouseHandlers(at: CGPoint(x: 5, y: 5))
+        XCTAssertTrue(view.pointerOverHandlers.isEmpty, "no longer drawn: left")
+
+        view.pointerOverHandlers["Lamp"] = .some(nil)
+        view.runtime = AIMPSkinRuntime(skin: runtime.skin, player: .probe)
+        XCTAssertTrue(view.pointerOverHandlers.isEmpty, "not the new skin's")
+    }
+
+    /// A UI scale change draws the skin again at it, not the old frame enlarged.
+    func testAScaleChangeDrawsTheSkinAgainAtIt() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLibraryHostTests.skin(), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let before = try XCTUnwrap(view.drawnFrame?.image.width)
+        view.uiScale = 2
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(view.drawnFrame?.image.width, before * 2)
+    }
+
     func testAPressHandsOverToTheKnobUnderItOnceThePointerMoves() {
         let press = AIMPSkinPress()
         let key = AIMPSkinTarget(control: .init(value: 1), name: "Mute", kind: .action(.playerVolumeMute), rect: .zero)

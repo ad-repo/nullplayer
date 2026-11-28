@@ -45,6 +45,8 @@ final class AIMPSkinAudioEngineHost {
         var discNumber = 0
         var created: Date?
         var modified: Date?
+        /// Whether the library knew the track; a file it did not is looked up again after a scan.
+        var inLibrary = false
     }
 
     /// The playlist's rows, and which build of them they are; `playlistDirty` until rebuilt after a change.
@@ -57,6 +59,8 @@ final class AIMPSkinAudioEngineHost {
     private var fileSizes: [URL: Int64] = [:]
     /// Files whose size the background queue is reading now.
     private var sizing: Set<URL> = []
+    /// Files whose size could not be read, not asked again until the playlist next changes.
+    private var unreadableSizes: Set<URL> = []
 
     private var mutedVolume: Float?
     /// Where the skin's effect knobs were left.
@@ -186,13 +190,16 @@ final class AIMPSkinAudioEngineHost {
         // What only the library knows (year, size, rating, plays), and the file's dates, looked up
         // once per track, off main: the library answers through its own queue, which a scan can hold.
         Self.background.async { [weak self] in
-            let found = MediaLibrary.shared.findTrack(byURL: url).map { track -> Details in
-                let file = url.isFileURL ? try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]) : nil
-                return Details(year: track.year ?? 0, size: track.fileSize, rating: track.rating.map { ($0 + 1) / 2 },
-                               playCount: track.playCount, lastPlayed: track.lastPlayed, trackNumber: track.trackNumber ?? 0,
-                               discNumber: track.discNumber ?? 0,
-                               created: file?.creationDate, modified: file?.contentModificationDate)
-            }
+            // The file's dates for any local file, in the library or not; the rest only from the library.
+            let file = url.isFileURL ? try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]) : nil
+            let library = MediaLibrary.shared.findTrack(byURL: url)
+            var found = library.map { track in
+                Details(year: track.year ?? 0, size: track.fileSize, rating: track.rating.map { ($0 + 1) / 2 },
+                        playCount: track.playCount, lastPlayed: track.lastPlayed, trackNumber: track.trackNumber ?? 0,
+                        discNumber: track.discNumber ?? 0, inLibrary: true)
+            } ?? (file != nil ? Details() : nil)
+            found?.created = file?.creationDate
+            found?.modified = file?.contentModificationDate
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -206,7 +213,7 @@ final class AIMPSkinAudioEngineHost {
 
     /// A library lookup for the playing track that found nothing is made again (`playbackDidChange`).
     private func retryMissingDetails() {
-        guard details == nil, detailsTrack != nil else { return }
+        guard details?.inLibrary != true, detailsTrack != nil else { return }
         detailsTrack = nil
         playbackDidChange()
     }
@@ -229,7 +236,11 @@ final class AIMPSkinAudioEngineHost {
 
     /// The playlist, a track's tags, or Show Artist / Show Album changed: the rows are rebuilt at
     /// the next `refreshPlaylist`, once for a burst of changes.
-    func playlistChanged() { playlistDirty = true }
+    func playlistChanged() {
+        playlistDirty = true
+        // A size that could not be read (a volume away) is tried again on the next change.
+        unreadableSizes = []
+    }
 
     /// Rebuilds the rows if the playlist changed since the last time, before a snapshot is taken.
     /// Each track's text is made once per key, so a change costs only the tracks it brings in;
@@ -246,7 +257,7 @@ final class AIMPSkinAudioEngineHost {
                                                                 track.duration.map(Self.seconds) ?? 0)
             texts[key] = text
             let bytes = fileSizes[track.url]
-            if bytes == nil, track.url.isFileURL { unsized.append(track.url) }
+            if bytes == nil, track.url.isFileURL, !unreadableSizes.contains(track.url) { unsized.append(track.url) }
             // Grouped as AIMP groups a playlist by default: by the file's folder; a stream by its album.
             let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : track.album ?? ""
             return .init(title: text.title, seconds: text.seconds, bytes: bytes ?? 0, group: group,
@@ -264,15 +275,17 @@ final class AIMPSkinAudioEngineHost {
         guard !pending.isEmpty else { return }
         Self.background.async { [weak self] in
             let sizes = pending.map { url in
-                (url, ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0)
+                (url, ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value)
             }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     for (url, size) in sizes {
-                        self.fileSizes[url] = size
+                        // A failed read is not a zero-byte file: not kept, so a later change reads it again.
+                        if let size { self.fileSizes[url] = size } else { self.unreadableSizes.insert(url) }
                         self.sizing.remove(url)
                     }
+                    guard sizes.contains(where: { $0.1 != nil }) else { return }
                     self.playlistDirty = true
                     self.onBackgroundUpdate()
                 }

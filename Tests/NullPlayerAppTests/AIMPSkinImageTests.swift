@@ -26,6 +26,45 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTarget.topmost([options, about], at: CGPoint(x: 285, y: 134))?.name, "About", "no picture: its rect")
     }
 
+    /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
+    /// target (the window moves), one on a key in it the key.
+    func testAClickOnAScrollViewsBareFaceReachesNoTarget() {
+        let area = AIMPSkinTarget(control: .init(value: Int.min), name: "View", kind: .viewScroll(view: "View", maxTop: 50, thumb: 0),
+                                  rect: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let key = AIMPSkinTarget(control: .init(value: 1), name: "Key", kind: .action(.options), rect: CGRect(x: 10, y: 10, width: 20, height: 20))
+        XCTAssertNil(AIMPSkinTarget.topmost([area, key], at: CGPoint(x: 60, y: 60)))
+        XCTAssertEqual(AIMPSkinTarget.topmost([area, key], at: CGPoint(x: 15, y: 15))?.name, "Key")
+    }
+
+    /// A target cut by what holds it is in sight only where it shows, for the wheel and drags as for clicks.
+    func testAClippedTargetIsInSightOnlyWhereItShows() {
+        var slider = AIMPSkinTarget(control: .init(value: 1), name: "Slider", kind: .seek, rect: CGRect(x: 0, y: 0, width: 100, height: 10))
+        slider.visibleRect = CGRect(x: 0, y: 0, width: 50, height: 10)
+        XCTAssertTrue(slider.isInSight(at: CGPoint(x: 20, y: 5)))
+        XCTAssertFalse(slider.isInSight(at: CGPoint(x: 70, y: 5)), "the hidden half")
+        XCTAssertFalse(slider.hit(CGPoint(x: 70, y: 5)))
+    }
+
+    /// A control held in a smaller one shows its tooltip only over the part that draws.
+    @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <controls><control class="Panel" name="Holder"><properties><property name="PlaceInfo" margins="10,10,0,0" Size="50,40"/></properties>
+            <controls><control class="Button" name="Child"><properties><property name="Bindings">
+              <link Source="acPlayerPlay" TargetPin="Action"/><link Source="acPlayerPlay" TargetPin="Hint"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="100,20"/></properties></control></controls>
+          </control></controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let child = try XCTUnwrap(frame.namedRects["Child"])
+        XCTAssertGreaterThan(child.width, 60, "the child is wider than its holder")
+        XCTAssertNotNil(frame.hint(at: CGPoint(x: child.minX + 5, y: child.midY)))
+        XCTAssertNil(frame.hint(at: CGPoint(x: child.minX + 70, y: child.midY)), "past the holder's edge, where it does not draw")
+    }
+
     func testFramesOfASideBySideStripAreItsColumns() throws {
         // Three 2×1 frames side by side: each pixel's blue byte is its x.
         let image = Self.ase(width: 6, height: 1, frames: 3, stacked: false, budget: AIMPSkinPixelBudget()) { x, _ in UInt8(x) }
@@ -58,6 +97,35 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(decodes, 3, "the first stayed")
         XCTAssertNotNil(pictures[1].frame(0))
         XCTAssertEqual(decodes, 4, "the second decodes again")
+    }
+
+    /// A picture released while decoded gives its charge back: left in the budget, the charge was
+    /// never subtracted, and live pictures were let go early.
+    func testAReleasedPictureGivesBackItsPixels() throws {
+        let budget = AIMPSkinPixelBudget(limit: 100)
+        do {
+            let released = Self.ase(width: 10, height: 1, frames: 1, stacked: false, budget: budget) { _, _ in 1 }
+            XCTAssertNotNil(released.frame(0))
+            XCTAssertEqual(budget.residentPixels, 10)
+        }
+        let kept = Self.ase(width: 20, height: 1, frames: 1, stacked: false, budget: budget) { _, _ in 1 }
+        XCTAssertNotNil(kept.frame(0))
+        XCTAssertEqual(budget.residentPixels, 20)
+    }
+
+    /// A nine-sliced picture whose margins are wider than its rect keeps its corners unscaled, cut
+    /// at the rect's edge: nothing is drawn beside it.
+    func testNineSliceMarginsWiderThanTheRectStayInsideIt() throws {
+        let image = Self.ase(width: 10, height: 10, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), margins: [4, 0, 4, 0]) { _, _ in 9 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 30, height: 10, bitsPerComponent: 8, bytesPerRow: 30 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 10, y: 0, width: 3, height: 10))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ x: Int) -> UInt8 { bytes[5 * 30 * 4 + x * 4 + 3] }
+        XCTAssertEqual((10..<13).map(alpha), [255, 255, 255])
+        XCTAssertEqual(alpha(9), 0, "the right corner does not run out past the left edge")
+        XCTAssertEqual(alpha(13), 0, "the left corner does not run out past the right edge")
     }
 
     func testCoversBlurOncePerCoverAndLevel() throws {
@@ -116,13 +184,14 @@ final class AIMPSkinImageTests: XCTestCase {
     // MARK: - Building pictures
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
-    private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget,
+    private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
                             blue: (Int, Int) -> UInt8, onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
         var header = [UInt8](repeating: 0, count: 70)
         header.replaceSubrange(0..<8, with: Array("ASEIMG32".utf8))
         func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
         put(frames, at: 18)
         header[27] = stacked ? 1 : 0
+        for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
         put(width, at: 62)
         put(height, at: 66)
         var pixels: [UInt8] = []

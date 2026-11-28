@@ -62,10 +62,17 @@ extension AIMPSkinIndex {
             for source in sources where shownWith[source]?.contains(page) == true { mirrors[page] = source }
         }
         names.groups = Set(groups.keys)
+        // An unopened form's group follows its own `ActivePage` link too, unless a shown form's
+        // group of the name came first (as `groups` reads them).
+        var shownGroups = Set<String>()
         for node in nodes where node.tag == "item" {
             guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup else { continue }
-            pageLinks[name] = node.properties["Bindings"]?.children("link").first { $0["TargetPin"] == "ActivePage" }
-                .map { AIMPSkinLink($0, names: names) }
+            shownGroups.insert(name)
+            pageLinks[name] = Self.pageLink(node, names: names)
+        }
+        for node in unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {
+            guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
+            pageLinks[name] = Self.pageLink(node, names: names)
         }
         for node in providerNodes {
             guard let name = node["name"], providers[name] == nil else { continue }
@@ -135,6 +142,14 @@ extension AIMPSkinIndex {
         for (group, pages) in groups where elsewhere.contains(group) && pages.contains(where: shownSources.contains) {
             elsewhere.subtract([group] + pages)
         }
+        // A name a shown form holds is the shown one, as lookups find it.
+        elsewhere.subtract(nodes.compactMap { $0["name"] })
+    }
+
+    /// A tabbed group's `ActivePage` link.
+    private static func pageLink(_ node: AIMPNode, names: Names) -> AIMPSkinLink? {
+        node.properties["Bindings"]?.children("link").first { $0["TargetPin"] == "ActivePage" }
+            .map { AIMPSkinLink($0, names: names) }
     }
 
     /// Vega MP-120's tape counter, `CounterPosition`, is a counter bound to nothing that its script

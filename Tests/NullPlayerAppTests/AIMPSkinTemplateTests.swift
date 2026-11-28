@@ -12,6 +12,16 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;.;)", host: host, value: 159), "2.39")
     }
 
+    /// The text limit is bytes, and a cut falls between code points.
+    func testTextIsCutToItsByteLimitBetweenCodePoints() {
+        let host = AIMPSkinHostState()
+        let text = AIMPSkinTemplate.format("%Value1", host: host, variables: ["Value1": String(repeating: "é", count: 4_096)])
+        XCTAssertEqual(text.utf8.count, AIMPSkinTemplate.textLimit)
+        XCTAssertEqual(text, String(repeating: "é", count: 2_048))
+        XCTAssertEqual(AIMPSkinTemplate.clipped("a" + String(repeating: "é", count: 2_048)), "a" + String(repeating: "é", count: 2_047),
+                       "a two-byte letter that would pass the limit is left out whole")
+    }
+
     func testIfTakesEmptyAndZeroAsFalse() {
         let host = AIMPSkinHostState()
         // Terran's timer: its counter reads 0 until clicked, and the track's time shows till then.

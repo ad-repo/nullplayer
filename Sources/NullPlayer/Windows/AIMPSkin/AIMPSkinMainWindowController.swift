@@ -91,9 +91,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             self?.engineHost.playlistChanged()
             self?.refreshHostState()
         }
-        // A hidden form gives the library browser up, and the windows still showing lists take it back.
-        forms.onFormHidden = { [weak self] view in
-            guard let self, self.libraryHost.release(from: view) else { return }
+        // A hidden form, or a view whose lists went away, gives the library browser up, and the
+        // windows still showing lists take it back.
+        forms.onFormHidden = { [weak self] view in self?.libraryHost.release(from: view) }
+        libraryHost.onGiveUp = { [weak self] in
+            guard let self else { return }
             self.skinView.reportLibraryArea()
             self.forms.reportLibraryAreas()
         }
@@ -404,9 +406,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }
 
     func prepareForUITeardown() {
-        runtime?.stop()
         engineHost.stop()
+        // After the form windows: each view's detach updates the clock, which a playing deck on
+        // screen would start again.
         forms.teardown()
+        runtime?.stop()
         libraryHost.teardown()
         levelModel.stop()
         skinLoad.cancel()

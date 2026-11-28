@@ -66,14 +66,8 @@ extension AIMPSkinDataflow {
         case .template(let template): return AIMPSkinTemplate.format(template, host: host)
         case .file(let template):
             let text = AIMPSkinTemplate.format(template, host: host)
-            // An `Expression` on the link reads the text as a number, and shows what it makes of it:
-            // Sony Media Tower's `%IN` through `Value MOD 10000` shows 1, not "01" (AIMP 5.40).
-            if let link = control.bindings.links.first(where: { $0.pin == "FileInfo" && $0.target == "DisplayValue" }),
-               link.shape != nil, let number = Double(text.trimmingCharacters(in: .whitespaces)) {
-                let shaped = link.shaped(number)
-                return shaped.isFinite ? Int(exactly: shaped).map(String.init) ?? String(shaped) : text
-            }
-            return text
+            guard let link = control.bindings.links.first(where: { $0.pin == "FileInfo" && $0.target == "DisplayValue" }) else { return text }
+            return Self.shapedFileText(text, through: link)
         case .concatenation(let inputs, let template):
             if let source = control.bindings["DisplayValue"]?.source, state.script[source].expression != nil {
                 return concatenatorText(source)
@@ -84,6 +78,15 @@ extension AIMPSkinDataflow {
             if let template { return AIMPSkinTemplate.format(template, host: host, value: value) }
             return Self.text(of: value, read: link.read)
         }
+    }
+
+    /// A file's formatted tags through `link`'s `Expression`, which reads the text as a number and
+    /// gives what it makes of it: Sony Media Tower's `%IN` through `Value MOD 10000` shows 1, not
+    /// "01" (AIMP 5.40). No expression, or text that is no number, stays as formatted.
+    static func shapedFileText(_ text: String, through link: AIMPSkinLink) -> String {
+        guard link.shape != nil, let number = Double(text.trimmingCharacters(in: .whitespaces)) else { return text }
+        let shaped = link.shaped(number)
+        return shaped.isFinite ? Int(exactly: shaped).map(String.init) ?? String(shaped) : text
     }
 
     /// A text provider's template over its inputs. An input that is another concatenator's

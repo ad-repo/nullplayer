@@ -114,23 +114,27 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// another size than the rect is sampled as the picture is drawn stretched over it, so the clear
     /// part of a stretched control is not clickable.
     func hit(_ point: CGPoint) -> Bool {
-        guard rect.contains(point), visibleRect?.contains(point) ?? true else { return false }
+        guard isInSight(at: point) else { return false }
         guard let mask, mask.width > 0, mask.height > 0, rect.width > 0, rect.height > 0 else { return true }
         let x = Int((point.x - rect.minX) * CGFloat(mask.width) / rect.width)
         let y = Int((point.y - rect.minY) * CGFloat(mask.height) / rect.height)
         return mask.covers(min(x, mask.width - 1), min(y, mask.height - 1))
     }
 
+    /// Whether `point` (skin pixels) is on the part of it in sight: inside its rect and any clip a
+    /// scroll view or what holds it puts on it, whatever its picture draws there.
+    func isInSight(at point: CGPoint) -> Bool { rect.contains(point) && visibleRect?.contains(point) ?? true }
+
     /// Of `targets` (topmost last), the one a click at `point` reaches: the topmost hit, unless its
     /// picture is clear there and another is under it; past each clear one to the first drawn
     /// there, else the one just under.
     static func topmost(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
-        let hits = targets.filter { $0.hit(point) }
+        // Never to a scroll view's own area, which takes the wheel but no clicks: a press on its bare
+        // face moves the window; M5's switches and dots are clear in their middles.
+        let hits = targets.filter { $0.hit(point) && !$0.isScrollArea }
         guard let top = hits.last else { return nil }
         guard top.isClear(at: point) else { return top }
-        // Never to a scroll view's own area, which takes the wheel but no clicks: M5's switches
-        // and dots are clear in their middles.
-        let under = hits.dropLast().filter { !$0.isScrollArea }
+        let under = hits.dropLast()
         return under.last(where: { !$0.isClear(at: point) }) ?? under.last ?? top
     }
 

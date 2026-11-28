@@ -248,6 +248,13 @@ extension AIMPSkinScript {
                     // A script error in the counter's script ends that script where it was raised, as
                     // `setCounter` always has; it is not the moving script's to stop on.
                 }
+                // Its script may leave it elsewhere (`State := 0` after a move to 1): its windows
+                // follow where it ends, not where it was moved to.
+                if let after = state.script[name].counter, after != value {
+                    for each in skin.index.windowCounters[name] ?? [] {
+                        state.override(visible: each.link.shaped(Double(after)) != 0, of: each.form, gateFrom: flow)
+                    }
+                }
             }
         }
 

@@ -135,7 +135,8 @@ extension AIMPSkinScript {
             case .uppercase: return value(.string(text(0).uppercased()))
             case .lowercase: return value(.string(text(0).lowercased()))
             case .format: return value(.string(try AIMPSkinScript.format(text(0), args.count > 1 ? args[1] : .none)))
-            case .round: return value(.number(number(0).rounded()))
+            // Delphi's `Round`, which FastScript calls, rounds a half to even: `Round(2.5)` is 2.
+            case .round: return value(.number(number(0).rounded(.toNearestOrEven)))
             case .trunc: return value(.number(number(0).rounded(.towardZero)))
             case .frac: return value(.number(number(0) - number(0).rounded(.towardZero)))
             case .abs: return value(.number(Swift.abs(number(0))))
@@ -201,13 +202,13 @@ extension AIMPSkinScript {
                 // fraction, `EncodeTime(12, 0, 0, 0)` read back as 11:59:59.999. A fraction that rounds
                 // up to the next midnight is midnight.
                 let day = 86_400_000
-                let ms = AIMPSkinScript.integer(((number(0) - number(0).rounded(.down)) * Double(day)).rounded()) % day
+                let ms = AIMPSkinScript.integer((Self.split(number(0)).time * Double(day)).rounded()) % day
                 return (.none, [1: .number(Double(ms / 3_600_000)), 2: .number(Double(ms / 60_000 % 60)),
                                 3: .number(Double(ms / 1_000 % 60)), 4: .number(Double(ms % 1_000))])
             case .decodeDate:
-                let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Self.date(number(0)))
+                let parts = Self.civil.dateComponents([.year, .month, .day], from: Self.civilInstant(number(0)))
                 return (.none, [1: .number(Double(parts.year ?? 0)), 2: .number(Double(parts.month ?? 0)), 3: .number(Double(parts.day ?? 0))])
-            case .dayOfWeek: return value(.number(Double(Calendar(identifier: .gregorian).component(.weekday, from: Self.date(number(0))))))
+            case .dayOfWeek: return value(.number(Double(Self.civil.component(.weekday, from: Self.civilInstant(number(0))))))
             case .formatDateTime: return value(.string(Self.format(dateTime: number(1), pattern: text(0))))
             case .dateTimeToStr: return value(.string(Self.format(dateTime: number(0), pattern: "dd.mm.yyyy hh:nn:ss")))
             case .timeToStr: return value(.string(Self.format(dateTime: number(0), pattern: "hh:nn:ss")))
@@ -234,15 +235,25 @@ extension AIMPSkinScript {
             return local.timeIntervalSince(epoch) / 86_400
         }
 
-        static func date(_ dateTime: Double) -> Date {
-            let local = epoch.addingTimeInterval(dateTime * 86_400)
-            return local.addingTimeInterval(-TimeInterval(TimeZone.current.secondsFromGMT(for: local)))
+        /// A `TDateTime`'s day, toward zero, and its time of day, unsigned: Delphi reads -1.25 as
+        /// 1899-12-29 06:00, the day before the epoch and a quarter of it.
+        static func split(_ dateTime: Double) -> (day: Double, time: Double) {
+            let day = dateTime.rounded(.towardZero)
+            return (day, Swift.abs(dateTime - day))
+        }
+
+        /// The civil date and time a `TDateTime` holds, as an instant read in `civil` (UTC): its
+        /// fields are the civil ones, with no time zone to cross (a local offset looked up again
+        /// at the encoded value is the other side of a DST change near it).
+        static func civilInstant(_ dateTime: Double) -> Date {
+            let (day, time) = split(dateTime)
+            return epoch.addingTimeInterval((day + time) * 86_400)
         }
 
         /// Delphi's `FormatDateTime` for the letters skins use: `yyyy` `yy` `mm` `m` `dd` `d` `hh` `h`
         /// `nn` `n` `ss` `s` `zzz`; anything else (`:`, `.`, quoted text) as written.
         static func format(dateTime: Double, pattern: String) -> String {
-            let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: date(dateTime))
+            let parts = civil.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: civilInstant(dateTime))
             var out = "", chars = Array(pattern)[...]
             var afterHour = false
             while let c = chars.first {
@@ -314,8 +325,11 @@ extension AIMPSkinScript {
             var text: String
             switch kind.lowercased() {
             case "d", "u":
-                text = String(AIMPSkinScript.integer(value.number))
+                // Precision counts digits, the sign before them: `%.3d` of -7 is `-007`.
+                let number = AIMPSkinScript.integer(value.number)
+                text = String(number.magnitude)
                 if let precision, text.count < precision { text = String(repeating: "0", count: precision - text.count) + text }
+                if number < 0 { text = "-" + text }
             case "f", "n": text = String(format: "%.\(precision ?? 2)f", value.number)
             case "x": text = String(AIMPSkinScript.integer(value.number), radix: 16, uppercase: true)
             // `%.3s` keeps the first three characters, as Delphi's does.

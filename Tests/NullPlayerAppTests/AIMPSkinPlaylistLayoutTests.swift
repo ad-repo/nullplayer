@@ -27,6 +27,15 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         XCTAssertEqual(rows.slots.map(\.row), [3, 4])
     }
 
+    /// The last row that can be at the top is where the last rows fit at the bottom, not the count
+    /// less the rows in view at the top: a header band on the last track lets one row fewer show.
+    func testRowsKnowTheLastRowThatCanBeAtTheTop() {
+        let rows = AIMPSkinLayout.Rows(top: 0, count: 10, room: 30) { row in (row == 9 ? 10 : 0, 10) }
+        XCTAssertEqual(rows.visible, 3)
+        XCTAssertEqual(rows.lastTop, 8, "rows 8 and 9 (its header and itself) fill the 30 px")
+        XCTAssertEqual(AIMPSkinLayout.Rows(top: 0, count: 2, room: 30) { _ in (0, 10) }.lastTop, 0, "all in view")
+    }
+
     /// AIMP's second line: `MP3 :: 22 kHz, 32 kbps, 614.13 KB`.
     func testATracksDetailsReadAsAIMPs() {
         let row = AIMPSkinPlayerSnapshot.Playlist.Row(title: "Sample Artist - Sample Track 1", seconds: 158, bytes: 628_869,

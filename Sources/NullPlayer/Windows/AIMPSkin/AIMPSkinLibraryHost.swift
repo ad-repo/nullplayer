@@ -25,13 +25,19 @@ final class AIMPSkinLibraryHost {
 
     /// The browser, while one is made.
     var browserView: NSView? { surface?.view }
+    /// The browser left the view it was in (its lists gone, or its window hidden): the views still
+    /// on screen report their areas again, and one with lists takes it.
+    var onGiveUp: (() -> Void)?
 
     /// `view` laid its library lists out at `rect` (its own points; nil: it shows none now) in the
     /// skin's `colours`. A view that shows no area gives the browser up; one in a window that is not
     /// on screen does not take it from one that is, and a skin form's off-screen view never takes it.
     func libraryArea(_ rect: NSRect?, colours: AIMPSkinControl.Library?, in view: AIMPSkinMainView) {
         guard let rect, !rect.isEmpty, view.window != nil else {
-            if holder === view { unmount() }
+            if holder === view {
+                unmount()
+                onGiveUp?()
+            }
             return
         }
         if let holder, holder !== view, holder.window?.isVisible == true, view.window?.isVisible != true { return }
@@ -71,13 +77,11 @@ final class AIMPSkinLibraryHost {
         style = nil
     }
 
-    /// `view`'s window went off screen: the browser leaves it, if it was there. True when it was, so
-    /// the views still on screen report their areas again and one takes it.
-    @discardableResult
-    func release(from view: AIMPSkinMainView) -> Bool {
-        guard holder === view else { return false }
+    /// `view`'s window went off screen: the browser leaves it, if it was there (`onGiveUp`).
+    func release(from view: AIMPSkinMainView) {
+        guard holder === view else { return }
         unmount()
-        return true
+        onGiveUp?()
     }
 
     private func unmount() {

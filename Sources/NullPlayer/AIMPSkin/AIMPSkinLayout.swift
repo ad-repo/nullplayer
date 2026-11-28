@@ -33,6 +33,9 @@ final class AIMPSkinLayout {
         var look: Look
         /// Its click targets, topmost last, and its tooltip.
         var targets: [AIMPSkinTarget]
+        /// Its item's rect, which a view scroll bar's clicks stop at once `withScrollBars` gives it
+        /// its target (`controls(of:in:)`).
+        var hitClip: CGRect? = nil
         let hint: String?
         /// A key wired to what NullPlayer does not do: dimmed, and its tooltip says so.
         var unavailable = false
@@ -113,6 +116,8 @@ final class AIMPSkinLayout {
 
         let first: Int
         let visible: Int
+        /// The last row that can be at the top: the first of the rows that fit at the bottom.
+        let lastTop: Int
         let slots: [Slot]
         /// The playlist and quick search they were laid out for: a click is resolved only against the
         /// rows it saw drawn (`AIMPSkinPlayerSnapshot.Playlist.generation`).
@@ -131,7 +136,8 @@ final class AIMPSkinLayout {
                 used += next.header + next.item
                 lastFirst -= 1
             }
-            first = min(max(0, top), max(0, min(lastFirst, count - 1)))
+            lastTop = max(0, min(lastFirst, count - 1))
+            first = min(max(0, top), lastTop)
             var slots: [Slot] = [], y: CGFloat = 0, whole = 0, row = first
             while row < count, y < room {
                 let size = height(row)
@@ -233,7 +239,7 @@ final class AIMPSkinLayout {
     private func scrolledTree(_ item: AIMPSkinItem, named name: String, in rect: CGRect) -> Item {
         let content = AIMPSkinAlignment.content(item, children: shownItems(of: item)) { measured($0, .frame(depth: 0)) }
         let height = max(rect.height, content.height), maxTop = height - rect.height
-        let top = min(max(0, CGFloat(flow.state.script[name].scrollTop ?? 0)), maxTop).rounded()
+        let top = min(min(max(0, CGFloat(flow.state.script[name].scrollTop ?? 0)), maxTop).rounded(), maxTop)
         scrolls[name] = Scroll(top: top, maxTop: maxTop, visible: rect.height, content: height)
         let page = CGRect(x: rect.minX, y: rect.minY - top, width: rect.width, height: height)
         var placed = Item(item: item, rect: page, controls: controls(of: item, in: page),
@@ -602,6 +608,8 @@ extension AIMPSkinLayout {
             // A scroll view takes the wheel under all it holds; what it holds takes clicks only where
             // it is in sight.
             let visible = placed.item.name == nil ? nil : placed.visible
+            // A dock site keeps what it holds inside it, as the painter clips it there.
+            let clip = visible ?? (placed.item.isDockSite ? placed.rect : nil)
             if let visible, let name = placed.item.name {
                 targets.append(AIMPSkinTarget(control: .init(value: Int.min + targets.count), name: name,
                                               kind: .viewScroll(view: name, maxTop: placed.maxTop, thumb: 0), rect: visible))
@@ -609,9 +617,9 @@ extension AIMPSkinLayout {
             let first = targets.count
             placed.controls.forEach { read($0) }
             placed.items.forEach { read($0, isItem: true) }
-            guard let visible else { return }
+            guard let clip else { return }
             // Within a scroll view inside another, a target keeps the inner one's clip as well.
-            targets.replaceSubrange(first..., with: Self.clipped(Array(targets[first...]), to: visible))
+            targets.replaceSubrange(first..., with: Self.clipped(Array(targets[first...]), to: clip))
         }
 
         /// `targets` taking clicks only within `clip` too, over any clip each has; those it hides
@@ -643,12 +651,11 @@ extension AIMPSkinLayout {
                     targets[index].wheel = wheel
                 }
             }
-            if placed.unavailable {
-                let note = AIMPSkinLayout.unavailableNote
-                hints.append((placed.rect, placed.hint.map { $0.isEmpty ? note : $0 + " (\(note.lowercased()))" } ?? note))
-            } else if let hint = placed.hint, !hint.isEmpty {
-                hints.append((placed.rect, hint))
-            }
+            // Its tooltip shows only where it draws, within what holds it (`cut`), as its clicks do.
+            let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
+            let note = AIMPSkinLayout.unavailableNote
+            let hint = placed.unavailable ? placed.hint.map { $0.isEmpty ? note : $0 + " (\(note.lowercased()))" } ?? note : placed.hint
+            if let hint, !hint.isEmpty, !shown.isNull, !shown.isEmpty { hints.append((shown, hint)) }
             if let name = control.name, input.onMouseEnter != nil || input.onMouseMove != nil || input.onMouseLeave != nil {
                 mouseHandlers.append(.init(name: name, rect: placed.rect, enter: input.onMouseEnter, move: input.onMouseMove,
                                            leave: input.onMouseLeave))

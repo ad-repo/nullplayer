@@ -7,7 +7,7 @@ import XCTest
 final class AIMPSkinPageSelectorTests: XCTestCase {
     /// A `width`×`height` `ACLIMG32` picture of `frames` frames stacked: its header, a raw `bits`
     /// chunk, and a `layt` chunk with the frame count.
-    private static func picture(_ width: Int, _ height: Int, frames: Int) -> Data {
+    static func picture(_ width: Int, _ height: Int, frames: Int) -> Data {
         func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }
         let pixels = Data(repeating: 0xFF, count: width * height * 4)
         var data = Data("ACLIMG32".utf8) + Data(count: 8)

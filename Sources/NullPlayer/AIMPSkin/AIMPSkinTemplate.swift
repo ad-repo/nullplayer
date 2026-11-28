@@ -5,8 +5,19 @@ import Foundation
 /// `%R`/`%Artist`, `%A`/`%Album`; a function's arguments split on top-level commas. Unknown fields read
 /// empty; an unknown function reads as its first argument (empty with none).
 enum AIMPSkinTemplate {
-    /// The most characters a template's text holds: far more than any skin shows in one line.
+    /// The most UTF-8 bytes a template's text holds: far more than any skin shows in one line.
     static let textLimit = 4_096
+
+    /// `text` cut to `textLimit` bytes, between code points.
+    static func clipped(_ text: String) -> String {
+        var bytes = 0
+        let scalars = text.unicodeScalars
+        let end = scalars.firstIndex { scalar in
+            bytes += scalar.utf8.count
+            return bytes > textLimit
+        } ?? scalars.endIndex
+        return String(scalars[..<end])
+    }
 
     /// `variables` are a text provider's inputs (`%Value1`, `%TextValue1`); `value` is the number a
     /// display is bound to, for `%time(MS;:;)`.
@@ -36,7 +47,7 @@ enum AIMPSkinTemplate {
                 // every level.
                 if out.utf8.count > AIMPSkinTemplate.textLimit {
                     at = chars.count
-                    return String(out.prefix(AIMPSkinTemplate.textLimit))
+                    return AIMPSkinTemplate.clipped(out)
                 }
             }
             return out

@@ -113,10 +113,9 @@ enum AIMPSkinRenderer {
         }
         // A playlist or library window leaves its list room for some rows (TASCAM CD-RW750's
         // playlist under its cover-art panel), its parts sized by their pictures alone: laid out
-        // empty, it grows by what the list lacks.
-        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        // empty, it grows by what the list lacks. On the pages `state` shows, as it was measured.
         let lists = [AIMPSkinList.playlist.rawValue, AIMPSkinList.libraryTable.rawValue]
-        return grown(size, form: formName, flow: flow, ceiling: ceiling) { tree in
+        return grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { tree in
             tree.offers.targets.first { lists.contains($0.name) }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
         }
     }
@@ -138,9 +137,10 @@ enum AIMPSkinRenderer {
             let width = docking.size(item).width
             return width > 0 ? width : nil
         }
-        let children = item.isTabbedGroup
+        // Not into what is hidden, which takes no room in the window.
+        let children = (item.isTabbedGroup
             ? item.items.filter { $0.name.flatMap { index.tabOf[$0]?.index } == docking.flow.activePage(item.name ?? "") }
-            : item.items
+            : item.items).filter { docking.flow.isShown($0) }
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
         // between its volume and menu panels).
         if children.contains(where: { $0.layout.dock?.isSide == true && $0.savedShown }) { return nil }

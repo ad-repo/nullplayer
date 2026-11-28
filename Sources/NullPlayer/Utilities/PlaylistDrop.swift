@@ -67,12 +67,16 @@ enum PlaylistDrop {
     /// sheets alone is not delivered when they name no tracks.
     static func gather(_ urls: [URL], deliver: @escaping ([Track]) -> Void) -> Bool {
         guard accepts(urls) else { return false }
-        DispatchQueue.global(qos: .userInitiated).async {
+        reading.async {
             let named = namedTracks(urls)
             DispatchQueue.main.async { complete(urls, named: named, deliver: deliver) }
         }
         return true
     }
+
+    /// Where drops' cue sheets are read: one queue, so drops of cue sheets alone are delivered in the
+    /// order they were dropped, a later drop's queue never replaced by an earlier one's.
+    private static let reading = DispatchQueue(label: "PlaylistDrop.reading", qos: .userInitiated)
 
     /// The tracks a drop names itself, then the media its other items hold, without the ones named.
     private static func complete(_ urls: [URL], named: [Track], deliver: @escaping ([Track]) -> Void) {

@@ -5,8 +5,8 @@ import Foundation
 /// level panels, Pioneer RT-707's playlist): each frame's bands at the clock it was drawn at, kept
 /// while a spectrogram could still show them.
 struct AIMPSkinSpectrumHistory: Sendable {
-    /// Long enough for a spectrogram 1,000 px wide at `pixelsPerSecond`.
-    static let seconds = 30.0
+    /// Long enough for the widest spectrogram drawn (`AIMPSkinSpectrogram.widest`) at `pixelsPerSecond`.
+    static let seconds = Double(AIMPSkinSpectrogram.widest) / AIMPSkinSpectrogram.pixelsPerSecond
     private(set) var clocks: [Double] = []
     private(set) var frames: [[Float]] = []
 
@@ -43,6 +43,8 @@ struct AIMPSkinSpectrumHistory: Sendable {
 /// the same spectrogram.
 enum AIMPSkinSpectrogram {
     static let pixelsPerSecond = 33.5
+    /// The widest and tallest spectrogram drawn, in pixels.
+    static let widest = 4_096
 
     /// AIMP's frequency, by height from the bottom (0…1): the measured points, log-interpolated.
     private static let scale: [(height: Double, hertz: Double)] = [
@@ -68,7 +70,7 @@ enum AIMPSkinSpectrogram {
     /// nothing yet, `content` over clear by level elsewhere (the background is filled under it).
     static func image(_ history: AIMPSkinSpectrumHistory, clock: Double, width: Int, height: Int, content: UInt32,
                       flippedHorizontally: Bool, flippedVertically: Bool) -> CGImage? {
-        guard width > 0, height > 0, width <= 4_096, height <= 4_096 else { return nil }
+        guard width > 0, height > 0, width <= widest, height <= widest else { return nil }
         // Each row's band, top row first.
         let bandCount = history.frames.last?.count ?? 0
         guard bandCount > 0 else { return nil }

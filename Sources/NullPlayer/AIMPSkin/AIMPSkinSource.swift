@@ -136,8 +136,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     private static func rest(_ source: String, _ pin: String, names: AIMPSkinIndex.Names) -> AIMPSkinSource {
         // A form's window is not maximized (Sony Media Tower Reborn's restore glyph showed). A list's
         // totals are the list's, though the skin names an item after it (Dark Blocks' `Playlist`), as
-        // is whether its rows scroll.
-        let listTotal = AIMPSkinList(rawValue: source) != nil && ["Count", "Duration", "Size", "Scrolling"].contains(pin)
+        // is whether its rows scroll. A pin's name is read without regard to case (`PlayerPin`).
+        let listTotal = AIMPSkinList(rawValue: source) != nil && ["count", "duration", "size", "scrolling"].contains(pin.lowercased())
         if names.items.contains(source), !listTotal {
             switch pin {
             case "Maximize": return .value(0)
@@ -150,13 +150,16 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("AIMPMainForm", "StayOnTop"): return .player(.stayOnTop)
         // AIMP 5: skins hide their speakers and warn below 4.6 (`< 4600`, or `< 460`).
         case ("acMainAbout", "Version"): return .value(5_000)
-        case ("Playlist", "Scrolling"): return .playlistScrolls
-        case ("MLTable", "Count"): return .table(.count)
-        case ("MLTable", "Duration"): return .table(.duration)
-        case ("MLTable", "Size"): return .table(.size)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning
         case ("prvMusicLibraryManager", "GroupingPresets"), ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .text("")
         case ("prvPlaylistManager", "ActivePlaylistName"): return .text(AIMPSkinList.playlistName)
+        default: break
+        }
+        switch (source, pin.lowercased()) {
+        case ("Playlist", "scrolling"): return .playlistScrolls
+        case ("MLTable", "count"): return .table(.count)
+        case ("MLTable", "duration"): return .table(.duration)
+        case ("MLTable", "size"): return .table(.size)
         default: break
         }
         if let player = PlayerPin(source, pin) { return .player(player) }

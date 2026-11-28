@@ -67,6 +67,31 @@ final class PlaylistDropTests: XCTestCase {
         XCTAssertEqual(delivered.map { $0.map(\.title) }, [["One"]])
     }
 
+    /// Drops of cue sheets alone are delivered in the order they were dropped, so a window that
+    /// replaces its queue with each ends on the last drop's tracks.
+    func testCueSheetsAloneAreDeliveredInDropOrder() throws {
+        try Data().write(to: folder.appendingPathComponent("album.flac"))
+        var sheets: [URL] = []
+        for index in 0..<8 {
+            let cue = folder.appendingPathComponent("album\(index).cue")
+            // The first sheets are the longest to read, so out of order they would land last.
+            let tracks = (0..<(8 - index) * 50).map { "TRACK \($0 + 1) AUDIO\n    TITLE \"S\(index)\"\n    INDEX 01 00:00:00\n" }
+            try ("FILE \"album.flac\" WAVE\n" + tracks.joined()).write(to: cue, atomically: true, encoding: .utf8)
+            sheets.append(cue)
+        }
+        var order: [String] = []
+        let all = expectation(description: "every drop")
+        all.expectedFulfillmentCount = sheets.count
+        for sheet in sheets {
+            XCTAssertTrue(PlaylistDrop.gather([sheet]) {
+                order.append($0.first?.title ?? "")
+                all.fulfill()
+            })
+        }
+        wait(for: [all], timeout: 10)
+        XCTAssertEqual(order, (0..<8).map { "S\($0)" })
+    }
+
     /// A named file and a folder holding it and one more: delivered once, on the main thread, the
     /// named track first and the folder's other track after it, the named one not added twice.
     /// The folder is given by its real path, as a Finder drop's are: the search reports what it

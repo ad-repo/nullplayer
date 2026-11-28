@@ -31,7 +31,8 @@ extension AIMPSkinPainter {
         let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
         canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,
-                    clippedTo: isButton ? nil : rect, scrolls: running, rightAligned: alignment == .right)
+                    clippedTo: isButton ? nil : rect, scrolls: running, rightAligned: alignment == .right,
+                    alignedIn: isButton ? box : nil)
     }
 
     /// `places` frames of a digit strip (0–9 first), zero-padded, left to right, each overlapping

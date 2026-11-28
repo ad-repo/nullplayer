@@ -40,12 +40,12 @@ is decided here.
    (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
    `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
    clamped them already.
-6. **AIMP 3.0 and AIMP 2: removed, a direct reader to come** (item 6, decided 2026-11-25). Their
-   forms were built by translating `main.ini` into generated AIMP 4 XML, the design the 691 review
-   flagged. The engine PR reads AIMP 4 and 5 only and refuses these as `AM0011`. Next: a reader that
-   builds `AIMPSkinItem`/`AIMPSkinControl` straight from `main.ini` (AIMP 3.0, kinds 1 and 2) and
-   `ACSP` (AIMP 2), its own PR before AIMP is turned on. Weight: 356 of the 742 catalogue skins that
-   loaded, and 10 of the 13 tier-A matches, are AIMP 3.0. `format.md` keeps what was decoded.
+6. **AIMP 3.0 and AIMP 2: read directly** (item 6, decided 2026-11-25). Their forms were built by
+   translating `main.ini` into generated AIMP 4 XML, the design the 691 review flagged. They are now
+   read straight into `AIMPSkinItem`/`AIMPSkinControl`: AIMP 3.0's `main.ini` and layout documents
+   (`AIMPSkinAIMP3`, kinds 1 and 2) and AIMP 2's `ACSP` (`AIMPSkinAIMP2`, through the same `Shape`
+   and `Build`). Weight: 356 of the 742 catalogue skins that loaded, and 10 of the 13 tier-A
+   matches, are AIMP 3.0.
 7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
@@ -90,9 +90,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
    browser (review round 4).
 5. **Scripts moving controls** (`PlaceInfo.Margins.*`: Technics' music-light lamps shuffle,
    speakers' `MagnetRectOffsets`), `RunningLine` scrolling.
-6. **Docking at run time:** sites are mounted at load (A13); scripts that move forms between sites
-   and windows (`Dock`, `Undock`, `Parent()`: A4 3.2's layouts, Telos, Fantasy, M5, Red Bias) are
-   not followed.
+6. **Docking at run time:** `Dock`, `Undock` (a form into and out of the site that names it) and
+   `Parent :=` (an item or control into another item) are followed (A13). Left: a form docked
+   into a site other than its own (`Dock` with a site argument stops the script); not measured
+   which of A4 3.2's layouts, Telos, Fantasy, M5 and Red Bias still need it.
 7. **Corpus gaps** (`Corpus survey` above): AIMP's own dialogs (`ApplySkin` and
    `ExecuteColorPicker` finish as no-ops: a colour picker and switching to another AIMP skin by name).
  8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
@@ -151,3 +152,16 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     window is not key, upstream's rule for every family but `.wal` (`UnfocusedSelection`). Whether
     AIMP 5.40 greys an unfocused selection is not yet checked under Wine; if it does not, `.aimp`
     joins `.winampModern` there.
+21. **Picture clipping leftovers** (CodeRabbit #6 round 2, D43/D44): clipping nine-slice and fixed
+    pieces to their rect brought 21 catalogue renders closer to AIMP 5.40 but 4 farther: Origami
+    (a gray strip AIMP draws is gone), Comfortable (a 2-px strip appears), Infinite (toolbar frame
+    lines become button frames) and AIMP Modern's playlist corner. Find the rule AIMP uses there.
+22. **Centred slider tracks' lit frame** (D41, not applied): drawing frame 1 along the centred
+    track fixes J.R Thunder Storm, Unfavourable and M.Jukebox but distorts J.River's cap, FL Skino's
+    volume and Unminable's 1-px volume bars; needs a rule that fits both.
+23. **Unverified under Wine** (CodeRabbit #6 round 2, not applied): a scripted counter's first run
+    reading its default through `Module` (D12, turns Technics' amplifier knobs) and a follower
+    animator showing its leader's own frame (D22, Sharp GF-777's antenna).
+24. **Window measuring on the main thread** (code quality review E1, rejected for now):
+    `AIMPSkinSizing`'s fit/refit build full layouts synchronously; moving them off main makes a
+    resize lag a frame.

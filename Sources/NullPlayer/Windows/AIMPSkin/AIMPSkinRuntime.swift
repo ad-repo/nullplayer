@@ -231,11 +231,17 @@ final class AIMPSkinRuntime {
     /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
     /// or covered by other windows draws nothing, runs no scripts and measures no levels.
     func updateClock() {
-        let wanted = player.playState == .playing && views.contains {
+        let seen = views.contains {
             guard let window = $0.window else { return false }
             return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
         }
-        guard wanted != (clock != nil) else { return }
+        let wanted = player.playState == .playing && seen
+        guard wanted != (clock != nil) else {
+            // Stopped and seen again with a skin timer running but no wake armed (it came due while
+            // every window was hidden, which arms none): one tick runs it and arms the next.
+            if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
+            return
+        }
         clock?.invalidate()
         clock = nil
         timerWake?.invalidate()
@@ -428,7 +434,7 @@ final class AIMPSkinRuntime {
         let current = Double(flow.activePage(group))
         // A skin's step expression may evaluate to anything (`AIMPSkinStep.next` holds it to an `Int`).
         let next = AIMPSkinScript.integer(step.next(from: current) ?? current)
-        showPage(group, ((next % count) + count) % count)
+        showPage(group, AIMPSkinDataflow.wrappedPage(next, count: count))
     }
 
     /// Steps tabbed group `group` `steps` pages from the one shown, stopping at its ends (the wheel

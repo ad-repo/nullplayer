@@ -528,10 +528,11 @@ extension AIMPSkinScript {
         private func call(_ name: String, _ argumentNodes: [AIMPNode]) throws -> Call {
             let key = name.lowercased()
             // Only a bare name is a variable a `var` parameter writes back to: `Inc(A[I])` or
-            // `Inc(X.Y)` would otherwise write the whole of `A` or `X`, so these take no variable, and
-            // `Inc`/`Dec`/`Delete` on them stop the run as unsupported rather than clobber it.
+            // `Inc(X.Y)` would otherwise write the whole of `A` or `X`, and `Inc(X + 1)` would
+            // increment `X`, so these take no variable, and `Inc`/`Dec`/`Delete` on them stop the
+            // run as unsupported rather than clobber it. The argument is the name and nothing else.
             let arguments = try argumentNodes.map { node -> Argument in
-                let designator = node.child("dsgn")
+                let designator = node.children.count == 1 ? node.child("dsgn") : nil
                 let variable = designator?.children.count == 1 ? designator?.child("node")?["text"]?.lowercased() : nil
                 return Argument(value: try expression(node), variable: variable)
             }

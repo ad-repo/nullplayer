@@ -1027,8 +1027,13 @@ class AppStateManager {
                 // Restore browse mode after the browser window is shown and view is ready
                 if let browseMode = savedBrowseMode {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        wm.plexBrowserBrowseMode = browseMode
-                        NSLog("AppStateManager: Restored browser browse mode: %d", browseMode)
+                        // A skin still holding the library open (AIMP, until it loads) holds the mode
+                        // with it, after the held open.
+                        let restore = {
+                            wm.plexBrowserBrowseMode = browseMode
+                            NSLog("AppStateManager: Restored browser browse mode: %d", browseMode)
+                        }
+                        if wm.skinSurfaceRouter?.deferUntilSkinLoads(.library, restore) != true { restore() }
                     }
                 }
             } else {

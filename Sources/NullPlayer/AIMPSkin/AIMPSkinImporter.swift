@@ -33,7 +33,7 @@ struct AIMPSkinImporter: SkinFileCatalogue {
     /// selects the first.
     @discardableResult
     func importSkins(from source: URL) async throws -> [InstalledSkinFile] {
-        let installed = try await Task.detached(priority: .userInitiated) { [folder] in
+        let installed = try await Self.imports.enqueue { [folder] in
             guard source.pathExtension.lowercased() == "zip" else { return [try await Self.install(source, into: folder)] }
             let staging = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
@@ -47,6 +47,25 @@ struct AIMPSkinImporter: SkinFileCatalogue {
         }.value
         if let first = installed.first { selection.select(first.name) }
         return installed
+    }
+
+    /// One import at a time: a later import starts once the one before has committed and cleaned up,
+    /// so neither's cleanup of the other extensions of a name removes the file the other installed.
+    /// Cancelling a load does not stop its import, so the order is kept here, not by cancellation.
+    private static let imports = ImportQueue()
+
+    private actor ImportQueue {
+        private var last: Task<Void, Never>?
+
+        func enqueue<Value: Sendable>(_ work: @escaping @Sendable () async throws -> Value) -> Task<Value, Error> {
+            let previous = last
+            let task = Task.detached(priority: .userInitiated) {
+                await previous?.value
+                return try await work()
+            }
+            last = Task.detached { _ = try? await task.value }
+            return task
+        }
     }
 
     private static func install(_ file: URL, into folder: SkinInstallFolder) async throws -> InstalledSkinFile {

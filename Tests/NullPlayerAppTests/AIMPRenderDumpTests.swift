@@ -77,6 +77,8 @@ enum AIMPSkinProbe {
             }
             publish()
         }
+        // `onAction` holds `publish`, which holds the runtime: break the cycle as the probe ends.
+        defer { runtime.onAction = nil; runtime.stop() }
         var clock = 1000.0
         view.scheduler.timing = .probe(clock: clock)
         view.runtime = runtime

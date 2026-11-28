@@ -144,10 +144,12 @@ struct AIMPSkin: Sendable {
                 name = link
                 continue
             }
-            guard let entry = resources[name]?.entry else { return (name, nil, chain) }
-            chain.insert(entry, at: 0)
+            // Gathered first-named first, and turned once on the way out: a long chain is not
+            // shifted along at every step.
+            guard let entry = resources[name]?.entry else { return (name, nil, chain.reversed()) }
+            chain.append(entry)
             // One naming itself is itself (M5's `Skin.Fonts.Buttons.Dark`).
-            guard !entry.holdsValue, let alias = entry.alias, alias != name else { return (name, entry, chain) }
+            guard !entry.holdsValue, let alias = entry.alias, alias != name else { return (name, entry, chain.reversed()) }
             name = alias
         }
     }

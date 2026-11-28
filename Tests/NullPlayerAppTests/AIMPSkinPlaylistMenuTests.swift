@@ -110,6 +110,24 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistSelection, [])
     }
 
+    /// With no quick search too: a reorder the refresh finds clears the selection before it is read.
+    func testTheSelectionIsReadAfterTheRowsAreRefreshedWithoutASearch() throws {
+        let (target, runtime) = try make(tracks: 2)
+        var generation = 0
+        target.refreshRows = { [engine] in
+            generation += 1
+            var player = AIMPSkinPlayerSnapshot()
+            player.playlist = .init(rows: engine.playlist.map { .init(title: $0.title ?? "", seconds: 0) }, generation: generation)
+            runtime.update(player: player)
+        }
+        target.selectAll(nil)
+        runtime.state.lists.playlistSelection = [0]
+        engine.reversePlaylist()
+        target.removeSelected(nil)
+        XCTAssertEqual(engine.playlist.count, 2, "the reorder cleared the selection before it was read")
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [])
+    }
+
     /// Crop Selection removes the shown rows not selected, and keeps the ones the search hides.
     func testCropKeepsTheRowsTheSearchHides() throws {
         let (target, runtime) = try make(tracks: 12)

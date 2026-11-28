@@ -9,6 +9,13 @@ final class AIMPSkinScriptTests: XCTestCase {
     // MARK: - Declarations
 
     /// `var X: T = value` starts at its value, and a parameter left out takes its default.
+    /// A bare `&` stays as written, and an entity after it still reads.
+    func testABareAmpersandLeavesTheNextEntityDecoded() {
+        XCTAssertEqual(AIMPSkinScript.decodeEntities("A & B &lt; C"), "A & B < C")
+        XCTAssertEqual(AIMPSkinScript.decodeEntities("&lt;&#62;"), "<>")
+        XCTAssertEqual(AIMPSkinScript.decodeEntities("A &"), "A &")
+    }
+
     func testInitializersAndParameterDefaults() throws {
         let engine = try Self.run("""
         <program>
@@ -152,7 +159,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         let value = AIMPSkinScript.Builtin.dateTime(local)
         XCTAssertEqual(value - value.rounded(.down), 0.125, accuracy: 0.000_01)
         XCTAssertEqual(value.rounded(.down), 46_350, "2026-11-24 is day 46,350 from 1899-12-30")
-        XCTAssertEqual(AIMPSkinScript.Builtin.date(value).timeIntervalSince(local), 0, accuracy: 0.01)
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: value, pattern: "yyyy-mm-dd hh:nn"), "2026-11-24 03:00")
     }
 
     /// A unit with no `Execute` runs its own `begin … end.` block and finishes.
@@ -570,6 +577,185 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertEqual(Array(engine.state.script["Knob"].properties.keys), ["Resources.ItemBackgroundColors.Playing"])
     }
 
+    // MARK: - Built-ins, as Delphi's
+
+    /// `Round` rounds a half to even, as Delphi's: 2.5 is 2, 3.5 is 4.
+    func testRoundHalvesToEven() throws {
+        let round = { (n: String) in "<dsgn><node text=\"Round\"/><expr><number text=\"\(n)\"/></expr></dsgn>" }
+        let engine = try Self.run("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("Given", round("2.5")))\(Self.assign("Seen", round("3.5")))\(Self.assign("Defaulted", round("2.6")))
+        </compoundstmt></procedure></program>
+        """)
+        XCTAssertEqual(engine.state.script.variables["given"], "2")
+        XCTAssertEqual(engine.state.script.variables["seen"], "4")
+        XCTAssertEqual(engine.state.script.variables["defaulted"], "3")
+    }
+
+    /// `%.3d` counts digits, the sign before them.
+    func testFormatPadsTheDigitsAfterTheSign() throws {
+        XCTAssertEqual(try AIMPSkinScript.format("%.3d", .number(-7)), "-007")
+        XCTAssertEqual(try AIMPSkinScript.format("%.3d", .number(7)), "007")
+        XCTAssertEqual(try AIMPSkinScript.format("%d", .number(-12)), "-12")
+    }
+
+    /// A `TDateTime` is read as the civil date and time it holds: a negative one is the day toward
+    /// zero and an unsigned time, and a time beside a DST change reads as encoded.
+    func testATDateTimeReadsItsCivilFields() throws {
+        let saved = NSTimeZone.default
+        defer { NSTimeZone.default = saved }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: -1.25, pattern: "yyyy-mm-dd hh:nn"), "1899-12-29 06:00")
+        // 2026-03-08 (day 46,089), 03:30: New York's clocks went forward at 02:00 that night.
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: 46_089 + 3.5 / 24, pattern: "yyyy-mm-dd hh:nn"), "2026-03-08 03:30")
+        let decoded = try AIMPSkinScript.Builtin.decodeTime.call([.number(-1.25)]).outputs
+        XCTAssertEqual(decoded[1]?.number, 6)
+    }
+
+    // MARK: - Variables and sets
+
+    /// `Inc(X + 1)` is no variable to increment: `X` stays, and the run stops as unsupported.
+    func testIncOfAComputedOperandLeavesTheVariable() throws {
+        let engine = try Self.engine()
+        let program = try AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("Given", "<number text=\"2\"/>"))
+          <callstmt><dsgn><node text="Inc"/><expr><dsgn><node text="Given"/></dsgn><op text="+"/><number text="1"/></expr></dsgn></callstmt>
+        </compoundstmt></procedure></program>
+        """))
+        XCTAssertThrowsError(try engine.run(program))
+        XCTAssertEqual(engine.state.script.variables["given"], "2")
+    }
+
+    /// A range of characters held in a variable keeps every character between its ends.
+    func testAStoredCharacterRangeHoldsItsMiddle() throws {
+        let engine = try Self.run("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("S", "<set><expr><string text=\"'a'\"/></expr><range/><expr><string text=\"'c'\"/></expr></set>"))
+          \(Self.assign("Seen", "<string text=\"'b'\"/><op text=\"in\"/><dsgn><node text=\"S\"/></dsgn>"))
+          \(Self.assign("Given", "<string text=\"'d'\"/><op text=\"in\"/><dsgn><node text=\"S\"/></dsgn>"))
+        </compoundstmt></procedure></program>
+        """)
+        XCTAssertEqual(engine.state.script.variables["seen"], "1")
+        XCTAssertEqual(engine.state.script.variables["given"], "0")
+    }
+
+    // MARK: - Bindings and counters
+
+    /// `BindingsGetDataAsText3` shapes a numeric file field through its expression, as a display
+    /// does: `%IN` through `Value MOD 10000` is 1, not "01".
+    func testBindingsGetDataAsText3ShapesANumericField() throws {
+        var player = AIMPSkinPlayerSnapshot.probe
+        player.playlistIndex = 0
+        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: player), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText3"/>
+            <expr><string text="'prvPlayingFileInfo'"/></expr><expr><string text="'FileInfo'"/></expr>
+            <expr><string text="'Value MOD 10000'"/></expr><expr><string text="'%IN'"/></expr></dsgn></expr></assignstmt>
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.state.script.variables["where"], "1")
+    }
+
+    /// `ExecuteAction` on a link `Source` the skin declares (its counter `acMode`) moves that, not
+    /// AIMP's action of the name; one on a page group's `ActivePage` wraps as a click does.
+    func testExecuteActionPrefersTheSkinsNamesAndWrapsPages() throws {
+        let page = { (name: String) in #"<item class="LayoutContainer" name="\#(name)"/>"# }
+        let skin = try Self.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main"><items>
+          <item class="LayoutTabbedGroup" name="Info"><items>\(page("First"))\(page("Second"))\(page("Third"))</items></item>
+        </items></item></items></layout>
+        """, schema: #"<providers><provider name="acMode" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider></providers>"#)
+        let execute = { (source: String, pin: String, expression: String) in
+            Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>")
+                + Self.assign("L", Self.call("B", "LinkAdd", "Action"))
+                + "<callstmt>\(Self.call("L", "Set", "Source", source))</callstmt>"
+                + "<callstmt>\(Self.call("L", "Set", "SourcePin", pin))</callstmt>"
+                + "<callstmt>\(Self.call("L", "Set", "Expression", expression))</callstmt>"
+                + "<callstmt>\(Self.call("B", "ExecuteAction", "Action"))</callstmt>"
+        }
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(execute("acMode", "Position", "Value + 1"))\(execute("Info", "ActivePage", "Value - 1"))
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.flow.value("acMode", "Position"), 1)
+        XCTAssertTrue(engine.actions.isEmpty, "\(engine.actions)")
+        XCTAssertEqual(engine.flow.activePage("Info"), 2)
+    }
+
+    /// A counter holds what a script sets through its `Module`: 4 of 3 positions is 1.
+    func testCounterPositionsAreHeldThroughTheModule() throws {
+        let module = #"<property name="Module" value="3"/>"#
+        let skin = try Self.skin(scripts: ["Keep": "<program><procedure><name text=\"Execute\"/><compoundstmt/></procedure></program>"],
+                                 schema: """
+        <providers><provider name="Plain" class="LogicalOperatorCounter"><properties>\(module)</properties></provider>
+          <provider name="Scripted" class="ScriptableOperatorCounter"><properties>\(module)
+            <property name="PositionDefault" value="4"/><property name="Script" value="Keep"/></properties></provider></providers>
+        """)
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt><callstmt><dsgn><node text="FindObject"/><expr><string text="'Plain'"/></expr><node text="Set"/>
+          <expr><string text="'Position'"/></expr><expr><number text="4"/></expr></dsgn></callstmt>
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.state.script["Plain"].counter, 1)
+    }
+
+    /// A window that follows a counter follows where the counter's script leaves it: moved to 1 (the
+    /// window shown) and put back to 0 by its script, the window is hidden again.
+    func testAWindowFollowsWhereTheCountersScriptLeavesIt() throws {
+        let window = #"<layout><items><item name="Unit"><properties><property name="Size" value="20,20"/></properties></item></items></layout>"#
+        let skin = try Self.skin(entries: [("PlaylistForm.xml", window)], scripts: ["Back": """
+        <program><procedure><name text="Execute"/>
+          <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
+          <compoundstmt><assignstmt><dsgn><node text="State"/></dsgn><expr><number text="0"/></expr></assignstmt></compoundstmt>
+        </procedure></program>
+        """], schema: """
+        <forms><form name="AIMPMainForm"/><form name="PlaylistForm" master="AIMPMainForm"><properties><property name="Bindings">
+          <link Source="Win" SourcePin="Position" TargetPin="Visibility"/></property>
+          <property name="InitialVisible" value="False"/></properties></form></forms>
+        <providers><provider name="Win" class="ScriptableOperatorCounter"><properties><property name="Module" value="2"/>
+          <property name="Script" value="Back"/></properties></provider></providers>
+        """)
+        XCTAssertEqual(skin.index.windowCounters.keys.sorted(), ["Win"])
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        try engine.movingCounter("Win", to: 1)
+        XCTAssertEqual(engine.state.script["Win"].counter, 0)
+        XCTAssertFalse(engine.flow.isVisible("PlaylistForm"))
+    }
+
+    /// A timer a script switches off keeps off while its `Accessibility` gate stays as it stood when
+    /// the script wrote it, though the gate moved since the timers last fired.
+    func testATimerSwitchedOffHoldsAgainstTheGateAsWritten() throws {
+        let skin = try Self.skin(schema: """
+        <providers><provider name="G" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>
+          <provider name="T" class="LogicalOperatorTimer"><properties><property name="Bindings">
+            <link Source="G" SourcePin="Position" TargetPin="Accessibility"/></property></properties></provider></providers>
+        """)
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        engine.fireTimers()
+        let set = { (object: String, property: String, value: String) in
+            "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
+                + "<expr><string text=\"'\(property)'\"/></expr><expr><number text=\"\(value)\"/></expr></dsgn></callstmt>"
+        }
+        try engine.run(AIMPSkinScript.compile(Self.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>\(set("G", "Position", "1"))\(set("T", "Enabled", "0"))</compoundstmt></procedure></program>
+        """)))
+        engine.fireTimers()
+        XCTAssertEqual(engine.state.script["T"].timerEnabled, false)
+    }
+
+    /// The right-click reset of a knob on `prvEqualizer.Preamp` resets the preamp its drag moves.
+    func testThePreampKnobsResetIsThePreamp() throws {
+        let bindings = AIMPSkinBindings(links: [AIMPSkinLink(source: "prvEqualizer", pin: "Preamp", target: "ContextMenu",
+                                                             expression: "50", names: AIMPSkinIndex.Names())])
+        let input = AIMPSkinControl.Input(className: "Slider", handlers: .init(), bindings: bindings, index: try Self.skin().index)
+        XCTAssertEqual(input.rightClick, .setValue(provider: .preamp, value: 0.5))
+    }
+
     // MARK: - Helpers
 
     static func node(_ xml: String) throws -> AIMPNode {
@@ -601,11 +787,12 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// A project file (`ACSJ`) holding one main form (empty unless given), any `more` entries, compiled
     /// `scripts` by name (`<name>.fsxml`), and a `Schema.xml` declaring the variables the tests read
     /// their results from: what a script needs of a skin.
+    /// `schema` is added to the `Schema.xml` (its `<forms>`, `<providers>`).
     static func skin(form: String = #"<form name="AIMPMainForm"/>"#, entries more: [(String, String)] = [],
-                     scripts: [String: String] = [:], files: [(String, Data)] = []) throws -> AIMPSkin {
+                     scripts: [String: String] = [:], files: [(String, Data)] = [], schema extra: String = "") throws -> AIMPSkin {
         let schema = """
         <schema><variables><variable name="Defaulted" value="0"/><variable name="Given" value="0"/><variable name="Seen" value="0"/>
-          <variable name="Where" value="" valueType="String"/></variables></schema>
+          <variable name="Where" value="" valueType="String"/></variables>\(extra)</schema>
         """
         let entries = ([("AIMPMainForm.xml", form), ("Schema.xml", schema)] + more).map { ($0, Data($1.utf8)) }
             + (try scripts.sorted { $0.key < $1.key }.map { ("\($0.key).fsxml", fsxml(try node($0.value))) }) + files

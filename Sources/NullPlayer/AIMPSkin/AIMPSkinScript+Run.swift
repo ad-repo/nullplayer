@@ -333,14 +333,18 @@ extension AIMPSkinScript {
             switch expression {
             case .number(let number): return .number(number)
             case .string(let text): return .string(text)
-            // A set held as a value: its members, a range of whole numbers every one between its ends
-            // (a Pascal set holds at most 256), any other range by its ends.
+            // A set held as a value: its members, a range of whole numbers or of characters every one
+            // between its ends (a Pascal set holds at most 256), any other range by its ends.
             case .set(let members):
                 let values = try members.flatMap { member -> [Value] in
                     switch member {
                     case .value(let value): return [try evaluate(value)]
                     case .range(let low, let high):
                         let (low, high) = (try evaluate(low), try evaluate(high))
+                        if let from = Self.character(low), let to = Self.character(high) {
+                            guard from <= to, to - from < 256 else { return [low, high] }
+                            return (from...to).compactMap { UnicodeScalar($0).map { .string(String(Character($0))) } }
+                        }
                         guard let from = Int(exactly: low.number), let to = Int(exactly: high.number), from <= to,
                               !to.subtractingReportingOverflow(from).overflow, to - from < 256
                         else { return [low, high] }
@@ -361,6 +365,12 @@ extension AIMPSkinScript {
             case .binary(let op, let left, let right):
                 return try apply(op, try evaluate(left), try evaluate(right))
             }
+        }
+
+        /// A one-character text that is no number (`'a'`), as its code: a range of them in a set.
+        private static func character(_ value: Value) -> UInt32? {
+            guard case .string(let text) = value, Double(text) == nil, text.unicodeScalars.count == 1 else { return nil }
+            return text.unicodeScalars.first?.value
         }
 
         /// `op` on two values: the numeric core a binding's expression uses

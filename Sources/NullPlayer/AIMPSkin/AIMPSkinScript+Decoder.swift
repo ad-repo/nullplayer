@@ -32,7 +32,7 @@ extension AIMPSkinScript {
     }
 
     /// XML character references in attribute text (`&#60;&#62;` and `&#x3C;&#x3E;` are `<>`); an
-    /// unterminated `&` stays as written.
+    /// unterminated `&` stays as written, a bare one before an entity too.
     static func decodeEntities(_ text: String) -> String {
         guard text.contains("&") else { return text }
         var out = ""
@@ -40,6 +40,12 @@ extension AIMPSkinScript {
         while let amp = rest.firstIndex(of: "&") {
             guard let semi = rest[amp...].firstIndex(of: ";") else { break }
             out += rest[..<amp]
+            // A bare `&` before the next one stays as written, and the next is read afresh.
+            if let next = rest[rest.index(after: amp)..<semi].firstIndex(of: "&") {
+                out += rest[amp..<next]
+                rest = rest[next...]
+                continue
+            }
             let entity = rest[rest.index(after: amp)..<semi]
             switch entity {
             case "lt": out += "<"

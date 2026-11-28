@@ -43,7 +43,15 @@ case "$SKIN" in
   audion:*) FAMILY=audion; NAME="${SKIN#audion:}"; FILE="$SUPPORT/AudionFaces/$NAME"
             [ -f "$FILE/index.json" ] || { echo "LAUNCH FAIL: no installed Audion face '$NAME' (no $FILE/index.json)"; exit 1; } ;;
   aimp:*)   FAMILY=aimp; NAME="${SKIN#aimp:}"
-            FILE=$(find "$SUPPORT/AIMPSkins" -maxdepth 1 -type f -iname "$NAME.acs*" 2>/dev/null | grep -i -E '\.acs[345]?$' | head -1)
+            # The file the app picks for the name: compared literally (a `[` in a name is no pattern)
+            # and without regard to case, `.acs5` ahead of `.acs4`, `.acs3`, `.acs` (AIMPSkinImporter).
+            WANT=$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')
+            for EXT in acs5 acs4 acs3 acs; do
+              for CANDIDATE in "$SUPPORT/AIMPSkins"/*; do
+                [ -f "$CANDIDATE" ] || continue
+                [ "$(basename "$CANDIDATE" | tr '[:upper:]' '[:lower:]')" = "$WANT.$EXT" ] && { FILE="$CANDIDATE"; break 2; }
+              done
+            done
             [ -n "$FILE" ] || { echo "LAUNCH FAIL: no installed AIMP skin '$NAME' (no $SUPPORT/AIMPSkins/$NAME.acs|acs3|4|5)"; exit 1; }
             # The installed spelling, which the app matches exactly: the lookup ignores case, so
             # `aimp:soot` finds Soot.acs5 and must select `Soot`.

@@ -187,7 +187,10 @@ extension AIMPSkinControl {
                 if index.counterModule(source) != nil {
                     return Int(exactly: fixed.rounded(.towardZero)).map { .counter(name: source, step: AIMPSkinStep(String($0))) }
                 }
-                if let provider = AIMPSkinProvider(player: source), let value = Self.fixedValue(link.expression) {
+                // The preamp knob's reset is the preamp, as its drag is (`moves`), not a value named
+                // `prvEqualizer`.
+                let player = source == "prvEqualizer" && link.pin == "Preamp" ? AIMPSkinProvider.preamp : AIMPSkinProvider(player: source)
+                if let provider = player, let value = Self.fixedValue(link.expression) {
                     return .setValue(provider: provider, value: value)
                 }
             }

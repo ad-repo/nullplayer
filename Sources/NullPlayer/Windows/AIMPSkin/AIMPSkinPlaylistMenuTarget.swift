@@ -29,8 +29,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// The rows the quick search shows (all of them with no search), in order.
     private var shownRows: [Int] {
         let rows = engine.playlist.indices
-        guard let runtime, !runtime.state.lists.playlistSearch.isEmpty else { return Array(rows) }
         refreshRows?()
+        guard let runtime, !runtime.state.lists.playlistSearch.isEmpty else { return Array(rows) }
         return runtime.host.playlistIndices(matching: runtime.state.lists.playlistSearch).filter(rows.contains)
     }
 

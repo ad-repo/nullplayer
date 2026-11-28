@@ -190,6 +190,7 @@ final class AIMPSkinPainter {
             // 2.0's logo, Hameleon's AIMP 2 logo); with none running, that shows. Only its
             // `CoverFrame` lies over it (RealPlayer's gloss).
             let mode = flow.state.script.visualMode
+            if mode == .off { paint(image, in: rect) }
             if mode != .off {
                 context.setFillColor(CGColor(gray: 0, alpha: 1))
                 context.fill(rect)

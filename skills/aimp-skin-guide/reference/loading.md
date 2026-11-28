@@ -63,5 +63,7 @@ Not codes: what a loaded skin is held to while it runs, each tested by an input 
 swift test --filter AIMPCorpusLoadTests
 ```
 
-Confirm it took: `AIMP corpus: <n>/<n> loaded` and `0 failures`. A recorded `ok` skin that now throws
-fails the suite by name (`reference/harness.md` § *The load gate and the census*).
+Confirm it took: `0 failures`, and the `AIMP corpus: <loaded>/<n> loaded, <r> rejected, <u> unranked`
+line's counts as expected: a skin the baseline records as rejected stays rejected without failing the
+suite. A recorded `ok` skin that now throws fails the suite by name (`reference/harness.md` § *The
+load gate and the census*).

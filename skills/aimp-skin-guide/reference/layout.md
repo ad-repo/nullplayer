@@ -222,8 +222,7 @@ position script divides by a `PositionMax` of 0 with nothing loaded).
 A skin's `try … except` does not catch `Unsupported` (nor `exit`, nor the budget running out): an
 interpreter gap shows as a script that stops (`AIMP_RENDER_SCRIPTS=1`), not as the skin's fallback
 quietly taking over. Its `finally` runs whatever happens. Every crawled script finishes so (`AIMP_RENDER_SCRIPTS=1`:
-3,489 of 3,489). A `case` label's or a set's range (`0..1`) matches its two ends only, as it always
-has (`tasks/AIMP_TASKS.md`, *Next*).
+3,489 of 3,489).
 
 ## Playlist and library windows
 
@@ -288,8 +287,10 @@ Telos's equalizer over its transport panel, LX-tix's playlist over its track det
 to the rest until its key shows it; a site that holds no form (its form a window, or
 `InitialDocked` False) is hidden (A4 3.2's library site left its playlist off the window). `ContentExtends`
 (l, t, r, b) lays the form out that far past the site, which clips it: the docked form's own window
-frame falls outside. The probe prints `DOCKED <form>`. Scripts that dock and undock at run time
-(`Dock`, `Undock`, `Parent`: A4, Telos) are not followed yet.
+frame falls outside. The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
+move a form into and out of the site that names it, and `Parent :=` moves an item or control into
+another item (`heldItems`); the layout follows both. A form docks only into its own site: a `Dock`
+given another site stops the script (`Unsupported`).
 
 ## Text
 

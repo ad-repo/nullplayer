@@ -29,6 +29,10 @@ struct AIMPSkinCanvas {
                           CGFloat(r.count) + extra - (extra / 2).rounded(.down), CGFloat(sw - r.upperBound)]
             let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
             let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, sw - r.upperBound]
+            // Fixed pieces wider than the rect are cut at its edge, not drawn over what is beside it.
+            let overflows = CGFloat(sw - l.count - r.count) > rect.width
+            if overflows { context.saveGState(); context.clip(to: rect) }
+            defer { if overflows { context.restoreGState() } }
             var x = rect.minX
             for i in 0..<5 where lengths[i] > 0 && widths[i] > 0 {
                 if let piece = source.cropping(to: CGRect(x: starts[i], y: 0, width: lengths[i], height: sh)) {
@@ -114,6 +118,11 @@ struct AIMPSkinCanvas {
     /// window, its right corners at the right edge, not a second left edge past a cut-off first copy).
     private func nineSlice(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool = false, in rect: CGRect) {
         let sw = source.width, sh = source.height
+        // Margins wider or taller than the rect keep their corners unscaled, cut at its edge (as a
+        // large picture's pre-sliced raster is at its bounds), not drawn over what is beside it.
+        let overflows = CGFloat(m.left + m.right) > rect.width || CGFloat(m.top + m.bottom) > rect.height
+        if overflows { context.saveGState(); context.clip(to: rect) }
+        defer { if overflows { context.restoreGState() } }
         let xs = [(0, m.left, rect.minX, rect.minX + CGFloat(m.left)),
                   (m.left, sw - m.right, rect.minX + CGFloat(m.left), rect.maxX - CGFloat(m.right)),
                   (sw - m.right, sw, rect.maxX - CGFloat(m.right), rect.maxX)]
@@ -260,14 +269,15 @@ struct AIMPSkinCanvas {
     /// system font. Centred in `box` when given; right-aligned 4 px inside `clip` (less where it would not fit); a line that
     /// `scrolls` and is too long for `clip` runs leftward at 30 px a second, the next pass a gap behind.
     func draw(_ text: String, font: AIMPSkinFont, at point: CGPoint, centeredIn box: CGRect?, clippedTo clip: CGRect? = nil,
-              scrolls: Bool = false, rightAligned: Bool = false) {
+              scrolls: Bool = false, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil) {
         let ctFont = font.ctFont(on: fonts)
         let line = CTLineCreateWithAttributedString(AIMPSkinText.styled(text, font: font, shelf: fonts))
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
         var x = box.map { $0.midX - CGFloat(width) / 2 } ?? point.x
         // Text that only just fits takes the inset rather than running out of the left edge (AIMP
         // Modern v3.63's "Search :", 40 px in a 40-px label, lost its S).
-        if rightAligned, let clip { x = max(clip.minX, clip.maxX - 4 - CGFloat(width)) }
+        // Right-aligned against `alignBox` where given (a button's caption, drawn unclipped), else the clip.
+        if rightAligned, let edge = alignBox ?? clip { x = max(edge.minX, edge.maxX - 4 - CGFloat(width)) }
         let baseline = point.y + (CTFontGetAscent(ctFont) - CTFontGetDescent(ctFont)) / 2
         context.saveGState()
         if let clip { context.clip(to: clip) }

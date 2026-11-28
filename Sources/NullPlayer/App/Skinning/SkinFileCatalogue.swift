@@ -36,7 +36,9 @@ protocol SkinFileCatalogue: SkinFileImporting {
 
 extension SkinFileCatalogue {
     func installedSkins() -> [InstalledSkinFile] {
-        Self.skinFilesByName(in: folder).compactMap { name, files in files.first.map { InstalledSkinFile(name: name, url: $0) } }
+        Self.skinFilesByName(in: folder).values.compactMap { files in
+            files.first.map { InstalledSkinFile(name: $0.deletingPathExtension().lastPathComponent, url: $0) }
+        }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
@@ -58,7 +60,7 @@ extension SkinFileCatalogue {
     /// one clears the selection.
     func removeSkin(named name: String) async throws {
         guard let skin = skin(named: name) else { throw SkinFileCatalogueError.notInstalled(family: Self.family, name: name) }
-        for file in Self.skinFilesByName(in: folder)[skin.name] ?? [] { try await folder.remove(file) }
+        for file in Self.skinFilesByName(in: folder)[Self.nameKey(skin.name, in: folder)] ?? [] { try await folder.remove(file) }
         selection.forget(name)
     }
 
@@ -69,7 +71,7 @@ extension SkinFileCatalogue {
                         validate: (URL) async throws -> Void) async throws -> InstalledSkinFile {
         let skin = destination(of: file, in: folder)
         try await folder.commit(file, to: skin.url, suffix: "." + skin.url.pathExtension, validate: validate)
-        for other in otherFiles(of: skin, in: folder) { try? await folder.remove(other) }
+        try await removeOtherFiles(of: skin, in: folder)
         return skin
     }
 
@@ -84,9 +86,7 @@ extension SkinFileCatalogue {
         let files = files.filter { names.insert($0.deletingPathExtension().lastPathComponent.lowercased()).inserted }
         let skins = files.map { destination(of: $0, in: folder) }
         try await folder.commitAll(zip(files, skins).map { ($0, $1.url, "." + $1.url.pathExtension) }, validate: validate)
-        for skin in skins {
-            for other in otherFiles(of: skin, in: folder) { try? await folder.remove(other) }
-        }
+        for skin in skins { try await removeOtherFiles(of: skin, in: folder) }
         return skins
     }
 
@@ -99,11 +99,27 @@ extension SkinFileCatalogue {
         return InstalledSkinFile(name: name, url: folder.url.appendingPathComponent("\(name).\(ext)"))
     }
 
-    /// The files of an installed skin's name other than its own, which go so the name stays one
-    /// skin. The skin is installed by then, and its extension may not be the preferred one, so a
-    /// file that will not go is left rather than failing the install.
-    private static func otherFiles(of skin: InstalledSkinFile, in folder: SkinInstallFolder) -> [URL] {
-        (skinFilesByName(in: folder)[skin.name] ?? []).filter { !isSameFile($0, skin.url) }
+    /// Removes the files of an installed skin's name other than its own, so the name stays one skin.
+    /// One whose extension the name prefers to the skin's would still be the skin, so failing to
+    /// remove it fails the install; one it does not prefer is left if it will not go.
+    private static func removeOtherFiles(of skin: InstalledSkinFile, in folder: SkinInstallFolder) async throws {
+        let files = skinFilesByName(in: folder)[nameKey(skin.name, in: folder)] ?? []
+        let ownRank = rank(of: skin.url)
+        for other in files where !isSameFile(other, skin.url) {
+            if rank(of: other) < ownRank { try await folder.remove(other) } else { try? await folder.remove(other) }
+        }
+    }
+
+    private static func rank(of file: URL) -> Int {
+        fileExtensions.firstIndex(of: file.pathExtension.lowercased()) ?? fileExtensions.count
+    }
+
+    /// A skin name as the folder's volume tells names apart: on a case-insensitive volume `Theme` and
+    /// `theme` are one name, so `theme.acs4` replaces `Theme.acs5`.
+    private static func nameKey(_ name: String, in folder: SkinInstallFolder) -> String {
+        let caseSensitive = (try? folder.url.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
+            .volumeSupportsCaseSensitiveNames ?? false
+        return caseSensitive ? name : name.lowercased()
     }
 
     /// Whether `a` and `b` are one file on disk: on a case-insensitive volume `Deck.SGF` and
@@ -116,13 +132,13 @@ extension SkinFileCatalogue {
         return first.isEqual(second)
     }
 
-    /// The visible skin files in `folder` by skin name, each name's in `fileExtensions` order.
+    /// The visible skin files in `folder` by skin name (`nameKey`), each name's in `fileExtensions` order.
     private static func skinFilesByName(in folder: SkinInstallFolder) -> [String: [URL]] {
         var ranked: [String: [(rank: Int, url: URL)]] = [:]
         for file in (try? folder.fileManager.contentsOfDirectory(atPath: folder.url.path)) ?? [] where !file.hasPrefix(".") {
             let url = folder.url.appendingPathComponent(file)
             guard let rank = fileExtensions.firstIndex(of: url.pathExtension.lowercased()) else { continue }
-            ranked[url.deletingPathExtension().lastPathComponent, default: []].append((rank, url))
+            ranked[nameKey(url.deletingPathExtension().lastPathComponent, in: folder), default: []].append((rank, url))
         }
         return ranked.mapValues { $0.sorted { $0.rank < $1.rank }.map(\.url) }
     }

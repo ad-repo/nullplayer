@@ -70,9 +70,11 @@ extension AIMPSkinPainter {
         // The switches stand in a column after the expand buttons'; the text after them.
         let switchX = rect.minX + 3 + (expand.map { $0.frameSize.width + 3 } ?? 0)
         let textX = switchX + (switches.map { $0.frameSize.width + 4 } ?? 0)
+        // A header's name clears its own switch (a skin may give headers one and rows none).
+        let headerTextX = max(textX, switchX + (headerSwitches.map { $0.frameSize.width + 4 } ?? 0))
         for slot in rows.slots {
             if slot.header > 0, let header = headers[slot.row] {
-                drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: switchX, textX: textX,
+                drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: switchX, textX: headerTextX,
                                 in: CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header))
             }
             let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect) { line in

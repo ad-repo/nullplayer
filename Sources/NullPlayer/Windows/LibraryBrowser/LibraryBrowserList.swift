@@ -208,6 +208,12 @@ final class LibraryBrowserList {
         horizontalScrollOffset = max(0, min(horizontalScrollOffset, maxHorizontalScrollOffset(host.layout())))
     }
 
+    /// Keeps the rows' offset within the content after the row height changed.
+    func clampVerticalScrollOffset() {
+        let layout = host.layout()
+        scrollOffset = max(0, min(scrollOffset, CGFloat(model.displayItems.count) * layout.rowHeight - layout.rows.height))
+    }
+
     private func maxHorizontalScrollOffset(_ layout: LibraryBrowserListLayout) -> CGFloat {
         guard let header = layout.header else { return 0 }
         return max(0, model.totalWidth(of: header.columns, group: header.group, available: header.rect.width) - header.rect.width)

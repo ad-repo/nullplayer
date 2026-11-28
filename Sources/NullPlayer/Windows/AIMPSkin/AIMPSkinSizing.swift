@@ -96,12 +96,17 @@ struct AIMPSkinSizing {
 
     /// The canvas the sizing drag asks for with the pointer at `pointer` (screen points): grown
     /// from the top-left corner, clamped; nil while no drag is under way or it asks for no change.
+    /// An edge the drag does not move keeps its size, and one it moves may stay as large as it
+    /// started (a maximized form, past four times its natural size).
     func dragged(to pointer: NSPoint, scale: CGFloat) -> CGSize? {
         guard let drag else { return nil }
+        func limited(_ value: CGFloat, least: CGFloat, from start: CGFloat) -> CGFloat {
+            min(max(value, least), max(least * 4, start)).rounded()
+        }
         var size = drag.size
-        if drag.right { size.width += (pointer.x - drag.start.x) / scale }
-        if drag.bottom { size.height -= (pointer.y - drag.start.y) / scale }
-        size = clamped(size)
+        if drag.right { size.width = limited(size.width + (pointer.x - drag.start.x) / scale, least: minimum.width, from: drag.size.width) }
+        if drag.bottom { size.height = limited(size.height - (pointer.y - drag.start.y) / scale, least: minimum.height, from: drag.size.height) }
+        if let fixedWidth { size.width = fixedWidth }
         return size == canvas ? nil : size
     }
 

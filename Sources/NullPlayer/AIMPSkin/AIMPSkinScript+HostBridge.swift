@@ -281,7 +281,8 @@ extension AIMPSkinScript.Run {
             if moved, object.provider?.kind == .counter(scripted: true) {
                 try engine.movingCounter(name, to: position)
             } else {
-                engine.state.script[name].counter = position
+                // Held through its `Module`, as a default, a binding or a key's step is.
+                engine.state.script[name].counter = flow.wrapped(position, counter: name)
             }
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinScript.integer(value.number)
@@ -294,13 +295,19 @@ extension AIMPSkinScript.Run {
             engine.state.override(visible: value.number != 0, of: name, gateFrom: flow)
         case (_, .enabled):
             engine.state.script[name].timerEnabled = value.number != 0
+            // As `Visible`'s: the timer's `Accessibility` gate as it stands now, so only a later
+            // change of it takes the timer back (`Engine.fireTimers`).
+            if object.provider?.kind == .timer, let gate = object.provider?.bindings["Accessibility"] {
+                engine.state.script[name].timerGate = flow.value(of: gate)
+            }
         case (_, .interval):
             engine.state.script[name].timerInterval = value.number
         case (_, .margin(let side)):
             if let side { engine.state.script[name].margins[side] = value.number }
         case (_, .template):
-            guard value.textBytes <= Self.storedTextLimit else { return }
-            engine.state.script[name].text = value.string
+            let text = value.string
+            guard text.utf8.count <= Self.storedTextLimit else { return }
+            engine.state.script[name].text = text
         case (_, .opacity):
             engine.state.animation[name].opacity = min(255, max(0, value.number))
         case (_, .frameIndex):
@@ -323,8 +330,9 @@ extension AIMPSkinScript.Run {
             }
             engine.state.script[name].parent = parent.name
         case (_, .expression) where object.provider?.kind == .concatenator:
-            guard value.textBytes <= Self.storedTextLimit else { return }
-            engine.state.script[name].expression = value.string
+            let text = value.string
+            guard text.utf8.count <= Self.storedTextLimit else { return }
+            engine.state.script[name].expression = text
         default:
             // Any other property of a control, item or list: kept, and drawn
             // (`AIMPSkinState.Object.properties`). A colour given as a Delphi colour (`$F1F1F1`,

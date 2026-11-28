@@ -123,7 +123,8 @@ extension AIMPSkinScript.Run {
     func text(of link: AIMPSkinLink) -> String {
         let source = link.source ?? "", pin = link.pin ?? ""
         if pin == "FileInfo" {
-            return AIMPSkinTemplate.format(link.textFormat.flatMap { $0.isEmpty ? nil : $0 } ?? "%T", host: engine.host)
+            let text = AIMPSkinTemplate.format(link.textFormat.flatMap { $0.isEmpty ? nil : $0 } ?? "%T", host: engine.host)
+            return AIMPSkinDataflow.shapedFileText(text, through: link)
         }
         if pin == "ActivePage", let pages = skin.index.groups[source], !pages.isEmpty { return pages[flow.activePage(source)] }
         if let text = engine.state.script[source].text { return text }
@@ -140,14 +141,18 @@ extension AIMPSkinScript.Run {
     /// `Expression`, a tabbed group's page, or an item shown or hidden.
     private func perform(_ link: AIMPSkinLink) throws {
         let source = link.source ?? "", pin = link.pin ?? ""
-        if let action = AIMPAction(source) {
+        let index = skin.index
+        // What the skin declares under a name comes first, as on a press (`AIMPSkinControl.press`):
+        // its own counter `acMode` is not AIMP's action of that name.
+        let declared = index.providers[source] != nil || index.groups[source] != nil || index.byName[source] != nil
+        if !declared, let action = AIMPAction(source) {
             engine.ask(.action(action))
-        } else if pin == "ActivePage", skin.index.groups[source] != nil {
-            engine.state.script[source].activePage = AIMPSkinScript.integer(flow.value(of: link))
-            // A mirrored page's group turns with it, as on a click (`AIMPSkinRuntime.turnPage`).
-            let index = skin.index, page = flow.activePage(source)
-            if let pages = index.groups[source], pages.indices.contains(page), let mirror = index.mirrors[pages[page]],
-               let other = index.tabOf[mirror] {
+        } else if pin == "ActivePage", let pages = index.groups[source], !pages.isEmpty {
+            // Wrapping, as a click turns it (`AIMPSkinRuntime.turnPage`): `Value - 1` on page 0 is the last.
+            let page = AIMPSkinDataflow.wrappedPage(AIMPSkinScript.integer(flow.value(of: link)), count: pages.count)
+            engine.state.script[source].activePage = page
+            // A mirrored page's group turns with it, as on a click.
+            if let mirror = index.mirrors[pages[page]], let other = index.tabOf[mirror] {
                 engine.state.script[other.group].activePage = other.index
             }
         } else if pin == "Visible" || pin == "Visibility" {

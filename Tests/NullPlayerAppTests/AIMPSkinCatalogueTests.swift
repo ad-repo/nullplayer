@@ -68,4 +68,61 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         XCTAssertEqual(files, ["Deck.acs4"])
         XCTAssertEqual(importer.selection.name, "Deck")
     }
+
+    private func skinFile(named name: String) throws -> URL {
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-catalogue-source-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: source) }
+        let file = source.appendingPathComponent(name)
+        try AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist().write(to: file)
+        return file
+    }
+
+    private var volumeIsCaseInsensitive: Bool {
+        !((try? folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?.volumeSupportsCaseSensitiveNames ?? true)
+    }
+
+    /// On a case-insensitive volume `theme` and `Theme` are one name: one menu row, and installing
+    /// `theme.acs4` replaces `Theme.acs5` rather than leaving both.
+    func testANameDifferingOnlyInCaseIsOneSkinOnACaseInsensitiveVolume() async throws {
+        try XCTSkipUnless(volumeIsCaseInsensitive, "the temporary folder's volume tells case apart")
+        try touch("Theme.acs5", "theme.acs3")
+        let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
+        XCTAssertEqual(importer.installedSkins().map(\.url.lastPathComponent), ["Theme.acs5"])
+        let installed = try await importer.importSkins(from: try skinFile(named: "theme.acs4"))
+        XCTAssertEqual(installed.map(\.name), ["theme"])
+        XCTAssertEqual(files, ["theme.acs4"])
+        XCTAssertEqual(importer.installedSkins().map(\.name), ["theme"])
+        XCTAssertEqual(try importer.selectedSkinURL()?.lastPathComponent, "theme.acs4")
+    }
+
+    /// A file of the name that would still be the skin (`.acs5` over the `.acs4` installed) and will
+    /// not go fails the install, rather than reporting success while the old skin is what loads.
+    func testAnInstallFailsWhenAPreferredFileOfTheNameWillNotGo() async throws {
+        let stuck = folder.appendingPathComponent("Deck.acs5")
+        try FileManager.default.createDirectory(at: stuck, withIntermediateDirectories: true)
+        let locked = stuck.appendingPathComponent("locked")
+        try Data("x".utf8).write(to: locked)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+        let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
+        do {
+            _ = try await importer.importSkins(from: try skinFile(named: "Deck.acs4"))
+            XCTFail("the .acs5 that still wins was left and the install reported success")
+        } catch {}
+        XCTAssertNil(importer.selection.name)
+    }
+
+    /// Two imports at once of one name under two extensions: they run one after the other, so one
+    /// file of the name is left installed, not none (each cleanup removing the other's file).
+    func testOverlappingImportsOfOneNameLeaveOneSkin() async throws {
+        let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
+        let first = try skinFile(named: "Deck.acs5"), second = try skinFile(named: "Deck.acs4")
+        for _ in 0..<5 {
+            async let a = importer.importSkins(from: first)
+            async let b = importer.importSkins(from: second)
+            _ = try await (a, b)
+            XCTAssertEqual(files.count, 1, "\(files)")
+        }
+    }
 }

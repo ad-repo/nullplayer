@@ -44,13 +44,20 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
         XCTAssertEqual(Double(width - 1 - (lit.first ?? 0)), 67, accuracy: 2)
     }
 
-    func testTheHistoryKeepsThirtySeconds() {
+    /// Kept as long as the widest spectrogram drawn shows: a 1,200-px one needs about 36 s, past
+    /// the 30 s it once kept.
+    func testTheHistoryKeepsWhatTheWidestSpectrogramShows() {
+        let seconds = AIMPSkinSpectrumHistory.seconds
+        XCTAssertEqual(seconds * AIMPSkinSpectrogram.pixelsPerSecond, Double(AIMPSkinSpectrogram.widest), accuracy: 0.001)
         var history = AIMPSkinSpectrumHistory()
-        for step in 0...40 { history.record([Double(step)], at: Double(step)) }
-        XCTAssertEqual(history.clocks.first, 10)
-        XCTAssertEqual(history.bands(at: 25.5), [25])
-        XCTAssertNil(history.bands(at: 9))
-        history.record([99], at: 40)
-        XCTAssertEqual(history.clocks.count, 31, "a second window drawing the same frame records nothing")
+        let last = 200
+        for step in 0...last { history.record([Double(step)], at: Double(step)) }
+        let oldest = Double(last) - seconds
+        XCTAssertEqual(history.clocks.first, oldest.rounded(.up))
+        XCTAssertNotNil(history.bands(at: Double(last) - 1_200 / AIMPSkinSpectrogram.pixelsPerSecond))
+        XCTAssertNil(history.bands(at: oldest - 1))
+        let count = history.clocks.count
+        history.record([99], at: Double(last))
+        XCTAssertEqual(history.clocks.count, count, "a second window drawing the same frame records nothing")
     }
 }
