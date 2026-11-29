@@ -17,13 +17,19 @@ import Foundation
 /// splitter pane reads its frame's divider, a pane of Big Bento's content view reads the other
 /// panes (`sceneFamilyStamp`). Nothing in the walk reads further up the tree than the parent.
 /// Host state (playback artwork, UI Size, theme, settings) is not graph state; it reaches the walk
-/// through `invalidateSceneCache()`, which drops these snapshots with the rest.
+/// through `invalidateSceneCache()`, which drops these snapshots with the rest. The one host input
+/// that does not is the text a width is measured from — a sizeless song title or clock — so each
+/// walk re-reads those (`sizingTexts`) and copies nothing when one moved on.
 ///
 /// **Matching is by object.** A node of the previous walk is found by its object, not by its place
 /// in the order, so a subtree copies from wherever it stood last time.
 struct WasabiWalkSnapshot {
-    /// The graph's `sceneGeneration` when the walk ran.
+    /// The graph's `sceneGeneration` when the walk ran: what the per-object stamps compare with.
     let stamp: UInt64
+    /// The container's share of it (`sceneGeneration(under:)`) and the canvas: while both hold, the
+    /// walk is current and is served as it stands.
+    let generation: UInt64
+    let canvas: CGSize
     let nodes: [WasabiSceneNode]
     /// How many nodes each node's subtree spans, itself included — so a copied subtree carries its
     /// own descendants' spans and stays reusable by the walk after.
@@ -32,25 +38,32 @@ struct WasabiWalkSnapshot {
     /// target aperture, the before-origin cull). The stored node is then not what laying out its
     /// subtree alone produces, and copying it would carry the old clip into the new scene.
     let reusable: [Bool]
+    /// Per node, the text its width was measured from (`sizingText(of:)`); nil for the rest.
+    let sizingTexts: [String?]
+
+    func isCurrent(generation: UInt64, canvas: CGSize) -> Bool {
+        self.generation == generation && self.canvas == canvas
+    }
 }
 
 /// The walk in progress: the snapshot it may copy from, and the bookkeeping for the one it leaves.
-/// `spans`, `reusable` and `origins` stay index-aligned with the walk's `nodes`.
+/// `spans`, `reusable` and `sizingTexts` stay index-aligned with the walk's `nodes`.
 final class WasabiWalkRecorder {
     let previous: WasabiWalkSnapshot?
+    /// Whether subtrees may be copied from `previous`; when not, it is only diffed against.
+    private let copies: Bool
     /// Where each object's node sits in `previous`. Built once per walk.
     private let previousIndex: [ObjectIdentifier: Int]
     private(set) var spans: [Int] = []
     private(set) var reusable: [Bool] = []
-    /// Each node's index in `previous`: where it was copied from, or the node it was matched to when
-    /// laid out again; -1 for one with no counterpart. Read by `damage(_:)`.
-    private var origins: [Int] = []
+    private(set) var sizingTexts: [String?] = []
 
     /// `WINAMP_MODERN_NO_WALK_MEMO=1` re-solves every subtree, as before B488: the A/B switch.
     static let isDisabled = ProcessInfo.processInfo.environment["WINAMP_MODERN_NO_WALK_MEMO"] == "1"
 
-    init(previous: WasabiWalkSnapshot?) {
+    init(previous: WasabiWalkSnapshot?, copies: Bool) {
         self.previous = previous
+        self.copies = copies
         let capacity = previous?.nodes.count ?? 0
         var index: [ObjectIdentifier: Int] = [:]
         index.reserveCapacity(capacity)
@@ -60,14 +73,14 @@ final class WasabiWalkRecorder {
         previousIndex = index
         spans.reserveCapacity(capacity)
         reusable.reserveCapacity(capacity)
-        origins.reserveCapacity(capacity)
+        sizingTexts.reserveCapacity(capacity)
     }
 
     /// The previous walk's nodes for `object`'s subtree, when nothing they were laid out from has
     /// changed.
     func reusableSpan(of object: WasabiObject, frame: CGRect, clip: CGRect,
                       masks: [WasabiMaskClip], inheritedAlpha: CGFloat) -> Range<Int>? {
-        guard let previous, let index = previousIndex[ObjectIdentifier(object)], previous.reusable[index]
+        guard copies, let previous, let index = previousIndex[ObjectIdentifier(object)], previous.reusable[index]
         else { return nil }
         let node = previous.nodes[index]
         guard object.sceneSubtreeStamp <= previous.stamp,
@@ -83,15 +96,15 @@ final class WasabiWalkRecorder {
         nodes.append(contentsOf: previous.nodes[span])
         spans.append(contentsOf: previous.spans[span])
         reusable.append(contentsOf: previous.reusable[span])
-        origins.append(contentsOf: span)
+        sizingTexts.append(contentsOf: previous.sizingTexts[span])
     }
 
     /// A node the walk just laid out itself. Its span is closed by `close(_:nodeCount:)` once its
     /// children are in.
-    func recordNode(of object: WasabiObject) {
+    func recordNode(sizingText: String?) {
         spans.append(1)
         reusable.append(true)
-        origins.append(previousIndex[ObjectIdentifier(object)] ?? -1)
+        sizingTexts.append(sizingText)
     }
 
     func close(_ index: Int, nodeCount: Int) {
@@ -113,8 +126,8 @@ final class WasabiWalkRecorder {
         let old = previous.nodes
         var matched = [Bool](repeating: false, count: old.count)
         var damage = CGRect.null
-        for (node, origin) in zip(nodes, origins) {
-            guard origin >= 0 else {
+        for node in nodes {
+            guard let origin = previousIndex[ObjectIdentifier(node.object)] else {
                 damage = damage.union(node.paintedBox)
                 continue
             }
@@ -131,33 +144,22 @@ final class WasabiWalkRecorder {
     }
 }
 
-/// The active layout as last walked, with what the resize diff reads from it. Built and dropped
-/// together, so a layout never answers with resize targets from another walk.
-struct WasabiLayoutCache {
-    let generation: UInt64
-    let canvas: CGSize
-    let nodes: [WasabiSceneNode]
-    /// Objects that report to `onResize`, with their parent-relative frames (`resizeTargets()`).
-    let resizeTargets: [(object: WasabiObject, frame: CGRect)]
-}
-
-/// The renderer's memoized walks and what they last served: one snapshot per kind, the scene and
-/// layout as last handed out, and the damage the scene walks have built since it was taken.
+/// The renderer's memoized walks and what they last served: the drawn scene, the active layout with
+/// what the resize diff reads from it, and the damage the scene walks have built since it was taken.
 final class WasabiWalkMemo {
-    var layout: WasabiWalkSnapshot?
-    var scene: WasabiWalkSnapshot?
-    /// The drawn scene as last served, keyed on the container's share of the graph's counter.
-    var sceneCache: (generation: UInt64, canvas: CGSize, nodes: [WasabiSceneNode])?
-    var layoutCache: WasabiLayoutCache?
+    /// The drawn walk, and its nodes as served (stray text dropped).
+    var scene: (walk: WasabiWalkSnapshot, nodes: [WasabiSceneNode])?
+    /// The layout walk (hidden objects included), and the objects in it that report to `onResize`
+    /// with their parent-relative frames (`resizeTargets()`). Built and dropped together, so a layout
+    /// never answers with resize targets from another walk.
+    var layout: (walk: WasabiWalkSnapshot, resizeTargets: [(object: WasabiObject, frame: CGRect)])?
     /// What the scene walks since the last `takeSceneDamage()` changed (`WasabiWalkRecorder.damage`),
     /// in skin coordinates; infinite after a walk with nothing to compare against.
     var sceneDamage = CGRect.infinite
 
     func drop() {
-        layout = nil
         scene = nil
-        sceneCache = nil
-        layoutCache = nil
+        layout = nil
     }
 }
 
@@ -168,15 +170,15 @@ extension WasabiSceneRenderer {
     func currentScene() -> [WasabiSceneNode] {
         fitCanvasToContentIfNeeded()
         let generation = loadedSkin.runtime.graph.sceneGeneration(under: container)
-        if let cache = walkMemo.sceneCache, cache.generation == generation, cache.canvas == canvasSize {
-            return cache.nodes
+        if let scene = walkMemo.scene, scene.walk.isCurrent(generation: generation, canvas: canvasSize) {
+            return scene.nodes
         }
         WasabiMutationTrace.recordResolve("scene")
-        let (walk, damage) = memoizedWalk(includingHidden: false, previous: walkMemo.scene)
-        walkMemo.scene = walk
+        let (walk, damage) = memoizedWalk(generation: generation, includingHidden: false,
+                                          previous: walkMemo.scene?.walk)
         walkMemo.sceneDamage = walkMemo.sceneDamage.union(damage ?? .infinite)
         let nodes = droppingStrayText(from: walk.nodes)
-        walkMemo.sceneCache = (generation, canvasSize, nodes)
+        walkMemo.scene = (walk, nodes)
         return nodes
     }
 
@@ -188,44 +190,51 @@ extension WasabiSceneRenderer {
         return walkMemo.sceneDamage
     }
 
-    /// The active layout at the current canvas, walked again if the graph or the canvas moved.
-    func currentLayout() -> WasabiLayoutCache {
+    /// The active layout at the current canvas, walked again if the graph or the canvas moved, and
+    /// the resize targets read from it.
+    func currentLayout() -> (walk: WasabiWalkSnapshot, resizeTargets: [(object: WasabiObject, frame: CGRect)]) {
         fitCanvasToContentIfNeeded()
         let generation = loadedSkin.runtime.graph.sceneGeneration(under: container)
-        if let cache = walkMemo.layoutCache, cache.generation == generation, cache.canvas == canvasSize {
-            return cache
+        if let layout = walkMemo.layout, layout.walk.isCurrent(generation: generation, canvas: canvasSize) {
+            return layout
         }
         WasabiMutationTrace.recordResolve("layout")
-        let walk = memoizedWalk(includingHidden: true, previous: walkMemo.layout).snapshot
-        walkMemo.layout = walk
+        let walk = memoizedWalk(generation: generation, includingHidden: true,
+                                previous: walkMemo.layout?.walk).snapshot
         let targets = walk.nodes.compactMap { node -> (object: WasabiObject, frame: CGRect)? in
             guard isResizeTarget(node.object) else { return nil }
             return (node.object, node.frame.offsetBy(dx: -node.parentFrame.minX, dy: -node.parentFrame.minY))
         }
-        let cache = WasabiLayoutCache(generation: generation, canvas: canvasSize, nodes: walk.nodes,
-                                      resizeTargets: targets)
-        walkMemo.layoutCache = cache
-        return cache
+        walkMemo.layout = (walk, targets)
+        return (walk, targets)
     }
 
     /// One walk of the active layout at the current canvas that copies, from `previous`, every subtree
     /// nothing has touched since (`WasabiWalkSnapshot`).
-    func memoizedWalk(includingHidden: Bool,
+    func memoizedWalk(generation: UInt64, includingHidden: Bool,
                       previous: WasabiWalkSnapshot?) -> (snapshot: WasabiWalkSnapshot, damage: CGRect?) {
         let graph = loadedSkin.runtime.graph
         let stamp = graph.sceneGeneration
         let usable = previous.flatMap {
             !WasabiWalkRecorder.isDisabled && graph.wholeSceneStamp <= $0.stamp ? $0 : nil
         }
-        let recorder = WasabiWalkRecorder(previous: usable)
+        // A width measured from text the host has since changed is stale wherever the subtree that
+        // holds it is copied, and no stamp says which: walk everything, still diffing for the damage.
+        let copies = usable.map { walk in
+            zip(walk.nodes, walk.sizingTexts).allSatisfy { node, text in
+                text == nil || sizingText(of: node.object) == text
+            }
+        } ?? false
+        let recorder = WasabiWalkRecorder(previous: usable, copies: copies)
         let rootRect = CGRect(origin: .zero, size: canvasSize)
         var nodes: [WasabiSceneNode] = []
         nodes.reserveCapacity(usable?.nodes.count ?? 0)
         append(object: layout, frame: rootRect, clip: rootRect, into: &nodes, isRoot: true,
                includingHidden: includingHidden, recorder: recorder)
-        let snapshot = WasabiWalkSnapshot(stamp: stamp, nodes: nodes, spans: recorder.spans,
-                                          reusable: recorder.reusable)
-        if Self.checksWalkMemo, usable != nil { checkWalkMemo(snapshot.nodes, includingHidden: includingHidden) }
+        let snapshot = WasabiWalkSnapshot(stamp: stamp, generation: generation, canvas: canvasSize,
+                                          nodes: nodes, spans: recorder.spans, reusable: recorder.reusable,
+                                          sizingTexts: recorder.sizingTexts)
+        if Self.checksWalkMemo, copies { checkWalkMemo(snapshot.nodes, includingHidden: includingHidden) }
         // Only the drawn walk's damage means anything: the layout walk includes what is hidden.
         return (snapshot, includingHidden ? nil : recorder.damage(nodes))
     }

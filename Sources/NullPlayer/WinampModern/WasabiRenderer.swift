@@ -1336,7 +1336,7 @@ final class WasabiSceneRenderer {
     /// object graph a few dozen times — and `browserNodes()` re-walked it again on every `layout()`
     /// pass on top of that.
     private func layoutNodes() -> [WasabiSceneNode] {
-        currentLayout().nodes
+        currentLayout().walk.nodes
     }
 
     /// `<layout desktopalpha="0">` — the window has **no per-pixel alpha**, so what the skin paints
@@ -1560,7 +1560,7 @@ final class WasabiSceneRenderer {
     /// controls are excluded so a window resize does not spray the event across every button.
     /// Frames are **parent-relative**, the space a script's own `getGuiX`/`getGuiY` reports in.
     ///
-    /// Kept with the layout it was read from (`WasabiLayoutCache`): the resize diff asks before and
+    /// Kept with the layout it was read from (`WasabiWalkMemo.layout`): the resize diff asks before and
     /// after the handlers, and a script tick that moved geometry asks on every tick (B488).
     func resizeTargets() -> [(object: WasabiObject, frame: CGRect)] {
         currentLayout().resizeTargets
@@ -2082,6 +2082,7 @@ final class WasabiSceneRenderer {
         themeCoordinator.removeObserver(self)
         resources.teardown()
         walkMemo.drop()
+        resizeTargetMemo.removeAll()
         warpSourceCache.removeAll()
         warpedImageCache.removeAll()
         clearPrescaledCache()
@@ -2151,7 +2152,7 @@ final class WasabiSceneRenderer {
                                      bitmapID: bitmapID, parentFrame: isRoot ? resolved : parentFrame,
                                      inheritedAlpha: inheritedAlpha))
         let ownIndex = nodes.count - 1
-        recorder?.recordNode(of: object)
+        recorder?.recordNode(sizingText: sizingText(of: object))
         // A group that **declared** its own box clips to it even when that box is empty. A width of
         // zero is not a missing answer, it is the answer: Wasabi's progress-reveal idiom is a sized
         // group the script widens from 0 with the full-width "filled" artwork parked inside it, and
@@ -2188,7 +2189,7 @@ final class WasabiSceneRenderer {
         // Axes read once, not once per descendant: this loop spans the whole subtree, and the walk's
         // root spans the whole scene.
         let cullAxes = Self.cullsBeforeGroupOrigin && object.tag.is(.group) ? clipAxes(of: object) : nil
-        if aperture != nil || (cullAxes.map { $0 != .both } ?? false) {
+        if aperture != nil || (cullAxes != nil && cullAxes != .both) {
             var clipped = false
             for index in firstChildNode..<nodes.count {
                 if let aperture { nodes[index] = nodes[index].clipped(to: aperture); clipped = true }

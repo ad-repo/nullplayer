@@ -7,11 +7,12 @@ import Foundation
 ///   and repaints; the owner also re-runs surface reconciliation.
 /// - `scene(object)`: `object` moved, was shown or hidden, or was resized. A window repaints only the
 ///   damage the walk finds, plus `object`'s box, and only if `object` is in its container.
-/// - `repaint(object)`: `object` draws differently and nothing else moved. `nil` means "something did".
+/// - `repaint(object)`: `object` draws differently and nothing else moved. A repaint that names no
+///   object is a `.graph`.
 enum ScriptChange {
     case graph
     case scene(WasabiObject)
-    case repaint(WasabiObject?)
+    case repaint(WasabiObject)
 
     var object: WasabiObject? {
         switch self {
@@ -31,7 +32,7 @@ struct WinampModernScriptHooks {
     /// A repaint, and nothing more — no re-layout, no surface reconciliation. Layer FX drives this
     /// 30 times a second per warped layer, and a `.graph` change is far too heavy for that path (it
     /// re-runs component-holder reconciliation, since a script may have built one). Falls back to
-    /// `ScriptChange.repaint` on `didChange` when a window has not supplied it.
+    /// `didChange` when a window has not supplied it.
     var repaintRequested: (() -> Void)?
     /// The same, for a repaint that is confined to **one object's rect**. A warped meter changes a
     /// few hundred pixels 30 times a second, and repainting the whole window for it costs three

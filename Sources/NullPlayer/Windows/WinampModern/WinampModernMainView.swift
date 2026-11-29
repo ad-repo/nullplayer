@@ -287,7 +287,7 @@ final class WinampModernMainView: NSView {
         animatingRectsCache = nil
         objectRectCache.removeAll()
         visualizationRectsCache = nil
-        timeRectsCache = nil
+        clockDrawnCache = nil
     }
 
     /// One thing in the scene that moves on its own, and what decides whether a tick repaints it.
@@ -686,8 +686,8 @@ final class WinampModernMainView: NSView {
             }
             switch change {
             case .scene(let object): self.sceneDidMutate(object)
-            case .repaint(let object?): self.setNeedsDisplay(for: object)
-            case .graph, .repaint(nil):
+            case .repaint(let object): self.setNeedsDisplay(for: object)
+            case .graph:
                 self.invalidateRectCaches()
                 self.needsLayout = true
                 self.needsDisplay = true
@@ -2442,7 +2442,7 @@ final class WinampModernMainView: NSView {
     }
 
     /// The clock-drawn objects, cached with the other rect scans (`clockDrawnObjects()`).
-    var timeRectsCache: [ClockDrawnObject]?
+    var clockDrawnCache: [ClockDrawnObject]?
 
     func updatePlaybackState() {
         let state = host.playbackState

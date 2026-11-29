@@ -121,7 +121,7 @@ extension WinampModernMainView {
     /// The boxes of everything whose drawing follows the playback clock: an elapsed-time readout, a
     /// seek slider's thumb, a seek progress bar. Cached with the other rect scans.
     func clockDrawnObjects() -> [ClockDrawnObject] {
-        if let timeRectsCache { return timeRectsCache }
+        if let clockDrawnCache { return clockDrawnCache }
         let drawn = renderer.sceneNodes().compactMap { node -> ClockDrawnObject? in
             let object = node.object
             let display = object.attributes["display"]?.lowercased()
@@ -143,7 +143,7 @@ extension WinampModernMainView {
             return ClockDrawnObject(object: object, rect: viewRect(fromSkin: node.frame).insetBy(dx: -2, dy: -2),
                                     kind: isReadout ? .readout : .seekBar)
         }
-        timeRectsCache = drawn
+        clockDrawnCache = drawn
         return drawn
     }
 }

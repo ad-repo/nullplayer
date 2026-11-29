@@ -52,8 +52,8 @@ Each finding was measured with `sample` on the live app, window visible and musi
      against a full walk.
 3. **Every beat write repainted the whole window.** 99.9% of frames were whole-window repaints.
    - **Fix:** scene damage.
-     - The memoized walk diffs against the previous walk. Its `origins` array gives each new node's
-       index in the old walk (-1 for a new one), and an old node nothing matched was removed.
+     - The memoized walk diffs against the previous walk, matching each new node to the old one by
+       its object (the recorder's index of the previous walk). An old node nothing matched was removed.
      - The damage is the union of `paintedBox` (frame ∩ clip) for every node that moved, appeared or
        disappeared.
    - Script geometry writes (`writeGeometry`), `setVisible` and `notifyObjectDidMutate` reach the view

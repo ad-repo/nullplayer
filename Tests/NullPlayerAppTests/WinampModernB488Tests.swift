@@ -23,6 +23,9 @@ final class WinampModernB488Tests: XCTestCase {
           <songticker id="ticker" x="0" y="60" w="200" h="12"/>
           <text id="clock" display="time" x="0" y="80" w="40" h="10"/>
           <slider id="seeker" action="seek" thumb="bar" x="50" y="80" w="140" h="10"/>
+          <group id="info" x="0" y="90" w="200" h="10">
+            <text id="title" display="songtitle" x="0" y="0" h="10"/>
+          </group>
         </layout>
       </container>
     </WasabiXML>
@@ -76,6 +79,23 @@ final class WinampModernB488Tests: XCTestCase {
         XCTAssertTrue(try object("ticker", in: loaded).setAttribute("w", value: "150"))
         XCTAssertTrue(try object("right", in: loaded).setAttribute("visible", value: "0"))
         try assertMatchesAFreshWalk("a moved group, a resized sibling and a hidden layer")
+    }
+
+    /// A text with no width is as wide as what the host gives it to show, which no graph stamp
+    /// sees: a new track has to re-solve it even when the next walk copies everything else.
+    func testAHostSizedTextFollowsTheHostAcrossAMemoizedWalk() throws {
+        let (renderer, loaded, host) = try makeRenderer()
+        host.trackTitle = "Short"
+        func titleWidth(_ renderer: WasabiSceneRenderer) throws -> CGFloat {
+            try XCTUnwrap(renderer.sceneNodes().first { $0.object.xmlID == "title" }).frame.width
+        }
+        let short = try titleWidth(renderer)
+        host.trackTitle = "A much longer title than before"
+        XCTAssertTrue(try object("left", in: loaded).setAttribute("x", value: "60"))
+        let fresh = try WasabiSceneRenderer(loadedSkin: loaded, host: host)
+        defer { fresh.teardown() }
+        XCTAssertGreaterThan(try titleWidth(fresh), short, "the fixture's title really is sized by its text")
+        XCTAssertEqual(try titleWidth(renderer), try titleWidth(fresh))
     }
 
     // MARK: - The partial frame

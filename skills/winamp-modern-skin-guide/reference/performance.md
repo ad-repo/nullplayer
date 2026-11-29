@@ -635,11 +635,16 @@ fixed each:
    only for the container written.
 2. **Every walk re-solved the whole tree.** Fixed by the walk memo (`WasabiRendererWalkMemo.swift`):
    a walk copies every subtree whose stamps, frame, clip, masks and inherited alpha match the previous
-   walk, matching nodes **by object**, and re-solves only what moved.
+   walk, matching nodes **by object**, and re-solves only what moved. The one host input no stamp sees
+   is the text a sizeless `text`/`songticker` (or an `autowidthsource` group) measures its width from:
+   each walk re-reads those (`sizingText(of:)`) and copies nothing when one changed, so a new track
+   resizes a sizeless title even while the beat meter keeps the rest copied. It costs about 2 points
+   of debug CPU on cPro Winamp Classic.
 3. **Every write repainted the window.** Fixed by scene damage: the old and new boxes of what the walk
    moved, unioned per turn in `repaintSceneDamage()` (`WinampModernMainView+SceneDamage.swift`). Every
    script change reaches the windows as one `ScriptChange` (`.graph`, `.scene(object)`,
-   `.repaint(object?)`). An auxiliary window takes a `.scene` only when the object is in its container.
+   `.repaint(object)`; a repaint naming no object is a `.graph`). An auxiliary window takes a `.scene` only
+   when the object is in its container, and hears an object mutation as `.repaint`.
 4. **Every frame recorded every node.** `WasabiDrawList.mayDraw(_:)` skips a node whose clip misses the
    partial frame's dirty rects; safe because every node draws inside `node.clipping`.
 5. **The scene was refreshed four times a frame.** `frameScene` resolves it once per `drawScene`.

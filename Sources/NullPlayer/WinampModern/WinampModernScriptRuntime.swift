@@ -828,10 +828,11 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
 
     func requestRepaint(for object: WasabiObject? = nil) {
         guard !layerFX.isEvaluating else { return }
+        let change = object.map(ScriptChange.repaint) ?? .graph
         if let object, let objectRepaintRequested = hooks.objectRepaintRequested { objectRepaintRequested(object) }
         else if let repaintRequested = hooks.repaintRequested { repaintRequested() }
-        else { didChange?(.repaint(object)) }
-        notifyAuxiliaryViews(.repaint(object))
+        else { didChange?(change) }
+        notifyAuxiliaryViews(change)
     }
 
     /// Change sinks for the container windows that do **not** own the single-owner callbacks above.
@@ -853,7 +854,9 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     }
 
     /// Register a container window that renders this runtime's graph but does not drive it. It hears
-    /// every `ScriptChange` the runtime makes, the same ones `didChange` carries for the owner.
+    /// what `didChange` carries for the owner, with one exception: an object mutation
+    /// (`notifyObjectDidMutate`) reaches it as `.repaint`, the object's box alone, where the owner
+    /// re-walks for the scene damage.
     func addAuxiliaryChangeSink(owner: AnyObject, changed: @escaping (ScriptChange) -> Void) {
         auxiliaryChangeSinks.removeAll { $0.owner == nil || $0.owner === owner }
         auxiliaryChangeSinks.append(AuxiliaryChangeSink(owner: owner, changed: changed))
