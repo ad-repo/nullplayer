@@ -173,9 +173,11 @@ final class GoomEngine: NSObject, VisualizationEngine {
 
     static let inkSchemeCount = Int(GOOM_CORE_INK_SCHEME_COUNT)
 
-    /// Inkblot's colour schemes, each with a swatch of its paper, ink and line colours.
+    /// Inkblot's colour schemes, each with a swatch of its paper, ink and line colours; only while
+    /// Inkblot is the effect showing, since they colour nothing else.
     func addMenuItems(to menu: NSMenu) {
-        let current = lock.withLock { inkScheme }
+        let (effect, current) = lock.withLock { (heldEffect, inkScheme) }
+        guard effect == Int(GOOM_CORE_INKBLOT_EFFECT) else { return }
         let submenu = NSMenu()
         for index in 0..<Self.inkSchemeCount {
             let item = NSMenuItem(title: String(cString: GoomCore_inkSchemeName(Int32(index))),

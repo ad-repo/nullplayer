@@ -1,6 +1,6 @@
 ---
 name: goom-port
-description: Implementation reference for NullPlayer's Goom visualization engine — the LGPL-2.1 Goom2k26 C core (j3k0/goom) vendored behind a small C shim, plus the port's own Spiral/Vortex/Flower/Heart/Pentagram/Ooh-Ugh/Inkblot effects and heart/star scopes, and rendered as a CPU RGBA frame blitted into the Visualizations window. Covers the CGoomCore layout and ABI, the upstream edits, the 30-per-second update cadence, the audio feed, threading, the effect menu, licensing and gotchas. Use when modifying anything under Sources/CGoomCore/, GoomEngine.swift, or the Goom case of the engine factory, preset seam or context menu.
+description: Implementation reference for NullPlayer's Goom visualization engine — the LGPL-2.1 Goom2k26 C core (j3k0/goom) vendored behind a small C shim, plus the port's own Spiral/Vortex/Flower/Heart/Pentagram/Ooh-Ugh/Inkblot effects and heart/star scopes, plus the original goom2k4-0 core (CGoom2k4Core) behind the 2k4 effect, and rendered as a CPU RGBA frame blitted into the Visualizations window. Covers the CGoomCore layout and ABI, the upstream edits, the 30-per-second update cadence, the audio feed, threading, the effect menu, licensing and gotchas. Use when modifying anything under Sources/CGoomCore/, Sources/CGoom2k4Core/, GoomEngine.swift, or the Goom case of the engine factory, preset seam or context menu.
 ---
 
 # Goom Port Guide
@@ -21,9 +21,10 @@ rendered offscreen there like the other GL engines.
 |------|------|
 | `Sources/CGoomCore/upstream/` | Upstream `Goom/*.c` and `*.h` with the port edits below, plus `LICENSE` and `COPYING.README` (excluded from the build). `goom_core.c`, `sound_tester.c` and `goom_filters.h` are ISO-8859-1, not UTF-8 — grep them with `LC_ALL=C grep -a`, or matches are silently missed. |
 | `Sources/CGoomCore/include/GoomCore.h` | The C ABI Swift imports. Upstream's headers stay private: `goom_config.h` `#define`s `guint32` and friends, which would leak into Swift. |
-| `Sources/CGoomCore/GoomCore.c` | The shim: owns a `PluginInfo *` and a pending forced mode (create returns NULL when `goom_init` fails); the effect-name table. |
+| `Sources/CGoomCore/GoomCore.c` | The shim: owns a `PluginInfo *` and a pending forced mode (create returns NULL when `goom_init` fails), and the 2k4 core while 2k4 shows; the effect-name table. |
+| `Sources/CGoom2k4Core/` | The original 2004 Goom behind the 2k4 effect: `upstream/` (goom2k4-0's `src/`, trimmed), `goom2k4_names.h` (the symbol prefix) and the `Goom2k4Core.h` shim. § *Goom 2k4*. |
 | `Sources/NullPlayer/Visualization/GoomEngine.swift` | `VisualizationEngine` conformance, GL upload + blit, effect selection, its context-menu section. |
-| `Tests/NullPlayerAppTests/GoomCoreSmokeTests.swift` | Lit frames, a forced effect landing (an upstream one and the last of the port's), Ooh/Ugh staying red, black and white, Inkblot staying grey, mirrored across its turning line and showing both ink and paper, a colour scheme colouring it, a second core after the first, and a held effect surviving 1,500 cycles of loud beats, against a control run in which the same input must change effect. |
+| `Tests/NullPlayerAppTests/GoomCoreSmokeTests.swift` | Lit frames, a forced effect landing (an upstream one and the last of the port's), Ooh/Ugh staying red, black and white, Inkblot staying grey, mirrored across its turning line and showing both ink and paper, a colour scheme colouring it, 2k4 drawing lit, moving frames and handing back, a second core after the first, and a held effect surviving 1,500 cycles of loud beats, against a control run in which the same input must change effect. |
 
 `Package.swift` builds `CGoomCore` as C with `-O2` (debug too — it is a software renderer, like
 libavs; a 1024-wide frame takes about 1.5 ms) and silences only the two warning kinds upstream
@@ -158,6 +159,44 @@ commit's `Goom/` shows exactly what changed.
 Tuning the new effects is by eye: render them with a scratch C harness that forces the mode every
 20 updates and writes PPMs, rather than relaunching the app.
 
+## Goom 2k4
+
+The 2k4 effect (`GOOM_CORE_2K4_EFFECT`, 17, the last) is not a Goom2k26 mode: it is the original
+**goom2k4-0** release (2004, Jean-Christophe Hoelt and Guillaume Borios), the Goom XMMS ran, with
+its 3D tentacles, flying stars (fireworks, rain and fountain — Goom2k26 replaced these with its
+flow particles), IFS, zooms and colours. It was asked for on r/nullPlayer as a "2k4 mode", with the
+main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'s `src/`.
+
+- **Separate core**: `CGoom2k4Core` is its own SwiftPM target; `CGoomCore` depends on it. Forcing
+  2k4 sets `GoomCore.classic`; the next `GoomCore_update` makes a `Goom2k4Core` at the 2k26 core's
+  size and returns its frame instead (the 2k26 core does not advance meanwhile). Forcing any other
+  effect frees it and hands the frame back. `GoomCore_currentEffect` answers 17 while it shows.
+  The 2k4 core runs free (forceMode 0): it picks its own zooms, star modes and tentacle moments,
+  so hold does not reach inside it. Goom2k26's own roll never lands on 17 (`NB_FX` is 17).
+- **Symbols**: both cores export most of the same names (`goom_init`, `zoomFilterFastRGB`,
+  `draw_line`, `the_font`, the colour constants…). `goom2k4_names.h` `#define`s each of goom2k4's
+  56 external symbols to `goom2k4_<name>`, and every 2k4 `.c` includes it first, as does
+  `Goom2k4Core.c`, so definitions, uses and struct members agree. A unity build does not work:
+  `tentacle3d.c` and `gfontrle.c` clash with other files' statics. A name both cores define that
+  the header misses fails the link as a duplicate symbol. Regenerate the list by compiling
+  `upstream/*.c` and taking `nm -gU`'s defined names.
+- **Pixels**: goom2k4 is `COLOR_BGRA` on little-endian (bytes B,G,R,A); `Goom2k4Core_update` swaps
+  bytes 0 and 2 into its own buffer so the engine's `GL_RGBA` upload sees R,G,B,A like the 2k26 frame.
+- **Trimmed**: only the files the core builds are vendored — not GoomSL (`goomsl*`, `goom_hash`;
+  only `goomsl.h` and `goomsl_hash.h` stay, for `PluginInfo`'s fields), the MMX/PowerPC paths
+  (`cpu_info.c` reports no SIMD on arm64, so `zoom_filter_c` runs), the JIT, PNG loader or tools.
+- **Edits** (each `.c` opens with a dated "Modified for NullPlayer" notice, LGPL §2(a)): the
+  `goom2k4_names.h` include in every `.c`; `plugin_info.c` no longer creates the two GoomSL
+  scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are commented out
+  upstream, so they never ran).
+- **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
+  narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and
+  `-Wformat-security` for `sprintf(buf, message)` on the scrolling-message path, which never runs
+  since the shim passes no message.
+- **libc `rand`**: both cores `srand` from a buffer address in `goom_random_init`, so making one
+  reseeds the other's later `rand()` draws (the random tables are filled at init, so each core's
+  own table is unaffected).
+
 ## ABI
 
 ```c
@@ -217,8 +256,8 @@ drawn) and a few animation `static`s in `ifs.c`, which are benign.
 
 Goom chooses its own zoom-filter effect from the music. The seventeen modes (`*_MODE` in
 `goom_filters.h`: upstream's Normal, Wave, Crystal Ball, Scrunch, Amulette, Water, Hypercos 1,
-Hypercos 2, Y Only, Speedway, and the port's Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh, Inkblot) are the
-engine's "presets" in `VisualizationGLView+Presets.swift`, so → / ← / R and the hosts' preset
+Hypercos 2, Y Only, Speedway, and the port's Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh, Inkblot)
+and 2k4 (§ *Goom 2k4*) are the engine's eighteen "presets" in `VisualizationGLView+Presets.swift`, so → / ← / R and the hosts' preset
 steps work. **Goom is always held**: it never picks its own effect. `GoomEngine` keeps the chosen
 index in `goom.heldEffect` (default 0; cleared by the Visualizations window's preference reset),
 forces and holds it on every new core (a resize makes one), and `presetIndex` answers that index.
@@ -228,7 +267,8 @@ The shared `VisualizationPresetCycler` is what changes it over time (`goom.cycle
 Goom's menu is the shared block every engine gets (`visualizations` skill § *Context menu and
 auto-cycle*), then its one item of its own, in the engine section after the cycle block
 (`GoomEngine.addMenuItems`): **Inkblot Colors**, a submenu of the colour schemes with a swatch
-each (paper, an ink band, a line stripe). The choice is `goom.inkScheme` (default 0, cleared by the
+each (paper, an ink band, a line stripe), shown only while Inkblot is the held effect — the menu
+is built on each right-click, so it follows the cycler too. The choice is `goom.inkScheme` (default 0, cleared by the
 preference reset), applied to every new core with `GoomCore_setInkScheme`. A scheme is a setting
 of Inkblot, not a preset: the effect stays one preset, so the cycler never changes the colours.
 
@@ -236,7 +276,9 @@ of Inkblot, not a preset: the effect stays one preset, so the cycler never chang
 
 LGPL-2.1-only, compatible with NullPlayer's GPL-3.0. `scripts/third_party_components.tsv` row
 `goom` points at the shared `ThirdPartyLicenses/licenses/LGPL-2.1.txt`; regenerate
-`ThirdPartyNotices.txt` with `scripts/generate_third_party_notices.sh` after changing it. Upstream
+`ThirdPartyNotices.txt` with `scripts/generate_third_party_notices.sh` after changing it.
+Row `goom2k4` covers CGoom2k4Core: goom2k4-0 says only "LGPL Licence", with no version, which
+under the LGPL lets any version be chosen; it is recorded as LGPL-2.1-or-later. Upstream
 asks for a visible credit to Goom and its original authors — the README's credits list carries it.
 `upstream/LGPL-ADDITIONAL-PERMISSION.md` is not vendored: that permission is for the copyright
 holders' own apps and not extended to third parties.

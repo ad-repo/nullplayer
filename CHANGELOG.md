@@ -4,13 +4,17 @@
 
 ### Visualizations
 
+- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
+  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
+  zooms and colours, all changing with the music on their own. Pick it like any other Goom
+  effect; the rest of Goom stays Goom2k26.
 - **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
   only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
   and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
   music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
   fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
   colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
-  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu.
+  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
 
 ## 0.35.3
 

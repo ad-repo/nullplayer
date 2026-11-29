@@ -174,9 +174,26 @@ let package = Package(
         // Goom (Goom2k26, LGPL-2.1): the pure-C effect core from j3k0/goom's Goom/ directory, with
         // the port's own edits (each marked in the file), behind the GoomCore.h shim; see
         // skills/goom-port.
+        // Goom 2k4 (LGPL): the original 2004 goom2k4-0 core, which the shim runs for the 2k4 effect.
+        // Its external symbols are prefixed (goom2k4_names.h) so they do not collide with
+        // CGoomCore's; see skills/goom-port § Goom 2k4.
+        .target(
+            name: "CGoom2k4Core",
+            dependencies: [],
+            path: "Sources/CGoom2k4Core",
+            exclude: ["upstream/COPYING", "upstream/AUTHORS"],
+            publicHeadersPath: "include",
+            // -O2 in debug too, as CGoomCore. The warning kinds silenced are the ones upstream raises:
+            // GNU field designators; narrowing a random seed and string lengths to int; and
+            // sprintf with a non-literal format on the scrolling-message path, which never runs
+            // since the shim passes no message; abs() on a float in tentacle3d.c, as in CGoomCore.
+            cSettings: [.headerSearchPath("upstream"),
+                        .unsafeFlags(["-O2", "-Wno-gnu-designator", "-Wno-shorten-64-to-32",
+                                      "-Wno-format-security", "-Wno-absolute-value"])]
+        ),
         .target(
             name: "CGoomCore",
-            dependencies: [],
+            dependencies: ["CGoom2k4Core"],
             path: "Sources/CGoomCore",
             exclude: ["upstream/LICENSE", "upstream/COPYING.README"],
             publicHeadersPath: "include",

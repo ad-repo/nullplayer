@@ -2,7 +2,8 @@ import XCTest
 import CGoomCore
 
 /// The Goom C core through its shim: frames come out lit, a forced effect lands on the next
-/// update, and a second core starts after the first is gone (the font is process-wide).
+/// update, a second core starts after the first is gone (the font is process-wide), and 2k4
+/// runs the 2004 core.
 final class GoomCoreSmokeTests: XCTestCase {
     func testCoreRendersAndTakesAForcedEffect() throws {
         let (width, height) = (320, 200)
@@ -15,8 +16,8 @@ final class GoomCoreSmokeTests: XCTestCase {
             let pixels = UnsafeBufferPointer(start: try XCTUnwrap(frame), count: width * height)
             XCTAssertGreaterThan(pixels.filter { $0 & 0xFF_FFFF != 0 }.count, width * height / 10)
 
-            // An upstream effect and one of the port's own (the last).
-            for (index, name) in [(5, "Water"), (Int(GOOM_CORE_EFFECT_COUNT) - 1, "Inkblot")] {
+            // An upstream effect and the last of the port's own.
+            for (index, name) in [(5, "Water"), (Int(GOOM_CORE_INKBLOT_EFFECT), "Inkblot")] {
                 GoomCore_forceEffect(core, Int32(index))
                 _ = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
                 XCTAssertEqual(Int(GoomCore_currentEffect(core)), index)
@@ -80,6 +81,25 @@ final class GoomCoreSmokeTests: XCTestCase {
         let pixels = try heldFrame(of: core, effect: GOOM_CORE_INKBLOT_EFFECT, width: width, height: height)
         let red = pixels.filter { Int($0 & 0xFF) > Int(($0 >> 8) & 0xFF) + 60 }.count
         XCTAssertGreaterThan(red, width * height / 200, "no red lines")
+    }
+
+    /// 2k4 hands the frame to the 2004 core, which draws lit, moving frames of its own; forcing
+    /// another effect hands it back to Goom2k26.
+    func test2k4RunsTheOriginalCoreAndHandsBack() throws {
+        let (width, height) = (320, 200)
+        let core = try XCTUnwrap(GoomCore_create(Int32(width), Int32(height)))
+        defer { GoomCore_destroy(core) }
+        XCTAssertEqual(GOOM_CORE_2K4_EFFECT, GOOM_CORE_EFFECT_COUNT - 1)
+        XCTAssertEqual(String(cString: GoomCore_effectName(GOOM_CORE_2K4_EFFECT)), "2k4")
+        let first = Array(try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height))
+        XCTAssertEqual(GoomCore_currentEffect(core), GOOM_CORE_2K4_EFFECT)
+        XCTAssertGreaterThan(first.filter { $0 & 0xFF_FFFF != 0 }.count, width * height / 10, "the frame is dark")
+        let later = Array(try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height))
+        XCTAssertGreaterThan(zip(first, later).filter { $0 != $1 }.count, width * height / 10, "the frame is still")
+
+        GoomCore_forceEffect(core, 5)
+        _ = [Int16](repeating: 0, count: 1024).withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
+        XCTAssertEqual(GoomCore_currentEffect(core), 5)
     }
 
     /// The last of 300 cycles of an effect held, with loud bursts every 15.
