@@ -313,7 +313,7 @@ extension WasabiSceneRenderer {
                    chrome: ((WasabiDrawList) -> Void)? = nil) -> WinampModernCanvas.Job {
         let clip = rects.dropFirst().reduce(rects[0]) { $0.union($1) }
         func list() -> WasabiDrawList {
-            let list = WasabiDrawList(ctm: CGAffineTransform(scaleX: scale, y: scale), clip: clip)
+            let list = WasabiDrawList(ctm: CGAffineTransform(scaleX: scale, y: scale), clip: clip, regions: rects)
             if origin != .zero { list.translateBy(x: -origin.x, y: -origin.y) }
             if skinScale != 1 { list.scaleBy(x: skinScale, y: skinScale) }
             return list

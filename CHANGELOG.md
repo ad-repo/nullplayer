@@ -16,6 +16,17 @@
   colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
   Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
 
+### Winamp Modern (`.wal`) skins
+
+- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
+  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
+  and each resize used to lay out every window of the skin and repaint the whole player. Now a
+  script's change lays out only what it touched and repaints only the pixels that moved, and a
+  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
+  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
+  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
+  of 20–40.
+
 ## 0.35.3
 
 ### Stream Ripper

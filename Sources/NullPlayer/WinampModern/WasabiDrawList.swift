@@ -49,12 +49,26 @@ final class WasabiDrawList {
     /// `snappedToPixelGrid` aims at is a point, not a pixel.
     let devicePixelsPerUnit: CGFloat
 
+    /// The rects (device space) the replay redraws, when it redraws only some of `clip`.
+    private let regions: [CGRect]?
+
     /// `ctm` and `clip` (device space) are the replay context's own at the moment the replay starts.
-    init(ctm: CGAffineTransform, clip: CGRect,
+    /// `regions`, inside `clip`, are the only pixels the replay keeps: a partial frame's dirty rects.
+    init(ctm: CGAffineTransform, clip: CGRect, regions: [CGRect]? = nil,
          interpolationQuality: CGInterpolationQuality = .default, devicePixelsPerUnit: CGFloat = 1) {
         state = State(ctm: ctm, clip: clip, interpolationQuality: interpolationQuality)
         initialClip = clip
+        self.regions = regions
         self.devicePixelsPerUnit = devicePixelsPerUnit
+    }
+
+    /// Whether drawing inside `rect` (user space) can change a pixel the replay keeps: it meets the
+    /// current clip and one of `regions`. A draw it rules out need not be recorded at all — on a
+    /// partial frame that is most of the scene (B488).
+    func mayDraw(_ rect: CGRect) -> Bool {
+        let device = rect.applying(state.ctm)
+        guard !state.clip.isNull, device.intersects(state.clip) else { return false }
+        return regions?.contains { $0.intersects(device) } ?? true
     }
 
     /// `matchImage`, when given, swaps each bitmap for one already in the replay context's colour

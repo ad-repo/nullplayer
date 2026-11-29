@@ -195,6 +195,23 @@ extension WasabiSceneRenderer {
         return intrinsic
     }
 
+    /// The text an object's width is measured from (`autoWidth`): its own, or its `autowidthsource`'s.
+    /// Nil for an object with a `w=`, or whose width comes from no text. Much of it is the host's — a
+    /// song title, a clock — which no graph stamp sees change, so the walk memo re-reads it
+    /// (`WasabiWalkSnapshot.sizingTexts`).
+    func sizingText(of object: WasabiObject) -> String? {
+        guard object.attributes["w"] == nil else { return nil }
+        return measuredText(of: object)
+    }
+
+    private func measuredText(of object: WasabiObject) -> String? {
+        if let sourceID = object.attributes["autowidthsource"],
+           let source = object.nearestDescendant(xmlID: sourceID, isDead: { _ in false }) {
+            return measuredText(of: source)
+        }
+        return object.tag.is(anyOf: [.text, .songticker]) ? WasabiTextMetrics.content(of: object, host: host) : nil
+    }
+
     /// Width an object takes from text rather than from a `w=`, in skin pixels — `nil` when it takes
     /// none. Two cases: a group with `autowidthsource="<id>"` sizes to that descendant's text, and a
     /// text object that declares no width at all sizes to its own (ClassicPro's menu labels do the

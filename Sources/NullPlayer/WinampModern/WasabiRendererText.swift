@@ -85,6 +85,7 @@ extension WasabiSceneRenderer {
         // to carry — and a marquee running a wrapped block sideways is never what a skin asked for.
         let overflow = clock == nil && !wraps ? measured - frame.width : 0
         let scroll = overflow > 0 ? tickerMotion(for: object, overflow: overflow, textWidth: measured) : nil
+        tickerScrolls[object.stableID] = scroll != nil
         if scroll != nil {
             // While scrolling, the string is drawn into an oversized rect, so any alignment other
             // than left would re-centre it inside that rect and cancel the motion out. A scrolling
@@ -505,9 +506,12 @@ extension WasabiSceneRenderer {
         // the run at `frame.maxX`, so at rest the text sat entirely off the right edge and a long
         // title simply vanished instead of scrolling.
         var repeats: [CGFloat] = []
-        if run.advanceLength(of: text) > frame.width,
-           let scroll = ticker.flatMap({ tickerMotion(for: $0, overflow: width - frame.width, textWidth: width) })
-               ?? (marquee ? wrappingMotion(textWidth: width) : nil) {
+        let overflowing = run.advanceLength(of: text) > frame.width
+        let tickerMotionIfOverflowing = overflowing
+            ? ticker.flatMap({ tickerMotion(for: $0, overflow: width - frame.width, textWidth: width) }) : nil
+        let scroll = tickerMotionIfOverflowing ?? (overflowing && marquee ? wrappingMotion(textWidth: width) : nil)
+        if let ticker { tickerScrolls[ticker.stableID] = scroll != nil }
+        if let scroll {
             startX = frame.minX - scroll.offset
             repeats = scroll.wraps ? [width + Self.tickerGap] : []
         }

@@ -1447,8 +1447,15 @@ state that is assigned **nowhere else**. Three rules, each earned:
   runtime flags geometry-affecting mutations (`setXmlParam` on a geometry/visibility key, `resize`,
   `show`/`hide`, splitter `setPosition`, `init`) and calls `geometryDidSettle` once as the outermost
   event unwinds — a handler that moves five things produces one round of `onResize`, and a timer that
-  only advances an animation frame produces none. cPro's "close side view" button collapses the pane
-  and relies on `area_right.onResize` to swap in its **open** button, which ships `visible="0"`; without
+  only advances an animation frame produces none. **A timer that writes geometry settles on every
+  tick**, though: cPro's beat meter (`beatvisB.left`/`.right`) writes its bars' `w` about 87 times
+  a second while music plays. That stays cheap only because a write invalidates its own container's
+  layout and nothing else (`sceneGeneration(under:)`), and the next walk copies every subtree the write
+  did not touch (`WasabiWalkSnapshot`). Before B488 the layout was keyed on the graph-wide counter, so
+  each settle's `resolvedGeometryRequested` lookup (B300's `fitLabels` reads the strip's width) re-solved
+  every window of the skin, and cPro Bento held ~150% CPU. A settle callback still pays one memoized
+  layout per tick on such a skin: measure how often it fires before adding work to it.
+  cPro's "close side view" button collapses the pane and relies on `area_right.onResize` to swap in its **open** button, which ships `visible="0"`; without
   the settle, closing the playlist hid the only control that could reopen it.
 - **Fire it when the window itself is resized, in the same turn** (B160). `windowDidResize` — the
   controller's for the skin's own windows, the materializer's for hosted ones — hands the proposed
@@ -1703,7 +1710,7 @@ picture — [components/video.md](components/video.md) → *A holder leaving is 
 
 #### Repaint routes are per-window, and scripts are not
 
-`graphDidMutate`, `repaintRequested` and `objectRepaintRequested` are **single-owner** callbacks on the
+`didChange`, `repaintRequested` and `objectRepaintRequested` are **single-owner** callbacks on the
 script runtime, and the main window owns them — correctly, since the theme, action, mouse and EQ
 callbacks beside them do admit only one owner.
 
@@ -1716,7 +1723,7 @@ updated the graph and neither ever reached a screen.
 Auxiliary views therefore register a **container-scoped repaint sink**:
 
 ```swift
-scripts.addAuxiliaryRepaintSink(owner: self) { object in … }   // and remove it on teardown
+scripts.addAuxiliaryChangeSink(owner: self) { change in … }   // and remove it on teardown
 ```
 
 The scoping is the view's job, and it matters: a warped layer on the main window fires the

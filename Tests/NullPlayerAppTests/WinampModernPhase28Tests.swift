@@ -275,7 +275,7 @@ final class WinampModernPhase28Tests: XCTestCase {
     func testContainerVisibilityIsAnnouncedOncePerChange() throws {
         let (runtime, _, _) = try makeFXRuntime()
         var mutations = 0
-        runtime.graphDidMutate = { mutations += 1 }
+        runtime.didChange = { _ in mutations += 1 }
         let container = try XCTUnwrap(runtime.loadedSkin.runtime.graph.roots.first {
             $0.typeName.caseInsensitiveCompare("container") == .orderedSame
         })
@@ -295,7 +295,7 @@ final class WinampModernPhase28Tests: XCTestCase {
     func testTheFirstAnnouncementOfAClosedWindowIsNotAnEvent() throws {
         let (runtime, _, _) = try makeFXRuntime()
         var mutations = 0
-        runtime.graphDidMutate = { mutations += 1 }
+        runtime.didChange = { _ in mutations += 1 }
         let container = try XCTUnwrap(runtime.loadedSkin.runtime.graph.roots.first {
             $0.typeName.caseInsensitiveCompare("container") == .orderedSame
         })
@@ -365,7 +365,7 @@ final class WinampModernPhase28Tests: XCTestCase {
     @MainActor
     func testOnlyClockDrivenObjectsAreInvalidatedByTheTimeTick() throws {
         let view = try makeView()
-        let rects = view.timeDependentRects()
+        let rects = view.clockDrawnObjects().map(\.rect)
         XCTAssertEqual(rects.count, 3, "the clock readout, the seek slider and the seek bar — no more")
         // The volume slider and the song title are on the same layout and must not be in the set:
         // one follows the volume, the other the track, and neither moves ten times a second. The
