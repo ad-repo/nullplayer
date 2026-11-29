@@ -24,7 +24,7 @@ extension AIMPSkinIndex {
             .compactMap { $0["Source"] })
         for node in nodes + schemaNodes {
             let text = node.tag == "property" && node["name"] == "Expression" ? node["value"] : node["Expression"]
-            if let text, names.expressions[text] == nil, let compiled = AIMPSkinExpression(text) { names.expressions[text] = compiled }
+            if let text { names.compile(text) }
         }
         onLoaded = schemaNodes.first { $0.tag == "form" && $0["name"] == AIMPFormRole.mainForm }?.properties["OnLoaded"]?["value"]
         let providerNodes = schema?.child("providers")?.children("provider") ?? []
@@ -167,6 +167,11 @@ extension AIMPSkinIndex {
                         text: node.text)
     }
 
+    /// A `SizingHitTestAreaWidth` as a band a drag sizes from: a positive width; `inf` and `nan`,
+    /// which `Double` reads and no width is, are none (an endless band sized the window from every
+    /// press, its keys out of reach). A finite band wider than the form is the skin's, as written.
+    static func sizingEdge(_ width: Double) -> Double? { width.isFinite && width > 0 ? width : nil }
+
     /// Each sizable form's sizing. The main form says how near its edges a drag sizes it on its
     /// root item (Vega AIO), or on `Schema.xml`'s entry (RealPlayer 11); a skin's playlist and
     /// library windows on their `Schema.xml` entry; its deck's other windows keep their size. A
@@ -176,7 +181,7 @@ extension AIMPSkinIndex {
         let entries = schema?.child("forms")?.children("form") ?? []
         func entry(_ name: String) -> AIMPNode? { entries.first { $0["name"] == name } }
         func number(_ node: AIMPNode?, _ name: String) -> Double? {
-            node?.properties[name]?.reference.flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil }
+            node?.properties[name]?.reference.flatMap(Double.init).flatMap(Self.sizingEdge)
         }
         func made(_ edge: Double?, _ entry: AIMPNode?) -> Sizing? {
             guard let edge else { return nil }
@@ -187,7 +192,7 @@ extension AIMPSkinIndex {
         let mainEntry = entry(AIMPFormRole.mainForm)
         // The root item's value is read as written: one that is not a number reads no sizing.
         let rootEdge = root?.properties["SizingHitTestAreaWidth"]?.reference ?? mainEntry?.properties["SizingHitTestAreaWidth"]?.reference
-        sizing[""] = made(rootEdge.flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil }, mainEntry)
+        sizing[""] = made(rootEdge.flatMap(Double.init).flatMap(Self.sizingEdge), mainEntry)
         for companion in companions where companion.role != .other {
             sizing[companion.name] = made(number(entry(companion.name), "SizingHitTestAreaWidth"), entry(companion.name))
         }

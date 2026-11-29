@@ -119,3 +119,41 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(flow.value("C0", "Result"), 0)
     }
 }
+
+// MARK: - Captions and file tags in concatenations
+
+extension AIMPSkinDataflowTests {
+    /// A concatenator's `@Lng:N;` whose caption holds `%TC` shows the clock: it triggers as the clock
+    /// moves, as one with `%TC` written in does.
+    func testAConcatenatorWhoseCaptionShowsTheClockTriggersOnIt() throws {
+        let schema = """
+        <schema><providers><provider name="Clock" class="StringOperatorConcatenator"><properties><property name="Bindings"/>
+          <property name="Expression" value="@Lng:42;"/></properties></provider></providers></schema>
+        """
+        let lng = try XCTUnwrap("[Skin]\r\n42=Now %TC\r\n".data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 })
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8)),
+                                             ("English.lng", lng)])
+        let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Clock" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+        func inputs(at time: Int) -> [Double] {
+            var player = AIMPSkinPlayerSnapshot.probe
+            player.timeOfDay = time
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()).inputs(of: link)
+        }
+        XCTAssertNotEqual(inputs(at: 60), inputs(at: 120))
+    }
+
+    /// A file's tags through a concatenator's input are shaped by the link's `Expression`, as a
+    /// display bound to them shows them; without one they stay as formatted.
+    func testAConcatenatorsFileInputIsShapedByItsLink() throws {
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8))])
+        var player = AIMPSkinPlayerSnapshot.probe
+        player.trackNumber = 3
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState())
+        func input(_ expression: String?) -> AIMPSkinLink {
+            AIMPSkinLink(source: "prvPlayingFileInfo", pin: "FileInfo", target: "Value1", expression: expression, textFormat: "%TN",
+                         names: skin.index.names)
+        }
+        XCTAssertEqual(flow.concatenation([input("Value * 10")], template: "[%TextValue1]"), "[30]")
+        XCTAssertEqual(flow.concatenation([input(nil)], template: "[%TextValue1]"), "[3]")
+    }
+}

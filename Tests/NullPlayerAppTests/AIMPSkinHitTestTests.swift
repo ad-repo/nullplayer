@@ -45,6 +45,51 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertFalse(slider.hit(CGPoint(x: 70, y: 5)))
     }
 
+    /// A mirrored key is hit as drawn: its pixels read mirrored the same way.
+    func testAMirroredMaskReadsMirrored() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 16,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        // Top-left pixel only (Core Graphics' origin is the bottom left).
+        context.fill(CGRect(x: 0, y: 1, width: 1, height: 1))
+        let mask = try XCTUnwrap(AIMPAlphaMask(context.makeImage()))
+        XCTAssertTrue(mask.covers(0, 0))
+        XCTAssertFalse(mask.covers(3, 0))
+        let across = mask.flipped(x: true, y: false)
+        XCTAssertTrue(across.covers(3, 0))
+        XCTAssertFalse(across.covers(0, 0))
+        XCTAssertTrue(mask.flipped(x: true, y: true).covers(3, 1))
+        XCTAssertTrue(across.flipped(x: true, y: false).covers(0, 0), "mirrored twice is as drawn")
+    }
+
+    /// A control held in a panel that runs past its item takes no clicks past the item's edge: the
+    /// item is a window, and its children's children are inside it too.
+    @MainActor func testANestedControlTakesNoClicksPastItsItem() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <items><item class="LayoutContainer" name="Narrow">
+            <properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="50,100"/><property name="SizeMaximal" value="50,100"/></properties>
+            <controls><control class="Panel" name="Holder"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="100,40"/></properties>
+              <controls>
+                <control class="Button" name="Inside"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property>
+                  <property name="PlaceInfo" margins="10,0,0,0" Size="30,20"/></properties></control>
+                <control class="Button" name="Past"><properties><property name="Bindings"><link Source="acPlayerStop" TargetPin="Action"/></property>
+                  <property name="PlaceInfo" margins="60,0,0,0" Size="30,20"/></properties></control>
+              </controls>
+            </control></controls>
+          </item></items>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let past = try XCTUnwrap(frame.namedRects["Past"])
+        XCTAssertGreaterThanOrEqual(past.minX, 50, "laid out past the item's edge")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 20, y: 10))?.name, "Inside")
+        XCTAssertNotEqual(frame.target(at: CGPoint(x: past.midX, y: past.midY))?.name, "Past")
+    }
+
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """

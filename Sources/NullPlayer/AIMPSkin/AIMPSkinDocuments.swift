@@ -6,23 +6,38 @@ import Foundation
 /// does not read is nil with one. Whether that is fatal is the caller's to say (`throwing`).
 /// A document is parsed once, whoever asks: a form a dock site and the schema both name, or one that
 /// does not read, is read (and reported) the first time only.
+/// Each document read is charged to the load's inflation budget (`inflated`, which the pictures and
+/// scripts share) from the size its container declares, before it is inflated; one past the budget
+/// is not read, and fails the load (`checkBudget`).
 final class AIMPSkinDocuments {
     let archive: AIMPSkinArchive
     private(set) var findings: [AIMPSkinFinding] = []
+    /// What the load has inflated so far, counted from the sizes the container declares
+    /// (`AIMPSkinPolicy.loadInflatedBytes`): the documents read, the pictures and the scripts.
+    var inflated = 0
+    /// The document that took the load past its budget, which the loader throws (`checkBudget`).
+    private var spent: AIMPSkinFinding?
     /// Each tree `node` has read, by entry name; nil where it did not read.
     private var parsed: [String: AIMPNode?] = [:]
     /// Why each entry that did not read failed, by entry name: what `throwing` throws for it.
     private var failures: [String: AIMPSkinFinding] = [:]
 
-    init(_ archive: AIMPSkinArchive) {
+    /// The budget `inflated` is held to: the policy's, smaller in a test.
+    private let limit: Int
+
+    init(_ archive: AIMPSkinArchive, limit: Int = AIMPSkinPolicy.loadInflatedBytes) {
         self.archive = archive
+        self.limit = limit
     }
 
     /// `name`'s tree; nil when the skin has no such entry or it does not read (a finding).
     func node(_ name: String) -> AIMPNode? {
         guard let entry = archive.entry(name) else { return nil }
         if let known = parsed[entry.name] { return known }
-        let node = reading(entry.name) { try AIMPNode.parse(try archive.payload(entry), name: entry.name) }
+        let node = reading(entry.name) {
+            try charge(entry)
+            return try AIMPNode.parse(try archive.payload(entry), name: entry.name)
+        }
         parsed[entry.name] = .some(node)
         return node
     }
@@ -32,6 +47,7 @@ final class AIMPSkinDocuments {
     func items(_ name: String) -> [AIMPNode]? {
         guard let entry = archive.entry(name) else { return nil }
         return reading(entry.name) {
+            try charge(entry)
             var text = String(decoding: try archive.payload(entry), as: UTF8.self)
             // Only a leading declaration goes (after a byte-order mark): a `?>` later is the document's.
             let start = text.drop { $0 == "\u{FEFF}" || $0.isWhitespace }
@@ -48,6 +64,22 @@ final class AIMPSkinDocuments {
         if findings.count > before { throw findings.removeLast() }
         // Read and reported before (`node` reads each entry once): its failure, kept.
         throw archive.entry(name).flatMap { failures[$0.name] } ?? AIMPSkinFinding(.noMainForm, missing)
+    }
+
+    /// Charges `entry`'s declared size to the load before it is inflated: past the budget it is not
+    /// read, and the load fails once its reader is done (`checkBudget`).
+    private func charge(_ entry: AIMPSkinArchive.Entry) throws {
+        inflated += entry.declaredSize
+        guard inflated <= limit else {
+            let finding = AIMPSkinFinding(.inflatedTooLarge, "The documents, pictures and scripts inflate past \(limit) bytes.")
+            spent = spent ?? finding
+            throw finding
+        }
+    }
+
+    /// Throws the finding of a document read past the load's budget, if one was.
+    func checkBudget() throws {
+        if let spent { throw spent }
     }
 
     /// A warning found reading something else (a picture that does not read).

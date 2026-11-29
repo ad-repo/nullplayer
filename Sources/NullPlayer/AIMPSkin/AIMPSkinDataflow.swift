@@ -181,10 +181,13 @@ struct AIMPSkinDataflow {
             // Its own `Expression` too, as `concatenatorText` reads it: a script that replaces it
             // changes the text with no input moving, and one showing the playing track's fields
             // (`%TC`, `%T`) moves with them. Its inputs' fields (`%TextValue1`) are counted above.
+            // Its fields as `concatenatorText` shows them, its `@Lng:N;` captions expanded: a caption
+            // holding `%TC` moves with the clock.
             let expression = state.script[name].expression ?? provider?.template ?? AIMPSkinIndex.Provider.defaultTemplate
             numbers.append(Double(expression.hashValue))
-            if expression.replacingOccurrences(of: #"%(Text)?Value\d+"#, with: "", options: [.regularExpression, .caseInsensitive]).contains("%") {
-                numbers.append(Double(host.player.templateFingerprint(expression)))
+            let expanded = AIMPSkinLanguage.expanded(expression, strings: skin.strings)
+            if expanded.replacingOccurrences(of: #"%(Text)?Value\d+"#, with: "", options: [.regularExpression, .caseInsensitive]).contains("%") {
+                numbers.append(Double(host.player.templateFingerprint(expanded)))
             }
             if numbers.count > Self.mostInputs {
                 var hasher = Hasher()

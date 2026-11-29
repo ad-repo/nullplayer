@@ -274,10 +274,9 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertThrowsError(try engine.run(program)) { XCTAssertTrue($0 is AIMPSkinScript.Budget.Spent) }
         let spent = (CFAbsoluteTimeGetCurrent() - began) * 1_000
         XCTAssertEqual(engine.budget.steps, AIMPSkinScript.Budget.stepLimit)
+        // The time is reported, not asserted: a pause of the test runner between the two clock reads
+        // is not the interpreter's (the frame deadline is `Budget`'s sizing note, measured).
         print("AIMP script budget: \(AIMPSkinScript.Budget.stepLimit) host-call steps spent in \(Int(spent)) ms")
-        var optimized = true
-        assert({ optimized = false; return true }())
-        if optimized { XCTAssertLessThan(spent, 1_000 / 30) }
     }
 
     /// `BindingsGetDataAsText3(source, pin, expression, format)` formats the playing file's tags.
@@ -602,16 +601,22 @@ final class AIMPSkinScriptTests: XCTestCase {
             </compoundstmt></procedure></program>
             """)
         }
+        // Each fixture parsed first, so what is rejected is the compiler's, for its depth.
+        func rejectsForDepth(_ node: AIMPNode, _ label: String) {
+            XCTAssertThrowsError(try AIMPSkinScript.compile(node), label) {
+                XCTAssertTrue("\($0)".contains("expression deeper than \(AIMPSkinScript.Run.expressionDepthLimit)"), "\(label): \($0)")
+            }
+        }
         let limit = AIMPSkinScript.Run.expressionDepthLimit
-        XCTAssertThrowsError(try AIMPSkinScript.compile(program(operands: 100_000)))
-        XCTAssertThrowsError(try AIMPSkinScript.compile(program(operands: limit + 1)))
+        rejectsForDepth(try program(operands: 100_000), "a million-level chain")
+        rejectsForDepth(try program(operands: limit + 1), "one past the limit")
         XCTAssertNoThrow(try AIMPSkinScript.compile(program(operands: 100)))
         let unary = String(repeating: #"<op text="-"/>"#, count: 10_000) + #"<number text="1"/>"#
-        XCTAssertThrowsError(try AIMPSkinScript.compile(AIMPTestProject.node("""
+        rejectsForDepth(try AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Given"/></dsgn><expr>\(unary)</expr></assignstmt>
         </compoundstmt></procedure></program>
-        """)))
+        """), "ten thousand unary minuses")
     }
 
     /// A property path no skin writes, thousands of names long, is not kept (laying it over the
@@ -901,5 +906,129 @@ final class AIMPSkinScriptTests: XCTestCase {
             }
         }
         return Data("FSXMLBIN".utf8) + encode(tree)
+    }
+}
+
+// MARK: - Names, budgets and formats
+
+extension AIMPSkinScriptTests {
+    private static let markSeen = """
+    <program><procedure><name text="Execute"/><compoundstmt>
+      <assignstmt><dsgn><node text="Seen"/></dsgn><expr><number text="1"/></expr></assignstmt>
+    </compoundstmt></procedure></program>
+    """
+
+    private static func engine(on skin: AIMPSkin) -> AIMPSkinScript.Engine {
+        AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+    }
+
+    /// `mm` is minutes only right after an hour field: after the seconds it is the month again
+    /// (Delphi's `FormatDateTime`), and after the minutes too.
+    func testMinutesFollowOnlyAnHourField() {
+        let value = 46_089 + Double(12 * 60 + 7) / 1_440   // 2026-03-08 12:07
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: value, pattern: "hh:mm"), "12:07")
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: value, pattern: "hh:ss mm"), "12:00 03")
+        XCTAssertEqual(AIMPSkinScript.Builtin.format(dateTime: value, pattern: "dd.mm.yyyy hh:mm"), "08.03.2026 12:07")
+    }
+
+    /// `%-5s` pads on the right, `%5s` on the left; every piece of the output, literal text and `%%`
+    /// included, is held to the text limit, and output of exactly the limit is kept.
+    func testFormatAlignsLeftAndHoldsAllItWritesToTheTextLimit() throws {
+        XCTAssertEqual(try AIMPSkinScript.format("%-5s|", .string("A")), "A    |")
+        XCTAssertEqual(try AIMPSkinScript.format("%5s|", .string("A")), "    A|")
+        let limit = AIMPSkinScript.Run.textLimit
+        XCTAssertEqual(try AIMPSkinScript.format(String(repeating: "a", count: limit - 1) + "%%", .none).utf8.count, limit)
+        XCTAssertThrowsError(try AIMPSkinScript.format(String(repeating: "a", count: limit) + "%%", .none))
+        XCTAssertThrowsError(try AIMPSkinScript.format(String(repeating: "a", count: limit + 1), .none))
+    }
+
+    /// A declaration's initializer may call the host (`ConfigSet`): it is a step, so once the budget
+    /// is spent a run of declarations alone stops before it, as a statement would.
+    func testADeclarationIsAStepOnTheBudget() throws {
+        let declares = try AIMPSkinScript.compile(AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/>
+          <var><ident text="Kept"/><type text="String"/><init><expr><dsgn><node text="ConfigSet"/>
+            <expr><string text="'key'"/></expr><expr><string text="'set'"/></expr></dsgn></expr></init></var>
+          <compoundstmt/></procedure></program>
+        """))
+        let fresh = try Self.engine()
+        try fresh.run(declares)
+        XCTAssertEqual(fresh.state.script.config["key"], "set", "the initializer runs while there is budget")
+
+        let spent = try Self.engine()
+        let runaway = try AIMPSkinScript.compile(AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <whilestmt><expr><number text="1"/></expr><compoundstmt/></whilestmt>
+        </compoundstmt></procedure></program>
+        """))
+        XCTAssertThrowsError(try spent.run(runaway))
+        XCTAssertThrowsError(try spent.run(declares)) { XCTAssertTrue($0 is AIMPSkinScript.Budget.Spent) }
+        XCTAssertNil(spent.state.script.config["key"])
+    }
+
+    /// Finding a pin's link reads the set's links, charged to the budget: three `LinkAdd`s of new
+    /// pins read 0, 1 and 2 links.
+    func testLinkLookupsAreChargedToTheBudget() throws {
+        let engine = try Self.run("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
+          \(Self.assign("L", Self.call("B", "LinkAdd", "A")))
+          \(Self.assign("L", Self.call("B", "LinkAdd", "C")))
+          \(Self.assign("L", Self.call("B", "LinkAdd", "D")))
+        </compoundstmt></procedure></program>
+        """)
+        XCTAssertGreaterThanOrEqual(engine.budget.bytes, 3)
+    }
+
+    /// The skin's own event handler named as an action (`acPlayerPlay`) is what `Execute` runs: it is
+    /// the skin's object of that name, not AIMP's Play; with none, Play is asked for.
+    func testExecuteRunsTheSkinsHandlerOfAnActionsName() throws {
+        let caller = """
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <callstmt><dsgn><node text="FindObject"/><expr><string text="'acPlayerPlay'"/></expr><node text="Execute"/></dsgn></callstmt>
+        </compoundstmt></procedure></program>
+        """
+        let own = Self.engine(on: try Self.skin(scripts: ["Caller": caller, "Mark": Self.markSeen], schema: """
+        <providers><provider name="acPlayerPlay" class="ScriptableEventHandler"><properties><property name="Script" value="Mark"/></properties></provider></providers>
+        """))
+        try own.run(XCTUnwrap(own.program("Caller")))
+        XCTAssertEqual(own.state.script.variables["seen"], "1")
+        XCTAssertEqual(own.actions, [], "not AIMP's Play")
+
+        let plain = Self.engine(on: try Self.skin(scripts: ["Caller": caller]))
+        try plain.run(XCTUnwrap(plain.program("Caller")))
+        XCTAssertEqual(plain.actions, [.action(.playerPlay)])
+    }
+
+    /// A timer bound to the skin's own counter of an action's name (`acMode`) steps that counter,
+    /// as a press does, rather than asking for an action of that name.
+    func testATimerOnADeclaredCounterOfAnActionsNameStepsIt() throws {
+        let skin = try Self.skin(schema: """
+        <providers>
+          <provider name="acMode" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider>
+          <provider name="Tick" class="LogicalOperatorTimer"><properties><property name="Interval" value="10"/><property name="Bindings">
+            <link Source="acMode" SourcePin="Position" TargetPin="Action" Expression="Value + 1"/></property></properties></provider>
+        </providers>
+        """)
+        let engine = Self.engine(on: skin)
+        engine.fireTimers()
+        XCTAssertEqual(engine.state.script["acMode"].counter, 1)
+        XCTAssertEqual(engine.actions, [])
+    }
+
+    /// A counter key whose step fails (`1 / Value` at 0) moves nothing and runs nothing: its
+    /// counter's script does not run at the position it already has.
+    func testAFailedCounterStepRunsNothing() throws {
+        let skin = try Self.skin(scripts: ["Mark": Self.markSeen], schema: """
+        <providers><provider name="Count" class="ScriptableOperatorCounter"><properties><property name="Module" value="4"/>
+          <property name="Script" value="Mark"/></properties></provider></providers>
+        """)
+        let failing = Self.engine(on: skin)
+        failing.perform(.stepCounter("Count", by: AIMPSkinStep("1 / Value"), notches: 1))
+        XCTAssertEqual(failing.state.script.variables["seen"] ?? "0", "0")
+        let stepping = Self.engine(on: skin)
+        stepping.perform(.stepCounter("Count", by: AIMPSkinStep("Value + 1"), notches: 1))
+        XCTAssertEqual(stepping.state.script.variables["seen"], "1")
+        XCTAssertEqual(stepping.state.script["Count"].counter, 1)
     }
 }

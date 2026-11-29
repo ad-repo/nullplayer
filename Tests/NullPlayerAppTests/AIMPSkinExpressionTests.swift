@@ -60,6 +60,30 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("1 shl value", value: 3), 8)
     }
 
+    /// An expression of exactly `tokenLimit` tokens parses; one more is refused, its tokens counted
+    /// only up to the first past the limit.
+    func testTheTokenLimitIsExact() {
+        let limit = AIMPSkinExpression.tokenLimit
+        // `1 + 1 + …`: n operands are 2n - 1 tokens.
+        func chain(tokens: Int) -> String { Array(repeating: "1", count: (tokens + 1) / 2).joined(separator: " + ") }
+        XCTAssertNotNil(AIMPSkinExpression(chain(tokens: limit - 1)), "\(limit - 1) tokens")
+        XCTAssertNotNil(AIMPSkinExpression("-" + chain(tokens: limit - 1)), "exactly \(limit)")
+        XCTAssertNil(AIMPSkinExpression(chain(tokens: limit + 1)), "one past")
+        XCTAssertNil(AIMPSkinExpression(chain(tokens: 1_000_001)), "a long one, refused part-way")
+    }
+
+    /// The skin's own expressions that do not parse are known failures: not parsed again each time
+    /// a control reads them, and still nil; text the skin never declared is compiled as asked.
+    func testARejectedSkinExpressionIsKnown() {
+        var names = AIMPSkinIndex.Names()
+        names.compile("value1 +")
+        names.compile("Value + 1")
+        XCTAssertTrue(names.rejectedExpressions.contains("value1 +"))
+        XCTAssertNil(names.expression("value1 +"))
+        XCTAssertNotNil(names.expression("Value + 1"))
+        XCTAssertNotNil(names.expression("Value * 2"), "compiled now")
+    }
+
     func testCompiledOnceEvaluatesMany() throws {
         let expression = try XCTUnwrap(AIMPSkinExpression("value*2"))
         XCTAssertEqual((0..<4).compactMap { expression.evaluate(value: Double($0)) }, [0, 2, 4, 6])

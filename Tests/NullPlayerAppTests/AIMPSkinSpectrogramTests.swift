@@ -5,7 +5,9 @@ import XCTest
 /// 100 Hz, 1 kHz and 10 kHz 7, 67 and 290 px up from the bottom; 1-s bursts 33.5 px apart, the
 /// newest at the right edge.
 final class AIMPSkinSpectrogramTests: XCTestCase {
-    /// The rows a tone lights in an image `height` tall (`bands` NullPlayer bands, only the tone's lit).
+    /// The rows a tone lights in an image `height` tall (`bands` NullPlayer bands, only the tone's
+    /// lit): those at least half as bright as its brightest. A tone between two rows' bands lights
+    /// neither fully (100 Hz, where a row spans more than a band), so a fixed threshold found none.
     private func litRows(hertz: Double, height: Int) -> [Int] {
         let bands = 75
         let band = Int(AIMPSkinSpectrogram.band(atHertz: hertz, bands: bands).rounded())
@@ -13,14 +15,16 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
         history.record((0..<bands).map { $0 == band ? 1 : 0 }, at: 1)
         guard let image = AIMPSkinSpectrogram.image(history, clock: 1, width: 1, height: height, content: 0xFFFF_8000),
               let data = image.dataProvider?.data as Data? else { return [] }
-        return (0..<height).filter { data[$0 * image.bytesPerRow + 3] > 128 }
+        let alpha = (0..<height).map { Int(data[$0 * image.bytesPerRow + 3]) }
+        let peak = alpha.max() ?? 0
+        return peak > 0 ? (0..<height).filter { alpha[$0] * 2 >= peak } : []
     }
 
     func testTonesSitWhereAIMPDrawsThem() {
         for (hertz, fromBottom) in [(100.0, 7), (1_000, 67), (10_000, 290)] {
             let rows = litRows(hertz: hertz, height: 384)
-            let centre = rows.isEmpty ? -1 : 383 - (rows.first! + rows.last!) / 2
-            XCTAssertEqual(Double(centre), Double(fromBottom), accuracy: 8, "\(hertz) Hz")
+            guard let first = rows.first, let last = rows.last else { XCTFail("\(hertz) Hz lit no row"); continue }
+            XCTAssertEqual(Double(383 - (first + last) / 2), Double(fromBottom), accuracy: 8, "\(hertz) Hz")
         }
     }
 
@@ -83,7 +87,8 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
     }
 
     /// Kept as long as the widest spectrogram drawn shows: a 1,200-px one needs about 36 s, past
-    /// the 30 s it once kept.
+    /// the 30 s it once kept. The newest frame before that stays too: it is what the oldest column
+    /// shows, which a frame dropped there left clear.
     func testTheHistoryKeepsWhatTheWidestSpectrogramShows() {
         let seconds = AIMPSkinSpectrumHistory.seconds
         XCTAssertEqual(seconds * AIMPSkinSpectrogram.pixelsPerSecond, Double(AIMPSkinSpectrogram.widest), accuracy: 0.001)
@@ -91,7 +96,8 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
         let last = 200
         for step in 0...last { history.record([Double(step)], at: Double(step)) }
         let oldest = Double(last) - seconds
-        XCTAssertEqual(history.clocks.first, oldest.rounded(.up))
+        XCTAssertEqual(history.clocks.first, oldest.rounded(.down))
+        XCTAssertEqual(history.bands(at: oldest), [Float(oldest.rounded(.down))], "the oldest column")
         XCTAssertNotNil(history.bands(at: Double(last) - 1_200 / AIMPSkinSpectrogram.pixelsPerSecond))
         XCTAssertNil(history.bands(at: oldest - 1))
         let count = history.clocks.count

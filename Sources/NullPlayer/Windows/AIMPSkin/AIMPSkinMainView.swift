@@ -244,10 +244,13 @@ final class AIMPSkinMainView: NSView {
     private func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
-        takeFeedback(output.feedback, clock: clock)
+        let libraryMoved = takeFeedback(output.feedback, clock: clock)
         let outlineMayMove = output.measured != nil || drawnFrameSize != shadowFrameSize
         shadowFrameSize = drawnFrameSize
         settleContent(output)
+        // Against the crop this frame settled: reported against the one before, lists moved with
+        // the crop fell outside it, and the browser came down and back up.
+        if libraryMoved { reportLibraryArea() }
         // After the crop: the pointer is compared in the frame's skin pixels.
         leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
@@ -259,12 +262,14 @@ final class AIMPSkinMainView: NSView {
 
     /// What the frame tells the skin and the next frame: what `AutoHide` hid (for the skin's bindings;
     /// a change draws again), the hover rects, the playlist's rows, the library area, the gauges.
-    private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) {
+    /// True when the library area moved, for the caller to report once the frame's crop settles.
+    private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) -> Bool {
         runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
         notePlaylistRows(feedback?.playlistRows)
-        noteLibraryArea(feedback?.libraryArea)
+        let libraryMoved = noteLibraryArea(feedback?.libraryArea)
         runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
+        return libraryMoved
     }
 
     /// Settled once a measured frame of the latest change shows (or there is no frame to measure);
@@ -283,7 +288,7 @@ final class AIMPSkinMainView: NSView {
             // The pointer, still where it was in the window, is over another skin pixel now.
             repointAfterCropMove(from: crop, bounds: viewBounds)
             // The library browser follows the crop: a crop moved at the same size refits nothing
-            // (`setFrameSize`), and `noteLibraryArea` reported against the old one.
+            // (`setFrameSize`), and lists that did not move are not reported by `show`.
             if libraryArea != nil { reportLibraryArea() }
         }
         if hasContent != (measured.bounds != nil) {
@@ -312,15 +317,15 @@ final class AIMPSkinMainView: NSView {
         requestRender()
     }
 
-    /// The frame's library lists, passed on when they move (a resize, a page turned) or their colours
-    /// or the table's row spacing change.
-    private func noteLibraryArea(_ area: (rect: CGRect, colours: AIMPSkinControl.Library)?) {
+    /// The frame's library lists, kept when they move (a resize, a page turned) or their colours or
+    /// the table's row spacing change; true then, for the caller to pass on (`reportLibraryArea`).
+    private func noteLibraryArea(_ area: (rect: CGRect, colours: AIMPSkinControl.Library)?) -> Bool {
         // The row spacing a script gives the table moves the browser's rows without moving the area.
         let padding = AIMPSkinLibraryHost.rowPadding(skinState)
-        guard area?.rect != libraryArea?.rect || area?.colours != libraryArea?.colours || padding != libraryRowPadding else { return }
+        guard area?.rect != libraryArea?.rect || area?.colours != libraryArea?.colours || padding != libraryRowPadding else { return false }
         libraryArea = area
         libraryRowPadding = padding
-        reportLibraryArea()
+        return true
     }
 
     /// Tells the delegate where the library lists are in this view's points now.

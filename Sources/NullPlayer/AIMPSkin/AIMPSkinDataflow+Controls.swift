@@ -102,8 +102,10 @@ extension AIMPSkinDataflow {
             }
             let number = value(of: input, depth: depth)
             variables[target] = Int(exactly: number).map { String($0) } ?? String(number)
+            // A file's tags through the link's `Expression`, as a display bound to them shows them
+            // (`shapedFileText`); every other input's text is of its shaped value already.
             variables["Text" + target] = input.pin == "FileInfo"
-                ? AIMPSkinTemplate.format(input.textFormat ?? "%T", host: host)
+                ? Self.shapedFileText(AIMPSkinTemplate.format(input.textFormat ?? "%T", host: host), through: input)
                 : Self.text(of: number, read: input.read)
         }
         return AIMPSkinTemplate.format(template, host: host, variables: variables)

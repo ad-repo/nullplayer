@@ -61,6 +61,9 @@ final class AIMPSkinAudioEngineHost {
     private var sizing: Set<URL> = []
     /// Files whose size could not be read, not asked again until the playlist next changes.
     private var unreadableSizes: Set<URL> = []
+    /// Moves with each playlist change: a read that fails after a change it started before is
+    /// tried again, as that change asked, rather than kept as unreadable.
+    private var playlistChanges = 0
 
     private var mutedVolume: Float?
     /// Where the skin's effect knobs were left.
@@ -242,6 +245,7 @@ final class AIMPSkinAudioEngineHost {
         playlistDirty = true
         // A size that could not be read (a volume away) is tried again on the next change.
         unreadableSizes = []
+        playlistChanges += 1
     }
 
     /// Rebuilds the rows if the playlist changed since the last time, before a snapshot is taken.
@@ -269,12 +273,14 @@ final class AIMPSkinAudioEngineHost {
         // A rebuild that changes nothing (a track change re-reads every row) is the same playlist.
         let ids = engine.playlist.map(\.id)
         if rows != playlistRows.rows || ids != playlistIDs {
-            playlistRows = .init(rows: rows, generation: playlistRows.generation + 1)
+            playlistRows = .init(rows: rows, generation: playlistRows.generation + 1,
+                                 order: playlistRows.order + (ids != playlistIDs ? 1 : 0))
             playlistIDs = ids
         }
         guard !unsized.isEmpty else { return }
         let pending = unsized.filter { sizing.insert($0).inserted }
         guard !pending.isEmpty else { return }
+        let change = playlistChanges
         Self.background.async { [weak self] in
             let sizes = pending.map { url in
                 (url, ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value)
@@ -282,12 +288,15 @@ final class AIMPSkinAudioEngineHost {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    // A playlist change since the reads began asked for failed ones again (a volume
+                    // come back): they are read again now, not kept as unreadable.
+                    let superseded = change != self.playlistChanges
                     for (url, size) in sizes {
                         // A failed read is not a zero-byte file: not kept, so a later change reads it again.
-                        if let size { self.fileSizes[url] = size } else { self.unreadableSizes.insert(url) }
+                        if let size { self.fileSizes[url] = size } else if !superseded { self.unreadableSizes.insert(url) }
                         self.sizing.remove(url)
                     }
-                    guard sizes.contains(where: { $0.1 != nil }) else { return }
+                    guard sizes.contains(where: { $0.1 != nil }) || superseded else { return }
                     self.playlistDirty = true
                     self.onBackgroundUpdate()
                 }

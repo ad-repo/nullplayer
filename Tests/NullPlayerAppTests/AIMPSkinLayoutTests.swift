@@ -28,7 +28,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         """)
         let playlist = try AIMPTestProject.node("<layout><items><item name=\"PlaylistClient\"/></items></layout>")
         let library = try AIMPTestProject.node("<layout><items><item name=\"LibraryClient\"/></items></layout>")
-        let sites = AIMPSkinDockSites.sites(in: main) { ["PlaylistFrame": playlist, "MusicLibraryFrame": library][$0] }
+        let sites = AIMPSkinDockSites.sites(in: main) { name in ["PlaylistFrame": playlist, "MusicLibraryFrame": library][name].map { (name, $0) } }
 
         XCTAssertEqual(Set(sites.keys), ["PlaylistSite", "LibrarySite"], "a site whose form the skin lacks holds nothing")
         XCTAssertEqual(sites["LibrarySite"]?.site.form, "MusicLibraryFrame")
@@ -47,6 +47,31 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(index.siteOf["PlaylistFrame"], "PlaylistSite")
         XCTAssertEqual(index.parentOf["PlaylistSite"], nil, "a top-level item sits in the form")
         XCTAssertNotNil(index.byName["PlaylistClient"])
+    }
+
+    /// A dock site naming a schema form in another case (`playlistframe`) holds that form, under the
+    /// companion's name: one companion, docked, not a second one of the same form.
+    func testADockSiteSpellingAFormOtherwiseHoldsThatForm() throws {
+        let skin = try AIMPTestProject.skin([
+            ("AIMPMainForm.xml", Data(#"<layout><items><item class="LayoutDockSite" name="Site"><properties><property name="Alignment" value="laClient"/><property name="ControlName" value="playlistframe"/></properties></item></items></layout>"#.utf8)),
+            ("Schema.xml", Data(#"<schema><forms><form name="PlaylistFrame" master="AIMPMainForm"/></forms></schema>"#.utf8)),
+            ("PlaylistFrame.xml", Data(#"<form name="PlaylistFrame"><control name="List" class="Playlist" link="Playlist"/></form>"#.utf8)),
+        ])
+        XCTAssertEqual(skin.companions.map(\.name), ["PlaylistFrame"])
+        XCTAssertEqual(skin.index.sites["Site"]?.form, "PlaylistFrame")
+        XCTAssertEqual(skin.index.siteOf["PlaylistFrame"], "Site")
+    }
+
+    /// A form only a dock site names stands for what its lists are, as a schema-listed one does: a
+    /// docked playlist is the skin's playlist, though it opens no window of its own.
+    func testADockOnlyFormWithAPlaylistIsThePlaylist() throws {
+        let skin = try AIMPTestProject.skin([
+            ("AIMPMainForm.xml", Data(#"<layout><items><item class="LayoutDockSite" name="Site"><properties><property name="Alignment" value="laClient"/><property name="ControlName" value="DockedList"/></properties></item></items></layout>"#.utf8)),
+            ("DockedList.xml", Data(#"<form name="DockedList"><control name="List" class="Playlist" link="Playlist"/></form>"#.utf8)),
+        ])
+        let docked = try XCTUnwrap(skin.companions(.playlist).first)
+        XCTAssertEqual(docked.name, "DockedList")
+        XCTAssertFalse(docked.opensWindow)
     }
 
     // MARK: - Layout

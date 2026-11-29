@@ -33,21 +33,23 @@ enum AIMPSkinDockSites {
         return (name, props["InitialDocked"]?["value"] != "False")
     }
 
-    /// The main form's sites by name, for the forms `reading` finds. A form takes the first site
-    /// that names it.
-    static func sites(in main: AIMPNode, reading: (String) -> AIMPNode?) -> [String: Marked] {
+    /// The main form's sites by name, for the forms `reading` finds, each under the name `reading`
+    /// gives it (the companion's spelling where the skin names one form two ways: its documents and
+    /// forms are found without regard to case). A form takes the first site that names it, however
+    /// it is spelled.
+    static func sites(in main: AIMPNode, reading: (String) -> (name: String, form: AIMPNode)?) -> [String: Marked] {
         var sites: [String: Marked] = [:]
         var placed: Set<String> = []
         for item in main.descendants() {
             // A name an earlier site took keeps that site; checked before `reading` registers the form.
             // A site naming the main form itself would hold the form that holds it, without end.
-            guard let site = item["name"], sites[site] == nil, let named = form(ofSite: item), !placed.contains(named.name),
+            guard let site = item["name"], sites[site] == nil, let named = form(ofSite: item), !placed.contains(named.name.lowercased()),
                   named.name.caseInsensitiveCompare(main["name"] ?? AIMPFormRole.mainForm) != .orderedSame,
                   named.name.caseInsensitiveCompare(AIMPFormRole.mainForm) != .orderedSame,
-                  let form = reading(named.name) else { continue }
-            placed.insert(named.name)
-            sites[site] = Marked(site: Site(form: named.name, initiallyDocked: named.docked),
-                                 holder: holder(named.name, of: form, extends: AIMPNode.numbers(item.properties["ContentExtends"]?["value"])))
+                  let read = reading(named.name) else { continue }
+            placed.insert(named.name.lowercased())
+            sites[site] = Marked(site: Site(form: read.name, initiallyDocked: named.docked),
+                                 holder: holder(read.name, of: read.form, extends: AIMPNode.numbers(item.properties["ContentExtends"]?["value"])))
         }
         return sites
     }

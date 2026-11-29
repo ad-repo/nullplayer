@@ -139,22 +139,25 @@ final class AIMPSkinFrameScheduler {
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
                                            state: input.state, interaction: input.interaction, scale: input.scale)
         var measured: (bounds: CGRect?, size: CGSize)?
+        let feedback = frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) }
         if input.measures, let frame {
             // Measured with everything a pointer reveals revealed, so the window holds still as it comes
             // and goes; with the pointer outside the window too, so a panel shown only while the
             // pointer is away (an `IsActive` gate's inverse) counts wherever the pointer is now; and
-            // over the frame as drawn.
+            // over the frame as drawn. Where the window has no hover rects yet (its first measured
+            // frame), this frame's own say where the pointer would be.
+            let hoverRects = input.host.feedback.hoverRects.isEmpty ? feedback?.hoverRects ?? [:] : input.host.feedback.hoverRects
             func drawn(pointer: AIMPSkinFrameFeedback.Pointer) -> AIMPSkinFrame? {
                 var host = input.host
                 host.feedback.pointer = pointer
+                host.feedback.hoverRects = hoverRects
                 return AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: host, state: input.state,
                                               interaction: input.interaction, scale: input.scale)
             }
-            let others = input.host.feedback.hoverRects.isEmpty ? [] : [drawn(pointer: .anywhere), drawn(pointer: .outside)]
+            let others = hoverRects.isEmpty ? [] : [drawn(pointer: .anywhere), drawn(pointer: .outside)]
             let bounds = ([frame.drawnBounds] + others.map { $0?.drawnBounds }).compactMap { $0 }
             measured = (bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }, input.size)
         }
-        return RenderOutput(generation: input.generation, frame: frame, measured: measured,
-                            feedback: frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) })
+        return RenderOutput(generation: input.generation, frame: frame, measured: measured, feedback: feedback)
     }
 }

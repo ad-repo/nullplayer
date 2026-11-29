@@ -10,6 +10,9 @@ struct AIMPAlphaMask: Equatable, Sendable {
     private let bytesPerRow: Int
     /// Where alpha sits in a pixel: first of ARGB or last of RGBA, in memory order.
     private let offset: Int
+    /// Read mirrored, as a mirrored control draws its picture (`flipped`).
+    private var flipX = false
+    private var flipY = false
 
     /// Nil for a picture that is not 32 bits a pixel (hit as its whole rect).
     init?(_ image: CGImage?) {
@@ -23,8 +26,18 @@ struct AIMPAlphaMask: Equatable, Sendable {
         pixels = data as Data
     }
 
+    /// The same pixels mirrored across, down or both, as a control's `FlipHorizontally` and
+    /// `FlipVertically` draw them.
+    func flipped(x: Bool, y: Bool) -> AIMPAlphaMask {
+        var mask = self
+        mask.flipX = mask.flipX != x
+        mask.flipY = mask.flipY != y
+        return mask
+    }
+
     func covers(_ x: Int, _ y: Int) -> Bool {
         guard x >= 0, y >= 0, x < width, y < height else { return false }
+        let x = flipX ? width - 1 - x : x, y = flipY ? height - 1 - y : y
         let at = y * bytesPerRow + x * 4 + offset
         return at < pixels.count && pixels[pixels.startIndex + at] > 0
     }

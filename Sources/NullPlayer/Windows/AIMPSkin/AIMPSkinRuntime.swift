@@ -106,7 +106,7 @@ final class AIMPSkinRuntime {
         let playlistMoved = new.playlist != old.playlist
         if playlistMoved { matchPlaylist() }
         var state = self.state
-        if playlistMoved, !Self.onlySizesMoved(new.playlist.rows, old.playlist.rows) { state.lists.select(nil) }
+        if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
         if new.playlistIndex != old.playlistIndex { followsPlayingRow = true }
         placePlayingRow(in: &state)
         // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
@@ -123,11 +123,11 @@ final class AIMPSkinRuntime {
     /// chosen. Each row keeps its title, length, folder and type, and its size unless it had none:
     /// two tracks of one title and length from different folders, or of different sizes, swapped,
     /// are a move. A build whose rows are all the same moved its tracks (`AIMPSkinAudioEngineHost`
-    /// builds anew only for a change), so it is not one.
-    static func onlySizesMoved(_ new: [AIMPSkinPlayerSnapshot.Playlist.Row],
-                               _ old: [AIMPSkinPlayerSnapshot.Playlist.Row]) -> Bool {
-        guard new.count == old.count, new != old else { return false }
-        return zip(new, old).allSatisfy { new, old in
+    /// builds anew only for a change), so it is not one; nor is one whose tracks moved (`order`),
+    /// though its sizes filled in with it: two entries of one file swapped read the same.
+    static func onlySizesMoved(_ new: AIMPSkinPlayerSnapshot.Playlist, _ old: AIMPSkinPlayerSnapshot.Playlist) -> Bool {
+        guard new.order == old.order, new.rows.count == old.rows.count, new.rows != old.rows else { return false }
+        return zip(new.rows, old.rows).allSatisfy { new, old in
             new.title == old.title && new.seconds == old.seconds && new.group == old.group && new.codec == old.codec
                 && (old.bytes == 0 || new.bytes == old.bytes)
         }

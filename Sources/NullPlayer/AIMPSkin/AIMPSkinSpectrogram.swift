@@ -11,12 +11,13 @@ struct AIMPSkinSpectrumHistory: Sendable {
     private(set) var frames: [[Float]] = []
 
     /// Records `bands` at `clock`; a clock no later than the last (a second window drawing the same
-    /// frame) records nothing.
+    /// frame) records nothing. Of the frames older than a spectrogram shows, the newest stays: it is
+    /// what the oldest column shows (`bands(at:)`, the frame at or before its time).
     mutating func record(_ bands: [Double], at clock: Double) {
         if let last = clocks.last, clock <= last { return }
         clocks.append(clock)
         frames.append(bands.map(Float.init))
-        let stale = clocks.prefix { $0 < clock - Self.seconds }.count
+        let stale = clocks.prefix { $0 < clock - Self.seconds }.count - 1
         if stale > 0 {
             clocks.removeFirst(stale)
             frames.removeFirst(stale)

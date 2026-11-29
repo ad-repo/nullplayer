@@ -18,7 +18,7 @@ struct AIMPSkinLink: Sendable {
          names: AIMPSkinIndex.Names) {
         (self.source, self.pin, self.target, self.expression, self.textFormat) = (source, pin, target, expression, textFormat)
         read = AIMPSkinSource(source ?? "", pin ?? "", names: names)
-        shape = expression.flatMap { names.expressions[$0] ?? AIMPSkinExpression($0) }
+        shape = expression.flatMap { names.expression($0) }
     }
 
     /// `value` as the link's `Expression` shapes it.

@@ -26,6 +26,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     private struct FormWindow {
         let window: SkinnedBorderlessWindow
         var hasBeenPlaced = false
+        /// Whether the form was wanted on screen at the last `update`: a window the user minimized
+        /// while it stays wanted is left so, and restored only when the form is shown anew.
+        var wasWanted = false
     }
 
     /// Every form that opens a window of its own, by name, drawing whether shown or not.
@@ -109,6 +112,11 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
             let wanted = deck.isVisible && visible && !flow.isDocked(name) && view.hasContent
+            let wasWanted = windows[name]?.wasWanted ?? false
+            windows[name]?.wasWanted = wanted
+            // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
+            // must not bring it back while nothing asked for it again.
+            if wanted, wasWanted, windows[name]?.window.isMiniaturized == true { continue }
             guard wanted != (windows[name]?.window.isVisible ?? false) else { continue }
             guard wanted else {
                 windows[name]?.window.orderOut(nil)
@@ -118,6 +126,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             // Off screen it was not drawn (`AIMPSkinRuntime.tick`): it shows a frame of now.
             view.renderNow()
             let window = windows[name]?.window ?? materialize(name, view: view, flow: flow)
+            windows[name]?.wasWanted = true
             Self.fit(window, to: view)
             if windows[name]?.hasBeenPlaced == false, let form = flow.skin.companions.first(where: { $0.name == name }) {
                 windows[name]?.hasBeenPlaced = true

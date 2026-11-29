@@ -72,13 +72,17 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertNil(sizing.dragged(to: NSPoint(x: 400, y: 600), scale: 2), "already at its natural size")
     }
 
+    /// Maximize fills the screen from its top-left corner; restore goes back to the size, and the
+    /// place, the window had.
     func testMaximizeFillsTheScreenAndGoesBack() {
         var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 4)
         sizing.canvas = CGSize(width: 150, height: 60)
-        sizing.toggleMaximized(screen: CGSize(width: 1001, height: 601), scale: 2)
+        let screen = CGRect(x: 10, y: 20, width: 1001, height: 601)
+        let placed = NSPoint(x: 300, y: 400)
+        XCTAssertEqual(sizing.toggleMaximized(screen: screen, scale: 2, from: placed), NSPoint(x: 10, y: 621))
         XCTAssertEqual(sizing.canvas, CGSize(width: 500, height: 300))
         XCTAssertEqual(sizing.unmaximized, CGSize(width: 150, height: 60))
-        sizing.toggleMaximized(screen: CGSize(width: 1001, height: 601), scale: 2)
+        XCTAssertEqual(sizing.toggleMaximized(screen: screen, scale: 2, from: NSPoint(x: 10, y: 621)), placed, "back where it was")
         XCTAssertEqual(sizing.canvas, CGSize(width: 150, height: 60))
         XCTAssertNil(sizing.unmaximized)
     }
@@ -87,7 +91,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     /// keeps its size, and the one it moves may stay up to where it started.
     func testADragFromMaximizedKeepsTheEdgeItDoesNotMove() {
         var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 4)
-        sizing.toggleMaximized(screen: CGSize(width: 1000, height: 800), scale: 1)
+        _ = sizing.toggleMaximized(screen: CGRect(x: 0, y: 0, width: 1000, height: 800), scale: 1, from: .zero)
         XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 800))
         sizing.drag = (NSPoint(x: 500, y: 500), sizing.canvas, false, true)
         XCTAssertNil(sizing.dragged(to: NSPoint(x: 500, y: 499), scale: 1), "held at the size it started from, its width kept")

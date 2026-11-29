@@ -331,7 +331,9 @@ enum AIMPSkinProbe {
                 settled = scripts(host, settled) { $0.settle() }.state
                 frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled)
             }
-            // `AIMP_RENDER_HOVER=x,y`: the pointer comes to rest there (enter, move), then redraw.
+            // `AIMP_RENDER_HOVER=x,y`: the pointer comes to rest there (enter, move), then redraw. A
+            // click (`AIMP_RENDER_CLICK`) runs from what the hover left, on the frame it drew.
+            var clickHost = host, clickState = settled
             let hover = (env["AIMP_RENDER_HOVER"] ?? "").split(separator: ",").compactMap { Double($0) }
             if hover.count == 2, let first = frame {
                 let point = CGPoint(x: hover[0], y: hover[1])
@@ -351,6 +353,7 @@ enum AIMPSkinProbe {
                 let interaction = AIMPSkinInteraction(hovered: first.target(at: point)?.control)
                 frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: pointed, state: hovered,
                                                interaction: interaction)
+                (clickHost, clickState) = (pointed, hovered)
             }
             if env["AIMP_RENDER_TARGETS"] == "1" {
                 for target in frame?.targets ?? [] {
@@ -361,24 +364,28 @@ enum AIMPSkinProbe {
             }
             if let click = env["AIMP_RENDER_CLICK"], let target = frame?.targets.last(where: { $0.name == click }) {
                 if case .handler(let handler) = target.kind {
-                    let result = scripts(host, settled) { $0.handle(handler, sender: click) }
+                    let result = scripts(clickHost, clickState) { $0.handle(handler, sender: click) }
                     emit("  CLICK \(click) handler=\(handler) actions=\(result.actions.map(\.description))")
                 } else if case .hold(let down, let up) = target.kind {
                     // Pressed at a quarter of the way across, held 0.2 s (timers fire), released.
-                    let pressed = scripts(host, settled) {
+                    let pressed = scripts(clickHost, clickState) {
                         $0.handle(down, sender: click, arguments: ["X": Double(target.rect.width) / 4, "Y": Double(target.rect.height) / 2])
                     }
-                    var later = host
+                    var later = clickHost
                     later.feedback.clock += 0.2
                     let held = scripts(later, pressed.state) { $0.fireTimers() }
                     let released = up.map { up in scripts(later, held.state) { $0.handle(up, sender: click) } }
                     emit("  CLICK \(click) down=\(pressed.actions.map(\.description)) held=\(held.actions.map(\.description)) up=\((released?.actions ?? []).map(\.description))")
                 } else if case .counter(let name, let step) = target.kind {
-                    let current = AIMPSkinDataflow(skin: skin, host: host, state: settled).value(name, "Position")
-                    let next = step.next(from: current) ?? current
-                    let result = scripts(host, settled) { $0.setCounter(name, to: Int(next)) }
-                    let downstream = scripts(host, result.state) { $0.settle() }.actions
-                    emit("  CLICK \(click) counter=\(name) \(Int(current))->\(Int(next)) actions=\((result.actions + downstream).map(\.description))")
+                    let current = AIMPSkinDataflow(skin: skin, host: clickHost, state: clickState).value(name, "Position")
+                    // A step that fails moves nothing and runs nothing, as the window's (`stepCounter`).
+                    if let next = step.next(from: current) {
+                        let result = scripts(clickHost, clickState) { $0.setCounter(name, to: Int(next)) }
+                        let downstream = scripts(clickHost, result.state) { $0.settle() }.actions
+                        emit("  CLICK \(click) counter=\(name) \(Int(current))->\(Int(next)) actions=\((result.actions + downstream).map(\.description))")
+                    } else {
+                        emit("  CLICK \(click) counter=\(name) \(Int(current)) step fails actions=[]")
+                    }
                 } else {
                     emit("  CLICK \(click) \(target.kind)")
                 }

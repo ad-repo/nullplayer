@@ -67,8 +67,24 @@ struct AIMPSkinIndex: Sendable {
 
     struct Names: Sendable {
         /// Every `Expression` the forms and `Schema.xml` hold (on links and as provider properties),
-        /// compiled; one that does not parse is absent.
-        var expressions: [String: AIMPSkinExpression] = [:]
+        /// compiled; one that does not parse is absent, and in `rejectedExpressions`.
+        private(set) var expressions: [String: AIMPSkinExpression] = [:]
+        /// The skin's own expressions that do not parse: known failures, not parsed again each time
+        /// a control reads one (a commutator's `value1 +`, every frame).
+        private(set) var rejectedExpressions: Set<String> = []
+
+        /// Compiles one of the skin's expressions, once.
+        mutating func compile(_ text: String) {
+            guard expressions[text] == nil, !rejectedExpressions.contains(text) else { return }
+            if let compiled = AIMPSkinExpression(text) { expressions[text] = compiled } else { rejectedExpressions.insert(text) }
+        }
+
+        /// `text` compiled: the skin's own as it loaded (nil for one that did not), anything else
+        /// (a wheel's step, a script's) now.
+        func expression(_ text: String) -> AIMPSkinExpression? {
+            if let compiled = expressions[text] { return compiled }
+            return rejectedExpressions.contains(text) ? nil : AIMPSkinExpression(text)
+        }
         var groups: Set<String> = []
         /// Every form's items, and the companions: a companion's switches read and set the main
         /// form's, and the reverse.
@@ -231,7 +247,7 @@ struct AIMPSkinIndex: Sendable {
     func form(_ name: String?) -> AIMPSkinItem? { forms[name ?? ""] }
 
     /// `text` compiled: the skin's own as it loaded, anything else (a wheel's step) now.
-    func expression(_ text: String) -> AIMPSkinExpression? { names.expressions[text] ?? AIMPSkinExpression(text) }
+    func expression(_ text: String) -> AIMPSkinExpression? { names.expression(text) }
 
     /// A counter provider's `Module` (its positions), nil for anything else.
     func counterModule(_ name: String) -> Int? {

@@ -65,8 +65,9 @@ extension AIMPSkinScript.Engine {
             setCounter(name, to: position)
         case .stepCounter(let name, let step, let notches):
             let flow = self.flow
-            let current = flow.value(name, "Position")
-            let next = step.next(from: current, notches: notches) ?? current
+            // A step whose expression fails (`1 / Value` at 0) moves nothing and runs nothing: set
+            // to where it is, the counter's script would still run.
+            guard let next = step.next(from: flow.value(name, "Position"), notches: notches) else { return }
             setCounter(name, to: flow.wrapped(AIMPSkinFormat.integer(next), counter: name))
         case .moveCounter(let name, let steps):
             guard let module = skin.index.counterModule(name) else { return }

@@ -148,6 +148,40 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
         XCTAssertEqual(landed.count, 3, "a cancelled request's outcome is dropped")
     }
 
+    /// A completion that cancels drops the rest of its batch, checked before each outcome: the
+    /// second request sent with it does not land. A request made in that completion goes out after,
+    /// from the state the first left.
+    func testACancelInsideACompletionDropsTheRestOfItsBatch() throws {
+        var state = AIMPSkinState()
+        let scheduler = AIMPSkinScriptScheduler(skin: try Self.skin()) { state }
+        let host = AIMPSkinHostState(player: .probe)
+        let bump = AIMPSkinScript.Job.handle("Bump", sender: "Key", arguments: [:])
+        var landed: [String] = []
+
+        AIMPSkinFrameScheduler.queue.suspend()
+        // Out first, so the two after it wait and go out together, as one batch.
+        scheduler.run([.frame], host: host, coalesces: true) { _ in landed.append("tick") }
+        scheduler.run([bump], host: host) { outcomes in
+            landed.append("first")
+            outcomes.first?.changes.apply(to: &state)
+            scheduler.cancel()
+            scheduler.run([bump], host: host) { outcomes in
+                landed.append("after")
+                outcomes.first?.changes.apply(to: &state)
+            }
+        }
+        scheduler.run([bump], host: host) { _ in landed.append("second") }
+        AIMPSkinFrameScheduler.queue.resume()
+
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in landed.contains("after") }, object: nil)
+        wait(for: [done], timeout: 5)
+        let settled = expectation(description: "drained")
+        AIMPSkinFrameScheduler.queue.async { DispatchQueue.main.async { settled.fulfill() } }
+        wait(for: [settled], timeout: 5)
+        XCTAssertEqual(landed, ["tick", "first", "after"], "the second of the cancelled batch did not land")
+        XCTAssertEqual(state.script.variables["seen"], "2", "the request made in the completion ran on what the first left")
+    }
+
     /// The probe runs each request as it asks: the outcome lands before `run` returns.
     func testTheProbeRunsScriptsAsItAsks() throws {
         let runtime = AIMPSkinRuntime(skin: try Self.skin(), player: .probe)

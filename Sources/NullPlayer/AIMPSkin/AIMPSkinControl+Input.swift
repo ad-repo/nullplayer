@@ -130,8 +130,11 @@ extension AIMPSkinControl {
         static func press(_ bindings: AIMPSkinBindings, handlers: Handlers, index: AIMPSkinIndex) -> AIMPSkinTarget.Kind? {
             if let link = bindings["Action"], let source = link.source {
                 // What the skin declares under a name comes first: its own counter `acMode`, its page
-                // group `prvPages`, are not AIMP's action or player value of that name.
-                let declared = index.providers[source] != nil || index.groups[source] != nil || index.byName[source] != nil
+                // group `prvPages`, an item it names `acPlayerPlay`, are not AIMP's action or player
+                // value of that name. Controls compile before `byName` is filled: its items are known
+                // by then (`names.items`).
+                let declared = index.providers[source] != nil || index.groups[source] != nil
+                    || index.names.items.contains(source) || index.byName[source] != nil
                 if !declared, let action = AIMPAction(source) { return .action(action) }
                 // AIMP providers count 0–100.
                 if !declared, let provider = AIMPSkinProvider(player: source), let fixed = Self.fixedValue(link.expression) {

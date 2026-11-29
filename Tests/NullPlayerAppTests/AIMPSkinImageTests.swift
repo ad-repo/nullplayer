@@ -190,6 +190,21 @@ final class AIMPSkinImageTests: XCTestCase {
         return stride(from: 0, to: image.width * image.height * 4, by: 4).map { data[$0] }
     }
 
+    /// `BI_BITFIELDS`' masks are read at bytes 54–65: a header that says it is 44 bytes and puts
+    /// its rows at 58 would have its masks read from its pixels, so it does not read; a 40-byte
+    /// header's masks after it, and rows after them, do.
+    func testBitfieldRowsStartAfterTheMasks() throws {
+        func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
+        func bitfields(infoSize: Int, offset: Int) -> Data {
+            let header = Array("BM".utf8) + u32(70) + u32(0) + u32(offset) + u32(infoSize) + u32(1) + u32(1) + [1, 0, 32, 0] + u32(3)
+                + u32(4) + u32(0) + u32(0) + u32(0) + u32(0)
+            let masks = u32(0xFF_0000) + u32(0xFF00) + u32(0xFF)
+            return Data((header + masks + [UInt8](repeating: 0x80, count: 70)).prefix(70))
+        }
+        XCTAssertThrowsError(try AIMPSkinBitmap.header(bitfields(infoSize: 44, offset: 58), name: "short.bmp"))
+        XCTAssertEqual(try AIMPSkinBitmap.header(bitfields(infoSize: 40, offset: 66), name: "plain.bmp").pixelOffset, 66)
+    }
+
     /// A Windows bitmap, rows bottom-up as given (each already padded).
     private static func bitmap(width: Int, height: Int, bits: Int, rows: [[UInt8]]) -> [UInt8] {
         func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }

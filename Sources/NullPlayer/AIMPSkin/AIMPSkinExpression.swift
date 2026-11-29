@@ -75,8 +75,7 @@ struct AIMPSkinExpression: Sendable, Equatable {
 
     /// Nil for syntax the parser does not take, or past `tokenLimit` / `nestingLimit`.
     init?(_ text: String) {
-        let tokens = Self.tokenize(text)
-        guard tokens.count <= Self.tokenLimit else { return nil }
+        guard let tokens = Self.tokenize(text) else { return nil }
         var parser = Parser(tokens: tokens)
         guard let root = parser.or(), parser.at == parser.tokens.count else { return nil }
         self.root = root
@@ -150,17 +149,17 @@ struct AIMPSkinExpression: Sendable, Equatable {
         }
     }
 
-    private static func tokenize(_ text: String) -> [String] {
+    /// The tokens of `text`, lowercased; nil past `tokenLimit`, found as the first token over it
+    /// is: an oversized expression is not read to its end.
+    private static func tokenize(_ text: String) -> [String]? {
         var tokens: [String] = []
         var current = ""
         func flush() {
             if !current.isEmpty { tokens.append(current.lowercased()) }
             current = ""
         }
-        let chars = Array(text)
-        var i = 0
-        while i < chars.count {
-            let c = chars[i]
+        var rest = text[...]
+        while let c = rest.popFirst() {
             if c.isWhitespace {
                 flush()
             } else if "()+-*/=,".contains(c) {
@@ -168,19 +167,19 @@ struct AIMPSkinExpression: Sendable, Equatable {
                 tokens.append(String(c))
             } else if c == "<" || c == ">" {
                 flush()
-                if i + 1 < chars.count, chars[i + 1] == "=" || (c == "<" && chars[i + 1] == ">") {
-                    tokens.append(String([c, chars[i + 1]]))
-                    i += 1
+                if let next = rest.first, next == "=" || (c == "<" && next == ">") {
+                    tokens.append(String([c, next]))
+                    rest.removeFirst()
                 } else {
                     tokens.append(String(c))
                 }
             } else {
                 current.append(c)
             }
-            i += 1
+            if tokens.count > tokenLimit { return nil }
         }
         flush()
-        return tokens
+        return tokens.count > tokenLimit ? nil : tokens
     }
 
     private struct Parser {

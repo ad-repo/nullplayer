@@ -434,15 +434,16 @@ extension AIMPSkinScript.Run {
         }
     }
 
-    /// `FindObject(name).Execute`: an AIMP action asks the window for it; an event handler runs in
-    /// place, on this engine (Mayak-232's left and right volume knobs run `SetSettings`, which works
-    /// out the volume and balance from both). Anything else has nothing to execute.
+    /// `FindObject(name).Execute`: an event handler runs in place, on this engine (Mayak-232's left
+    /// and right volume knobs run `SetSettings`, which works out the volume and balance from both);
+    /// an AIMP action asks the window for it. What the skin declares under a name comes first, as on
+    /// a press: its own handler `acPlayerPlay` is not AIMP's Play. Anything else has nothing to execute.
     private func execute(_ object: HostObject) throws {
-        if let action = AIMPAction(object.name) {
-            engine.ask(.action(action))
-        } else if let provider = object.provider, provider.kind == .eventHandler, let script = provider.script,
-                  let program = engine.program(script) {
+        if let provider = object.provider, provider.kind == .eventHandler {
+            guard let script = provider.script, let program = engine.program(script) else { return }
             _ = try engine.budget.nested { try engine.run(program, sender: object.name) }
+        } else if let action = AIMPAction(object.name) {
+            engine.ask(.action(action))
         }
     }
 }

@@ -24,16 +24,16 @@ extension AIMPSkinAIMP3 {
                 // Its saved visibility is the first item's of the name, the one lookups find.
                 if names.items.insert(item.name).inserted, !item.layout.savedShown { hidden.insert(item.name) }
                 for spec in item.controls {
-                    for expression in spec.links.compactMap(\.expression) where names.expressions[expression] == nil {
-                        names.expressions[expression] = AIMPSkinExpression(expression)
-                    }
+                    for expression in spec.links.compactMap(\.expression) { names.compile(expression) }
                 }
                 item.items.forEach(gather)
             }
             gather(form.root)
             companions.forEach { gather($0.root) }
             var sizing: [String: AIMPSkinIndex.Sizing] = [:]
-            if let edge = form.sizingEdge.flatMap(Double.init), edge > 0 { sizing[""] = .init(edge: CGFloat(edge), initialSize: nil) }
+            if let edge = form.sizingEdge.flatMap(Double.init).flatMap(AIMPSkinIndex.sizingEdge) {
+                sizing[""] = .init(edge: CGFloat(edge), initialSize: nil)
+            }
             var index = AIMPSkinIndex(names: names, companions: companions.map(\.companion), sizing: sizing, strings: strings,
                                       dialect: dialect, hidden: hidden)
             var made = Made(index: index)

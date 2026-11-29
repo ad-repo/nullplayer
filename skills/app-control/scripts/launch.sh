@@ -38,22 +38,26 @@ D=NullPlayer   # the debug build's defaults domain; never com.nullplayer.app
 
 # --- resolve <skin> to a family and a file --------------------------------------------------
 FAMILY=""; FILE=""; NAME=""
+# The installed AIMP file the app loads for a name: compared literally (a quoted right-hand side is
+# no pattern, so a `[` in a name is a `[`) and without regard to case, `.acs5` ahead of `.acs4`,
+# `.acs3`, `.acs` (AIMPSkinImporter.fileExtensions). No process per file. Empty for none.
+aimp_file_for() {
+  local name="$1" ext candidate
+  shopt -s nocasematch
+  for ext in acs5 acs4 acs3 acs; do
+    for candidate in "$SUPPORT/AIMPSkins"/*; do
+      [[ -f "$candidate" && "${candidate##*/}" == "$name.$ext" ]] && { shopt -u nocasematch; echo "$candidate"; return; }
+    done
+  done
+  shopt -u nocasematch
+}
 case "$SKIN" in
   modern:*) FAMILY=modern; NAME="${SKIN#modern:}" ;;
   metal:*)  FAMILY=metal;  NAME="${SKIN#metal:}" ;;
   audion:*) FAMILY=audion; NAME="${SKIN#audion:}"; FILE="$SUPPORT/AudionFaces/$NAME"
             [ -f "$FILE/index.json" ] || { echo "LAUNCH FAIL: no installed Audion face '$NAME' (no $FILE/index.json)"; exit 1; } ;;
   aimp:*)   FAMILY=aimp; NAME="${SKIN#aimp:}"
-            # The file the app picks for the name: compared literally (a quoted right-hand side is no
-            # pattern, so a `[` in a name is a `[`) and without regard to case, `.acs5` ahead of
-            # `.acs4`, `.acs3`, `.acs` (AIMPSkinImporter.fileExtensions). No process per file.
-            shopt -s nocasematch
-            for EXT in acs5 acs4 acs3 acs; do
-              for CANDIDATE in "$SUPPORT/AIMPSkins"/*; do
-                [[ -f "$CANDIDATE" && "${CANDIDATE##*/}" == "$NAME.$EXT" ]] && { FILE="$CANDIDATE"; break 2; }
-              done
-            done
-            shopt -u nocasematch
+            FILE=$(aimp_file_for "$NAME")
             [ -n "$FILE" ] || { echo "LAUNCH FAIL: no installed AIMP skin '$NAME' (no $SUPPORT/AIMPSkins/$NAME.acs|acs3|4|5)"; exit 1; }
             # The installed spelling, which the app matches exactly: the lookup ignores case, so
             # `aimp:soot` finds Soot.acs5 and must select `Soot`.
@@ -85,6 +89,11 @@ if [ -z "$FAMILY" ]; then
     acs|acs3|acs4|acs5)
       [ "$(dirname "$FILE")" = "$SUPPORT/AIMPSkins" ] \
         || { echo "LAUNCH FAIL: AIMP skins launch installed only — import $FILE from the skin menu first"; exit 1; }
+      # The app selects by name: another file of the name it prefers (`X.acs5` beside `X.acs4`) is
+      # what would load, so the file asked for cannot be confirmed.
+      LOADS=$(aimp_file_for "$(basename "${FILE%.*}")")
+      [ "$LOADS" = "$FILE" ] \
+        || { echo "LAUNCH FAIL: $(basename "$LOADS") is installed beside $(basename "$FILE") and is what loads for that name"; exit 1; }
       FAMILY=aimp ;;
     *) echo "LAUNCH FAIL: unknown skin extension: $FILE"; exit 1 ;;
   esac

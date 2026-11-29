@@ -274,6 +274,7 @@ enum AIMPSkinLoader {
         }
 
         let strings = AIMPSkinLanguage.strings(in: documents, preferred: languages)
+        try documents.checkBudget()
 
         // The fonts it ships (M5's Segoe Fluent Icons, Poppins and Segoe UI), for the faces it names,
         // in name order: which file names a family is the same every load. The shelf holds every
@@ -303,15 +304,14 @@ enum AIMPSkinLoader {
         let layouts: [String: AIMPSkinImage.Layout]
         if case .aimp3(let ini) = generation { layouts = AIMPSkinAIMP3.bitmapLayouts(ini) } else { layouts = [:] }
         var images: [String: AIMPSkinImage] = [:]
-        var inflated = 0
         for (name, entry) in archive.entries.sorted(by: { $0.key < $1.key }) {
             guard let ext = [".img", ".myimg", ".bmp"].first(where: name.hasSuffix), !generation.isMarkup || ext != ".bmp" else { continue }
             let stem = String(name.dropLast(ext.count))
             if ext != ".img", archive.entries[stem + ".img"] != nil { continue }
             if ext == ".bmp", archive.entries[stem + ".myimg"] != nil { continue }
             if let dash = stem.lastIndex(of: "-"), Self.dpiSuffixes.contains(String(stem[stem.index(after: dash)...])) { continue }
-            inflated += entry.declaredSize
-            guard inflated <= AIMPSkinPolicy.loadInflatedBytes else {
+            documents.inflated += entry.declaredSize
+            guard documents.inflated <= AIMPSkinPolicy.loadInflatedBytes else {
                 throw AIMPSkinFinding(.inflatedTooLarge, "The pictures inflate past \(AIMPSkinPolicy.loadInflatedBytes) bytes.")
             }
             do {
@@ -333,7 +333,7 @@ enum AIMPSkinLoader {
         }
 
         var scriptFindings: [AIMPSkinFinding] = []
-        let scripts = try AIMPSkinScript.Library(archive, inflated: &inflated, findings: &scriptFindings)
+        let scripts = try AIMPSkinScript.Library(archive, inflated: &documents.inflated, findings: &scriptFindings)
         scriptFindings.forEach(documents.record)
         let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
         switch generation {
@@ -348,6 +348,8 @@ enum AIMPSkinLoader {
             (companions, resources) = ([], [:])
             index = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
         }
+        // A form read past the load's budget is not left out: the skin does not load.
+        try documents.checkBudget()
         var skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
                         strings: strings, images: images, findings: documents.findings, scripts: scripts, index: index,
                         fontShelf: fontShelf)
@@ -391,9 +393,7 @@ enum AIMPSkinLoader {
                   !AIMPFormRole(name).isNullPlayers,
                   let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
-            let links = Set(form.descendants().compactMap { $0["link"] })
-            let role: AIMPSkin.Companion.Role = links.contains("MLTable") || links.contains("MLGroupingTree") ? .library
-                : links.contains("Playlist") ? .playlist : .other
+            let role = Self.role(of: form)
             let title = props["DisplayName"].map { AIMPSkinLanguage.expanded($0, strings: strings) } ?? AIMPFormRole.title(ofForm: name, role: role)
             var companion = AIMPSkin.Companion(name: name, title: title, initiallyVisible: props["InitialVisible"] != "False", role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
@@ -401,16 +401,21 @@ enum AIMPSkinLoader {
             if forms[name] == nil { forms[name] = form }
         }
         // A dock site may hold one of the forms NullPlayer has its own window for (Acubens'
-        // visualization and file info): it joins the companions, shown only while docked.
+        // visualization and file info): it joins the companions, shown only while docked, standing
+        // for NullPlayer's playlist or library as its lists say. A form named as the schema names it
+        // but spelt otherwise (`playlistframe`) is that companion: documents are found without
+        // regard to case, and so is it.
         let sites = AIMPSkinDockSites.sites(in: mainForm) { name in
-            if let form = forms[name] { return form }
+            if let form = forms[name] { return (name, form) }
+            if let known = forms.first(where: { $0.key.caseInsensitiveCompare(name) == .orderedSame }) { return (known.key, known.value) }
             guard let form = documents.node(name + ".xml") else { return nil }
-            var companion = AIMPSkin.Companion(name: name, title: AIMPFormRole.title(ofForm: name, role: .other),
-                                               initiallyVisible: true, role: .other)
+            let role = Self.role(of: form)
+            var companion = AIMPSkin.Companion(name: name, title: AIMPFormRole.title(ofForm: name, role: role),
+                                               initiallyVisible: true, role: role)
             companion.opensWindow = false
             companions.append(companion)
             forms[name] = form
-            return form
+            return (name, form)
         }
         let unopened = (schema?.child("forms")?.children("form") ?? []).compactMap { entry -> (name: String, form: AIMPNode?)? in
             guard let name = entry["name"], name != AIMPFormRole.mainForm, !companions.contains(where: { $0.name == name }) else { return nil }
@@ -419,5 +424,11 @@ enum AIMPSkinLoader {
         let index = AIMPSkinIndex(main: mainForm, companions: companions, forms: forms, schema: schema, sites: sites,
                                   resources: resources, strings: strings, unopened: unopened, dialect: dialect)
         return (companions, resources, index)
+    }
+
+    /// What a form stands for by the lists it holds: NullPlayer's library, its playlist, or neither.
+    private static func role(of form: AIMPNode) -> AIMPSkin.Companion.Role {
+        let links = Set(form.descendants().compactMap { $0["link"] })
+        return links.contains("MLTable") || links.contains("MLGroupingTree") ? .library : links.contains("Playlist") ? .playlist : .other
     }
 }

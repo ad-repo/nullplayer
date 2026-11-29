@@ -214,3 +214,61 @@ private extension AIMPSkinSizing {
         return apply(Self.measure(refit))
     }
 }
+
+// MARK: - Names, clones, sizing bands and lengths
+
+extension AIMPSkinIndexTests {
+    /// A key bound to the `Visibility` of the skin's own item named as an action (`acPlayerPlay`)
+    /// shows and hides that item: the skin's name comes first, though its controls compile before
+    /// the index finds items by name. Without such an item, the action is AIMP's.
+    func testAKeyOnAnItemNamedAsAnActionTogglesTheItem() throws {
+        func press(items: String) throws -> AIMPSkinTarget.Kind? {
+            let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data("""
+            <layout><items>\(items)</items><controls><control name="Key" class="Button"><properties><property name="Bindings">
+              <link Source="acPlayerPlay" SourcePin="Visibility" TargetPin="Action"/></property></properties></control></controls></layout>
+            """.utf8))])
+            guard case .control(let key)? = skin.index.byName["Key"] else { return nil }
+            return key.input.press
+        }
+        XCTAssertEqual(try press(items: #"<item name="acPlayerPlay"/>"#), .toggle(item: "acPlayerPlay"))
+        XCTAssertEqual(try press(items: ""), .action(.playerPlay))
+    }
+
+    /// Many objects cloning into one long chain each end at its last object, as one walk; a loop
+    /// ends where it would come round, whichever name it is entered by.
+    func testClonesResolveThroughChainsAndLoops() {
+        var clones = ["a": "b", "b": "c", "c": "PlayButton", "x": "y", "y": "z", "z": "x", "t": "x"]
+        for i in 0..<2_000 { clones["n\(i)"] = "n\(i + 1)" }
+        var memo: [String: String] = [:]
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "A", clones: clones, memo: &memo), "playbutton")
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "b", clones: clones, memo: &memo), "playbutton")
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "x", clones: clones, memo: &memo), "z", "the one before it comes round")
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "y", clones: clones, memo: &memo), "x")
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "t", clones: clones, memo: &memo), "z", "entering the loop at x")
+        XCTAssertEqual(AIMPSkinAIMP3.original(of: "solo", clones: clones, memo: &memo), "solo")
+        for i in stride(from: 0, to: 2_000, by: 100) {
+            XCTAssertEqual(AIMPSkinAIMP3.original(of: "n\(i)", clones: clones, memo: &memo), "n2000")
+        }
+        // Fresh, without the memo of the others: the same answers.
+        for name in ["y", "t", "z"] {
+            var fresh: [String: String] = [:]
+            XCTAssertEqual(AIMPSkinAIMP3.original(of: name, clones: clones, memo: &fresh), memo[name], name)
+        }
+    }
+
+    /// A sizing band of `inf` or `nan` is none: an endless band sized the window from every press.
+    func testANonFiniteSizingBandIsNone() {
+        XCTAssertNil(AIMPSkinIndex.sizingEdge(.infinity))
+        XCTAssertNil(AIMPSkinIndex.sizingEdge(.nan))
+        XCTAssertNil(AIMPSkinIndex.sizingEdge(0))
+        XCTAssertEqual(AIMPSkinIndex.sizingEdge(400), 400, "a finite band is the skin's, as written")
+    }
+
+    /// Minutes and hours are written whole: a count past `Int32` is not cut to its low bits.
+    func testLongLengthsKeepTheirLeadingCount() {
+        XCTAssertEqual(AIMPSkinFormat.minutes(128_849_018_880), "2147483648:00")
+        XCTAssertEqual(AIMPSkinFormat.hours(Int(Int32.max) * 3_600 + 3_600 + 61), "2147483648:01:01")
+        XCTAssertEqual(AIMPSkinFormat.minutes(75), "1:15")
+        XCTAssertEqual(AIMPSkinFormat.hours(3_725), "1:02:05")
+    }
+}

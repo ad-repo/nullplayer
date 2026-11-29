@@ -33,14 +33,16 @@ extension AIMPSkinMainView {
         keep(sizing.canvas)
     }
 
-    /// A sizable window fills its screen's visible area from its top-left corner, and back.
+    /// A sizable window fills its screen's visible area from its top-left corner, and back to the
+    /// size and place it had; a place no screen shows now is brought back within reach.
     func toggleMaximized() {
         guard sizing.edge != nil, let window, let screen = window.screen?.visibleFrame else { return }
         search.end()
-        sizing.toggleMaximized(screen: screen.size, scale: uiScale)
+        let topLeft = sizing.toggleMaximized(screen: screen, scale: uiScale, from: NSPoint(x: window.frame.minX, y: window.frame.maxY))
         invalidateContent()
         renderNow()
-        if sizing.unmaximized != nil { window.setFrameTopLeftPoint(NSPoint(x: screen.minX, y: screen.maxY)) }
+        window.setFrameTopLeftPoint(topLeft)
+        if sizing.unmaximized == nil, let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
         keep(sizing.unmaximized ?? sizing.canvas)
     }
 

@@ -154,13 +154,14 @@ extension AIMPSkinAIMP3 {
     /// The objects, `[Parents]` in file order, each placed by its own section.
     static func objects(_ ini: INIFile) -> [Object] {
         let clones = Dictionary((ini["Clones"]?.lines ?? []).map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+        var originals: [String: String] = [:]
         return (ini["Parents"]?.lines ?? []).compactMap { name, item in
             let own = ini[name]
             func setting(_ key: String) -> String? { own?[key] }
             // Held as the layout's numbers are (`AIMPNode.numbers`): a size near `Int.max` would
             // round past it as a `CGFloat` and trap where it is made whole again.
             func dimension(_ key: String) -> Int { AIMPNode.held(Int(setting(key) ?? "") ?? 0) }
-            guard let kind = Kind(custom: ini["CustomObjects", name], base: original(of: name, clones: clones), setting: setting) else {
+            guard let kind = Kind(custom: ini["CustomObjects", name], base: original(of: name, clones: clones, memo: &originals), setting: setting) else {
                 return nil
             }
             return Object(name: name, item: item,
@@ -173,12 +174,33 @@ extension AIMPSkinAIMP3 {
     }
 
     /// The AIMP object `name` is, lowercased: itself, or through `clones` the object it copies (a
-    /// copy of a copy too; a loop ends where it would come round).
-    static func original(of name: String, clones: [String: String]) -> String {
-        var base = name.lowercased()
-        var seen: Set<String> = [base]
-        while let next = clones[base]?.lowercased(), seen.insert(next).inserted { base = next }
-        return base
+    /// copy of a copy too; a loop ends where it would come round, at the object before the one it
+    /// came round to). `memo` keeps each name's answer across the objects of one load, so many
+    /// objects cloning into one long chain walk it once, not once each.
+    static func original(of name: String, clones: [String: String], memo: inout [String: String]) -> String {
+        let start = name.lowercased()
+        var path: [String] = [], at: [String: Int] = [:]
+        var base = start
+        var answer: String
+        while true {
+            // Known: every name on the way here ends where it does (the same object, or the same
+            // place in the same loop).
+            if let known = memo[base] { answer = known; break }
+            at[base] = path.count
+            path.append(base)
+            guard let next = clones[base]?.lowercased() else { answer = base; break }
+            if let entry = at[next] {
+                // A loop, `path[entry...]`: each of its names ends at the one before it in the loop;
+                // a name leading into it ends where the loop's first name does, at the last walked.
+                let loop = path[entry...]
+                for (k, member) in loop.enumerated() { memo[member] = loop[loop.startIndex + (k + loop.count - 1) % loop.count] }
+                for member in path[..<entry] { memo[member] = base }
+                return memo[start] ?? base
+            }
+            base = next
+        }
+        for member in path { memo[member] = answer }
+        return answer
     }
 
     /// `[Playlist]`'s fonts and colours, as AIMP 3 names them.

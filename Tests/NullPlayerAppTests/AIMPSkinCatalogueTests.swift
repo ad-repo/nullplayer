@@ -66,7 +66,28 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         let installed = try await importer.importSkins(from: file)
         XCTAssertEqual(installed.map(\.url.lastPathComponent), ["Deck.acs4"])
         XCTAssertEqual(files, ["Deck.acs4"])
-        XCTAssertEqual(importer.selection.name, "Deck")
+        XCTAssertNil(importer.selection.name, "selecting is the caller's, once no later choice superseded the import")
+    }
+
+    /// A standalone file the catalogue could not list again, a hidden name, or a link to a file
+    /// outside it, is not installed: an import reporting success would leave a skin that cannot be
+    /// chosen, or one that changes or goes with a file elsewhere.
+    func testAStandaloneImportRefusesHiddenNamesAndLinks() async throws {
+        let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
+        do {
+            _ = try await importer.importSkins(from: try skinFile(named: ".Deck.acs5"))
+            XCTFail("a hidden name installed")
+        } catch AIMPSkinImportError.hiddenName {}
+        let target = try skinFile(named: "Real.acs5")
+        let link = target.deletingLastPathComponent().appendingPathComponent("Linked.acs5")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        do {
+            _ = try await importer.importSkins(from: link)
+            XCTFail("a link installed")
+        } catch AIMPSkinImportError.symbolicLink {}
+        XCTAssertEqual(files, [])
+        let installed = try await importer.importSkins(from: target)
+        XCTAssertEqual(installed.map(\.name), ["Real"], "the file itself installs")
     }
 
     private func skinFile(named name: String) throws -> URL {
@@ -93,6 +114,7 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         XCTAssertEqual(installed.map(\.name), ["theme"])
         XCTAssertEqual(files, ["theme.acs4"])
         XCTAssertEqual(importer.installedSkins().map(\.name), ["theme"])
+        importer.selection.select("theme")
         XCTAssertEqual(try importer.selectedSkinURL()?.lastPathComponent, "theme.acs4")
     }
 

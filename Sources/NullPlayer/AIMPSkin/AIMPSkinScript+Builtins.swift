@@ -263,7 +263,7 @@ extension AIMPSkinScript {
                 func pad(_ n: Int?, _ width: Int) -> String { String(format: "%0\(width)d", n ?? 0) }
                 switch token.first {
                 case "y": out += run >= 4 ? pad(parts.year, 4) : pad((parts.year ?? 0) % 100, 2)
-                // `mm` after an hour is minutes, as in Delphi.
+                // `mm` right after an hour field (separators between) is minutes, as in Delphi.
                 case "m": out += afterHour ? pad(parts.minute, run >= 2 ? 2 : 1) : pad(parts.month, run >= 2 ? 2 : 1)
                 case "d": out += pad(parts.day, run >= 2 ? 2 : 1)
                 case "h": out += pad(parts.hour, run >= 2 ? 2 : 1); afterHour = true
@@ -277,7 +277,9 @@ extension AIMPSkinScript {
                     continue
                 default: out += String(chars.prefix(run))
                 }
-                if token.first != "h", token.first != "m" { afterHour = token.first == "n" ? false : afterHour }
+                // The last field read decides: an hour's makes the next `m` minutes; any other
+                // field's (seconds, minutes, a date) makes it the month again. Text between keeps it.
+                if let field = token.first, "ymdhnsz".contains(field) { afterHour = field == "h" }
                 chars.removeFirst(run)
             }
             return out
@@ -307,14 +309,23 @@ extension AIMPSkinScript {
         if case .array(let elements) = values { list = elements.keys.sorted().compactMap { elements[$0] } }
         else if case .none = values {} else { list = [values] }
         var out = ""
+        // Every piece of the output, literal text included, is held to `Run.textLimit`.
+        func append(_ text: String) throws {
+            try Run.checkTextLength(out.utf8.count + text.utf8.count)
+            out += text
+        }
         var next = 0
         var chars = Array(pattern)[...]
         while let c = chars.popFirst() {
-            guard c == "%" else { out.append(c); continue }
+            guard c == "%" else { try append(String(c)); continue }
             var spec = ""
             while let s = chars.first, "-0123456789.".contains(s) { spec.append(s); chars.removeFirst() }
+            // A leading `-` aligns the field left, padded on the right (`%-5s`), as Delphi's does;
+            // the width follows it.
+            let leftAligned = spec.hasPrefix("-")
+            spec = String(spec.drop { $0 == "-" })
             guard let kind = chars.popFirst() else { break }
-            if kind == "%" { out.append("%"); continue }
+            if kind == "%" { try append("%"); continue }
             let value = next < list.count ? list[next] : .number(0)
             next += 1
             let parts = spec.split(separator: ".", omittingEmptySubsequences: false)
@@ -335,9 +346,11 @@ extension AIMPSkinScript {
             // `%.3s` keeps the first three characters, as Delphi's does.
             default: text = precision.map { String(value.string.prefix($0)) } ?? value.string
             }
-            if width > text.count { text = String(repeating: " ", count: width - text.count) + text }
-            try Run.checkTextLength(out.utf8.count + text.utf8.count)
-            out += text
+            if width > text.count {
+                let padding = String(repeating: " ", count: width - text.count)
+                text = leftAligned ? text + padding : padding + text
+            }
+            try append(text)
         }
         return out
     }

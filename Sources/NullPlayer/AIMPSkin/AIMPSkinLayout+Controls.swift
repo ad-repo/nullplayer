@@ -28,17 +28,25 @@ extension AIMPSkinLayout {
             if case .coverArt = control.kind { cut = !outlives(control) } else { cut = control.confined }
             guard var made = place(control, in: rect, cut: cut ? rect : nil) else { continue }
             // Clicks too stop at the item's edge, a window's: Soot's play/pause, prev and next are
-            // 400-px squares over their panels, each taking clicks only within its own.
+            // 400-px squares over their panels, each taking clicks only within its own. So do those
+            // of the controls it holds, child windows of a window inside the item's.
             if !outlives(control) {
-                made.targets = Self.stopped(made.targets, at: rect)
+                Self.stop(&made, at: rect)
                 // A view's scroll bar has its target once its view is laid out (`withScrollBars`).
                 if case .viewScrollBar = control.kind { made.hitClip = rect }
             }
             placed.append(made)
         }
-        placed += held.filter(isPlaylist).compactMap { place($0, in: rect) }
-        placed += held.filter(scrolls).compactMap { place($0, in: rect) }
+        // A confined list and its scroll bar are cut at the item's edge too, drawing and clicks.
+        placed += held.filter(isPlaylist).compactMap { place($0, in: rect, cut: $0.confined ? rect : nil) }
+        placed += held.filter(scrolls).compactMap { place($0, in: rect, cut: $0.confined ? rect : nil) }
         return placed
+    }
+
+    /// `placed` and every control it holds taking clicks only within their item's `rect` (`stopped`).
+    private static func stop(_ placed: inout Control, at rect: CGRect) {
+        placed.targets = stopped(placed.targets, at: rect)
+        for i in placed.controls.indices { stop(&placed.controls[i], at: rect) }
     }
 
     /// `targets` taking clicks only within their item's `rect`; those wholly outside it go. A
@@ -117,17 +125,20 @@ extension AIMPSkinLayout {
     func autoSized(_ rect: CGRect, _ control: AIMPSkinControl) -> CGRect {
         guard control.kind.key?.role == .textDisplay else { return rect }
         let text = control.text, name = control.name ?? ""
+        // Measured in the font it is drawn in: through the resources a script repointed (a theme's
+        // larger caption), as the painter resolves it (`AIMPSkinPainter.font`).
+        let font = text.font.resolved(in: skin.resources, links: flow.state.script.resourceLinks)
         // A fixed label (no bindings, left-aligned, one line) is as wide as its text: AIMP sized it
         // so where it was drawn (Red Bias 2.0's 39-px " Вид:" box reads " Layout:" in English).
         if !control.bindings.declared, !text.declaresAutoSize, !text.declaresAlignment, !text.wraps, flow.state.script[name].text == nil {
-            let width = AIMPSkinText.width(flow.displayText(control), font: text.font, shelf: skin.fontShelf) + 8
+            let width = AIMPSkinText.width(flow.displayText(control), font: font, shelf: skin.fontShelf) + 8
             if width > rect.width { return CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height) }
             return rect
         }
         guard text.sizesHeight else { return rect }
         let shown = flow.state.script[name].text.map { AIMPSkinTemplate.format($0, host: flow.host) } ?? flow.displayText(control)
-        let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: text.font, width: abs(rect.width), shelf: skin.fontShelf).count : 1
-        return CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: CGFloat(lines) * AIMPSkinText.lineHeight(text.font, shelf: skin.fontShelf))
+        let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: abs(rect.width), shelf: skin.fontShelf).count : 1
+        return CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: CGFloat(lines) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf))
     }
 
     // MARK: What a control shows and does
@@ -495,9 +506,11 @@ extension AIMPSkinLayout {
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
         // switches, seven frames, the last blank).
         let blankMask = mask == count - 1 && image?.lastFrameBlank == true
-        let hitMask = blankMask ? nil : AIMPAlphaMask(mask.flatMap { image?.frame($0) })
+        // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
+        func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
+        let hitMask = blankMask ? nil : drawn(AIMPAlphaMask(mask.flatMap { image?.frame($0) }))
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: rect, mask: hitMask)
-        if mask == nil, isButton { target.pixels = AIMPAlphaMask(image?.frame(frame)) }
+        if mask == nil, isButton { target.pixels = drawn(AIMPAlphaMask(image?.frame(frame))) }
         target.holdAction = input.holdAction
         target.longClick = input.longClick
         switch press {

@@ -166,8 +166,11 @@ extension AIMPSkinScript {
             for declaration in declarations { try declare(declaration) }
         }
 
-        /// A `var` or `const` in the current scope; a `var` already there keeps its value.
+        /// A `var` or `const` in the current scope; a `var` already there keeps its value. A step on
+        /// the budget, as a statement is: an initializer may call the host (`ConfigSet`), so a program
+        /// of declarations alone run after the budget is spent stops here too.
         private func declare(_ declaration: Declaration) throws {
+            try engine.budget.step()
             switch declaration {
             case .variables(let names, let initial, let isArray):
                 let value = try initial.map(evaluate) ?? (isArray ? .array([:]) : .number(0))

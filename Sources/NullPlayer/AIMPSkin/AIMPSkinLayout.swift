@@ -491,8 +491,11 @@ final class AIMPSkinLayout {
             // Children as `layout` places them (FLAT DARK's 48-px top: a 24-px caption over a 24-px
             // menu); of a tabbed group, the page it shows (Bento's 155-px basic view, not its 161-px
             // advanced ones, whose height would stretch the basic one's picture).
+            // A dock site holding no form takes no room, as `shownItems` lays it out (`siteHolds`):
+            // Telos's hidden equalizer site left a 110-px gap over its playlist, which AIMP 5.40
+            // draws straight under the top panel.
             let shown = AIMPSkinAlignment.participants(heldItems(item), of: item, pages: .active { self.flow.activePage($0) },
-                                                       index: skin.index, isShown: flow.isShown)
+                                                       index: skin.index) { siteHolds($0) && flow.isShown($0) }
             let content = AIMPSkinAlignment.content(item, children: shown) { measured($0, .frame(depth: depth + 1)) }
             if size.width == 0 { size.width = content.width } else if grows { size.width = max(size.width, content.width) }
             if size.height == 0 { size.height = content.height } else if grows { size.height = max(size.height, content.height) }

@@ -165,3 +165,13 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 24. **Window measuring on the main thread** (code quality review E1, rejected for now):
     `AIMPSkinSizing`'s fit/refit build full layouts synchronously; moving them off main makes a
     resize lag a frame.
+25. **Superseded load's failure** (CodeRabbit #6 round 6, K13): a skin load replaced by a newer
+    one that then fails can still swap the window to the fallback skin. The fix belongs in
+    `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK.
+26. **Video and drag gaps** (K52, K47): a skin's play state does not follow video playback; a
+    drag released before its handler answers can be lost. Both real, both small.
+27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
+    legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
+    (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
+    sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
+    turns Qodux purple where AIMP draws it green, so some skin relies on case today).

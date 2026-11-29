@@ -15,6 +15,8 @@ struct AIMPSkinSizing {
     var drag: (start: NSPoint, size: CGSize, right: Bool, bottom: Bool)?
     /// The size to go back to from maximized; nil while not maximized.
     private(set) var unmaximized: CGSize?
+    /// Where the window's top-left corner was before it maximized (screen points), to go back to.
+    private var unmaximizedTopLeft: NSPoint?
     /// The width the view shown holds the window to (`AllowResizeByWidth` False: Bento's basic
     /// view): the user sizes only its height. Nil when the width is free.
     private(set) var fixedWidth: CGFloat?
@@ -174,15 +176,20 @@ struct AIMPSkinSizing {
         return size == canvas ? nil : size
     }
 
-    /// Fills `screen` (points) at `scale`, or goes back to the size before.
-    mutating func toggleMaximized(screen: CGSize, scale: CGFloat) {
+    /// Fills `screen` (a visible frame, points) at `scale` from its top-left corner, or goes back to
+    /// the size and place before, as a window maximized and restored does. `topLeft` is where the
+    /// window's top-left corner is now; returns where it goes.
+    mutating func toggleMaximized(screen: CGRect, scale: CGFloat, from topLeft: NSPoint) -> NSPoint {
         if let restore = unmaximized {
             unmaximized = nil
             canvas = clamped(restore)
-        } else {
-            unmaximized = canvas
-            canvas = CGSize(width: fixedWidth ?? max(minimum.width, (screen.width / scale).rounded(.down)),
-                            height: max(minimum.height, (screen.height / scale).rounded(.down)))
+            defer { unmaximizedTopLeft = nil }
+            return unmaximizedTopLeft ?? topLeft
         }
+        unmaximized = canvas
+        unmaximizedTopLeft = topLeft
+        canvas = CGSize(width: fixedWidth ?? max(minimum.width, (screen.width / scale).rounded(.down)),
+                        height: max(minimum.height, (screen.height / scale).rounded(.down)))
+        return NSPoint(x: screen.minX, y: screen.maxY)
     }
 }

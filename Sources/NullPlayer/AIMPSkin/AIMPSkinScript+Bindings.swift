@@ -75,6 +75,10 @@ extension AIMPSkinScript.Run {
     }
 
     private func method(onSet set: AIMPSkinScript.BindingSetKey, _ member: Member, _ pin: String) throws -> Value {
+        // Finding the pin's link reads the set's links, a step of text work each (`Budget.charge`):
+        // a loop adding a pin a turn would otherwise scan a set ten thousand long ten thousand times
+        // on one budget.
+        try engine.budget.charge(bindingSets[set]?.links.count ?? 0)
         let id = bindingSets[set]?.id(ofPin: pin), link = id.flatMap { bindingSets[set]?[$0] }
         switch member {
         // The pin's link when it has one, else a new one under it.

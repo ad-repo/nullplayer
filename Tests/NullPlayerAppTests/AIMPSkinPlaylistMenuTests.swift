@@ -145,18 +145,25 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
     }
 
     /// A rebuild that only fills in sizes keeps the selection; two tracks of one title and length
-    /// from different folders, swapped, or of sizes already known, do not.
+    /// from different folders, swapped, or of sizes already known, do not; nor two entries of one
+    /// file swapped in the same rebuild that fills their sizes in (its `order` moved).
     func testOnlyAFilledInSizeKeepsTheSelection() {
-        typealias Row = AIMPSkinPlayerSnapshot.Playlist.Row
+        typealias Playlist = AIMPSkinPlayerSnapshot.Playlist
+        typealias Row = Playlist.Row
+        func moved(_ new: [Row], _ old: [Row], reordered: Bool = false) -> Bool {
+            AIMPSkinRuntime.onlySizesMoved(Playlist(rows: new, generation: 2, order: reordered ? 1 : 0), Playlist(rows: old, generation: 1))
+        }
         let a = Row(title: "Mix", seconds: 60, group: "A"), b = Row(title: "Mix", seconds: 60, group: "B")
         var sizedA = a, sizedB = b
         sizedA.bytes = 10
         sizedB.bytes = 20
-        XCTAssertTrue(AIMPSkinRuntime.onlySizesMoved([sizedA, sizedB], [a, b]))
-        XCTAssertFalse(AIMPSkinRuntime.onlySizesMoved([b, a], [a, b]), "swapped across folders")
+        XCTAssertTrue(moved([sizedA, sizedB], [a, b]))
+        XCTAssertFalse(moved([b, a], [a, b]), "swapped across folders")
         var sameFolder = sizedB
         sameFolder.group = "A"
-        XCTAssertFalse(AIMPSkinRuntime.onlySizesMoved([sameFolder, sizedA], [sizedA, sameFolder]), "swapped, sizes known")
+        XCTAssertFalse(moved([sameFolder, sizedA], [sizedA, sameFolder]), "swapped, sizes known")
+        XCTAssertTrue(moved([sizedA, sizedA], [a, a]), "one file twice, sized")
+        XCTAssertFalse(moved([sizedA, sizedA], [a, a], reordered: true), "one file twice, swapped as it was sized")
     }
 
     func testTheSectionMenusComeFromTheBuilder() throws {
@@ -164,7 +171,7 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         runtime.state.lists.playlistSelection = []
         let remove = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.remove, playlist: target, clickedRow: nil))
         XCTAssertEqual(remove.items.map(\.title), ["Remove Selected", "Crop Selection", "Remove All", "Remove Dead Files"])
-        XCTAssertFalse(remove.items[0].isEnabled, "nothing selected")
+        XCTAssertFalse(try XCTUnwrap(remove.items.first).isEnabled, "nothing selected")
         let misc = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.sort, playlist: target, clickedRow: nil))
         XCTAssertNil(AIMPSkinMainWindowController.popupMenu(.unavailable, playlist: target, clickedRow: nil), "no stand-in: no menu")
         XCTAssertNotNil(misc.item(withTitle: "Sort")?.submenu)

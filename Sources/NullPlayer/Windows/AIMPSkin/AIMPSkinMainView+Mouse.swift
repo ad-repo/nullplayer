@@ -99,7 +99,10 @@ extension AIMPSkinMainView {
     /// The track under `point` in the skin's playlist, through the quick search.
     func playlistIndex(_ target: AIMPSkinTarget, at point: CGPoint) -> Int? {
         // Only against the rows the user saw: a playlist or search that changed since they were drawn
-        // would put another track under the same row (a double click on A playing B).
+        // would put another track under the same row (a double click on A playing B). A change made
+        // but not yet brought in (a reverse, refreshed a turn later) is brought in first, so the
+        // frame drawn before it reads as stale.
+        delegate?.playlistCommands.refreshRows?()
         guard case .playlist(let rows) = target.kind, rows.generation == host.player.playlist.generation,
               rows.search == skinState.lists.playlistSearch, let row = rows.row(at: point.y - target.rect.minY) else { return nil }
         let shown = host.playlistIndices(matching: skinState.lists.playlistSearch)

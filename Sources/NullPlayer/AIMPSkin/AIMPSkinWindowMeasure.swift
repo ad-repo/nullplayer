@@ -237,7 +237,9 @@ extension AIMPSkinRenderer {
                     if let minimum = child.layout.sizeMinimal { sizes.append(minimum) }
                 }
                 if sizes.count == children.count, bare || !item.isItem {
-                    found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { ($0.layout.dock, $1) }, clients: .share(row: true)))
+                    // Clients share along the item's direction, as the layout lays them (`ldVertical`: stacked).
+                    found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { ($0.layout.dock, $1) },
+                                                                   clients: .share(row: item.layout.isRow)))
                     return found
                 }
             }

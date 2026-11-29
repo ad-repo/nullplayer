@@ -32,11 +32,12 @@ enum AIMPSkinFormat {
         return String(format: "%.2f %@", value, units[unit])
     }
 
-    /// `m:ss`, the minutes uncapped.
-    static func minutes(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    /// `m:ss`, the minutes uncapped: written whole, as `%d` would cut a count past `Int32` to its
+    /// low bits.
+    static func minutes(_ seconds: Int) -> String { "\(seconds / 60):" + String(format: "%02d", seconds % 60) }
 
-    /// `h:mm:ss`.
-    static func hours(_ seconds: Int) -> String { String(format: "%d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60) }
+    /// `h:mm:ss`, the hours uncapped.
+    static func hours(_ seconds: Int) -> String { "\(seconds / 3_600):" + String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60) }
 
     /// `h:mm:ss` from an hour, else `m:ss`.
     static func length(_ seconds: Int) -> String { seconds >= 3_600 ? hours(seconds) : minutes(seconds) }

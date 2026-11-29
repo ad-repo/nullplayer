@@ -99,7 +99,8 @@ extension AIMPSkinScript {
                 for link in timer.bindings.all("Action") {
                     guard let source = link.source else { continue }
                     // A timer on an action repeats it (Technics' REW/FF held down seek every 100 ms).
-                    if let action = AIMPAction(source) {
+                    // The skin's own counter of an action's name (`acMode`) is its counter, as on a press.
+                    if skin.index.providers[source]?.kind.isCounter != true, let action = AIMPAction(source) {
                         actions.append(.action(action))
                         continue
                     }

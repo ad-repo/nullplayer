@@ -3,11 +3,20 @@ import ZIPFoundation
 
 enum AIMPSkinImportError: LocalizedError {
     case noSkinInZip(String)
+    /// A file whose name starts with a dot: the catalogue lists no hidden file, so it could not be
+    /// chosen again once installed.
+    case hiddenName(String)
+    /// A symbolic link: installed, it would stay a link to a file outside the catalogue.
+    case symbolicLink(String)
 
     var errorDescription: String? {
         switch self {
         case let .noSkinInZip(name):
             return "“\(name)” holds no .acs5, .acs4, .acs3 or .acs skin."
+        case let .hiddenName(name):
+            return "“\(name)” is a hidden file; rename it so its name does not start with a dot."
+        case let .symbolicLink(name):
+            return "“\(name)” is a link; import the skin file it points to."
         }
     }
 }
@@ -29,14 +38,23 @@ struct AIMPSkinImporter: SkinFileCatalogue {
         folder = SkinInstallFolder("AIMPSkins", at: directoryURL, fileManager: fileManager)
     }
 
-    /// Installs an `.acs5`/`.acs4`, or every one inside a `.zip`, replacing any of the same name, and
-    /// selects the first.
+    /// Installs an `.acs5`/`.acs4`, or every one inside a `.zip`, replacing any of the same name.
+    /// Selecting one is the caller's, once it knows no later choice superseded the import
+    /// (`AIMPSkinMainWindowController.importFromPanel`): imports run one at a time, but their callers
+    /// resume in no set order.
     @discardableResult
     func importSkins(from source: URL) async throws -> [InstalledSkinFile] {
-        let installed = try await Self.imports.enqueue { [folder] in
+        try await Self.imports.enqueue { [folder] in
             // One file goes the zip's way too, all or none: the other files of its name are set aside
             // and put back if one will not go, rather than the import failing with the skin replaced.
-            guard source.pathExtension.lowercased() == "zip" else { return try await Self.installAll([source], into: folder, validate: Self.validate) }
+            guard source.pathExtension.lowercased() == "zip" else {
+                // As a zip's entries are held (`unzipSkins`): a name the catalogue lists, a file of its own.
+                guard !source.lastPathComponent.hasPrefix(".") else { throw AIMPSkinImportError.hiddenName(source.lastPathComponent) }
+                guard (try? source.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else {
+                    throw AIMPSkinImportError.symbolicLink(source.lastPathComponent)
+                }
+                return try await Self.installAll([source], into: folder, validate: Self.validate)
+            }
             let staging = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: staging) }
@@ -47,8 +65,6 @@ struct AIMPSkinImporter: SkinFileCatalogue {
             guard !skins.isEmpty else { throw AIMPSkinImportError.noSkinInZip(source.lastPathComponent) }
             return skins
         }.value
-        if let first = installed.first { selection.select(first.name) }
-        return installed
     }
 
     /// One import at a time: a later import starts once the one before has committed and cleaned up,

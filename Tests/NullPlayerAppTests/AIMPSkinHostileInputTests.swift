@@ -103,6 +103,20 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         XCTAssertNoThrow(try AIMPSkinScript.Library(archive, inflated: &inflated, findings: &findings), "exactly the limit")
     }
 
+    /// AM0005: each document read is charged to the load's inflation budget, once: a cached read of
+    /// a form a second reference names is free, and one past the budget is not read and fails the load.
+    func testDocumentsShareTheLoadsInflationBudget() throws {
+        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("A.xml", Data("<form/>".utf8)), ("B.xml", Data("<form/>".utf8))]))
+        let size = try XCTUnwrap(archive.entry("A.xml")).declaredSize
+        let documents = AIMPSkinDocuments(archive, limit: size * 2 - 1)
+        XCTAssertNotNil(documents.node("A.xml"))
+        XCTAssertNotNil(documents.node("A.xml"), "read again from the cache")
+        XCTAssertEqual(documents.inflated, size, "charged once")
+        XCTAssertNoThrow(try documents.checkBudget())
+        XCTAssertNil(documents.node("B.xml"), "past the budget, not read")
+        XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .inflatedTooLarge) }
+    }
+
     /// AM0009: an `SXML` name table counting more names than the node limit is refused from its
     /// count, before a name is read.
     func testAnSXMLNameTablePastTheLimitIsRefused() {

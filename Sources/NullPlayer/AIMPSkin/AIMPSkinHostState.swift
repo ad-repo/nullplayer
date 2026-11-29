@@ -224,6 +224,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         var rows: [Row] = []
         /// Moves whenever the rows do.
         var generation = 0
+        /// Moves whenever the tracks in the rows or their order do, whatever the rows show: two
+        /// entries of one file swapped read the same row by row.
+        var order = 0
 
         /// By identity, not by value: two playlists are the same while their build is
         /// (`generation`), so comparing snapshots never walks the rows.

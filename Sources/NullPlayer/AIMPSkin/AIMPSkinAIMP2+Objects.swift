@@ -186,6 +186,7 @@ extension AIMPSkinAIMP2 {
     /// shape when the skin gives none.
     func classified(_ objects: [Placed]) -> [Placed] {
         let clones = self.clones
+        var originals: [String: String] = [:]
         return objects.filter { object in
             // A panel is a window: what lies outside it does not show (cPro Insomnis' labels in
             // its collapsed top panel).
@@ -194,7 +195,7 @@ extension AIMPSkinAIMP2 {
                 && CGRect(x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1]).intersects(CGRect(origin: .zero, size: panelSize(object)))
         }.map { object in
             var object = object
-            object.base = AIMPSkinAIMP3.original(of: object.name, clones: clones)
+            object.base = AIMPSkinAIMP3.original(of: object.name, clones: clones, memo: &originals)
             object.custom = ini["CustomObjects", object.name] ?? Self.builtIns[object.base]
             let width = object.bounds[2] - object.bounds[0], height = object.bounds[3] - object.bounds[1]
             let parts = object.custom?.split(separator: ";").map(String.init) ?? []
