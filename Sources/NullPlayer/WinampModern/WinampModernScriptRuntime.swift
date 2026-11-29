@@ -123,6 +123,11 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     }
 
     var graphDidMutate: (() -> Void)?
+    /// A script change to the scene: something moved, was shown or hidden, or — when the object is
+    /// given — changed how it draws. The owning window repaints what changed
+    /// (`WasabiSceneRenderer.takeSceneDamage`, plus that object's box) instead of all of itself.
+    /// Falls back to `graphDidMutate`.
+    var sceneDidMutate: ((WasabiObject?) -> Void)?
     /// What the window layer answers for the scripts; see `WinampModernScriptHooks`.
     var hooks = WinampModernScriptHooks()
     /// Show a script-built popup menu and answer the command the user picked, or `popupDismissed`.
@@ -849,13 +854,18 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     private struct AuxiliaryRepaintSink {
         weak var owner: AnyObject?
         let repaint: (WasabiObject?) -> Void
+        let sceneDidMutate: () -> Void
     }
 
     /// Register a container window that renders this runtime's graph but does not drive it.
-    /// `repaint` is called with the object that changed, or `nil` for "something did".
-    func addAuxiliaryRepaintSink(owner: AnyObject, repaint: @escaping (WasabiObject?) -> Void) {
+    /// `repaint` is called with the object that changed, or `nil` for "something did";
+    /// `sceneDidMutate` after a script moves, shows or hides something, as `sceneDidMutate` is for the
+    /// owner.
+    func addAuxiliaryRepaintSink(owner: AnyObject, repaint: @escaping (WasabiObject?) -> Void,
+                                 sceneDidMutate: @escaping () -> Void) {
         auxiliaryRepaintSinks.removeAll { $0.owner == nil || $0.owner === owner }
-        auxiliaryRepaintSinks.append(AuxiliaryRepaintSink(owner: owner, repaint: repaint))
+        auxiliaryRepaintSinks.append(AuxiliaryRepaintSink(owner: owner, repaint: repaint,
+                                                          sceneDidMutate: sceneDidMutate))
     }
 
     func removeAuxiliaryRepaintSink(owner: AnyObject) {
@@ -870,8 +880,16 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         notifyAuxiliaryViews(of: nil)
     }
 
+    /// A script moved, resized, showed or hid something: every window repaints what changed.
+    func notifySceneDidMutate() {
+        if let sceneDidMutate { sceneDidMutate(nil) } else { graphDidMutate?() }
+        guard !auxiliaryRepaintSinks.isEmpty else { return }
+        auxiliaryRepaintSinks.removeAll { $0.owner == nil }
+        for sink in auxiliaryRepaintSinks { sink.sceneDidMutate() }
+    }
+
     func notifyObjectDidMutate(_ object: WasabiObject) {
-        graphDidMutate?()
+        if let sceneDidMutate { sceneDidMutate(object) } else { graphDidMutate?() }
         notifyAuxiliaryViews(of: object)
     }
 
@@ -1163,6 +1181,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         // bytecode from inside a deallocation is not something to attempt for a no-op.
         if !isDeinitializing { _ = try? dispatchSystem(event: "onscriptunloading") }
         graphDidMutate = nil
+        sceneDidMutate = nil
         hooks = WinampModernScriptHooks()
         popupPresenter = nil
         dispatchObserver = nil

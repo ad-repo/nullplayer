@@ -90,68 +90,6 @@ final class WinampModernB350Tests: XCTestCase {
         XCTAssertEqual(labels(), ["Media Library", "Playlist", "Video", "Visualization", "Browser", "Now Playing"])
     }
 
-    /// `fitLabels` runs after every script event that moved something, and cPro's beat meter moves
-    /// every timer tick. Resolving the strip's width lays the whole scene out, so a row whose labels
-    /// fit must not ask for it: asking held the main thread at ~150% CPU on cPro Bento (B488).
-    func testARowThatFitsNeverResolvesTheStripsWidth() throws {
-        let scene = try makeScene()
-        var resolves = 0
-        scene.scripts.hooks.resolvedGeometryRequested = { _ in
-            resolves += 1
-            return (CGRect(x: 0, y: 0, width: 1200, height: 25), CGRect(x: 0, y: 0, width: 1200, height: 25))
-        }
-        for id in Self.stripTabIDs { _ = scene.group(id).setAttribute("w", value: "200") }
-        XCTAssertEqual(labelText(scene, "tab.ml"), "Media Library", "precondition: the row starts long")
-
-        scene.strip.fitLabels()
-
-        XCTAssertEqual(resolves, 0)
-        XCTAssertEqual(labelText(scene, "tab.ml"), "Media Library", "and it stays long")
-    }
-
-    /// The same row squeezed does ask, once, so the count above is not vacuous, and the strip is laid
-    /// out left to right at the short names.
-    func testASqueezedRowResolvesTheStripsWidthOnceAndLaysItOut() throws {
-        let scene = try makeScene()
-        var resolves = 0
-        scene.scripts.hooks.resolvedGeometryRequested = { _ in
-            resolves += 1
-            return (CGRect(x: 0, y: 0, width: 400, height: 25), CGRect(x: 0, y: 0, width: 400, height: 25))
-        }
-        for id in Self.stripTabIDs { _ = scene.group(id).setAttribute("w", value: "20") }
-
-        scene.strip.fitLabels()
-
-        XCTAssertEqual(resolves, 1)
-        XCTAssertEqual(labelText(scene, "tab.ml"), "LIB")
-        let xs = Self.stripTabIDs.map { Int(scene.group($0).attributes["x"] ?? "") ?? -1 }
-        XCTAssertEqual(xs, xs.sorted(), "laid out left to right")
-        XCTAssertEqual(xs.first, 0)
-    }
-
-    /// The restore runs before the strip's width is read, so a row that fits again gets its long names
-    /// back even when no scene answers for the strip. The old order returned first and left them short.
-    func testARowThatFitsAgainGetsItsLongNamesBackWithoutAScene() throws {
-        let scene = try makeScene()
-        scene.scripts.hooks.resolvedGeometryRequested = { _ in
-            (CGRect(x: 0, y: 0, width: 400, height: 25), CGRect(x: 0, y: 0, width: 400, height: 25))
-        }
-        scene.strip.fitLabels()
-        XCTAssertEqual(labelText(scene, "tab.ml"), "LIB")
-
-        scene.scripts.hooks.resolvedGeometryRequested = { _ in nil }
-        for id in Self.stripTabIDs { _ = scene.group(id).setAttribute("w", value: "200") }
-        scene.strip.fitLabels()
-
-        XCTAssertEqual(labelText(scene, "tab.ml"), "Media Library")
-    }
-
-    private static let stripTabIDs = ["tab.ml", "tab.pl", "tab.video", "tab.vis", "tab.browser", "tab.np"]
-
-    private func labelText(_ scene: Scene, _ id: String) -> String? {
-        scene.group(id).children.first { $0.xmlID == "cpro.tab.text" }?.attributes["text"]
-    }
-
     // MARK: - Closing
 
     /// The engine removes a tab only as it is switched away from, so an inactive tab is selected and

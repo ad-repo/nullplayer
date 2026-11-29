@@ -93,12 +93,17 @@ extension WinampModernScriptRuntime {
     func refreshLayerFXMeshes() {
         guard !isTornDown, !layerFX.isEvaluating else { return }
         for (id, state) in layerFX.enabled {
+            // A layer in a closed window is drawn by nobody. cPro's About animation is a realtime
+            // warp, and its `fx_onFrame` and mesh ran on every tick of the player's clock with the
+            // About window shut: 7% of the main thread (B488). It is evaluated on its first draw
+            // when the window opens (`layerFXMesh(for:)`).
+            guard let object = loadedSkin.runtime.graph.object(withID: id),
+                  effectiveVisibility(of: object) else { continue }
             if state.realtime {
                 _ = try? dispatch(target: MakiObjectReference(.gui(id)), event: "fx_onFrame", arguments: [])
                 layerFX.invalidate(id)
             }
-            guard layerFX.isStale(id),
-                  let object = loadedSkin.runtime.graph.object(withID: id) else { continue }
+            guard layerFX.isStale(id) else { continue }
             // Evaluated first: the callbacks may write `layerFX` themselves.
             let mesh = evaluateLayerFXMesh(for: object, state: state)
             layerFX.store(mesh, for: id)

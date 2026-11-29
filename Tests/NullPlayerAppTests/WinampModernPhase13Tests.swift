@@ -1097,7 +1097,7 @@ final class WinampModernPhase13Tests: XCTestCase {
         var notifications = 0
         var mainWindowRepaints = 0
         runtime.graphDidMutate = { mainWindowRepaints += 1 }
-        runtime.addAuxiliaryRepaintSink(owner: owner) { _ in notifications += 1 }
+        runtime.addAuxiliaryRepaintSink(owner: owner, repaint: { _ in notifications += 1 }, sceneDidMutate: {})
 
         _ = try runtime.invoke(method: "settext", on: MakiObjectReference(.gui(object.stableID)),
                                arguments: [.string("Items: 3")], program: program)

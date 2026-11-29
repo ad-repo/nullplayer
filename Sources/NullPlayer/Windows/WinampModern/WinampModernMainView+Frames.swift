@@ -9,8 +9,11 @@ import AppKit
 /// store, no display-list replay, no colour match. The replay of a copied picture measured 15.7% of
 /// cPro Bento's main thread in Device RGB, 8.8% in the window's own space.
 ///
-/// - **Every invalidation asks for a frame.** `request(_:)` keeps the rect and schedules a pump for
-///   the end of the runloop turn, so a burst of script writes is recorded once.
+/// - **Every invalidation asks for a frame, at most one per display refresh.** `request(_:)` keeps
+///   the rect and wakes the display link, which pumps everything owed since the last frame at up to
+///   60 Hz. cPro's beat script, vis, animation clock and playback clock each asked on their own
+///   turns, and the window drew 155 frames a second for a panel that shows 60 to 120 (B488). 60 is
+///   the fastest step any of them is designed to: a target animation's.
 /// - **One frame in flight.** Dirt that arrives while a frame renders waits, and is recorded fresh
 ///   when that frame lands. A frame never renders from a stale recording, and frames never queue
 ///   up behind a slow one.
@@ -45,7 +48,12 @@ final class WinampModernFrames {
     }
 
     private let canvas = WinampModernCanvas()
+    /// `WINAMP_MODERN_DAMAGE_CHECK=1` (`WinampModernDamageCheck`); nil otherwise.
+    private let damageCheck: WinampModernDamageCheck?
     private let queue = DispatchQueue(label: "NullPlayer.WinampModernCanvas", qos: .userInteractive)
+    /// Paces partial frames to the display; paused whenever nothing is owed.
+    private let link: CADisplayLink
+    private let clock = FrameClock()
     /// The scene for `rects` (canvas pixels), recorded on the main thread.
     private let record: (Geometry, [CGRect]) -> WinampModernCanvas.Job
     /// Show a frame that landed, with the rects it redrew in view points.
@@ -94,7 +102,6 @@ final class WinampModernFrames {
 
     /// Rects owed a new frame, in view points.
     private var pendingDirty: [NSRect] = []
-    private var isScheduled = false
     private var isHoleSettleScheduled = false
     private var isInFlight = false
     /// The geometry the canvas was last drawn whole at; any other needs a whole frame.
@@ -106,11 +113,22 @@ final class WinampModernFrames {
     /// rendering off the main thread cause this?".
     static let rendersSynchronously = ProcessInfo.processInfo.environment["WINAMP_MODERN_SYNC_FRAMES"] == "1"
 
-    init(record: @escaping (Geometry, [CGRect]) -> WinampModernCanvas.Job,
+    /// `displayLink` is the view's (`NSView.displayLink(target:selector:)`), so it follows the
+    /// window's display.
+    init(label: String, displayLink: (Any, Selector) -> CADisplayLink,
+         record: @escaping (Geometry, [CGRect]) -> WinampModernCanvas.Job,
          present: @escaping (WinampModernCanvas.Frame, [NSRect]) -> Void) {
         self.record = record
         self.present = present
+        damageCheck = WinampModernDamageCheck.isEnabled ? WinampModernDamageCheck(label: label) : nil
+        link = displayLink(clock, #selector(FrameClock.tick))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.isPaused = true
+        link.add(to: .main, forMode: .common)
+        clock.frames = self
     }
+
+    deinit { link.invalidate() }
 
     /// Ask for `rect` (view points) to be redrawn at the end of this runloop turn. A hidden window
     /// keeps no dirt — a script repainting 30 times a second would otherwise grow the list for as
@@ -121,12 +139,13 @@ final class WinampModernFrames {
             return
         }
         pendingDirty.append(rect)
-        guard !isScheduled else { return }
-        isScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            self?.isScheduled = false
-            self?.pump()
-        }
+        link.isPaused = false
+    }
+
+    /// The display link's tick: one frame for everything owed since the last.
+    fileprivate func tick() {
+        link.isPaused = true
+        pump()
     }
 
     /// `layout()`'s pump: a new target's whole frame, before AppKit displays, so it lands in the
@@ -158,21 +177,30 @@ final class WinampModernFrames {
         pendingDirty = []
         guard !rects.isEmpty else { return }
         let job = record(geometry, rects)
+        // What the damage check compares the window against: the whole scene, recorded now too.
+        let truth = damageCheck != nil && !isWhole ? record(geometry, [whole]) : nil
         let viewRects = rects.map { $0.applying(CGAffineTransform(scaleX: 1 / geometry.scale, y: 1 / geometry.scale)) }
         if isWhole || Self.rendersSynchronously {
-            let frame = queue.sync { canvas.render(job) }
+            let frame = queue.sync {
+                let frame = canvas.render(job)
+                if let truth, let frame { damageCheck?.verify(truth, partial: frame) }
+                if isWhole { damageCheck?.canvasRedrawnWhole() }
+                return frame
+            }
             if frame != nil { drawnGeometry = geometry }
             land(frame, rects: viewRects)
             return
         }
         isInFlight = true
-        queue.async { [weak self, canvas, generation] in
+        queue.async { [weak self, canvas, damageCheck, generation] in
             let frame = canvas.render(job)
+            if let truth, let frame { damageCheck?.verify(truth, partial: frame) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isInFlight = false
                 if generation == self.generation { self.land(frame, rects: viewRects) }
-                self.pump()
+                // Dirt that waited for this frame takes the next tick, not this refresh again.
+                if !self.pendingDirty.isEmpty { self.link.isPaused = false }
             }
         }
     }
@@ -214,10 +242,18 @@ final class WinampModernFrames {
     }
 }
 
+/// The display link's target: a `CADisplayLink` calls an Objective-C selector, and retains its target.
+private final class FrameClock: NSObject {
+    weak var frames: WinampModernFrames?
+    @objc func tick(_ link: CADisplayLink) { frames?.tick() }
+}
+
 extension WinampModernMainView {
     /// This view's frames. Unowned: they are the view's alone and never outlive it.
     func makeFrames() -> WinampModernFrames {
-        WinampModernFrames(record: { [unowned self] geometry, rects in canvasJob(geometry, rects: rects) },
+        WinampModernFrames(label: renderer.container.xmlID ?? renderer.container.typeName,
+                           displayLink: { [unowned self] target, selector in displayLink(target: target, selector: selector) },
+                           record: { [unowned self] geometry, rects in canvasJob(geometry, rects: rects) },
                            present: { [unowned self] frame, rects in present(frame, rects: rects) })
     }
 

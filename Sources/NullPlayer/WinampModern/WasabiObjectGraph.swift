@@ -36,6 +36,13 @@ final class WasabiObject {
     private(set) var scriptBindings: [WasabiScriptBinding] = []
     private(set) var dirtyFlags: WasabiDirtyFlags = .all
     private(set) var isTornDown = false
+    /// The graph's `sceneGeneration` at the last scene write anywhere in this object's subtree,
+    /// itself included. What lets the renderer reuse a subtree's layout (`WasabiWalkRecorder`).
+    fileprivate(set) var sceneSubtreeStamp: UInt64 = 0
+    /// The same, for a scene write to this object or to one of its **children** — the parent and
+    /// siblings a child's layout reads (a splitter pane reads its frame, Big Bento's panes read each
+    /// other), which its own subtree stamp cannot see.
+    fileprivate(set) var sceneFamilyStamp: UInt64 = 0
     /// The attribute names in the order the instance's tag wrote them (lowercased). Empty for an
     /// object built in code. See `orderedAttributeNames`.
     let declaredAttributeOrder: [String]
@@ -50,6 +57,10 @@ final class WasabiObject {
 
     /// The attributes `surfaceID(of:)` derives its answer from. A write to any of them drops the memo.
     static let surfaceIDInputs: Set<String> = ["id", "param", "guid", "hold", "component"]
+
+    /// Memo for whether `WasabiSceneRenderer.resizeTargets()` reports to this object — a function of
+    /// its type alone, asked of every node on every resize diff (B488).
+    var isResizeTargetMemo: Bool?
 
     private weak var graph: WasabiObjectGraph?
 
@@ -337,6 +348,23 @@ final class WasabiObjectGraph {
     /// *ancestry* rather than from the object, and reparenting is rare where attribute writes are not.
     private(set) var structureGeneration: UInt64 = 0
 
+    /// `sceneGeneration` as one container's scene sees it: moved only by a scene write **under that
+    /// root**, or by one that touches every object at once.
+    ///
+    /// The scene walk reads nothing of the graph outside the layout it starts from, so a write in
+    /// one window cannot change another window's layout. Keyed on the graph-wide counter, every
+    /// window's renderer threw its layout away on every write anywhere: cPro's beat meter writes
+    /// `beatvisB.*` widths every 10 ms in `main`, and each write re-laid out all eight of the skin's
+    /// containers (B488). Moving a subtree between roots writes both parents, so both roots move.
+    func sceneGeneration(under root: WasabiObject) -> UInt64 {
+        max(root.sceneSubtreeStamp, wholeSceneStamp)
+    }
+
+    /// `sceneGeneration` at the last change that touched every object (`markAllDirty`, a discarded
+    /// subtree), which no per-object stamp records.
+    private(set) var wholeSceneStamp: UInt64 = 0
+    private var isMarkingAll = false
+
     private(set) var isTornDown = false
 
     /// Attributes `append` never reads except through the value `sceneNodes()` re-resolves itself.
@@ -436,7 +464,11 @@ final class WasabiObjectGraph {
     func invalidateXMLIDIndex() { xmlIDIndex = nil }
 
     func markAllDirty(_ flags: WasabiDirtyFlags = .all) {
+        // One whole-graph stamp rather than a walk to the root from every object.
+        isMarkingAll = true
         for object in objectsByID.values { object.markDirty(flags) }
+        isMarkingAll = false
+        wholeSceneStamp = sceneGeneration
     }
 
     func consumeInvalidations() -> [(WasabiObjectID, WasabiDirtyFlags)] {
@@ -454,7 +486,16 @@ final class WasabiObjectGraph {
         invalidated[id, default: []].formUnion(flags)
         mutationGeneration &+= 1
         if flags.contains(.structure) { structureGeneration &+= 1 }
-        if !(attribute.map { Self.isSceneNeutral(attribute: $0) } ?? false) { sceneGeneration &+= 1 }
+        guard !(attribute.map { Self.isSceneNeutral(attribute: $0) } ?? false) else { return }
+        sceneGeneration &+= 1
+        guard !isMarkingAll, let object = objectsByID[id] else { return }
+        object.sceneFamilyStamp = sceneGeneration
+        object.parent?.sceneFamilyStamp = sceneGeneration
+        var ancestor: WasabiObject? = object
+        while let current = ancestor {
+            current.sceneSubtreeStamp = sceneGeneration
+            ancestor = current.parent
+        }
     }
 
     func snapshot() -> String {
@@ -491,6 +532,7 @@ final class WasabiObjectGraph {
         mutationGeneration &+= 1
         sceneGeneration &+= 1
         structureGeneration &+= 1
+        wholeSceneStamp = sceneGeneration
     }
 
     func teardown() {

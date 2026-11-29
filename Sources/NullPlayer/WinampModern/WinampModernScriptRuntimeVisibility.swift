@@ -127,7 +127,7 @@ extension WinampModernScriptRuntime {
             visibility.strandingCandidates.insert(object.stableID)
         }
         if changed { noteGeometryChange() }
-        notifyGraphDidMutate()
+        notifySceneDidMutate()
         if changed {
             _ = try dispatch(object: object, event: "onsetvisible", arguments: [.boolean(visible)])
             notifyDescendants(of: object, visible: visible)

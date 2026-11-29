@@ -1448,12 +1448,13 @@ state that is assigned **nowhere else**. Three rules, each earned:
   `show`/`hide`, splitter `setPosition`, `init`) and calls `geometryDidSettle` once as the outermost
   event unwinds — a handler that moves five things produces one round of `onResize`, and a timer that
   only advances an animation frame produces none. **A timer that writes geometry settles on every
-  tick**, though: cPro's beat meter (`beatvisB.left`/`.right`) writes its bars' `w` many times a
-  second while music plays. Each such settle still lays out every window whose frames moved, because
-  the resize diff needs a layout to know what moved. What a callback must not add is a lookup for one
-  frame: a script mutation drops every window's cached layout, so a `resolvedGeometryRequested`
-  lookup re-lays-out several windows. B300's `fitLabels` read the strip's width up front and held the
-  main thread at ~150% CPU on cPro Bento (B488); it now reads it only once a label is squeezed.
+  tick**, though: cPro's beat meter (`beatvisB.left`/`.right`) writes its bars' `w` about 87 times
+  a second while music plays. That stays cheap only because a write invalidates its own container's
+  layout and nothing else (`sceneGeneration(under:)`), and the next walk copies every subtree the write
+  did not touch (`WasabiWalkSnapshot`). Before B488 the layout was keyed on the graph-wide counter, so
+  each settle's `resolvedGeometryRequested` lookup (B300's `fitLabels` reads the strip's width) re-solved
+  every window of the skin, and cPro Bento held ~150% CPU. A settle callback still pays one memoized
+  layout per tick on such a skin: measure how often it fires before adding work to it.
   cPro's "close side view" button collapses the pane and relies on `area_right.onResize` to swap in its **open** button, which ships `visible="0"`; without
   the settle, closing the playlist hid the only control that could reopen it.
 - **Fire it when the window itself is resized, in the same turn** (B160). `windowDidResize` — the
