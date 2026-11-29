@@ -54,8 +54,6 @@ static struct Inkblot *state (PluginInfo *g)
     if (st != NULL) return st;
     st = calloc (1, sizeof *st);
     if (st == NULL) return NULL;
-    st->level = malloc ((size_t)g->screen.width * g->screen.height);   /* a resize makes a new core */
-    if (st->level == NULL) { free (st); return NULL; }
     st->angle = (float)M_PI / 2;   /* starts as a folded page: the line straight down */
     st->r00 = -1.0f;
     g->update.inkblot = st;
@@ -266,6 +264,9 @@ void inkblot_finish (PluginInfo *g, Pixel *frame)
     int w = g->screen.width, h = g->screen.height, x, y, v, k, c;
     float nx, ny, fade, to[3][3];
     if (st == NULL) return;
+    /* the level buffer is full-frame, so it is made here, when Inkblot first shows, not when the
+       core is made (which is every menu pick too) */
+    if (st->level == NULL && (st->level = malloc ((size_t)w * h)) == NULL) return;
     /* the colours ease to the scheme's over half a second, but start on it when Inkblot comes
        back on screen, rather than fading from whatever it last showed */
     target (st, to);

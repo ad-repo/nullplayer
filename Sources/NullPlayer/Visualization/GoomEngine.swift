@@ -6,7 +6,8 @@ import CGoomCore
 /// the CPU, which is uploaded and blitted, scaled to fill, into the host's bound framebuffer.
 ///
 /// Goom is held on the chosen effect: it never picks its own, so the host's preset cycler
-/// (`VisualizationPresetCycler`) and the user are the only things that change it. Inkblot's
+/// (`VisualizationPresetCycler`) and the user are the only things that change it. The exception
+/// is 2k4, whose core picks its own zoom effects whatever the hold (`skills/goom-port`). Inkblot's
 /// colour scheme is its own menu item, `Inkblot Colors`.
 final class GoomEngine: NSObject, VisualizationEngine {
     /// Upstream's desktop canvas: half the drawable, at most this wide (`GoomWidget.cpp`).
@@ -23,9 +24,12 @@ final class GoomEngine: NSObject, VisualizationEngine {
     let displayName = "Goom"
     private(set) var isAvailable = false
 
-    /// Guards `core`, `pcm`, `heldEffect` and `inkScheme`: audio thread, render thread and main's
-    /// menu all reach them.
+    /// Guards `core` and `pcm`: audio thread, render thread and main's menu all reach them. The
+    /// render thread holds it for a whole frame, so menu reads go through `settingsLock`, taken
+    /// inside it (never the reverse).
     private let lock = NSLock()
+    /// Guards `heldEffect` and `inkScheme`, so the menu never waits on a frame.
+    private let settingsLock = NSLock()
     private var core: OpaquePointer?
     /// The effect Goom is held on, applied again to every new core (a resize makes one).
     private var heldEffect = (UserDefaults.standard.object(forKey: GoomEngine.heldEffectKey) as? Int)
@@ -120,9 +124,10 @@ final class GoomEngine: NSObject, VisualizationEngine {
                 core = GoomCore_create(Int32(width), Int32(height))
                 coreSize = (width, height)
                 if let core {
-                    GoomCore_forceEffect(core, Int32(heldEffect))
+                    let (effect, scheme) = settingsLock.withLock { (heldEffect, inkScheme) }
+                    GoomCore_forceEffect(core, Int32(effect))
                     GoomCore_setHold(core, 1)
-                    GoomCore_setInkScheme(core, Int32(inkScheme))
+                    GoomCore_setInkScheme(core, Int32(scheme))
                 }
                 // RGB8 storage drops Goom's alpha byte, which it leaves unset.
                 glTexImage2D(GLenum(GL_TEXTURE_2D), 0, GL_RGB8, GLsizei(width), GLsizei(height), 0,
@@ -141,7 +146,7 @@ final class GoomEngine: NSObject, VisualizationEngine {
     static let effectCount = Int(GOOM_CORE_EFFECT_COUNT)
 
     var presetCount: Int { Self.effectCount }
-    var presetIndex: Int? { lock.withLock { heldEffect } }
+    var presetIndex: Int? { settingsLock.withLock { heldEffect } }
 
     func presetName(at index: Int) -> String { String(cString: GoomCore_effectName(Int32(index))) }
 
@@ -160,12 +165,15 @@ final class GoomEngine: NSObject, VisualizationEngine {
     /// render thread cannot change it in between.
     private func select(_ pick: (_ held: Int) -> Int) {
         lock.withLock {
-            heldEffect = pick(heldEffect)
+            let effect = settingsLock.withLock { () -> Int in
+                heldEffect = pick(heldEffect)
+                return heldEffect
+            }
             if let core {
-                GoomCore_forceEffect(core, Int32(heldEffect))
+                GoomCore_forceEffect(core, Int32(effect))
                 GoomCore_setHold(core, 1)
             }
-            UserDefaults.standard.set(heldEffect, forKey: Self.heldEffectKey)
+            UserDefaults.standard.set(effect, forKey: Self.heldEffectKey)
         }
     }
 
@@ -176,7 +184,7 @@ final class GoomEngine: NSObject, VisualizationEngine {
     /// Inkblot's colour schemes, each with a swatch of its paper, ink and line colours; only while
     /// Inkblot is the effect showing, since they colour nothing else.
     func addMenuItems(to menu: NSMenu) {
-        let (effect, current) = lock.withLock { (heldEffect, inkScheme) }
+        let (effect, current) = settingsLock.withLock { (heldEffect, inkScheme) }
         guard effect == Int(GOOM_CORE_INKBLOT_EFFECT) else { return }
         let submenu = NSMenu()
         for index in 0..<Self.inkSchemeCount {
@@ -195,8 +203,8 @@ final class GoomEngine: NSObject, VisualizationEngine {
 
     @objc private func inkSchemeAction(_ sender: NSMenuItem) {
         lock.withLock {
-            inkScheme = sender.tag
-            if let core { GoomCore_setInkScheme(core, Int32(inkScheme)) }
+            settingsLock.withLock { inkScheme = sender.tag }
+            if let core { GoomCore_setInkScheme(core, Int32(sender.tag)) }
         }
         UserDefaults.standard.set(sender.tag, forKey: Self.inkSchemeKey)
     }

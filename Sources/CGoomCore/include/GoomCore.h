@@ -31,7 +31,8 @@ const uint32_t *GoomCore_update(GoomCore *core, const int16_t *pcm);
 /// a Goom 2k4 core, made then and freed when another effect is forced.
 void GoomCore_forceEffect(GoomCore *core, int index);
 /// Holding stops Goom changing the effect itself; a forced effect still lands. Everything else
-/// (speed, centre, scope, colours) keeps following the music.
+/// (speed, centre, scope, colours) keeps following the music. The exception is 2k4: its core
+/// picks its own zoom effects and ignores the hold.
 void GoomCore_setHold(GoomCore *core, int hold);
 /// The effect currently running: 2k4, or Goom2k26's zoom-filter effect.
 int GoomCore_currentEffect(const GoomCore *core);

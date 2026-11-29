@@ -187,9 +187,12 @@ let package = Package(
             // GNU field designators; narrowing a random seed and string lengths to int; and
             // sprintf with a non-literal format on the scrolling-message path, which never runs
             // since the shim passes no message; abs() on a float in tentacle3d.c, as in CGoomCore.
-            cSettings: [.headerSearchPath("upstream"),
-                        .unsafeFlags(["-O2", "-Wno-gnu-designator", "-Wno-shorten-64-to-32",
-                                      "-Wno-format-security", "-Wno-absolute-value"])]
+            // -include puts goom2k4_names.h (the symbol prefix) ahead of every file, so the vendored
+            // sources stay unedited.
+            cSettings: [.headerSearchPath("upstream"), .headerSearchPath("."),
+                        .unsafeFlags(["-O2", "-include", "goom2k4_names.h", "-Wno-gnu-designator",
+                                      "-Wno-shorten-64-to-32", "-Wno-format-security",
+                                      "-Wno-absolute-value"])]
         ),
         .target(
             name: "CGoomCore",

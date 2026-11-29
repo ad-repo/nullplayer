@@ -71,6 +71,7 @@ commit's `Goom/` shows exactly what changed.
 4. **Hold**: `update.holdMode` (`goom_plugin_info.h`, zeroed in `plugin_info_init`) skips the
    random mode roll in `goom_update` — the only place Goom changes the mode itself. Speed, centre,
    scope, colours and the kaleidoscope add-on keep following the music; a forced mode still lands.
+   The 2k4 core ignores the hold (it picks its own zooms).
 
 5. **Ooh/Ugh** (`OOH_UGH_MODE`, 15), the port's own heavy-metal effect. Unlike the other port
    modes it draws: `Sources/CGoomCore/ooh_ugh.{h,c}` (outside `upstream/`, so `goom_core.c`
@@ -123,7 +124,7 @@ commit's `Goom/` shows exactly what changed.
      `inkAngle` and `inkTime` on the config and clears the kaleidoscope add-on; `goom_update` runs
      `settle_port_mode` every cycle for Inkblot, since Goom moves the middle on its own beats and
      delivers that unsettled now and then.
-   - **Moving flow**: `filters.c`'s `inkCurl` is the curl of a stream function `u · g(|u|, v, t)`,
+   - **Moving flow**: `Sources/CGoomCore/ink_curl.h`'s `inkCurl` (kept out of `filters.c`, past 1k lines) is the curl of a stream function `u · g(|u|, v, t)`,
      with `u` across the line and `v` along it, so the velocity across is odd and along is even
      (mirror images), and divergence-free (ink is stirred, not squeezed). A Goom zoom table is
      fixed once built, so `inkblot_flow` re-delivers the config every `INKBLOT_FLOW_CYCLES` (20; a
@@ -175,8 +176,9 @@ main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'
   so hold does not reach inside it. Goom2k26's own roll never lands on 17 (`NB_FX` is 17).
 - **Symbols**: both cores export most of the same names (`goom_init`, `zoomFilterFastRGB`,
   `draw_line`, `the_font`, the colour constants…). `goom2k4_names.h` `#define`s each of goom2k4's
-  56 external symbols to `goom2k4_<name>`, and every 2k4 `.c` includes it first, as does
-  `Goom2k4Core.c`, so definitions, uses and struct members agree. A unity build does not work:
+  56 external symbols to `goom2k4_<name>`. `Package.swift` force-includes it (`-include`) into every
+  2k4 `.c`, so the vendored files are unedited for it; `Goom2k4Core.c` includes it too, so
+  definitions, uses and struct members agree. A unity build does not work:
   `tentacle3d.c` and `gfontrle.c` clash with other files' statics. A name both cores define that
   the header misses fails the link as a duplicate symbol. Regenerate the list by compiling
   `upstream/*.c` and taking `nm -gU`'s defined names.
@@ -185,9 +187,9 @@ main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'
 - **Trimmed**: only the files the core builds are vendored — not GoomSL (`goomsl*`, `goom_hash`;
   only `goomsl.h` and `goomsl_hash.h` stay, for `PluginInfo`'s fields), the MMX/PowerPC paths
   (`cpu_info.c` reports no SIMD on arm64, so `zoom_filter_c` runs), the JIT, PNG loader or tools.
-- **Edits** (each `.c` opens with a dated "Modified for NullPlayer" notice, LGPL §2(a)): the
-  `goom2k4_names.h` include in every `.c`; `plugin_info.c` no longer creates the two GoomSL
-  scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are commented out
+- **Edits**: one file, with a dated "Modified for NullPlayer" notice at the change (LGPL §2(a));
+  every other vendored file is byte-identical to the tarball's. `plugin_info.c` no longer creates
+  the two GoomSL scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are commented out
   upstream, so they never ran).
 - **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
   narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and

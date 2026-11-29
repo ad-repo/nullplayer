@@ -1,5 +1,3 @@
-/* Modified for NullPlayer 2026-11-28: includes goom2k4_names.h first, which prefixes the external symbols. */
-#include "../goom2k4_names.h"
 #include <stdlib.h>
 
 #include "v3d.h"

@@ -1,5 +1,3 @@
-/* Modified for NullPlayer 2026-11-28: includes goom2k4_names.h first, which prefixes the external symbols. */
-#include "../goom2k4_names.h"
 #include "v3d.h"
 
 void v3d_to_v2d(v3d *v3, int nbvertex, int width, int height, float distance, v2d *v2) {

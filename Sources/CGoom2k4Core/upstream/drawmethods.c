@@ -1,5 +1,3 @@
-/* Modified for NullPlayer 2026-11-28: includes goom2k4_names.h first, which prefixes the external symbols. */
-#include "../goom2k4_names.h"
 #include "drawmethods.h"
 
 #define DRAWMETHOD_PLUS(_out,_backbuf,_col) \

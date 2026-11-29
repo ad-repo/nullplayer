@@ -1,8 +1,8 @@
 /* NullPlayer port: Goom 2k4's external symbols, prefixed so they do not collide with the
- * Goom2k26 core (CGoomCore), which exports most of the same names. Every upstream .c includes
- * this first, as does Goom2k4Core.c, so definitions and uses agree. A name left out here that
- * both cores define fails the link as a duplicate symbol. Regenerate with
- * `nm -gU` over the compiled objects (see skills/goom-port § Goom 2k4). */
+ * Goom2k26 core (CGoomCore), which exports most of the same names. Package.swift force-includes
+ * this into every file of the target, so definitions and uses agree. A name left out here that
+ * both cores define fails the link as a duplicate symbol. Regenerate with `nm -gU` over the
+ * compiled objects (see skills/goom-port § Goom 2k4). */
 #ifndef GOOM2K4_NAMES_H
 #define GOOM2K4_NAMES_H
 #define BLACK goom2k4_BLACK

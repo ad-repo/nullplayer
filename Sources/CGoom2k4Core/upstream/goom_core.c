@@ -1,5 +1,3 @@
-/* Modified for NullPlayer 2026-11-28: includes goom2k4_names.h first, which prefixes the external symbols. */
-#include "../goom2k4_names.h"
 /**
 * file: goom_core.c
  * author: Jean-Christophe Hoelt (which is not so proud of it)

@@ -2,7 +2,7 @@
  * Modified for NullPlayer, 2026-11-06 (LGPL-2.1 section 2(a)):
  * adds the Spiral, Vortex, Flower, Heart and Pentagram zoom modes to zoomVector and
  * raises the "Zoom Mode" parameter maximum to match; 2026-11-14: the Ooh/Ugh mode and its scenes;
- * 2026-11-28: the Inkblot mode and its moving flow.
+ * 2026-11-28: the Inkblot mode and its moving flow (its curl lives in ../ink_curl.h).
  * Upstream: https://github.com/j3k0/goom at e4fc3550457cf5a5b194fa9ec8219d3f1e78acc7.
  */
 // --- CHUI EN TRAIN DE SUPPRIMER LES EXTERN RESOLX ET C_RESOLY ---
@@ -28,6 +28,7 @@
 #include <inttypes.h>
 
 #include "goom_filters.h"
+#include "../ink_curl.h"
 #include "goom_graphic.h"
 #include "goom_tools.h"
 #include "goom_plugin_info.h"
@@ -288,30 +289,6 @@ static inline void kaleidoFold (ZoomFilterFXWrapperData *data, float X, float Y,
     kaleidoFoldNormals (data->kaleidoN1x, data->kaleidoN1y,
                         data->kaleidoN2x, data->kaleidoN2y, data->kaleidoN,
                         X, Y, fx, fy, g);
-}
-
-/* NullPlayer port: Inkblot's stream function is psi = x * g(|x|, y, t), g a sum of travelling
- * sines, x across the mirror line and y along it. Its curl (dpsi/dy, -dpsi/dx) is odd in x
- * across, even along: the two sides of the line move as each other's mirror image, and a curl
- * has no divergence, so ink is stirred into eddies rather than squeezed. Derivatives are
- * analytic: one sin and one cos per term. */
-static inline void inkCurl(float x, float y, float t, float *vx, float *vy)
-{
-    static const float k[3][4] = {   /* d/d|x|, d/dy, d/dt, amplitude */
-        { 3.1f,  2.3f,  1.0f, 1.0f },
-        { -4.1f, 5.3f,  1.3f, 0.7f },
-        { 7.7f,  6.1f, -0.8f, 0.5f },
-    };
-    float ax = fabsf(x), g = 0.0f, gy = 0.0f, gx = 0.0f;
-    int i;
-    for (i = 0; i < 3; i++) {
-        float p = k[i][0] * ax + k[i][1] * y + k[i][2] * t, c = k[i][3] * cosf(p);
-        g += k[i][3] * sinf(p);
-        gx += k[i][0] * c;
-        gy += k[i][1] * c;
-    }
-    *vx = 0.004f * x * gy;
-    *vy = -0.004f * (g + ax * gx);
 }
 
 static inline v2g zoomVector(ZoomFilterFXWrapperData *data, float X, float Y)

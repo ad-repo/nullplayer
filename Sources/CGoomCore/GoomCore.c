@@ -63,10 +63,10 @@ const uint32_t *GoomCore_update(GoomCore *core, const int16_t *pcm) {
 void GoomCore_forceEffect(GoomCore *core, int index) {
     if (index < 0 || index >= GOOM_CORE_EFFECT_COUNT) return;
     core->classic = index == GOOM_CORE_2K4_EFFECT;
+    core->pendingMode = core->classic ? 0 : index + 1;   /* 2k4 takes no forced mode */
     if (core->classic) return;
     Goom2k4Core_destroy(core->goom2k4);
     core->goom2k4 = NULL;
-    core->pendingMode = index + 1;
 }
 
 void GoomCore_setHold(GoomCore *core, int hold) {

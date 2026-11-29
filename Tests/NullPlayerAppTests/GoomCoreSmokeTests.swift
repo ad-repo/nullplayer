@@ -5,6 +5,15 @@ import CGoomCore
 /// update, a second core starts after the first is gone (the font is process-wide), and 2k4
 /// runs the 2004 core.
 final class GoomCoreSmokeTests: XCTestCase {
+    /// Goom's own effect indices (`goom_filters.h`), for the tests that force one by number.
+    private static let crystalBallEffect: Int32 = 2
+    private static let waterEffect: Int32 = 5
+    private static let oohUghEffect: Int32 = 15
+    /// The held-frame and hold tests drive loud bursts: the first `burstLength` cycles of every
+    /// `burstPeriod`.
+    private static let burstPeriod = 15
+    private static let burstLength = 2
+
     func testCoreRendersAndTakesAForcedEffect() throws {
         let (width, height) = (320, 200)
         let pcm = (0..<1024).map { Int16(12000 * sin(Double($0) * 0.07)) }
@@ -17,7 +26,7 @@ final class GoomCoreSmokeTests: XCTestCase {
             XCTAssertGreaterThan(pixels.filter { $0 & 0xFF_FFFF != 0 }.count, width * height / 10)
 
             // An upstream effect and the last of the port's own.
-            for (index, name) in [(5, "Water"), (Int(GOOM_CORE_INKBLOT_EFFECT), "Inkblot")] {
+            for (index, name) in [(Int(Self.waterEffect), "Water"), (Int(GOOM_CORE_INKBLOT_EFFECT), "Inkblot")] {
                 GoomCore_forceEffect(core, Int32(index))
                 _ = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
                 XCTAssertEqual(Int(GoomCore_currentEffect(core)), index)
@@ -31,7 +40,7 @@ final class GoomCoreSmokeTests: XCTestCase {
         let (width, height) = (320, 200)
         let core = try XCTUnwrap(GoomCore_create(Int32(width), Int32(height)))
         defer { GoomCore_destroy(core) }
-        let pixels = try heldFrame(of: core, effect: 15, width: width, height: height)
+        let pixels = try heldFrame(of: core, effect: Self.oohUghEffect, width: width, height: height)
         XCTAssertGreaterThan(pixels.filter { $0 & 0xFF != 0 }.count, width * height / 20, "the frame is dark")
         let offHue = pixels.filter { let r = $0 & 0xFF, g = ($0 >> 8) & 0xFF, b = ($0 >> 16) & 0xFF; return g != b || g > r }
         XCTAssertEqual(offHue.count, 0)
@@ -91,28 +100,29 @@ final class GoomCoreSmokeTests: XCTestCase {
         defer { GoomCore_destroy(core) }
         XCTAssertEqual(GOOM_CORE_2K4_EFFECT, GOOM_CORE_EFFECT_COUNT - 1)
         XCTAssertEqual(String(cString: GoomCore_effectName(GOOM_CORE_2K4_EFFECT)), "2k4")
-        let first = Array(try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height))
+        let first = try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height)
         XCTAssertEqual(GoomCore_currentEffect(core), GOOM_CORE_2K4_EFFECT)
         XCTAssertGreaterThan(first.filter { $0 & 0xFF_FFFF != 0 }.count, width * height / 10, "the frame is dark")
-        let later = Array(try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height))
+        let later = try heldFrame(of: core, effect: GOOM_CORE_2K4_EFFECT, width: width, height: height)
         XCTAssertGreaterThan(zip(first, later).filter { $0 != $1 }.count, width * height / 10, "the frame is still")
 
-        GoomCore_forceEffect(core, 5)
+        GoomCore_forceEffect(core, Self.waterEffect)
         _ = [Int16](repeating: 0, count: 1024).withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
-        XCTAssertEqual(GoomCore_currentEffect(core), 5)
+        XCTAssertEqual(GoomCore_currentEffect(core), Self.waterEffect)
     }
 
-    /// The last of 300 cycles of an effect held, with loud bursts every 15.
-    private func heldFrame(of core: OpaquePointer, effect: Int32, width: Int, height: Int) throws -> UnsafeBufferPointer<UInt32> {
+    /// A copy of the last of 300 cycles of an effect held, with loud bursts. The core's buffer
+    /// is only valid until its next update, so it is copied out here.
+    private func heldFrame(of core: OpaquePointer, effect: Int32, width: Int, height: Int) throws -> [UInt32] {
         GoomCore_forceEffect(core, effect)
         GoomCore_setHold(core, 1)
         var frame: UnsafePointer<UInt32>?
         for n in 0..<300 {
-            let loud = n % 15 < 2
+            let loud = n % Self.burstPeriod < Self.burstLength
             let pcm = (0..<1024).map { Int16((loud ? 30000 : 6000) * sin(Double($0) * 0.07 + Double(n))) }
             frame = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
         }
-        return UnsafeBufferPointer(start: try XCTUnwrap(frame), count: width * height)
+        return Array(UnsafeBufferPointer(start: try XCTUnwrap(frame), count: width * height))
     }
 
     /// Held, Goom keeps the chosen effect through the beats that, unheld, make it change.
@@ -121,17 +131,17 @@ final class GoomCoreSmokeTests: XCTestCase {
         XCTAssertEqual(try effectChanges(holding: true), 0)
     }
 
-    /// How often the effect changes over 1,500 cycles with loud bursts every 15, starting forced
-    /// to Crystal Ball.
+    /// How often the effect changes over 1,500 cycles with loud bursts, starting forced to Crystal
+    /// Ball.
     private func effectChanges(holding: Bool) throws -> Int {
         let core = try XCTUnwrap(GoomCore_create(160, 120))
         defer { GoomCore_destroy(core) }
-        GoomCore_forceEffect(core, 2)
+        GoomCore_forceEffect(core, Self.crystalBallEffect)
         GoomCore_setHold(core, holding ? 1 : 0)
         var changes = 0
         var previous: Int32?
         for n in 0..<1500 {
-            let loud = n % 15 < 2
+            let loud = n % Self.burstPeriod < Self.burstLength
             let pcm = (0..<1024).map { Int16((loud ? 30000 : 3000) * sin(Double($0) * 0.3 + Double(n))) }
             _ = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
             let effect = GoomCore_currentEffect(core)
