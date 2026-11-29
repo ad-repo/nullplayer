@@ -4,9 +4,15 @@ import Foundation
 /// kept as a finding, so every reader of the load (`AIMPSkinLoader`, `AIMPSkinDockSites`) reports
 /// failures one way. A document that is missing is nil without a finding; one that is there and
 /// does not read is nil with one. Whether that is fatal is the caller's to say (`throwing`).
+/// A document is parsed once, whoever asks: a form a dock site and the schema both name, or one that
+/// does not read, is read (and reported) the first time only.
 final class AIMPSkinDocuments {
     let archive: AIMPSkinArchive
     private(set) var findings: [AIMPSkinFinding] = []
+    /// Each tree `node` has read, by entry name; nil where it did not read.
+    private var parsed: [String: AIMPNode?] = [:]
+    /// Why each entry that did not read failed, by entry name: what `throwing` throws for it.
+    private var failures: [String: AIMPSkinFinding] = [:]
 
     init(_ archive: AIMPSkinArchive) {
         self.archive = archive
@@ -15,7 +21,10 @@ final class AIMPSkinDocuments {
     /// `name`'s tree; nil when the skin has no such entry or it does not read (a finding).
     func node(_ name: String) -> AIMPNode? {
         guard let entry = archive.entry(name) else { return nil }
-        return reading(entry.name) { try AIMPNode.parse(try archive.payload(entry), name: entry.name) }
+        if let known = parsed[entry.name] { return known }
+        let node = reading(entry.name) { try AIMPNode.parse(try archive.payload(entry), name: entry.name) }
+        parsed[entry.name] = .some(node)
+        return node
     }
 
     /// The `<item>`s of a document with no root element (AIMP 2's `MainLayout.xml`: siblings),
@@ -36,7 +45,9 @@ final class AIMPSkinDocuments {
     func throwing<T>(_ name: String, missing: String, _ read: (String) -> T?) throws -> T {
         let before = findings.count
         if let found = read(name) { return found }
-        throw findings.count > before ? findings.removeLast() : AIMPSkinFinding(.noMainForm, missing)
+        if findings.count > before { throw findings.removeLast() }
+        // Read and reported before (`node` reads each entry once): its failure, kept.
+        throw archive.entry(name).flatMap { failures[$0.name] } ?? AIMPSkinFinding(.noMainForm, missing)
     }
 
     /// A warning found reading something else (a picture that does not read).
@@ -46,10 +57,10 @@ final class AIMPSkinDocuments {
     func reading<T>(_ name: String, _ body: () throws -> T) -> T? {
         do {
             return try body()
-        } catch let finding as AIMPSkinFinding {
-            record(finding)
         } catch {
-            findings.append(AIMPSkinFinding(.entryUnreadable, "\(name): \(error)"))
+            let finding = error as? AIMPSkinFinding ?? AIMPSkinFinding(.entryUnreadable, "\(name): \(error)")
+            failures[name] = finding
+            record(finding)
         }
         return nil
     }

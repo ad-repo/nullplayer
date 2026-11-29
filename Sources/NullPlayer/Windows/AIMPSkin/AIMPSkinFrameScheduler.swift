@@ -48,6 +48,40 @@ final class AIMPSkinFrameScheduler {
         let frame: AIMPSkinFrame?
         /// The drawn part of the canvas, and whether anything is, when the input asked.
         let measured: (bounds: CGRect?, size: CGSize)?
+        /// What the window reads back off the frame, read here rather than on the main thread
+        /// (`Feedback`); nil with no frame.
+        let feedback: Feedback?
+    }
+
+    /// What a drawn frame tells its window for the next one: the rects of the items a skin shows or
+    /// hides by the pointer (`AIMPSkinIndex.hoverSources`, for `IsActive`), the rows its playlist has
+    /// room for, and its library lists' area, the union of every list in the colours of the largest
+    /// (AIMP Modern v3.63's narrow white tree beside its wide blue table: the browser over both is
+    /// mostly where the table was).
+    struct Feedback: Sendable {
+        let hoverRects: [String: CGRect]
+        let playlistRows: Int?
+        let libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
+
+        init(_ frame: AIMPSkinFrame, hoverSources: Set<String>) {
+            hoverRects = frame.namedRects.filter { hoverSources.contains($0.key) }
+            var rows: Int?
+            var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
+            var largest: CGFloat = -1
+            for target in frame.targets {
+                switch target.kind {
+                case .playlist(let shown) where rows == nil: rows = shown.visible
+                case .libraryArea(let colours):
+                    let size = target.rect.width * target.rect.height
+                    let chosen = size > largest ? colours : area?.colours ?? colours
+                    largest = max(largest, size)
+                    area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
+                default: break
+                }
+            }
+            playlistRows = rows
+            libraryArea = area
+        }
     }
 
     /// The AIMP queue: every AIMP window's frames are drawn here, one at a time, and the skin's
@@ -89,6 +123,18 @@ final class AIMPSkinFrameScheduler {
         }
     }
 
+    /// Measures what a form's refit needs (`AIMPSkinSizing.measure`) on the AIMP queue, in order with
+    /// the frames, and hands it to `done` on the main thread; the probe measures at once.
+    func measure(_ refit: AIMPSkinSizing.Refit, done: @escaping @MainActor (AIMPSkinSizing.Measure) -> Void) {
+        guard timing == .window else { return done(AIMPSkinSizing.measure(refit)) }
+        Self.queue.async {
+            let measure = AIMPSkinSizing.measure(refit)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { done(measure) }
+            }
+        }
+    }
+
     nonisolated static func draw(_ input: RenderInput) -> RenderOutput {
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
                                            state: input.state, interaction: input.interaction, scale: input.scale)
@@ -108,6 +154,7 @@ final class AIMPSkinFrameScheduler {
             let bounds = ([frame.drawnBounds] + others.map { $0?.drawnBounds }).compactMap { $0 }
             measured = (bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }, input.size)
         }
-        return RenderOutput(generation: input.generation, frame: frame, measured: measured)
+        return RenderOutput(generation: input.generation, frame: frame, measured: measured,
+                            feedback: frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) })
     }
 }

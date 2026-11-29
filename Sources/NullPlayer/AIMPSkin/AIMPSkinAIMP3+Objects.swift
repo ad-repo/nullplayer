@@ -75,7 +75,7 @@ extension AIMPSkinAIMP3.Shape {
             // it while playing).
             spec.type = .animator
             spec.interval = interval
-            bind("AIMPMainForm", "Visible", "Accessibility")
+            bind(AIMPFormRole.mainForm, "Visible", "Accessibility")
         case .spectrum(let peaks, let indent, let colour, let flipped, let masked):
             var bars = Spec(name: name, placement: spec.placement)
             bars.type = .spectrum

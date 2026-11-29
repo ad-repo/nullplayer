@@ -208,13 +208,9 @@ extension AIMPSkinAIMP3 {
             }
             // The item's own limits and resize flags (Experience's 176x301 cover panel, bars the user
             // cannot size); a site's minimum above wins.
-            func size(_ text: String?) -> CGSize? {
-                let numbers = AIMPNode.numbers(text)
-                return numbers.count == 2 ? CGSize(width: numbers[0], height: numbers[1]) : nil
-            }
             func flag(_ text: String?) -> Bool? { text.map { $0 != "0" } }
             var layout = Self.layout(dock: dock, level: level, margins: AIMPSkinImage.Margins(source.margins),
-                                     sizeMinimal: siteMinimum ?? size(source.minSize), sizeMaximal: size(source.maxSize),
+                                     sizeMinimal: siteMinimum ?? AIMPNode.size(source.minSize), sizeMaximal: AIMPNode.size(source.maxSize),
                                      autoSize: flag(source.autoSize) ?? true, shown: shown,
                                      fixedWidth: flag(source.resizesByWidth) == false, fixedHeight: flag(source.resizesByHeight) == false)
             // An item with no picture is as big as what docks in it, and no smaller than its `MinSize`.

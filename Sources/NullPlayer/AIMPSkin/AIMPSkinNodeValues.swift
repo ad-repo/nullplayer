@@ -14,8 +14,16 @@ extension AIMPNode {
     /// held there, keeping its place: no skin's geometry comes near, and the layout adds and negates
     /// these (`ContentExtends`), which would trap on `Int.max` or `Int.min`.
     static func numbers(_ text: String?) -> [Int] {
-        (text ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-            .map { min(max($0, -1_000_000), 1_000_000) }
+        (text ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.map(held)
+    }
+
+    /// A geometry number held to a million either way, as `numbers` holds each.
+    static func held(_ number: Int) -> Int { min(max(number, -1_000_000), 1_000_000) }
+
+    /// "w,h": a size, else nil where the text is not two numbers (`numbers`' reading).
+    static func size(_ text: String?) -> CGSize? {
+        let numbers = numbers(text)
+        return numbers.count == 2 ? CGSize(width: numbers[0], height: numbers[1]) : nil
     }
 
     /// A list of numbers as the skin wrote it, fractions and all, unheld: what a script reads back

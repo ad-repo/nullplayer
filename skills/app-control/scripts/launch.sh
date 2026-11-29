@@ -44,15 +44,16 @@ case "$SKIN" in
   audion:*) FAMILY=audion; NAME="${SKIN#audion:}"; FILE="$SUPPORT/AudionFaces/$NAME"
             [ -f "$FILE/index.json" ] || { echo "LAUNCH FAIL: no installed Audion face '$NAME' (no $FILE/index.json)"; exit 1; } ;;
   aimp:*)   FAMILY=aimp; NAME="${SKIN#aimp:}"
-            # The file the app picks for the name: compared literally (a `[` in a name is no pattern)
-            # and without regard to case, `.acs5` ahead of `.acs4`, `.acs3`, `.acs` (AIMPSkinImporter).
-            WANT=$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')
+            # The file the app picks for the name: compared literally (a quoted right-hand side is no
+            # pattern, so a `[` in a name is a `[`) and without regard to case, `.acs5` ahead of
+            # `.acs4`, `.acs3`, `.acs` (AIMPSkinImporter.fileExtensions). No process per file.
+            shopt -s nocasematch
             for EXT in acs5 acs4 acs3 acs; do
               for CANDIDATE in "$SUPPORT/AIMPSkins"/*; do
-                [ -f "$CANDIDATE" ] || continue
-                [ "$(basename "$CANDIDATE" | tr '[:upper:]' '[:lower:]')" = "$WANT.$EXT" ] && { FILE="$CANDIDATE"; break 2; }
+                [[ -f "$CANDIDATE" && "${CANDIDATE##*/}" == "$NAME.$EXT" ]] && { FILE="$CANDIDATE"; break 2; }
               done
             done
+            shopt -u nocasematch
             [ -n "$FILE" ] || { echo "LAUNCH FAIL: no installed AIMP skin '$NAME' (no $SUPPORT/AIMPSkins/$NAME.acs|acs3|4|5)"; exit 1; }
             # The installed spelling, which the app matches exactly: the lookup ignores case, so
             # `aimp:soot` finds Soot.acs5 and must select `Soot`.

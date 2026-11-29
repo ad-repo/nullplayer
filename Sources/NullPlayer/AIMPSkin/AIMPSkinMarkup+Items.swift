@@ -24,9 +24,9 @@ extension AIMPSkinItem.Layout {
         dock = props["Alignment"].map { AIMPSkinDock($0.reference) }
         level = Int(props["AlignmentLevel"]?.reference ?? "") ?? 0
         margins = AIMPSkinImage.Margins(props["AlignmentMargins"]?.reference)
-        size = Self.size(props["Size"]?.reference)
-        sizeMinimal = Self.size(props["SizeMinimal"]?.reference)
-        sizeMaximal = Self.size(props["SizeMaximal"]?.reference)
+        size = AIMPNode.size(props["Size"]?.reference)
+        sizeMinimal = AIMPNode.size(props["SizeMinimal"]?.reference)
+        sizeMaximal = AIMPNode.size(props["SizeMaximal"]?.reference)
         autoHide = props["AutoHide"]?.reference == "True"
         autoHideThreshold = Double(props["AutoHideParentSizeThreshold"]?.reference ?? "").flatMap { $0 > 0 ? $0 : nil }
         autoSize = props["AutoSize"]?.reference != "False"
@@ -34,12 +34,6 @@ extension AIMPSkinItem.Layout {
         fixedWidth = props["AllowResizeByWidth"]?.reference == "False"
         fixedHeight = props["AllowResizeByHeight"]?.reference == "False"
         savedShown = (props["Visible"]?.reference != "False" && props["InitialVisible"]?.reference != "False") || autoHide
-    }
-
-    /// "w,h": two numbers, else nil.
-    private static func size(_ text: String?) -> CGSize? {
-        let numbers = AIMPNode.numbers(text)
-        return numbers.count == 2 ? CGSize(width: numbers[0], height: numbers[1]) : nil
     }
 }
 

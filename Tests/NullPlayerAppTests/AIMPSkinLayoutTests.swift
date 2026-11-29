@@ -1,0 +1,273 @@
+import Foundation
+import XCTest
+@testable import NullPlayer
+
+/// Dock sites and the layout: docking, clients, tabbed groups and the sizes they add up to.
+final class AIMPSkinLayoutTests: XCTestCase {
+    // MARK: - Dock sites
+
+    func testDockSitesMountTheFormsTheyName() throws {
+        let main = try AIMPTestProject.node("""
+        <layout><items>
+          <item class="LayoutDockSite" name="PlaylistSite">
+            <properties>
+              <property name="ControlName" value="PlaylistFrame"/>
+              <property name="ContentExtends" value="6,6,6,6"/>
+            </properties>
+          </item>
+          <item class="LayoutDockSite" name="LibrarySite">
+            <properties>
+              <property name="AllowedForms" default="MusicLibraryFrame"/>
+              <property name="InitialDocked" value="False"/>
+            </properties>
+          </item>
+          <item class="LayoutDockSite" name="Spare">
+            <properties><property name="AllowedForms" default="Visuals"/></properties>
+          </item>
+        </items></layout>
+        """)
+        let playlist = try AIMPTestProject.node("<layout><items><item name=\"PlaylistClient\"/></items></layout>")
+        let library = try AIMPTestProject.node("<layout><items><item name=\"LibraryClient\"/></items></layout>")
+        let sites = AIMPSkinDockSites.sites(in: main) { ["PlaylistFrame": playlist, "MusicLibraryFrame": library][$0] }
+
+        XCTAssertEqual(Set(sites.keys), ["PlaylistSite", "LibrarySite"], "a site whose form the skin lacks holds nothing")
+        XCTAssertEqual(sites["LibrarySite"]?.site.form, "MusicLibraryFrame")
+        XCTAssertEqual(sites["PlaylistSite"]?.site.initiallyDocked, true)
+        XCTAssertEqual(sites["LibrarySite"]?.site.initiallyDocked, false, "InitialDocked False starts it as a window")
+        let holder = sites["PlaylistSite"]?.holder
+        XCTAssertEqual(holder?["name"], "PlaylistFrame", "the form's keys show and hide it by its name")
+        XCTAssertEqual(holder?.properties["AlignmentMargins"]?["value"], "-6,-6,-6,-6", "ContentExtends lays it out past the site")
+        XCTAssertEqual(holder?.child("items")?.children("item").first?["name"], "PlaylistClient")
+
+        let forms = ["PlaylistFrame": playlist, "MusicLibraryFrame": library]
+        let companions = ["PlaylistFrame", "MusicLibraryFrame"].map {
+            AIMPSkin.Companion(name: $0, title: $0, initiallyVisible: true, role: .other)
+        }
+        let index = AIMPSkinIndex(main: main, companions: companions, forms: forms, schema: nil, sites: sites)
+        XCTAssertEqual(index.siteOf["PlaylistFrame"], "PlaylistSite")
+        XCTAssertEqual(index.parentOf["PlaylistSite"], nil, "a top-level item sits in the form")
+        XCTAssertNotNil(index.byName["PlaylistClient"])
+    }
+
+    // MARK: - Layout
+
+    func testClientItemsShareTheirParentSideBySide() throws {
+        func item(_ xml: String) throws -> AIMPNode { try AIMPTestProject.node("<item><properties>\(xml)</properties></item>") }
+        let fixed = try item("<property name=\"SizeMinimal\" value=\"100,0\"/><property name=\"SizeMaximal\" value=\"100,0\"/>")
+        let late = try item("<property name=\"AlignmentLevel\" value=\"2\"/><property name=\"AlignmentMargins\" value=\"10,0,0,0\"/>")
+        let grows = try item("<property name=\"AlignmentLevel\" value=\"1\"/>")
+        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, late, grows].map(AIMPSkinItem.Layout.init),
+                                       vertical: false)
+
+        XCTAssertEqual(slots[0], CGRect(x: 0, y: 0, width: 100, height: 50), "a fixed group keeps its width (Office 2016's ribbon)")
+        XCTAssertEqual(slots[2], CGRect(x: 100, y: 0, width: 95, height: 50), "the growing ones split the rest, in AlignmentLevel order")
+        XCTAssertEqual(slots[1], CGRect(x: 195, y: 0, width: 105, height: 50), "margins included in the slot")
+        let stacked = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 50, height: 200), among: [grows, grows].map(AIMPSkinItem.Layout.init),
+                                         vertical: true)
+        XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
+    }
+
+    func testEachEdgeDocksItsItemsByLevel() throws {
+        let form = try AIMPTestProject.node("""
+        <layout><items>
+          <item name="Boxes"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="2"/></properties></item>
+          <item name="Caption"><properties><property name="Alignment" value="laTop"/></properties></item>
+          <item name="Deck"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="1"/></properties></item>
+          <item name="Amplifier"><properties><property name="Alignment" value="laBottom"/></properties></item>
+        </items></layout>
+        """)
+        let items = form.child("items")?.children("item") ?? []
+        XCTAssertEqual(AIMPSkinAlignment.levelOrder(items.map(AIMPSkinItem.Layout.init)).map { items[$0]["name"] }, ["Amplifier", "Caption", "Deck", "Boxes"],
+                       "level 0 docks first, against the edge; the top bar keeps its place between them")
+    }
+
+    func testClientsHoldWhatTheyNeed() throws {
+        let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
+        // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.
+        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 420, height: 50), among: [free, free].map(AIMPSkinItem.Layout.init), vertical: false,
+                                          minimums: [400, 0])
+        XCTAssertEqual(slots.map(\.width), [410, 10], "the content minimum, then the rest evenly")
+    }
+
+    func testDockedChildrenAddUp() {
+        let bar = CGSize(width: 300, height: 20), panel = CGSize(width: 50, height: 100), list = CGSize(width: 200, height: 80)
+        let docked: [(dock: AIMPSkinDock?, size: CGSize)] = [(.top, bar), (.left, panel), (.client, list), (nil, bar)]
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(docked, clients: .share(row: true)), CGSize(width: 300, height: 140),
+                       "bars and undocked items stack over the panels beside the client")
+        let clients: [(dock: AIMPSkinDock?, size: CGSize)] = [(.client, panel), (.client, list)]
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: true)), CGSize(width: 250, height: 100), "along the row")
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: false)), CGSize(width: 200, height: 180), "down it")
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .overlap), CGSize(width: 200, height: 100), "as alternatives")
+    }
+
+    func testTabbedGroupsTakePartByTheirPages() throws {
+        let group = """
+        <item name="Pages" class="LayoutTabbedGroup"><items>
+          <item name="First"><properties><property name="Visible" value="False"/></properties></item>
+          <item name="Second"/>
+          <item name="Third"><properties><property name="AutoHide" value="True"/><property name="Visible" value="False"/></properties></item>
+        </items></item>
+        """
+        let index = AIMPSkinIndex(main: try AIMPTestProject.node("<layout><items>\(group)</items></layout>"), companions: [], schema: nil)
+        let read = try XCTUnwrap(index.form(nil)?.item(named: "Pages"))
+        func names(_ choice: AIMPSkinAlignment.Pages, _ shown: (AIMPSkinItem) -> Bool) -> [String] {
+            AIMPSkinAlignment.participants(read.items, of: read, pages: choice, index: index, isShown: shown).compactMap(\.name)
+        }
+        XCTAssertEqual(names(.every) { $0.savedShown }, ["Second", "Third"], "AutoHide shows whatever was saved")
+        XCTAssertEqual(names(.everyElseFirst) { _ in false }, ["First"], "none shown: the first still measures")
+        XCTAssertEqual(names(.active { _ in 2 }) { AIMPSkinAlignment.startsShown($0, in: index) }, ["Third"], "the active page alone")
+        XCTAssertEqual(index.initialPages["Pages"], 1, "a group starts on its first page saved shown")
+        XCTAssertFalse(index.hiddenItems.contains("Third"))
+    }
+
+    /// An unopened form's tabbed group follows its own `ActivePage` link, unless a shown group of
+    /// the name came first; and a name a shown form holds is not elsewhere, though an unopened one
+    /// repeats it.
+    func testUnopenedFormsGroupsKeepTheirPageLinksAndShownNamesStayHere() throws {
+        func group(_ name: String, link: String?) -> String {
+            let bindings = link.map { #"<properties><property name="Bindings"><link Source="\#($0)" SourcePin="Position" TargetPin="ActivePage"/></property></properties>"# } ?? ""
+            return #"<item name="\#(name)" class="LayoutTabbedGroup">\#(bindings)<items><item name="\#(name)A"/><item name="\#(name)B"/></items></item>"#
+        }
+        let main = try AIMPTestProject.node("<layout><items>\(group("Shared", link: nil))<item name=\"Here\"/></items></layout>")
+        let hidden = try AIMPTestProject.node("<layout><items>\(group("Hidden", link: "Mode"))\(group("Shared", link: "Mode"))<item name=\"Here\"/></items></layout>")
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil, unopened: [(name: "Tray", form: hidden)])
+        XCTAssertNotNil(index.pageLinks["Hidden"], "the unopened form's group's link")
+        XCTAssertNil(index.pageLinks["Shared"] ?? nil, "the shown namesake keeps its own, none")
+        XCTAssertTrue(index.elsewhere.contains("Tray"))
+        XCTAssertTrue(index.elsewhere.contains("Hidden"))
+        XCTAssertFalse(index.elsewhere.contains("Here"), "held by a shown form too")
+    }
+
+    /// A control a dock site cuts shows its tooltip and hears the pointer only where it is in
+    /// sight; its pointer handlers still measure `X` and `Y` from its whole rect.
+    func testADockSitesCutReachesTheTooltipsAndPointerHandlersItHolds() throws {
+        let main = try AIMPTestProject.node(#"<layout><items><item name="Site" class="LayoutDockSite"><controls><control name="Lamp" class="Button"><properties><property name="OnMouseEnter" value="LampEnter"/></properties></control></controls></item></items></layout>"#)
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil)
+        let form = try XCTUnwrap(index.form(nil))
+        let site = try XCTUnwrap(form.item(named: "Site")), lamp = try XCTUnwrap(site.controls.first)
+        let whole = CGRect(x: 0, y: 0, width: 100, height: 100), inSight = CGRect(x: 0, y: 0, width: 100, height: 50)
+        let control = AIMPSkinLayout.Control(control: lamp, image: nil, placed: whole, rect: whole, cut: nil, look: .picture, targets: [],
+                                             hint: "Tip", gauges: [:], controls: [])
+        let held = AIMPSkinLayout.Item(item: site, rect: inSight, controls: [control], items: [])
+        let tree = AIMPSkinLayout.Tree(root: .init(item: form, rect: whole, controls: [], items: [held]), rootIsItem: false, autoHidden: [])
+        let offers = tree.offers
+        XCTAssertEqual(offers.hints.map(\.rect), [inSight], "no tooltip over the hidden half")
+        let handlers = try XCTUnwrap(offers.mouseHandlers.first)
+        XCTAssertEqual(handlers.rect, whole, "X and Y from the whole control")
+        XCTAssertTrue(handlers.contains(CGPoint(x: 50, y: 25)))
+        XCTAssertFalse(handlers.contains(CGPoint(x: 50, y: 75)), "not heard over the hidden half")
+    }
+
+    /// A counter a key fires is a command only while nothing reads it: an unopened form's tabbed
+    /// group reading it through its `ActivePage` makes it no command.
+    func testAnUnopenedGroupsPageLinkReadsItsCounter() throws {
+        func key(_ counter: String) -> String {
+            #"<control name="Key\#(counter)" class="Button"><properties><property name="Bindings"><link Source="\#(counter)" SourcePin="Position" TargetPin="Action"/></property></properties></control>"#
+        }
+        let main = try AIMPTestProject.node("<layout><items><item name=\"Deck\"><controls>\(key("Mode"))\(key("Other"))</controls></item></items></layout>")
+        let hidden = try AIMPTestProject.node(#"<layout><items><item name="Modes" class="LayoutTabbedGroup"><properties><property name="Bindings"><link Source="Mode" SourcePin="Position" TargetPin="ActivePage"/></property></properties><items><item name="ModeA"/><item name="ModeB"/></items></item></items></layout>"#)
+        let index = AIMPSkinIndex(main: main, companions: [], schema: nil, unopened: [(name: "Tray", form: hidden)])
+        XCTAssertFalse(index.commandCounters.contains("Mode"), "read by the unopened group's page")
+        XCTAssertTrue(index.commandCounters.contains("Other"), "fired and read by nothing")
+    }
+
+    /// A frame's size and the least size measure an item alike: what it holds docked, each child in
+    /// its slot with its `AlignmentMargins`, as the layout then places it. (The frame's measure used
+    /// to leave the margins out of a pictureless holder, so its bar was inset to half its height.)
+    @MainActor func testFrameAndLeastSizesCountChildMargins() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item name="Holder"><properties><property name="Alignment" value="laTop"/></properties><items>
+            <item name="Bar"><properties><property name="Alignment" value="laTop"/><property name="Size" value="100,20"/>
+              <property name="SizeMinimal" value="100,20"/><property name="AlignmentMargins" value="5,5,5,5"/></properties></item>
+          </items></item>
+        </items></layout>
+        """)
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        let holder = try XCTUnwrap(skin.index.form(nil)?.item(named: "Holder"))
+        XCTAssertEqual(layout.size(holder), CGSize(width: 110, height: 30))
+        XCTAssertEqual(layout.leastSize(holder), layout.size(holder))
+        let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 200, height: 100)))
+        let bar = try XCTUnwrap(tree.root.items.first?.items.first)
+        XCTAssertEqual(bar.rect, CGRect(x: 5, y: 5, width: 190, height: 20), "the bar keeps its 20 px inside its margins")
+    }
+
+    /// A main form gives the form docked in it at least its site's `SizeMinimal`: the deck docked
+    /// over the site keeps its size and the window grows, rather than cutting the docked playlist
+    /// to a strip (Trident 3).
+    @MainActor func testAMainFormHoldsItsDockedFormAtItsSiteMinimum() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="Alignment" value="laClient"/>
+            <property name="ControlName" value="PlaylistFrame"/><property name="SizeMinimal" value="100,120"/></properties></item>
+          <item name="Main"><items>
+            <item name="Deck"><properties><property name="Size" value="100,100"/></properties></item>
+          </items></item>
+        </items></layout>
+        """, entries: [("PlaylistFrame.xml", #"<layout><items><item name="PlaylistClient"/></items></layout>"#)])
+        XCTAssertEqual(skin.index.siteOf["PlaylistFrame"], "PlaylistFrameSite")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        XCTAssertEqual(size.height, 220, "the 100-px deck over the site's 120")
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        XCTAssertEqual(layout.tree(size: size)?.offers.namedRects["PlaylistFrameSite"]?.height, 120)
+    }
+
+    /// A docked form holding an item named like the site that holds it, a site of its own or not,
+    /// is laid out once: the site does not hold the form again inside itself.
+    @MainActor func testADockedFormNamingItsOwnSiteIsLaidOutOnce() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="Alignment" value="laClient"/>
+            <property name="ControlName" value="PlaylistFrame"/></properties></item>
+        </items></layout>
+        """, entries: [("PlaylistFrame.xml", """
+        <layout><items>
+          <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="ControlName" value="PlaylistFrame"/></properties></item>
+          <item name="PlaylistFrameSite"/>
+          <item name="PlaylistClient"><properties><property name="Size" value="50,50"/></properties></item>
+        </items></layout>
+        """)])
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 200, height: 200)))
+        func count(_ name: String, in item: AIMPSkinLayout.Item) -> Int {
+            (item.item.name == name ? 1 : 0) + item.items.reduce(0) { $0 + count(name, in: $1) }
+        }
+        XCTAssertEqual(count("PlaylistFrame", in: tree.root), 1)
+        XCTAssertEqual(count("PlaylistClient", in: tree.root), 1)
+        XCTAssertEqual(layout.size(tree.root.item), CGSize(width: 50, height: 50), "measured once too")
+        XCTAssertFalse(layout.isHollow(tree.root.item))
+    }
+
+    /// An eight-frame key (four frames off, four on) its `Accessibility` turns off shows the disabled
+    /// frame of the run its `State` shows: on, the fourth of the lit run (7), not the off run's (3).
+    @MainActor func testADisabledEightFrameKeyKeepsItsStatesRun() throws {
+        func frame(state: Int) throws -> Int? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls><control class="Button" name="Key"><properties><property name="Bindings">
+                <link Source="acPlayerPlay" SourcePin="Action" TargetPin="Action"/>
+                <link Source="Given" SourcePin="Value" TargetPin="State" Expression="\(state)"/>
+                <link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="0"/></property>
+                <property name="Skin" value="Key"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("Key.img", AIMPTestProject.picture(20, 80, frames: 8))])
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                func inControls(_ controls: [AIMPSkinLayout.Control]) -> AIMPSkinLayout.Control? {
+                    for control in controls {
+                        if control.control.name == "Key" { return control }
+                        if let found = inControls(control.controls) { return found }
+                    }
+                    return nil
+                }
+                return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            return frame
+        }
+        XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
+        XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
+    }
+}

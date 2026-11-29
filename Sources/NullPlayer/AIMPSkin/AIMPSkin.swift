@@ -91,6 +91,19 @@ struct AIMPSkin: Sendable {
         }
     }
 
+    /// Where `resource(_:in:links:)` ends.
+    struct ResourceResolution {
+        /// The name reached.
+        let id: String
+        /// Its `Resource`, nil where the name is no resource (an image entry named directly, a font
+        /// of AIMP's own theme).
+        let entry: AIMPSkinResource.Entry?
+        /// Each `Resource` passed on the way, the last first-named (a font's own settings override
+        /// the one it names: Tascam Fireone's `Skin.Fonts.Header.SelectedFocused`,
+        /// `Skin.Fonts.Common.Title` in white).
+        let chain: [AIMPSkinResource.Entry]
+    }
+
     let archive: AIMPSkinArchive
     let companions: [Companion]
     /// `Schema.xml`'s resources by `ID`.
@@ -107,7 +120,7 @@ struct AIMPSkin: Sendable {
     let index: AIMPSkinIndex
     /// The fonts the skin ships, for its own text alone: its layout and its painter's canvas pass
     /// them to the font resolver (`AIMPSkinFont.ctFont(on:)`).
-    var fontShelf: AIMPSkinFonts.Shelf? = nil
+    let fontShelf: AIMPSkinFonts.Shelf?
     /// Covers blurred for a `CoverArtDisplay`'s `BlurLevel`, kept while the skin is.
     let blurredCovers = AIMPSkinBlurredCovers()
     /// Each window's natural size, by form name (the main form's is ""), measured as the skin loads.
@@ -124,13 +137,9 @@ struct AIMPSkin: Sendable {
     /// The resource `reference` names, through its aliases: `links` a script repointed, read before
     /// the skin's own, and a `Resource` holding no value that names another resource, by `link`
     /// (Vega MP-120's `Skin.BodyFace_` → `Skin.BodyFace_4`, its cassette sticker) or by `ID` (Soot's
-    /// `clrTintFAB` → `clrTintFAB.D`). `id`: the name reached; `node`: its `Resource`, nil where the
-    /// name is no resource (an image entry named directly, a font of AIMP's own theme); `chain`: each
-    /// `Resource` passed on the way, the last first-named (a font's own settings override the one
-    /// it names: Tascam Fireone's `Skin.Fonts.Header.SelectedFocused`, `Skin.Fonts.Common.Title` in
-    /// white). One resolver for images, colours and fonts.
+    /// `clrTintFAB` → `clrTintFAB.D`). One resolver for images, colours and fonts.
     static func resource(_ reference: String?, in resources: [String: AIMPSkinResource], links: [String: String] = [:])
-        -> (id: String, entry: AIMPSkinResource.Entry?, chain: [AIMPSkinResource.Entry])? {
+        -> ResourceResolution? {
         guard var name = reference, !name.isEmpty else { return nil }
         var chain: [AIMPSkinResource.Entry] = []
         // Every redirect is followed to the end of its chain, however long; one that comes back to a
@@ -146,10 +155,12 @@ struct AIMPSkin: Sendable {
             }
             // Gathered first-named first, and turned once on the way out: a long chain is not
             // shifted along at every step.
-            guard let entry = resources[name]?.entry else { return (name, nil, chain.reversed()) }
+            guard let entry = resources[name]?.entry else { return ResourceResolution(id: name, entry: nil, chain: chain.reversed()) }
             chain.append(entry)
             // One naming itself is itself (M5's `Skin.Fonts.Buttons.Dark`).
-            guard !entry.holdsValue, let alias = entry.alias, alias != name else { return (name, entry, chain.reversed()) }
+            guard !entry.holdsValue, let alias = entry.alias, alias != name else {
+                return ResourceResolution(id: name, entry: entry, chain: chain.reversed())
+            }
             name = alias
         }
     }
@@ -158,8 +169,9 @@ struct AIMPSkin: Sendable {
     /// is the resource's `value`, else the name itself, as `<name>.img` or `<name>Resource.img`
     /// (`.acs4`'s naming). `links` are aliases a script repointed.
     func image(_ reference: String?, links: [String: String] = [:]) -> AIMPSkinImage? {
-        guard let (id, entry, _) = Self.resource(reference, in: resources, links: links) else { return nil }
-        let name = entry?.value.flatMap { $0.isEmpty ? nil : $0 } ?? id
+        guard let resolved = Self.resource(reference, in: resources, links: links) else { return nil }
+        let entry = resolved.entry
+        let name = entry?.value.flatMap { $0.isEmpty ? nil : $0 } ?? resolved.id
         guard let image = images[(name + ".img").lowercased()] ?? images[(name + "Resource.img").lowercased()] else { return nil }
         // A texture resource coloured by a colour resource (`AllowColoration`, `ColorID`), through
         // the theme's aliases: M5's panels and windows, light or dark.
@@ -210,9 +222,6 @@ final class AIMPSkinBlurredCovers: Sendable {
 }
 
 enum AIMPSkinLoader {
-    /// The font files one skin's shelf holds together: M5's three families are a few MB, so a skin
-    /// whose fonts sum past this is a bomb, not a type specimen.
-    static let fontBytes = 256 * 1_024 * 1_024
     /// The suffixes of a picture's DPI variants (`Meter-120`); any other number is the picture's own
     /// name (`Meter-2`).
     static let dpiSuffixes: Set<String> = ["120", "144", "168", "192"]
@@ -251,6 +260,7 @@ enum AIMPSkinLoader {
     /// `languages`: the preferred languages, most wanted first, that `@Lng:N;` captions are read in.
     static func load(data: Data, languages: [String] = Locale.preferredLanguages) throws -> AIMPSkin {
         let archive = try AIMPSkinArchive.read(data)
+        let dialect = AIMPSkinDialect(archive)
         // Every document is read through one reader, which keeps what does not read as a finding.
         let documents = AIMPSkinDocuments(archive)
 
@@ -260,23 +270,23 @@ enum AIMPSkinLoader {
         if let ini = archive.mainINI {
             generation = archive.format == .acsp ? .aimp2(ini) : .aimp3(ini)
         } else {
-            generation = .markup(try documents.throwing("AIMPMainForm.xml", missing: "The skin has no AIMPMainForm.", documents.node))
+            generation = .markup(try documents.throwing(AIMPFormRole.mainForm + ".xml", missing: "The skin has no AIMPMainForm.", documents.node))
         }
 
         let strings = AIMPSkinLanguage.strings(in: documents, preferred: languages)
 
         // The fonts it ships (M5's Segoe Fluent Icons, Poppins and Segoe UI), for the faces it names,
         // in name order: which file names a family is the same every load. The shelf holds every
-        // file it is given, so they are held to `fontBytes` together; the ones past it are left out.
+        // file it is given, so they are held to `AIMPSkinPolicy.fontBytes` together; the ones past it are left out.
         var fontBytes = 0
         let fontShelf = AIMPSkinFonts.shelf(archive.entries.sorted { $0.key < $1.key }
             .filter { $0.key.hasSuffix(".ttf") || $0.key.hasSuffix(".otf") }
             .compactMap { entry -> Data? in
-                guard fontBytes + entry.value.declaredSize <= Self.fontBytes else { return nil }
+                guard fontBytes + entry.value.declaredSize <= AIMPSkinPolicy.fontBytes else { return nil }
                 do {
                     let data = try archive.payload(entry.value)
                     fontBytes += data.count
-                    return fontBytes <= Self.fontBytes ? data : nil
+                    return fontBytes <= AIMPSkinPolicy.fontBytes ? data : nil
                 } catch {
                     // A font that does not inflate is left out, and said so (`AM0008`).
                     documents.record(error as? AIMPSkinFinding ?? AIMPSkinFinding(.entryUnreadable, "\(entry.key): \(error)"))
@@ -328,19 +338,19 @@ enum AIMPSkinLoader {
         let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
         switch generation {
         case .markup(let mainForm):
-            (companions, resources, index) = Self.markupForms(mainForm, documents: documents, strings: strings)
+            (companions, resources, index) = Self.markupForms(mainForm, documents: documents, strings: strings, dialect: dialect)
         case .aimp2(let ini):
             resources = [:]
             (index, companions, images) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
-                .read(dialect: AIMPSkinDialect(archive))
+                .read(dialect: dialect)
             for (name, image) in images.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
         case .aimp3(let ini):
             (companions, resources) = ([], [:])
-            index = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: AIMPSkinDialect(archive))
+            index = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
         }
         var skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
-                        strings: strings, images: images, findings: documents.findings, scripts: scripts, index: index)
-        skin.fontShelf = fontShelf
+                        strings: strings, images: images, findings: documents.findings, scripts: scripts, index: index,
+                        fontShelf: fontShelf)
         // Each window's natural size, measured with trial frames here, off the main thread, rather
         // than when the window shows the skin.
         // A schema listing one form twice must not trap here: the first measure is kept.
@@ -360,9 +370,9 @@ enum AIMPSkinLoader {
 
     /// A skin's XML forms and `Schema.xml`: the windows beside the main form, the resources, and the
     /// index of them all.
-    private static func markupForms(_ mainForm: AIMPNode, documents: AIMPSkinDocuments, strings: [String: String])
+    private static func markupForms(_ mainForm: AIMPNode, documents: AIMPSkinDocuments, strings: [String: String],
+                                    dialect: AIMPSkinDialect)
         -> (companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex) {
-        let archive = documents.archive
         let schema = documents.node("Schema.xml")
         var resources: [String: AIMPSkinResource] = [:]
         for item in schema?.child("properties")?.child("resources")?.children("item") ?? [] {
@@ -377,7 +387,7 @@ enum AIMPSkinLoader {
         // playlist and library windows open, over NullPlayer's playlist and library.
         // A skin's own cover window (Tascam CD-RW2000's, AIMP-Cassette's) has no NullPlayer twin: it opens.
         for entry in schema?.child("forms")?.children("form") ?? [] {
-            guard let name = entry["name"], entry["master"] == "AIMPMainForm",
+            guard let name = entry["name"], entry["master"] == AIMPFormRole.mainForm,
                   !AIMPFormRole(name).isNullPlayers,
                   let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
@@ -403,12 +413,11 @@ enum AIMPSkinLoader {
             return form
         }
         let unopened = (schema?.child("forms")?.children("form") ?? []).compactMap { entry -> (name: String, form: AIMPNode?)? in
-            guard let name = entry["name"], name != "AIMPMainForm", !companions.contains(where: { $0.name == name }) else { return nil }
+            guard let name = entry["name"], name != AIMPFormRole.mainForm, !companions.contains(where: { $0.name == name }) else { return nil }
             return (name, documents.node(name + ".xml"))
         }
         let index = AIMPSkinIndex(main: mainForm, companions: companions, forms: forms, schema: schema, sites: sites,
-                                  resources: resources, strings: strings, unopened: unopened,
-                                  dialect: AIMPSkinDialect(archive))
+                                  resources: resources, strings: strings, unopened: unopened, dialect: dialect)
         return (companions, resources, index)
     }
 }

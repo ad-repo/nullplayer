@@ -6,7 +6,6 @@ import XCTest
 /// have their own (`AIMPSkinScriptTests`, `AIMPSkinModelTests`: the step, depth, text and expression
 /// limits; a dock site naming its own form; a concatenator ladder).
 final class AIMPSkinHostileInputTests: XCTestCase {
-    private static func u32(_ value: Int) -> Data { AIMPTestProject.u32(value) }
 
     /// A project file (`ACSJ`) of `entries`, its count `count` when given.
     private static func project(_ entries: [(String, Data)], count: Int? = nil) -> Data {
@@ -19,8 +18,8 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// no pixels: the header alone is what loading reads.
     private static func acl(width: Int, height: Int, frames: Int = 1) -> Data {
         var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bitz".utf8) + u32(16) + u32(0) + u32(width) + u32(height) + u32(0)
-        if frames > 1 { data += Data("layt".utf8) + u32(5) + Data([1]) + u32(frames) }
+        data += Data("bitz".utf8) + AIMPTestProject.u32(16) + AIMPTestProject.u32(0) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height) + AIMPTestProject.u32(0)
+        if frames > 1 { data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([1]) + AIMPTestProject.u32(frames) }
         return data
     }
 
@@ -51,22 +50,22 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// AM0004: an entry whose size runs past the file.
     func testAnEntryPastTheEndIsRefused() {
         var data = Self.project([])
-        data.replaceSubrange((data.count - 4)..<data.count, with: Self.u32(1))
-        data += AIMPTestProject.utf16LE("AIMPMainForm.xml") + Self.u32(1 << 20) + Data("<form/>".utf8)
+        data.replaceSubrange((data.count - 4)..<data.count, with: AIMPTestProject.u32(1))
+        data += AIMPTestProject.utf16LE("AIMPMainForm.xml") + AIMPTestProject.u32(1 << 20) + Data("<form/>".utf8)
         refused(data, .entryOutOfBounds)
     }
 
     /// AM0005: an `.acs4` declaring an inflated body past `inflatedBytes` is refused from the
     /// declaration, before a byte is inflated.
     func testAnInflatedSizePastTheLimitIsRefused() {
-        var file = Array("ACS4".utf8) + [0x00] + Array(Self.u32(450))
+        var file = Array("ACS4".utf8) + [0x00] + Array(AIMPTestProject.u32(450))
         let key: [UInt8] = [0x11, 0x22, 0x33, 0x44]
         // The marker at 9, scrambled with the key: byte i XORed with key[i mod 4].
         file += Array("3SCA".utf8).enumerated().map { $0.element ^ key[(9 + $0.offset) % 4] }
         let meta = Array(AIMPTestProject.utf16LE("Test") + AIMPTestProject.utf16LE("") + AIMPTestProject.utf16LE("") + [0])
-        file += Array(Self.u32(meta.count))
+        file += Array(AIMPTestProject.u32(meta.count))
         file += meta.enumerated().map { $0.element ^ key[(17 + $0.offset) % 4] }
-        file += Array(Self.u32(AIMPSkinPolicy.inflatedBytes + 1)) + [0x78, 0x9C, 0x03, 0x00]
+        file += Array(AIMPTestProject.u32(AIMPSkinPolicy.inflatedBytes + 1)) + [0x78, 0x9C, 0x03, 0x00]
         refused(Data(file), .inflatedTooLarge)
     }
 
@@ -110,7 +109,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         var count = AIMPSkinPolicy.xmlNodes + 1, varint: [UInt8] = []
         while count >= 0x80 { varint.append(UInt8(count & 0x7F) | 0x80); count >>= 7 }
         varint.append(UInt8(count))
-        let data = Data("SXML".utf8) + Self.u32(1) + Self.u32(0) + Data([1] + varint)
+        let data = Data("SXML".utf8) + AIMPTestProject.u32(1) + AIMPTestProject.u32(0) + Data([1] + varint)
         XCTAssertThrowsError(try AIMPNode.parse(data, name: "Names.xml")) { error in
             XCTAssertEqual((error as? AIMPSkinFinding)?.code, .xmlMalformed)
             XCTAssertTrue("\(error)".contains("names"), "\(error)")
@@ -140,8 +139,8 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// size is passed over for both, so its 2×2 cannot lay out `bits`' 1×4.
     func testAnACLImagesSizeAndPixelsComeFromOneChunk() throws {
         var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bitz".utf8) + Self.u32(12) + Self.u32(0) + Self.u32(2) + Self.u32(2)
-        data += Data("bits".utf8) + Self.u32(28) + Self.u32(0) + Self.u32(1) + Self.u32(4) + Data(repeating: 0xFF, count: 16)
+        data += Data("bitz".utf8) + AIMPTestProject.u32(12) + AIMPTestProject.u32(0) + AIMPTestProject.u32(2) + AIMPTestProject.u32(2)
+        data += Data("bits".utf8) + AIMPTestProject.u32(28) + AIMPTestProject.u32(0) + AIMPTestProject.u32(1) + AIMPTestProject.u32(4) + Data(repeating: 0xFF, count: 16)
         let image = try AIMPSkinImage(data, name: "Mixed.img", budget: AIMPSkinPixelBudget(), source: { data })
         XCTAssertEqual([image.width, image.height], [1, 4])
         XCTAssertNotNil(image.frame(0), "its pixels decode at that size")

@@ -188,7 +188,7 @@ enum AIMPSkinTemplate {
 
         /// Argument `i` as a whole number, 0 when absent or not one.
         func number(_ args: [String], _ i: Int) -> Int {
-            i < args.count ? AIMPSkinScript.integer(Double(args[i].trimmingCharacters(in: .whitespaces)) ?? 0) : 0
+            i < args.count ? AIMPSkinFormat.integer(Double(args[i].trimmingCharacters(in: .whitespaces)) ?? 0) : 0
         }
 
         func call(_ name: String, _ args: [String]) -> String {
@@ -247,7 +247,7 @@ enum AIMPSkinTemplate {
             // `%time(HMS;:;)`: the bound number of seconds as h:mm:ss (or m:ss for `MS`); `Z` leaves
             // out the hours while there are none (M5's 50-px wave-bar times: 2:39, not 0:02:39).
             case "time":
-                let seconds = AIMPSkinScript.integer(value ?? 0)
+                let seconds = AIMPSkinFormat.integer(value ?? 0)
                 let spec = (args.first ?? "").split(separator: ";", omittingEmptySubsequences: false).map(String.init)
                 let separator = spec.count > 1 && !spec[1].isEmpty ? spec[1] : ":"
                 let skipsZero = spec.count > 2 && spec[2].uppercased().contains("Z")

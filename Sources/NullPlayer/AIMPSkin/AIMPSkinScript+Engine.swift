@@ -54,11 +54,11 @@ extension AIMPSkinScript {
         /// counters), the main form's first; then the main form's `OnLoaded` handler (Nakamichi BX's
         /// switches its seek timers off; left running, they wound forward ten times a second).
         func loaded() {
-            for form in ["AIMPMainForm"] + skin.companions.map(\.name) where program(form) != nil {
+            for form in [AIMPFormRole.mainForm] + skin.companions.map(\.name) where program(form) != nil {
                 handle(form, sender: form)
             }
             if let onLoaded = skin.index.onLoaded {
-                handle(onLoaded, sender: "AIMPMainForm")
+                handle(onLoaded, sender: AIMPFormRole.mainForm)
             }
         }
 
@@ -88,7 +88,7 @@ extension AIMPSkinScript {
                 // Nakamichi BX switches its seek timers off when it loads and on while winding.
                 if state.script[name].timerEnabled == false { continue }
                 // On Windows' 15.6 ms timer ticks, as the skin's author saw it.
-                let interval = tickedInterval(state.script[name].timerInterval ?? timer.interval ?? 1_000)
+                let interval = AIMPSkinFormat.tickedInterval(state.script[name].timerInterval ?? timer.interval ?? AIMPSkinIndex.Provider.defaultInterval)
                 let last = state.animation[name].timerFired ?? -.infinity
                 guard host.feedback.clock - last >= interval else { continue }
                 // Every link reads the counters as the timer fired; a tick its gate holds back does
@@ -103,7 +103,7 @@ extension AIMPSkinScript {
                         actions.append(.action(action))
                         continue
                     }
-                    setCounter(source, to: flow.wrapped(AIMPSkinScript.integer(flow.value(of: link)), counter: source))
+                    setCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(flow.value(of: link)), counter: source))
                 }
             }
         }
@@ -286,7 +286,7 @@ extension AIMPSkinScript {
             // One call deeper on the budget, its block too: counters whose blocks move each other
             // stop at the depth limit rather than running the stack out.
             let after = try budget.nested { try atomically { try run(program, statePosition: position) } }
-            state.script[name].counter = AIMPSkinScript.integer(after)
+            state.script[name].counter = AIMPSkinFormat.integer(after)
         }
 
         /// `program` once: its block, then `Execute` with the event's parameters (`State` at
@@ -354,7 +354,7 @@ extension AIMPSkinScript {
                 // (Technics SL-1200's tonearm: `Frames_Counter` drops it in, then a script sets it).
                 let counter = bindings.all("AnimationFrameIndex").first { $0.expression == nil }
                     .flatMap(\.source).flatMap { skin.index.counterModule($0) != nil ? $0 : nil }
-                let frame = counter.map { AIMPSkinScript.integer(flow.value($0, "Position")) } ?? state.animation[name].frame ?? 0
+                let frame = counter.map { AIMPSkinFormat.integer(flow.value($0, "Position")) } ?? state.animation[name].frame ?? 0
                 state.animation[name].frame = frame
                 // A frame a script set outside a frame (a click's handler, which has no clock) waits
                 // its interval from this frame (`HostBridge`'s `FrameIndex`), not from clock 0.
@@ -366,7 +366,7 @@ extension AIMPSkinScript {
                 }
                 let frames = max(1, skin.image(animator.picture, links: state.script.resourceLinks)?.frameCount ?? 1)
                 guard let asked = animator.animator?.interval,
-                      host.feedback.clock - (state.animation[name].stepped ?? 0) >= tickedInterval(max(1, asked)) else { continue }
+                      host.feedback.clock - (state.animation[name].stepped ?? 0) >= AIMPSkinFormat.tickedInterval(max(1, asked)) else { continue }
                 state.animation[name].stepped = host.feedback.clock
                 // Reduced first, so a script's `Int.max` or negative frame wraps rather than traps.
                 let next = ((frame % frames + frames) % frames + 1) % frames

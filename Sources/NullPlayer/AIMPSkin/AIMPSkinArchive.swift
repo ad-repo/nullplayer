@@ -78,7 +78,7 @@ struct AIMPSkinArchive: Sendable {
         self.storage = storage
         self.key = key
         (name, author, about, preview) = (meta?.name ?? "", meta?.author ?? "", meta?.about ?? "", meta?.preview)
-        if entry("AIMPMainForm.xml") == nil, let ini = entry("main.ini") {
+        if entry(AIMPFormRole.mainForm + ".xml") == nil, let ini = entry("main.ini") {
             do {
                 mainINI = try INIFile(aimpUTF16: payload(ini), name: ini.name)
             } catch let finding as AIMPSkinFinding {

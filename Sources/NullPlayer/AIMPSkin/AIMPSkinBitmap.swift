@@ -18,6 +18,12 @@ import Foundation
 /// AIMP's bitmaps need what Classic's do not: straight 32-bit alpha (and Delphi's all-zero alpha read
 /// as opaque), `BI_BITFIELDS` masks, 16 bits, a palette of `biClrUsed` entries, and the overstated
 /// pixel offset above. Classic's also reads RLE, AIMP's does not.
+///
+/// Nor by `.wmz`'s `WMPBitmapDecoder`, which has the masks, 16 bits and `biClrUsed` too: it decodes
+/// the whole file at once, as ImageIO's fallback, into straight RGBA under WMP's limits, with no
+/// header-only read, key colour, Delphi alpha or overstated offset. Sharing one reader would change
+/// `.wmz`'s, which AIMP work must not do (`skin-subsystem-blueprint`); a shared
+/// `Utilities/` header and row reader is a change of its own, naming both families.
 enum AIMPSkinBitmap {
     struct Header {
         let width: Int

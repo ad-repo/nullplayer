@@ -6,6 +6,9 @@ import AppKit
 /// the window through `WindowManager`. A transparent pixel is not part of the window. With no skin,
 /// an app-authored panel says how to load one.
 final class AIMPSkinMainView: NSView {
+    /// The window controller showing the skin: the deck's and every form's view answer to it alike.
+    weak var delegate: AIMPSkinMainViewDelegate?
+
     static let unskinnedSize = NSSize(width: 360, height: 96)
 
     /// The companion form this view shows (a skin's speaker or amplifier window); nil for the main
@@ -37,7 +40,9 @@ final class AIMPSkinMainView: NSView {
         hasContent = false
         search.end()
         sizing.load(runtime?.skin, form: formName, saved: runtime?.records?.size(form: formName))
-        sizing.fit(runtime?.skin, form: formName, state: skinState)
+        // A fixed form opens grown for what the skin shows at once; off the main thread, its first
+        // frame waits for that (`refit`).
+        refit(pages: false, shown: true, redraws: false)
         window?.invalidateCursorRects(for: self)
         hoverRects = [:]
         // The old skin's controls under the pointer and its tooltip waiting to show are not the new one's.
@@ -59,21 +64,11 @@ final class AIMPSkinMainView: NSView {
         if let runtime { runtime.scheduleTick() } else { needsDisplay = true }
     }
 
-    /// The skin's library lists moved, in this view's points (nil: it shows none), with their
-    /// colours: NullPlayer's library browser goes over them (`AIMPSkinLibraryHost`).
-    var onLibraryArea: ((AIMPSkinMainView, NSRect?, AIMPSkinControl.Library?) -> Void)?
     /// The library lists' area in the last frame, in skin pixels, and their colours.
     private var libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
     /// The library table's row spacing when the area was last reported (`AIMPSkinLibraryHost.rowPadding`).
     private var libraryRowPadding: CGFloat = 0
 
-    /// Items for the top of the context menu (the skin's companion windows).
-    var extraMenuItems: (() -> [NSMenuItem])?
-    /// NullPlayer's menu like the one a key's `PopupMenu` names.
-    /// `clickedRow` is the playlist row a right-click was over; `window` the one the menu opens on.
-    var popupMenu: (@MainActor (_ popup: AIMPSkinPopup, _ clickedRow: Int?, _ window: NSWindow?) -> NSMenu)?
-    /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
-    weak var playlistCommands: AIMPSkinPlaylistMenuTarget?
     /// Window points per skin pixel.
     /// A change draws the skin again at the new scale (text and meters sharp, not the old frame
     /// enlarged) and ends typing in the search box, whose field was laid out at the old one.
@@ -86,6 +81,16 @@ final class AIMPSkinMainView: NSView {
     }
     /// The form's size in skin pixels, and the user's sizing of it.
     var sizing = AIMPSkinSizing()
+    /// The refit being measured off the main thread (`refit`).
+    var refits = Refits()
+    struct Refits {
+        /// A measure is out.
+        var measuring = false
+        /// What was asked while it was, measured once it lands.
+        var asked: (pages: Bool, shown: Bool)?
+        /// A frame was asked for while it was: drawn once it lands.
+        var renderWaits = false
+    }
     /// The part of the canvas anything is drawn in, in skin pixels: the window shows only this.
     /// A stacked skin hides units until asked for (Denon Classic Style shows its deck alone at the
     /// bottom of a 1745-pixel frame), and AIMP's window fits what is shown.
@@ -102,10 +107,6 @@ final class AIMPSkinMainView: NSView {
     /// Whether the form draws anything, found when its layout is measured (a skin, page or panel
     /// change), not at each frame: the companion windows ask on every state change.
     private(set) var hasContent = false
-    /// The shown part changed size: the window should refit.
-    var onDisplaySizeChange: (() -> Void)?
-    /// Whether the form draws anything changed (measured with its frame, off the main thread).
-    var onContentChange: (() -> Void)?
     /// Set when the skin, its state or the form's size changes, so frames measure the content again
     /// until a measured one of the latest content shows.
     private(set) var contentDirty = true
@@ -227,6 +228,8 @@ final class AIMPSkinMainView: NSView {
             needsDisplay = true
             return
         }
+        // A frame of what shows now waits for the size it shows at (`refit`).
+        if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
                                                        interaction: interaction, scale: renderScale, measures: contentDirty,
@@ -237,80 +240,81 @@ final class AIMPSkinMainView: NSView {
         }
     }
 
-    /// Takes a drawn frame: its hover rects, rows, gauges and measured content, then shows it.
+    /// Takes a drawn frame: what it tells the next one, its measured content, then shows it.
     private func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
-        // What `AutoHide` hid in this form, for the skin's bindings (a change draws again).
-        runtime?.noteAutoHidden(output.frame?.autoHidden ?? [], by: self)
-        if let rects = drawnFrame?.namedRects.filter({ runtime?.skin.index.hoverSources.contains($0.key) == true }), rects != hoverRects { hoverRects = rects }
-        notePlaylistRows()
-        noteLibraryArea()
-        runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
-        // The outline the window's shadow follows moves when the layout does (a panel shown, a
-        // resize); reels, meters and lamps turning inside it do not move it. Worked out from the
-        // whole frame's transparency off the main thread, it was half a playing deck's CPU at 30
-        // frames a second, so it follows layout changes, and at most once a second besides for
-        // anything a skin animates across its edge.
-        let outlineMayMove = output.measured != nil || (drawnFrame?.image).map { CGSize(width: $0.width, height: $0.height) } != shadowFrameSize
-        shadowFrameSize = (drawnFrame?.image).map { CGSize(width: $0.width, height: $0.height) }
-        // Settled once a measured frame of the latest change shows (or there is no frame to measure).
-        if output.generation.content == generation.content, output.measured != nil || output.frame == nil { contentDirty = false }
-        // Only a measure of the latest content: an older render finishing after a resize would
-        // refit the window to a size already replaced (`contentDirty` keeps the next one measuring).
-        if let measured = output.measured, output.generation.content == generation.content {
-            // The size first: a form's window opened on the content change is fitted and placed at it.
-            let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
-            if rect != contentRect {
-                let crop = contentRect, viewBounds = bounds
-                contentRect = rect
-                onDisplaySizeChange?()
-                // The pointer, still where it was in the window, is over another skin pixel now.
-                repointAfterCropMove(from: crop, bounds: viewBounds)
-                // The library browser follows the crop: a crop moved at the same size refits nothing
-                // (`setFrameSize`), and `noteLibraryArea` above reported against the old one.
-                if libraryArea != nil { reportLibraryArea() }
-            }
-            if hasContent != (measured.bounds != nil) {
-                hasContent = measured.bounds != nil
-                onContentChange?()
-            }
-        }
-        // After the crop above: the pointer is compared in the frame's skin pixels.
+        takeFeedback(output.feedback, clock: clock)
+        let outlineMayMove = output.measured != nil || drawnFrameSize != shadowFrameSize
+        shadowFrameSize = drawnFrameSize
+        settleContent(output)
+        // After the crop: the pointer is compared in the frame's skin pixels.
         leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
-        if outlineMayMove || clock - shadowPulled >= 1 {
-            shadowPulled = clock
-            windowShadow.invalidateShape("redraw")
+        followShadow(outlineMayMove: outlineMayMove, clock: clock)
+    }
+
+    /// The size of the frame drawn, in its pixels; nil with none.
+    private var drawnFrameSize: CGSize? { (drawnFrame?.image).map { CGSize(width: $0.width, height: $0.height) } }
+
+    /// What the frame tells the skin and the next frame: what `AutoHide` hid (for the skin's bindings;
+    /// a change draws again), the hover rects, the playlist's rows, the library area, the gauges.
+    private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) {
+        runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self)
+        if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
+        notePlaylistRows(feedback?.playlistRows)
+        noteLibraryArea(feedback?.libraryArea)
+        runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
+    }
+
+    /// Settled once a measured frame of the latest change shows (or there is no frame to measure);
+    /// the window refits to a measure of the latest content only: an older render finishing after a
+    /// resize would refit it to a size already replaced (`contentDirty` keeps the next one measuring).
+    private func settleContent(_ output: AIMPSkinFrameScheduler.RenderOutput) {
+        let latest = output.generation.content == generation.content
+        if latest, output.measured != nil || output.frame == nil { contentDirty = false }
+        guard let measured = output.measured, latest else { return }
+        // The size first: a form's window opened on the content change is fitted and placed at it.
+        let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
+        if rect != contentRect {
+            let crop = contentRect, viewBounds = bounds
+            contentRect = rect
+            delegate?.skinViewDidChangeDisplaySize(self)
+            // The pointer, still where it was in the window, is over another skin pixel now.
+            repointAfterCropMove(from: crop, bounds: viewBounds)
+            // The library browser follows the crop: a crop moved at the same size refits nothing
+            // (`setFrameSize`), and `noteLibraryArea` reported against the old one.
+            if libraryArea != nil { reportLibraryArea() }
         }
+        if hasContent != (measured.bounds != nil) {
+            hasContent = measured.bounds != nil
+            delegate?.skinViewDidChangeContent(self)
+        }
+    }
+
+    /// The outline the window's shadow follows moves when the layout does (a panel shown, a resize);
+    /// reels, meters and lamps turning inside it do not move it. Worked out from the whole frame's
+    /// transparency off the main thread, it was half a playing deck's CPU at 30 frames a second, so
+    /// it follows layout changes, and at most once a second besides for anything a skin animates
+    /// across its edge.
+    private func followShadow(outlineMayMove: Bool, clock: Double) {
+        guard outlineMayMove || clock - shadowPulled >= 1 else { return }
+        shadowPulled = clock
+        windowShadow.invalidateShape("redraw")
     }
 
     /// The rows the skin's playlist has room for, as just drawn; a change redraws once more, as the
     /// scroll bar's visibility follows it.
-    private func notePlaylistRows() {
-        let rows = drawnFrame?.targets.lazy.compactMap { target -> Int? in
-            guard case .playlist(let rows) = target.kind else { return nil }
-            return rows.visible
-        }.first
+    private func notePlaylistRows(_ rows: Int?) {
         guard let rows, rows != playlistRowsShown else { return }
         playlistRowsShown = rows
         runtime?.notePlaylistRows(rows)
         requestRender()
     }
 
-    /// The union of the frame's library lists, passed on when it moves (a resize, a page turned), in
-    /// the colours of the largest: the browser over both is mostly where the table was (AIMP Modern
-    /// v3.63's narrow white tree beside its wide blue table).
-    private func noteLibraryArea() {
-        var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
-        var largest: CGFloat = -1
-        for target in drawnFrame?.targets ?? [] {
-            guard case .libraryArea(let colours) = target.kind else { continue }
-            let size = target.rect.width * target.rect.height
-            let chosen = size > largest ? colours : area?.colours ?? colours
-            largest = max(largest, size)
-            area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
-        }
+    /// The frame's library lists, passed on when they move (a resize, a page turned) or their colours
+    /// or the table's row spacing change.
+    private func noteLibraryArea(_ area: (rect: CGRect, colours: AIMPSkinControl.Library)?) {
         // The row spacing a script gives the table moves the browser's rows without moving the area.
         let padding = AIMPSkinLibraryHost.rowPadding(skinState)
         guard area?.rect != libraryArea?.rect || area?.colours != libraryArea?.colours || padding != libraryRowPadding else { return }
@@ -319,14 +323,16 @@ final class AIMPSkinMainView: NSView {
         reportLibraryArea()
     }
 
-    /// Tells the host where the library lists are in this view's points now.
+    /// Tells the delegate where the library lists are in this view's points now.
     func reportLibraryArea() {
-        guard let onLibraryArea else { return }
-        guard let area = libraryArea, contentRect.width > 0, contentRect.height > 0 else { return onLibraryArea(self, nil, nil) }
+        guard let delegate else { return }
+        guard let area = libraryArea, contentRect.width > 0, contentRect.height > 0 else {
+            return delegate.skinView(self, didMoveLibraryArea: nil, colours: nil)
+        }
         let x = bounds.width / contentRect.width, y = bounds.height / contentRect.height
         let rect = NSRect(x: (area.rect.minX - contentRect.minX) * x, y: (area.rect.minY - contentRect.minY) * y,
                           width: area.rect.width * x, height: area.rect.height * y).intersection(bounds)
-        onLibraryArea(self, rect.isEmpty ? nil : rect, area.colours)
+        delegate.skinView(self, didMoveLibraryArea: rect.isEmpty ? nil : rect, colours: area.colours)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -398,4 +404,25 @@ final class AIMPSkinMainView: NSView {
         }
         return Double((p.x - target.rect.minX) / max(1, target.rect.width))
     }
+}
+
+/// What an AIMP skin's view asks of the window controller showing the skin. The deck's view and every
+/// form window's (`AIMPSkinFormWindowMaterializer`) have the same one.
+@MainActor
+protocol AIMPSkinMainViewDelegate: AnyObject {
+    /// `view`'s library lists moved, in its points (nil: it shows none), in the skin's colours:
+    /// NullPlayer's library browser goes over them (`AIMPSkinLibraryHost`).
+    func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?)
+    /// Items for the top of the context menu (the skin's companion windows).
+    func companionMenuItems() -> [NSMenuItem]
+    /// NullPlayer's menu like the one a key's `PopupMenu` names (`AIMPSkinMainWindowController.popupMenu`);
+    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `window` the
+    /// one the menu opens on.
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu?
+    /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
+    var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
+    /// What `view` shows changed size: its window refits.
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView)
+    /// Whether `view`'s form draws anything changed (measured with its frame, off the main thread).
+    func skinViewDidChangeContent(_ view: AIMPSkinMainView)
 }

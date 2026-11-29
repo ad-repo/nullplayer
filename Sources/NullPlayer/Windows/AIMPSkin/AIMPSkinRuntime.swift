@@ -44,16 +44,12 @@ final class AIMPSkinRuntime {
             // Timers, animators and lamps move every frame; only the rest can change what shows,
             // so only then does the next frame measure it again.
             if state.layoutMoved(from: oldValue) { views.forEach { $0.invalidateContent() } }
-            // A page turned anywhere (another window's key, a script) may change what a window
-            // needs: Kantaris-Teyp's settings window shows its main window's track-info panel.
-            if state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage) {
-                views.forEach { $0.refitPages() }
-            }
-            // An item shown or hidden anywhere (a key in another window, a script, a menu) refits the
-            // fixed window it is in: LX-tix's main-window keys show its settings and equalizer panels.
-            if state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible) {
-                views.forEach { $0.refitShownItems() }
-            }
+            // A page turned or an item shown anywhere (another window's key, a script, a menu) may
+            // change what a window needs: Kantaris-Teyp's settings window shows its main window's
+            // track-info panel; LX-tix's main-window keys show its settings and equalizer panels.
+            let pages = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
+            let shown = state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible)
+            if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }
@@ -72,7 +68,7 @@ final class AIMPSkinRuntime {
     /// Where what the skin asks of the player goes (from a key, a control, a timer or a script): the
     /// window controller's wiring. A view sends its commands through `perform`.
     var onAction: ((AIMPSkinCommand) -> Void)?
-    /// The state moved (the controller shows and hides the skin's windows by it).
+    /// The state or the player moved (the controller shows and hides the skin's windows by it).
     var onStateChange: (() -> Void)?
     /// The clock started (true) or stopped: the skin's meters are measured only while it runs.
     var onClockChange: ((Bool) -> Void)?
@@ -113,7 +109,11 @@ final class AIMPSkinRuntime {
         if playlistMoved, !Self.onlySizesMoved(new.playlist.rows, old.playlist.rows) { state.lists.select(nil) }
         if new.playlistIndex != old.playlistIndex { followsPlayingRow = true }
         placePlayingRow(in: &state)
+        // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
+        // not only a change of the skin's own state (which tells it itself, `state`).
+        let stateMoved = state != self.state
         self.state = state
+        if !stateMoved { onStateChange?() }
         scheduleTick()
         updateClock()
     }
@@ -339,7 +339,7 @@ final class AIMPSkinRuntime {
             let script = state.script[name]
             if script.timerEnabled == false { return nil }
             if let gate = timer.bindings["Accessibility"], flow.value(of: gate) == 0 { return nil }
-            let interval = AIMPSkinScript.tickedInterval(script.timerInterval ?? timer.interval ?? 1_000)
+            let interval = AIMPSkinFormat.tickedInterval(script.timerInterval ?? timer.interval ?? AIMPSkinIndex.Provider.defaultInterval)
             return (state.animation[name].timerFired ?? 0) + interval
         }.min()
     }
@@ -450,7 +450,7 @@ final class AIMPSkinRuntime {
         guard count > 0 else { return }
         let current = Double(flow.activePage(group))
         // A skin's step expression may evaluate to anything (`AIMPSkinStep.next` holds it to an `Int`).
-        let next = AIMPSkinScript.integer(step.next(from: current) ?? current)
+        let next = AIMPSkinFormat.integer(step.next(from: current) ?? current)
         showPage(group, AIMPSkinDataflow.wrappedPage(next, count: count))
     }
 

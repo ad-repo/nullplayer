@@ -158,7 +158,7 @@ extension AIMPSkinLayout {
         // The track's rating, five stars across; without a picture, a key's.
         case .rating(let key):
             guard image != nil else { return self.key(control, key, image: image, name: name, in: rect) }
-            return (.rating(AIMPSkinScript.integer(flow.boundValue(control, "DisplayValue") ?? 0)), [])
+            return (.rating(AIMPSkinFormat.integer(flow.boundValue(control, "DisplayValue") ?? 0)), [])
         // The standard playlist a skin places in its own frame: rows from the top, the first the quick
         // search and scrolling leave.
         case .playlist(let style):
@@ -212,7 +212,7 @@ extension AIMPSkinLayout {
         case .gauge:
             let value = host.feedback.gaugeLevels[control.id] ?? flow.boundValue(control, "DisplayValue") ?? 0
             let index = (value / 100 * Double(frames - 1)).rounded()
-            return (.frame(AIMPSkinScript.integer(min(max(index, 0), Double(frames - 1)))), [])
+            return (.frame(AIMPSkinFormat.integer(min(max(index, 0), Double(frames - 1)))), [])
         case .animator:
             // A free-running animator's flat last frame is its mask, not a picture (RealPlayer 11's
             // cover-column glows: a picture and a solid block, which cycled as a white flash).
@@ -223,11 +223,11 @@ extension AIMPSkinLayout {
             // The frame its `State` names: a script's (`Counter1.Set('State', …)`), else its binding's,
             // `State` or `DisplayValue` (Technics RS-1700 4K's drums and tape bands, on counters).
             let state = state.animation[name].frame
-                ?? AIMPSkinScript.integer(flow.boundValue(control, "State") ?? flow.boundValue(control, "DisplayValue") ?? 0)
+                ?? AIMPSkinFormat.integer(flow.boundValue(control, "State") ?? flow.boundValue(control, "DisplayValue") ?? 0)
             return (.frame(min(max(state, 0), frames - 1)), [])
         case .time(let digits):
             let link = control.bindings["DisplayValue"]
-            var seconds = max(0, AIMPSkinScript.integer(link.map { flow.value(of: $0) } ?? Double(host.player.elapsedSeconds)))
+            var seconds = max(0, AIMPSkinFormat.integer(link.map { flow.value(of: $0) } ?? Double(host.player.elapsedSeconds)))
             // A clock (`prvSystemTime`) reads hours and minutes where a track time reads minutes and
             // seconds: in fewer than eight places, its minutes of the day, so 14:05 is not 05:00.
             if case .player(.timeOfDay)? = link?.read, (digits.places ?? 0) < 8 { seconds /= 60 }
@@ -368,7 +368,7 @@ extension AIMPSkinLayout {
         // SELECTOR): its position picks the frame. A few positions step by click; a knob's many
         // (the GX-F90's and Teac's bass and treble, 121 quarter-dB steps) turn by dragging.
         if let counter = source, let module = skin.index.counterModule(counter) {
-            let position = min(max(AIMPSkinScript.integer(flow.value(counter, "Position")), 0), module - 1)
+            let position = min(max(AIMPSkinFormat.integer(flow.value(counter, "Position")), 0), module - 1)
             // One with its own press handlers runs them on a click, the wheel stepping the counter
             // (`Input.wheel`: Soot's play/pause).
             let stepped: AIMPSkinTarget.Kind = module > 12 ? .knob(provider: .named(counter)) : .counter(name: counter, step: AIMPSkinStep("Value + 1"))
@@ -380,7 +380,7 @@ extension AIMPSkinLayout {
         // (Mayak-120's knobs: 101 positions and a mask).
         let provider = flow.provider(control)
         let positions = max(1, frames - 1)
-        let frame = AIMPSkinScript.integer((flow.host.player.value(for: provider) * Double(positions - 1)).rounded())
+        let frame = AIMPSkinFormat.integer((flow.host.player.value(for: provider) * Double(positions - 1)).rounded())
         // A sound effect NullPlayer lacks (Pioneer CT-F1000's FLANGER and CHORUS) is drawn, not turned.
         // So is a strip whose last frame is no mask grey by angle (in colour, or flat): a level icon,
         // every frame a picture (WMP12 SB's speaker over its volume, laid over its mute switch,
@@ -452,7 +452,7 @@ extension AIMPSkinLayout {
         if perStateFrames == 0, isButton, state != nil, image?.frameCount == 6 { perStateFrames = 3 }
         if state == nil, case .action(let action) = press { state = flow.host.pin(action.name, "State") }
         // A script's `State` may be any number: held to a million, so the run it names cannot overflow.
-        let stateIndex = min(max(0, AIMPSkinScript.integer(state ?? 0)), 1_000_000)
+        let stateIndex = min(max(0, AIMPSkinFormat.integer(state ?? 0)), 1_000_000)
         // The first frame of the run its `State` shows (0 where it shows none).
         let stateFrame = perStateFrames > 0 && stateIndex > 0
             && (key.role == .switch || (image?.frameCount ?? 0) >= (stateIndex + 1) * perStateFrames) ? stateIndex * perStateFrames : 0

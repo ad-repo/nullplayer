@@ -19,18 +19,6 @@ final class AIMPRenderDumpTests: XCTestCase {
     }
 }
 
-extension AIMPSkinPlayerSnapshot {
-    /// The player the probe draws, and the unit tests run scripts, against: a sample track, the
-    /// volume at 0.7, and dark, as the skins' previews show them. `AIMP_RENDER_STATE=playing` plays it.
-    static var probe: AIMPSkinPlayerSnapshot {
-        var player = AIMPSkinPlayerSnapshot()
-        (player.title, player.artist, player.album) = ("Sample Track Title", "Sample Artist", "Sample Album")
-        player.volume = 0.7
-        player.nightMode = true
-        return player
-    }
-}
-
 /// The probe itself: a census block per skin, renders and the state-aware flags.
 enum AIMPSkinProbe {
     static let extensions: Set<String> = ["acs5", "acs4", "acs3", "acs", "acs4proj"]

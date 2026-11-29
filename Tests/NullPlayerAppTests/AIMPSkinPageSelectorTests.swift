@@ -5,18 +5,6 @@ import XCTest
 /// its artist line, in AIMP under Wine): a cell a frame wide for each page of the group its
 /// `Action` names, from the control's top left, the shown page's lit; a click on a cell shows it.
 final class AIMPSkinPageSelectorTests: XCTestCase {
-    /// A `width`×`height` `ACLIMG32` picture of `frames` frames stacked: its header, a raw `bits`
-    /// chunk, and a `layt` chunk with the frame count.
-    static func picture(_ width: Int, _ height: Int, frames: Int) -> Data {
-        func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }
-        let pixels = Data(repeating: 0xFF, count: width * height * 4)
-        var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + u32(12 + pixels.count)
-        data += u32(0) + u32(width) + u32(height) + pixels
-        data += Data("layt".utf8) + u32(5) + Data([1]) + u32(frames)
-        return data
-    }
-
     @MainActor func testACellForEachPageTheShownOneLitAndEachClickable() throws {
         let page = { (name: String) in #"<item class="LayoutContainer" name="\#(name)"/>"# }
         let skin = try AIMPSkinScriptTests.skin(form: """
@@ -28,7 +16,7 @@ final class AIMPSkinPageSelectorTests: XCTestCase {
             <link Source="Info" SourcePin="Pages" TargetPin="Action"/></property>
             <property name="Skin" value="Dots"/><property name="PlaceInfo" margins="10,20,0,0" Size="100,20"/></properties></control></controls>
         </item></items></layout>
-        """, files: [("Dots.img", Self.picture(19, 26, frames: 2))])
+        """, files: [("Dots.img", AIMPTestProject.picture(19, 26, frames: 2))])
         guard case .control(let control)? = skin.index.byName["Dots"] else { return XCTFail("no selector") }
         guard case .pageSelector(let group) = control.kind else { return XCTFail("not a page selector") }
         XCTAssertEqual(group, "Info")

@@ -89,7 +89,7 @@ extension AIMPSkinScript {
         /// argument position.
         func call(_ args: [Value]) throws -> (value: Value, outputs: [Int: Value]) {
             func number(_ i: Int) -> Double { i < args.count ? args[i].number : 0 }
-            func integer(_ i: Int) -> Int { AIMPSkinScript.integer(number(i)) }
+            func integer(_ i: Int) -> Int { AIMPSkinFormat.integer(number(i)) }
             func text(_ i: Int) -> String { i < args.count ? args[i].string : "" }
             func value(_ value: Value) -> (Value, [Int: Value]) { (value, [:]) }
             switch self {
@@ -202,7 +202,7 @@ extension AIMPSkinScript {
                 // fraction, `EncodeTime(12, 0, 0, 0)` read back as 11:59:59.999. A fraction that rounds
                 // up to the next midnight is midnight.
                 let day = 86_400_000
-                let ms = AIMPSkinScript.integer((Self.split(number(0)).time * Double(day)).rounded()) % day
+                let ms = AIMPSkinFormat.integer((Self.split(number(0)).time * Double(day)).rounded()) % day
                 return (.none, [1: .number(Double(ms / 3_600_000)), 2: .number(Double(ms / 60_000 % 60)),
                                 3: .number(Double(ms / 1_000 % 60)), 4: .number(Double(ms % 1_000))])
             case .decodeDate:
@@ -289,7 +289,7 @@ extension AIMPSkinScript {
             let c = v * saturation / 100, x = c * (1 - Swift.abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = v - c
             let (r, g, b): (Double, Double, Double) = h < 1 ? (c, x, 0) : h < 2 ? (x, c, 0) : h < 3 ? (0, c, x)
                 : h < 4 ? (0, x, c) : h < 5 ? (x, 0, c) : (c, 0, x)
-            func byte(_ f: Double) -> Int { AIMPSkinScript.integer(((f + m) * 255).rounded()) }
+            func byte(_ f: Double) -> Int { AIMPSkinFormat.integer(((f + m) * 255).rounded()) }
             return Double(alpha << 24 | byte(r) << 16 | byte(g) << 8 | byte(b))
         }
     }
@@ -326,12 +326,12 @@ extension AIMPSkinScript {
             switch kind.lowercased() {
             case "d", "u":
                 // Precision counts digits, the sign before them: `%.3d` of -7 is `-007`.
-                let number = AIMPSkinScript.integer(value.number)
+                let number = AIMPSkinFormat.integer(value.number)
                 text = String(number.magnitude)
                 if let precision, text.count < precision { text = String(repeating: "0", count: precision - text.count) + text }
                 if number < 0 { text = "-" + text }
             case "f", "n": text = String(format: "%.\(precision ?? 2)f", value.number)
-            case "x": text = String(AIMPSkinScript.integer(value.number), radix: 16, uppercase: true)
+            case "x": text = String(AIMPSkinFormat.integer(value.number), radix: 16, uppercase: true)
             // `%.3s` keeps the first three characters, as Delphi's does.
             default: text = precision.map { String(value.string.prefix($0)) } ?? value.string
             }

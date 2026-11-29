@@ -19,7 +19,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The skin playlist's menus and File Info, over its selection.
     let playlistMenu = AIMPSkinPlaylistMenuTarget()
     private var coverArt: CGImage?
-    private var artworkTrackID: Track.ID?
+    /// The track `coverArt` and `waveform` are (being) loaded for.
+    private var mediaTrackID: Track.ID?
     private var artworkTask: Task<Void, Never>?
     /// The playing track's waveform in columns, for the skin's waveform seek bars, and its loading.
     private var waveform: [UInt16] = []
@@ -86,11 +87,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         super.init(window: window)
         window.delegate = self
         window.contentView = skinView
-        forms.onContentChange = { [weak self] in self?.updateCompanionVisibility() }
-        playlistMenu.refreshRows = { [weak self] in
-            self?.engineHost.playlistChanged()
-            self?.refreshHostState()
-        }
+        skinView.delegate = self
+        playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
         forms.onFormHidden = { [weak self] view in self?.libraryHost.release(from: view) }
@@ -99,15 +97,6 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             self.skinView.reportLibraryArea()
             self.forms.reportLibraryAreas()
         }
-        skinView.onLibraryArea = { [weak self] view, rect, colours in self?.libraryHost.libraryArea(rect, colours: colours, in: view) }
-        skinView.extraMenuItems = { [weak self] in self?.companionMenuItems() ?? [] }
-        skinView.popupMenu = { [weak self] popup, clickedRow, window in
-            guard let self, self.runtime != nil else { return NSMenu() }
-            self.playlistMenu.window = window
-            return Self.popupMenu(popup, playlist: self.playlistMenu, clickedRow: clickedRow)
-        }
-        skinView.playlistCommands = playlistMenu
-        skinView.onDisplaySizeChange = { [weak self] in self?.fitWindow() }
         levelModel.onLevels = { [weak self] left, right in
             guard let self else { return }
             let floor = self.levelModel.floorDB
@@ -173,36 +162,43 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // closed rather than at each skin's `InitialVisible`; a launch's restored session opens them
         // after it (`deferUntilSkinLoads`). Read through the routed answer, before the outgoing skin
         // stops: its own window where it draws one, else NullPlayer's.
-        let carried = Self.lists.filter(Self.isOpen)
-        // One skin at a time: the outgoing one stops and its windows go, then the incoming one is
-        // installed with its windows, then its load scripts run. Started beside the outgoing
-        // windows, its scripts showed and hid those.
+        let carried = List.allCases.filter(\.isOpen)
+        swapRuntime(to: shown)
+        let nativeOpens = carry(carried)
+        WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
+        fitWindow()
+        // The main window may come on screen after the skin does.
+        DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
+        flushDeferredOpens(then: nativeOpens)
+    }
+
+    /// One skin at a time: the outgoing one stops and its windows go, then the incoming one (none
+    /// for nil) is installed with its windows, then its load scripts run. Started beside the
+    /// outgoing windows, its scripts showed and hid those.
+    private func swapRuntime(to shown: (skin: AIMPSkin, url: URL)?) {
         runtime?.stop()
         forms.teardown()
         libraryHost.teardown()
         runtime = shown.map { makeRuntime($0.skin, url: $0.url) }
         playlistMenu.runtime = runtime
         skinView.runtime = runtime
-        forms.rebuild(runtime: runtime, like: skinView)
+        forms.rebuild(runtime: runtime, scale: skinView.uiScale, delegate: self)
         // The forms the user last left open or closed with this skin, before its load scripts.
         if let runtime { forms.restoreVisibility(of: runtime.skin, into: &runtime.state) }
         updateCompanionVisibility()
         // The skin's load scripts read the player as it is (a theme by Night Mode, a restored track).
         refreshHostState()
         runtime?.start()
-        let nativeOpens = carry(carried)
-        WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
-        fitWindow()
-        // The main window may come on screen after the skin does.
-        DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
-        // Up: the opens a launch restored, then NullPlayer's windows the skin draws none of, which
-        // now open rather than wait.
+    }
+
+    /// The skin is up: the opens a launch restored (`deferUntilSkinLoads`), then `nativeOpens`,
+    /// NullPlayer's windows the skin draws none of, which now open rather than wait.
+    private func flushDeferredOpens(then nativeOpens: [List]) {
         skinPresented = true
-        forms.recordsVisibility = runtime != nil
         let opens = opensAwaitingSkin
         opensAwaitingSkin = []
         opens.forEach { $0() }
-        nativeOpens.forEach(Self.show)
+        nativeOpens.forEach { $0.show() }
     }
 
     // MARK: - Form windows
@@ -217,17 +213,32 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// The surfaces an AIMP skin may draw its own of. Its equalizer is one of its forms, never a
     /// stand-in: NullPlayer's EQ window serves beside every skin.
-    private static let lists: [SkinSurface] = [.playlist, .library]
+    private enum List: CaseIterable {
+        case playlist, library
 
-    /// Whether `surface` is open as `WindowManager` answers it: the skin's own form where it draws
-    /// one, else NullPlayer's window.
-    private static func isOpen(_ surface: SkinSurface) -> Bool {
-        surface == .playlist ? WindowManager.shared.isPlaylistVisible : WindowManager.shared.isPlexBrowserVisible
-    }
+        var surface: SkinSurface {
+            switch self {
+            case .playlist: return .playlist
+            case .library: return .library
+            }
+        }
 
-    /// Opens `surface` as `WindowManager` routes it.
-    private static func show(_ surface: SkinSurface) {
-        surface == .playlist ? WindowManager.shared.showPlaylist() : WindowManager.shared.showMediaLibrary()
+        /// Whether it is open as `WindowManager` answers it: the skin's own form where it draws one,
+        /// else NullPlayer's window.
+        var isOpen: Bool {
+            switch self {
+            case .playlist: return WindowManager.shared.isPlaylistVisible
+            case .library: return WindowManager.shared.isPlexBrowserVisible
+            }
+        }
+
+        /// Opens it as `WindowManager` routes it.
+        func show() {
+            switch self {
+            case .playlist: WindowManager.shared.showPlaylist()
+            case .library: WindowManager.shared.showMediaLibrary()
+            }
+        }
     }
 
     /// Opens the incoming skin's playlist and library forms that are in `open` and closes the rest.
@@ -235,16 +246,16 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// yet, to open once the skin is up. NullPlayer's windows beside the skin's own are closed after
     /// (`dismissFallbackSurfacesTheSkinProvides`).
     /// With no skin (one that failed to load), every surface open is NullPlayer's to open.
-    private func carry(_ open: [SkinSurface]) -> [SkinSurface] {
+    private func carry(_ open: [List]) -> [List] {
         var shown: [(name: String, visible: Bool)] = []
-        var nativeOpens: [SkinSurface] = []
-        for surface in Self.lists {
-            let own = ownForms(surface)
+        var nativeOpens: [List] = []
+        for list in List.allCases {
+            let own = ownForms(list.surface)
             if own.isEmpty {
-                if open.contains(surface), !Self.isOpen(surface) { nativeOpens.append(surface) }
+                if open.contains(list), !list.isOpen { nativeOpens.append(list) }
                 continue
             }
-            shown += own.map { ($0.name, open.contains(surface)) }
+            shown += own.map { ($0.name, open.contains(list)) }
         }
         runtime?.setVisible(shown)
         return nativeOpens
@@ -279,16 +290,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// skin draws its own (a launch restores the playlist before the skin has loaded), so NullPlayer's
     /// would open and then close again. The equalizer is always NullPlayer's.
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool {
-        guard Self.lists.contains(surface), !skinPresented else { return false }
+        guard List.allCases.contains(where: { $0.surface == surface }), !skinPresented else { return false }
         opensAwaitingSkin.append(open)
         return true
     }
 
-    /// The companion windows, checked while shown, for the context menu (AIMP lists them in its own).
-    private func companionMenuItems() -> [NSMenuItem] {
-        guard let runtime else { return [] }
-        return forms.menuItems(runtime.flow) { [weak runtime] name, visible in runtime?.setVisible(name, visible) }
-    }
 
     func applyUIScale(_ scale: CGFloat) {
         let scale = max(0.1, scale)
@@ -336,34 +342,35 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         engineHost.playbackDidChange()
         // A track's tags and duration can arrive after it was queued, under the same id.
         engineHost.playlistChanged()
-        updateArtwork(for: track)
+        loadTrackMedia(for: track)
         refreshHostState()
     }
 
-    /// The playing track's artwork, for the skin's cover-art displays, loaded once per track.
-    private func updateArtwork(for track: Track?) {
-        guard artworkTrackID != track?.id else { return }
-        artworkTrackID = track?.id
+    /// The playing track's artwork, for the skin's cover-art displays, and its waveform, for its
+    /// waveform seek bars: each loaded once per track.
+    private func loadTrackMedia(for track: Track?) {
+        guard mediaTrackID != track?.id else { return }
+        mediaTrackID = track?.id
         artworkTask?.cancel()
         coverArt = nil
-        updateWaveform(for: track)
+        loadWaveform(for: track)
         guard let track else { return refreshHostState() }
         artworkTask = Task { [weak self] in
             let image = await TrackArtworkLoader.loadArtwork(for: track)
-            guard !Task.isCancelled, let self, self.artworkTrackID == track.id else { return }
+            guard !Task.isCancelled, let self, self.mediaTrackID == track.id else { return }
             self.coverArt = image
             self.refreshHostState()
         }
     }
     /// The playing track's waveform, worked out (or read from its cache) once per track by NullPlayer's
     /// waveform service, peaks kept per 512 columns; none for a stream.
-    private func updateWaveform(for track: Track?) {
+    private func loadWaveform(for track: Track?) {
         waveformTask?.cancel()
         waveform = []
         guard let track else { return }
         waveformTask = Task { [weak self] in
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
-            guard !Task.isCancelled, let self, self.artworkTrackID == track.id, snapshot.state == .ready, !snapshot.samples.isEmpty else { return }
+            guard !Task.isCancelled, let self, self.mediaTrackID == track.id, snapshot.state == .ready, !snapshot.samples.isEmpty else { return }
             self.waveform = WaveformDrawing.makeColumnAmplitudes(samples: snapshot.samples, pixelWidth: 512)
             self.refreshHostState()
         }
@@ -384,10 +391,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         engineHost.playlistChanged()
         guard !playlistRefreshPending else { return }
         playlistRefreshPending = true
-        DispatchQueue.main.async { [weak self] in
-            self?.playlistRefreshPending = false
-            self?.refreshHostState()
-        }
+        DispatchQueue.main.async { [weak self] in self?.flushPendingPlaylistRefresh() }
+    }
+
+    /// The refresh `playlistContentDidChange` put off, now, if it has not run yet: a playlist command
+    /// reads row numbers, which must be the engine's playlist as it stands.
+    private func flushPendingPlaylistRefresh() {
+        guard playlistRefreshPending else { return }
+        playlistRefreshPending = false
+        refreshHostState()
     }
 
     /// Show Artist / Show Album changed: the rows' text follows.
@@ -429,5 +441,38 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func windowDidMove(_ notification: Notification) {
         guard let window else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
+    }
+}
+
+// MARK: - What the skin's views ask (`AIMPSkinMainViewDelegate`)
+
+extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
+    func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {
+        libraryHost.libraryArea(rect, colours: colours, in: view)
+    }
+
+    /// The companion windows, checked while shown, for the context menu (AIMP lists them in its own).
+    func companionMenuItems() -> [NSMenuItem] {
+        guard let runtime else { return [] }
+        return forms.menuItems(runtime.flow) { [weak runtime] name, visible in runtime?.setVisible(name, visible) }
+    }
+
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? {
+        guard runtime != nil else { return nil }
+        playlistMenu.window = window
+        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow)
+    }
+
+    var playlistCommands: AIMPSkinPlaylistMenuTarget { playlistMenu }
+
+    /// The deck's window, or the form's, refits.
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView) {
+        if view === skinView { fitWindow() } else { forms.fitWindow(of: view) }
+    }
+
+    /// A form that starts or stops drawing anything shows or hides its window.
+    func skinViewDidChangeContent(_ view: AIMPSkinMainView) {
+        guard view !== skinView else { return }
+        updateCompanionVisibility()
     }
 }

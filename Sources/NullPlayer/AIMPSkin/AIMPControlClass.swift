@@ -92,6 +92,13 @@ enum AIMPControlClass: Sendable {
     struct Digits: Sendable {
         let places: Int?
         let indent: Int
+
+        /// `indent` held to ±4,096 px, as the spectrum's is: past a screen's width no gap means more,
+        /// and the painter's column arithmetic must stay inside `Int`.
+        init(places: Int?, indent: Int) {
+            self.places = places
+            self.indent = min(max(indent, -4_096), 4_096)
+        }
     }
 
     /// An animator's `AnimationInterval` and `AnimationReversed`, as written.
@@ -108,6 +115,14 @@ enum AIMPControlClass: Sendable {
         let color: AIMPSkinColor?
         let peakColumns: String?
         let peakSegment: CGFloat
+
+        /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
+        /// another bar, and each is drawn every frame.
+        init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat) {
+            self.columns = min(max(1, columns), 4_096)
+            self.indent = min(max(0, indent), 4_096)
+            (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
+        }
     }
 
     /// An oscilloscope's trace colour (`ColorContent`, a Delphi colour) and channel (`Source`).

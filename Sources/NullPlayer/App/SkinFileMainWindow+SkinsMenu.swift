@@ -67,6 +67,12 @@ extension SoniqueSkinMainWindowController {
     static func importer() -> SoniqueSkinImporter { SoniqueSkinImporter() }
 }
 
+extension AIMPSkinMainWindowController {
+    static let mode = PlayerUIMode.aimp
+    static let feature = AppFeature.aimpSkinMode
+    static func importer() -> AIMPSkinImporter { AIMPSkinImporter() }
+}
+
 extension AudionFaceImporter: SkinFileImporting {
     func removeSkin(named name: String) async throws { try await removeFace(named: name) }
 }

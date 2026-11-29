@@ -1,0 +1,121 @@
+import Foundation
+import XCTest
+@testable import NullPlayer
+
+/// What the dataflow reads: display text by link, and when a concatenator's text changes.
+final class AIMPSkinDataflowTests: XCTestCase {
+    // MARK: - Text and triggers
+
+    /// A display's number reads by what its link reads, not by matching the names again: the
+    /// volume's `Position` is a number, not a time.
+    func testDisplayNumbersFormatByWhatTheLinkReads() {
+        func text(_ value: Double, _ source: String, _ pin: String) -> String {
+            AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()))
+        }
+        XCTAssertEqual(text(1, "prvVolume", "Position"), "1")
+        XCTAssertEqual(text(75, "prvPlayerState", "TrackPosition"), "1:15")
+        XCTAssertEqual(text(75, "prvPlayingFileInfo", "Duration"), "1:15")
+        XCTAssertEqual(text(3_723, "prvSystemTime", "Time"), "01:02")
+        XCTAssertEqual(text(3_725, "Playlist", "Duration"), "1:02:05")
+        XCTAssertEqual(text(1_048_576, "MLTable", "Size"), "1.00 MB")
+        XCTAssertEqual(text(15_872, "MLTable", "Size"), "15.50 KB", "AIMP 5.40's unit for the size")
+        XCTAssertEqual(text(0, "Playlist", "Size"), "0 B")
+        XCTAssertEqual(text(42.4, "prvBalance", "Position"), "42")
+        XCTAssertEqual(text(0, "prvSleepTime", "Time"), "0:00", "no sleep timer, still a time")
+        var names = AIMPSkinIndex.Names()
+        names.items.insert("Playlist")
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "1:02:05",
+                       "the list's total, though an item is named after it")
+        XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
+        XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))
+    }
+
+    /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.
+    /// One reading another reads its text, and triggers on its inputs.
+    func testConcatenatorTriggersOnItsInputs() throws {
+        let schema = """
+        <schema><providers>
+          <provider name="A" class="LogicalOperatorCounter"/><provider name="B" class="LogicalOperatorCounter"/>
+          <provider name="Join" class="StringOperatorConcatenator"><properties><property name="Bindings">
+            <link Source="A" SourcePin="Position" TargetPin="Value1"/><link Source="B" SourcePin="Position" TargetPin="Value2"/>
+          </property><property name="Expression" value="%TextValue1-%TextValue2"/></properties></provider>
+          <provider name="Outer" class="StringOperatorConcatenatorNotificator"><properties><property name="Bindings">
+            <link Source="Join" SourcePin="Result" TargetPin="Value1"/>
+          </property><property name="Expression" value="[%TextValue1]"/></properties></provider>
+          <provider name="Digit" class="StringOperatorConcatenator"><properties><property name="Bindings">
+            <link Source="A" SourcePin="Position" TargetPin="Value1"/>
+          </property><property name="Expression" value="%Value1"/></properties></provider>
+        </providers></schema>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Join" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+        func inputs(_ a: Int, _ b: Int) -> [Double] {
+            var state = AIMPSkinState()
+            (state.script["A"].counter, state.script["B"].counter) = (a, b)
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: link)
+        }
+        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [1, 0], "its inputs, then its own expression")
+        XCTAssertNotEqual(inputs(1, 0), inputs(0, 1_000))
+        XCTAssertEqual(inputs(1, 0), inputs(1, 0))
+
+        var state = AIMPSkinState()
+        (state.script["A"].counter, state.script["B"].counter) = (3, 4)
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state)
+        let outer = try XCTUnwrap(skin.index.providers["Outer"]).bindings.links
+        XCTAssertEqual(flow.concatenation(outer, template: "[%TextValue1]"), "[3-4]")
+        XCTAssertEqual(flow.value("Digit", "Result"), 3, "a text read as a number is the number it spells")
+        XCTAssertEqual(flow.value("Outer", "Result"), 0, "else none")
+        state.script["Join"].expression = "%Value2"
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).concatenatorText("Outer"), "[4]",
+                       "an `Expression` a script set")
+        let outerLink = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Outer" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [3, 4])
+        // A script's new `Expression` on the inner one is a change to the outer one's trigger, its
+        // inputs unmoved.
+        XCTAssertNotEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: outerLink),
+                          flow.inputs(of: outerLink))
+    }
+
+    /// A concatenator whose own expression shows the clock triggers as the clock moves; one that
+    /// shows only its inputs does not.
+    func testAConcatenatorShowingTheClockTriggersOnIt() throws {
+        let join = { (name: String, expression: String) in
+            """
+            <provider name="\(name)" class="StringOperatorConcatenator"><properties><property name="Bindings">
+              <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="Value1"/>
+            </property><property name="Expression" value="\(expression)"/></properties></provider>
+            """
+        }
+        let schema = "<schema><providers>\(join("Clock", "%TC %TextValue1"))\(join("Title", "%TextValue1"))</providers></schema>"
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        func inputs(_ name: String, at time: Int) throws -> [Double] {
+            var player = AIMPSkinPlayerSnapshot.probe
+            player.timeOfDay = time
+            let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="\#(name)" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()).inputs(of: link)
+        }
+        XCTAssertNotEqual(try inputs("Clock", at: 60), try inputs("Clock", at: 120))
+        XCTAssertEqual(try inputs("Title", at: 60), try inputs("Title", at: 120))
+    }
+
+    /// Concatenators that each read the next one four times over, eight deep, are read once per
+    /// level, not 4^7 times, and their text stops at `AIMPSkinTemplate.textLimit`.
+    func testAConcatenatorLadderIsReadOncePerLevelAndItsTextIsCapped() throws {
+        let fan = 4, levels = 8
+        let template = (1...fan).map { "%TextValue\($0)" }.joined()
+        let providers = (0..<levels).map { level -> String in
+            let links = level == levels - 1
+                ? ""
+                : (1...fan).map { #"<link Source="C\#(level + 1)" SourcePin="Result" TargetPin="Value\#($0)"/>"# }.joined()
+            let expression = level == levels - 1 ? String(repeating: "x", count: 1_000) : template
+            return #"<provider name="C\#(level)" class="StringOperatorConcatenator"><properties><property name="Bindings">\#(links)"#
+                + #"</property><property name="Expression" value="\#(expression)"/></properties></provider>"#
+        }.joined()
+        let schema = "<schema><providers>\(providers)</providers></schema>"
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        let text = flow.concatenatorText("C0")
+        XCTAssertEqual(text.count, AIMPSkinTemplate.textLimit)
+        XCTAssertEqual(flow.value("C0", "Result"), 0)
+    }
+}

@@ -18,8 +18,8 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
               <property name="Texture" value="Cassette"/></properties></item>
           </items>
         </item></items></layout>
-        """, files: [("Main.img", Self.picture(200, 100)), ("Meters.img", Self.picture(200, 60)),
-                     ("Cassette.img", Self.picture(200, 100))])
+        """, files: [("Main.img", AIMPTestProject.picture(200, 100)), ("Meters.img", AIMPTestProject.picture(200, 60)),
+                     ("Cassette.img", AIMPTestProject.picture(200, 100))])
         let natural = CGSize(width: 200, height: 100)
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: AIMPSkinState()), natural,
                        "a hidden panel takes no room")
@@ -53,8 +53,8 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
               <property name="Texture" value="Cassette"/></properties></item>
           </items>
         </item></items></layout>
-        """, files: [("Main.img", Self.picture(200, 100)), ("Meters.img", Self.picture(200, 60)),
-                     ("Cassette.img", Self.picture(200, 100))])
+        """, files: [("Main.img", AIMPTestProject.picture(200, 100)), ("Meters.img", AIMPTestProject.picture(200, 60)),
+                     ("Cassette.img", AIMPTestProject.picture(200, 100))])
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
         view.scheduler.timing = .probe(clock: nil)
         let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
@@ -67,12 +67,41 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 100), "and back")
     }
 
-    /// A solid `width`×`height` `ACLIMG32` picture: its 16-byte header, then a raw `bits` chunk.
-    private static func picture(_ width: Int, _ height: Int) -> Data {
-        func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }
-        let pixels = Data(repeating: 0xFF, count: width * height * 4)
-        return Data("ACLIMG32".utf8) + Data(count: 8) + Data("bits".utf8) + u32(12 + pixels.count)
-            + u32(0) + u32(width) + u32(height) + pixels
+    /// In a window (not the probe) the refit is measured on the AIMP queue, never on the main thread:
+    /// the size is unchanged as the panel is shown, a frame asked for meanwhile waits for the measure,
+    /// and the form then draws at the grown size.
+    @MainActor func testARefitIsMeasuredOffTheMainThreadAndItsFrameWaitsForIt() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,0"/><property name="Texture" value="Main"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Meters"><properties><property name="AlignmentMargins" value="0,0,0,-10"/>
+              <property name="Texture" value="Meters"/><property name="InitialVisible" value="False"/></properties></item>
+            <item class="LayoutContainer" name="Cassette"><properties><property name="SizeMaximal" value="200,100"/>
+              <property name="SizeMinimal" value="200,100"/><property name="Alignment" value="laBottom"/>
+              <property name="Texture" value="Cassette"/></properties></item>
+          </items>
+        </item></items></layout>
+        """, files: [("Main.img", AIMPTestProject.picture(200, 100)), ("Meters.img", AIMPTestProject.picture(200, 60)),
+                     ("Cassette.img", AIMPTestProject.picture(200, 100))])
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        wait(for: [Self.expectation { view.drawnFrame != nil && !view.refits.measuring }], timeout: 10)
+
+        runtime.setVisible("Meters", true)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 100), "not measured on the main thread")
+        XCTAssertTrue(view.refits.measuring)
+        view.renderNow()
+        XCTAssertTrue(view.refits.renderWaits, "the frame waits for the size it shows at")
+        wait(for: [Self.expectation { view.drawnFrame?.image.height == 150 }], timeout: 10)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 150), "grown to hold the panel")
+    }
+
+    /// Met once `test` holds, polled on the main actor.
+    private static func expectation(_ test: @escaping @MainActor () -> Bool) -> XCTestExpectation {
+        XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { test() } }, object: nil)
     }
 
     func testCassette3DGrowsForItsVUMeters() throws {

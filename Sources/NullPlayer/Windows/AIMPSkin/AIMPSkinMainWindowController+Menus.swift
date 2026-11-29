@@ -5,8 +5,10 @@ extension AIMPSkinMainWindowController {
     /// NullPlayer's menu like one a skin pops up (`AIMPSkinPopup`): the EQ presets; the playlist's,
     /// through `PlaylistMenuBuilder` over the skin playlist's selection (`playlist`): the whole menu, its
     /// Remove and Misc sections, adding files; and the library window's own (adding to the library,
-    /// rescanning it). `clickedRow` is the playlist row a right-click was over.
-    @MainActor static func popupMenu(_ popup: AIMPSkinPopup, playlist: AIMPSkinPlaylistMenuTarget, clickedRow: Int?) -> NSMenu {
+    /// rescanning it). `clickedRow` is the playlist row a right-click was over. Nil for the menus the
+    /// view handles itself: a skin's own (`AIMPSkinMainView.menu`), and one with no stand-in, which
+    /// opens nothing.
+    @MainActor static func popupMenu(_ popup: AIMPSkinPopup, playlist: AIMPSkinPlaylistMenuTarget, clickedRow: Int?) -> NSMenu? {
         let engine = WindowManager.shared.audioEngine
         let menu = NSMenu()
         // Items honour their own enabled state.
@@ -26,8 +28,7 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Add URL…") { _ = PlaylistMenuBuilder.promptAddURL() })
             menu.addItem(ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} })
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
-        // The view builds a skin's own menus (`AIMPSkinMainView.menu`); an unavailable one opens nothing.
-        case .custom, .unavailable: break
+        case .custom, .unavailable: return nil
         case .managePlaylist:
             menu.addItem(ClosureMenuItem(title: "Load Playlist…") { _ = PlaylistMenuBuilder.promptLoadPlaylist() })
             menu.addItem(ClosureMenuItem(title: "Save Playlist…") { PlaylistMenuBuilder.promptSaveQueue() })

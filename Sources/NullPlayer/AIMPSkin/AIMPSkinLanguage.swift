@@ -79,10 +79,11 @@ enum AIMPSkinLanguage {
     /// not read is a finding (`documents`), and reads as no strings.
     static func strings(in documents: AIMPSkinDocuments, preferred: [String]) -> [String: String] {
         let archive = documents.archive
+        // Two files of one language in different folders: the first by entry name, the same every load.
         var files: [String: AIMPSkinArchive.Entry] = [:]
-        for entry in archive.entries.values {
+        for (_, entry) in archive.entries.sorted(by: { $0.key < $1.key }) {
             let name = (entry.name as NSString).lastPathComponent.lowercased()
-            guard name.hasSuffix(".lng") else { continue }
+            guard name.hasSuffix(".lng"), files[String(name.dropLast(4))] == nil else { continue }
             files[String(name.dropLast(4))] = entry
         }
         func read(_ name: String) -> [String: String] {

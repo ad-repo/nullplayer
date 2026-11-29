@@ -225,7 +225,7 @@ extension AIMPSkinScript {
                 assign(name, try evaluate(value))
             case .assignElement(let name, let index, let value):
                 let value = try evaluate(value)
-                let index = AIMPSkinScript.integer(try evaluate(index).number)
+                let index = AIMPSkinFormat.integer(try evaluate(index).number)
                 // An array declared through a type alias starts as a plain variable.
                 var elements: [Int: Value] = [:]
                 if case .array(let existing) = lookup(name) ?? .none { elements = existing }
@@ -251,7 +251,7 @@ extension AIMPSkinScript {
                     try execute(otherwise)
                 }
             case .loop(let name, let from, let to, let down, let body):
-                let from = AIMPSkinScript.integer(try evaluate(from).number), to = AIMPSkinScript.integer(try evaluate(to).number)
+                let from = AIMPSkinFormat.integer(try evaluate(from).number), to = AIMPSkinFormat.integer(try evaluate(to).number)
                 guard down ? from >= to : from <= to else { return }
                 for i in stride(from: from, through: to, by: down ? -1 : 1) {
                     assign(name, .number(Double(i)))
@@ -468,7 +468,7 @@ extension AIMPSkinScript {
             for selector in designator.selectors {
                 switch selector {
                 case .index(let index):
-                    value = element(of: value, AIMPSkinScript.integer(try evaluate(index).number))
+                    value = element(of: value, AIMPSkinFormat.integer(try evaluate(index).number))
                 case .member(let member, let arguments, let subscripts):
                     let arguments = try arguments.map(evaluate)
                     guard let subscripts else {
@@ -479,7 +479,7 @@ extension AIMPSkinScript {
                         value = try method(value, member, arguments + subscripts.map(evaluate))
                     } else {
                         value = try method(value, member, arguments)
-                        if let first = subscripts.first { value = element(of: value, AIMPSkinScript.integer(try evaluate(first).number)) }
+                        if let first = subscripts.first { value = element(of: value, AIMPSkinFormat.integer(try evaluate(first).number)) }
                     }
                 }
             }

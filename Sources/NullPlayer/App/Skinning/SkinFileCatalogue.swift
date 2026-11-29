@@ -60,7 +60,7 @@ extension SkinFileCatalogue {
     /// one clears the selection.
     func removeSkin(named name: String) async throws {
         guard let skin = skin(named: name) else { throw SkinFileCatalogueError.notInstalled(family: Self.family, name: name) }
-        for file in Self.skinFilesByName(in: folder)[Self.nameKey(skin.name, in: folder)] ?? [] { try await folder.remove(file) }
+        for file in Self.skinFilesByName(in: folder)[Self.nameKey(in: folder)(skin.name)] ?? [] { try await folder.remove(file) }
         selection.forget(name)
     }
 
@@ -83,8 +83,10 @@ extension SkinFileCatalogue {
     static func installAll(_ files: [URL], into folder: SkinInstallFolder,
                            validate: (URL) async throws -> Void) async throws -> [InstalledSkinFile] {
         var names = Set<String>()
-        // Without regard to case: on a case-insensitive volume `Theme.acs4` and `theme.acs4` are one file.
-        let files = files.filter { names.insert($0.deletingPathExtension().lastPathComponent.lowercased()).inserted }
+        // As the folder's volume tells names apart (`nameKey`): on a case-insensitive one `Theme.acs4`
+        // and `theme.acs4` are one file.
+        let key = nameKey(in: folder)
+        let files = files.filter { names.insert(key($0.deletingPathExtension().lastPathComponent)).inserted }
         let skins = files.map { destination(of: $0, in: folder) }
         try await folder.commitAll(zip(files, skins).map { ($0, $1.url, "." + $1.url.pathExtension) }, validate: validate) { setAside in
             for skin in skins { try await removeOtherFiles(of: skin, in: folder, remove: setAside) }
@@ -106,7 +108,7 @@ extension SkinFileCatalogue {
     /// remove it fails the install; one it does not prefer is left if it will not go.
     private static func removeOtherFiles(of skin: InstalledSkinFile, in folder: SkinInstallFolder,
                                          remove: (URL) async throws -> Void) async throws {
-        let files = skinFilesByName(in: folder)[nameKey(skin.name, in: folder)] ?? []
+        let files = skinFilesByName(in: folder)[nameKey(in: folder)(skin.name)] ?? []
         let ownRank = rank(of: skin.url)
         for other in files where !isSameFile(other, skin.url) {
             if rank(of: other) < ownRank { try await remove(other) } else { try? await remove(other) }
@@ -118,11 +120,11 @@ extension SkinFileCatalogue {
     }
 
     /// A skin name as the folder's volume tells names apart: on a case-insensitive volume `Theme` and
-    /// `theme` are one name, so `theme.acs4` replaces `Theme.acs5`.
-    private static func nameKey(_ name: String, in folder: SkinInstallFolder) -> String {
+    /// `theme` are one name, so `theme.acs4` replaces `Theme.acs5`. The volume is asked once, here.
+    private static func nameKey(in folder: SkinInstallFolder) -> (String) -> String {
         let caseSensitive = (try? folder.url.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames ?? false
-        return caseSensitive ? name : name.lowercased()
+        return caseSensitive ? { $0 } : { $0.lowercased() }
     }
 
     /// Whether `a` and `b` are one file on disk: on a case-insensitive volume `Deck.SGF` and
@@ -138,10 +140,11 @@ extension SkinFileCatalogue {
     /// The visible skin files in `folder` by skin name (`nameKey`), each name's in `fileExtensions` order.
     private static func skinFilesByName(in folder: SkinInstallFolder) -> [String: [URL]] {
         var ranked: [String: [(rank: Int, url: URL)]] = [:]
+        let key = nameKey(in: folder)
         for file in (try? folder.fileManager.contentsOfDirectory(atPath: folder.url.path)) ?? [] where !file.hasPrefix(".") {
             let url = folder.url.appendingPathComponent(file)
             guard let rank = fileExtensions.firstIndex(of: url.pathExtension.lowercased()) else { continue }
-            ranked[nameKey(url.deletingPathExtension().lastPathComponent, in: folder), default: []].append((rank, url))
+            ranked[key(url.deletingPathExtension().lastPathComponent), default: []].append((rank, url))
         }
         return ranked.mapValues { $0.sorted { $0.rank < $1.rank }.map(\.url) }
     }

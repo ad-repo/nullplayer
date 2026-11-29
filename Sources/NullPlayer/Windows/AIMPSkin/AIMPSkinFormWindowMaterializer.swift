@@ -37,10 +37,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     private var records: AIMPSkinStore.Skin?
     /// Whether each recordable form was last shown, as stored for this skin.
     private var recorded: [String: Bool] = [:]
-    /// Off until the skin is up, so neither a teardown's hides nor a load's carry are recorded.
-    var recordsVisibility = false
-    /// What one of the forms draws changed size or content: the controller shows and hides by it.
-    var onContentChange: (() -> Void)?
+    /// On while a skin's forms are made (`rebuild`), off once they go (`teardown`), so a teardown's
+    /// hides are never recorded. A skin's carry of the playlist and library is not either: those two
+    /// forms are never recorded (`isRecordable`).
+    private var recordsVisibility = false
     /// A form's window was ordered out (`update`): the library browser it may hold goes back to a view
     /// still on screen.
     var onFormHidden: ((AIMPSkinMainView) -> Void)?
@@ -53,11 +53,12 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     // MARK: - The skin's forms
 
-    /// Puts away the outgoing skin's windows and makes a view for each of the forms of `runtime`'s
-    /// skin that opens a window (none for nil), drawing from `runtime` like `main`, whose menus they
-    /// share. What is kept of the skin is the runtime's (`AIMPSkinRuntime.records`).
-    func rebuild(runtime: AIMPSkinRuntime?, like main: AIMPSkinMainView) {
-        teardown()
+    /// Makes a view for each of the forms of `runtime`'s skin that opens a window (none for nil),
+    /// drawing from `runtime` at `scale`, answering to `delegate` as the deck's view does (its menus:
+    /// Teac Audio System's PRESETS key is on its equalizer window). The outgoing skin's are put away
+    /// first (`teardown`). What is kept of the skin is the runtime's (`AIMPSkinRuntime.records`).
+    func rebuild(runtime: AIMPSkinRuntime?, scale: CGFloat, delegate: AIMPSkinMainViewDelegate?) {
+        precondition(views.isEmpty && windows.isEmpty, "rebuild after teardown")
         self.runtime = runtime
         records = runtime?.records
         recorded = records?.visibility ?? [:]
@@ -66,16 +67,12 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             view.formName = companion.name
             // Until it has a window it draws only to measure what it shows.
             view.drawsWithoutWindow = false
+            view.delegate = delegate
             view.runtime = runtime
-            view.uiScale = main.uiScale
-            view.extraMenuItems = main.extraMenuItems
-            // Teac Audio System's PRESETS key is on its equalizer window.
-            view.popupMenu = main.popupMenu
-            view.playlistCommands = main.playlistCommands
-            view.onLibraryArea = main.onLibraryArea
-            view.onContentChange = { [weak self] in self?.onContentChange?() }
+            view.uiScale = scale
             views[companion.name] = view
         }
+        recordsVisibility = runtime != nil
     }
 
     /// Seeds `state` with whether each form other than the playlist and library was last shown with
@@ -105,8 +102,8 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     }
 
     /// Shows the forms `flow` has visible, undocked and drawing something while the deck shows, making
-    /// each form's window the first time; hides the rest. Records which forms are shown once the skin
-    /// is up (`recordsVisibility`).
+    /// each form's window the first time; hides the rest. Records which forms are shown while the
+    /// skin's forms are up (`recordsVisibility`).
     func update(_ flow: AIMPSkinDataflow, deck: NSWindow) {
         for (name, view) in views {
             let visible = flow.isVisible(name)
@@ -148,10 +145,6 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         window.setAccessibilityIdentifier("AIMPSkinForm_\(name)")
         window.delegate = self
         window.contentView = view
-        view.onDisplaySizeChange = { [weak window, weak view] in
-            guard let window, let view else { return }
-            Self.fit(window, to: view)
-        }
         windows[name] = FormWindow(window: window)
         return window
     }
@@ -171,6 +164,12 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// Every form's view reports its library area again (`AIMPSkinMainView.reportLibraryArea`).
     func reportLibraryAreas() {
         for view in views.values { view.reportLibraryArea() }
+    }
+
+    /// What `view` shows changed size: its form's window, once it has one, refits.
+    func fitWindow(of view: AIMPSkinMainView) {
+        guard let name = view.formName, views[name] === view, let window = windows[name]?.window else { return }
+        Self.fit(window, to: view)
     }
 
     /// The UI scale changed: every form draws and fits at it.
@@ -204,9 +203,8 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
         window.setFrameOrigin(frame.origin)
         if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
-        if ProcessInfo.processInfo.environment["AIMP_PLACE_TRACE"] == "1" {
-            NSLog("[aimp/place] %@ %@", form.name, NSStringFromRect(window.frame))
-        }
+        let trace = PlayerUIControllerFamily.aimp.placeTrace
+        if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
     }
 
     /// `frame` where the skin puts it, kept wholly on `screen` (Red Bias 2.0's skin settings under its

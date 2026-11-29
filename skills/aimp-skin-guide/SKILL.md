@@ -46,7 +46,9 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     why it cannot), and make a value outside it (`AIMPSkinCache`).
   - Each form's `AIMPSkinMainView` draws and takes the pointer; its state is in collaborators: the
     press under way (`AIMPSkinPress`: held target, drag hand-over, hold timer), the form's size and
-    the user's sizing (`AIMPSkinSizing`), and the quick search's text field (`AIMPSkinSearchField`).
+    the user's sizing (`AIMPSkinSizing`, refitted to a page turned or an item shown by a measure
+    made on the AIMP queue, the form's next frame waiting for it), and the quick search's text field
+    (`AIMPSkinSearchField`).
     What it hovers and holds, and each gauge it eases, is keyed by the control's identity
     (`AIMPSkinControl.ID`, numbered by the index), never its name. The skin's other windows are
     `AIMPSkinFormWindowMaterializer`'s, on `WMPViewWindowMaterializer`'s pattern: a view per form
@@ -64,7 +66,7 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     starts and finishes are counted, and background fetches begun, on the engine's events. The
     skin's library lists keep no library model: they are NullPlayer's library browser, one per skin
     (`AIMPSkinLibraryHost` over `EmbeddedLibraryBrowserSurface`), mounted over the lists' area in
-    whichever view reports one (`AIMPSkinMainView.onLibraryArea`), the view's `hitTest` giving it its
+    whichever view reports one (`AIMPSkinMainViewDelegate`, the window controller every view answers to), the view's `hitTest` giving it its
     clicks (`reference/layout.md` § *Playlist and library windows*).
   - A frame reads `AIMPSkinHostState`: the player's snapshot (the runtime's latest), the drawing
     window's feedback (`AIMPSkinFrameFeedback`: clock, meters, pointer, last frame's rows and

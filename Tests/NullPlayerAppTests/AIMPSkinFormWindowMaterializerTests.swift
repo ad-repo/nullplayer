@@ -121,7 +121,6 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     func testWhetherAFormWasShownIsKeptPerSkin() throws {
         let store = store()
         var (materializer, runtime) = try make(store)
-        materializer.recordsVisibility = true
         runtime.state.script["Speaker"].visible = true
         materializer.update(runtime.flow, deck: deck)
         materializer.teardown()
@@ -149,7 +148,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.scripts.timing = .inline
         deckView.runtime = runtime
         let materializer = AIMPSkinFormWindowMaterializer()
-        materializer.rebuild(runtime: runtime, like: deckView)
+        materializer.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: nil)
         return (materializer, runtime)
     }
 

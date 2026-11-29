@@ -1,11 +1,31 @@
 import Foundation
 
-/// Sizes and lengths as AIMP 5.40 writes them, for its templates, its playlist and its displays.
+/// Numbers, sizes and lengths as AIMP 5.40 takes and writes them, for its scripts, layout, templates,
+/// playlist and displays.
 enum AIMPSkinFormat {
+    /// A skin's number as a whole one, toward zero as Delphi's `Trunc` takes it: an index, a loop
+    /// bound, a position, a character code. A number no `Int` holds (`1e300`, or a text such as
+    /// `'inf'` or `'nan'` read as a number) stops at the nearest end, and NaN reads 0, where a bare
+    /// `Int(_:)` would bring the app down on a skin's arithmetic.
+    static func integer(_ number: Double) -> Int {
+        guard !number.isNaN else { return 0 }
+        let whole = number.rounded(.towardZero)
+        if whole >= Double(Int.max) { return .max }
+        if whole <= Double(Int.min) { return .min }
+        return Int(whole)
+    }
+
+    /// A timer's or animator's interval in seconds as AIMP keeps it: both run on Windows timers, which
+    /// fire on 15.6 ms ticks, so an interval waits for the next tick at or after it (Revox's 18 ms
+    /// reels turn every 31 ms), and skins are tuned so. An animator asks for at least a millisecond.
+    static func tickedInterval(_ milliseconds: Double) -> Double {
+        (milliseconds / 15.625).rounded(.up) * 15.625 / 1_000
+    }
+
     /// A size in bytes: two decimals in the largest unit under it ("344.61 KB", "5.05 MB"), and whole
     /// bytes below a kilobyte ("0 B" for an empty playlist).
     static func size(_ bytes: Double) -> String {
-        guard bytes >= 1024 else { return "\(AIMPSkinScript.integer(max(0, bytes))) B" }
+        guard bytes >= 1024 else { return "\(integer(max(0, bytes))) B" }
         let units = ["KB", "MB", "GB", "TB"]
         var value = bytes / 1024, unit = 0
         while value >= 1024, unit < units.count - 1 { value /= 1024; unit += 1 }

@@ -27,20 +27,24 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// All-In-One's 624-px window and Euphoria Remix (All-In-One)'s 628-px one only grow down, into
     /// their playlist, and their equalizer panels have no stretching columns to widen by.
     var windowWidthFixed: Bool
+    /// The player's EQ is AIMP 5's 20 bands, numbered from 0 (`.acs5`), rather than AIMP 4's 18 from
+    /// 1 (`AIMPSkinPlayerSnapshot.eqBand`).
+    var aimp5Equalizer: Bool
 
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
     init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
-         controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false) {
+         controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false) {
         (self.delphiColors, self.classicPlaylist, self.sizesBySkinState, self.listKeepsRoom, self.controlsOutliveItems)
             = (delphiColors, classicPlaylist, sizesBySkinState, listKeepsRoom, controlsOutliveItems)
-        self.windowWidthFixed = windowWidthFixed
+        (self.windowWidthFixed, self.aimp5Equalizer) = (windowWidthFixed, aimp5Equalizer)
     }
 
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil
         self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !(fromINI && format == .acs3), controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp)
+                  listKeepsRoom: !(fromINI && format == .acs3), controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
+                  aimp5Equalizer: format == .acs5)
     }
 }

@@ -2465,7 +2465,7 @@ class WindowManager {
                 window.setFrameOrigin(origin)
                 isSnappingWindow = false
                 releaseClosedWindowSlots(under: window)
-                if ProcessInfo.processInfo.environment[uiMode.controllerFamily.placeTrace.flag] == "1" {
+                if uiMode.controllerFamily.placeTrace.isOn {
                     NSLog("[place/tile] hosted %@", NSStringFromRect(window.frame))
                 }
                 postLayoutChangeNotification()
@@ -6195,16 +6195,17 @@ class WindowManager {
     /// family where the windows genuinely cannot be recovered by hand.
     ///
     /// "Default positions" means what the first launch meant: the player re-centred, then every
-    /// materialized view re-placed through the same clamped tiler that placed it originally, in
-    /// `openPresentations` order. `WMPViewWindowMaterializer.place` is once-only by design, so this
-    /// walks the tiler directly rather than through it.
+    /// materialized view re-placed through the same clamped tiler that placed it originally, in the
+    /// order the provider lists them (`managedSkinWindows`: `.wmz`'s in `openPresentations` order).
+    /// Both materializers' `place` (`WMPViewWindowMaterializer`, `AIMPSkinFormWindowMaterializer`)
+    /// are once-only by design, so this walks the tiler directly rather than through them.
     private func snapSkinOwnedWindowsToDefaultPositions(_ provider: SkinOwnedWindowsProviding) {
         guard let playerWindow = provider.window,
               snapHostedFamilyToDefaultPositions(playerWindow: playerWindow, skinWindows: provider.managedSkinWindows.map(\.window))
         else { return }
 
         let trace = uiMode.controllerFamily.placeTrace
-        if ProcessInfo.processInfo.environment[trace.flag] == "1" {
+        if trace.isOn {
             NSLog("[%@/place] snap-to-default player %@", trace.tag, NSStringFromRect(playerWindow.frame))
             for window in provider.managedSkinWindows.map(\.window) {
                 NSLog("[%@/place] snap-to-default %@ %@",

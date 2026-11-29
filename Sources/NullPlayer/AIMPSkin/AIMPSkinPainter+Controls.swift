@@ -39,7 +39,7 @@ extension AIMPSkinPainter {
     /// the last by `-indent`. A one-digit display of a one-frame image is a picture the value picks.
     func drawDigits(_ image: AIMPSkinImage?, value: Double, digits: AIMPControlClass.Digits, in rect: CGRect) {
         guard let image else { return }
-        let number = max(0, AIMPSkinScript.integer(value))
+        let number = max(0, AIMPSkinFormat.integer(value))
         let size = image.frameSize, indent = CGFloat(digits.indent), declared = min(digits.places ?? 0, Self.mostPlaces)
         // No `Digits`: as many as the box holds, the number to the right, the places before it
         // blank when the strip has a blank (TEAC CD-RW890's VOLUME and minutes: three in 57 px,

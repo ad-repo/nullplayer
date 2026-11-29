@@ -26,7 +26,7 @@ extension AIMPSkinIndex {
             let text = node.tag == "property" && node["name"] == "Expression" ? node["value"] : node["Expression"]
             if let text, names.expressions[text] == nil, let compiled = AIMPSkinExpression(text) { names.expressions[text] = compiled }
         }
-        onLoaded = schemaNodes.first { $0.tag == "form" && $0["name"] == "AIMPMainForm" }?.properties["OnLoaded"]?["value"]
+        onLoaded = schemaNodes.first { $0.tag == "form" && $0["name"] == AIMPFormRole.mainForm }?.properties["OnLoaded"]?["value"]
         let providerNodes = schema?.child("providers")?.children("provider") ?? []
         for node in providerNodes {
             if let name = node["name"], names.providers[name] == nil { names.providers[name] = AIMPProviderClass(node["class"]) }
@@ -180,12 +180,11 @@ extension AIMPSkinIndex {
         }
         func made(_ edge: Double?, _ entry: AIMPNode?) -> Sizing? {
             guard let edge else { return nil }
-            let asked = AIMPNode.numbers(entry?.properties["InitialSize"]?.reference)
-            return Sizing(edge: CGFloat(edge), initialSize: asked.count == 2 ? CGSize(width: asked[0], height: asked[1]) : nil)
+            return Sizing(edge: CGFloat(edge), initialSize: AIMPNode.size(entry?.properties["InitialSize"]?.reference))
         }
         var sizing: [String: Sizing] = [:]
         let root = main.descendants().first { $0.tag == "item" }
-        let mainEntry = entry("AIMPMainForm")
+        let mainEntry = entry(AIMPFormRole.mainForm)
         // The root item's value is read as written: one that is not a number reads no sizing.
         let rootEdge = root?.properties["SizingHitTestAreaWidth"]?.reference ?? mainEntry?.properties["SizingHitTestAreaWidth"]?.reference
         sizing[""] = made(rootEdge.flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil }, mainEntry)

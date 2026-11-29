@@ -35,7 +35,7 @@ extension AIMPSkinDataflow {
     func provider(_ control: AIMPSkinControl) -> AIMPSkinProvider? {
         switch control.input.moves {
         case .provider(let provider)?: return provider
-        case .equalizerBand(let n)?: return host.player.eqBand(aimp: n, aimp5: skin.archive.format == .acs5).map { .equalizerBand($0) }
+        case .equalizerBand(let n)?: return host.player.eqBand(aimp: n, aimp5: skin.index.dialect.aimp5Equalizer).map { .equalizerBand($0) }
         case nil: return nil
         }
     }
@@ -114,7 +114,7 @@ extension AIMPSkinDataflow {
     func concatenatorText(_ name: String, depth: Int = 0) -> String {
         guard depth < DepthLimit.concatenators, let provider = skin.index.providers[name] else { return "" }
         return memo.cached(\.texts, name, depth: depth) {
-            let expression = state.script[name].expression ?? provider.template ?? "%TextValue1"
+            let expression = state.script[name].expression ?? provider.template ?? AIMPSkinIndex.Provider.defaultTemplate
             return concatenation(provider.bindings.links, template: AIMPSkinLanguage.expanded(expression, strings: skin.strings), depth: depth)
         }
     }
@@ -128,7 +128,7 @@ extension AIMPSkinDataflow {
     /// and seconds, the playlist's length as hours, minutes and seconds and its size in MB; else
     /// the number (Technics' hue and saturation knobs read out their counters).
     static func text(of value: Double, read: AIMPSkinSource) -> String {
-        formatted(value, read: read) ?? String(AIMPSkinScript.integer(value.rounded()))
+        formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
     }
 
     /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:)`): the
@@ -136,11 +136,11 @@ extension AIMPSkinDataflow {
     static func formatted(_ value: Double, read: AIMPSkinSource) -> String? {
         switch read {
         case .player(.timeOfDay):
-            return String(format: "%02d:%02d", AIMPSkinScript.integer(value) / 3_600 % 24, AIMPSkinScript.integer(value) / 60 % 60)
+            return String(format: "%02d:%02d", AIMPSkinFormat.integer(value) / 3_600 % 24, AIMPSkinFormat.integer(value) / 60 % 60)
         case .player(.elapsed), .player(.duration), .player(.remaining), .player(.sleepTimer):
-            return AIMPSkinFormat.minutes(AIMPSkinScript.integer(value))
+            return AIMPSkinFormat.minutes(AIMPSkinFormat.integer(value))
         case .player(.playlistDuration), .table(.duration):
-            return AIMPSkinFormat.hours(AIMPSkinScript.integer(value))
+            return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
         case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count),
@@ -157,7 +157,7 @@ extension AIMPSkinDataflow {
         let link = control.bindings["AnimationFrameIndex"]
         // On a counter's position: the counter holds its steps too (`AIMPSkinScript.Engine.stepAnimators`).
         if let link, link.expression == nil, let source = link.source, skin.index.counterModule(source) != nil {
-            return min(max(AIMPSkinScript.integer(value(source, "Position")), 0), frames - 1)
+            return min(max(AIMPSkinFormat.integer(value(source, "Position")), 0), frames - 1)
         }
         if own, let name = control.name, let frame = state.animation[name].frame { return min(max(frame, 0), frames - 1) }
         // Another animator's frame (Technics SL-1200's blurred disc turns with its hidden plain one).
@@ -165,15 +165,15 @@ extension AIMPSkinDataflow {
            let leader = skin.index.animators[source], depth < DepthLimit.animatorLeaders {
             let leaderFrames = max(1, image(leader.picture)?.frameCount ?? 1)
             let frame = Double(animatorFrame(leader, own: false, frames: leaderFrames, depth: depth + 1))
-            return min(max(AIMPSkinScript.integer(link.shaped(frame)), 0), frames - 1)
+            return min(max(AIMPSkinFormat.integer(link.shaped(frame)), 0), frames - 1)
         }
-        if let index = boundValue(control, "AnimationFrameIndex") { return min(max(AIMPSkinScript.integer(index), 0), frames - 1) }
+        if let index = boundValue(control, "AnimationFrameIndex") { return min(max(AIMPSkinFormat.integer(index), 0), frames - 1) }
         let running = boundValue(control, "Accessibility").map { $0 != 0 } ?? (host.player.playState == .playing)
         // No interval is AIMP's default of none: the animator holds its first frame (RealPlayer 11's
         // VU meter glare, whose second frame is a white sheet).
         guard running, frames > 1, let asked = boundValue(control, "AnimationInterval") ?? control.animator?.interval
         else { return 0 }
-        let step = Int(host.feedback.clock / AIMPSkinScript.tickedInterval(max(1, asked))) % frames
+        let step = Int(host.feedback.clock / AIMPSkinFormat.tickedInterval(max(1, asked))) % frames
         let reversed = boundValue(control, "AnimationReversed").map { $0 != 0 } ?? (control.animator?.reversed ?? false)
         return reversed ? frames - 1 - step : step
     }

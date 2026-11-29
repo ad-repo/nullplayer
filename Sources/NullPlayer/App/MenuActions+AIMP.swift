@@ -2,12 +2,6 @@ import AppKit
 
 // MARK: - AIMP skins actions
 
-extension AIMPSkinMainWindowController {
-    static let mode = PlayerUIMode.aimp
-    static let feature = AppFeature.aimpSkinMode
-    static func importer() -> AIMPSkinImporter { AIMPSkinImporter() }
-}
-
 /// The Skins menu's AIMP entries; all but Get More are `SkinFileMainWindow`'s.
 @MainActor
 extension MenuActions {

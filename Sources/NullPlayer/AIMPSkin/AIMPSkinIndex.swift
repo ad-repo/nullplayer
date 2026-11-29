@@ -159,6 +159,11 @@ struct AIMPSkinIndex: Sendable {
         /// A counter's `Module` (its positions) and `PositionDefault`.
         let module: Int?
         let positionDefault: Int
+
+        /// A concatenator's template when it gives none: its first input's text.
+        static let defaultTemplate = "%TextValue1"
+        /// A timer's `Interval` when it gives none, ms.
+        static let defaultInterval: Double = 1_000
     }
 
 

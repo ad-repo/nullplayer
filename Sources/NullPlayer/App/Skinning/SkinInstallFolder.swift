@@ -56,19 +56,11 @@ struct SkinInstallFolder {
         do {
             for copy in staged {
                 var original: URL?
-                if fileManager.fileExists(atPath: copy.destination.path) {
-                    let aside = url.appendingPathComponent(".replaced-\(UUID().uuidString)")
-                    try fileManager.moveItem(at: copy.destination, to: aside)
-                    original = aside
-                }
+                if fileManager.fileExists(atPath: copy.destination.path) { original = try setAside(copy.destination) }
                 placed.append((copy.destination, original))
                 try fileManager.moveItem(at: copy.incoming, to: copy.destination)
             }
-            try await cleanup { file in
-                let aside = url.appendingPathComponent(".replaced-\(UUID().uuidString)")
-                try fileManager.moveItem(at: file, to: aside)
-                removed.append((file, aside))
-            }
+            try await cleanup { file in removed.append((file, try setAside(file))) }
         } catch {
             for entry in placed.reversed() {
                 try? fileManager.removeItem(at: entry.destination)
@@ -93,6 +85,13 @@ struct SkinInstallFolder {
         try await Task.detached(priority: .userInitiated) { [fileManager] in
             try fileManager.removeItem(at: installed)
         }.value
+    }
+
+    /// Moves `file` out of the way, hidden beside it, and returns where it went.
+    private func setAside(_ file: URL) throws -> URL {
+        let aside = url.appendingPathComponent(".replaced-\(UUID().uuidString)")
+        try fileManager.moveItem(at: file, to: aside)
+        return aside
     }
 
     private func stage(_ source: URL, suffix: String) throws -> URL {

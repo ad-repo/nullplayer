@@ -77,15 +77,25 @@ enum PlayerUIControllerFamily: CaseIterable {
     }
 
     /// The environment flag that logs where this family's windows are placed (`<flag>=1`), and the
-    /// tag its own lines carry.
-    var placeTrace: (flag: String, tag: String) {
+    /// tag its own lines carry. Classic and Original have no flag of their own: their placements log
+    /// under `.wal`'s, as they did before the families had one each.
+    var placeTrace: PlaceTrace {
         switch self {
-        case .wmp: return ("WMP_PLACE_TRACE", "wmp")
-        case .audion: return ("AUDION_PLACE_TRACE", "audion")
-        case .sonique: return ("SONIQUE_PLACE_TRACE", "sonique")
-        case .aimp: return ("AIMP_PLACE_TRACE", "aimp")
-        case .winampModern, .classic, .nullPlayerModern: return ("WINAMP_MODERN_PLACE_TRACE", "wal")
+        case .wmp: return PlaceTrace(flag: "WMP_PLACE_TRACE", tag: "wmp")
+        case .audion: return PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion")
+        case .sonique: return PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique")
+        case .aimp: return PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp")
+        case .winampModern, .classic, .nullPlayerModern: return PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
         }
+    }
+
+    /// A family's placement log: its environment flag and the tag its lines carry.
+    struct PlaceTrace {
+        let flag: String
+        let tag: String
+
+        /// Whether the flag is set (`<flag>=1`).
+        var isOn: Bool { ProcessInfo.processInfo.environment[flag] == "1" }
     }
 }
 

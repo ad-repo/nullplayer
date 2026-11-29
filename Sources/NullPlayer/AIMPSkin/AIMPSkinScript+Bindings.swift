@@ -152,7 +152,7 @@ extension AIMPSkinScript.Run {
             engine.ask(.action(action))
         } else if pin == "ActivePage", let pages = index.groups[source], !pages.isEmpty {
             // Wrapping, as a click turns it (`AIMPSkinRuntime.turnPage`): `Value - 1` on page 0 is the last.
-            let page = AIMPSkinDataflow.wrappedPage(AIMPSkinScript.integer(flow.value(of: link)), count: pages.count)
+            let page = AIMPSkinDataflow.wrappedPage(AIMPSkinFormat.integer(flow.value(of: link)), count: pages.count)
             engine.state.script[source].activePage = page
             // A mirrored page's group turns with it, as on a click.
             if let mirror = index.mirrors[pages[page]], let other = index.tabOf[mirror] {
@@ -163,7 +163,7 @@ extension AIMPSkinScript.Run {
         } else if pin == "Position", skin.index.providers[source]?.kind.isCounter == true {
             // As a script's own move: a counter stopped by a limit passes it on, so this run is
             // undone with it and both run again, rather than the move being lost.
-            try engine.movingCounter(source, to: flow.wrapped(AIMPSkinScript.integer(flow.value(of: link)), counter: source))
+            try engine.movingCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(flow.value(of: link)), counter: source))
         }
     }
 

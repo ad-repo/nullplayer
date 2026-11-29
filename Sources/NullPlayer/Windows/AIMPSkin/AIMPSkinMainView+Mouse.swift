@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 extension AIMPSkinMainView {
     // MARK: - Mouse
@@ -138,37 +139,35 @@ extension AIMPSkinMainView {
             playlistWheelRemainder -= CGFloat(whole)
             return whole
         }
-        /// No further than the last row at the foot of the list, as the renderer stops there.
-        func scrolled(_ top: Int, by step: Int, count: Int, visible: Int) -> Int {
-            min(max(0, min(top, max(0, count - visible)) + step), max(0, count - visible))
-        }
+        // Over the skin's playlist or its scroll bar: its rows, no further than the last row at the
+        // foot of the list, as the renderer stops there.
+        let maxTop: Int?
         switch target?.kind {
-        case .playlist(let rows):
-            let step = wholeRows()
-            guard step != 0 else { return }
-            skinState.lists.playlistTop = scrolled(lists.playlistTop, by: step, count: host.playlistIndices(matching: lists.playlistSearch).count,
-                                                   visible: rows.visible)
-        case .playlistScroll(let maxTop, _):
+        case .playlist(let rows): maxTop = max(0, host.playlistIndices(matching: lists.playlistSearch).count - rows.visible)
+        case .playlistScroll(let top, _): maxTop = top
+        default: maxTop = nil
+        }
+        if let maxTop {
             let step = wholeRows()
             guard step != 0 else { return }
             skinState.lists.playlistTop = min(max(0, min(lists.playlistTop, maxTop) + step), maxTop)
-        default:
-            // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or
-            // the trackpad's own distance.
-            let point = canvasPoint(event)
-            if let view = inputFrame?.targets.last(where: { target in
-                if case .viewScroll = target.kind { return target.isInSight(at: point) } else { return false }
-            }), case .viewScroll(let name, let maxTop, _) = view.kind {
-                let distance = event.hasPreciseScrollingDeltas ? -event.scrollingDeltaY : -event.scrollingDeltaY * 40
-                // Kept fractional, so a slow trackpad swipe's sub-pixel moves add up; the layout
-                // places the view at the whole pixel (`AIMPSkinLayout`).
-                let top = CGFloat(skinState.script[name].scrollTop ?? 0)
-                skinState.script[name].scrollTop = Double(min(max(0, top + distance), maxTop))
-                return
-            }
-            let steps = wheelStepper.steps(for: event)
-            if steps != 0 { wheel(over: target, steps: steps) }
+            return
         }
+        // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or
+        // the trackpad's own distance.
+        let point = canvasPoint(event)
+        if let view = inputFrame?.targets.last(where: { target in
+            if case .viewScroll = target.kind { return target.isInSight(at: point) } else { return false }
+        }), case .viewScroll(let name, let maxTop, _) = view.kind {
+            let distance = event.hasPreciseScrollingDeltas ? -event.scrollingDeltaY : -event.scrollingDeltaY * 40
+            // Kept fractional, so a slow trackpad swipe's sub-pixel moves add up; the layout
+            // places the view at the whole pixel (`AIMPSkinLayout`).
+            let top = CGFloat(skinState.script[name].scrollTop ?? 0)
+            skinState.script[name].scrollTop = Double(min(max(0, top + distance), maxTop))
+            return
+        }
+        let steps = wheelStepper.steps(for: event)
+        if steps != 0 { wheel(over: target, steps: steps) }
     }
 
     /// The wheel `steps` notches up (positive) or down over `target`: a control turns; anywhere else
@@ -335,7 +334,7 @@ extension AIMPSkinMainView {
     /// and where it stands; nil for one that moves the player.
     func counter(of provider: AIMPSkinProvider?) -> (name: String, module: Int, position: Int)? {
         guard case .named(let name)? = provider, let flow = runtime?.flow, let module = flow.skin.index.counterModule(name) else { return nil }
-        let position = AIMPSkinScript.integer(flow.value(name, "Position"))
+        let position = AIMPSkinFormat.integer(flow.value(name, "Position"))
         return (name, module, position)
     }
 
@@ -390,9 +389,8 @@ extension AIMPSkinMainView {
     /// (The probe's live run clicks through here too.)
     func activate(_ target: AIMPSkinTarget, at point: NSPoint) {
         switch target.kind {
-        case .page(let group, let step):
-            runtime?.turnPage(group, by: step)
-            refitPages()
+        // Every window the page turn changes refits (`AIMPSkinRuntime.state`).
+        case .page(let group, let step): runtime?.turnPage(group, by: step)
         case .handler(let handler): runtime?.runHandler(handler, sender: target.name)
         // A click is one notch of the wheel (`Value + ScrollDelta`: Denon DR-F8's MONITOR).
         case .counter(let name, let step): runtime?.stepCounter(name, by: step)
@@ -405,7 +403,8 @@ extension AIMPSkinMainView {
             guard let skin = runtime?.skin, let menu = skin.index.customMenus[name] else { return }
             self.menu(menu.items, for: target, at: point).popUp(positioning: nil, at: point, in: self)
         case .menu(.unavailable?): break
-        case .menu(let popup): (popup.flatMap { popupMenu?($0, nil, window) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
+        case .menu(let popup):
+            (popup.flatMap { delegate?.menu(for: $0, clickedRow: nil, in: window) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
@@ -478,7 +477,7 @@ extension AIMPSkinMainView {
         // Over the skin's playlist: NullPlayer's playlist menu, the row clicked selected first when it
         // is not already.
         if case .playlist = target.kind {
-            let menu = popupMenu?(.playlist, playlistIndex(target, at: point), window) ?? contextMenu()
+            let menu = delegate?.menu(for: .playlist, clickedRow: playlistIndex(target, at: point), in: window) ?? contextMenu()
             menu.popUp(positioning: nil, at: convert(event.locationInWindow, from: nil), in: self)
             return
         }
@@ -497,7 +496,7 @@ extension AIMPSkinMainView {
     /// NullPlayer's menu, under the skin's companion windows when it has any.
     func contextMenu() -> NSMenu {
         let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
-        let extra = extraMenuItems?() ?? []
+        let extra = delegate?.companionMenuItems() ?? []
         guard !extra.isEmpty else { return menu }
         menu.insertItem(.separator(), at: 0)
         for item in extra.reversed() { menu.insertItem(item, at: 0) }
@@ -507,18 +506,11 @@ extension AIMPSkinMainView {
     override func keyDown(with event: NSEvent) {
         // Delete takes the selected rows out of the skin's own playlist; Return plays the first. As
         // its menu's Remove and Play do (`AIMPSkinPlaylistMenuTarget`): never a row the search hides.
-        if let commands = playlistCommands, !skinState.lists.playlistSelection.isEmpty,
+        if let commands = delegate?.playlistCommands, !skinState.lists.playlistSelection.isEmpty,
            inputFrame?.targets.contains(where: { if case .playlist = $0.kind { true } else { false } }) == true {
-            if [KeyCode.delete, KeyCode.forwardDelete].contains(event.keyCode) { return commands.removeSelected(nil) }
-            if event.keyCode == KeyCode.return { return commands.playSelected(nil) }
+            if [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) { return commands.removeSelected(nil) }
+            if Int(event.keyCode) == kVK_Return { return commands.playSelected(nil) }
         }
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
     }
-}
-
-/// The keys the skin's lists take (`NSEvent.keyCode`).
-private enum KeyCode {
-    static let `return`: UInt16 = 36
-    static let delete: UInt16 = 51
-    static let forwardDelete: UInt16 = 117
 }

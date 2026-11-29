@@ -12,8 +12,9 @@ import AppKit
 final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     weak var runtime: AIMPSkinRuntime?
     weak var window: NSWindow?
-    /// Rebuilds the runtime's playlist rows from the engine's playlist now: the snapshot is otherwise
-    /// rebuilt a turn after a change, and a command between the two would read the old row numbers.
+    /// Brings the runtime's playlist rows up to the engine's playlist now, when a change is still to
+    /// land: the snapshot is otherwise rebuilt a turn after a change, and a command between the two
+    /// would read the old row numbers. Nothing to do when the rows are current.
     var refreshRows: (() -> Void)?
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
@@ -36,10 +37,13 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     private var shown: Set<Int> { Set(shownRows) }
 
+    /// Selects `rows` from `anchor`, as one change of the skin's state.
     private func select(_ rows: Set<Int>, anchor: Int?) {
         guard let runtime else { return }
-        runtime.state.lists.playlistSelection = rows
-        runtime.state.lists.playlistAnchor = anchor
+        var lists = runtime.state.lists
+        lists.playlistSelection = rows
+        lists.playlistAnchor = anchor
+        runtime.state.lists = lists
     }
 
     /// The track File Info is about: the one selected row, else the playing track.

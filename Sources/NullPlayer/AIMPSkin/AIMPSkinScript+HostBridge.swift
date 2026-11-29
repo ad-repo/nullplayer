@@ -220,7 +220,7 @@ extension AIMPSkinScript.Run {
         case (.visualData, .spectrum):
             let spectrum = flow.host.feedback.spectrum
             guard !spectrum.isEmpty else { return .number(0) }
-            let band = Int(Double(max(0, min(255, AIMPSkinScript.integer(args.last?.number ?? 0)))) / 256 * Double(spectrum.count))
+            let band = Int(Double(max(0, min(255, AIMPSkinFormat.integer(args.last?.number ?? 0)))) / 256 * Double(spectrum.count))
             return .number(spectrum[min(band, spectrum.count - 1)] * 100)
         default:
             throw Unsupported(what: "method \(member)(\(args.map(\.string).joined(separator: ","))) on \(target.described)")
@@ -255,7 +255,7 @@ extension AIMPSkinScript.Run {
         guard isKnown(object) else { return }
         switch (object.kind, AIMPSkinScript.Property(path)) {
         case (_, .activePage):
-            engine.state.script[name].activePage = AIMPSkinScript.integer(value.number)
+            engine.state.script[name].activePage = AIMPSkinFormat.integer(value.number)
         case (.player(let provider), .position):
             setPlayer(provider, value.number)
         // Effects NullPlayer lacks only move their knobs.
@@ -266,7 +266,7 @@ extension AIMPSkinScript.Run {
         case (.equalizer, .preamp):
             engine.setPreamp(AIMPSkinProvider.preamp.value(script: value.number))
         case (.equalizer, .band(let aimp)):
-            if let band = flow.host.player.eqBand(aimp: aimp, aimp5: skin.archive.format == .acs5) {
+            if let band = flow.host.player.eqBand(aimp: aimp, aimp5: skin.index.dialect.aimp5Equalizer) {
                 engine.setEqualizer(band: band, aimp: aimp, to: AIMPSkinProvider.equalizerBand(band).value(script: value.number))
             }
         case (.equalizer, _):
@@ -278,15 +278,15 @@ extension AIMPSkinScript.Run {
             // the counter stays where it was and this script stops too, so both run again.
             // Held through its `Module`, as a default, a binding or a key's step is: a scripted
             // counter's script runs on the wrapped position, and only when that moves.
-            let position = flow.wrapped(AIMPSkinScript.integer(value.number), counter: name)
-            let moved = AIMPSkinScript.integer(flow.value(name, "Position")) != position
+            let position = flow.wrapped(AIMPSkinFormat.integer(value.number), counter: name)
+            let moved = AIMPSkinFormat.integer(flow.value(name, "Position")) != position
             if moved, object.provider?.kind == .counter(scripted: true) {
                 try engine.movingCounter(name, to: position)
             } else {
                 engine.state.script[name].counter = position
             }
         case (_, .state) where object.element?.className == "StateDisplay":
-            engine.state.animation[name].frame = AIMPSkinScript.integer(value.number)
+            engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
             // Taking the control over afresh, the script's value holds until its `Visibility`
             // bindings next change from where they stand now (`Engine.pushVisibility`), not from the
@@ -312,7 +312,7 @@ extension AIMPSkinScript.Run {
         case (_, .opacity):
             engine.state.animation[name].opacity = min(255, max(0, value.number))
         case (_, .frameIndex):
-            engine.state.animation[name].frame = AIMPSkinScript.integer(value.number)
+            engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
             // Outside a frame (a click's handler) there is no clock: the next frame starts the
             // interval (`Engine.stepAnimators`), so the frame set shows for its full delay.
             let clock = flow.host.feedback.clock
@@ -347,7 +347,7 @@ extension AIMPSkinScript.Run {
             if case .number(let number) = value {
                 let colour = path.hasSuffix("Color") || path.contains("Color.") || path.contains("Colors.")
                 text = colour && !path.hasSuffix(".ID") && number >= 0 && number <= 0xFF_FFFF
-                    ? String(AIMPSkinColor.argb(delphi: Int64(number))) : String(AIMPSkinScript.integer(number))
+                    ? String(AIMPSkinColor.argb(delphi: Int64(number))) : String(AIMPSkinFormat.integer(number))
             } else {
                 text = value.string
             }
@@ -388,7 +388,7 @@ extension AIMPSkinScript.Run {
         case (.equalizer, .preamp):
             return .number(AIMPSkinProvider.preamp.script(value: flow.host.player.preamp))
         case (.equalizer, .band(let aimp)):
-            guard let band = flow.host.player.eqBand(aimp: aimp, aimp5: skin.archive.format == .acs5) else { return .number(0) }
+            guard let band = flow.host.player.eqBand(aimp: aimp, aimp5: skin.index.dialect.aimp5Equalizer) else { return .number(0) }
             return .number(AIMPSkinProvider.equalizerBand(band).script(value: flow.host.player.eqGains[band]))
         case (.equalizer, _):
             return .number(0)

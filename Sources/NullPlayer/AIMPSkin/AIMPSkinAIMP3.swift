@@ -159,7 +159,7 @@ extension AIMPSkinAIMP3 {
             func setting(_ key: String) -> String? { own?[key] }
             // Held as the layout's numbers are (`AIMPNode.numbers`): a size near `Int.max` would
             // round past it as a `CGFloat` and trap where it is made whole again.
-            func dimension(_ key: String) -> Int { min(max(Int(setting(key) ?? "") ?? 0, -1_000_000), 1_000_000) }
+            func dimension(_ key: String) -> Int { AIMPNode.held(Int(setting(key) ?? "") ?? 0) }
             guard let kind = Kind(custom: ini["CustomObjects", name], base: original(of: name, clones: clones), setting: setting) else {
                 return nil
             }

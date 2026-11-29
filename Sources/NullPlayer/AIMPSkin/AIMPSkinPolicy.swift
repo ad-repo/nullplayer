@@ -29,6 +29,10 @@ enum AIMPSkinPolicy {
     /// at most `decodedPixels`. The window holds a form to four times its natural size
     /// (`AIMPSkinSizing`), but the renderer is the engine's own entry and does not rely on it.
     static let frameSide = 32_768
+    /// The font files one skin's shelf holds together (`AIMPSkinFonts.shelf`): M5's three families
+    /// are a few MB, so a skin whose fonts sum past this is a bomb, not a type specimen. The ones past
+    /// it are left out.
+    static let fontBytes = 256 * 1_024 * 1_024
     /// AM0009. Nesting and node count of one binary or text XML document.
     static let xmlDepth = 256
     static let xmlNodes = 1_000_000

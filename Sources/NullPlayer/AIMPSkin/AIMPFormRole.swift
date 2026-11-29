@@ -9,9 +9,12 @@ import Foundation
 enum AIMPFormRole: Equatable {
     case main, menu, equalizer, visualization, info, lyrics, tray, dropWheel, quickFileInfo, playlist, library, other
 
+    /// The main form's name, which every AIMP 4 and 5 skin uses (its document is `AIMPMainForm.xml`).
+    static let mainForm = "AIMPMainForm"
+
     init(_ name: String) {
         switch name {
-        case "AIMPMainForm": self = .main
+        case Self.mainForm: self = .main
         // A skin-drawn menu window (AIMP-Cassette's, TC-MR2's).
         case "Menu": self = .menu
         case let n where n.contains("Equalizer"): self = .equalizer

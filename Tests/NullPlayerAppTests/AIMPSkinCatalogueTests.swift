@@ -97,20 +97,20 @@ final class AIMPSkinCatalogueTests: XCTestCase {
     }
 
     /// A file of the name that would still be the skin (`.acs5` over the `.acs4` installed) and will
-    /// not go fails the install, rather than reporting success while the old skin is what loads.
+    /// not go fails the install, rather than reporting success while the old skin is what loads; and
+    /// fails it all or none, as a zip's does: the `.acs4` is not left installed beside it.
     func testAnInstallFailsWhenAPreferredFileOfTheNameWillNotGo() async throws {
         let stuck = folder.appendingPathComponent("Deck.acs5")
-        try FileManager.default.createDirectory(at: stuck, withIntermediateDirectories: true)
-        let locked = stuck.appendingPathComponent("locked")
-        try Data("x".utf8).write(to: locked)
-        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.path)
-        addTeardownBlock { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+        try Data("x".utf8).write(to: stuck)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: stuck.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: stuck.path) }
         let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
         do {
             _ = try await importer.importSkins(from: try skinFile(named: "Deck.acs4"))
             XCTFail("the .acs5 that still wins was left and the install reported success")
         } catch {}
         XCTAssertNil(importer.selection.name)
+        XCTAssertEqual(files, ["Deck.acs5"], "the folder as it was")
     }
 
     /// Two imports at once of one name under two extensions: they run one after the other, so one

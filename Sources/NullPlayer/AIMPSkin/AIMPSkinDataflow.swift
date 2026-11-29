@@ -181,7 +181,7 @@ struct AIMPSkinDataflow {
             // Its own `Expression` too, as `concatenatorText` reads it: a script that replaces it
             // changes the text with no input moving, and one showing the playing track's fields
             // (`%TC`, `%T`) moves with them. Its inputs' fields (`%TextValue1`) are counted above.
-            let expression = state.script[name].expression ?? provider?.template ?? "%TextValue1"
+            let expression = state.script[name].expression ?? provider?.template ?? AIMPSkinIndex.Provider.defaultTemplate
             numbers.append(Double(expression.hashValue))
             if expression.replacingOccurrences(of: #"%(Text)?Value\d+"#, with: "", options: [.regularExpression, .caseInsensitive]).contains("%") {
                 numbers.append(Double(host.player.templateFingerprint(expression)))
@@ -239,7 +239,7 @@ struct AIMPSkinDataflow {
             if let held = state.script[name].counter { return Double(held) }
             guard let provider = skin.index.providers[name] else { return 0 }
             if let link = provider.bindings["Position"] {
-                return Double(wrapped(AIMPSkinScript.integer(value(of: link, depth: depth + 1)), counter: name))
+                return Double(wrapped(AIMPSkinFormat.integer(value(of: link, depth: depth + 1)), counter: name))
             }
             return Double(wrapped(provider.positionDefault, counter: name))
         }
@@ -252,7 +252,7 @@ struct AIMPSkinDataflow {
         let links = provider.bindings.links
         if provider.kind == .multiplexer {
             guard let selector = provider.bindings["Switch"] else { return 0 }
-            let picked = "value" + String(AIMPSkinScript.integer(value(of: selector, depth: depth + 1)))
+            let picked = "value" + String(AIMPSkinFormat.integer(value(of: selector, depth: depth + 1)))
             return links.first { $0.target?.lowercased() == picked }.map { value(of: $0, depth: depth + 1) } ?? 0
         }
         // No `Expression`: it passes its first value on (Office 2016's volume read-out; 28 corpus skins).

@@ -26,18 +26,19 @@ struct INIFile: Sendable {
         /// Every `key=value` line, in file order, duplicates included; each value as written, the
         /// spaces it ends with kept.
         fileprivate(set) var writtenLines: [(key: String, value: String)] = []
+        /// The same lines, each value without the spaces it ends with: trimmed once, as read.
+        fileprivate(set) var lines: [(key: String, value: String)] = []
         /// Lowercased key to its first value.
         private var first: [String: String] = [:]
 
         fileprivate init(name: String) { self.name = name }
 
-        /// The same lines, each value without the spaces it ends with.
-        var lines: [(key: String, value: String)] { writtenLines.map { ($0.key, Self.trimmingEnd($0.value)) } }
-
         fileprivate mutating func append(_ key: String, written: Substring) {
+            let trimmed = Self.trimmingEnd(written)
             writtenLines.append((key, String(written)))
+            lines.append((key, trimmed))
             let lower = key.lowercased()
-            if first[lower] == nil { first[lower] = Self.trimmingEnd(written) }
+            if first[lower] == nil { first[lower] = trimmed }
         }
 
         private static func trimmingEnd<Text: StringProtocol>(_ text: Text) -> String {

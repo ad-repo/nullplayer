@@ -1,0 +1,216 @@
+import Foundation
+import XCTest
+@testable import NullPlayer
+
+/// The index a skin's forms and `Schema.xml` build: forms, pages, sizing and companions.
+final class AIMPSkinIndexTests: XCTestCase {
+    // MARK: - The index
+
+    func testIndexReadsFormsAndSchema() throws {
+        let form = try AIMPTestProject.node("""
+        <layout><items>
+          <item name="Pages" class="LayoutTabbedGroup">
+            <items><item name="PageA"/><item name="PageB"/></items>
+          </item>
+          <item name="Meters"><properties><property name="InitialVisible" value="False"/></properties></item>
+        </items><controls>
+          <control name="Reel" class="Animator"/>
+          <control name="Selector" class="SliderMasked">
+            <properties><property name="Bindings">
+              <link Source="Mode" SourcePin="Position" TargetPin="Action" Expression="value+1"/>
+            </property></properties>
+          </control>
+        </controls></layout>
+        """)
+        let schema = try AIMPTestProject.node("""
+        <schema><providers>
+          <provider name="Mode" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider>
+          <provider name="Blink" class="LogicalOperatorTimer"/>
+          <provider name="Scale" class="Calculator"><properties><property name="Expression" value="value*2"/></properties></provider>
+        </providers></schema>
+        """)
+        let speakers = AIMPSkin.Companion(name: "Speakers", title: "Speakers", initiallyVisible: false, role: .other)
+        let index = AIMPSkinIndex(main: form, companions: [speakers], forms: ["Speakers": try AIMPTestProject.node("<form name=\"Speakers\"/>")],
+                                  schema: schema)
+
+        XCTAssertEqual(index.groups["Pages"], ["PageA", "PageB"])
+        XCTAssertEqual(index.tabOf["PageB"]?.group, "Pages")
+        XCTAssertEqual(index.tabOf["PageB"]?.index, 1)
+        XCTAssertTrue(index.names.items.isSuperset(of: ["Pages", "PageA", "Meters", "Speakers"]))
+        XCTAssertEqual(index.hiddenItems, ["Meters", "Speakers"])
+        XCTAssertEqual(index.animatorList.compactMap(\.name), ["Reel"])
+        XCTAssertEqual(index.timers.map(\.name), ["Blink"])
+        XCTAssertEqual(index.selectorCounters, ["Mode"])
+        XCTAssertEqual(index.counterModule("Mode"), 3)
+        XCTAssertNil(index.counterModule("Blink"), "not a counter")
+        XCTAssertEqual(Set(index.names.expressions.keys), ["value+1", "value*2"])
+        XCTAssertEqual(index.expression("value*2")?.evaluate(value: 4), 8)
+        XCTAssertEqual(index.expression("value-1")?.evaluate(value: 4), 3, "one the skin does not hold compiles now")
+    }
+
+    func testKeysBoundToPinsNothingAnswersAreDimmed() throws {
+        let schema = try AIMPTestProject.node("""
+        <schema><providers><provider name="Blink" class="LogicalOperatorTimer"/></providers></schema>
+        """)
+        let index = AIMPSkinIndex(main: try AIMPTestProject.node("<layout/>"), companions: [], schema: schema)
+        func dimmed(_ source: String, _ pin: String) throws -> Bool {
+            let key = AIMPSkinControl(try AIMPTestProject.node("""
+            <control name="Key" class="Button"><properties><property name="Bindings">
+              <link Source="\(source)" SourcePin="\(pin)" TargetPin="Action"/>
+            </property></properties></control>
+            """), id: .init(value: 1), index: index, controls: [])
+            return AIMPSkinLayout.unavailable(key, index: index)
+        }
+        XCTAssertTrue(try dimmed("MLTable", "GroupMode"), "the WMP skins' library view switch")
+        XCTAssertTrue(try dimmed("PlaylistTabs", "ScrollUp"), "their playlist tab arrows")
+        XCTAssertFalse(try dimmed("AIMPMainForm", "Maximize"), "the main window maximizes")
+        XCTAssertFalse(try dimmed("Blink", "Enabled"), "the skin's own provider: a script's to drive")
+    }
+
+    func testTabbedGroupsStartOnTheirFirstPageNotSavedHidden() throws {
+        let hidden = "<properties><property name=\"InitialVisible\" value=\"False\"/></properties>"
+        let form = try AIMPTestProject.node("""
+        <form name="AIMPMainForm">
+          <item name="Views" class="LayoutTabbedGroup">
+            <items><item name="Compact">\(hidden)</item><item name="Full"/></items>
+          </item>
+          <item name="Lone" class="LayoutTabbedGroup"><items><item name="Only">\(hidden)</item></items></item>
+          <item name="Plain" class="LayoutTabbedGroup"><items><item name="First"/><item name="Second">\(hidden)</item></items></item>
+        </form>
+        """)
+        let index = AIMPSkinIndex(main: form, companions: [], schema: nil)
+
+        XCTAssertEqual(index.initialPages["Views"], 1, "Unsquareable starts on its second page, the one saved shown")
+        XCTAssertEqual(index.initialPages["Lone"], 0, "every page saved hidden: the group still shows its first")
+        XCTAssertEqual(index.initialPages["Plain"], 0)
+        XCTAssertTrue(index.hiddenItems.isDisjoint(with: ["Compact", "Only", "Second"]),
+                      "a page shows by being its group's active one, not by what it was saved as")
+    }
+
+    @MainActor
+    func testMirroredPagesTurnTogetherAndShowAsTheActiveOne() throws {
+        func shownWith(_ other: String) -> String {
+            "<properties><property name=\"Bindings\"><link Source=\"\(other)\" SourcePin=\"Visibility\" TargetPin=\"Visibility\"/></property></properties>"
+        }
+        // Bento: the side panel's pages and the playlist's, each bound to show with the other.
+        let form = """
+        <layout><items>
+          <item name="Panel" class="LayoutTabbedGroup"><items>
+            <item name="Eko1">\(shownWith("ArtList"))</item><item name="Eko2">\(shownWith("ArtList2"))</item>
+          </items></item>
+          <item name="Side" class="LayoutTabbedGroup"><items>
+            <item name="ArtList">\(shownWith("Eko1"))</item><item name="ArtList2">\(shownWith("Eko2"))</item>
+          </items></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(skin.index.mirrors, ["Eko1": "ArtList", "ArtList": "Eko1", "Eko2": "ArtList2", "ArtList2": "Eko2"])
+
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        XCTAssertEqual(["Eko1", "ArtList", "Eko2", "ArtList2"].map { runtime.flow.value($0, "Visibility") }, [1, 1, 0, 0],
+                       "the first pages show: the pair no longer waits on itself")
+        let side = try XCTUnwrap(skin.index.form(nil)?.item(named: "ArtList2"))
+        XCTAssertFalse(runtime.flow.isShown(side), "a mirrored page off its group's active one takes no room")
+
+        // What watches the state (the windows shown, the pages refitted) sees both groups turn at once.
+        var seen: [[Int]] = []
+        runtime.onStateChange = { [unowned runtime] in seen.append(["Panel", "Side"].map { runtime.flow.activePage($0) }) }
+        runtime.turnPage("Panel", by: AIMPSkinStep("1"))
+        XCTAssertEqual(seen, [[1, 1]], "one change, never the panel turned and the playlist not")
+        XCTAssertEqual(runtime.flow.activePage("Side"), 1, "the playlist's group turns with the panel's")
+        XCTAssertEqual(["Eko1", "ArtList", "Eko2", "ArtList2"].map { runtime.flow.value($0, "Visibility") }, [0, 0, 1, 1])
+        XCTAssertTrue(runtime.flow.isShown(side))
+    }
+
+    func testAViewSwitchSizesTheWindowAndAModeSwitchLeavesIt() throws {
+        // Bento: a 100-px basic view of fixed width and a 300-px advanced one.
+        func page(_ name: String, _ width: Int, fixed: Bool = false) -> String {
+            "<item class=\"LayoutContainer\" name=\"\(name)\"><properties><property name=\"SizeMinimal\" value=\"\(width),50\"/>"
+                + (fixed ? "<property name=\"AllowResizeByWidth\" value=\"False\"/>" : "") + "</properties></item>"
+        }
+        let form = """
+        <layout><items>
+          <item class="LayoutTabbedGroup" name="Views"><items>\(page("Basic", 100, fixed: true))\(page("Advanced", 300))</items></item>
+        </items></layout>
+        """
+        let schema = #"<schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8)), ("Schema.xml", Data(schema.utf8))])
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        XCTAssertEqual(sizing.fixedWidth, 100, "the basic view holds the window to its width")
+        XCTAssertEqual(sizing.canvas.width, 100)
+        sizing.drag = (NSPoint(x: 0, y: 0), sizing.canvas, true, true)
+        XCTAssertEqual(sizing.dragged(to: NSPoint(x: 80, y: -20), scale: 1)?.width, 100, "dragged across, it keeps its width")
+
+        var state = AIMPSkinState()
+        state.script["Views"].activePage = 1
+        XCTAssertTrue(sizing.refitPagesNow(skin, state: state))
+        XCTAssertEqual(sizing.canvas.width, 300, "the advanced view's width")
+        XCTAssertNil(sizing.fixedWidth)
+        sizing.canvas.width = 420
+        XCTAssertFalse(sizing.refitPagesNow(skin, state: state), "nothing turned: the user's 420 px stay")
+        XCTAssertEqual(sizing.canvas.width, 420)
+
+        state.script["Views"].activePage = 0
+        XCTAssertTrue(sizing.refitPagesNow(skin, state: state))
+        XCTAssertEqual(sizing.canvas.width, 100)
+    }
+
+    /// A side panel saved hidden that a script shows makes the fixed page beside it the middle of
+    /// the window, not its width, as one saved shown does.
+    func testASidePanelAScriptShowsLeavesTheWindowWidthFree() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutTabbedGroup" name="Views"><items><item class="LayoutContainer" name="Basic"><properties>
+            <property name="SizeMinimal" value="100,50"/><property name="AllowResizeByWidth" value="False"/></properties></item></items></item>
+          <item name="Side"><properties><property name="Alignment" value="laLeft"/><property name="Size" value="40,50"/>
+            <property name="Visible" value="False"/></properties></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 100, "the side panel hidden: the page is the window")
+        var state = AIMPSkinState()
+        state.script["Side"].visible = true
+        XCTAssertNil(AIMPSkinRenderer.fixedWidth(skin, state: state), "shown by a script: the page is beside it")
+    }
+
+    func testDeclaredPlacementReadsSideAndOffset() throws {
+        func placement(_ value: String, _ margins: String) throws -> AIMPSkin.Companion.DeclaredPlacement? {
+            .init(try AIMPTestProject.node("<property name=\"Placement\" value=\"\(value)\" margins=\"\(margins)\"/>"))
+        }
+        XCTAssertEqual(try placement("1", "0,0,0,0")?.side, .above, "K-2's open glass lid stands on the deck")
+        XCTAssertEqual(try placement("2", "0,-626,12,0").map { [$0.side == .right, $0.offset == -626] }, [true, true],
+                       "Vilma M-212C's right speaker, its bottom level with the deck's")
+        XCTAssertEqual(try placement("0", "0,0,0,0")?.side, .left)
+        XCTAssertEqual(try placement("3", "0,10,0,10")?.offset, 10)
+        XCTAssertNil(try placement("7", "0,0,0,0"))
+        XCTAssertNil(AIMPSkin.Companion.DeclaredPlacement(nil))
+    }
+
+    func testCompanionsOpenBesideTheDeck() throws {
+        let deck = CGRect(x: 100, y: 500, width: 400, height: 200)
+        func origin(_ name: String, _ size: CGSize) -> CGPoint {
+            AIMPSkin.Companion(name: name, title: name, initiallyVisible: true, role: .other)
+                .origin(size: size, beside: deck, scale: 2)
+        }
+        XCTAssertEqual(origin("LSpeaker", CGSize(width: 80, height: 100)), CGPoint(x: 20, y: 600), "left, tops level")
+        XCTAssertEqual(origin("SpeakerRightWindow", CGSize(width: 80, height: 300)), CGPoint(x: 500, y: 500),
+                       "a speaker taller than the deck stands level with its bottom")
+        XCTAssertEqual(origin("Amplifier", CGSize(width: 300, height: 50)), CGPoint(x: 100, y: 450), "below, at its left edge")
+        XCTAssertEqual(origin("SpeakerWindow", CGSize(width: 80, height: 300)), CGPoint(x: 100, y: 200),
+                       "a tall speaker below stays below, clear of the deck")
+        let lid = try AIMPTestProject.node(#"<property name="Placement" value="1" margins="0,0,0,7"/>"#)
+        var k2 = AIMPSkin.Companion(name: "Lid", title: "Lid", initiallyVisible: true, role: .other)
+        k2.declaredPlacement = .init(lid)
+        XCTAssertEqual(k2.origin(size: CGSize(width: 200, height: 40), beside: deck, scale: 2), CGPoint(x: 200, y: 714),
+                       "declared above: centred, its offset scaled")
+    }
+}
+
+private extension AIMPSkinSizing {
+    /// A page turn's refit, measured here rather than on the AIMP queue.
+    mutating func refitPagesNow(_ skin: AIMPSkin, state: AIMPSkinState) -> Bool {
+        guard let refit = refit(skin, form: nil, state: state, pages: true, shown: false) else { return false }
+        return apply(Self.measure(refit))
+    }
+}

@@ -34,14 +34,16 @@ struct AIMPSkinImporter: SkinFileCatalogue {
     @discardableResult
     func importSkins(from source: URL) async throws -> [InstalledSkinFile] {
         let installed = try await Self.imports.enqueue { [folder] in
-            guard source.pathExtension.lowercased() == "zip" else { return [try await Self.install(source, into: folder)] }
+            // One file goes the zip's way too, all or none: the other files of its name are set aside
+            // and put back if one will not go, rather than the import failing with the skin replaced.
+            guard source.pathExtension.lowercased() == "zip" else { return try await Self.installAll([source], into: folder, validate: Self.validate) }
             let staging = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: staging) }
             // Every skin of the zip loads, as the copy being committed, before any is installed: one
             // that does not leaves the installed skins as they were, not some of them replaced.
             let files = try Self.unzipSkins(source, into: staging)
-            let skins = try await Self.installAll(files, into: folder) { url in _ = try await AIMPSkinLoader.load(file: url) }
+            let skins = try await Self.installAll(files, into: folder, validate: Self.validate)
             guard !skins.isEmpty else { throw AIMPSkinImportError.noSkinInZip(source.lastPathComponent) }
             return skins
         }.value
@@ -68,9 +70,8 @@ struct AIMPSkinImporter: SkinFileCatalogue {
         }
     }
 
-    private static func install(_ file: URL, into folder: SkinInstallFolder) async throws -> InstalledSkinFile {
-        try await install(file, into: folder) { url in _ = try await AIMPSkinLoader.load(file: url) }
-    }
+    /// A copy being committed is a skin when it loads.
+    @Sendable private static func validate(_ url: URL) async throws { _ = try await AIMPSkinLoader.load(file: url) }
 
     /// The skins of a zip, flattened into `directory` by file name, through `SkinZipExtraction` with
     /// AIMP's limits. A name is one skin, whatever its extension or folder in the zip: the first entry

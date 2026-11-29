@@ -65,9 +65,9 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     /// A tree the compiler does not take is a load-time finding, not a run that stops.
     func testAMalformedTreeDoesNotCompile() throws {
-        let unknown = try Self.node("<program><compoundstmt><gotostmt/></compoundstmt></program>")
+        let unknown = try AIMPTestProject.node("<program><compoundstmt><gotostmt/></compoundstmt></program>")
         XCTAssertThrowsError(try AIMPSkinScript.compile(unknown))
-        let dangling = try Self.node("""
+        let dangling = try AIMPTestProject.node("""
         <program><compoundstmt><assignstmt><dsgn><node text="X"/></dsgn><expr><number text="1"/><op text="+"/></expr></assignstmt>
         </compoundstmt></program>
         """)
@@ -79,7 +79,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// A counter's script gets its state as its `var` parameter, whatever the parameter is called,
     /// and what the script leaves there is the counter's new position.
     func testACounterStateParameterMayHaveAnyName() throws {
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="ALayout"/><type text="Integer"/></var></parameters>
           <compoundstmt><assignstmt><dsgn><node text="ALayout"/></dsgn>
@@ -92,7 +92,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// The counter's position binds its `State` parameter even where the schema declares a variable
     /// of the same name: the variable does not stand in for the position.
     func testACounterStateParameterShadowsASchemaVariable() throws {
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="Seen"/><type text="Integer"/></var></parameters>
           <compoundstmt><assignstmt><dsgn><node text="Seen"/></dsgn>
@@ -180,7 +180,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// A skin's `except` does not hide what the interpreter cannot do: the run stops, after its
     /// `finally`, and the gap shows.
     func testUnsupportedPassesThroughExcept() throws {
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <trystmt>
             <callstmt><dsgn><node text="NoSuchCall"/></dsgn></callstmt>
@@ -261,7 +261,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// optimized build only (`swift test -Xswiftc -O`); a debug build runs it about ten times slower.
     func testRunawayHostCallsStopWithinAFrame() throws {
         let engine = try Self.engine()
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <whilestmt><expr><number text="1"/></expr><compoundstmt>
             <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText3"/>
@@ -303,7 +303,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         func read(_ source: String, _ pin: String, player: AIMPSkinPlayerSnapshot = .probe) throws -> String? {
             let engine = AIMPSkinScript.Engine(skin: try Self.skin(schema: schema), host: AIMPSkinHostState(player: player),
                                                state: AIMPSkinState())
-            try engine.run(AIMPSkinScript.compile(Self.node("""
+            try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
               <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText"/>
                 <expr><string text="'\(source)'"/></expr><expr><string text="'\(pin)'"/></expr></dsgn></expr></assignstmt>
@@ -454,7 +454,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         let ranges = AIMPSkinScript.Budget.byteLimit / 256 + 1
         let budget = AIMPSkinScript.Budget()
         let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: .probe), state: AIMPSkinState(), budget: budget)
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           \(Self.assign("S", "<set>" + String(repeating: range, count: ranges) + "</set>"))
         </compoundstmt></procedure></program>
@@ -507,7 +507,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         func find(_ name: String) -> String { "<dsgn><node text=\"FindObject\"/><expr><string text=\"'\(name)'\"/></expr></dsgn>" }
         func run(_ statements: String) throws {
-            try engine.run(AIMPSkinScript.compile(Self.node(
+            try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
                 "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>")))
         }
         func move(_ name: String, into parent: String) throws {
@@ -563,7 +563,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     func testResourceAliasesAreHeldToTheStoreLimit() throws {
         let engine = try Self.engine()
         func repoint(_ id: String, to target: String) throws {
-            try engine.run(AIMPSkinScript.compile(Self.node("""
+            try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
               <callstmt><dsgn><node text="FindResource"/><expr><string text="'\(id)'"/></expr><node text="Set"/>
                 <expr><string text="'ID'"/></expr><expr><string text="'\(target)'"/></expr></dsgn></callstmt>
@@ -596,7 +596,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     func testAnExpressionDeeperThanTheLimitDoesNotCompile() throws {
         func program(operands: Int) throws -> AIMPNode {
             let chain = Array(repeating: #"<number text="1"/>"#, count: operands).joined(separator: #"<op text="+"/>"#)
-            return try Self.node("""
+            return try AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
               <assignstmt><dsgn><node text="Given"/></dsgn><expr>\(chain)</expr></assignstmt>
             </compoundstmt></procedure></program>
@@ -607,7 +607,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertThrowsError(try AIMPSkinScript.compile(program(operands: limit + 1)))
         XCTAssertNoThrow(try AIMPSkinScript.compile(program(operands: 100)))
         let unary = String(repeating: #"<op text="-"/>"#, count: 10_000) + #"<number text="1"/>"#
-        XCTAssertThrowsError(try AIMPSkinScript.compile(Self.node("""
+        XCTAssertThrowsError(try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Given"/></dsgn><expr>\(unary)</expr></assignstmt>
         </compoundstmt></procedure></program>
@@ -620,7 +620,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         let skin = try Self.skin(form: #"<layout><controls><control name="Knob" class="Button"/></controls></layout>"#)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         func set(_ path: String) throws {
-            try engine.run(AIMPSkinScript.compile(Self.node("""
+            try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
               <callstmt><dsgn><node text="FindObject"/><expr><string text="'Knob'"/></expr><node text="Set"/>
                 <expr><string text="'\(path)'"/></expr><expr><number text="1"/></expr></dsgn></callstmt>
@@ -674,7 +674,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// `Inc(X + 1)` is no variable to increment: `X` stays, and the run stops as unsupported.
     func testIncOfAComputedOperandLeavesTheVariable() throws {
         let engine = try Self.engine()
-        let program = try AIMPSkinScript.compile(Self.node("""
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           \(Self.assign("Given", "<number text=\"2\"/>"))
           <callstmt><dsgn><node text="Inc"/><expr><dsgn><node text="Given"/></dsgn><op text="+"/><number text="1"/></expr></dsgn></callstmt>
@@ -705,7 +705,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         var player = AIMPSkinPlayerSnapshot.probe
         player.playlistIndex = 0
         let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: player), state: AIMPSkinState())
-        try engine.run(AIMPSkinScript.compile(Self.node("""
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText3"/>
             <expr><string text="'prvPlayingFileInfo'"/></expr><expr><string text="'FileInfo'"/></expr>
@@ -733,7 +733,7 @@ final class AIMPSkinScriptTests: XCTestCase {
                 + "<callstmt>\(Self.call("B", "ExecuteAction", "Action"))</callstmt>"
         }
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
-        try engine.run(AIMPSkinScript.compile(Self.node("""
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           \(execute("acMode", "Position", "Value + 1"))\(execute("Info", "ActivePage", "Value - 1"))
         </compoundstmt></procedure></program>
@@ -753,7 +753,7 @@ final class AIMPSkinScriptTests: XCTestCase {
             <property name="PositionDefault" value="4"/><property name="Script" value="Keep"/></properties></provider></providers>
         """)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
-        try engine.run(AIMPSkinScript.compile(Self.node("""
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt><callstmt><dsgn><node text="FindObject"/><expr><string text="'Plain'"/></expr><node text="Set"/>
           <expr><string text="'Position'"/></expr><expr><number text="4"/></expr></dsgn></callstmt>
         <callstmt><dsgn><node text="FindObject"/><expr><string text="'Scripted'"/></expr><node text="Set"/>
@@ -832,7 +832,7 @@ final class AIMPSkinScriptTests: XCTestCase {
             "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
                 + "<expr><string text=\"'\(property)'\"/></expr><expr><number text=\"\(value)\"/></expr></dsgn></callstmt>"
         }
-        try engine.run(AIMPSkinScript.compile(Self.node("""
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>\(set("G", "Position", "1"))\(set("T", "Enabled", "0"))</compoundstmt></procedure></program>
         """)))
         engine.fireTimers()
@@ -849,10 +849,6 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     // MARK: - Helpers
 
-    static func node(_ xml: String) throws -> AIMPNode {
-        try AIMPNode.parse(Data(xml.utf8), name: "test.xml")
-    }
-
     /// FastScript's tree (`.fsxml`) of `object.method('arg'…)`.
     static func call(_ object: String, _ method: String, _ args: String...) -> String {
         "<dsgn><node text=\"\(object)\"/><node text=\"\(method)\"/>"
@@ -867,7 +863,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// `program` compiled and run once from a fresh state; its results are the skin's variables.
     private static func run(_ program: String) throws -> AIMPSkinScript.Engine {
         let engine = try engine()
-        try engine.run(AIMPSkinScript.compile(node(program)))
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(program)))
         return engine
     }
 
@@ -886,7 +882,7 @@ final class AIMPSkinScriptTests: XCTestCase {
           <variable name="Where" value="" valueType="String"/></variables>\(extra)</schema>
         """
         let entries = ([("AIMPMainForm.xml", form), ("Schema.xml", schema)] + more).map { ($0, Data($1.utf8)) }
-            + (try scripts.sorted { $0.key < $1.key }.map { ("\($0.key).fsxml", fsxml(try node($0.value))) }) + files
+            + (try scripts.sorted { $0.key < $1.key }.map { ("\($0.key).fsxml", fsxml(try AIMPTestProject.node($0.value))) }) + files
         return try AIMPSkinLoader.load(data: AIMPTestProject.data(entries))
     }
 

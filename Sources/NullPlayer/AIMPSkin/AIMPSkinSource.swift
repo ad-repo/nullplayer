@@ -102,7 +102,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
-            case ("AIMPMainForm", "nightmode"): self = .nightMode
+            case (AIMPFormRole.mainForm, "nightmode"): self = .nightMode
             case ("acPlayerShuffle", "state"), ("acPlayerShuffleMode", "state"): self = .shuffle
             case ("acPlayerRepeat", "state"), ("acPlayerRepeatPlaylist", "state"): self = .repeatAll
             case ("acMainStayOnTop", "state"): self = .stayOnTop
@@ -146,8 +146,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             }
         }
         switch (source, pin) {
-        case ("Main", "IsActive"), ("AIMPMainForm", "Visible"), ("AIMPMainForm", "IsActive"): return .value(1)
-        case ("AIMPMainForm", "StayOnTop"): return .player(.stayOnTop)
+        case ("Main", "IsActive"), (AIMPFormRole.mainForm, "Visible"), (AIMPFormRole.mainForm, "IsActive"): return .value(1)
+        case (AIMPFormRole.mainForm, "StayOnTop"): return .player(.stayOnTop)
         // AIMP 5: skins hide their speakers and warn below 4.6 (`< 4600`, or `< 460`).
         case ("acMainAbout", "Version"): return .value(5_000)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning

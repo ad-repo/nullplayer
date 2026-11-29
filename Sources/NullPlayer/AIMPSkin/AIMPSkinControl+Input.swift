@@ -154,11 +154,11 @@ extension AIMPSkinControl {
                     return .counter(name: source, step: AIMPSkinStep(link.expression ?? "Value + 1"))
                 }
                 switch (source, link.pin) {
-                case ("AIMPMainForm", "Minimize"): return .action(.mainMinimize)
+                case (AIMPFormRole.mainForm, "Minimize"): return .action(.mainMinimize)
                 // A window's own maximize key: the window fills the screen and back (the WMP skins'
                 // main form, the playlist's or library's window).
-                case (let frame, "Maximize") where index.companions.contains(frame) || frame == "AIMPMainForm": return .maximize
-                case ("AIMPMainForm", "StayOnTop"): return .action(.mainStayOnTop)
+                case (let frame, "Maximize") where index.companions.contains(frame) || frame == AIMPFormRole.mainForm: return .maximize
+                case (AIMPFormRole.mainForm, "StayOnTop"): return .action(.mainStayOnTop)
                 case (let frame, "Visible"): if let opens = AIMPFormRole(frame).opens { return opens }
                 default: break
                 }

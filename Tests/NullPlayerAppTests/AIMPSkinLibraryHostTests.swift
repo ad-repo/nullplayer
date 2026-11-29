@@ -99,6 +99,25 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// The views' delegates, held for the test (a view holds its delegate weakly).
+    private var delegates: [LibraryAreaDelegate] = []
+
+    /// Hands a view's library lists to `host`, as the window controller does; asks nothing else.
+    private final class LibraryAreaDelegate: AIMPSkinMainViewDelegate {
+        let host: AIMPSkinLibraryHost
+        let playlistCommands = AIMPSkinPlaylistMenuTarget()
+
+        init(host: AIMPSkinLibraryHost) { self.host = host }
+
+        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {
+            host.libraryArea(rect, colours: colours, in: view)
+        }
+        func companionMenuItems() -> [NSMenuItem] { [] }
+        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView) {}
+        func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
+    }
+
     private func make(beforeMounting: (AIMPSkinLibraryHost) -> Void = { _ in }) throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
         let window = SkinnedBorderlessWindow(contentRect: NSRect(x: 300, y: 300, width: 400, height: 240),
                                              styleMask: [.borderless], backing: .buffered, defer: false)
@@ -107,7 +126,9 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         window.contentView = view
         window.orderFront(nil)
         let host = AIMPSkinLibraryHost(fallbackStyle: AIMPSkinMainWindowController.unskinnedSurfaceStyle)
-        view.onLibraryArea = { view, rect, colours in host.libraryArea(rect, colours: colours, in: view) }
+        let delegate = LibraryAreaDelegate(host: host)
+        delegates.append(delegate)
+        view.delegate = delegate
         view.uiScale = 2
         view.scheduler.timing = .probe(clock: nil)
         beforeMounting(host)

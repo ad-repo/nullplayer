@@ -44,7 +44,7 @@ final class AIMPSkinLibraryHost {
         // A skin form's view off screen (its window ordered out, or not shown yet) never takes it,
         // even with no holder: the browser would sit in a window no one sees. It reports again as its
         // window shows (`AIMPSkinFormWindowMaterializer.update`).
-        if holder !== view, !view.drawsWithoutWindow, view.window?.isVisible != true { return }
+        if holder !== view, view.formName != nil, view.window?.isVisible != true { return }
         let surface = self.surface ?? make(scaledBy: view)
         if surface.view.superview !== view {
             surface.unmountFromHolder()

@@ -1,8 +1,10 @@
 import Foundation
 import XCTest
+@testable import NullPlayer
 
-/// AIMP project files (`ACSJ`, `.acs4proj`) the AIMP tests build their skins from, and the byte
-/// helpers they are written with: one encoder, rather than a copy per test class.
+/// AIMP project files (`ACSJ`, `.acs4proj`) the AIMP tests build their skins from, the byte helpers
+/// and pictures they are written with, and the documents they parse: one fixture, rather than a copy
+/// per test class.
 enum AIMPTestProject {
     /// `value` as four little-endian bytes (a value past `UInt32` cut to its low bits).
     static func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(truncatingIfNeeded: value).littleEndian) { Data($0) } }
@@ -23,6 +25,39 @@ enum AIMPTestProject {
 
     /// A project file of text `entries`.
     static func data(_ entries: [(String, String)]) -> Data { data(entries.map { ($0, Data($1.utf8)) }) }
+
+    /// A solid `width`×`height` `ACLIMG32` picture: its 16-byte header, a raw `bits` chunk, and, given
+    /// `frames`, a `layt` chunk with that many frames stacked.
+    static func picture(_ width: Int, _ height: Int, frames: Int? = nil) -> Data {
+        let pixels = Data(repeating: 0xFF, count: width * height * 4)
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + u32(12 + pixels.count)
+        data += u32(0) + u32(width) + u32(height) + pixels
+        if let frames { data += Data("layt".utf8) + u32(5) + Data([1]) + u32(frames) }
+        return data
+    }
+
+    /// A project file of `entries`, loaded.
+    static func skin(_ entries: [(String, Data)], languages: [String] = ["en"]) throws -> AIMPSkin {
+        try AIMPSkinLoader.load(data: data(entries), languages: languages)
+    }
+
+    /// One document's tree, parsed from `xml`.
+    static func node(_ xml: String) throws -> AIMPNode {
+        try AIMPNode.parse(Data(xml.utf8), name: "test.xml")
+    }
+}
+
+extension AIMPSkinPlayerSnapshot {
+    /// The player the probe draws, and the unit tests run scripts, against: a sample track, the
+    /// volume at 0.7, and dark, as the skins' previews show them. `AIMP_RENDER_STATE=playing` plays it.
+    static var probe: AIMPSkinPlayerSnapshot {
+        var player = AIMPSkinPlayerSnapshot()
+        (player.title, player.artist, player.album) = ("Sample Track Title", "Sample Artist", "Sample Album")
+        player.volume = 0.7
+        player.nightMode = true
+        return player
+    }
 }
 
 extension XCTestCase {

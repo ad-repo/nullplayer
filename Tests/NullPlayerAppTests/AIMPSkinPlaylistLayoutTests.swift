@@ -46,7 +46,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
 
     /// The header's and second line's fonts, and the marks and switches by their earlier names too.
     @MainActor func testAPlaylistReadsItsHeaderSecondLineAndMarks() throws {
-        let resources = try AIMPSkinScriptTests.node("""
+        let resources = try AIMPTestProject.node("""
         <property name="Resources">
           <property name="HeaderFont" value="Segoe UI,5460819,13,0"/>
           <property name="ItemLine1Font" value="Segoe UI,4802889,15,0"/>

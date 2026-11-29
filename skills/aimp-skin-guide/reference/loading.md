@@ -30,7 +30,7 @@ header checked), every `.lng` through `INIFile` (`INIFile+AIMP`).
 ## Limits past loading
 
 Not codes: what a loaded skin is held to while it runs, each tested by an input crafted past it
-(`AIMPSkinHostileInputTests`, `AIMPSkinScriptTests`, `AIMPSkinModelTests`).
+(`AIMPSkinHostileInputTests`, `AIMPSkinScriptTests`, `AIMPSkinScriptBudgetTests`, `AIMPSkinDataflowTests`).
 
 | Limit | What it bounds |
 |---|---|

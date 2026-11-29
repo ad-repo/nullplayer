@@ -48,7 +48,7 @@ extension AIMPSkinControl {
                 if let link = bindings["DisplayValue"] {
                     if let source = link.source, let provider = index.providers[source], provider.kind == .concatenator {
                         // No `Expression`: its first input's text.
-                        return .concatenation(inputs: provider.bindings.links, template: expanded(provider.template ?? "%TextValue1"))
+                        return .concatenation(inputs: provider.bindings.links, template: expanded(provider.template ?? AIMPSkinIndex.Provider.defaultTemplate))
                     }
                     // A template over the bound number (`%time(MS;:;)`).
                     return .number(link, template: (template ?? link.textFormat).map(expanded))

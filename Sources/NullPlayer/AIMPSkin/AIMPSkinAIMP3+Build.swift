@@ -83,9 +83,7 @@ extension AIMPSkinAIMP3 {
             func slider(seek: Bool) -> AIMPControlClass {
                 .slider(.init(isSeek: seek, isVertical: spec.type == .sliderVertical, thumb: spec.thumb, progressColor: nil, color: nil))
             }
-            // Held as an AIMP 4 form's are (`AIMPControlClass`).
-            let digits = AIMPControlClass.Digits(places: spec.digits.flatMap { Int($0) },
-                                                 indent: min(max(spec.indent.flatMap { Int($0) } ?? 0, -4_096), 4_096))
+            let digits = AIMPControlClass.Digits(places: spec.digits.flatMap { Int($0) }, indent: spec.indent.flatMap { Int($0) } ?? 0)
             if spec.isPlaylist { return .playlist(playlist(spec.playlist ?? [:])) }
             switch spec.type {
             case .button: return key(.button)
@@ -99,8 +97,8 @@ extension AIMPSkinAIMP3 {
             case .sliderMasked: return .selector
             case .animator: return .animator(.init(interval: spec.interval.flatMap { Double($0) }, reversed: false))
             case .spectrum:
-                return .spectrum(.init(columns: min(max(1, spec.columns.flatMap { Int($0) } ?? 16), 4_096),
-                                       indent: CGFloat(min(max(0, spec.columnsIndent.flatMap { Int($0) } ?? 1), 4_096)),
+                return .spectrum(.init(columns: spec.columns.flatMap { Int($0) } ?? 16,
+                                       indent: CGFloat(spec.columnsIndent.flatMap { Int($0) } ?? 1),
                                        color: spec.color.map(AIMPSkinColor.argb), peakColumns: spec.peakColumns, peakSegment: 1))
             case .coverArt: return .coverArt(.init(coverFrame: nil, blur: nil))
             case .visualDisplay:

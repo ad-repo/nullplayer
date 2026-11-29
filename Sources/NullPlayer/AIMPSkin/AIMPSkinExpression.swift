@@ -136,6 +136,9 @@ struct AIMPSkinExpression: Sendable, Equatable {
             }
             switch (name, args.count) {
             case (.if, 3): return args[0] != 0 ? args[1] : args[2]
+            // A half away from zero. FastScript's `Round` (`AIMPSkinScript.Builtin`) is Delphi's,
+            // a half to even; a binding expression is AIMP's own evaluator, not FastScript, and how
+            // it rounds a half is not measured, so the two languages keep their own.
             case (.round, 1): return args[0].rounded()
             case (.trunc, 1): return args[0].rounded(.towardZero)
             case (.log10, 1): return args[0] > 0 ? log10(args[0]) : 0
