@@ -42,7 +42,7 @@ picker leaves Visualization Engine out (`Options.showsEnginePicker`): the `.wmz`
 whose Effect menu lists the engines among its own effects, once showed both. An engine's own items are only
 what no other engine has: ProjectM's default / rating / favorites (its preset titles carry stars),
 Geiss's config and Tripex's settings (`GeissEngine+Menu.swift`, `TripexEngine+Menu.swift`), AVS's editor and
-folder (`AvsEngine.addMenuItems`), Corona's Blaze (`CoronaEngine.addMenuItems`), Fractal's Render Scale (`FractalEngine.addMenuItems`), nothing for Goom or Smear. A new engine needs no menu code for the shared
+folder (`AvsEngine.addMenuItems`), Corona's Blaze (`CoronaEngine.addMenuItems`), Fractal's Render Scale (`FractalEngine.addMenuItems`), Goom's Inkblot Colors (`GoomEngine.addMenuItems`), nothing for Smear. A new engine needs no menu code for the shared
 block.
 
 - **The shared block targets the `VisualizationGLView`** (`nextPresetMenuAction` etc., in

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "goom.h"
 #include "goom_filters.h"
+#include "inkblot.h"
 
 struct GoomCore {
     PluginInfo *info;
@@ -18,8 +19,11 @@ static const char *const effectNames[GOOM_CORE_EFFECT_COUNT] = {
     /* NullPlayer port additions */
     [SPIRAL_MODE] = "Spiral", [VORTEX_MODE] = "Vortex", [FLOWER_MODE] = "Flower",
     [HEART_MODE] = "Heart", [PENTAGRAM_MODE] = "Pentagram", [OOH_UGH_MODE] = "Ooh/Ugh",
+    [INKBLOT_MODE] = "Inkblot",
 };
 _Static_assert(GOOM_CORE_EFFECT_COUNT == NB_FX && NB_FX == NB_ZOOM_MODES, "one name per Goom effect");
+_Static_assert(GOOM_CORE_INKBLOT_EFFECT == INKBLOT_MODE, "Inkblot's effect index");
+_Static_assert(GOOM_CORE_INK_SCHEME_COUNT == INKBLOT_SCHEMES, "one count of Inkblot schemes");
 
 GoomCore *GoomCore_create(int width, int height) {
     GoomCore *core = calloc(1, sizeof *core);
@@ -55,6 +59,20 @@ void GoomCore_setHold(GoomCore *core, int hold) {
 
 int GoomCore_currentEffect(const GoomCore *core) {
     return core->info->update.zoomFilterData.mode;
+}
+
+void GoomCore_setInkScheme(GoomCore *core, int index) {
+    inkblot_set_scheme(core->info, index);
+}
+
+const char *GoomCore_inkSchemeName(int index) {
+    return inkblot_scheme_name(index);
+}
+
+GoomCoreInkColors GoomCore_inkSchemeColors(int index) {
+    unsigned paper, ink, line;
+    inkblot_scheme_colors(index, &paper, &ink, &line);
+    return (GoomCoreInkColors){ paper, ink, line };
 }
 
 const char *GoomCore_effectName(int index) {

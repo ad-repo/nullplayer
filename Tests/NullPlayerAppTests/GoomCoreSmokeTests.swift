@@ -16,7 +16,7 @@ final class GoomCoreSmokeTests: XCTestCase {
             XCTAssertGreaterThan(pixels.filter { $0 & 0xFF_FFFF != 0 }.count, width * height / 10)
 
             // An upstream effect and one of the port's own (the last).
-            for (index, name) in [(5, "Water"), (Int(GOOM_CORE_EFFECT_COUNT) - 1, "Ooh/Ugh")] {
+            for (index, name) in [(5, "Water"), (Int(GOOM_CORE_EFFECT_COUNT) - 1, "Inkblot")] {
                 GoomCore_forceEffect(core, Int32(index))
                 _ = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
                 XCTAssertEqual(Int(GoomCore_currentEffect(core)), index)
@@ -30,7 +30,61 @@ final class GoomCoreSmokeTests: XCTestCase {
         let (width, height) = (320, 200)
         let core = try XCTUnwrap(GoomCore_create(Int32(width), Int32(height)))
         defer { GoomCore_destroy(core) }
-        GoomCore_forceEffect(core, GOOM_CORE_EFFECT_COUNT - 1)
+        let pixels = try heldFrame(of: core, effect: 15, width: width, height: height)
+        XCTAssertGreaterThan(pixels.filter { $0 & 0xFF != 0 }.count, width * height / 20, "the frame is dark")
+        let offHue = pixels.filter { let r = $0 & 0xFF, g = ($0 >> 8) & 0xFF, b = ($0 >> 16) & 0xFF; return g != b || g > r }
+        XCTAssertEqual(offHue.count, 0)
+    }
+
+    /// Inkblot paints only grey levels with both ink and paper showing, mirrored across a line
+    /// through the middle that turns, so the test finds the angle the frame matches best at.
+    func testInkblotStaysBlackAndWhiteAndMirrored() throws {
+        let (width, height) = (321, 200)
+        let core = try XCTUnwrap(GoomCore_create(Int32(width), Int32(height)))
+        defer { GoomCore_destroy(core) }
+        let pixels = try heldFrame(of: core, effect: GOOM_CORE_INKBLOT_EFFECT, width: width, height: height)
+        let grey = pixels.map { Int($0 & 0xFF) }
+        XCTAssertEqual(pixels.filter { $0 & 0xFF != ($0 >> 8) & 0xFF || $0 & 0xFF != ($0 >> 16) & 0xFF }.count, 0, "a pixel off grey")
+        XCTAssertGreaterThan(grey.filter { $0 < 64 }.count, width * height / 20, "no black")
+        XCTAssertGreaterThan(grey.filter { $0 > 192 }.count, width * height / 20, "no white")
+
+        // inkblot.c's reflection, at pixel centres, over every ninth pixel: angles 0.25° apart,
+        // then 0.005° apart round the best of those
+        let samples = Array(stride(from: 0, to: width * height, by: 9))
+        func match(_ angle: Double) -> Double {
+            let (c, s) = (cos(2 * angle), sin(2 * angle))
+            var (same, seen) = (0, 0)
+            for i in samples {
+                let dx = Double(i % width) + 0.5 - Double(width) / 2, dy = Double(i / width) + 0.5 - Double(height) / 2
+                let mx = Int((Double(width) / 2 + c * dx + s * dy).rounded(.down))
+                let my = Int((Double(height) / 2 + s * dx - c * dy).rounded(.down))
+                guard mx >= 0, my >= 0, mx < width, my < height else { continue }
+                seen += 1
+                if grey[my * width + mx] == grey[i] { same += 1 }
+            }
+            return Double(same) / Double(max(seen, 1))
+        }
+        let step = Double.pi / 720
+        let coarse = (0..<720).map { Double($0) * step }.max { match($0) < match($1) } ?? 0
+        let best = (-50...50).map { match(coarse + Double($0) * step / 50) }.max() ?? 0
+        XCTAssertGreaterThan(best, 0.97, "no mirror line")
+    }
+
+    /// An Inkblot colour scheme paints its own colours: Rorschach Red's contour lines are red.
+    func testInkblotSchemeColoursTheFrame() throws {
+        let (width, height) = (320, 200)
+        let core = try XCTUnwrap(GoomCore_create(Int32(width), Int32(height)))
+        defer { GoomCore_destroy(core) }
+        XCTAssertEqual(String(cString: GoomCore_inkSchemeName(2)), "Rorschach Red")
+        GoomCore_setInkScheme(core, 2)
+        let pixels = try heldFrame(of: core, effect: GOOM_CORE_INKBLOT_EFFECT, width: width, height: height)
+        let red = pixels.filter { Int($0 & 0xFF) > Int(($0 >> 8) & 0xFF) + 60 }.count
+        XCTAssertGreaterThan(red, width * height / 200, "no red lines")
+    }
+
+    /// The last of 300 cycles of an effect held, with loud bursts every 15.
+    private func heldFrame(of core: OpaquePointer, effect: Int32, width: Int, height: Int) throws -> UnsafeBufferPointer<UInt32> {
+        GoomCore_forceEffect(core, effect)
         GoomCore_setHold(core, 1)
         var frame: UnsafePointer<UInt32>?
         for n in 0..<300 {
@@ -38,10 +92,7 @@ final class GoomCoreSmokeTests: XCTestCase {
             let pcm = (0..<1024).map { Int16((loud ? 30000 : 6000) * sin(Double($0) * 0.07 + Double(n))) }
             frame = pcm.withUnsafeBufferPointer { GoomCore_update(core, $0.baseAddress) }
         }
-        let pixels = UnsafeBufferPointer(start: try XCTUnwrap(frame), count: width * height)
-        XCTAssertGreaterThan(pixels.filter { $0 & 0xFF != 0 }.count, width * height / 20, "the frame is dark")
-        let offHue = pixels.filter { let r = $0 & 0xFF, g = ($0 >> 8) & 0xFF, b = ($0 >> 16) & 0xFF; return g != b || g > r }
-        XCTAssertEqual(offHue.count, 0)
+        return UnsafeBufferPointer(start: try XCTUnwrap(frame), count: width * height)
     }
 
     /// Held, Goom keeps the chosen effect through the beats that, unheld, make it change.

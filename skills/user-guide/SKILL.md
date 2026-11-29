@@ -568,12 +568,17 @@ Reset All Visualization Preferences.
 
 ### Goom
 The classic XMMS-era Goom visualizer, from the right-click **Visualization Engine** submenu. Its
-fifteen zoom modes are its presets: right-click for the same preset and auto-cycle controls every
+seventeen zoom modes are its presets: right-click for the same preset and auto-cycle controls every
 engine has. Goom starts on Auto-Random; with Manual Only it stays on the mode you pick, across
 launches, while everything else keeps moving with the music.
-Five are NullPlayer's own: **Spiral**, **Vortex** (a whirlpool), **Flower** (five petals),
-**Heart**, whose ripples are heart-shaped and whose audio scope becomes a pair of pink hearts, and
-**Pentagram**, whose ripples are star-shaped and whose scope becomes a star inside a circle.
+Seven are NullPlayer's own: **Spiral**, **Vortex** (a whirlpool), **Flower** (five petals),
+**Heart**, whose ripples are heart-shaped and whose audio scope becomes a pair of pink hearts,
+**Pentagram**, whose ripples are star-shaped and whose scope becomes a star inside a circle,
+**Ooh/Ugh**, a red, black and white hellscape, and **Inkblot**, a black-and-white Rorschach test
+that blots ink on the beat and stirs it into flowing, mirrored eddies with rippling contour lines,
+like marbled paper. Its mirror line slowly turns and lurches on the beat. Right-click → **Inkblot
+Colors** picks its colours from seven inks and papers: Black and White, Sepia, Rorschach Red,
+Cyanotype, Indigo, Oxblood and Iron Gall. The choice is remembered.
 
 ### Corona
 The Sonique-era Corona visualizer, from the right-click **Visualization Engine** submenu: flames of

@@ -11,7 +11,10 @@ extern "C" {
 typedef struct GoomCore GoomCore;
 
 /// Number of zoom-filter effects Goom can be forced to (upstream `NB_FX`).
-#define GOOM_CORE_EFFECT_COUNT 16
+#define GOOM_CORE_EFFECT_COUNT 17
+/// Inkblot's effect index, and its colour schemes; scheme 0 is black on white.
+#define GOOM_CORE_INKBLOT_EFFECT 16
+#define GOOM_CORE_INK_SCHEME_COUNT 7
 
 GoomCore *GoomCore_create(int width, int height);
 void GoomCore_destroy(GoomCore *core);
@@ -30,6 +33,12 @@ void GoomCore_setHold(GoomCore *core, int hold);
 /// The zoom-filter effect currently running.
 int GoomCore_currentEffect(const GoomCore *core);
 const char *GoomCore_effectName(int index);
+/// Inkblot's colour scheme (0..GOOM_CORE_INK_SCHEME_COUNT-1); a change cross-fades while it shows.
+void GoomCore_setInkScheme(GoomCore *core, int index);
+const char *GoomCore_inkSchemeName(int index);
+/// A scheme's colours, 0xRRGGBB.
+typedef struct { uint32_t paper, ink, line; } GoomCoreInkColors;
+GoomCoreInkColors GoomCore_inkSchemeColors(int index);
 
 #ifdef __cplusplus
 }
