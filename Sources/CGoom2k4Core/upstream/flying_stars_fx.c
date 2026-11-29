@@ -1,3 +1,5 @@
+/* Modified for NullPlayer 2026-11-28: fs_free releases the particle array.
+ * LGPL-2.1 section 2(a). */
 #include "goom_fx.h"
 #include "goom_plugin_info.h"
 #include "goom_tools.h"
@@ -129,6 +131,7 @@ static void fs_init(VisualFX *_this, PluginInfo *info) {
 }
 
 static void fs_free(VisualFX *_this) {
+	free (((FSData*)_this->fx_data)->stars);
 	free (_this->fx_data);
 }
 

@@ -1,3 +1,7 @@
+/* Modified for NullPlayer 2026-11-28: lines avoid forming pointers beyond the frame, rising diagonals are computed from exact
+ * ratios so they reach their end pixel, and the descending steep line starts at x1.
+ * The shallow descending slope no longer left-shifts a negative value.
+ * LGPL-2.1 section 2(a). */
 #include "drawmethods.h"
 
 #define DRAWMETHOD_PLUS(_out,_backbuf,_col) \
@@ -93,14 +97,14 @@ void draw_line (Pixel *data, int x1, int y1, int x2, int y2, int col, int screen
       p = &(data[(screenx * y1) + x1]);
       for (y = y1; y <= y2; y++) {
 	DRAWMETHOD;
-	p += screenx;
+	if (y < y2) p += screenx;
       }
     }
     else {
       p = &(data[(screenx * y2) + x1]);
       for (y = y2; y <= y1; y++) {
 	DRAWMETHOD;
-	p += screenx;
+	if (y < y1) p += screenx;
       }
     }
     return;
@@ -131,33 +135,19 @@ void draw_line (Pixel *data, int x1, int y1, int x2, int y2, int col, int screen
   if (y2 > y1) {
     /* steep */
     if (dy > dx) {
-      dx = ((dx << 16) / dy);
-      x = x1 << 16;
       for (y = y1; y <= y2; y++) {
-	xx = x >> 16;
+	xx = x1 + (dx * (y - y1)) / dy;
 	p = &(data[(screenx * y) + xx]);
 	DRAWMETHOD;
-	if (xx < (screenx - 1)) {
-	  p++;
-	  /* DRAWMETHOD; */
-	}
-	x += dx;
       }
       return;
     }
     /* shallow */
     else {
-      dy = ((dy << 16) / dx);
-      y = y1 << 16;
       for (x = x1; x <= x2; x++) {
-	yy = y >> 16;
+	yy = y1 + (dy * (x - x1)) / dx;
 	p = &(data[(screenx * yy) + x]);
 	DRAWMETHOD;
-	if (yy < (screeny - 1)) {
-	  p += screeny;
-	  /* DRAWMETHOD; */
-	}
-	y += dy;
       }
     }
   }
@@ -169,7 +159,7 @@ void draw_line (Pixel *data, int x1, int y1, int x2, int y2, int col, int screen
     /* steep */
     if (-dy > dx) {
       dx = ((dx << 16) / -dy);
-      x = (x1 + 1) << 16;
+      x = x1 << 16;
       for (y = y1; y >= y2; y--) {
 	xx = x >> 16;
 	p = &(data[(screenx * y) + xx]);
@@ -184,16 +174,12 @@ void draw_line (Pixel *data, int x1, int y1, int x2, int y2, int col, int screen
     }
     /* shallow */
     else {
-      dy = ((dy << 16) / dx);
+      dy = ((dy * 0x10000) / dx);
       y = y1 << 16;
       for (x = x1; x <= x2; x++) {
 	yy = y >> 16;
 	p = &(data[(screenx * yy) + x]);
 	DRAWMETHOD;
-	if (yy < (screeny - 1)) {
-	  p += screeny;
-	  /* DRAWMETHOD; */
-	}
 	y += dy;
       }
       return;

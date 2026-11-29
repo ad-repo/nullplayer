@@ -187,10 +187,14 @@ main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'
 - **Trimmed**: only the files the core builds are vendored — not GoomSL (`goomsl*`, `goom_hash`;
   only `goomsl.h` and `goomsl_hash.h` stay, for `PluginInfo`'s fields), the MMX/PowerPC paths
   (`cpu_info.c` reports no SIMD on arm64, so `zoom_filter_c` runs), the JIT, PNG loader or tools.
-- **Edits**: one file, with a dated "Modified for NullPlayer" notice at the change (LGPL §2(a));
-  every other vendored file is byte-identical to the tarball's. `plugin_info.c` no longer creates
-  the two GoomSL scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are commented out
-  upstream, so they never ran).
+- **Edits**: each edited file opens with a dated "Modified for NullPlayer" notice (LGPL §2(a)) saying
+  what changed; every other vendored file is byte-identical to the tarball's. `plugin_info.c` no longer
+  creates the two GoomSL scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are
+  commented out upstream, so they never ran). The rest are review fixes: memory released on teardown
+  (`goom_close`, the zoom filter, flying stars, lines, tentacles, the font loader), uninitialised
+  reads (`convolve_init`, `plugin_info_init`), the IFS skipping a frame when its buffers fail, the
+  beat threshold clamped at zero, the BGRA offsets matched to the `Pixel` union, and the line
+  rasteriser's pointers and rising-diagonal endpoints.
 - **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
   narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and
   `-Wformat-security` for `sprintf(buf, message)` on the scrolling-message path, which never runs

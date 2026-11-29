@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: the stripe cycle completes on the last row, and the wrapper frees its zoom
+ * buffers.
+ * LGPL-2.1 section 2(a). */
 // --- CHUI EN TRAIN DE SUPPRIMER LES EXTERN RESOLX ET C_RESOLY ---
 
 /* filter.c version 0.7
@@ -272,7 +275,7 @@ static void makeZoomBufferStripe(ZoomFilterFXWrapperData * data, int INTERLACE_I
         Y += ratio;
     }
     data->interlace_start += INTERLACE_INCR;
-    if (y >= data->prevY-1) data->interlace_start = -1;
+    if (y >= data->prevY) data->interlace_start = -1;
 }
 
 
@@ -731,6 +734,11 @@ static void zoomFilterVisualFXWrapper_init (struct _VISUAL_FX *_this, PluginInfo
 
 static void zoomFilterVisualFXWrapper_free (struct _VISUAL_FX *_this)
 {
+    ZoomFilterFXWrapperData *data = (ZoomFilterFXWrapperData*)_this->fx_data;
+    free(data->freebrutS);
+    free(data->freebrutD);
+    free(data->freebrutT);
+    free(data->firedec);
     free(_this->fx_data);
 }
 

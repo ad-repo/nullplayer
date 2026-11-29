@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: screen size is set before the effects initialise (convolve's
+ * tables read the height), and goom_close frees the parameter and visual arrays.
+ * LGPL-2.1 section 2(a). */
 /**
 * file: goom_core.c
  * author: Jean-Christophe Hoelt (which is not so proud of it)
@@ -64,6 +67,9 @@ PluginInfo *goom_init (guint32 resx, guint32 resy)
 #endif
     
     plugin_info_init(goomInfo,4);
+    goomInfo->screen.width = resx;
+    goomInfo->screen.height = resy;
+    goomInfo->screen.size = resx * resy;
     
     goomInfo->star_fx = flying_star_create();
     goomInfo->star_fx.init(&goomInfo->star_fx, goomInfo);
@@ -81,10 +87,6 @@ PluginInfo *goom_init (guint32 resx, guint32 resy)
     plugin_info_add_visual (goomInfo, 1, &goomInfo->tentacles_fx);
     plugin_info_add_visual (goomInfo, 2, &goomInfo->star_fx);
     plugin_info_add_visual (goomInfo, 3, &goomInfo->convolve_fx);
-    
-    goomInfo->screen.width = resx;
-    goomInfo->screen.height = resy;
-    goomInfo->screen.size = resx * resy;
     
     init_buffers(goomInfo, goomInfo->screen.size);
     goomInfo->gRandom = goom_random_init((uintptr_t)goomInfo->pixel);
@@ -766,6 +768,9 @@ void goom_close (PluginInfo *goomInfo)
     goomInfo->tentacles_fx.free(&goomInfo->tentacles_fx);
     goomInfo->zoomFilter_fx.free(&goomInfo->zoomFilter_fx);
     
+    free(goomInfo->params);
+    free(goomInfo->visuals);
+    free(goomInfo->sound.params.params);
     free(goomInfo);
 }
 

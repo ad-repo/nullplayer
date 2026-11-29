@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: gfont_load builds the font once, and frees its decompression buffer
+ * and position table.
+ * LGPL-2.1 section 2(a). */
 #include "goom_config.h"
 #include "gfontrle.h"
 #include "gfontlib.h"
@@ -17,6 +20,7 @@ void gfont_load (void) {
 	unsigned int nba = 0;
 	unsigned int current = 32;
         int    *font_pos;
+	if (font_chars != NULL) return; /* built once: the font is constant */
 	/* decompress le rle */
 
         
@@ -126,6 +130,8 @@ void gfont_load (void) {
         small_font_width [32] = font_width [32]/2;
         font_chars [32] = 0;
         small_font_chars [32] = 0;
+    free (gfont);
+    free (font_pos);
 }
 
 void    goom_draw_text (Pixel * buf,int resolx,int resoly,

@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: the BGRA offsets follow the Pixel union's byte order (B,G,R,A), so the brightness
+ * path keeps every channel.
+ * LGPL-2.1 section 2(a). */
 #ifndef GRAPHIC_H
 #define GRAPHIC_H
 
@@ -21,14 +24,14 @@ extern const Color VIOLET;
 
 #ifdef COLOR_BGRA
 
-#define B_CHANNEL 0xFF000000
-#define G_CHANNEL 0x00FF0000
-#define R_CHANNEL 0x0000FF00
-#define A_CHANNEL 0x000000FF
-#define B_OFFSET  24
-#define G_OFFSET  16
-#define R_OFFSET  8
-#define A_OFFSET  0
+#define B_CHANNEL 0x000000FF
+#define G_CHANNEL 0x0000FF00
+#define R_CHANNEL 0x00FF0000
+#define A_CHANNEL 0xFF000000
+#define B_OFFSET  0
+#define G_OFFSET  8
+#define R_OFFSET  16
+#define A_OFFSET  24
 
 typedef union _PIXEL {
   struct {

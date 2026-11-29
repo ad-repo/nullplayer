@@ -1,3 +1,5 @@
+/* Modified for NullPlayer 2026-11-28: the adapted goom limit is clamped at zero, so silence cannot pass it.
+ * LGPL-2.1 section 2(a). */
 #include "sound_tester.h"
 
 #include <stdlib.h>
@@ -111,6 +113,7 @@ void evaluate_sound(gint16 data[2][512], SoundInfo *info) {
 		}
 		if ((info->totalgoom == 1) && (info->goom_limit > 0.02))
 			info->goom_limit-=0.01;
+		if (info->goom_limit < 0) info->goom_limit = 0;
 		info->totalgoom = 0;
 		info->bigGoomLimit = info->goom_limit * (1.0f + (float)IVAL(info->biggoom_factor_p)/500.0f);
 		info->prov_max = 0;

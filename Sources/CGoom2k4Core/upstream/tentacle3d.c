@@ -1,3 +1,5 @@
+/* Modified for NullPlayer 2026-11-28: tentacle_free releases the grids, their vertex arrays and the parameter array.
+ * LGPL-2.1 section 2(a). */
 #include <stdlib.h>
 
 #include "v3d.h"
@@ -105,8 +107,14 @@ VisualFX tentacle_fx_create(void) {
 /* ----- */
 
 static void tentacle_free (TentacleFXData *data) {
-	/* TODO : un vrai FREE GRID!! */
+	int tmp;
+	for (tmp=0;tmp<nbgrid;tmp++) {
+		free (data->grille[tmp]->surf.vertex);
+		free (data->grille[tmp]->surf.svertex);
+		free (data->grille[tmp]);
+	}
 	free (data->vals);
+	free (data->params.params);
 }
 
 static void tentacle_new (TentacleFXData *data) {

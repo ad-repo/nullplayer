@@ -1,3 +1,5 @@
+/* Modified for NullPlayer 2026-11-28: goom_lines_free releases points2 too.
+ * LGPL-2.1 section 2(a). */
 /*
  *  lines.c
  */
@@ -199,6 +201,7 @@ void
 goom_lines_free (GMLine ** l)
 {
 	free ((*l)->points);
+	free ((*l)->points2);
 	free (*l);
 	l = NULL;
 }

@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: h_height starts at zero, so the rotozoom table cache never matches
+ * malloc's indeterminate value.
+ * LGPL-2.1 section 2(a). */
 #include "goom_fx.h"
 #include "goom_plugin_info.h"
 #include "goomsl.h"
@@ -95,7 +98,9 @@ static void convolve_init(VisualFX *_this, PluginInfo *info) {
   data->params.params[3] = &data->factor_p;
   data->params.params[4] = 0;
 
-  /* init rotozoom tables */
+  /* init rotozoom tables; h_height starts at 0 so compute_tables never matches the
+   * uninitialised value malloc leaves */
+  data->h_height = 0;
   compute_tables(_this, info);
   data->theta = 0;
   data->ftheta = 0.0;

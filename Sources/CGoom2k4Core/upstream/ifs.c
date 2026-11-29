@@ -1,3 +1,5 @@
+/* Modified for NullPlayer 2026-11-28: the IFS is not drawn after a failed buffer allocation; the next frame retries.
+ * LGPL-2.1 section 2(a). */
 /*
  * ifs.c --- modified iterated functions system for goom.
  */
@@ -733,8 +735,10 @@ static void ifs_vfx_apply(VisualFX *_this, Pixel *src, Pixel *dest, PluginInfo *
 
 	IfsData *data = (IfsData*)_this->fx_data;
 	if (!data->initalized) {
-		data->initalized = 1;
 		init_ifs(goomInfo, data);
+		/* a failed allocation leaves no buffers: skip the frame and retry next time */
+		if (data->Root == NULL || data->Root->Buffer1 == NULL) return;
+		data->initalized = 1;
 	}
 	ifs_update (goomInfo, dest, src, goomInfo->update.ifs_incr, data);
 	/*TODO: trouver meilleur soluce pour increment (mettre le code de gestion de l'ifs dans ce fichier: ifs_vfx_apply) */

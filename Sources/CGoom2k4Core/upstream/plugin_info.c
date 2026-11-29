@@ -1,3 +1,6 @@
+/* Modified for NullPlayer 2026-11-28: PluginInfo is zero-initialised, so the fields it does not set (beat timers,
+ * goomPower and the like) do not start indeterminate.
+ * LGPL-2.1 section 2(a). */
 #include "goom_plugin_info.h"
 #include "goom_fx.h"
 #include "cpu_info.h"
@@ -71,7 +74,7 @@ static void setOptimizedMethods(PluginInfo *p) {
 
 void plugin_info_init(PluginInfo *pp, int nbVisuals) {
 
-	PluginInfo p;
+	PluginInfo p = {0};
 	int i;
 
 	p.sound.speedvar = p.sound.accelvar = p.sound.totalgoom = 0;
