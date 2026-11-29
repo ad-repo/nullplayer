@@ -1,6 +1,7 @@
 /*
  * Modified for NullPlayer, 2026-11-06 (LGPL-2.1 section 2(a)):
- * defines SPIRAL_MODE..PENTAGRAM_MODE and NB_ZOOM_MODES; 2026-11-14: OOH_UGH_MODE, OOH_SCENES and oohScene.
+ * defines SPIRAL_MODE..PENTAGRAM_MODE and NB_ZOOM_MODES; 2026-11-14: OOH_UGH_MODE, OOH_SCENES and oohScene;
+ * 2026-11-28: INKBLOT_MODE, inkTime and inkAngle.
  * Upstream: https://github.com/j3k0/goom at e4fc3550457cf5a5b194fa9ec8219d3f1e78acc7.
  */
 #ifndef FILTERS_H
@@ -36,6 +37,8 @@ struct _ZOOM_FILTER_DATA
 
 	char    noisify;           /* ajoute un bruit a la transformation */
 	char    oohScene;          /* NullPlayer port: Ooh/Ugh's scene, 0..OOH_SCENES-1 (ooh_ugh.c) */
+	float   inkTime;           /* NullPlayer port: Inkblot's flow clock (inkblot.c) */
+	float   inkAngle;          /* NullPlayer port: Inkblot's mirror line, through the middle */
 };
 
 #define NORMAL_MODE 0
@@ -56,7 +59,8 @@ struct _ZOOM_FILTER_DATA
 #define PENTAGRAM_MODE 14
 #define OOH_UGH_MODE 15
 #define OOH_SCENES 5   /* Ooh/Ugh's flow fields: throat, maelstrom, pyre, rift, vortex */
-#define NB_ZOOM_MODES 16
+#define INKBLOT_MODE 16
+#define NB_ZOOM_MODES 17
 
 void pointFilter (PluginInfo *goomInfo, Pixel * pix1, Color c,
                   float t1, float t2, float t3, float t4, guint32 cycle);

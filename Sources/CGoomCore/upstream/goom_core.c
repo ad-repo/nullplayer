@@ -2,7 +2,8 @@
  * Modified for NullPlayer, 2026-11-06 (LGPL-2.1 section 2(a)):
  * adds the new zoom modes to the random mode roll, settle_port_mode, the heart and
  * star scopes, and the holdMode check that skips the roll; 2026-11-14: the Ooh/Ugh
- * effect's hooks (ooh_ugh.c), which skip the IFS, point loops, tentacles and scope.
+ * effect's hooks (ooh_ugh.c), which skip the IFS, point loops, tentacles and scope;
+ * 2026-11-28: the Inkblot effect's hooks (inkblot.c), sparse like Ooh/Ugh.
  * Upstream: https://github.com/j3k0/goom at e4fc3550457cf5a5b194fa9ec8219d3f1e78acc7.
  */
 /**
@@ -32,6 +33,7 @@
 #include "goom_plugin_info.h"
 #include "goom_fx.h"
 #include "../ooh_ugh.h"
+#include "../inkblot.h"
 //#include "goomsl.h"
 
 /* #define VERBOSE */
@@ -82,6 +84,8 @@ static void settle_port_mode (ZoomFilterData *zf, PluginInfo *goomInfo)
     zf->middleY = goomInfo->screen.height / 2;
     if (zf->mode == OOH_UGH_MODE)   /* the middle is the current scene's abyss */
         ooh_ugh_settle (goomInfo, zf);
+    if (zf->mode == INKBLOT_MODE)   /* the middle slides along the turning mirror line */
+        inkblot_settle (goomInfo, zf);
     zf->hPlaneEffect = zf->vPlaneEffect = 0;
     zf->noisify = 0;
     zf->waveEffect = zf->hypercosEffect = 0;
@@ -204,10 +208,12 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
     Pixel *tmp;
     
     ZoomFilterData *pzfd;
-    /* NullPlayer port: Ooh/Ugh stays sparse - no IFS, point loops, tentacles or scope. Taken
-       once, before the mode roll or a forced mode can change it, and used for every Ooh/Ugh
-       check this frame, so a frame never mixes the two */
-    int sparse = goomInfo->update.zoomFilterData.mode == OOH_UGH_MODE;
+    /* NullPlayer port: Ooh/Ugh and Inkblot stay sparse - no IFS, point loops, tentacles or
+       scope. Taken once, before the mode roll or a forced mode can change it, and used for
+       every check this frame, so a frame never mixes two modes */
+    int ooh = goomInfo->update.zoomFilterData.mode == OOH_UGH_MODE;
+    int ink = goomInfo->update.zoomFilterData.mode == INKBLOT_MODE;
+    int sparse = ooh || ink;
     
     /* test if the config has changed, update it if so */
     pointWidth = (goomInfo->screen.width * 2) / 5;
@@ -328,7 +334,7 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
 
         /* changement eventuel de mode */
         if (!goomInfo->update.holdMode && goom_irand(goomInfo->gRandom,16) == 0) {
-            switch (goom_irand(goomInfo->gRandom,46)) {
+            switch (goom_irand(goomInfo->gRandom,48)) {
                 case 0:
                 case 10:
                     goomInfo->update.zoomFilterData.hypercosEffect = goom_irand(goomInfo->gRandom,2);
@@ -423,6 +429,10 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
                 case 44:
                 case 45:
                     goomInfo->update.zoomFilterData.mode = OOH_UGH_MODE;
+                    break;
+                case 46:
+                case 47:
+                    goomInfo->update.zoomFilterData.mode = INKBLOT_MODE;
                     break;
                 default:
                     goomInfo->update.zoomFilterData.mode = NORMAL_MODE;
@@ -718,8 +728,16 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
         }
         
         /* NullPlayer port: an Ooh/Ugh scene change delivers the new flow field */
-        if (sparse && ooh_ugh_scene (goomInfo))
+        if (ooh && ooh_ugh_scene (goomInfo))
             pzfd = &goomInfo->update.zoomFilterData;
+        /* NullPlayer port: Goom moves the middle on its own beats and delivers that unsettled
+           now and then; Inkblot's middle must stay on its mirror line, so its config is
+           restated every cycle, and delivered every few so the flow moves on */
+        if (ink) {
+            settle_port_mode (&goomInfo->update.zoomFilterData, goomInfo);
+            if (inkblot_flow (goomInfo))
+                pzfd = &goomInfo->update.zoomFilterData;
+        }
 
         /*
          * Permet de forcer un effet.
@@ -760,6 +778,11 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
                  && (goomInfo->sound.totalgoom < 2)) || (forceMode > 0)) {
                 goomInfo->update.switchIncr = 0;
                 goomInfo->update.switchMult = goomInfo->update.switchMultAmount;
+            }
+            /* NullPlayer port: each Inkblot flow must blend all the way in before the next lands */
+            if (ink) {
+                goomInfo->update.switchIncr = INKBLOT_BLEND_INCR;
+                goomInfo->update.switchMult = 1.0f;
             }
         }
         else {
@@ -944,8 +967,10 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
         }
         
         /* NullPlayer port: Ooh/Ugh draws its fire and sigils where the scope draws */
-        if (sparse)
+        if (ooh)
             ooh_ugh_draw (goomInfo, data, goomInfo->p2);
+        if (ink)
+            inkblot_draw (goomInfo, data, goomInfo->p2);
 
         return_val = goomInfo->p1;
         tmp = goomInfo->p1;
@@ -956,8 +981,10 @@ guint32 *goom_update (PluginInfo *goomInfo, gint16 data[2][512],
         goomInfo->cycle++;
         
         goomInfo->convolve_fx.apply(&goomInfo->convolve_fx,return_val,goomInfo->outputBuf,goomInfo);
-        if (sparse)
+        if (ooh)
             ooh_ugh_finish (goomInfo, goomInfo->outputBuf);   /* NullPlayer port */
+        if (ink)
+            inkblot_finish (goomInfo, goomInfo->outputBuf);   /* NullPlayer port */
         
         return (guint32*)goomInfo->outputBuf;
 }
@@ -980,6 +1007,7 @@ void goom_close (PluginInfo *goomInfo)
     goom_lines_free (&goomInfo->gmline1);
     goom_lines_free (&goomInfo->gmline2);
     ooh_ugh_free (goomInfo);   /* NullPlayer port */
+    inkblot_free (goomInfo);   /* NullPlayer port */
     
     /* release_ifs (); */
     goomInfo->ifs_fx.free(&goomInfo->ifs_fx);

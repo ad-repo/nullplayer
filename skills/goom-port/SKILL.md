@@ -1,6 +1,6 @@
 ---
 name: goom-port
-description: Implementation reference for NullPlayer's Goom visualization engine — the LGPL-2.1 Goom2k26 C core (j3k0/goom) vendored behind a small C shim, plus the port's own Spiral/Vortex/Flower/Heart/Pentagram/Ooh-Ugh effects and heart/star scopes, and rendered as a CPU RGBA frame blitted into the Visualizations window. Covers the CGoomCore layout and ABI, the upstream edits, the 30-per-second update cadence, the audio feed, threading, the effect menu, licensing and gotchas. Use when modifying anything under Sources/CGoomCore/, GoomEngine.swift, or the Goom case of the engine factory, preset seam or context menu.
+description: Implementation reference for NullPlayer's Goom visualization engine — the LGPL-2.1 Goom2k26 C core (j3k0/goom) vendored behind a small C shim, plus the port's own Spiral/Vortex/Flower/Heart/Pentagram/Ooh-Ugh/Inkblot effects and heart/star scopes, plus the original goom2k4-0 core (CGoom2k4Core) behind the 2k4 effect, and rendered as a CPU RGBA frame blitted into the Visualizations window. Covers the CGoomCore layout and ABI, the upstream edits, the 30-per-second update cadence, the audio feed, threading, the effect menu, licensing and gotchas. Use when modifying anything under Sources/CGoomCore/, Sources/CGoom2k4Core/, GoomEngine.swift, or the Goom case of the engine factory, preset seam or context menu.
 ---
 
 # Goom Port Guide
@@ -21,9 +21,10 @@ rendered offscreen there like the other GL engines.
 |------|------|
 | `Sources/CGoomCore/upstream/` | Upstream `Goom/*.c` and `*.h` with the port edits below, plus `LICENSE` and `COPYING.README` (excluded from the build). `goom_core.c`, `sound_tester.c` and `goom_filters.h` are ISO-8859-1, not UTF-8 — grep them with `LC_ALL=C grep -a`, or matches are silently missed. |
 | `Sources/CGoomCore/include/GoomCore.h` | The C ABI Swift imports. Upstream's headers stay private: `goom_config.h` `#define`s `guint32` and friends, which would leak into Swift. |
-| `Sources/CGoomCore/GoomCore.c` | The shim: owns a `PluginInfo *` and a pending forced mode (create returns NULL when `goom_init` fails); the effect-name table. |
+| `Sources/CGoomCore/GoomCore.c` | The shim: owns a `PluginInfo *` and a pending forced mode (create returns NULL when `goom_init` fails), and the 2k4 core while 2k4 shows; the effect-name table. |
+| `Sources/CGoom2k4Core/` | The original 2004 Goom behind the 2k4 effect: `upstream/` (goom2k4-0's `src/`, trimmed), `goom2k4_names.h` (the symbol prefix) and the `Goom2k4Core.h` shim. § *Goom 2k4*. |
 | `Sources/NullPlayer/Visualization/GoomEngine.swift` | `VisualizationEngine` conformance, GL upload + blit, effect selection, its context-menu section. |
-| `Tests/NullPlayerAppTests/GoomCoreSmokeTests.swift` | Lit frames, a forced effect landing (an upstream one and the last of the port's), Ooh/Ugh staying red, black and white, a second core after the first, and a held effect surviving 1,500 cycles of loud beats, against a control run in which the same input must change effect. |
+| `Tests/NullPlayerAppTests/GoomCoreSmokeTests.swift` | Lit frames, a forced effect landing (an upstream one and the last of the port's), Ooh/Ugh staying red, black and white, Inkblot staying grey, mirrored across its turning line and showing both ink and paper, a colour scheme colouring it, 2k4 drawing lit, moving frames and handing back, a second core after the first, and a held effect surviving 1,500 cycles of loud beats, against a control run in which the same input must change effect. |
 
 `Package.swift` builds `CGoomCore` as C with `-O2` (debug too — it is a software renderer, like
 libavs; a 1024-wide frame takes about 1.5 ms) and silences only the two warning kinds upstream
@@ -33,7 +34,7 @@ which upstream's look depends on), so a warning in the port's own code still sho
 
 ### Upstream edits
 
-Nine upstream files are edited (plus the port's own `ooh_ugh.{h,c}` beside them): `filters.c`, `gfontlib.c`, `goom_core.c`, `goom_filters.h`,
+Nine upstream files are edited (plus the port's own `ooh_ugh.{h,c}` and `inkblot.{h,c}` beside them): `filters.c`, `gfontlib.c`, `goom_core.c`, `goom_filters.h`,
 `goom_plugin_info.h`, `goom.h`, `lines.c`, `lines.h`, `plugin_info.c`. Each opens with a dated
 "Modified for NullPlayer" notice summarising its change, as LGPL-2.1 §2(a) requires; a further
 edit to any upstream file adds or extends that notice. `diff -r` against a checkout of the pinned
@@ -70,6 +71,7 @@ commit's `Goom/` shows exactly what changed.
 4. **Hold**: `update.holdMode` (`goom_plugin_info.h`, zeroed in `plugin_info_init`) skips the
    random mode roll in `goom_update` — the only place Goom changes the mode itself. Speed, centre,
    scope, colours and the kaleidoscope add-on keep following the music; a forced mode still lands.
+   The 2k4 core ignores the hold (it picks its own zooms).
 
 5. **Ooh/Ugh** (`OOH_UGH_MODE`, 15), the port's own heavy-metal effect. Unlike the other port
    modes it draws: `Sources/CGoomCore/ooh_ugh.{h,c}` (outside `upstream/`, so `goom_core.c`
@@ -111,8 +113,95 @@ commit's `Goom/` shows exactly what changed.
      climb straight up. The hottest white (g > 120) cools
      each cycle, so a held drone can't pile it into a white sky; kick flashes stay below that line.
 
+6. **Inkblot** (`INKBLOT_MODE`, 16), the port's own black-and-white Rorschach effect, in
+   `Sources/CGoomCore/inkblot.{h,c}` (state `update.inkblot`, freed in `goom_close`). `NB_FX` and
+   `NB_ZOOM_MODES` are 17, and the random mode roll has 48 outcomes. It hooks in where Ooh/Ugh
+   does: `goom_core.c` splits the old `sparse` flag into `ooh` and `ink` (`sparse` is either), so
+   Inkblot skips the same IFS, point loops, tentacles and scope.
+   - **Mirror line**: through the screen's middle at `angle`, which starts straight down (a folded
+     page), turns ~0.1 rad/s and lurches on each beat. The swirl's centre (the zoom's middle)
+     slides along it (`slide`). `inkblot_settle`, called from `settle_port_mode`, puts the middle,
+     `inkAngle` and `inkTime` on the config and clears the kaleidoscope add-on; `goom_update` runs
+     `settle_port_mode` every cycle for Inkblot, since Goom moves the middle on its own beats and
+     delivers that unsettled now and then.
+   - **Moving flow**: `Sources/CGoomCore/ink_curl.h`'s `inkCurl` (kept out of `filters.c`, past 1k lines) is the curl of a stream function `u · g(|u|, v, t)`,
+     with `u` across the line and `v` along it, so the velocity across is odd and along is even
+     (mirror images), and divergence-free (ink is stirred, not squeezed). A Goom zoom table is
+     fixed once built, so `inkblot_flow` re-delivers the config every `INKBLOT_FLOW_CYCLES` (20; a
+     table takes 16 to build), and `goom_update` sets `switchIncr` so each table blends fully in
+     before the next swap (a swap starts from the current blend, so it never jumps). The radial
+     zoom breathes with `inkTime` on top of half Goom's own speed, which still surges on the beat.
+   - **Drawing**: `inkblot_draw` draws into `p2`, additively and grey, every shape twice — as
+     itself and as its reflection, each scanned over its own pixels (mirroring single pixels left
+     checkered holes at slanted angles, which showed as a hatched black block). It draws a waveform
+     stroke that roams and turns over the page, three Lissajous tendrils, and on each beat two
+     ragged blots with spatter anywhere (three on a big hit, plus a large one on the swirl's
+     centre). A blot spreads over `BLOT_LIFE` cycles, laid on a little each cycle: drawn whole at
+     once it popped up as a solid patch in one frame.
+   - **Finish**: `inkblot_finish` takes each pixel's brightest channel as its ink level. Above
+     `SOLID` (ramped over the 32 levels below) it is solid ink; fading ink between `PAPER` and that
+     is drawn as contour lines, where a pixel's band (`level · RING + phase`) differs from its right
+     or lower neighbour's. The phase grows each cycle and a little faster on beats, so the lines
+     ripple outward. Lines, not filled bands: with filled bands a broad patch at one level flipped
+     black and white all at once. Then each pixel on one side of the line takes its reflection's
+     value, so the frame is exactly mirrored and `r == g == b`; a smoke test finds the line's angle
+     and checks both. A pixel whose reflection is off screen (the corners, when the line slants)
+     fades to paper over 0.12 h of how far off it falls: cut to paper, the corners read as a
+     clipping bug; left alone, they hid the symmetry. There is no ink/paper swap: a whole-frame
+     flip on a big hit read as a blink. Until the last pass a pixel carries its ink amount in `r`
+     and a contour flag in `g`; the last pass colours it from the scheme.
+   - **Colour schemes** (`schemes`, `INKBLOT_SCHEMES`): paper, ink and contour-line colours from
+     real inks and papers — Black and White, Sepia, Rorschach Red (black blots, red contours, as on
+     cards II and III), Cyanotype, Indigo, Oxblood, Iron Gall (blue-black ink, brown where it thins).
+     The user asked for "no AI colours": no neon, no purple-to-teal gradients. `GoomCore_setInkScheme`
+     picks one (the **Inkblot Colors** menu item, below); the shown colours ease to it over ~half a second, but snap when Inkblot comes back on
+     screen (`finishedCycle` has a gap), so switching to it never fades in from an old scheme.
+
 Tuning the new effects is by eye: render them with a scratch C harness that forces the mode every
 20 updates and writes PPMs, rather than relaunching the app.
+
+## Goom 2k4
+
+The 2k4 effect (`GOOM_CORE_2K4_EFFECT`, 17, the last) is not a Goom2k26 mode: it is the original
+**goom2k4-0** release (2004, Jean-Christophe Hoelt and Guillaume Borios), the Goom XMMS ran, with
+its 3D tentacles, flying stars (fireworks, rain and fountain — Goom2k26 replaced these with its
+flow particles), IFS, zooms and colours. It was asked for on r/nullPlayer as a "2k4 mode", with the
+main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'s `src/`.
+
+- **Separate core**: `CGoom2k4Core` is its own SwiftPM target; `CGoomCore` depends on it. Forcing
+  2k4 sets `GoomCore.classic`; the next `GoomCore_update` makes a `Goom2k4Core` at the 2k26 core's
+  size and returns its frame instead (the 2k26 core does not advance meanwhile). Forcing any other
+  effect frees it and hands the frame back. `GoomCore_currentEffect` answers 17 while it shows.
+  The 2k4 core runs free (forceMode 0): it picks its own zooms, star modes and tentacle moments,
+  so hold does not reach inside it. Goom2k26's own roll never lands on 17 (`NB_FX` is 17).
+- **Symbols**: both cores export most of the same names (`goom_init`, `zoomFilterFastRGB`,
+  `draw_line`, `the_font`, the colour constants…). `goom2k4_names.h` `#define`s each of goom2k4's
+  56 external symbols to `goom2k4_<name>`. `Package.swift` force-includes it (`-include`) into every
+  2k4 `.c`, so the vendored files are unedited for it; `Goom2k4Core.c` includes it too, so
+  definitions, uses and struct members agree. A unity build does not work:
+  `tentacle3d.c` and `gfontrle.c` clash with other files' statics. A name both cores define that
+  the header misses fails the link as a duplicate symbol. Regenerate the list by compiling
+  `upstream/*.c` and taking `nm -gU`'s defined names.
+- **Pixels**: goom2k4 is `COLOR_BGRA` on little-endian (bytes B,G,R,A); `Goom2k4Core_update` swaps
+  bytes 0 and 2 into its own buffer so the engine's `GL_RGBA` upload sees R,G,B,A like the 2k26 frame.
+- **Trimmed**: only the files the core builds are vendored — not GoomSL (`goomsl*`, `goom_hash`;
+  only `goomsl.h` and `goomsl_hash.h` stay, for `PluginInfo`'s fields), the MMX/PowerPC paths
+  (`cpu_info.c` reports no SIMD on arm64, so `zoom_filter_c` runs), the JIT, PNG loader or tools.
+- **Edits**: each edited file opens with a dated "Modified for NullPlayer" notice (LGPL §2(a)) saying
+  what changed; every other vendored file is byte-identical to the tarball's. `plugin_info.c` no longer
+  creates the two GoomSL scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are
+  commented out upstream, so they never ran). The rest are review fixes: memory released on teardown
+  (`goom_close`, the zoom filter, flying stars, lines, tentacles, the font loader), uninitialised
+  reads (`convolve_init`, `plugin_info_init`), the IFS skipping a frame when its buffers fail, the
+  beat threshold clamped at zero, the BGRA offsets matched to the `Pixel` union, and the line
+  rasteriser's pointers and rising-diagonal endpoints.
+- **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
+  narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and
+  `-Wformat-security` for `sprintf(buf, message)` on the scrolling-message path, which never runs
+  since the shim passes no message.
+- **libc `rand`**: both cores `srand` from a buffer address in `goom_random_init`, so making one
+  reseeds the other's later `rand()` draws (the random tables are filled at init, so each core's
+  own table is unaffected).
 
 ## ABI
 
@@ -171,24 +260,31 @@ drawn) and a few animation `static`s in `ifs.c`, which are benign.
 
 ## Effects and menu
 
-Goom chooses its own zoom-filter effect from the music. The sixteen modes (`*_MODE` in
+Goom chooses its own zoom-filter effect from the music. The seventeen modes (`*_MODE` in
 `goom_filters.h`: upstream's Normal, Wave, Crystal Ball, Scrunch, Amulette, Water, Hypercos 1,
-Hypercos 2, Y Only, Speedway, and the port's Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh) are the
-engine's "presets" in `VisualizationGLView+Presets.swift`, so → / ← / R and the hosts' preset
+Hypercos 2, Y Only, Speedway, and the port's Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh, Inkblot)
+and 2k4 (§ *Goom 2k4*) are the engine's eighteen "presets" in `VisualizationGLView+Presets.swift`, so → / ← / R and the hosts' preset
 steps work. **Goom is always held**: it never picks its own effect. `GoomEngine` keeps the chosen
 index in `goom.heldEffect` (default 0; cleared by the Visualizations window's preference reset),
 forces and holds it on every new core (a resize makes one), and `presetIndex` answers that index.
 The shared `VisualizationPresetCycler` is what changes it over time (`goom.cycleMode` /
 `goom.cycleInterval`, default Auto-Random, 30 s).
 
-Goom's menu is only the shared block every engine gets (`visualizations` skill § *Context menu and
-auto-cycle*); it has no items of its own.
+Goom's menu is the shared block every engine gets (`visualizations` skill § *Context menu and
+auto-cycle*), then its one item of its own, in the engine section after the cycle block
+(`GoomEngine.addMenuItems`): **Inkblot Colors**, a submenu of the colour schemes with a swatch
+each (paper, an ink band, a line stripe), shown only while Inkblot is the held effect — the menu
+is built on each right-click, so it follows the cycler too. The choice is `goom.inkScheme` (default 0, cleared by the
+preference reset), applied to every new core with `GoomCore_setInkScheme`. A scheme is a setting
+of Inkblot, not a preset: the effect stays one preset, so the cycler never changes the colours.
 
 ## Licensing
 
 LGPL-2.1-only, compatible with NullPlayer's GPL-3.0. `scripts/third_party_components.tsv` row
 `goom` points at the shared `ThirdPartyLicenses/licenses/LGPL-2.1.txt`; regenerate
-`ThirdPartyNotices.txt` with `scripts/generate_third_party_notices.sh` after changing it. Upstream
+`ThirdPartyNotices.txt` with `scripts/generate_third_party_notices.sh` after changing it.
+Row `goom2k4` covers CGoom2k4Core: goom2k4-0 says only "LGPL Licence", with no version, which
+under the LGPL lets any version be chosen; it is recorded as LGPL-2.1-or-later. Upstream
 asks for a visible credit to Goom and its original authors — the README's credits list carries it.
 `upstream/LGPL-ADDITIONAL-PERMISSION.md` is not vendored: that permission is for the copyright
 holders' own apps and not extended to third parties.
