@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import XCTest
 @testable import NullPlayer
 
@@ -12,6 +12,11 @@ final class WinampModernFramesTests: XCTestCase {
     private var shapes: [(CGRect, CGColor)] = []
     private var presented: [WinampModernCanvas.Frame] = []
 
+    /// The frames are paced by a display link, which needs a screen; a headless runner has none.
+    override func setUpWithError() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "the frame pacing needs a display")
+    }
+
     private func geometry(_ width: Int = 40, _ height: Int = 30) -> WinampModernFrames.Geometry {
         .init(pixelWidth: width, pixelHeight: height, scale: 1, colorSpace: space)
     }
@@ -19,6 +24,9 @@ final class WinampModernFramesTests: XCTestCase {
     /// Frames whose scene is `shapes` as they stand when the frame is recorded.
     private func frames(_ geometry: WinampModernFrames.Geometry? = nil) -> WinampModernFrames {
         let frames = WinampModernFrames(
+            label: "test",
+            // `setUpWithError` skips the class without a screen, so the first one is there.
+            displayLink: { NSScreen.screens[0].displayLink(target: $0, selector: $1) },
             record: { [unowned self] geometry, rects in
                 WinampModernCanvas.Job(pixelWidth: geometry.pixelWidth, pixelHeight: geometry.pixelHeight,
                                        colorSpace: space, scale: 1, rects: rects, scene: scene(geometry),
@@ -117,5 +125,26 @@ final class WinampModernFramesTests: XCTestCase {
         XCTAssertEqual(resizedCount, 2, "the new size presents on the spot")
         XCTAssertNotNil(presented[1].outline, "a new canvas reports its outline")
         XCTAssertEqual(presented.map(\.picture.width), [40, 50])
+    }
+
+    /// Partial frames are paced to the display, at most 60 a second, however often they are asked
+    /// for. cPro's four clocks asked on their own turns and the window drew 155 frames a second (B488).
+    func testABurstOfRequestsIsPacedToTheDisplay() {
+        shapes = [(CGRect(x: 0, y: 0, width: 40, height: 30), red)]
+        let frames = frames()
+        frames.request(CGRect(x: 0, y: 0, width: 40, height: 30))
+        frames.pumpNewCanvas()
+        let start = Date()
+        var requests = 0
+        while Date().timeIntervalSince(start) < 0.5 {
+            frames.request(CGRect(x: 0, y: 0, width: 4, height: 4))
+            requests += 1
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let partials = presented.count - 1
+        XCTAssertGreaterThan(requests, 100, "the burst really was faster than the display")
+        XCTAssertGreaterThan(partials, 0, "the requests were drawn")
+        XCTAssertLessThanOrEqual(partials, 35, "half a second at 60 Hz is 30 frames, not \(requests)")
     }
 }

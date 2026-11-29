@@ -1,7 +1,8 @@
 /*
  * Modified for NullPlayer, 2026-11-06 (LGPL-2.1 section 2(a)):
  * adds the Spiral, Vortex, Flower, Heart and Pentagram zoom modes to zoomVector and
- * raises the "Zoom Mode" parameter maximum to match; 2026-11-14: the Ooh/Ugh mode and its scenes.
+ * raises the "Zoom Mode" parameter maximum to match; 2026-11-14: the Ooh/Ugh mode and its scenes;
+ * 2026-11-28: the Inkblot mode and its moving flow (its curl lives in ../ink_curl.h).
  * Upstream: https://github.com/j3k0/goom at e4fc3550457cf5a5b194fa9ec8219d3f1e78acc7.
  */
 // --- CHUI EN TRAIN DE SUPPRIMER LES EXTERN RESOLX ET C_RESOLY ---
@@ -27,6 +28,7 @@
 #include <inttypes.h>
 
 #include "goom_filters.h"
+#include "../ink_curl.h"
 #include "goom_graphic.h"
 #include "goom_tools.h"
 #include "goom_plugin_info.h"
@@ -140,6 +142,7 @@ typedef struct _ZOOM_FILTER_FX_WRAPPER_DATA {
     int reverse; /* reverse the speed */
     char theMode;
     char oohScene;   /* NullPlayer port */
+    float inkTime, inkCos, inkSin;   /* NullPlayer port: Inkblot's clock and mirror line */
     int waveEffect;
     int hypercosEffect;
     int vPlaneEffect;
@@ -310,6 +313,7 @@ static inline v2g zoomVector(ZoomFilterFXWrapperData *data, float X, float Y)
     float coefVitesse = (1.0f+ data->general_speed) / 50.0f;
     float spin = 0.0f;   /* NullPlayer port: rotation added to the radial move */
     float lift = 0.0f;   /* NullPlayer port: upward drift (the source is read below) */
+    float curlX = 0.0f, curlY = 0.0f;   /* NullPlayer port: Inkblot's stirring */
     
     // Effects
     
@@ -407,6 +411,19 @@ static inline v2g zoomVector(ZoomFilterFXWrapperData *data, float X, float Y)
             }
             break;
         }
+        case INKBLOT_MODE: {
+            /* ink stirred in a moving fluid, mirrored across a line through the middle at
+             * angle (inkCos, inkSin) (see inkCurl, which works across and along it). inkblot.c
+             * re-delivers the config every few cycles with the clock and line moved on, and
+             * Goom's blend between tables makes the eddies flow. The zoom breathes in and out
+             * with the clock, on top of Goom's own speed, which still surges on the beat. */
+            float c = data->inkCos, s = data->inkSin, across, along;
+            inkCurl(-s * fx + c * fy, c * fx + s * fy, data->inkTime, &across, &along);
+            curlX = -s * across + c * along;
+            curlY = c * across + s * along;
+            coefVitesse = coefVitesse * 0.5f + 0.012f * sinf(data->inkTime * 0.7f);
+            break;
+        }
         default:
             break;
     }
@@ -417,6 +434,8 @@ static inline v2g zoomVector(ZoomFilterFXWrapperData *data, float X, float Y)
         coefVitesse = 2.01f;
     vx = coefVitesse * fx - spin * fy;
     vy = coefVitesse * fy + spin * fx - lift;
+    vx += curlX;
+    vy += curlY;
     
     /* Amulette 2 */
     // vx = X * tan(dist);
@@ -1113,6 +1132,9 @@ void zoomFilterFastRGB (PluginInfo *goomInfo, Pixel * pix1, Pixel * pix2, ZoomFi
         data->middleY = zf->middleY;
         data->theMode = zf->mode;
         data->oohScene = zf->oohScene;
+        data->inkTime = zf->inkTime;
+        data->inkCos = cosf(zf->inkAngle);
+        data->inkSin = sinf(zf->inkAngle);
         data->hPlaneEffect = zf->hPlaneEffect;
         data->vPlaneEffect = zf->vPlaneEffect;
         data->waveEffect = zf->waveEffect;

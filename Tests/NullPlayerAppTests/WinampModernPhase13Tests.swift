@@ -1096,15 +1096,15 @@ final class WinampModernPhase13Tests: XCTestCase {
         let owner = Owner()
         var notifications = 0
         var mainWindowRepaints = 0
-        runtime.graphDidMutate = { mainWindowRepaints += 1 }
-        runtime.addAuxiliaryRepaintSink(owner: owner) { _ in notifications += 1 }
+        runtime.didChange = { _ in mainWindowRepaints += 1 }
+        runtime.addAuxiliaryChangeSink(owner: owner) { _ in notifications += 1 }
 
         _ = try runtime.invoke(method: "settext", on: MakiObjectReference(.gui(object.stableID)),
                                arguments: [.string("Items: 3")], program: program)
         XCTAssertEqual(notifications, 1, "an auxiliary window must be told the graph changed")
         XCTAssertEqual(mainWindowRepaints, 1, "and the owning window still is, exactly once")
 
-        runtime.removeAuxiliaryRepaintSink(owner: owner)
+        runtime.removeAuxiliaryChangeSink(owner: owner)
         _ = try runtime.invoke(method: "settext", on: MakiObjectReference(.gui(object.stableID)),
                                arguments: [.string("Items: 4")], program: program)
         XCTAssertEqual(notifications, 1, "a torn-down window stops being told")

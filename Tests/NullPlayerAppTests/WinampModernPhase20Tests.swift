@@ -186,7 +186,7 @@ final class WinampModernPhase20Tests: XCTestCase {
     func testSettingARegionMarksTheGraphDirty() throws {
         let fixture = try makeFixture()
         var mutations = 0
-        fixture.runtime.graphDidMutate = { mutations += 1 }
+        fixture.runtime.didChange = { _ in mutations += 1 }
         try fixture.setRegionFromLoadedMap(threshold: 100, reversed: true)
         XCTAssertEqual(mutations, 1, "the renderer draws from the graph and nothing else")
 

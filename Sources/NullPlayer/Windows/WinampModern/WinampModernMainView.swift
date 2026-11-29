@@ -283,17 +283,19 @@ final class WinampModernMainView: NSView {
     /// object tree at the next draw (B52). The inputs the generation genuinely cannot see keep their
     /// own explicit `invalidateSceneCache()`: a layout switch, a resize, a theme change, and the
     /// host's playback state.
-    private func invalidateRectCaches() {
+    func invalidateRectCaches() {
         animatingRectsCache = nil
         objectRectCache.removeAll()
         visualizationRectsCache = nil
-        timeRectsCache = nil
+        clockDrawnCache = nil
     }
 
     /// One thing in the scene that moves on its own, and what decides whether a tick repaints it.
     private enum AnimatingRect {
-        /// Every tick: an animated layer, a song ticker, ticker text.
+        /// Every tick: an animated layer.
         case always(NSRect)
+        /// A song ticker or ticker text, while its last draw scrolled it (or before it has been drawn).
+        case ticker(NSRect, WasabiObjectID)
         /// Only when its mesh moved: a layer whose script has switched Layer FX on.
         case warped(NSRect, WasabiObject)
         /// Only the playing row's title, and only while it overflows and scrolls.
@@ -311,11 +313,12 @@ final class WinampModernMainView: NSView {
         let rects = renderer.sceneNodes().compactMap { node -> AnimatingRect? in
             let object = node.object
             let rect = viewRect(fromSkin: node.frame).insetBy(dx: -2, dy: -2)
-            if object.tag.is(anyOf: [.animatedLayer, .songticker]) { return .always(rect) }
+            if object.tag.is(.animatedLayer) { return .always(rect) }
+            if object.tag.is(.songticker) { return .ticker(rect, object.stableID) }
             if object.tag.is(.text) {
                 // A plain `text` that opts into ticker scrolling also needs the redraw clock.
                 let ticker = (object.attributes["ticker"] ?? "0").lowercased()
-                if !["0", "off", "false", "no"].contains(ticker) { return .always(rect) }
+                if !["0", "off", "false", "no"].contains(ticker) { return .ticker(rect, object.stableID) }
             }
             if WasabiSceneRenderer.componentKind(of: object) == .playlist { return .playlist(object.stableID) }
             return scripts.layerFXState(of: object)?.enabled == true ? .warped(rect, object) : nil
@@ -333,6 +336,8 @@ final class WinampModernMainView: NSView {
         let rects = animatingRects().compactMap { entry -> NSRect? in
             switch entry {
             case .always(let rect): return rect
+            // Whether a ticker scrolls is known only once the renderer has drawn it; until then it repaints.
+            case .ticker(let rect, let id): return renderer.tickerScrolls[id] != false ? rect : nil
             case .warped(let rect, let object): return warpChanged(object) ? rect : nil
             case .playlist(let id): return renderer.playlistMarqueeRects[id].map(viewRect(fromSkin:))
             }
@@ -668,51 +673,55 @@ final class WinampModernMainView: NSView {
     /// written from `onTimer`) and its speaker cones (`SpeakerVis`, stepped the same way) are the two
     /// measured cases.
     private func wireAuxiliaryRepaint() {
-        scripts.addAuxiliaryRepaintSink(owner: self) { [weak self] object in
+        scripts.addAuxiliaryChangeSink(owner: self) { [weak self] change in
             guard let self, !self.isTornDown else { return }
             // Scoped: a warped layer on the *main* window fires this 30 times a second, and this
-            // window has no business repainting for it.
-            if let object, !self.owns(object) { return }
+            // window has no business repainting for it — or for a beat meter's move in another window.
+            if let object = change.object, !self.owns(object) { return }
             // A window nobody can see does not paint for the skin's animation: it catches up in one
             // pass when it comes back (`occlusionDidChange`).
             guard self.frames.isOnScreen else {
                 self.frames.owesWholeFrame = true
                 return
             }
-            if let object {
-                self.setNeedsDisplay(for: object)
-                return
+            switch change {
+            case .scene(let object): self.sceneDidMutate(object)
+            case .repaint(let object): self.setNeedsDisplay(for: object)
+            case .graph:
+                self.invalidateRectCaches()
+                self.needsLayout = true
+                self.needsDisplay = true
+                self.scheduleGraphSettle(.animationClock)
             }
-            self.invalidateRectCaches()
-            self.needsLayout = true
-            self.needsDisplay = true
-            self.scheduleGraphSettle(.animationClock)
         }
     }
 
-    /// Whether `object` is inside the container this view renders. Walks the retained graph's parent
-    /// chain, which is cheap and is the only thing that distinguishes "not laid out yet in my scene"
-    /// (repaint me) from "belongs to another window" (do not).
-    private func owns(_ object: WasabiObject) -> Bool {
-        var node: WasabiObject? = object
-        while let current = node {
-            if current === renderer.container { return true }
-            node = current.parent
-        }
-        return false
-    }
+    // Scene damage and the clock's dedupe are in `WinampModernMainView+SceneDamage.swift`; their state
+    // lives here, because an extension cannot hold stored properties.
+
+    /// Set by `sceneDidMutate`, cleared by `repaintSceneDamage()`.
+    var owesSceneDamage = false
+    /// The objects `sceneDidMutate` named since the last `repaintSceneDamage()`.
+    var redrawnObjects: [ObjectIdentifier: WasabiObject] = [:]
+    /// What each clock-drawn object showed at its last repaint.
+    var paintedClock: [WasabiObjectID: ClockShown] = [:]
 
     private func wireScriptCallbacks() {
-        scripts.graphDidMutate = { [weak self] in
-            // A script can add or remove a component holder — cPro builds its Media Library holder
-            // when that tab is first opened — so a graph change has to re-run surface reconciliation,
-            // not just repaint. Without this the tab opens onto an empty hole.
-            self?.invalidateRectCaches()
-            self?.needsLayout = true
-            self?.needsDisplay = true
-            // A script can also turn Layer FX on outside load (switching Defix's display style does
-            // exactly that), and the warp needs the repaint clock from then on.
-            self?.scheduleGraphSettle(.animationClock)
+        scripts.didChange = { [weak self] change in
+            guard let self else { return }
+            switch change {
+            case .scene(let object): self.sceneDidMutate(object)
+            case .graph, .repaint:
+                // A script can add or remove a component holder — cPro builds its Media Library holder
+                // when that tab is first opened — so a graph change has to re-run surface reconciliation,
+                // not just repaint. Without this the tab opens onto an empty hole.
+                self.invalidateRectCaches()
+                self.needsLayout = true
+                self.needsDisplay = true
+                // A script can also turn Layer FX on outside load (switching Defix's display style does
+                // exactly that), and the warp needs the repaint clock from then on.
+                self.scheduleGraphSettle(.animationClock)
+            }
         }
         // The light path a warped layer takes 30 times a second: repaint, nothing else.
         scripts.hooks.repaintRequested = { [weak self] in self?.needsDisplay = true }
@@ -1043,6 +1052,7 @@ final class WinampModernMainView: NSView {
     override func layout() {
         super.layout()
         willReconcileSurfaces?()
+        repaintSceneDamage()
         // Creating and adding subviews from inside `draw` is a re-entrant view-hierarchy mutation
         // during a draw cycle; reconciliation belongs here, and drawing only draws.
         reconcileHostedSurfaces()
@@ -1555,11 +1565,11 @@ final class WinampModernMainView: NSView {
         }
         for holder in holders where holder.kind == .library {
             guard let surface = librarySurfaces[holder.object.stableID] else { continue }
-            surface.view.frame = placed(holder.frame)
+            Self.place(surface.view, at: placed(holder.frame))
         }
         for holder in holders where holder.kind == .visualization {
             guard let surface = visualizationSurfaces[holder.object.stableID] else { continue }
-            surface.view.frame = placed(holder.frame)
+            Self.place(surface.view, at: placed(holder.frame))
             if Self.surfaceTrace {
                 let line = "[surf/vis] layout \(holder.object.xmlID ?? "-")"
                     + "#\(holder.object.stableID)"
@@ -1575,7 +1585,7 @@ final class WinampModernMainView: NSView {
                   // Fullscreen, it fills the screen; `WinampModernFullscreen.exit` asks for the
                   // layout that puts it back in the holder.
                   !WinampModernFullscreen.shared.isPresenting(surface.view) else { continue }
-            surface.view.frame = viewRect(fromSkin: holder.frame)
+            Self.place(surface.view, at: viewRect(fromSkin: holder.frame))
         }
         for browser in browsers {
             guard let surface = browserSurfaces[browser.object.stableID] else { continue }
@@ -1584,8 +1594,15 @@ final class WinampModernMainView: NSView {
                                                  browserID: browser.object.xmlID,
                                                  parentID: browser.object.parent?.xmlID,
                                                  parentFrame: parentFrame)
-            surface.view.frame = viewRect(fromSkin: frame)
+            Self.place(surface.view, at: viewRect(fromSkin: frame))
         }
+    }
+
+    /// AppKit runs `setFrameSize` on every frame assignment, changed or not, and a hosted library
+    /// browser re-lays out its columns there. `layout()` runs after every graph mutation, which on
+    /// cPro's beat meter is every 10 ms (B488).
+    private static func place(_ view: NSView, at frame: NSRect) {
+        if view.frame != frame { view.frame = frame }
     }
 
     /// Big Bento Modern's four variants inherit one reader which draws a 38px Winamp browser
@@ -1637,7 +1654,7 @@ final class WinampModernMainView: NSView {
     }
 
     /// Top-left skin coordinates to the view's bottom-left ones, at the current UI Size.
-    private func viewRect(fromSkin rect: CGRect) -> NSRect {
+    func viewRect(fromSkin rect: CGRect) -> NSRect {
         NSRect(x: rect.minX * skinScale, y: bounds.height - rect.maxY * skinScale,
                width: rect.width * skinScale, height: rect.height * skinScale)
     }
@@ -2424,52 +2441,8 @@ final class WinampModernMainView: NSView {
         repaintTimeDependentObjects()
     }
 
-    /// Repaint what this scene draws from the playback clock. The other windows of a skin call this
-    /// alone: the script posts and the playback-state check above belong to the one view that drives
-    /// the shared runtime (`drivesScripts`), and running them per window would deliver every
-    /// `onPostedPosition` once per window.
-    func repaintTimeDependentObjects() {
-        let rects = timeDependentRects()
-        // An *empty* set means this scene has nothing the renderer draws from the clock, which is a
-        // real answer and not a classification failure: `display="time"`, a `seek` slider and a seek
-        // progress bar are the only things it draws from `host.currentTime`. A readout a *script*
-        // maintains (a bitmap-font clock filled with `setText`) repaints through `graphDidMutate`
-        // when the script writes it, which is the moment it actually changes.
-        guard rects.count <= 24 else {
-            needsDisplay = true
-            return
-        }
-        for rect in rects { setNeedsDisplay(rect) }
-    }
-
-    /// The boxes of everything whose drawing follows the playback clock: an elapsed-time readout, a
-    /// seek slider's thumb, a seek progress bar. Cached with the other rect scans.
-    func timeDependentRects() -> [NSRect] {
-        if let timeRectsCache { return timeRectsCache }
-        let rects = renderer.sceneNodes().compactMap { node -> NSRect? in
-            let object = node.object
-            let display = object.attributes["display"]?.lowercased()
-            let action = object.attributes["action"]?.lowercased()
-            let follows: Bool
-            if object.tag.is(anyOf: [.text, .songticker]) {
-                follows = display == "time"
-            } else if object.tag.is(.slider) {
-                follows = action == "seek"
-            } else if object.tag.is(.progressGrid) {
-                // A `progressgrid` with no action of its own takes its value from the slider it is
-                // paired with, so it has to be treated as a possible seek bar.
-                follows = action == "seek" || action == nil
-            } else {
-                follows = false
-            }
-            guard follows else { return nil }
-            return viewRect(fromSkin: node.frame).insetBy(dx: -2, dy: -2)
-        }
-        timeRectsCache = rects
-        return rects
-    }
-
-    private var timeRectsCache: [NSRect]?
+    /// The clock-drawn objects, cached with the other rect scans (`clockDrawnObjects()`).
+    var clockDrawnCache: [ClockDrawnObject]?
 
     func updatePlaybackState() {
         let state = host.playbackState
@@ -2676,7 +2649,7 @@ final class WinampModernMainView: NSView {
         pendingBrowserRequests.removeAll()
         // Auxiliary container views share the skin's single script runtime and host; only the
         // main (script-driving) view tears those down. Every view tears down its own renderer.
-        if drivesScripts { scripts.teardown() } else { scripts.removeAuxiliaryRepaintSink(owner: self) }
+        if drivesScripts { scripts.teardown() } else { scripts.removeAuxiliaryChangeSink(owner: self) }
         renderer.teardown()
         canvasSizeDidChange = nil
         componentWindowToggleRequested = nil

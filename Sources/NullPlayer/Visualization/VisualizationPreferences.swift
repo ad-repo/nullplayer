@@ -110,6 +110,7 @@ enum VisualizationPreferences {
             "geiss.autoSwitchSeconds",
             "geiss.visMode",
             GoomEngine.heldEffectKey,
+            GoomEngine.inkSchemeKey,
             CoronaEngine.paletteKey,
             CoronaEngine.blazeKey,
             SmearEngine.moveKey,

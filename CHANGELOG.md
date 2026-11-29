@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.35.4
+
+### Visualizations
+
+- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
+  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
+  zooms and colours, all changing with the music on their own. Pick it like any other Goom
+  effect; the rest of Goom stays Goom2k26.
+- **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
+  only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
+  and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
+  music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
+  fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
+  colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
+  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
+
+### Winamp Modern (`.wal`) skins
+
+- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
+  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
+  and each resize used to lay out every window of the skin and repaint the whole player. Now a
+  script's change lays out only what it touched and repaints only the pixels that moved, and a
+  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
+  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
+  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
+  of 20–40.
+
 ## 0.35.3
 
 ### Stream Ripper

@@ -51,7 +51,7 @@ final class WinampModernPhase45Tests: XCTestCase {
         let attribute = try registerBackgroundToggle(runtime, program)
         let indicator = try XCTUnwrap(runtime.loadedSkin.runtime.graph.objects(xmlID: "bg.switch").first)
         var repaints = 0
-        runtime.graphDidMutate = { repaints += 1 }
+        runtime.didChange = { _ in repaints += 1 }
 
         XCTAssertTrue(runtime.configValue(of: indicator), "the registered default is the state")
         _ = try runtime.invoke(method: "setData", on: attribute, arguments: [.string("0")],
@@ -87,7 +87,7 @@ final class WinampModernPhase45Tests: XCTestCase {
         _ = try registerBackgroundToggle(runtime, program)
         let item = try newItem(runtime, program, name: "Appearance", guid: "{F1036C9C}")
         var repaints = 0
-        runtime.graphDidMutate = { repaints += 1 }
+        runtime.didChange = { _ in repaints += 1 }
 
         _ = try runtime.invoke(method: "setData", on: item, arguments: [.string("0")], program: program)
 

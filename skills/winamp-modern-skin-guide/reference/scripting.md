@@ -1351,7 +1351,7 @@ clock. ClassicPro engine two hangs its entire seek fill off `two.info.seeker.sli
 
 **Dragging such a bar still works while it never advances**, which is what makes this look like a
 paint bug: a drag is the *user's* value change and only the clock comes through this event. The rule
-is the one `timeDependentRects()` already uses to decide what repaints from the clock — a seek slider
+is the one `clockDrawnObjects()` already uses to decide what repaints from the clock — a seek slider
 is `action="SEEK"`, whatever it is named. `HiddenSeek` stays in the union, and the ids are
 deduplicated because stock declares both a `Seeker` and a `SeekerGhost`.
 

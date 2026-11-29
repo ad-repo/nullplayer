@@ -14,7 +14,7 @@ extern "C" {
 #include "goom_plugin_info.h"
 //#include "goomsl.h"
 
-#define NB_FX 16 /* NullPlayer port: + Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh */
+#define NB_FX 17 /* NullPlayer port: + Spiral, Vortex, Flower, Heart, Pentagram, Ooh/Ugh, Inkblot */
 
 PluginInfo *goom_init (guint32 resx, guint32 resy);
 void goom_set_resolution (PluginInfo *goomInfo, guint32 resx, guint32 resy);

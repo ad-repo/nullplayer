@@ -189,7 +189,7 @@ final class WinampModernPhase27Tests: XCTestCase {
         try registerVisualizerAndSongticker(runtime, program)
         let control = try XCTUnwrap(runtime.loadedSkin.runtime.graph.objects(xmlID: "style.switch").first)
         var repaints = 0
-        runtime.graphDidMutate = { repaints += 1 }
+        runtime.didChange = { _ in repaints += 1 }
 
         XCTAssertTrue(runtime.configValue(of: control), "the control reads the registered default")
         runtime.setConfigAttribute(section: "{E9C2D926}", key: "Audio cassette", value: "0")

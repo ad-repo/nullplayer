@@ -464,8 +464,12 @@ final class WasabiTypeRegistry {
         return true
     }
 
+    /// Built once: `isXUITag` folds through here for every node of every resize diff and clip test,
+    /// and constructing the locale was half the cost of the fold (B488).
+    private static let posix = Locale(identifier: "en_US_POSIX")
+
     private static func fold(_ value: String) -> String {
-        value.folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        value.folding(options: [.caseInsensitive], locale: posix)
     }
 }
 

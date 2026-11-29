@@ -32,6 +32,12 @@ struct WasabiClip {
         rect.contains(point) && masks.allSatisfy { $0.contains(point) }
     }
 
+    /// The same box and the same masks at the same places.
+    func isSame(as other: WasabiClip) -> Bool {
+        rect == other.rect && masks.count == other.masks.count
+            && zip(masks, other.masks).allSatisfy { $0.mask === $1.mask && $0.rect == $1.rect }
+    }
+
     /// The masks are placed at `.none`, as a script region is (`applyRegionClip`): a mask is
     /// coverage, and smoothing it would feather the edge it draws.
     func apply(to context: WasabiDrawList) {
@@ -61,11 +67,11 @@ extension WasabiSceneRenderer {
     /// sizeless group's top (hm_Touch_m_1's shade seeker lost its top 2 px, not its bottom 2) and
     /// full-window overlays a group offsets back to the window origin (Official_Zwan_Skin's
     /// thin shade). `WINAMP_MODERN_GROUP_NO_ORIGIN_CULL=1` is the A/B switch.
-    func liesBeforeOrigin(of group: WasabiObject, frame: CGRect, child: CGRect) -> Bool {
-        guard Self.cullsBeforeGroupOrigin, group.tag.is(.group), !child.isEmpty else { return false }
-        let clipped = clipAxes(of: group)
-        return (!clipped.contains(.x) && child.maxX <= frame.minX)
-            || (!clipped.contains(.y) && child.maxY <= frame.minY)
+    ///
+    /// `clipped` is the group's `clipAxes`; the caller reads it once for the whole subtree.
+    func liesBeforeOrigin(axes clipped: WasabiClipAxes, frame: CGRect, child: CGRect) -> Bool {
+        !child.isEmpty && ((!clipped.contains(.x) && child.maxX <= frame.minX)
+            || (!clipped.contains(.y) && child.maxY <= frame.minY))
     }
 
     /// The box a group that declares none clips to while a target animation has moved one of its

@@ -269,11 +269,11 @@ The same `Bottom.bar.button` wrapper carries the **playlist window's** `PE_Add`/
     `reference/harness.md`.
   - **Root cause found and fixed, 2026-08-19.** Phase 29 named it and it was right: auxiliary
     container windows install **no repaint route at all** (`drivesScripts: false` skipped
-    `graphDidMutate`/`repaintRequested`/`objectRepaintRequested`, and those are single-owner). MAKI
+    the change sink and `repaintRequested`/`objectRepaintRequested`, and those are single-owner). MAKI
     timers belong to the *runtime*, so `SPEAKER.maki`'s `onTimer` fired and stepped `SpeakerVis`
     perfectly well — the graph updated and no window was ever told to redraw. Auxiliary views now
     register a container-scoped repaint sink
-    (`WinampModernScriptRuntime.addAuxiliaryRepaintSink`), so a mutation reaches the window that owns
+    (`WinampModernScriptRuntime.addAuxiliaryChangeSink`), so a mutation reaches the window that owns
     the object without dragging every other window into the main window's 30 Hz Layer FX repaint.
     **This is the same bug as the playlist box below** — one cause, two symptoms.
 - **The cassette reels are script-driven plain `<layer>`s and they are confirmed to spin in Winamp**
