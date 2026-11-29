@@ -23,7 +23,7 @@ neither announces itself: a stutter, a lagging meter or a "heavy" UI is what you
    `display="time"` readout, a `seek` slider, a seek `progressgrid`), `updateSpectrum` the `<vis>`
    and `<eqvis>` boxes, the animation clock the animating and FX rects. A readout a *script*
    maintains is not in any of those sets and does not need to be: it repaints through
-   `graphDidMutate` when the script writes it, which is when it changes.
+   a graph change (`ScriptChange.graph`) when the script writes it, which is when it changes.
 
 Everything derived from the scene is cached and dropped together (`invalidateRectCaches`), and the
 renderer memoizes its scene walk against the graph's own `mutationGeneration`. A node's **geometry**
@@ -450,8 +450,8 @@ restoring it, the rate should come back and two captures half a second apart sho
 
 #### A beat meter repainted the whole player (B152, 2026-09-28)
 
-`gotoframe` on an `<animatedlayer>` ended in `notifyObjectDidMutate`, which is the main window's
-`graphDidMutate`: `invalidateRectCaches`, `needsLayout` and a whole-window `needsDisplay`. It did
+`gotoframe` on an `<animatedlayer>` ended in `notifyObjectDidMutate`, which reached the main window's
+change handler as a scene change: `invalidateRectCaches`, `needsLayout` and a whole-window `needsDisplay`. It did
 that on every call, including a step to the frame the layer already showed. WMP11-BlueVU's
 `beatvisualization.maki` steps 12 beat layers every 10 ms (six styles × left/right, five of the six
 hidden), so the player repainted its whole area at the display's full 120 Hz whenever music played.
@@ -621,3 +621,71 @@ as 95), and they now match the headless render exactly. `WINAMP_MODERN_SYNC_FRAM
 frame on the main thread as the A/B switch, and is byte-identical on static skins.
 
 Not yet measured: a release-build profile.
+
+#### A script's write costs what it moved (B488, 2026-11-28)
+
+**The defect.** On a ClassicPro skin with music playing, the app held about 150% CPU and every
+Accessibility menu read took 20–40 s. The trigger is cPro's beat meter (`beat.m`): it writes the
+`beatvisB.left`/`.right` bars' `x` and `w` about 87 times a second. Every layer treated each write as a
+change to the whole skin. The layers, each measured with `sample` on the live app, and the code that
+fixed each:
+
+1. **Layout keyed on a graph-wide counter.** Fixed by per-object stamps (`sceneSubtreeStamp`,
+   `sceneFamilyStamp`, `wholeSceneStamp` in `WasabiObjectGraph.swift`); `sceneGeneration(under:)` moves
+   only for the container written.
+2. **Every walk re-solved the whole tree.** Fixed by the walk memo (`WasabiRendererWalkMemo.swift`):
+   a walk copies every subtree whose stamps, frame, clip, masks and inherited alpha match the previous
+   walk, matching nodes **by object**, and re-solves only what moved. The one host input no stamp sees
+   is the text a sizeless `text`/`songticker` (or an `autowidthsource` group) measures its width from:
+   each walk re-reads those (`sizingText(of:)`) and copies nothing when one changed, so a new track
+   resizes a sizeless title even while the beat meter keeps the rest copied. It costs about 2 points
+   of debug CPU on cPro Winamp Classic.
+3. **Every write repainted the window.** Fixed by scene damage: the old and new boxes of what the walk
+   moved, unioned per turn in `repaintSceneDamage()` (`WinampModernMainView+SceneDamage.swift`). Every
+   script change reaches the windows as one `ScriptChange` (`.graph`, `.scene(object)`,
+   `.repaint(object)`; a repaint naming no object is a `.graph`). An auxiliary window takes a `.scene` only
+   when the object is in its container, and hears an object mutation as `.repaint`.
+4. **Every frame recorded every node.** `WasabiDrawList.mayDraw(_:)` skips a node whose clip misses the
+   partial frame's dirty rects; safe because every node draws inside `node.clipping`.
+5. **The scene was refreshed four times a frame.** `frameScene` resolves it once per `drawScene`.
+6. **Layer FX ran in a closed window** (the About window's realtime warp, 7% of main). Skipped when the
+   layer's window is not visible.
+7. **Four clocks drew 155 frames a second.** `WinampModernFrames` paces partial frames with the view's
+   display link, preferring 60 Hz. A new canvas still renders synchronously and whole.
+8. **Repaints with nothing to draw.** A song ticker repaints only while it scrolls (`tickerScrolls`); a
+   clock readout or seek bar repaints only when its shown text or device pixel changes
+   (`takeClockRepaint()`).
+
+**Invariant the memo depends on.** Host inputs (playback artwork, UI Size, theme, settings) are not
+graph state; they reach the walk only through `invalidateSceneCache()`. A missed call freezes in copied
+subtrees until that subtree is written, where before any graph write re-solved everything.
+`WINAMP_MODERN_WALK_MEMO_CHECK=1` is the probe: it re-solves each memoized walk and logs
+`WALK-MEMO MISMATCH`.
+
+**Switches.** `WINAMP_MODERN_NO_WALK_MEMO=1` re-solves every subtree (the A/B for the memo);
+`WINAMP_MODERN_DAMAGE_CHECK=1` renders each partial frame's whole scene and reports pixels that stay
+stale for at least a second (`DAMAGE-CHECK STALE`), with `WINAMP_MODERN_DAMAGE_CHECK_DUMP=<dir>` to write
+the first five pairs as PNGs; `WINAMP_MODERN_SYNC_FRAMES=1` renders on the main thread. The damage check
+doubles raster work, so never profile with it on. A quiet log proves nothing: it must show the
+`frames=` summary lines.
+
+**Measuring it again.** Release launch: `./scripts/kill_build_run.sh --release --log <file> -- -uiMode
+winampModern -rememberStateEnabled NO -compactModeEnabled NO -winampModernSkinName cPro__Winamp_Classic`
+(a release build has no autoplay and ignores `-winampModernSkinPath`). Then `winhelper raise <pid>`, start
+a track through the window, check the countdown moves, and average the last 10 of 11 `top -l 21 -s 3`
+readings. Confirm playback with `playback-snapshot.sh <pid>`.
+
+Measured on `cPro__Winamp_Classic` at 500×500, window visible, playing: release **125% → 24%** at 60
+frames a second; debug 153% → 39%; Bento 28% (debug). The 4–5 s Accessibility menu read is AppKit
+populating the menu on any `.wal`, not this fix. Readings to distrust: any taken in Compact Mode with
+every window hidden, any with the wrong skin loaded, and any with nothing playing.
+
+**Known costs not addressed.**
+- *Picture delivery:* every frame sets the whole canvas `CGImage` (about 4 MB at 2x) as the layer
+  contents, about 3.5% of the main thread plus WindowServer work. Tiling or IOSurface double buffering
+  would send only the dirty region; that is a redesign.
+- *Animated layers* repaint `.always` on the animation clock whether or not they play. Not measured on a
+  skin where it matters.
+- *cPro_Candeo's info window* at about 100% CPU (debug) was measured with that window open and was
+  reported as a false alarm; unmeasured.
+- *Accessibility menu reads* of 4–5 s on any `.wal` (`ContextMenuBuilder.buildMenuBarUIMenu`).

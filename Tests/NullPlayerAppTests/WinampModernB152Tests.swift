@@ -60,7 +60,7 @@ final class WinampModernB152Tests: XCTestCase {
     private func observe(_ runtime: WinampModernScriptRuntime) -> Counts {
         var mutations = 0
         var repaints: [WasabiObjectID] = []
-        runtime.graphDidMutate = { mutations += 1 }
+        runtime.didChange = { _ in mutations += 1 }
         runtime.hooks.objectRepaintRequested = { repaints.append($0.stableID) }
         return Counts(mutations: { mutations }, objectRepaints: { repaints })
     }
