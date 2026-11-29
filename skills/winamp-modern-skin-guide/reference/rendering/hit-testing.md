@@ -8,7 +8,7 @@ at or below the threshold and the plain form everything at or above. `Layer.setR
 `Region.offset(dx, dy)` moves the shape in map pixels.
 
 The renderer draws from the graph and nothing else, so `setRegion` stamps the region onto the object
-as namespaced `nullplayer.script.region.*` attributes and calls `graphDidMutate` — the same route
+as namespaced `nullplayer.script.region.*` attributes and makes a graph change — the same route
 `play`/`gotoFrame` take. `WasabiSceneRenderer.applyRegionClip` turns them into a `CGContext.clip(to:
 mask:)`, and the mask is decoded **without** the colour theme's gamma: a map's channels are data, not
 artwork, and skins routinely put maps in a `gammagroup` (T800 puts its in `Background`) which would

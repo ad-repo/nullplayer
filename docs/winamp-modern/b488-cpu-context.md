@@ -38,24 +38,31 @@ Each finding was measured with `sample` on the live app, window visible and musi
      - `sceneFamilyStamp` records a write to the object or one of its children.
      - `wholeSceneStamp` covers `markAllDirty`.
    - `sceneGeneration(under: container)` now moves only for the container that was written.
-   - `isResizeTargetMemo` and a single shared POSIX locale took the per-node cost out of the resize diff.
+   - The renderer remembers per object whether it is a resize target (`resizeTargetMemo`, keyed by
+     stable ID), and the type registry folds with one shared POSIX locale. Together they took the
+     per-node cost out of the resize diff. Without the memo the review-round rewrite measured cPro at
+     45% debug instead of 39%: a third of the settle was folding type names.
 2. **Every layout re-solved the whole tree.**
    - **Fix:** the walk memo (`WasabiRendererWalkMemo.swift`, `WasabiWalkSnapshot`/`WasabiWalkRecorder`).
      A scene or layout walk copies every subtree whose stamps, frame, clip, masks and inherited alpha
-     match the previous walk, and re-solves only what moved.
+     match the previous walk, and re-solves only what moved. A node of the previous walk is found by
+     its object (an `ObjectIdentifier` index built once per walk), and the recorder is passed to
+     `append` explicitly.
    - `WINAMP_MODERN_NO_WALK_MEMO=1` turns it off, and `WINAMP_MODERN_WALK_MEMO_CHECK=1` compares it
      against a full walk.
 3. **Every beat write repainted the whole window.** 99.9% of frames were whole-window repaints.
    - **Fix:** scene damage.
-     - The memoized walk diffs against the previous walk in order. Its `origins` array gives each new
-       node's index in the old walk, and a gap is a removed node.
+     - The memoized walk diffs against the previous walk. Its `origins` array gives each new node's
+       index in the old walk (-1 for a new one), and an old node nothing matched was removed.
      - The damage is the union of `paintedBox` (frame ∩ clip) for every node that moved, appeared or
        disappeared.
-   - Script geometry writes (`writeGeometry`), `setVisible` and `notifyObjectDidMutate` go through
-     `sceneDidMutate`. The view repaints the damage once per run-loop turn, from `layout()`
+   - Script geometry writes (`writeGeometry`), `setVisible` and `notifyObjectDidMutate` reach the view
+     as `ScriptChange.scene(object)`, on the runtime's one change channel (`didChange`). The view repaints the damage once per run-loop turn, from `layout()`
      (`repaintSceneDamage`), instead of setting `needsDisplay = true`. A frame now covers about
      10–12% of the window.
-   - Auxiliary windows get the same path through `addAuxiliaryRepaintSink(owner:repaint:sceneDidMutate:)`.
+   - Auxiliary windows hear the same changes through `addAuxiliaryChangeSink(owner:changed:)`, and
+     ignore any whose object is in another container (`owns`), so the main window's beat meter costs
+     them nothing.
 4. **Every frame recorded every node.**
    - **Fix:** `WasabiDrawList.mayDraw(_:)`. The list knows the partial frame's dirty rects (`regions`).
      A node whose clip misses all of them is not recorded, and neither is a playlist row outside them.

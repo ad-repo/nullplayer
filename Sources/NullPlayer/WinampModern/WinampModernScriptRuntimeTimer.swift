@@ -107,7 +107,7 @@ extension WinampModernScriptRuntime {
         for (key, value) in floatedToCanvas(attributes, of: object) { _ = object.setAttribute(key, value: value) }
         applyContainerGeometry(object, reportedOrigin: reportedBeforeWrite, borrowed: borrowed)
         noteGeometryChange()
-        notifySceneDidMutate()
+        notifySceneDidMutate(of: object)
     }
 
     /// A `newGroupAsLayout` group's x/y are screen space (Wasabi gives it a window); here it is an

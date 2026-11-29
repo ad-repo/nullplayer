@@ -1710,7 +1710,7 @@ picture — [components/video.md](components/video.md) → *A holder leaving is 
 
 #### Repaint routes are per-window, and scripts are not
 
-`graphDidMutate`, `repaintRequested` and `objectRepaintRequested` are **single-owner** callbacks on the
+`didChange`, `repaintRequested` and `objectRepaintRequested` are **single-owner** callbacks on the
 script runtime, and the main window owns them — correctly, since the theme, action, mouse and EQ
 callbacks beside them do admit only one owner.
 
@@ -1723,7 +1723,7 @@ updated the graph and neither ever reached a screen.
 Auxiliary views therefore register a **container-scoped repaint sink**:
 
 ```swift
-scripts.addAuxiliaryRepaintSink(owner: self) { object in … }   // and remove it on teardown
+scripts.addAuxiliaryChangeSink(owner: self) { change in … }   // and remove it on teardown
 ```
 
 The scoping is the view's job, and it matters: a warped layer on the main window fires the

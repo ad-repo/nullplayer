@@ -1,6 +1,27 @@
 import CoreGraphics
 import Foundation
 
+/// A change a script made to the shared graph, as the windows that render it hear it.
+///
+/// - `graph`: structure or layout moved (a holder added, a layout switched). Every window re-lays-out
+///   and repaints; the owner also re-runs surface reconciliation.
+/// - `scene(object)`: `object` moved, was shown or hidden, or was resized. A window repaints only the
+///   damage the walk finds, plus `object`'s box, and only if `object` is in its container.
+/// - `repaint(object)`: `object` draws differently and nothing else moved. `nil` means "something did".
+enum ScriptChange {
+    case graph
+    case scene(WasabiObject)
+    case repaint(WasabiObject?)
+
+    var object: WasabiObject? {
+        switch self {
+        case .graph: return nil
+        case .scene(let object): return object
+        case .repaint(let object): return object
+        }
+    }
+}
+
 /// What the window layer answers for the script runtime: every request a script makes of a window,
 /// the player, the equalizer or the desktop. The player view and the window controller fill these
 /// in; the headless harnesses fill only the ones their run needs, and a hook left `nil` is the
@@ -8,9 +29,9 @@ import Foundation
 /// assignment and a new one cannot be missed (B220).
 struct WinampModernScriptHooks {
     /// A repaint, and nothing more — no re-layout, no surface reconciliation. Layer FX drives this
-    /// 30 times a second per warped layer, and `graphDidMutate` is far too heavy for that path (it
+    /// 30 times a second per warped layer, and a `.graph` change is far too heavy for that path (it
     /// re-runs component-holder reconciliation, since a script may have built one). Falls back to
-    /// `graphDidMutate` when a window has not supplied it.
+    /// `ScriptChange.repaint` on `didChange` when a window has not supplied it.
     var repaintRequested: (() -> Void)?
     /// The same, for a repaint that is confined to **one object's rect**. A warped meter changes a
     /// few hundred pixels 30 times a second, and repainting the whole window for it costs three

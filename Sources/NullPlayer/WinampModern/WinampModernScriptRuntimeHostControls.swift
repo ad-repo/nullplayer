@@ -16,7 +16,7 @@ extension WinampModernScriptRuntime {
 
     /// Post `value` to every slider that drives `kind`, as Winamp does whenever it changes.
     ///
-    /// The rule is the one `timeDependentRects` uses to decide what repaints from the clock: a seek
+    /// The rule is the one `clockDrawnObjects` uses to decide what repaints from the clock: a seek
     /// slider is `action="SEEK"`, whatever it is named, and a volume slider `action="VOLUME"`. Posting
     /// to `HiddenSeek` alone meant a skin that names its seek slider anything else never heard the
     /// clock — ClassicPro engine "two" hangs its whole seek fill off `two.info.seeker.slider.0`, and

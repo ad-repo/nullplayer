@@ -58,10 +58,6 @@ final class WasabiObject {
     /// The attributes `surfaceID(of:)` derives its answer from. A write to any of them drops the memo.
     static let surfaceIDInputs: Set<String> = ["id", "param", "guid", "hold", "component"]
 
-    /// Memo for whether `WasabiSceneRenderer.resizeTargets()` reports to this object — a function of
-    /// its type alone, asked of every node on every resize diff (B488).
-    var isResizeTargetMemo: Bool?
-
     private weak var graph: WasabiObjectGraph?
 
     init(stableID: WasabiObjectID, typeName: String, attributes: [String: String],

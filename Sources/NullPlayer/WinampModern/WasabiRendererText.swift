@@ -506,10 +506,10 @@ extension WasabiSceneRenderer {
         // the run at `frame.maxX`, so at rest the text sat entirely off the right edge and a long
         // title simply vanished instead of scrolling.
         var repeats: [CGFloat] = []
-        let scroll = run.advanceLength(of: text) > frame.width
-            ? ticker.flatMap({ tickerMotion(for: $0, overflow: width - frame.width, textWidth: width) })
-                ?? (marquee ? wrappingMotion(textWidth: width) : nil)
-            : nil
+        let overflowing = run.advanceLength(of: text) > frame.width
+        let tickerMotionIfOverflowing = overflowing
+            ? ticker.flatMap({ tickerMotion(for: $0, overflow: width - frame.width, textWidth: width) }) : nil
+        let scroll = tickerMotionIfOverflowing ?? (overflowing && marquee ? wrappingMotion(textWidth: width) : nil)
         if let ticker { tickerScrolls[ticker.stableID] = scroll != nil }
         if let scroll {
             startX = frame.minX - scroll.offset

@@ -122,12 +122,8 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         cachedClaimedComponentKinds = nil
     }
 
-    var graphDidMutate: (() -> Void)?
-    /// A script change to the scene: something moved, was shown or hidden, or — when the object is
-    /// given — changed how it draws. The owning window repaints what changed
-    /// (`WasabiSceneRenderer.takeSceneDamage`, plus that object's box) instead of all of itself.
-    /// Falls back to `graphDidMutate`.
-    var sceneDidMutate: ((WasabiObject?) -> Void)?
+    /// Every script change the owning window hears about, one channel for all of them (see `ScriptChange`).
+    var didChange: ((ScriptChange) -> Void)?
     /// What the window layer answers for the scripts; see `WinampModernScriptHooks`.
     var hooks = WinampModernScriptHooks()
     /// Show a script-built popup menu and answer the command the user picked, or `popupDismissed`.
@@ -834,69 +830,63 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         guard !layerFX.isEvaluating else { return }
         if let object, let objectRepaintRequested = hooks.objectRepaintRequested { objectRepaintRequested(object) }
         else if let repaintRequested = hooks.repaintRequested { repaintRequested() }
-        else { graphDidMutate?() }
-        notifyAuxiliaryViews(of: object)
+        else { didChange?(.repaint(object)) }
+        notifyAuxiliaryViews(.repaint(object))
     }
 
-    /// Repaint sinks for the container windows that do **not** own the single-owner callbacks above.
+    /// Change sinks for the container windows that do **not** own the single-owner callbacks above.
     ///
-    /// The main window owns `graphDidMutate`/`repaintRequested`/`objectRepaintRequested` because the
+    /// The main window owns `didChange`/`repaintRequested`/`objectRepaintRequested` because the
     /// theme, action, mouse and EQ callbacks beside them genuinely admit one owner. Repainting does
     /// not: a MAKI `Timer` is owned by the *runtime*, so a script in an auxiliary container ticks and
     /// mutates its own objects perfectly well — and then nothing told that window to redraw. Defix's
     /// playlist box writes its `Items:`/`Time:` readouts from `onTimer`, and its speaker cones step
     /// `SpeakerVis` the same way; both updated the graph and neither ever reached a screen.
     ///
-    /// Each sink decides for itself whether the object is in its own container, so a warped layer on
+    /// Each sink decides for itself whether a change is in its own container, so a warped layer on
     /// the main window does not drag every other window into its 30 Hz repaint.
-    private var auxiliaryRepaintSinks: [AuxiliaryRepaintSink] = []
+    private var auxiliaryChangeSinks: [AuxiliaryChangeSink] = []
 
-    private struct AuxiliaryRepaintSink {
+    private struct AuxiliaryChangeSink {
         weak var owner: AnyObject?
-        let repaint: (WasabiObject?) -> Void
-        let sceneDidMutate: () -> Void
+        let changed: (ScriptChange) -> Void
     }
 
-    /// Register a container window that renders this runtime's graph but does not drive it.
-    /// `repaint` is called with the object that changed, or `nil` for "something did";
-    /// `sceneDidMutate` after a script moves, shows or hides something, as `sceneDidMutate` is for the
-    /// owner.
-    func addAuxiliaryRepaintSink(owner: AnyObject, repaint: @escaping (WasabiObject?) -> Void,
-                                 sceneDidMutate: @escaping () -> Void) {
-        auxiliaryRepaintSinks.removeAll { $0.owner == nil || $0.owner === owner }
-        auxiliaryRepaintSinks.append(AuxiliaryRepaintSink(owner: owner, repaint: repaint,
-                                                          sceneDidMutate: sceneDidMutate))
+    /// Register a container window that renders this runtime's graph but does not drive it. It hears
+    /// every `ScriptChange` the runtime makes, the same ones `didChange` carries for the owner.
+    func addAuxiliaryChangeSink(owner: AnyObject, changed: @escaping (ScriptChange) -> Void) {
+        auxiliaryChangeSinks.removeAll { $0.owner == nil || $0.owner === owner }
+        auxiliaryChangeSinks.append(AuxiliaryChangeSink(owner: owner, changed: changed))
     }
 
-    func removeAuxiliaryRepaintSink(owner: AnyObject) {
-        auxiliaryRepaintSinks.removeAll { $0.owner == nil || $0.owner === owner }
+    func removeAuxiliaryChangeSink(owner: AnyObject) {
+        auxiliaryChangeSinks.removeAll { $0.owner == nil || $0.owner === owner }
     }
 
     /// A graph change: the owning window re-lays-out and repaints, every other container window
     /// repaints. `settext`/`setxmlparam`/`show`/`hide` all land here, which is the path Defix's
     /// playlist readouts take.
     func notifyGraphDidMutate() {
-        graphDidMutate?()
-        notifyAuxiliaryViews(of: nil)
+        didChange?(.graph)
+        notifyAuxiliaryViews(.graph)
     }
 
-    /// A script moved, resized, showed or hid something: every window repaints what changed.
-    func notifySceneDidMutate() {
-        if let sceneDidMutate { sceneDidMutate(nil) } else { graphDidMutate?() }
-        guard !auxiliaryRepaintSinks.isEmpty else { return }
-        auxiliaryRepaintSinks.removeAll { $0.owner == nil }
-        for sink in auxiliaryRepaintSinks { sink.sceneDidMutate() }
+    /// A script moved, resized, showed or hid `object`, or changed how it draws: every window repaints
+    /// what changed, and only the windows that contain `object` do any of it.
+    func notifySceneDidMutate(of object: WasabiObject) {
+        didChange?(.scene(object))
+        notifyAuxiliaryViews(.scene(object))
     }
 
     func notifyObjectDidMutate(_ object: WasabiObject) {
-        if let sceneDidMutate { sceneDidMutate(object) } else { graphDidMutate?() }
-        notifyAuxiliaryViews(of: object)
+        didChange?(.scene(object))
+        notifyAuxiliaryViews(.repaint(object))
     }
 
-    private func notifyAuxiliaryViews(of object: WasabiObject?) {
-        guard !auxiliaryRepaintSinks.isEmpty else { return }
-        auxiliaryRepaintSinks.removeAll { $0.owner == nil }
-        for sink in auxiliaryRepaintSinks { sink.repaint(object) }
+    private func notifyAuxiliaryViews(_ change: ScriptChange) {
+        guard !auxiliaryChangeSinks.isEmpty else { return }
+        auxiliaryChangeSinks.removeAll { $0.owner == nil }
+        for sink in auxiliaryChangeSinks { sink.changed(change) }
     }
 
     func invoke(method: String, on reference: MakiObjectReference, arguments: [MakiValue],
@@ -1180,8 +1170,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         // dispatcher is already gone and every handler would execute nothing anyway — and running skin
         // bytecode from inside a deallocation is not something to attempt for a no-op.
         if !isDeinitializing { _ = try? dispatchSystem(event: "onscriptunloading") }
-        graphDidMutate = nil
-        sceneDidMutate = nil
+        didChange = nil
         hooks = WinampModernScriptHooks()
         popupPresenter = nil
         dispatchObserver = nil

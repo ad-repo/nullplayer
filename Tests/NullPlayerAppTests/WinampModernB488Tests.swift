@@ -141,11 +141,9 @@ final class WinampModernB488Tests: XCTestCase {
         let (view, host) = try makeView()
         host.duration = 100
         host.currentTime = 10
-        func repaints() -> Bool {
-            view.frames.owesWholeFrame = false
-            view.repaintTimeDependentObjects()
-            return view.frames.owesWholeFrame
-        }
+        // The plan the tick takes, not the window's branch for it: a headless view that is off screen
+        // answers every repaint request the same way, so the branch says nothing about the clock.
+        func repaints() -> Bool { view.takeClockRepaint() != .none }
         XCTAssertTrue(repaints(), "the first tick paints what nothing has painted yet")
         XCTAssertFalse(repaints(), "the same moment again changes nothing")
         host.currentTime = 10.01

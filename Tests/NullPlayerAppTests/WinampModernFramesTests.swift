@@ -12,6 +12,11 @@ final class WinampModernFramesTests: XCTestCase {
     private var shapes: [(CGRect, CGColor)] = []
     private var presented: [WinampModernCanvas.Frame] = []
 
+    /// The frames are paced by a display link, which needs a screen; a headless runner has none.
+    override func setUpWithError() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "the frame pacing needs a display")
+    }
+
     private func geometry(_ width: Int = 40, _ height: Int = 30) -> WinampModernFrames.Geometry {
         .init(pixelWidth: width, pixelHeight: height, scale: 1, colorSpace: space)
     }
@@ -20,7 +25,8 @@ final class WinampModernFramesTests: XCTestCase {
     private func frames(_ geometry: WinampModernFrames.Geometry? = nil) -> WinampModernFrames {
         let frames = WinampModernFrames(
             label: "test",
-            displayLink: { NSScreen.main!.displayLink(target: $0, selector: $1) },
+            // `setUpWithError` skips the class without a screen, so the first one is there.
+            displayLink: { NSScreen.screens[0].displayLink(target: $0, selector: $1) },
             record: { [unowned self] geometry, rects in
                 WinampModernCanvas.Job(pixelWidth: geometry.pixelWidth, pixelHeight: geometry.pixelHeight,
                                        colorSpace: space, scale: 1, rects: rects, scene: scene(geometry),
