@@ -2678,16 +2678,29 @@ class WindowManager {
     /// In Winamp Modern the library may live inside the skin, where there is no window controller to
     /// ask — the embedded surface holds the mode instead, and must still save and restore with the
     /// session.
+    /// An AIMP skin that draws its own library lists holds the mode in its embedded browser too.
     var plexBrowserBrowseMode: Int? {
-        get { winampModernLibrarySurface?.browseModeRawValue ?? plexBrowserWindowController?.browseModeRawValue }
+        get {
+            if let aimp = aimpLibraryHost { return MainActor.assumeIsolated { aimp.browseModeRawValue } }
+            return winampModernLibrarySurface?.browseModeRawValue ?? plexBrowserWindowController?.browseModeRawValue
+        }
         set {
             guard let value = newValue else { return }
-            if let surface = winampModernLibrarySurface {
+            if let aimp = aimpLibraryHost {
+                MainActor.assumeIsolated { aimp.browseModeRawValue = value }
+            } else if let surface = winampModernLibrarySurface {
                 surface.browseModeRawValue = value
             } else {
                 plexBrowserWindowController?.browseModeRawValue = value
             }
         }
+    }
+
+    /// The AIMP skin's embedded library browser, when the skin draws its library lists.
+    private var aimpLibraryHost: AIMPSkinLibraryHost? {
+        guard uiMode.controllerFamily == .aimp, let controller = mainWindowController as? AIMPSkinMainWindowController,
+              controller.drawsSurface(.library) else { return nil }
+        return controller.libraryHost
     }
 
     /// The skin's embedded library, when this mode/skin has one.
@@ -3413,8 +3426,11 @@ class WindowManager {
         if skinSurfaceRouter?.deferUntilSkinLoads(.library, { [weak self] in self?.showLibraryHistory() }) == true { return }
         showPlexBrowser()
         plexBrowserBrowseMode = LibraryBrowseMode.history.rawValue
-        plexBrowserWindowController?.window?.makeKeyAndOrderFront(nil)
-        applyAlwaysOnTopToWindow(plexBrowserWindowController?.window)
+        // An AIMP skin showing its own library lists: NullPlayer's window, hidden beside them, stays so.
+        if aimpLibraryHost == nil {
+            plexBrowserWindowController?.window?.makeKeyAndOrderFront(nil)
+            applyAlwaysOnTopToWindow(plexBrowserWindowController?.window)
+        }
         postLayoutChangeNotification()
         updateDockedChildWindows()
     }

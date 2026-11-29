@@ -267,11 +267,12 @@ extension AIMPSkinScript {
             return stopsOnLimit { try atomically { _ = try run(program, sender: sender, arguments: arguments) } }
         }
 
-        /// Whether `body` stopped on a limit: the step budget, the call depth or the text length,
-        /// each a `Budget.Spent`, whether or not the tick's step budget is spent. Any other failure
-        /// (a script error) is not retried.
+        /// Whether `body` stopped on the request's budget (its steps or its text work), so it runs
+        /// again on a later one. A per-run cap (the call depth, a text's length) stops it the same
+        /// way every time: like any other failure (a script error), it is not retried, which would
+        /// re-run it every pass of every tick and spend the budget the other scripts run on.
         private func stopsOnLimit(_ body: () throws -> Void) -> Bool {
-            do { try body(); return false } catch is Budget.Spent { return true } catch { return false }
+            do { try body(); return false } catch is Budget.Spent { return budget.isSpent } catch { return false }
         }
 
         // MARK: - Running

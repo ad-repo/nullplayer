@@ -147,7 +147,9 @@ final class AIMPSkinAudioEngineHost {
         player.durationSeconds = Self.seconds(duration)
         let now = Calendar.current.dateComponents([.hour, .minute, .second], from: Date())
         player.timeOfDay = (now.hour ?? 0) * 3_600 + (now.minute ?? 0) * 60 + (now.second ?? 0)
-        player.today = Date()
+        // The day, not the instant: a snapshot taken a moment later is the same player, and the
+        // runtime's comparison skips it (`AIMPSkinRuntime.update(player:)`).
+        player.today = Calendar.current.startOfDay(for: Date())
         player.shuffle = engine.shuffleEnabled
         player.repeatAll = engine.repeatEnabled
         player.stayOnTop = WindowManager.shared.isAlwaysOnTop
@@ -343,6 +345,11 @@ final class AIMPSkinAudioEngineHost {
 
     /// One of AIMP's named actions.
     private func perform(_ action: AIMPAction, window: NSWindow?) {
+        // While a video is the active playback, the transport keys act on it, as NullPlayer's own
+        // windows' do (`WindowManager.perform`): they started or paused the audio beside it.
+        if WindowManager.shared.isVideoActivePlayback, let transport = Self.videoTransport(action) {
+            return WindowManager.shared.perform(transport)
+        }
         switch action {
         // Play during playback starts the track again, as in AIMP: the decks' counter RESET keys
         // are bound to it while playing (Pioneer CT-F1000, Akai GX-77, Nakamichi BX).
@@ -422,6 +429,18 @@ final class AIMPSkinAudioEngineHost {
             }
         default:
             if unmapped.insert(action).inserted { NSLog("AIMPSkin: no NullPlayer action for '%@'", action.name) }
+        }
+    }
+
+    /// What a transport key does to the active video (`WindowManager.perform`); nil for any other action.
+    static func videoTransport(_ action: AIMPAction) -> TransportAction? {
+        switch action {
+        case .playerPlay: .play
+        case .playerPause, .playerPlayPause: .pause
+        case .playerStop: .stop
+        case .playerPrevTrack: .previous
+        case .playerNextTrack: .next
+        default: nil
         }
     }
 

@@ -44,8 +44,8 @@ extension AIMPSkinMainView {
         keep(sizing.unmaximized ?? sizing.canvas)
     }
 
-    /// A fixed window refits after an item is shown or hidden (Cassette-3D's VU meter panel): it
-    /// grows to hold what is now shown, and back.
+    /// A fixed window refits after an item is shown or hidden, by whatever showed it (Cassette-3D's
+    /// VU meter panel): it grows to hold what is now shown, and back.
     func refitShownItems() {
         let before = sizing.canvas
         sizing.fit(runtime?.skin, form: formName, state: skinState)

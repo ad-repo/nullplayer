@@ -292,6 +292,33 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertEqual(engine.state.script.variables["where"], AIMPSkinPlayerSnapshot.probe.artist)
     }
 
+    /// `BindingsGetDataAsText` reads a pin as the skin's displays write it: a concatenator's text
+    /// (Soot reads its `LocalOff` and `LocalAutoJump` labels so), not the number that text spells;
+    /// the track's position as minutes and seconds.
+    func testBindingsGetDataAsTextReadsAConcatenatorsTextAndATime() throws {
+        let schema = """
+        <providers><provider name="Label" class="StringOperatorConcatenator">
+          <properties><property name="Expression" value="Auto jump"/></properties></provider></providers>
+        """
+        func read(_ source: String, _ pin: String, player: AIMPSkinPlayerSnapshot = .probe) throws -> String? {
+            let engine = AIMPSkinScript.Engine(skin: try Self.skin(schema: schema), host: AIMPSkinHostState(player: player),
+                                               state: AIMPSkinState())
+            try engine.run(AIMPSkinScript.compile(Self.node("""
+            <program><procedure><name text="Execute"/><compoundstmt>
+              <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText"/>
+                <expr><string text="'\(source)'"/></expr><expr><string text="'\(pin)'"/></expr></dsgn></expr></assignstmt>
+            </compoundstmt></procedure></program>
+            """)))
+            return engine.state.script.variables["where"]
+        }
+        XCTAssertEqual(try read("Label", "Result"), "Auto jump")
+        var playing = AIMPSkinPlayerSnapshot.probe
+        playing.elapsedSeconds = 73
+        XCTAssertEqual(try read("prvPlayerPosition", "Position", player: playing),
+                       AIMPSkinDataflow.text(of: 73, read: .player(.elapsed)), "as a time display shows it")
+        XCTAssertNotEqual(try read("prvPlayerPosition", "Position", player: playing), "73")
+    }
+
     /// Calls for player features NullPlayer lacks finish with a neutral answer: the colour dialog
     /// reads as cancelled, switching skins and seeding `Random` do nothing.
     func testHostCallsNullPlayerLacksAreNeutral() throws {
@@ -445,7 +472,8 @@ final class AIMPSkinScriptTests: XCTestCase {
     }
 
     /// A handler the text limit stops is undone as one the step budget stops is, though the tick's
-    /// step budget is not spent: what it set before the limit does not stay.
+    /// step budget is not spent: what it set before the limit does not stay. It is not run again
+    /// on a later tick, as a spent budget's is: the limit would stop it the same way.
     func testAHandlerStoppedByTheTextLimitIsUndone() throws {
         let skin = try Self.skin(scripts: ["Grow": """
         <program><procedure><name text="Execute"/><compoundstmt>
@@ -459,7 +487,7 @@ final class AIMPSkinScriptTests: XCTestCase {
         """])
         let budget = AIMPSkinScript.Budget()
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState(), budget: budget)
-        XCTAssertTrue(engine.handle("Grow", sender: "Grow"), "stopped on a limit")
+        XCTAssertFalse(engine.handle("Grow", sender: "Grow"), "a cap it always hits: not retried")
         XCTAssertFalse(budget.isSpent, "the text limit, not the step budget")
         XCTAssertEqual(engine.state.script.variables["given"] ?? "0", "0")
     }
@@ -757,6 +785,37 @@ final class AIMPSkinScriptTests: XCTestCase {
         try engine.movingCounter("Win", to: 1)
         XCTAssertEqual(engine.state.script["Win"].counter, 0)
         XCTAssertFalse(engine.flow.isVisible("PlaylistForm"))
+    }
+
+    /// A counter script that always runs past the call depth fails as a script error does: it runs
+    /// once for its input, not again on every pass of every tick, spending the budget the skin's
+    /// other scripts run on. Only a spent budget puts its input back to run on a later tick.
+    func testAScriptStoppedByACapItAlwaysHitsIsNotRetried() throws {
+        let skin = try Self.skin(scripts: ["Deep": """
+        <program>
+          <procedure><name text="F"/><compoundstmt><callstmt><dsgn><node text="F"/></dsgn></callstmt></compoundstmt></procedure>
+          <procedure><name text="Execute"/><compoundstmt><callstmt><dsgn><node text="F"/></dsgn></callstmt></compoundstmt></procedure>
+        </program>
+        """], schema: """
+        <providers><provider name="In" class="LogicalOperatorCounter"/>
+          <provider name="Deep" class="ScriptableOperatorCounter"><properties><property name="Script" value="Deep"/>
+            <property name="Bindings"><link Source="In" SourcePin="Position" TargetPin="Position"/></property></properties></provider></providers>
+        """)
+        let first = AIMPSkinScript.Budget()
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState(), budget: first)
+        engine.settle()
+        XCTAssertGreaterThan(first.steps, 0, "it ran")
+        XCTAssertFalse(first.isSpent)
+        XCTAssertNotNil(engine.state.animation["Deep"].scriptInputs, "its input is seen")
+        let once = first.steps
+        let next = AIMPSkinScript.Budget()
+        AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: engine.state, budget: next).settle()
+        XCTAssertEqual(next.steps, 0, "the next tick does not run it again")
+        // One run, not one per settle pass.
+        let alone = AIMPSkinScript.Budget()
+        let rerun = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState(), budget: alone)
+        XCTAssertThrowsError(try rerun.run(try XCTUnwrap(skin.scripts.programs["deep"])))
+        XCTAssertLessThanOrEqual(once, alone.steps + 1)
     }
 
     /// A timer a script switches off keeps off while its `Accessibility` gate stays as it stood when

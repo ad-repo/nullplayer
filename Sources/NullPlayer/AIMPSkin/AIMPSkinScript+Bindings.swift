@@ -119,7 +119,8 @@ extension AIMPSkinScript.Run {
     }
 
     /// The link's source value as text: a file's tags through its `TextFormat`, a tabbed group's
-    /// page by name, a text a script set, else the number.
+    /// page by name, a text a script set, a concatenator's text (Soot's `LocalOff`), a time, length
+    /// or size as a display writes it (`AIMPSkinDataflow.formatted`), else the number.
     func text(of link: AIMPSkinLink) -> String {
         let source = link.source ?? "", pin = link.pin ?? ""
         if pin == "FileInfo" {
@@ -128,7 +129,9 @@ extension AIMPSkinScript.Run {
         }
         if pin == "ActivePage", let pages = skin.index.groups[source], !pages.isEmpty { return pages[flow.activePage(source)] }
         if let text = engine.state.script[source].text { return text }
-        return Value.number(flow.value(of: link)).string
+        if case .concatenator(let name) = link.read { return flow.concatenatorText(name) }
+        let number = flow.value(of: link)
+        return AIMPSkinDataflow.formatted(number, read: link.read) ?? Value.number(number).string
     }
 
     /// A link to `source`'s `pin` (`BindingsGetDataAsText3`), with its `Expression` when it has one.

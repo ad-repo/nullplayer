@@ -39,8 +39,9 @@ struct AIMPSkinSpectrumHistory: Sendable {
 /// edge (`FlipHorizontally`: the left); frequency runs up from the bottom (`FlipVertically`: down
 /// from the top) on AIMP's scale, 100 Hz 1.8% of the way up, 1 kHz 17.4%, 10 kHz 75.5%, the top
 /// near 22 kHz; each pixel is `ColorBackground` blended toward `ColorContent` by the band's level.
-/// What the control's link reads makes no difference: bound to a level (Dark's `LevelL`) it shows
-/// the same spectrogram.
+/// Both flips are the control's own, which mirror all it draws (`AIMPSkinPainter`). What the
+/// control's link reads makes no difference: bound to a level (Dark's `LevelL`) it shows the same
+/// spectrogram.
 enum AIMPSkinSpectrogram {
     static let pixelsPerSecond = 33.5
     /// The widest and tallest spectrogram drawn, in pixels.
@@ -68,22 +69,20 @@ enum AIMPSkinSpectrogram {
 
     /// The spectrogram as an image `width`×`height`, its top row first: clear where `history` has
     /// nothing yet, `content` over clear by level elsewhere (the background is filled under it).
-    static func image(_ history: AIMPSkinSpectrumHistory, clock: Double, width: Int, height: Int, content: UInt32,
-                      flippedHorizontally: Bool, flippedVertically: Bool) -> CGImage? {
+    static func image(_ history: AIMPSkinSpectrumHistory, clock: Double, width: Int, height: Int, content: UInt32) -> CGImage? {
         guard width > 0, height > 0, width <= widest, height <= widest else { return nil }
         // Each row's band, top row first.
         let bandCount = history.frames.last?.count ?? 0
         guard bandCount > 0 else { return nil }
         let rows: [Double] = (0..<height).map { row in
             let fromBottom = (Double(height - 1 - row) + 0.5) / Double(height)
-            let up = flippedVertically ? 1 - fromBottom : fromBottom
-            return band(atHertz: hertz(atHeight: up), bands: bandCount)
+            return band(atHertz: hertz(atHeight: fromBottom), bands: bandCount)
         }
         let alpha = Double(content >> 24) / 255
         let red = Double((content >> 16) & 0xFF), green = Double((content >> 8) & 0xFF), blue = Double(content & 0xFF)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         for column in 0..<width {
-            let fromNewest = flippedHorizontally ? column : width - 1 - column
+            let fromNewest = width - 1 - column
             guard let bands = history.bands(at: clock - Double(fromNewest) / pixelsPerSecond), bands.count == bandCount else { continue }
             for row in 0..<height {
                 let position = rows[row], low = Int(position), high = min(bandCount - 1, low + 1)

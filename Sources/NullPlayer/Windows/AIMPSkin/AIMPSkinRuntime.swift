@@ -49,6 +49,11 @@ final class AIMPSkinRuntime {
             if state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage) {
                 views.forEach { $0.refitPages() }
             }
+            // An item shown or hidden anywhere (a key in another window, a script, a menu) refits the
+            // fixed window it is in: LX-tix's main-window keys show its settings and equalizer panels.
+            if state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible) {
+                views.forEach { $0.refitShownItems() }
+            }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }
@@ -358,7 +363,7 @@ final class AIMPSkinRuntime {
         }
         for command in outcome.commands {
             if !byUser, case .action(let action) = command, action.needsUserInput { continue }
-            onAction?(command)
+            perform(command)
         }
     }
     private var reportedSpentBudget = false
@@ -404,8 +409,17 @@ final class AIMPSkinRuntime {
     }
 
     /// A command the user's input asks of the player directly (a click, a drag, the wheel, a held
-    /// key, a list row played), not through a script.
-    func perform(_ command: AIMPSkinCommand) { onAction?(command) }
+    /// key, a list row played), or a script, timer or handler asks for. AIMP's window actions
+    /// (`AIMPSkinMainView.windowActions`) go to the deck's view, which does them as a click on it
+    /// does; the rest go to the player.
+    func perform(_ command: AIMPSkinCommand) {
+        if case .action(let action) = command, AIMPSkinMainView.windowActions.contains(action),
+           let deck = views.first(where: { $0.formName == nil }) {
+            deck.perform(action)
+        } else {
+            onAction?(command)
+        }
+    }
 
     // MARK: - Changing the state
 
@@ -451,14 +465,17 @@ final class AIMPSkinRuntime {
     }
 
     /// Shows page `page` of tabbed group `group`, a click's or the wheel's; a mirrored page's group
-    /// turns with it (`AIMPSkinIndex.mirrors`).
+    /// turns with it (`AIMPSkinIndex.mirrors`), as one change: what watches the state never sees
+    /// one group turned and its mirror not.
     func showPage(_ group: String, _ page: Int) {
+        var state = self.state
         state.script[group].activePage = page
         let index = skin.index
         if let pages = index.groups[group], pages.indices.contains(page), let mirror = index.mirrors[pages[page]],
            let other = index.tabOf[mirror] {
             state.script[other.group].activePage = other.index
         }
+        self.state = state
     }
 
     /// Shows a hidden item, or hides a shown one.

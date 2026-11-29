@@ -66,7 +66,7 @@ final class AIMPSkinLayout {
         case pageSelector(count: Int, shown: Int)
         /// A spectrogram's background, and what its picture of the spectrum over time is drawn in:
         /// the painter rasterises it (`AIMPSkinSpectrogram.image`), the layout only says how.
-        case spectrogram(background: UInt32?, content: UInt32, flippedHorizontally: Bool, flippedVertically: Bool)
+        case spectrogram(background: UInt32?, content: UInt32)
         /// NullPlayer's playlist, the rows the quick search leaves (`shown`), and those in view.
         case playlist(AIMPSkinControl.Playlist, rows: Rows, shown: [Int], headers: [Int: GroupHeader])
         /// The library's tree or table: only the list's fill, which NullPlayer's library browser

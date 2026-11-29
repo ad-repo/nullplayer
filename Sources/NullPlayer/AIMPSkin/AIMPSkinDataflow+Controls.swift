@@ -128,6 +128,12 @@ extension AIMPSkinDataflow {
     /// and seconds, the playlist's length as hours, minutes and seconds and its size in MB; else
     /// the number (Technics' hue and saturation knobs read out their counters).
     static func text(of value: Double, read: AIMPSkinSource) -> String {
+        formatted(value, read: read) ?? String(AIMPSkinScript.integer(value.rounded()))
+    }
+
+    /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:)`): the
+    /// clock, a time, a length or size, a text; nil for a plain number.
+    static func formatted(_ value: Double, read: AIMPSkinSource) -> String? {
         switch read {
         case .player(.timeOfDay):
             return String(format: "%02d:%02d", AIMPSkinScript.integer(value) / 3_600 % 24, AIMPSkinScript.integer(value) / 60 % 60)
@@ -139,7 +145,7 @@ extension AIMPSkinDataflow {
         case .text(let text): return text
         case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count),
              .libraryScanning, .commutator, .concatenator, .counter:
-            return String(AIMPSkinScript.integer(value.rounded()))
+            return nil
         }
     }
 

@@ -243,9 +243,7 @@ extension AIMPSkinLayout {
                     target(name, .seek))
         case .waveForm(let trace): return (.spectrumWaves(trace), [])
         case .spectrogram(let spectrogram):
-            return (.spectrogram(background: flow.color(spectrogram.background), content: flow.color(spectrogram.content) ?? 0xFFFF_FFFF,
-                                 flippedHorizontally: spectrogram.flippedHorizontally,
-                                 flippedVertically: spectrogram.flippedVertically), [])
+            return (.spectrogram(background: flow.color(spectrogram.background), content: flow.color(spectrogram.content) ?? 0xFFFF_FFFF), [])
         case .visualization(let spectrum, let cover): return (.visualization(spectrum, cover: cover), [])
         case .spectrum(let spectrum): return (.spectrum(spectrum), [])
         case .selector:

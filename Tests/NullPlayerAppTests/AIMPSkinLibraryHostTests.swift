@@ -79,9 +79,27 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         XCTAssertNil(host.browserView?.superview, "no view shows lists")
     }
 
+    /// The browse mode the session restores, or History sets, before the skin's lists are on screen
+    /// waits for the browser and is its mode once it is made (`WindowManager.plexBrowserBrowseMode`
+    /// sends it here while the skin draws its library); with no browser it went nowhere.
+    func testABrowseModeSetBeforeTheBrowserIsItsMode() throws {
+        let history = LibraryBrowseMode.history.rawValue
+        let (window, _, host) = try make { host in
+            XCTAssertNil(host.browseModeRawValue)
+            host.browseModeRawValue = history
+            XCTAssertNil(host.browserView, "no browser yet")
+            XCTAssertEqual(host.browseModeRawValue, history)
+        }
+        defer { host.teardown(); window.orderOut(nil) }
+        let browser = try XCTUnwrap(host.browserView as? ClassicLibraryBrowserView)
+        XCTAssertEqual(browser.model.browseMode, .history)
+        host.browseModeRawValue = LibraryBrowseMode.albums.rawValue
+        XCTAssertEqual(browser.model.browseMode, .albums, "and the browser's own once made")
+    }
+
     // MARK: - Helpers
 
-    private func make() throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
+    private func make(beforeMounting: (AIMPSkinLibraryHost) -> Void = { _ in }) throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
         let window = SkinnedBorderlessWindow(contentRect: NSRect(x: 300, y: 300, width: 400, height: 240),
                                              styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -92,6 +110,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         view.onLibraryArea = { view, rect, colours in host.libraryArea(rect, colours: colours, in: view) }
         view.uiScale = 2
         view.scheduler.timing = .probe(clock: nil)
+        beforeMounting(host)
         let runtime = AIMPSkinRuntime(skin: try Self.skin(), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime

@@ -139,14 +139,15 @@ final class AIMPSkinPainter {
         case .time(let seconds, let digits): drawTime(image, seconds: seconds, digits: digits, in: rect)
         case .slider(let slider, let fraction, let thumb): drawSlider(slider, image: image, fraction: fraction, thumb: thumb, in: rect)
         case .rating(let rating): drawRating(image, rating: rating, in: rect)
-        // Its picture under (Pioneer RT-707's frame), the background over it, the spectrum over that.
-        case .spectrogram(let background, let content, let flippedHorizontally, let flippedVertically):
+        // Its picture under (Pioneer RT-707's frame), the background over it, the spectrum over that,
+        // all mirrored by the control's flips above: `FlipHorizontally` puts the newest at the left,
+        // `FlipVertically` the low frequencies at the top (AIMP 5.40).
+        case .spectrogram(let background, let content):
             paint(image, in: rect)
             canvas.fill(rect, argb: background)
             let feedback = flow.host.feedback
             if let picture = AIMPSkinSpectrogram.image(feedback.spectrogram, clock: feedback.clock,
-                                                       width: Int(rect.width), height: Int(rect.height), content: content,
-                                                       flippedHorizontally: flippedHorizontally, flippedVertically: flippedVertically) { canvas.drawUpright(picture, in: CGRect(origin: rect.origin, size: CGSize(width: picture.width, height: picture.height))) }
+                                                       width: Int(rect.width), height: Int(rect.height), content: content) { canvas.drawUpright(picture, in: CGRect(origin: rect.origin, size: CGSize(width: picture.width, height: picture.height))) }
         case .pageSelector(let count, let shown): drawPageSelector(image, count: count, shown: shown, in: rect)
         case .playlist(let style, let rows, let shown, let headers):
             paint(image, in: rect)

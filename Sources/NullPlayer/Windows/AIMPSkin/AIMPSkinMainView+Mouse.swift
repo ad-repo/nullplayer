@@ -396,9 +396,8 @@ extension AIMPSkinMainView {
         case .handler(let handler): runtime?.runHandler(handler, sender: target.name)
         // A click is one notch of the wheel (`Value + ScrollDelta`: Denon DR-F8's MONITOR).
         case .counter(let name, let step): runtime?.stepCounter(name, by: step)
-        case .toggle(let item):
-            runtime?.toggle(item)
-            refitShownItems()
+        // Every window it shows or hides an item in refits (`AIMPSkinRuntime.state`).
+        case .toggle(let item): runtime?.toggle(item)
         case .setValue(let provider, let value): runtime?.perform(.set(provider, value))
         // A menu the skin builds (AIMP Modern's menu bar), else the one it names (`pmEqualizer`: the
         // presets), else the player's.
@@ -441,9 +440,21 @@ extension AIMPSkinMainView {
         return menu
     }
 
+    /// The AIMP actions the window does itself (`perform(_:at:)`), whatever asks for them: a click,
+    /// a held key, a script or a timer (`AIMPSkinRuntime.perform`).
+    static let windowActions: Set<AIMPAction> = [.options, .optionSkins, .visualNext, .visualPrev, .searchQuick, .searchAdvanced]
+
+    /// One of the window's actions a script, timer or held key asks for: done as a click does, a
+    /// menu opening at the pointer.
+    func perform(_ action: AIMPAction) {
+        // A menu opens only over a window on screen (the probe's views have none).
+        if action == .options || action == .optionSkins, window?.isVisible != true { return }
+        perform(action, at: convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
+    }
+
     /// An AIMP action a click asks for. NullPlayer's settings live in its menu, so AIMP's options
     /// open it; AIMP's skin browser is NullPlayer's AIMP skins menu; the quick search key types into
-    /// the window's search box.
+    /// the window's search box, when it has one.
     private func perform(_ action: AIMPAction, at point: NSPoint) {
         switch action {
         case .options: contextMenu().popUp(positioning: nil, at: point, in: self)
@@ -451,7 +462,7 @@ extension AIMPSkinMainView {
         case .visualNext, .visualPrev: runtime?.stepVisual(by: action == .visualNext ? 1 : -1)
         case .searchQuick, .searchAdvanced:
             guard let box = inputFrame?.targets.first(where: { if case .search = $0.kind { true } else { false } }),
-                  case .search(let list) = box.kind else { runtime?.perform(.action(action)); return }
+                  case .search(let list) = box.kind else { return }
             search.begin(list, in: box.rect)
         default: runtime?.perform(.action(action))
         }

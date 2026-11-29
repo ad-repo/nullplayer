@@ -479,7 +479,11 @@ final class AIMPSkinModelTests: XCTestCase {
         let side = try XCTUnwrap(skin.index.form(nil)?.item(named: "ArtList2"))
         XCTAssertFalse(runtime.flow.isShown(side), "a mirrored page off its group's active one takes no room")
 
+        // What watches the state (the windows shown, the pages refitted) sees both groups turn at once.
+        var seen: [[Int]] = []
+        runtime.onStateChange = { [unowned runtime] in seen.append(["Panel", "Side"].map { runtime.flow.activePage($0) }) }
         runtime.turnPage("Panel", by: AIMPSkinStep("1"))
+        XCTAssertEqual(seen, [[1, 1]], "one change, never the panel turned and the playlist not")
         XCTAssertEqual(runtime.flow.activePage("Side"), 1, "the playlist's group turns with the panel's")
         XCTAssertEqual(["Eko1", "ArtList", "Eko2", "ArtList2"].map { runtime.flow.value($0, "Visibility") }, [0, 0, 1, 1])
         XCTAssertTrue(runtime.flow.isShown(side))

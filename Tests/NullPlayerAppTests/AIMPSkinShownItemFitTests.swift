@@ -38,6 +38,35 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(meters.maxY - 10, cassette.minY, "the panel overlaps it by its -10 margin")
     }
 
+    /// The window refits however the panel is shown: not only by a click in that window, but by a
+    /// key in another window, a script or a menu (LX-tix's main-window keys show the panels of its
+    /// settings and equalizer windows), and gives the room back when it is hidden.
+    @MainActor func testAPanelShownFromElsewhereRefitsItsWindow() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,0"/><property name="Texture" value="Main"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Meters"><properties><property name="AlignmentMargins" value="0,0,0,-10"/>
+              <property name="Texture" value="Meters"/><property name="InitialVisible" value="False"/></properties></item>
+            <item class="LayoutContainer" name="Cassette"><properties><property name="SizeMaximal" value="200,100"/>
+              <property name="SizeMinimal" value="200,100"/><property name="Alignment" value="laBottom"/>
+              <property name="Texture" value="Cassette"/></properties></item>
+          </items>
+        </item></items></layout>
+        """, files: [("Main.img", Self.picture(200, 100)), ("Meters.img", Self.picture(200, 60)),
+                     ("Cassette.img", Self.picture(200, 100))])
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 100))
+        runtime.setVisible("Meters", true)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 150), "grown to hold the panel")
+        runtime.setVisible("Meters", false)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 100), "and back")
+    }
+
     /// A solid `width`×`height` `ACLIMG32` picture: its 16-byte header, then a raw `bits` chunk.
     private static func picture(_ width: Int, _ height: Int) -> Data {
         func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }

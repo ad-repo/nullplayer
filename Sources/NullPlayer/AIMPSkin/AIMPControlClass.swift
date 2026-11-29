@@ -121,8 +121,6 @@ enum AIMPControlClass: Sendable {
     struct Spectrogram: Sendable {
         let background: AIMPSkinColor?
         let content: AIMPSkinColor?
-        let flippedHorizontally: Bool
-        let flippedVertically: Bool
     }
 
     struct Cover: Sendable {

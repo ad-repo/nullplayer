@@ -32,6 +32,27 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
         try AIMPSkinScriptTests.skin(scripts: ["Bump": bump, "Runaway": runaway, "Quit": quit])
     }
 
+    /// A window action a script asks for (`acVisualNext`) is done by the deck's view, as a click on
+    /// it does; it no longer goes to the player, which has no such action and dropped it.
+    func testAScriptsWindowActionReachesTheDeck() throws {
+        let visual = """
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <callstmt><dsgn><node text="FindObject"/><expr><string text="'acVisualNext'"/></expr><node text="Execute"/></dsgn></callstmt>
+        </compoundstmt></procedure></program>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: ["Visual": visual]), player: .probe)
+        runtime.scripts.timing = .inline
+        let deck = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        deck.scheduler.timing = .probe(clock: nil)
+        deck.runtime = runtime
+        var asked: [AIMPSkinCommand] = []
+        runtime.onAction = { asked.append($0) }
+        let before = runtime.state.script.visualMode
+        runtime.runHandler("Visual", sender: "Visual", byUser: false)
+        XCTAssertEqual(runtime.state.script.visualMode, before.stepped(by: 1))
+        XCTAssertEqual(asked, [], "not the player's to drop")
+    }
+
     /// With the AIMP queue held, a handler asked for does not run: the main thread goes on, and
     /// nothing has changed. Let go, the jobs land in order, each on what the one before left, as
     /// changes to the state and commands for the player; a change made on main meanwhile stays.

@@ -94,9 +94,23 @@ final class AIMPSkinLibraryHost {
             frame: NSRect(x: 0, y: 0, width: 400, height: 300),
             contentScaleFallback: { [weak view] in view?.uiScale ?? 1 },
             presentLinkSheet: { [weak self] in self?.presentLinkSheet() })
+        if let mode = pendingBrowseMode { surface.browseModeRawValue = mode }
+        pendingBrowseMode = nil
         self.surface = surface
         return surface
     }
+
+    /// The browser's browse mode (`LibraryBrowseMode`), which the session saves and restores and
+    /// History sets (`WindowManager.plexBrowserBrowseMode`). Set before the browser is made (its
+    /// lists not on screen yet), it waits for it; nil when neither is.
+    var browseModeRawValue: Int? {
+        get { surface?.browseModeRawValue ?? pendingBrowseMode }
+        set {
+            guard let newValue else { return }
+            if let surface { surface.browseModeRawValue = newValue } else { pendingBrowseMode = newValue }
+        }
+    }
+    private var pendingBrowseMode: Int?
 
     /// The Plex link sheet, on the window the browser is in, as `WindowManager.showPlexLinkSheet`
     /// shows it on NullPlayer's.
