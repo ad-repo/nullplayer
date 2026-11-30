@@ -57,8 +57,9 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   A size clamps to every face's limits, so the cube can come out larger than picked (317 for an
   Extra Small whose skin stops there); the menu checks the nearest size.
 - **Each face has its own settings store.** A face loads its skin with `settingsScope` = its
-  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>@cube_faceN` (`scope:`; `@` is a separator no archive name can produce), seeded once from
-  the skin's own store (`seededFrom`) while it has nothing stored. Faces wearing one skin are
+  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>@cube_faceN` (`scope:`; `@`
+  is a separator no archive name can produce). A scoped store is seeded once from the skin's own
+  while it has nothing stored. Faces wearing one skin are
   independent, and a `.wal` window keeps the skin's own store, unchanged by the cube.
 - **Faces never shade.** `WinampModernMainView.allowsLayout` asks its host
   (`WinampModernViewHosting.allowsLayout`), and the cube refuses a `shade` layout; a `.wal` window has

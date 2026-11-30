@@ -9,21 +9,12 @@ extension CubeWindowController {
     static let menuEdges: [(title: String, edge: CGFloat)] = [("Extra Small", 300), ("Small", 400), ("Medium", 500),
                                                               ("Large", 600), ("Extra Large", 750)]
 
-    /// The installed skins offered for a face: those whose name says ClassicPro. A skin is still
-    /// only kept if it actually reads the engine (`selectSkin`).
-    static func classicProSkins() -> [WinampModernImportedSkin] {
-        WinampModernSkinImporter.shared.installedSkins()
-            .filter { $0.name.range(of: "cpro", options: .caseInsensitive) != nil
-                || $0.name.range(of: "classicpro", options: .caseInsensitive) != nil }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
     /// Usable before cube mode is on: a choice made then is saved and used when the cube opens.
     static func cubeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = CubeMenuTarget.shared
         let names = CubeState.faceSkinNames
-        let skins = classicProSkins()
+        let skins = CubeState.classicProSkins()
         for face in CubeFace.allCases {
             let item = NSMenuItem(title: "Face \(face.rawValue + 1): \(names[face.rawValue])", action: nil,
                                   keyEquivalent: "")
@@ -118,7 +109,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     }
 
     @objc func switchToCube() {
-        guard CubeWindowController.classicProSkins().isEmpty else {
+        guard CubeState.classicProSkins().isEmpty else {
             return SkinLoadingOverlay.shared.run { WindowManager.shared.reloadUI(to: .cube) }
         }
         Self.explainNoClassicProSkins()

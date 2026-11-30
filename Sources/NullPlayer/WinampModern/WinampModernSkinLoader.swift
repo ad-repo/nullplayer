@@ -120,9 +120,7 @@ final class WinampModernSkinLoader {
         for diagnostic in archive.diagnostics + inventory.diagnostics { runtime.record(diagnostic) }
         // Before anything can read it: a skin's scripts lay its windows out from these values inside
         // `onScriptLoaded`, so a first-run seed applied afterwards would arrive a whole layout late.
-        let configuration = settingsScope.map {
-            WinampModernConfiguration(namespace: mountName, scope: $0, seededFrom: mountName)
-        } ?? WinampModernConfiguration(namespace: mountName)
+        let configuration = WinampModernConfiguration(namespace: mountName, scope: settingsScope)
         WinampModernConfigDefaults.apply(document: document, configuration: configuration)
         // Claim the holders the skin left open for a host component, before any script can read
         // `hold` (BB18). This is the whole of what makes Big Bento's waveform-seeker strip reachable

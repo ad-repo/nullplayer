@@ -290,10 +290,6 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
         return surface
     }
 
-    /// Release the embedded browser. The view layer tears the surface down first; this only drops the
-    /// bridge's own reference, and is safe to call twice.
-    func releaseLibrarySurface() { surfaces.releaseLibrary() }
-
     // MARK: - Video
 
     /// The skin's video box, filled with the app's own video output (B20), and the scene view whose
@@ -346,10 +342,6 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     /// that removes and re-adds the holder's subview, and a second holder for the same component
     /// must reuse it rather than stand up a second OpenGL engine against the same audio.
     func makeVisualizationSurface() -> WinampModernVisualizationSurface? { surfaces.makeVisualization() }
-
-    /// Stop the engine and drop the surface. The view layer tears the surface down first; this only
-    /// drops the bridge's own reference, and is safe to call twice.
-    func releaseVisualizationSurface() { surfaces.releaseVisualization() }
 
     // MARK: - Hosted windows
 

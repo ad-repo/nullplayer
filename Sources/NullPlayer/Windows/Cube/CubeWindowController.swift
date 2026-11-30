@@ -4,8 +4,9 @@ import simd
 /// Cube mode: six ClassicPro `.wal` skins on the faces of one 3D cube, in one borderless window.
 ///
 /// Each face is a whole `.wal` engine instance — a `WinampModernMainWindowController` built with
-/// `init(faceHosting:consumerID:)` — so every skin keeps its own scripts, state, tabs and EQ view;
-/// only the track is shared, because playback reaches all six through this controller. The face
+/// `init(faceHosting:consumerID:surfaces:)` — so every skin keeps its own scripts, state, tabs and
+/// EQ view. Playback reaches all six through this controller, and the library browser and
+/// visualization engine are the cube's (`surfaces`), shown by the front face. The face
 /// snapped forward is live and interactive (its real view sits untransformed over its face); the
 /// others are mirrors of their last picture. Turning the cube moves only layer transforms, and a
 /// face turned away stops painting (`WinampModernMainView.visibilityOverride`).
@@ -136,9 +137,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
                 NSLog("Cube: no installed skin '%@' for face %d", names[face.rawValue], face.rawValue)
                 continue
             }
-            isLoadingFace = true
-            controller.loadSkin(at: skin.archiveURL)
-            isLoadingFace = false
+            load(skin.archiveURL, on: controller)
         }
         geometry = CubeGeometry(size: CubeState.size ?? openingSize(), front: front)
         resize(to: geometry.size)
@@ -163,24 +162,25 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         faceViews.first { $0.value === view }?.key
     }
 
+    /// Load a skin on a face. Its opening canvas size is the skin's default, not a request.
+    private func load(_ url: URL, on controller: WinampModernMainWindowController) {
+        isLoadingFace = true
+        defer { isLoadingFace = false }
+        controller.loadSkin(at: url)
+    }
+
     private var loadedSkinNames: [String] { CubeFace.allCases.map { faces[$0]?.loadedSkinName ?? "" } }
 
     /// Put a different skin on one face. Only a skin that runs on the ClassicPro engine is kept. A
-    /// skin may be on several faces; they share its stored settings, as its settings are per skin.
+    /// skin may be on several faces; each keeps settings of its own (`settingsScope`).
     func selectSkin(_ url: URL, for face: CubeFace) {
         let name = url.deletingPathExtension().lastPathComponent
         guard let controller = faces[face] else { return NSSound.beep() }
         let previous = controller.loadedSkinURL
-        isLoadingFace = true
-        controller.loadSkin(at: url)
-        isLoadingFace = false
+        load(url, on: controller)
         guard controller.loadedSkin?.vfs.didRead(fromMountRoot: ClassicProEngineStore.logicalMountRoot) == true else {
             NSLog("Cube: '%@' does not run on the ClassicPro engine; keeping the previous skin", name)
-            if let previous {
-                isLoadingFace = true
-                controller.loadSkin(at: previous)
-                isLoadingFace = false
-            }
+            if let previous { load(previous, on: controller) }
             applySizes(to: [face])
             layout()
             return NSSound.beep()
@@ -199,7 +199,6 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         guard let face = cubeFace(of: controller) else { return }
         faceViews[face]?.removeFromSuperview()
         faceViews[face] = view
-        view.viewHosting = self
         view.isHidden = isTurning || face != front
         view.onFramePresented = { [weak self] picture in self?.cubeView.scene.setMirror(picture, of: face) }
         cubeView.addSubview(view)
@@ -398,7 +397,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         var pictures = libraryPictures
         let modes = CubeState.browseModes
         for face in CubeFace.allCases where pictures[face] == nil
-            && [-1, library.browseModeRawValue].contains(modes[face.rawValue]) {
+            && [nil, library.browseModeRawValue].contains(modes[face]) {
             pictures[face] = libraryPictures[front]
         }
         cubeView.scene.setShared(.library, pictures, at: frames)
@@ -571,10 +570,9 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         // The old front gives the shared library and engine up, keeping its browse mode; the new one's
         // reconcile takes them, in the mode it last showed.
         if changed {
-            if let library = surfaces.library { CubeState.browseModes[front.rawValue] = library.browseModeRawValue }
+            if let library = surfaces.library { CubeState.browseModes[front] = library.browseModeRawValue }
             faceViews[front]?.releaseSharedSurfaces()
-            let mode = CubeState.browseModes[target.rawValue]
-            if mode >= 0 { surfaces.library?.browseModeRawValue = mode }
+            if let mode = CubeState.browseModes[target] { surfaces.library?.browseModeRawValue = mode }
         }
         front = target
         geometry.orientation = target.forwardOrientation

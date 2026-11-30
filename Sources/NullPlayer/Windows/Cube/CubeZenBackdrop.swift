@@ -19,14 +19,23 @@ final class CubeZenBackdrop {
         window.backgroundColor = .black
         window.title = "NullPlayer — Zen"
         window.contentView = surface
-        // The visualizer's own keys, and Escape (which it leaves alone outside fullscreen) leaves zen.
-        window.keyHandler = { [weak surface] event in
-            if surface?.handleKeyDown(event) == true { return true }
-            guard event.keyCode == 53 else { return false }
-            onExit()
-            return true
+        window.interceptor = { [weak surface] event in
+            guard let surface else { return false }
+            switch event.type {
+            // The visualizer's own keys, and Escape (which it leaves alone outside fullscreen) leaves zen.
+            case .keyDown:
+                if surface.handleKeyDown(event) { return true }
+                guard event.keyCode == 53 else { return false }
+                onExit()
+                return true
+            // Its own menu, on a right-click anywhere on it.
+            case .rightMouseDown:
+                NSMenu.popUpContextMenu(surface.buildMenu(), with: event, for: surface)
+                return true
+            default:
+                return false
+            }
         }
-        window.menuProvider = { [weak surface] in surface?.buildMenu() }
         previousPresentation = NSApp.presentationOptions
     }
 

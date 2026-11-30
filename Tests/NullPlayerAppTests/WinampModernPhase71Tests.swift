@@ -157,13 +157,13 @@ final class WinampModernPhase71Tests: XCTestCase {
         let skin = WinampModernConfiguration(namespace: "FlaT", defaults: defaults)
         WinampModernSkinState.setTextScale(.p175, in: skin)
 
-        let face = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0", seededFrom: "FlaT",
+        let face = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0",
                                              defaults: defaults)
         XCTAssertEqual(WinampModernSkinState.textScale(in: face), .p175)
 
         WinampModernSkinState.setTextScale(.auto, in: face)
         WinampModernSkinState.setTextScale(.p175, in: skin)
-        let reopened = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0", seededFrom: "FlaT",
+        let reopened = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0",
                                                  defaults: defaults)
         XCTAssertEqual(WinampModernSkinState.textScale(in: reopened), .auto)
         XCTAssertEqual(WinampModernSkinState.textScale(in: skin), .p175)

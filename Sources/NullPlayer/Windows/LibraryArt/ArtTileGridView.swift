@@ -24,15 +24,12 @@ final class ArtTileGridView: NSView, LibraryArtView {
     private let gap: CGFloat = 12
     private let labelHeight: CGFloat = 34
 
-    /// Distance scrolled down from the top of the grid. Any change but a width change's own lets go
-    /// of `topRowAnchor`.
-    private var scrollOffset: CGFloat = 0 {
-        didSet { if scrollOffset != oldValue, !isAnchoring { topRowAnchor = nil } }
-    }
+    /// Distance scrolled down from the top of the grid. A scroll the user or the selection asks for
+    /// goes through `scroll(to:)`, which lets go of `topRowAnchor`; layout's own writes keep it.
+    private var scrollOffset: CGFloat = 0
     /// The item at the top, and how far into its row, as the first of a run of width changes left
     /// it: every later one places the grid from this, so a round trip comes back to the same row.
     private var topRowAnchor: (item: Int, fraction: CGFloat)?
-    private var isAnchoring = false
     private var tiles: [Int: TileLayer] = [:]
     /// Item ids whose preview is being read back from the cache.
     private var resolving: Set<String> = []
@@ -113,11 +110,16 @@ final class ArtTileGridView: NSView, LibraryArtView {
         guard bounds.height > 0 else { return }
         let top = gap + CGFloat(centerIndex / columns) * rowHeight
         if top < scrollOffset {
-            scrollOffset = top - gap
+            scroll(to: top - gap)
         } else if top + rowHeight > scrollOffset + bounds.height {
-            scrollOffset = top + rowHeight - bounds.height
+            scroll(to: top + rowHeight - bounds.height)
         }
-        scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)
+        scroll(to: min(max(scrollOffset, 0), maxScrollOffset))
+    }
+
+    private func scroll(to offset: CGFloat) {
+        if offset != scrollOffset { topRowAnchor = nil }
+        scrollOffset = offset
     }
 
     // MARK: Layout
@@ -129,9 +131,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         guard newSize.width != bounds.width, bounds.width > 0, rowHeight > 0 else { return super.setFrameSize(newSize) }
         let anchor = topRowAnchor ?? Self.anchor(atOffset: scrollOffset, rowHeight: rowHeight, columns: columns)
         super.setFrameSize(newSize)
-        isAnchoring = true
         scrollOffset = Self.offset(of: anchor, rowHeight: rowHeight, columns: columns)
-        isAnchoring = false
         topRowAnchor = anchor
         needsLayout = true
     }
@@ -150,9 +150,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
     override func layout() {
         super.layout()
         // Layout's own clamp keeps the anchor: only the user's scroll or new items let go of it.
-        isAnchoring = true
         scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)
-        isAnchoring = false
         layoutTiles()
     }
 
@@ -229,7 +227,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY * rowHeight / 3
         let clamped = min(max(scrollOffset - delta, 0), maxScrollOffset)
         guard clamped != scrollOffset else { return }
-        scrollOffset = clamped
+        scroll(to: clamped)
         layoutTiles()
     }
 

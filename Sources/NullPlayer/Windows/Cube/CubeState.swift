@@ -18,9 +18,18 @@ enum CubeState {
         get {
             let saved = UserDefaults.standard.stringArray(forKey: skinsKey) ?? []
             return filling(saved.count == CubeFace.allCases.count ? saved : defaultSkinNames,
-                           from: CubeWindowController.classicProSkins().map(\.name))
+                           from: classicProSkins().map(\.name))
         }
         set { UserDefaults.standard.set(newValue, forKey: skinsKey) }
+    }
+
+    /// The installed skins offered for a face: those whose name says ClassicPro. A skin is still
+    /// only kept if it actually reads the engine (`CubeWindowController.selectSkin`).
+    static func classicProSkins() -> [WinampModernImportedSkin] {
+        WinampModernSkinImporter.shared.installedSkins()
+            .filter { $0.name.range(of: "cpro", options: .caseInsensitive) != nil
+                || $0.name.range(of: "classicpro", options: .caseInsensitive) != nil }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// `names` with every name `installed` lacks replaced: first by the installed ones no face has,
@@ -55,15 +64,20 @@ enum CubeState {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: idleRotationKey) }
     }
 
-    /// The library's browse mode (`LibraryBrowseMode` raw value, Artists…Data) each face last showed,
-    /// in face order; -1 for a face that has not shown it. The browser is the cube's one view, so a
-    /// face's own mode is put back when it comes to the front.
-    static var browseModes: [Int] {
+    /// The library's browse mode (`LibraryBrowseMode` raw value, Artists…Data) each face last showed;
+    /// none for a face that has not shown it. The browser is the cube's one view, so a face's own
+    /// mode is put back when it comes to the front.
+    static var browseModes: [CubeFace: Int] {
         get {
-            let saved = UserDefaults.standard.array(forKey: browseModesKey) as? [Int] ?? []
-            return saved.count == CubeFace.allCases.count ? saved : Array(repeating: -1, count: CubeFace.allCases.count)
+            let saved = UserDefaults.standard.dictionary(forKey: browseModesKey) as? [String: Int] ?? [:]
+            return Dictionary(uniqueKeysWithValues: saved.compactMap { key, mode in
+                Int(key).flatMap(CubeFace.init(rawValue:)).map { ($0, mode) }
+            })
         }
-        set { UserDefaults.standard.set(newValue, forKey: browseModesKey) }
+        set {
+            UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: newValue.map { (String($0.rawValue), $1) }),
+                                      forKey: browseModesKey)
+        }
     }
 
     static var front: CubeFace {

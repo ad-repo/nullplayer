@@ -200,10 +200,8 @@ final class WinampModernMainView: NSView {
 
     /// The window layer this view lives in when it does not own its window (cube mode); nil for
     /// every `.wal` window, which drags, resizes and styles its own (`WinampModernMainView+Hosting`).
-    weak var viewHosting: WinampModernViewHosting? {
-        // The frames were made with the view's own link, before the hosting was known.
-        didSet { if viewHosting !== oldValue { frames.relink() } }
-    }
+    /// Fixed at init, before `frames` picks its display link from it.
+    private(set) weak var viewHosting: WinampModernViewHosting?
     /// Overrides the window's occlusion for this view's frames and clocks: a cube face turned away
     /// paints nothing while its window is on screen. Nil follows the window, as every `.wal` window does.
     var visibilityOverride: Bool? {
@@ -225,12 +223,13 @@ final class WinampModernMainView: NSView {
 
     init(renderer: WasabiSceneRenderer, scripts: WinampModernScriptRuntime,
          host: WinampModernHost, componentHost: WinampModernComponentHost? = nil,
-         drivesScripts: Bool = true) {
+         drivesScripts: Bool = true, viewHosting: WinampModernViewHosting? = nil) {
         self.renderer = renderer
         self.scripts = scripts
         self.host = host
         self.componentHost = componentHost
         self.drivesScripts = drivesScripts
+        self.viewHosting = viewHosting
         super.init(frame: NSRect(origin: .zero, size: renderer.canvasSize))
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
@@ -1306,15 +1305,6 @@ final class WinampModernMainView: NSView {
     /// path is invisible to every other probe.
     static let surfaceTrace = ProcessInfo.processInfo.environment["WINAMP_MODERN_SURFACE_TRACE"] == "1"
 
-    /// Create a live surface for each library holder the scene now has, and **unmount** the ones whose
-    /// holder has gone (a layout switch, a script hiding the tab).
-    ///
-    /// Unmount, not tear down. The bridge owns one surface of each kind per skin and re-serves that
-    /// same instance when the holder comes back, so a terminal teardown here poisoned the cache: the
-    /// second visit to a tab re-added an already-torn-down surface, and the third found the teardown
-    /// latch already closed and never removed its view — cPro-Bento's library browser then stayed on
-    /// screen over every other tab (Media Library → Playlist → Media Library → Playlist, reported
-    /// 2026-08-21). The scene's own teardown still tears the surfaces down.
     /// Let go of the shared library browser and visualization engine for another view to mount: a
     /// cube face leaving the front, or tearing down. They stay alive; they are the cube's.
     func releaseSharedSurfaces() {
@@ -1324,6 +1314,15 @@ final class WinampModernMainView: NSView {
         visualizationSurfaces.removeAll()
     }
 
+    /// Create a live surface for each library holder the scene now has, and **unmount** the ones whose
+    /// holder has gone (a layout switch, a script hiding the tab).
+    ///
+    /// Unmount, not tear down. The bridge owns one surface of each kind per skin and re-serves that
+    /// same instance when the holder comes back, so a terminal teardown here poisoned the cache: the
+    /// second visit to a tab re-added an already-torn-down surface, and the third found the teardown
+    /// latch already closed and never removed its view — cPro-Bento's library browser then stayed on
+    /// screen over every other tab (Media Library → Playlist → Media Library → Playlist, reported
+    /// 2026-08-21). The scene's own teardown still tears the surfaces down.
     private func reconcileHostedSurfaces() {
         guard !isTornDown else { return }
         let holders = renderer.componentHolders()

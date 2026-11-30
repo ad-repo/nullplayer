@@ -1431,7 +1431,7 @@ final class WinampModernPhase13Tests: XCTestCase {
 
         // Idempotent: teardown after a removal must not fail or double-report. The scene no longer
         // holds an unmounted surface at all — the host does, and the controller's own teardown is
-        // what destroys it (`WinampModernComponentBridge.releaseLibrarySurface`).
+        // what destroys it (`WinampModernHostedSurfaces.releaseLibrary`).
         let teardownsAfterRemoval = surface.teardowns
         view.teardown()
         XCTAssertEqual(surface.teardowns, teardownsAfterRemoval,

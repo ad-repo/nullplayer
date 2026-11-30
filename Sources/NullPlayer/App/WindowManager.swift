@@ -936,7 +936,7 @@ class WindowManager {
             storedUIMode.persist()
         }
         // The cube with every ClassicPro skin gone since: open the `.wal` family it runs on, and say why.
-        if storedUIMode == .cube && CubeWindowController.classicProSkins().isEmpty {
+        if storedUIMode == .cube && CubeState.classicProSkins().isEmpty {
             storedUIMode = .winampModern
             storedUIMode.persist()
             DispatchQueue.main.async { CubeMenuTarget.explainNoClassicProSkins() }

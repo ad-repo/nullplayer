@@ -109,6 +109,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// A cube face's library browser and visualization engine: the cube's, shared by all six faces
     /// and torn down by the cube. Nil for a `.wal` controller, whose every skin load makes its own.
     private var sharedSurfaces: WinampModernHostedSurfaces?
+    /// The window the player is drawn in: the controller's own, or a cube face's, the cube's.
+    private var playerWindow: NSWindow? { window ?? skinView?.window }
 
     convenience init() {
         let defaultSize = NSSize(width: 275, height: 116)
@@ -314,7 +316,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
             renderer.attach(scripts: scripts)
             let view = WinampModernMainView(renderer: renderer, scripts: scripts, host: host,
-                                            componentHost: componentBridge)
+                                            componentHost: componentBridge, viewHosting: faceHosting)
 
             loadedSkin = loaded
             self.host = host
@@ -1033,8 +1035,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
                     guard let self, let scripts else { return }
                     concealEmbeddedPage(kind, scripts: scripts)
                 },
-                // The player view's window: the controller's own, or a cube face's shared one.
-                isMainWindowVisible: { [weak self] in self?.skinView?.window?.isVisible == true },
+                isMainWindowVisible: { [weak self] in self?.playerWindow?.isVisible == true },
                 showsEmbedded: { [weak self] kind in self?.showsEmbeddedPage(kind) ?? false },
                 showsEmbeddedEqualizer: { [weak self] in
                     self?.skinView?.renderer.showsEqualizerControls ?? false
@@ -1692,7 +1693,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// The embedded browser's "link a server" flow. It has no classic controller to present from, so
     /// the sheet is attached to whichever `.wal` window is hosting it — a cube face's, the cube's.
     func presentEmbeddedLibraryLinkSheet() {
-        guard let window = window ?? skinView?.window else { return }
+        guard let window = playerWindow else { return }
         let sheet = PlexLinkSheet()
         sheet.showAsSheet(from: window) { [weak self] success in
             guard success else { return }
@@ -1882,8 +1883,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     }
 
     private func minimizeAllWindows() {
-        // A cube face has no window of its own: its Minimize sends the cube's to the Dock.
-        (window ?? skinView?.window)?.miniaturize(nil)
+        // A cube face's Minimize sends the cube's window to the Dock.
+        playerWindow?.miniaturize(nil)
         // A child window (a glued backdrop) goes into the Dock with its parent, not on a tile of its own.
         for container in auxiliaryContainers where container.window.isVisible && container.window.parent == nil {
             container.window.miniaturize(nil)
@@ -2290,7 +2291,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         SkinExternalLink.open(url, skinName: loadedSkinName ?? configuration.namespace, consent: .init(
             isGranted: { WinampModernWebNavigationPolicy.allowsDefaultBrowser(in: configuration) },
             grant: { WinampModernWebNavigationPolicy.setAllowsDefaultBrowser(true, in: configuration) }),
-            over: window)
+            over: playerWindow)
     }
 
     @discardableResult
@@ -2802,15 +2803,16 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         placedAuxiliaryWindows.removeAll()
         viewsByContainer.removeAll()
         surfaceCoordinator = nil
-        // Views tear their own surfaces down; this releases the bridge's reference behind them. A
+        // Views tear their own surfaces down; this releases the reference behind them, safe twice. A
         // cube face's are the cube's, and outlive the face's skin.
-        if sharedSurfaces == nil { componentBridge?.releaseLibrarySurface() }
+        let ownedSurfaces = sharedSurfaces == nil ? componentBridge?.surfaces : nil
+        ownedSurfaces?.releaseLibrary()
         // The picture goes home before the windows holding it do — the video view is the app's, not
         // the skin's, and a still-running film survives a skin or mode switch in its own window.
         componentBridge?.tearDownVideoSurface()
         // The visualization engine stops with the skin that asked for it: an OpenGL context and a
         // display link left running behind a torn-down window is a frame a second nobody sees (B20a).
-        if sharedSurfaces == nil { componentBridge?.releaseVisualizationSurface() }
+        ownedSurfaces?.releaseVisualization()
         componentBridge?.releaseHostedWindowSurfaces()
         skinView?.teardown()
         skinView = nil
