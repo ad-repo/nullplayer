@@ -47,7 +47,12 @@ final class AIMPSkinPainter {
         if layer == .pictures {
             // A scroll view's own picture stays put under what scrolls.
             canvas.fill(shown, argb: argb(item.color))
-            paint(image(item.texture), in: shown)
+            // A picture item (`LayoutTexture`) bound to a `State` shows the frame it reads: X-Metal's `MainDock` the
+            // brushed metal running on into its docked playlist (frame 1) rather than the main
+            // window's own rounded bottom edge (frame 0), as AIMP 5.40 draws it.
+            let texture = image(item.texture)
+            let frame = item.className == "LayoutTexture" ? item.bindings["State"].map { AIMPSkinFormat.integer(flow.value(of: $0)) } ?? 0 : 0
+            paint(texture, in: shown, frame: min(max(0, frame), max(0, (texture?.frameCount ?? 1) - 1)))
         }
         // A dock site keeps the form it holds inside it (`AIMPSkinDockSites`); a scroll view shows
         // what it holds within its own rect.

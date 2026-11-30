@@ -431,7 +431,35 @@ extension AIMPSkinScript.Run {
             let tag = object.element?.tag ?? ""
             return Double(tag).map { .number($0) } ?? .string(tag)
         default:
+            if let colour = colour(of: object, path) { return .number(Double(colour)) }
             return .number(flow.value(name, path))
+        }
+    }
+
+    /// A control's colour property as a script reads it (`Color`, `Font.Color`), ARGB: what a script
+    /// set, else the skin's own, a colour or font linked to a `Schema.xml` resource by `ID` read from
+    /// that resource. FLAT DARK's track-info opacity scripts read `Font.Color` and `Color` this way and
+    /// set them back at the alpha their counter holds; AIMP 5.40 then draws all four lines white,
+    /// the colour of their font resource (`Font 00`), behind the clear black box of theirs. Nil for
+    /// any other path, or a control with no markup.
+    private func colour(of object: HostObject, _ path: String) -> UInt32? {
+        guard path == "Color" || path == "Font.Color", case .control(let control)? = object.element,
+              let node = control.markup?.node else { return nil }
+        if let set = engine.state.script[object.name].properties[path], let number = Int64(set) {
+            return UInt32(truncatingIfNeeded: number)
+        }
+        let links = engine.state.script.resourceLinks
+        if path == "Font.Color" {
+            let font = node.properties["Font"]
+            if let id = font?.named["ID"]?["value"], let chain = AIMPSkin.resource(id, in: skin.resources, links: links)?.chain, !chain.isEmpty {
+                return AIMPSkinFont(resource: chain).color
+            }
+            return AIMPSkinFont(font, resources: skin.resources).color
+        }
+        switch AIMPSkinColor(node.properties["Color"]) {
+        case .argb(let argb)?: return argb
+        case .resource(let id)?: return AIMPSkin.color(id, in: skin.resources, links: links)
+        case nil: return nil
         }
     }
 

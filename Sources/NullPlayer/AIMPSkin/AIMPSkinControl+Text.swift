@@ -16,8 +16,10 @@ extension AIMPSkinControl {
         let isLeftJustified: Bool
         /// `WordWrap`, or a `MultiLine` layout: it breaks into lines down from its top.
         let wraps: Bool
-        /// `AutoSize` `csHeight`: as tall as its lines; and whether `AutoSize` is there at all.
+        /// `AutoSize` `csHeight`: as tall as its lines; `csWidth`: as wide as its text; and whether
+        /// `AutoSize` is there at all.
         let sizesHeight: Bool
+        var sizesWidth = false
         let declaresAutoSize: Bool
 
         /// Where a display's text comes from.

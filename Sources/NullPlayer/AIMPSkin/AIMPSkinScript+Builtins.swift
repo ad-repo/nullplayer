@@ -182,9 +182,19 @@ extension AIMPSkinScript {
                 let s = text(0)
                 if s.hasPrefix("$") { return value(.number(Double(UInt32(s.dropFirst(), radix: 16) ?? 0))) }
                 return value(.number(Double(s) ?? 0))
+            // `ARGBToColor(A, R, G, B)`: the colour of those four bytes (FLAT DARK's track-info
+            // opacity scripts rebuild a font's colour so, at the alpha their counter holds).
+            case .argbToColor where args.count >= 4:
+                let byte = { (i: Int) in UInt32(Swift.max(0, Swift.min(255, integer(i)))) }
+                return value(.number(Double(byte(0) << 24 | byte(1) << 16 | byte(2) << 8 | byte(3))))
             case .argbToColor:
                 let v = UInt32(truncatingIfNeeded: integer(0))
                 return value(.number(Double((v >> 16) & 0xFF | (v & 0xFF00) | (v & 0xFF) << 16)))
+            // `ColorToARGB(Color, var A, R, G, B)`: an ARGB colour's four bytes.
+            case .colorToARGB where args.count >= 5:
+                let c = UInt32(truncatingIfNeeded: integer(0))
+                return (.none, [1: .number(Double(c >> 24)), 2: .number(Double((c >> 16) & 0xFF)),
+                                3: .number(Double((c >> 8) & 0xFF)), 4: .number(Double(c & 0xFF))])
             case .colorToARGB:
                 let c = UInt32(truncatingIfNeeded: integer(0)), alpha = args.count > 1 ? UInt32(Swift.max(0, Swift.min(255, number(1)))) : 255
                 return value(.number(Double(alpha << 24 | (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16) & 0xFF)))

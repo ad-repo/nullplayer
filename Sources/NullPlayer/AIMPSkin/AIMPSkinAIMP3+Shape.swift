@@ -89,6 +89,8 @@ extension AIMPSkinAIMP3 {
         /// One of AIMP's own widgets the reader stands in for (the tab strip, the list and its scroll
         /// bar): it lives inside its site (`AIMPSkinControl.confined`).
         var confined = false
+        /// AIMP 3.0's playlist tab row, drawn as AIMP 4's `PlaylistTabs` (`Shape.tabs`).
+        var tabs: AIMPSkinControl.Tabs?
 
         init(name: String, placement: AIMPPlacement.Info) {
             self.name = name
@@ -107,6 +109,9 @@ extension AIMPSkinAIMP3 {
         let objects: [String: [Object]]
         /// `[TabCtrl] ActiveTab`: the lit tab's font.
         let activeTab: String?
+        /// An AIMP 3.0 skin's whole `[TabCtrl]` section (`TabsOffset`, the tab fonts, their text
+        /// offsets and alignment); empty for AIMP 2's.
+        var tabSettings: [String: String] = [:]
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`, their `…Hdr` titles) and colours
         /// (`BK`, `ABK`, `SBK`, `SABK`).
         let playlist: [String: String]
@@ -221,6 +226,17 @@ extension AIMPSkinAIMP3 {
             if texture == nil, siteMinimum == nil, content.width > 0 || content.height > 0 {
                 layout.sizeMinimal = CGSize(width: Int(content.width), height: Int(content.height))
             }
+            // A picture item that does not size itself (`AutoSize` 0) is as big as its picture, within
+            // its `MaxSize`, though its `MinSize` says less: AIMP 5.40 draws Mac OS X Style's 440x280
+            // `MainClient` whole (`MinSize` 440,250), its balance and volume row inside the frame.
+            if flag(source.autoSize) == false, let least = AIMPNode.size(source.minSize), let picture = texture.flatMap({ picture($0)?.frameSize }) {
+                let most = AIMPNode.size(source.maxSize)
+                func grown(_ minimum: CGFloat, _ picture: CGFloat, _ maximum: CGFloat?) -> CGFloat {
+                    max(minimum, min(picture, maximum.flatMap { $0 > 0 ? $0 : nil } ?? picture))
+                }
+                layout.sizeMinimal = CGSize(width: Int(grown(least.width, picture.width, most?.width)),
+                                            height: Int(grown(least.height, picture.height, most?.height)))
+            }
             // A container that clips its children keeps the controls placed in it within it, as
             // AIMP 5.40 does: Win7's equalizer sliders sit below its 246-px cover panel at 596x522
             // and show once the window grows the panel over them. Without it they outlive the item.
@@ -256,6 +272,7 @@ extension AIMPSkinAIMP3 {
         /// The playlist tabs: NullPlayer has one playlist, its tab lit.
         func tabs() -> [Spec] {
             guard let tab = picture("TabCtrlTab") else { return [] }
+            if !tabSettings.isEmpty { return [aimp3Tabs(tab)] }
             var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 0, 0], margins: [0, 0, 0, 0], size: tab.frameSize))
             spec.type = .textDisplay
             spec.picture = "TabCtrlTab"
@@ -264,6 +281,26 @@ extension AIMPSkinAIMP3 {
             spec.confined = true
             spec.font = activeTab ?? "Tahoma,0,12,0"
             return [spec]
+        }
+
+        /// An AIMP 3.0 skin's tab row as AIMP 5.40 draws it: the lit tab (`TabCtrlTab`'s second
+        /// frame of two) `TabsOffset` in from the row's left and top, its caption in `ActiveTab`'s
+        /// font, `PlayingActiveTab`'s while playing, set in by `ActiveTabTextOffset`, centred when
+        /// `TextAlignment` is 2 (Delphi's `taCenter`). Glass Elegant: a dark pill 25 px in, "Default"
+        /// centred in orange-red.
+        private func aimp3Tabs(_ tab: AIMPSkinImage) -> Spec {
+            let row = AIMPSkinImage.Margins(tabSettings["TabsOffset"]) ?? AIMPSkinImage.Margins()
+            let font = { (key: String) in AIMPSkinFont(flat: tabSettings[key]) ?? AIMPSkinFont(flat: activeTab) ?? .standard }
+            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, 0], margins: [row.left, row.top, row.right, 0],
+                                                                      size: tab.frameSize))
+            spec.type = .panel
+            spec.confined = true
+            spec.tabs = AIMPSkinControl.Tabs(source: nil, picture: nil, optionsPicture: "TabCtrlTab", font: font("ActiveTab"),
+                                             activeFont: font("ActiveTab"), playingFont: font("PlayingActiveTab"),
+                                             isVertical: tabSettings["VerticalLayout"] == "1",
+                                             offsets: AIMPSkinImage.Margins(tabSettings["ActiveTabTextOffset"]),
+                                             isCentred: tabSettings["TextAlignment"] == "2")
+            return spec
         }
     }
 }

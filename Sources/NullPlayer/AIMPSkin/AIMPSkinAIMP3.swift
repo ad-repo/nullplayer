@@ -23,7 +23,13 @@ enum AIMPSkinAIMP3 {
         // if it had none.
         var shape = Shape(frame: { documents.node($0).map(Layout.items) }, images: images, objects: objects(ini),
                           activeTab: ini["TabCtrl", "ActiveTab"], playlist: playlistSettings(ini))
-        let form = shape.form(Layout.items(of: layout), sizingEdge: ini["MainFrame", "SizingHitTestAreaWidth"])
+        for key in ["TabsOffset", "VerticalLayout", "ActiveTab", "PlayingActiveTab", "ActiveTabTextOffset", "TextAlignment"] {
+            shape.tabSettings[key] = ini["TabCtrl", key]
+        }
+        // A layout that lets neither side be sized is a window of its own size: AIMP 5.40 keeps Glass
+        // Elegant at 332x475 however its edges are dragged, its `SizingHitTestAreaWidth` notwithstanding.
+        let fixed = layout["AllowResizeByWidth"] == "0" && layout["AllowResizeByHeight"] == "0"
+        let form = shape.form(Layout.items(of: layout), sizingEdge: fixed ? nil : ini["MainFrame", "SizingHitTestAreaWidth"])
         return Build(shape: shape, dialect: dialect, strings: strings).index(form)
     }
 

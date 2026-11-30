@@ -28,8 +28,12 @@ extension AIMPSkinPainter {
         // places its text in its box; a running line scrolls what does not fit.
         let isButton = key.role == .button, running = key.role == .runningLine
         let box = isButton ? image.map { $0.contentMargins.inset(rect) } ?? rect : rect
+        // A display sized to its text sets it past its picture's left content margin too (FLAT
+        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it). Only the left: its top and
+        // bottom margins read -1 and 1 as written, which `AIMPSkinImage` reads unsigned.
+        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(min(max(0, image?.contentMargins.left ?? 0), 64)) : 0
         let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
-        canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + 4, y: box.midY),
+        canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,
                     clippedTo: isButton ? nil : rect, scrolls: running, rightAligned: alignment == .right,
                     alignedIn: isButton ? box : nil)

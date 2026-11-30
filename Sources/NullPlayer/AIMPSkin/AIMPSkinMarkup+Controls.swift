@@ -66,7 +66,10 @@ extension AIMPSkinControl.Text {
         declaresAlignment = props["Alignment"] != nil || AIMPSkinTextAlign(props["TextAlign"]?.reference).map { $0 != .left } == true
         isLeftJustified = AIMPSkinTextAlign(props["Alignment"]?.reference) == .left
         wraps = props["WordWrap"]?.reference == "True" || props["Layout"]?.reference == "MultiLine"
-        sizesHeight = props["AutoSize"]?.reference == "csHeight"
+        // `AutoSize` is a set: `csWidth,csHeight` (FLAT DARK's track info) sizes both ways.
+        let autoSize = Set((props["AutoSize"]?.reference ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+        sizesHeight = autoSize.contains("csHeight")
+        sizesWidth = autoSize.contains("csWidth")
         declaresAutoSize = props["AutoSize"] != nil
     }
 }
@@ -169,7 +172,9 @@ extension AIMPControlClass {
         func integer(_ name: String) -> Int? { Int(props[name]?.reference ?? "") }
         let name = node["class"] ?? ""
         func keyed(_ role: Key.Role) -> Key {
-            Key(role: role, fill: name == "Panel" ? AIMPSkinColor(props["Color"]) : nil,
+            // A panel's `Color` fills it, and so does an extended text display's: FLAT DARK's track
+            // info, a clear black box behind each line as AIMP 5.40 draws it.
+            Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
                 fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"))
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }

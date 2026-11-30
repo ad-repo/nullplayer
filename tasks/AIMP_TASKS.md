@@ -193,8 +193,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-31. **FLAT DARK track info** (live pass 2026-11-29): after its first-use card is dismissed, its
-    track-info rows show 2 truncated blue lines where AIMP 5.40 shows 4 white lines.
+31. ~~**FLAT DARK track info**~~ fixed (live pass 5, 2026-11-30): `FileInfo` visibility links,
+    `ARGBToColor`/`ColorToARGB` four- and five-argument forms, scripts reading `Color`/`Font.Color`,
+    `AutoSize` `csWidth`, `TextDisplayEx` fills. Its player bar's title page shows only while the
+    pointer is off the bar; the probe reads `IsActive` on, so no render covers it.
 32. **Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
     key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
     transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
@@ -208,3 +210,17 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
     `button47`) to rows. Measure in AIMP 5.40 first. An AIMP skin's own EQ sliders also write the
     engine without telling NullPlayer's open Equalizer window (`.equalizerGainsChanged` covers presets).
+
+35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
+    margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
+    it; keys inset by it as read. Read them signed and triage the renders.
+36. **`.acs3` font style bits** (live pass 5): `name,colour,height,style` styles are 0 or 2 in most
+    skins (654 of the catalogue's tab and header fonts give 2, 4 give 1); only bit 0 is read as bold.
+    AIMP 5.40 draws GREEX's and Glass Elegant's style-2 tab captions bold, Mac OS X Style's style-2
+    playlist titles not visibly so. Settle with a test skin on the Wine rig.
+37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
+    now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
+    in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
+38. **Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
+    of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
+    Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.

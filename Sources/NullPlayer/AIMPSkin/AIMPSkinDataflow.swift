@@ -159,7 +159,16 @@ struct AIMPSkinDataflow {
 
     /// One link's value: what it reads, shaped by the link's own `Expression`.
     func value(of link: AIMPSkinLink, depth: Int = 0) -> Double {
-        link.shaped(value(link.read, depth: depth))
+        link.shaped(fileValue(link) ?? value(link.read, depth: depth))
+    }
+
+    /// A `FileInfo` link with a `TextFormat`, read as a number: the text the format gives for the
+    /// playing track, as the number it spells, else 0. FLAT DARK shows its artist and album rows
+    /// only while `%IF(%Artist,1,0)` reads 1 in their visibility commutators; read as 0, they never
+    /// showed.
+    private func fileValue(_ link: AIMPSkinLink) -> Double? {
+        guard link.pin?.lowercased() == "fileinfo", let format = link.textFormat, !format.isEmpty else { return nil }
+        return Double(AIMPSkinTemplate.format(format, host: host).trimmingCharacters(in: .whitespaces)) ?? 0
     }
 
     /// What `link` reads, as a trigger watches it: a concatenator's inputs, and theirs (its text

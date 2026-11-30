@@ -73,8 +73,8 @@ extension AIMPSkinLayout {
               layingControls.insert(control.id).inserted else { return nil }
         defer { layingControls.remove(control.id) }
         let placed = placement.rect(in: parent, moved: control.name.map { flow.state.script[$0].margins } ?? [:])
-        let rect = autoSized(placed, control)
         let image = flow.image(control.picture)
+        let rect = autoSized(placed, control, margins: image?.contentMargins)
         let (look, targets) = look(control, image: image, in: rect)
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
         if case .gauge(let reaction?) = control.kind {
@@ -124,7 +124,12 @@ extension AIMPSkinLayout {
 
     /// A display that sizes its height to its text (`AutoSize` `csHeight`) is as tall as its lines,
     /// down from its top margin, whatever the margins leave it (FLAT DARK's tips: -38 px).
-    func autoSized(_ rect: CGRect, _ control: AIMPSkinControl) -> CGRect {
+    ///
+    /// One that sizes its width to its text (`csWidth`) is as wide as it, its picture's content
+    /// margins and the 4 px AIMP sets text in on either side, from its left, or about its centre when
+    /// it is centred: FLAT DARK's track-info lines (a 44-px box drawn "Psyc") and its player bar's
+    /// title, centred over its seek bar.
+    func autoSized(_ rect: CGRect, _ control: AIMPSkinControl, margins: AIMPSkinImage.Margins? = nil) -> CGRect {
         guard control.kind.key?.role == .textDisplay else { return rect }
         let text = control.text, name = control.name ?? ""
         // Measured in the font it is drawn in: through the resources a script repointed (a theme's
@@ -137,10 +142,20 @@ extension AIMPSkinLayout {
             if width > rect.width { return CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height) }
             return rect
         }
-        guard text.sizesHeight else { return rect }
+        guard text.sizesHeight || text.sizesWidth else { return rect }
         let shown = flow.state.script[name].text.map { AIMPSkinTemplate.format($0, host: flow.host) } ?? flow.displayText(control)
-        let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: abs(rect.width), shelf: skin.fontShelf).count : 1
-        return CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: CGFloat(lines) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf))
+        var sized = CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: rect.height)
+        if text.sizesWidth, !text.wraps {
+            let width = shown.isEmpty ? 0 : AIMPSkinText.width(shown, font: font, shelf: skin.fontShelf) + 8
+                + CGFloat(margins.map { min(max(0, $0.left), 64) + min(max(0, $0.right), 64) } ?? 0)
+            sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
+            sized.size.width = width
+        }
+        if text.sizesHeight {
+            let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: sized.width, shelf: skin.fontShelf).count : 1
+            sized.size.height = CGFloat(lines) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf)
+        }
+        return sized
     }
 
     // MARK: What a control shows and does
