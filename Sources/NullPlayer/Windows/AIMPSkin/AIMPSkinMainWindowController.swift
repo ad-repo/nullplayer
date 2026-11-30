@@ -168,7 +168,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // closed rather than at each skin's `InitialVisible`; a launch's restored session opens them
         // after it (`deferUntilSkinLoads`). Read through the routed answer, before the outgoing skin
         // stops: its own window where it draws one, else NullPlayer's.
-        let carried = List.allCases.filter(\.isOpen)
+        // A list the outgoing skin draws only inside its deck (M5's library and playlist, docked in
+        // its main window) is part of that skin, not a window the user opened: it carries nothing.
+        let carried = List.allCases.filter { $0.isOpen && !deckOnly($0) }
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
             || WindowManager.shared.isEqualizerVisible
@@ -282,6 +284,14 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }
 
     func drawsSurface(_ surface: SkinSurface) -> Bool { !ownForms(surface).isEmpty }
+
+    /// Whether the running skin shows `list` only docked in its deck: forms of its own for it, every
+    /// visible one docked (none in a window of its own).
+    private func deckOnly(_ list: List) -> Bool {
+        guard let flow = runtime?.flow else { return false }
+        let shown = ownForms(list.surface).filter { flow.isVisible($0.name) }
+        return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
+    }
 
     /// Whether the main form draws a playlist of its own (a `PlaylistBox` in the deck), so a skin
     /// switch carrying an open playlist opens no NullPlayer window beside it.

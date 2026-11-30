@@ -154,8 +154,9 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertFalse(view.isInside(NSPoint(x: band.midX, y: band.maxY + 0.5)))
     }
 
-    /// The blur stands only behind what a skin draws partly transparent (a Windows 7 glass bar): none
-    /// for a skin drawn opaque, and clear where the skin draws nothing.
+    /// The blur stands behind a skin that draws see-through areas inside its frame (a Windows 7 glass
+    /// bar), across each row it draws, clear above and below it; none for a skin drawn opaque, or one
+    /// whose only translucency is a soft shadow around it.
     func testTheGlassBlurIsMaskedToTranslucentSkins() throws {
         func image(_ fill: (CGContext) -> Void) throws -> CGImage {
             let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
@@ -164,20 +165,37 @@ final class AIMPSkinWindowTests: XCTestCase {
             fill(context)
             return try XCTUnwrap(context.makeImage())
         }
-        let opaque = try image { $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); $0.fill(CGRect(x: 0, y: 0, width: 10, height: 10)) }
-        XCTAssertNil(AIMPSkinGlassView.mask(for: opaque), "nothing partly transparent: no blur")
+        func fill(_ context: CGContext, _ alpha: CGFloat, _ rect: CGRect) {
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: alpha)); context.fill(rect)
+        }
+        XCTAssertNil(AIMPSkinGlassView.mask(for: try image { fill($0, 1, CGRect(x: 0, y: 0, width: 10, height: 10)) }),
+                     "nothing partly transparent: no blur")
+        XCTAssertNil(AIMPSkinGlassView.mask(for: try image {
+            fill($0, 0.1, CGRect(x: 0, y: 0, width: 20, height: 10)); fill($0, 1, CGRect(x: 4, y: 2, width: 12, height: 6))
+        }), "a soft shadow around an opaque skin: no blur")
+        // Opaque ends, a faint glass bar between them; the top row drawn nothing.
         let glass = try image {
-            $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); $0.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
-            $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.1)); $0.fill(CGRect(x: 10, y: 0, width: 5, height: 10))
+            fill($0, 1, CGRect(x: 0, y: 0, width: 4, height: 9)); fill($0, 1, CGRect(x: 16, y: 0, width: 4, height: 9))
+            fill($0, 0.1, CGRect(x: 4, y: 0, width: 6, height: 9)); fill($0, 0.02, CGRect(x: 10, y: 0, width: 6, height: 9))
         }
         let mask = try XCTUnwrap(AIMPSkinGlassView.mask(for: glass))
         let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 10, bitsPerComponent: 8, bytesPerRow: 20,
                                               space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
         context.draw(mask, in: CGRect(x: 0, y: 0, width: 20, height: 10))
         let alpha = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: 200)
-        XCTAssertEqual(alpha[2], 255, "behind the opaque part")
-        XCTAssertEqual(alpha[12], 255, "behind the glass")
-        XCTAssertEqual(alpha[17], 0, "not where the skin draws nothing")
+        XCTAssertEqual((0..<20).map { alpha[20 * 5 + $0] }, Array(repeating: 255, count: 20), "the whole row, faint glass too")
+        XCTAssertEqual((0..<20).map { alpha[$0] }, Array(repeating: 0, count: 20), "not a row the skin draws nothing in")
+
+        // A shadow ramp outside the frame line stays clear; the faint glass inside it is blurred.
+        let framed = try image {
+            fill($0, 0.1, CGRect(x: 0, y: 0, width: 20, height: 10))
+            fill($0, 1, CGRect(x: 3, y: 0, width: 1, height: 10)); fill($0, 1, CGRect(x: 16, y: 0, width: 1, height: 10))
+            fill($0, 1, CGRect(x: 3, y: 1, width: 14, height: 1)); fill($0, 1, CGRect(x: 3, y: 8, width: 14, height: 1))
+        }
+        let framedMask = try XCTUnwrap(AIMPSkinGlassView.mask(for: framed))
+        context.clear(CGRect(x: 0, y: 0, width: 20, height: 10))
+        context.draw(framedMask, in: CGRect(x: 0, y: 0, width: 20, height: 10))
+        XCTAssertEqual((0..<20).map { alpha[20 * 5 + $0] }, (0..<20).map { (3...16).contains($0) ? 255 : 0 })
     }
 
     /// A frame drawn under a resting pointer leaves a control it no longer draws there, with no

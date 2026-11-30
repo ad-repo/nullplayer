@@ -35,11 +35,14 @@ struct AIMPAlphaMask: Equatable, Sendable {
         return mask
     }
 
-    func covers(_ x: Int, _ y: Int) -> Bool {
-        guard x >= 0, y >= 0, x < width, y < height else { return false }
+    func covers(_ x: Int, _ y: Int) -> Bool { alpha(x, y) > 0 }
+
+    /// The pixel's alpha, 0 outside the picture.
+    func alpha(_ x: Int, _ y: Int) -> UInt8 {
+        guard x >= 0, y >= 0, x < width, y < height else { return 0 }
         let x = flipX ? width - 1 - x : x, y = flipY ? height - 1 - y : y
         let at = y * bytesPerRow + x * 4 + offset
-        return at < pixels.count && pixels[pixels.startIndex + at] > 0
+        return at < pixels.count ? pixels[pixels.startIndex + at] : 0
     }
 
     /// The bounding box of every pixel with any alpha, nil when nothing is drawn: the part of a

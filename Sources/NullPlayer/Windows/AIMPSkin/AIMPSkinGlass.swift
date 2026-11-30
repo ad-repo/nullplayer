@@ -47,9 +47,14 @@ final class AIMPSkinGlassView: NSVisualEffectView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The mask for `image` (the frame as the view shows it, top row first): opaque wherever the skin
-    /// draws anything partly transparent or opaque, clear where it draws nothing; nil when the skin
-    /// draws no partly transparent pixel, so there is nothing for a blur to show through.
+    /// The mask for `image` (the frame as the view shows it, top row first), as Aero glass blurred a
+    /// whole window frame however faintly the skin tinted it: each row from its first to its last
+    /// pixel the skin draws, clear beyond them (a rounded corner), and only inside the box its mostly
+    /// opaque pixels span: the soft shadow Windows 7-era skins draw outside their frame line (AIMP
+    /// Win7, Windows Media Player 12 SB: a ramp 15–18 px wide) would otherwise blur to a dark halo
+    /// around the window. Nil when the skin draws nothing
+    /// partly transparent inside the box its mostly opaque pixels span: a skin drawn opaque, or one
+    /// whose only translucency is a soft shadow around it, gets no blur.
     static func mask(for image: CGImage) -> CGImage? {
         let width = image.width, height = image.height
         guard width > 0, height > 0, width * height <= 16_000_000,
@@ -58,14 +63,33 @@ final class AIMPSkinGlassView: NSVisualEffectView {
         else { return nil }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let data = context.data else { return nil }
-        let alpha = data.bindMemory(to: UInt8.self, capacity: width * height)
+        // Rows as the context lays them out, which may pad past `width`.
+        let stride = context.bytesPerRow
+        let alpha = data.bindMemory(to: UInt8.self, capacity: stride * height)
         // A faint anti-aliased edge is not glass: only alpha the skin means as a see-through area.
-        var translucent = false
-        for index in 0..<(width * height) {
-            let value = alpha[index]
-            if value >= 8, value < 248 { translucent = true }
-            alpha[index] = value >= 8 ? 255 : 0
+        let drawn: UInt8 = 8, solid: UInt8 = 128
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        var spans = [(first: Int, last: Int)?](repeating: nil, count: height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let value = alpha[y * stride + x]
+                if value >= solid { minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y) }
+                if value >= drawn { spans[y] = (spans[y]?.first ?? x, x) }
+            }
         }
-        return translucent ? context.makeImage() : nil
+        guard maxX >= minX, maxY >= minY else { return nil }
+        var translucent = false
+        scan: for y in minY...maxY {
+            for x in minX...maxX {
+                let value = alpha[y * stride + x]
+                if value >= drawn, value < 248 { translucent = true; break scan }
+            }
+        }
+        guard translucent else { return nil }
+        for y in 0..<height {
+            let span = (minY...maxY).contains(y) ? spans[y].map { (max($0.first, minX), min($0.last, maxX)) } : nil
+            for x in 0..<width { alpha[y * stride + x] = span.map { x >= $0.0 && x <= $0.1 } == true ? 255 : 0 }
+        }
+        return context.makeImage()
     }
 }

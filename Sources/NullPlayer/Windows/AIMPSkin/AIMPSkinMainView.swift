@@ -130,7 +130,7 @@ final class AIMPSkinMainView: NSView {
     /// The frame last drawn, and when and how the next is.
     var drawnFrame: AIMPSkinFrame?
     /// The bounds the sizing band runs along (`resetCursorRects`, `mouseDown`): the view's, less
-    /// the transparent margin a skin draws its soft shadow or glow in. Clicks pass
+    /// the margin a skin draws its soft shadow or glow in (mostly transparent: `isSolid`). Clicks pass
     /// through those pixels to the window behind, so a band measured from the view's own edge
     /// showed the sizing cursor where a press could not reach it, and none on the visible border.
     private(set) var sizingBounds = NSRect.zero
@@ -418,7 +418,7 @@ final class AIMPSkinMainView: NSView {
         func inset(_ along: [CGFloat], _ point: (CGFloat, CGFloat) -> NSPoint) -> CGFloat {
             along.map { line in
                 var step: CGFloat = 0
-                while step < farthest, !isInside(point(line, step)) { step += 1 }
+                while step < farthest, !isSolid(point(line, step)) { step += 1 }
                 return step < farthest ? step : 0
             }.min() ?? 0
         }
@@ -429,6 +429,12 @@ final class AIMPSkinMainView: NSView {
         guard new != sizingBounds else { return }
         sizingBounds = new
         window?.invalidateCursorRects(for: self)
+    }
+
+    /// Whether the skin shows a mostly opaque pixel at `point` (view points): where its visible edge is.
+    private func isSolid(_ point: NSPoint) -> Bool {
+        guard let drawnFrame else { return bounds.contains(point) }
+        return drawnFrame.isSolid(at: canvasPoint(point))
     }
 
     func isInside(_ point: NSPoint) -> Bool {

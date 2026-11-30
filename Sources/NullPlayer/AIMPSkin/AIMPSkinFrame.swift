@@ -44,6 +44,10 @@ struct AIMPSkinFrame: Sendable {
     /// Whether a pixel is part of the window: anything drawn there.
     func isOpaque(at point: CGPoint) -> Bool { alpha?.covers(Int(point.x * scale), Int(point.y * scale)) ?? false }
 
+    /// Whether the pixel at `point` is mostly opaque: part of what the skin shows, not the faint
+    /// soft shadow or glow around it (which `isOpaque` counts, as a click there reaches the skin).
+    func isSolid(at point: CGPoint) -> Bool { (alpha?.alpha(Int(point.x * scale), Int(point.y * scale)) ?? 0) >= 128 }
+
     /// What the frame draws, in skin pixels (`AIMPAlphaMask.drawnBounds`, which counts `image`'s).
     var drawnBounds: CGRect? {
         alpha?.drawnBounds.map {
