@@ -130,6 +130,19 @@ struct AIMPSkinIndex: Sendable {
     var parentOf: [String: String] = [:]
     /// The main form (nil) and each companion's, read.
     private var forms: [String: AIMPSkinItem] = [:]
+    /// Whether any form draws the playing track's waveform: a `WaveformDisplay`-style track
+    /// waveform, or a control bound to the track's `Waveform` (DEFIX Hi-End's seek slider). A skin
+    /// that draws none never asks NullPlayer to work one out, which for a Plex stream means
+    /// downloading the whole track.
+    var drawsTrackWaveform: Bool {
+        func draws(_ item: AIMPSkinItem) -> Bool {
+            item.controls.contains { control in
+                if case .waveform = control.kind { return true }
+                return control.bindings["Waveform"]?.source == "prvPlayingFileInfo"
+            } || item.items.contains(where: draws)
+        }
+        return forms.values.contains(where: draws)
+    }
     /// Controls a script restyled, read again once per set of properties (`control(_:restyledBy:)`):
     /// a theme a script picked stays picked frame after frame (Unsquareable's light theme), and is
     /// read once, not every frame.

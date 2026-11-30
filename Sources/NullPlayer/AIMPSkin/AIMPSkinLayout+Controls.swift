@@ -546,7 +546,11 @@ extension AIMPSkinLayout {
         // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
         // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
         let pixelsHit = mask == nil && isButton
-        let hitRect = hitMask != nil || pixelsHit ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) ?? rect : rect
+        // Mirrored with the key, as the painter mirrors its picture about the key's rect.
+        let hitRect = (hitMask != nil || pixelsHit ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil).map { own in
+            CGRect(x: control.flipX ? rect.minX + rect.maxX - own.maxX : own.minX,
+                   y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
+        } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
         if pixelsHit { target.pixels = drawn(AIMPAlphaMask(image?.frame(frame))) }
         target.holdAction = input.holdAction

@@ -200,6 +200,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // The forms the user last left open or closed with this skin, before its load scripts.
         if let runtime { forms.restoreVisibility(of: runtime.skin, into: &runtime.state) }
         updateCompanionVisibility()
+        // A skin that draws the track's waveform, switched to mid-track: the waveform a skin without
+        // one never asked for (`AIMPSkinIndex.drawsTrackWaveform`).
+        if waveform.isEmpty, runtime?.skin.index.drawsTrackWaveform == true, let track = WindowManager.shared.audioEngine.currentTrack,
+           track.id == mediaTrackID {
+            loadWaveform(for: track)
+        }
         // The skin's load scripts read the player as it is (a theme by Night Mode, a restored track).
         refreshHostState()
         runtime?.start()
@@ -431,7 +437,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         waveformTask?.cancel()
         waveform = []
         waveformSource = track.map(WaveformSource.init)
-        guard let track else { return }
+        guard let track, runtime?.skin.index.drawsTrackWaveform != false else { return }
         waveformTask = Task { [weak self] in
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
             guard !Task.isCancelled, let self, self.mediaTrackID == track.id, snapshot.state == .ready, !snapshot.samples.isEmpty else { return }
