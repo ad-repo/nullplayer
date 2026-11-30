@@ -57,11 +57,12 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   A size clamps to every face's limits, so the cube can come out larger than picked (317 for an
   Extra Small whose skin stops there); the menu checks the nearest size.
 - **Each face has its own settings store.** A face loads its skin with `settingsScope` = its
-  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>_cube_faceN`, seeded once from
+  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>@cube_faceN` (`scope:`; `@` is a separator no archive name can produce), seeded once from
   the skin's own store (`seededFrom`) while it has nothing stored. Faces wearing one skin are
   independent, and a `.wal` window keeps the skin's own store, unchanged by the cube.
-- **Faces never shade.** `WinampModernMainView.allowsLayout` refuses a `shade` layout on a hosted
-  view; `activateLayout` asks it (the `SWITCH` button, the layout remembered from `.wal` mode) and
+- **Faces never shade.** `WinampModernMainView.allowsLayout` asks its host
+  (`WinampModernViewHosting.allowsLayout`), and the cube refuses a `shade` layout; a `.wal` window has
+  no host and allows every layout. `activateLayout` asks it (the `SWITCH` button, the layout remembered from `.wal` mode) and
   so does the script runtime before it records a `switchToLayout` (`hooks.layoutSwitchAllowed`), so
   the skin never believes it shaded.
 - **No cPro skins.** Switch to cPro-Cube shows `explainNoClassicProSkins` instead of opening; a

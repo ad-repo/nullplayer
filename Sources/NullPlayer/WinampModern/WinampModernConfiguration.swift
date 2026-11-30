@@ -7,11 +7,16 @@ final class WinampModernConfiguration {
     let namespace: String
     private let defaults: UserDefaults
 
+    /// `scope`: a store of its own under `namespace` — a cube face's, so faces wearing one skin keep
+    /// independent settings. `@` is the separator because `safeComponent` never emits it, so no archive
+    /// name can produce a scoped namespace (`FlaT_cube_face0.wal` must not share `FlaT` + `cube.face0`).
+    ///
     /// `seededFrom`: another namespace this one starts as a copy of while it has stored nothing — a
     /// cube face's own store, which opens looking as the skin last did and is independent after.
-    init(namespace: String, seededFrom base: String? = nil,
+    init(namespace: String, scope: String? = nil, seededFrom base: String? = nil,
          defaults: UserDefaults = WinampModernConfiguration.processDefaults) {
-        self.namespace = Self.safeComponent(namespace)
+        let skin = Self.safeComponent(namespace)
+        self.namespace = scope.map { "\(skin)@\(Self.safeComponent($0))" } ?? skin
         self.defaults = defaults
         if let base { seed(from: Self.safeComponent(base)) }
         foldStoredKeys()
