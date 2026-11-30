@@ -541,8 +541,12 @@ extension AIMPSkinLayout {
         // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
         func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
         let hitMask = blankMask ? nil : drawn(AIMPAlphaMask(mask.flatMap { image?.frame($0) }))
-        var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: rect, mask: hitMask)
-        if mask == nil, isButton { target.pixels = drawn(AIMPAlphaMask(image?.frame(frame))) }
+        // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
+        // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
+        let pixelsHit = mask == nil && isButton
+        let hitRect = hitMask != nil || pixelsHit ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) ?? rect : rect
+        var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
+        if pixelsHit { target.pixels = drawn(AIMPAlphaMask(image?.frame(frame))) }
         target.holdAction = input.holdAction
         target.longClick = input.longClick
         switch press {
