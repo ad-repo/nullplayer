@@ -4,6 +4,9 @@ extension Notification.Name {
     /// Posted (object: the `AudioEngine`) when a control the user pressed switched the equalizer on or
     /// off through `AudioEngine.switchEQ(on:)`.
     static let equalizerSwitched = Notification.Name("equalizerSwitched")
+    /// Posted (object: the `AudioEngine`) when an AIMP skin's EQ menu set a preset's gains, so
+    /// NullPlayer's EQ window open beside it shows them.
+    static let equalizerGainsChanged = Notification.Name("equalizerGainsChanged")
 }
 
 extension AudioEngine {

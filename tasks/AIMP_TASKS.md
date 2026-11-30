@@ -203,3 +203,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
     SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
     counted in the form's height (169 + 25 = 194 if it is not); unmeasured.
+34. **Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
+    stretch axis from the frame size, the image reader from the whole picture; reading them alike
+    would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
+    `button47`) to rows. Measure in AIMP 5.40 first. An AIMP skin's own EQ sliders also write the
+    engine without telling NullPlayer's open Equalizer window (`.equalizerGainsChanged` covers presets).

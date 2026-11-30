@@ -2532,14 +2532,16 @@ class WindowManager {
     }
 
     /// Keeps what hangs under `window` attached after it changed size in place: every snap target
-    /// docked below `oldFrame` moves by however far the window's bottom edge moved. For a skin window
-    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin). Its child
-    /// windows (`updateDockedChildWindows`) are left out: AppKit moved them with it already.
-    func carryWindowsDockedBelow(_ window: NSWindow, from oldFrame: NSRect) {
-        let deltaY = window.frame.minY - oldFrame.minY
+    /// docked below `oldDockingFrame` (`dockingFrame(of:)` before the change, taken with the insets
+    /// then in effect) moves by however far the window's docking bottom edge moved. For a skin window
+    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin, a UI
+    /// scale change, which scales its insets too). Its child windows (`updateDockedChildWindows`) are
+    /// left out: AppKit moved them with it already.
+    func carryWindowsDockedBelow(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
+        let deltaY = dockingFrame(of: window).minY - oldDockingFrame.minY
         guard deltaY != 0 else { return }
         let children = window.childWindows ?? []
-        shiftWindowsDocked(below: Self.dockingFrame(oldFrame, insets: dockingInsets(of: window)),
+        shiftWindowsDocked(below: oldDockingFrame,
                            among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
     }
 

@@ -40,6 +40,7 @@ extension AIMPSkinMainWindowController {
             for preset in EQPreset.allPresets {
                 menu.addItem(ClosureMenuItem(title: preset.name) {
                     preset.apply(to: engine)
+                    NotificationCenter.default.post(name: .equalizerGainsChanged, object: engine)
                     if !engine.isEQEnabled() { engine.switchEQ(on: true) }
                 })
             }

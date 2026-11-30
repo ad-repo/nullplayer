@@ -121,6 +121,15 @@ struct AIMPSkinImage: Sendable {
             : CGSize(width: width / frameCount, height: height)
     }
 
+    /// The spans a frame is drawn stretched by (`AIMPSkinCanvas.paint`), and whether they run down
+    /// it (rows): columns only where a frame is the picture's whole width, rows its whole height.
+    var drawnStretch: (spans: StretchColumns, down: Bool)? {
+        let frame = frameSize
+        if let stretchColumns, Int(frame.width) == width { return (stretchColumns, false) }
+        if let stretchRows, Int(frame.height) == height { return (stretchRows, true) }
+        return nil
+    }
+
     /// One state's frame, clamped to the last; tinted when the picture is.
     func frame(_ index: Int) -> CGImage? {
         guard let source = pixels?.frame(index) else { return nil }

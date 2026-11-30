@@ -123,6 +123,36 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
     }
 
+    /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
+    /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
+    /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.
+    func testAStretchedCentredPictureIsDrawnOverTheWholeRect() throws {
+        func acl(width: Int, height: Int, frames: Int, columns: [Int]?) -> AIMPSkinImage {
+            let u32 = AIMPTestProject.u32
+            let pixels = Data(repeating: 0xFF, count: width * height * 4)
+            var data = Data("ACLIMG32".utf8) + Data(count: 8)
+            data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(width) + u32(height) + pixels
+            // Side by side, `frames` frames, no margins, then the fill byte and the two spans.
+            var layt = Data([0]) + u32(frames) + Data(count: 32) + Data([0])
+            layt += (columns ?? [0, 0, 0, 0]).reduce(Data()) { $0 + u32($1) }
+            data += Data("layt".utf8) + u32(layt.count) + layt
+            data += Data("draw".utf8) + u32(5) + u32(1) + Data([2])
+            return try! AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        }
+        let rect = CGRect(x: 0, y: 0, width: 60, height: 20)
+        let stretched = acl(width: 20, height: 10, frames: 1, columns: [5, 2, 12, 2])
+        XCTAssertEqual(stretched.fill, .center)
+        XCTAssertNotNil(stretched.drawnStretch)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(stretched, in: rect), rect)
+
+        let centred = acl(width: 20, height: 10, frames: 1, columns: nil)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(centred, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
+        // Frames side by side are narrower than the picture: its columns do not draw, so it stays centred.
+        let strip = acl(width: 40, height: 10, frames: 2, columns: [5, 2, 12, 2])
+        XCTAssertNil(strip.drawnStretch)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(strip, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
+    }
+
     func testCoversBlurOncePerCoverAndLevel() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,

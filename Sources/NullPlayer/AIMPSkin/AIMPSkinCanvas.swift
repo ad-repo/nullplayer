@@ -22,12 +22,8 @@ struct AIMPSkinCanvas {
         guard let image, let source = image.frame(frame), rect.width > 0, rect.height > 0 else { return }
         let m = image.margins
         let sw = source.width, sh = source.height
-        if let columns = image.stretchColumns, sw == image.width {
-            paint(source, stretching: columns, down: false, in: rect)
-            return
-        }
-        if let rows = image.stretchRows, sh == image.height {
-            paint(source, stretching: rows, down: true, in: rect)
+        if let stretch = image.drawnStretch {
+            paint(source, stretching: stretch.spans, down: stretch.down, in: rect)
             return
         }
         switch image.fill {
@@ -154,10 +150,11 @@ struct AIMPSkinCanvas {
         }
     }
 
-    /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture.
+    /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture, the
+    /// whole rect for one drawn by its stretch spans whatever its fill says.
     static func drawnRect(_ image: AIMPSkinImage, in rect: CGRect) -> CGRect {
         let frame = image.frameSize
-        guard image.fill == .center, rect.width >= frame.width, rect.height >= frame.height else { return rect }
+        guard image.fill == .center, image.drawnStretch == nil, rect.width >= frame.width, rect.height >= frame.height else { return rect }
         return CGRect(x: (rect.midX - frame.width / 2).rounded(.down), y: (rect.midY - frame.height / 2).rounded(.down),
                       width: frame.width, height: frame.height)
     }

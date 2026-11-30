@@ -348,8 +348,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     func applyUIScale(_ scale: CGFloat) {
         let scale = max(0.1, scale)
+        // Taken before the scale changes: the docking insets scale with it.
+        let docking = window.map(WindowManager.shared.dockingFrame(of:))
         skinView.uiScale = scale
-        fitWindow()
+        fitWindow(fromDockingFrame: docking)
         forms.apply(scale: scale)
     }
 
@@ -361,11 +363,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// Sizes the window to the form at the current scale, holding its top-left corner. The windows
     /// docked under the deck move with its bottom edge (GX-F90's AMP key grows the deck over the
     /// playlist under it).
-    private func fitWindow() {
+    private func fitWindow(fromDockingFrame oldDocking: NSRect? = nil) {
         guard let window else { return }
-        let old = window.frame
+        let old = oldDocking ?? WindowManager.shared.dockingFrame(of: window)
         AIMPSkinFormWindowMaterializer.fit(window, to: skinView)
-        WindowManager.shared.carryWindowsDockedBelow(window, from: old)
+        WindowManager.shared.carryWindowsDockedBelow(window, fromDockingFrame: old)
     }
 
     /// The skin's form windows made so far, which `WindowManager` docks, raises and re-places
@@ -491,6 +493,19 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func windowDidMove(_ notification: Notification) {
         guard let window else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
+    }
+
+    /// Minimize All sends the deck last, with the windows docked to it as its children, and its
+    /// restore brings back the windows Minimize All sent to the Dock beside it, as every other
+    /// family's main window does.
+    func windowWillMiniaturize(_ notification: Notification) {
+        guard let window else { return }
+        WindowManager.shared.attachDockedWindowsForMiniaturize(mainWindow: window)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        guard let window else { return }
+        WindowManager.shared.detachDockedWindowsAfterDeminiaturize(mainWindow: window)
     }
 }
 

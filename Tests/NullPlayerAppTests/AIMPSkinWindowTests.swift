@@ -154,6 +154,69 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertFalse(view.isInside(NSPoint(x: band.midX, y: band.maxY + 0.5)))
     }
 
+    /// The view grown to a new UI scale while its frame stays the same size (a 2x screen, whose frames
+    /// are drawn at the cap either way, `renderScale`) measures the sizing band again: it is in view
+    /// points, and stayed at the old border.
+    func testTheSizingBandFollowsTheViewGrownAtTheSameFrameSize() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let before = try XCTUnwrap(view.drawnFrame).image
+        XCTAssertEqual(view.sizingBounds.size, view.bounds.size)
+        view.setFrameSize(NSSize(width: 450, height: 120))
+        view.render(clock: 0)
+        let after = try XCTUnwrap(view.drawnFrame).image
+        XCTAssertEqual(CGSize(width: after.width, height: after.height), CGSize(width: before.width, height: before.height),
+                       "the frame drawn is the same size")
+        XCTAssertEqual(view.sizingBounds.size, NSSize(width: 450, height: 120))
+    }
+
+    /// A form's visible edges are known when its first content is reported: the window controller
+    /// opens and places its window then, beside the deck by those edges (`dockingInsets`).
+    func testAFormsVisibleEdgesAreKnownWhenItsContentIsReported() throws {
+        // 40x40, a 6-px glow (drawn, alpha 100) round an opaque body.
+        var pixels = Data(count: 40 * 40 * 4)
+        for y in 0..<40 {
+            for x in 0..<40 {
+                let a: UInt8 = x < 6 || y < 6 || x >= 34 || y >= 34 ? 100 : 255
+                pixels.replaceSubrange((y * 40 + x) * 4..<(y * 40 + x) * 4 + 4, with: [a, a, a, a])
+            }
+        }
+        var picture = Data("ACLIMG32".utf8) + Data(count: 8)
+        picture += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
+            + AIMPTestProject.u32(0) + AIMPTestProject.u32(40) + AIMPTestProject.u32(40) + pixels
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="40,40"/></properties>
+          <controls><control class="Button" name="Face"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="40,40"/>
+            <property name="Skin" value="Face.Skin"/></properties></control></controls>
+        </item></items></layout>
+        """, files: [("Face.Skin.img", picture)])
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        let delegate = ContentDelegate()
+        view.delegate = delegate
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let insets = try XCTUnwrap(delegate.insetsWhenContentChanged)
+        XCTAssertEqual([insets.top, insets.left, insets.bottom, insets.right], [6, 6, 6, 6])
+    }
+
+    /// Records the view's docking insets when its content is reported; asks nothing else.
+    private final class ContentDelegate: AIMPSkinMainViewDelegate {
+        let playlistCommands = AIMPSkinPlaylistMenuTarget()
+        var insetsWhenContentChanged: NSEdgeInsets?
+
+        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
+        func companionMenuItems() -> [NSMenuItem] { [] }
+        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView) {}
+        func skinViewDidChangeContent(_ view: AIMPSkinMainView) { insetsWhenContentChanged = view.dockingInsets }
+    }
+
     /// The blur stands behind a skin that draws see-through areas inside its frame (a Windows 7 glass
     /// bar), across each row it draws, clear above and below it; none for a skin drawn opaque, or one
     /// whose only translucency is a soft shadow around it.

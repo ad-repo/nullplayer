@@ -134,6 +134,8 @@ final class AIMPSkinMainView: NSView {
     /// through those pixels to the window behind, so a band measured from the view's own edge
     /// showed the sizing cursor where a press could not reach it, and none on the visible border.
     private(set) var sizingBounds = NSRect.zero
+    /// The view's size `sizingBounds` was measured at.
+    private var sizingBoundsMeasuredAt = NSSize.zero
     /// How far in from each side of what the window shows the skin's visible edge is, in skin pixels
     /// (`AIMPSkinFrame.visibleEdgeInsets`), refreshed when the outline moves.
     private var visibleEdgeInsets = NSEdgeInsets()
@@ -271,7 +273,9 @@ final class AIMPSkinMainView: NSView {
         // After the crop: the pointer is compared in the frame's skin pixels.
         leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
-        if outlineMayMove || sizingBounds.isEmpty {
+        // The view resized at the same frame size (a UI scale change on a screen whose frames are
+        // already drawn at the cap, `renderScale`) moves the band too: it is in view points.
+        if outlineMayMove || sizingBounds.isEmpty || bounds.size != sizingBoundsMeasuredAt {
             refreshSizingBounds()
             refreshVisibleEdges()
         }
@@ -315,6 +319,8 @@ final class AIMPSkinMainView: NSView {
         }
         if hasContent != (measured.bounds != nil) {
             hasContent = measured.bounds != nil
+            // A form's window opened on this change is placed by its visible edges (`dockingInsets`).
+            refreshVisibleEdges()
             delegate?.skinViewDidChangeContent(self)
         }
     }
@@ -439,6 +445,7 @@ final class AIMPSkinMainView: NSView {
         let right = inset(rows) { y, step in NSPoint(x: bounds.maxX - 0.5 - step, y: y) }
         let bottom = inset(columns) { x, step in NSPoint(x: x, y: bounds.maxY - 0.5 - step) }
         let new = NSRect(x: 0, y: 0, width: bounds.width - right, height: bounds.height - bottom)
+        sizingBoundsMeasuredAt = bounds.size
         guard new != sizingBounds else { return }
         sizingBounds = new
         window?.invalidateCursorRects(for: self)
