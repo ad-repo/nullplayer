@@ -202,8 +202,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         updateCompanionVisibility()
         // A skin that draws the track's waveform, switched to mid-track: the waveform a skin without
         // one never asked for (`AIMPSkinIndex.drawsTrackWaveform`).
-        if waveform.isEmpty, runtime?.skin.index.drawsTrackWaveform == true, let track = WindowManager.shared.audioEngine.currentTrack,
-           track.id == mediaTrackID {
+        if runtime?.skin.index.drawsTrackWaveform != true {
+            // One that draws none: the outgoing skin's load stops (a Plex stream's full download).
+            waveformTask?.cancel()
+            waveformTask = nil
+        } else if waveform.isEmpty, let track = WindowManager.shared.audioEngine.currentTrack, track.id == mediaTrackID {
             loadWaveform(for: track)
         }
         // The skin's load scripts read the player as it is (a theme by Night Mode, a restored track).

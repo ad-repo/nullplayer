@@ -241,7 +241,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     where quit and clipboard writes need one; (b) installing AIMP skins publishes the validated
     copies one file at a time, so an interruption can leave a partial batch; (c) a superseded skin
     load's ordinary error can still reach the AIMP caller and clear a newer skin. Each needs a
-    decision on how far to go; none seen in use.
+    decision on how far to go; none seen in use. CodeRabbit round 12 adds: removal takes a separate
+    path and can overlap a replacement of the same catalogue name.
 43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedStartWidth`
     returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
     above the page; a row form with two clients, one holding such a page, would be held to the
