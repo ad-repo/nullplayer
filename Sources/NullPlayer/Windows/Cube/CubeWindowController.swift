@@ -79,7 +79,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.title = "NullPlayer — Cube"
+        window.title = "NullPlayer — Cpro-Cube"
         window.delegate = self
         window.contentView = cubeView
         window.interceptor = { [weak self] event in self?.intercept(event) ?? false }

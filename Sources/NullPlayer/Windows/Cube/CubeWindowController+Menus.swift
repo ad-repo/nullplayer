@@ -64,7 +64,7 @@ extension CubeWindowController {
     static func familyMenu() -> NSMenu {
         let menu = cubeMenu()
         guard WindowManager.shared.uiMode != .cube else { return menu }
-        let switchItem = NSMenuItem(title: "Switch to Cube", action: #selector(CubeMenuTarget.switchToCube),
+        let switchItem = NSMenuItem(title: "Switch to Cpro-Cube", action: #selector(CubeMenuTarget.switchToCube),
                                     keyEquivalent: "")
         switchItem.target = CubeMenuTarget.shared
         menu.insertItem(switchItem, at: 0)

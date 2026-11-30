@@ -6,7 +6,7 @@ description: Cube mode — six ClassicPro `.wal` skins on the faces of one turna
 # Cube mode
 
 Six ClassicPro (cPro) `.wal` skins on a cube in one borderless window. The face snapped forward is a
-live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ Cube**
+live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ Cpro-Cube**
 switches to it, picks the skin on each face and sets the cube's size.
 
 **The rule: skins are costumes, the cube owns the content.** A face keeps what makes it that skin —
@@ -62,7 +62,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   or the vanishing point sits at the window's bottom-left.
 - **The window is transparent around the cube, and clicks there go to the window behind.** So the
   scene's own right-click menu (`CubeLayerView.onRightMouseDown`) is only reachable over a mirror,
-  mid-turn; at rest, Skins ▸ Cube is the way to the face and size menu.
+  mid-turn; at rest, Skins ▸ Cpro-Cube is the way to the face and size menu.
 - **A face must not hold a shared surface it is not showing.** When every face kept its own entry,
   each of its `make`, layout, unmount and teardown paths could reach the browser another face was
   showing; the one seen live was a face's `make` path putting its own palette on it. Now only the
@@ -82,7 +82,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   both neighbours.
 - **Mouse input only with the user's OK**, and only through `winhelper`, which refuses to press
   outside a NullPlayer window. A hand-rolled CGEvent drag once dragged a label in the user's browser.
-- **Menus by Accessibility:** Skins ▸ Cube ▸ Size and Face N via `System Events` menu-bar paths. The
+- **Menus by Accessibility:** Skins ▸ Cpro-Cube ▸ Size and Face N via `System Events` menu-bar paths. The
   Windows menu's cPro tab items *add and remove* a tab from the strip (and re-add it at the end); they
   do not open it.
 - `bento_tabs.sh --no-launch click:<tab> …` drives the front face's tab strip (needs

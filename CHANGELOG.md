@@ -27,9 +27,9 @@
   animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
   of 20–40.
 
-### Cube mode
+### Cpro-Cube
 
-- **New: six skins on one turnable cube.** Skins ▸ Cube puts six ClassicPro (cPro) Winamp Modern
+- **New: six skins on one turnable cube.** Skins ▸ Cpro-Cube puts six ClassicPro (cPro) Winamp Modern
   skins on the faces of a 3D cube, like a Linux desktop cube. The face in front is a full player;
   drag or flick to turn it, or press ⌘-arrow for a quarter turn. Every face keeps playing while it
   turns — meters, spectrum, scrolling titles and the visualizer included — and the faces share one
