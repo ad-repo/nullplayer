@@ -94,7 +94,9 @@ leaves it open.
 - **One visualization at a time.** It replaces the Visualizations window: `VizCubeWindowController.toggle`
   puts the Visualizations window (or a `.wal` skin's AVS window) away first, and
   `WindowManager.showProjectM` / `toggleProjectM` close the cube first. Restored at launch
-  (`AppState.isVizCubeVisible`).
+  (`AppState.isVizCubeVisible`) after the launch completion, and only if no visualization window is up
+  by then (`isProjectMVisible`, read live). A restore that fails to open still counts as wanted
+  (`VizCubeWindowController.isWantedOpen`), so the next save keeps it; `close` clears it.
 - **Faces.** Each face is a `WinampModernVisualizationSurfaceView` (`owner: .standalone`):
   its own `VisualizationGLView`, engine, menu and keys. Its engine change goes through
   `onEngineChange` into `VizCubeState.engines`, never into the app's `visualizationEngineType`.
@@ -108,11 +110,18 @@ leaves it open.
   last picture. The readbacks run one after another on the main thread, so two instances of an engine
   never render at once.
 - **Input** is the window's (`intercept`): a drag turns (the press still reaches AppKit so the window
-  becomes key), ⌘-drag moves the window, ⌘-arrows turn a quarter, every other key goes to the front
+  becomes key), ⌘-drag moves the window, ⌘-arrows turn a quarter (during a snap or spin they retarget it; during a hand turn they are swallowed,
+  since the front surface would take ⌘-arrow as its own preset key), every other key goes to the front
   surface's `handleKeyDown` (plain ↑/↓ engine, ←/→ preset, R, C, P). Right-click is the front
   surface's own visualization menu (its engine changes that face only), then a Viz Cube ▸ submenu.
-- **Known limits.** Geiss keeps one core per process: a second Geiss face, or Geiss already running in
-  a skin's box, draws black, and a Geiss face restarts its picture every turn (hiding releases the core).
+- **Size.** The saved edge is kept as picked; the cube's faces are cut to the screen it opens on or is
+  sized on (`CubeGeometry.fittedEdge`: the visible frame less the 24-point margin), so Extra Large on a
+  720-point screen shows a smaller cube. It is not re-fitted when the window moves to another screen.
+- **Geiss, one face at a time.** Geiss keeps one core per process. A face whose engine change would give
+  a second Geiss beeps and goes back to its engine (the menus and the face's own menu both), and a
+  saved duplicate restores as its face's default (`VizCubeState.engines`). Geiss already running in a
+  skin's box still draws black.
+- **Known limits.** A Geiss face restarts its picture every turn (hiding releases the core).
   A turn does up to three synchronous GL readbacks a frame on the main thread: measured in release at
   2x, 6–10 ms a frame at edge 500 (60 fps held) and 9–14 ms at 750 (about 36–50 fps with three faces in
   view). A face that never ran
@@ -162,7 +171,9 @@ leaves it open.
   F, edge E, engines …`. `winhelper key <pid> 123–126 command` turns it and a capture with no delay
   catches the turn; a plain `126`/`125` steps the front face's engine (`defaults read NullPlayer
   vizCubeEngines`). Its menu is Visuals ▸ Visualizations ▸ Viz Cube. A restore test needs
-  `launch.sh <skin> --restore` on both launches and a ⌘Q quit (`winhelper key <pid> 12 command`).
+  `launch.sh <skin> --restore` on both launches and a ⌘Q quit (`winhelper key <pid> 12 command`), with
+  **Save State on Quit** enabled: `--restore` does not switch it on, and with it off quit saves no state,
+  so the second launch cannot restore the cube.
 
 ## Debugging a live defect
 

@@ -754,7 +754,7 @@ class AppStateManager {
             state[keyPath: feature.savedFrame] = wm.centerStackWindow(feature).map { NSStringFromRect($0.frame) }
         }
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
-        state.isVizCubeVisible = VizCubeWindowController.isVisible
+        state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
 
         saveQueue.async { [self, state] in
@@ -1061,14 +1061,15 @@ class AppStateManager {
                     }
                 }
             }
-            // One visualization window at a time: the ProjectM restore above wins over a saved cube.
-            if state.isVizCubeVisible && !state.isProjectMVisible {
-                VizCubeWindowController.show()
-            }
-
             // One-time self-heal for classic sessions affected by cross-mode frame contamination.
             self.repairClassicDockedStackWidthsIfNeeded()
             completion?()
+
+            // One visualization window at a time: read live after the completion, so a visualization it or the
+            // ProjectM restore above brought up (a `.wal` skin's AVS window) wins over a saved cube.
+            if state.isVizCubeVisible && !wm.isProjectMVisible {
+                VizCubeWindowController.show()
+            }
 
             // Launch has settled: the player is at its restored frame, every sub-window the session
             // had open is up at its final size, and for `.wal` the completion above has run the

@@ -49,17 +49,41 @@ final class CubeGeometryTests: XCTestCase {
                                         minimumFace: CGSize(width: 500, height: 500))
         XCTAssertEqual(free.size, CGSize(width: side, height: side))
         XCTAssertEqual(free.midX, 1000, accuracy: 1)
-        let small = CGRect(x: 0, y: 0, width: 600, height: 400)
-        let clipped = geometry.windowFrame(around: CGPoint(x: 590, y: 390), visible: small,
+        // A minimum that fits: the window is cut to the screen and lies wholly on it, from any corner.
+        let visible = CGRect(x: 0, y: 0, width: 600, height: 560)
+        let clipped = geometry.windowFrame(around: CGPoint(x: 590, y: 550), visible: visible,
                                            minimumFace: CGSize(width: 500, height: 500))
         XCTAssertEqual(clipped.width, 600)
-        XCTAssertEqual(clipped.height, 524, "never smaller than the front face plus its margin")
-        XCTAssertEqual(clipped.minX, 0)
+        XCTAssertEqual(clipped.height, 560)
+        XCTAssertTrue(visible.contains(clipped), "\(clipped) is off the screen")
 
         XCTAssertEqual(geometry.sceneScale(in: CGSize(width: 524, height: 524)), 1, accuracy: 1e-9)
         geometry.orientation = simd_slerp(CubeFace.front.forwardOrientation, CubeFace.right.forwardOrientation, 0.5)
         XCTAssertLessThan(geometry.sceneScale(in: CGSize(width: 524, height: 524)), 1)
         XCTAssertEqual(geometry.sceneScale(in: CGSize(width: side, height: side)), 1, accuracy: 1e-9)
+    }
+
+    /// A minimum that cannot fit the screen keeps its size (cPro's skin minimum wins, as `CubeSize.clamped`
+    /// does), so the window overhangs the screen. Pinned so a change to that policy is deliberate.
+    func testMinimumThatCannotFitKeepsItsSize() {
+        let geometry = CubeGeometry(size: CubeSize(edge: 500), front: .front)
+        let small = CGRect(x: 0, y: 0, width: 600, height: 400)
+        let frame = geometry.windowFrame(around: CGPoint(x: 590, y: 390), visible: small,
+                                         minimumFace: CGSize(width: 500, height: 500))
+        XCTAssertEqual(frame.width, 600)
+        XCTAssertEqual(frame.height, 524, "never smaller than the front face plus its margin")
+        XCTAssertEqual(frame.minX, 0)
+    }
+
+    /// The Viz Cube's edge: the chosen one when it fits, else the largest that leaves its window on the screen.
+    func testFittedEdgeKeepsTheChoiceWhenItFits() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 720)
+        XCTAssertEqual(CubeGeometry.fittedEdge(750, visible: screen), 696)
+        XCTAssertEqual(CubeGeometry.fittedEdge(500, visible: screen), 500)
+        XCTAssertEqual(CubeGeometry.fittedEdge(750, visible: nil), 750)
+        let window = CubeGeometry(size: CubeSize(edge: 696), front: .front).windowFrame(
+            around: CGPoint(x: 720, y: 360), visible: screen, minimumFace: CGSize(width: 696, height: 696))
+        XCTAssertTrue(screen.contains(window))
     }
 
     func testHalfwayBetweenTwoFacesBothAreInView() {

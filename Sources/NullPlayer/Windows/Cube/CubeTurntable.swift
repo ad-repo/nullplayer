@@ -151,6 +151,8 @@ final class CubeTurntable {
                                                   radius: min(face.width, face.height) / 2 * scale)
             geometry.orientation = simd_normalize(turn * geometry.orientation)
             let now = CACurrentMediaTime()
+            // A sample after a pause starts a fresh velocity: the one from before the pause has expired.
+            if now - lastTurnTime >= Self.stillAfter { spinVelocity = [0, 0, 0] }
             if now > lastTurnTime, turn.angle > 0 {
                 spinVelocity = 0.5 * spinVelocity + 0.5 * turn.axis * turn.angle / (now - lastTurnTime)
             }
@@ -164,7 +166,7 @@ final class CubeTurntable {
         switch motion {
         case .turning:
             // A hand that stopped before letting go has no spin left in it.
-            let isMoving = CACurrentMediaTime() - lastTurnTime < 0.08
+            let isMoving = CACurrentMediaTime() - lastTurnTime < Self.stillAfter
             if isMoving, simd_length(spinVelocity) > Self.spinStopRate { return spin() }
             snap(to: CubeGeometry.snapped(geometry.orientation))
         case .pressed, .moving: motion = .idle
@@ -197,8 +199,11 @@ final class CubeTurntable {
         guard let direction = directions[keyCode] else { return false }
         switch motion {
         case .idle: snap(to: CubeGeometry.neighbour(of: front, towards: direction))
-        case .animating(.drift, _):
+        // A spin, snap or drift retargets: the next quarter turn starts from the face now most forward.
+        case .animating:
             snap(to: CubeGeometry.neighbour(of: CubeGeometry.snapped(geometry.orientation), towards: direction))
+        // Swallowed while the hand moves the cube, not passed on: the front surface takes ⌘-arrow as its
+        // own engine and preset key (`VisualizationKey`), so falling through would change the engine.
         default: break
         }
         return true
@@ -217,6 +222,9 @@ final class CubeTurntable {
 
     /// Below this many radians a second a free spin ends in a snap to the face most forward.
     private static let spinStopRate = 1.5
+    /// How long a hand must rest before its last movement stops counting: a release after this has no spin
+    /// left in it, and a sample after this starts a fresh velocity.
+    private static let stillAfter: CFTimeInterval = 0.08
     /// How fast a free spin slows: its rate falls by e every this many seconds.
     private static let spinDecay = 1.0
     /// How long a snap takes to settle, in seconds.

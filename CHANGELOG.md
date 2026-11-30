@@ -64,6 +64,14 @@
   drag used to freeze the visualization box on every face until the cube moved again.
 - **Changing Zen Mode's visualizer no longer changes the Visualizations window's.** Zen Mode's engine
   is its own, but picking one there used to become the app's choice too.
+- **The Viz Cube fits its screen.** Extra Large on a short screen no longer hangs off the top; the size
+  you picked is kept for a larger screen.
+- **Only one Geiss face on the Viz Cube.** A second Geiss face goes back to its engine with a beep, and a
+  saved duplicate restores as its face's default, so the second face no longer draws black.
+- **The Viz Cube reopens at launch only when no visualization window is up**, and a restore that fails to
+  open is kept for the next launch.
+- **Viz Cube turns respond cleanly:** a ⌘-arrow during a snap starts the next quarter turn instead of
+  being ignored, and a drag that pauses before its release no longer spins on its old speed.
 
 ## 0.35.3
 

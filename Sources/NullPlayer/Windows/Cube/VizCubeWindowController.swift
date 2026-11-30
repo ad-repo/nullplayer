@@ -17,7 +17,11 @@ enum VizCubeState {
         get {
             let saved = UserDefaults.standard.stringArray(forKey: enginesKey) ?? []
             let types = saved.compactMap(VisualizationType.init(rawValue:))
-            return types.count == CubeFace.allCases.count && saved.count == types.count ? types : defaultEngines
+            guard types.count == CubeFace.allCases.count && saved.count == types.count else { return defaultEngines }
+            // Geiss keeps one core per process: a second saved Geiss falls back to its face's default.
+            return types.enumerated().map { index, type in
+                type == .geiss && types[..<index].contains(.geiss) ? defaultEngines[index] : type
+            }
         }
         set { UserDefaults.standard.set(newValue.map(\.rawValue), forKey: enginesKey) }
     }
@@ -55,6 +59,8 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     /// The open cube; nil while it is closed. Closing drops it, which frees all six engines.
     private(set) static var current: VizCubeWindowController?
     static var isVisible: Bool { current != nil }
+    /// Wanted open: set by `show`, cleared by `close`. A show that failed still counts, so the next save keeps it.
+    private(set) static var isWantedOpen = false
 
     private let cubeView = CubeView(frame: NSRect(x: 0, y: 0, width: 900, height: 900))
     private var faces: [CubeFace: WinampModernVisualizationSurfaceView] = [:]
@@ -65,7 +71,8 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     private var edge: CGFloat { turntable.geometry.size.width }
 
     /// Builds the six faces first, so a machine with no GL pixel format gives nil and no window at all.
-    private convenience init?(edge: CGFloat) {
+    private convenience init?(edge chosen: CGFloat) {
+        let edge = CubeGeometry.fittedEdge(chosen, visible: NSScreen.main?.visibleFrame)
         var faces: [CubeFace: WinampModernVisualizationSurfaceView] = [:]
         for face in CubeFace.allCases {
             guard let surface = WinampModernVisualizationSurfaceView(
@@ -97,8 +104,14 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
             surface.isHidden = face != turntable.front
             cubeView.addSubview(surface)
             surface.switchEngine(to: engines[face.rawValue])
-            surface.onEngineChange = { type in
+            surface.onEngineChange = { [weak surface] type in
                 var engines = VizCubeState.engines
+                // Geiss keeps one core per process, so a second Geiss face would draw black: the face goes back.
+                if type == .geiss, engines.indices.contains(where: { $0 != face.rawValue && engines[$0] == .geiss }) {
+                    NSSound.beep()
+                    surface?.switchEngine(to: engines[face.rawValue])
+                    return
+                }
                 engines[face.rawValue] = type
                 VizCubeState.engines = engines
             }
@@ -113,6 +126,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     // MARK: - Open and close
 
     static func show() {
+        isWantedOpen = true
         guard current == nil else { return }
         guard let cube = VizCubeWindowController(edge: VizCubeState.edge) else { return NSSound.beep() }
         current = cube
@@ -121,6 +135,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     }
 
     static func close() {
+        isWantedOpen = false
         guard let cube = current else { return }
         current = nil
         cube.turntable.stop()
@@ -237,14 +252,16 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         return menu
     }
 
-    /// Every face onto a cube of `edge`.
-    func setEdge(_ edge: CGFloat) {
+    /// Every face onto a cube of `chosen`, or the largest that fits the window's screen. The choice is saved
+    /// as picked, so a larger screen gets it back.
+    func setEdge(_ chosen: CGFloat) {
         guard !turntable.isTurning else { return NSSound.beep() }
+        VizCubeState.edge = chosen
+        let edge = CubeGeometry.fittedEdge(chosen, visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
         turntable.geometry.size = CubeSize(edge: edge)
         turntable.geometry.centreDepth = edge / 2
         for surface in faces.values { surface.setFrameSize(NSSize(width: edge, height: edge)) }
         layout()
-        VizCubeState.edge = edge
     }
 
     /// Put `type` on `face`; the face saves it (`onEngineChange`).

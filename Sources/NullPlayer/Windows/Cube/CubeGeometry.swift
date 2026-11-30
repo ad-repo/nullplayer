@@ -172,6 +172,13 @@ struct CubeGeometry {
         return frame
     }
 
+    /// The edge a cube can show on a screen whose visible frame is `visible`: `edge`, or the largest that
+    /// keeps its window (the face and its margin) on the screen. The chosen edge is the caller's to keep.
+    static func fittedEdge(_ edge: CGFloat, visible: CGRect?) -> CGFloat {
+        guard let visible else { return edge }
+        return min(edge, min(visible.width, visible.height).rounded(.down) - 24)
+    }
+
     /// How squarely a face looks at the eye: 1 head on, 0 edge on, negative turned away.
     func facing(_ face: CubeFace) -> Double {
         let toEye = SIMD3<Double>(0, 0, Double(eyeDistance)) - centre(of: face)
