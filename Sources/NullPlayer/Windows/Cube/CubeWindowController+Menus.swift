@@ -5,10 +5,6 @@ extension CubeWindowController {
     /// The cube on screen, or nil before cube mode is on.
     static var current: CubeWindowController? { WindowManager.shared.mainWindowController as? CubeWindowController }
 
-    /// The edges the Size menu offers, in points.
-    static let menuEdges: [(title: String, edge: CGFloat)] = [("Extra Small", 300), ("Small", 400), ("Medium", 500),
-                                                              ("Large", 600), ("Extra Large", 750)]
-
     /// Usable before cube mode is on: a choice made then is saved and used when the cube opens.
     static func cubeMenu() -> NSMenu {
         let menu = NSMenu()
@@ -39,9 +35,9 @@ extension CubeWindowController {
         // The nearest size is checked: a face's skin may not go as small as the size asked for, so the
         // cube can be a little larger than the size picked.
         let current = CubeState.size.flatMap { size in
-            menuEdges.min { abs($0.edge - size.width) < abs($1.edge - size.width) }?.edge
+            CubeSize.menuEdges.min { abs($0.edge - size.width) < abs($1.edge - size.width) }?.edge
         }
-        for (title, edge) in menuEdges {
+        for (title, edge) in CubeSize.menuEdges {
             let choice = NSMenuItem(title: "\(title) (\(Int(edge)))", action: #selector(CubeMenuTarget.chooseSize(_:)),
                                     keyEquivalent: "")
             choice.target = CubeMenuTarget.shared
@@ -102,7 +98,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace,
               let cube = CubeWindowController.current else { return }
-        cube.turn(to: face)
+        cube.turntable.turn(to: face)
         for other in menu.items where other.representedObject is CubeFace {
             other.state = other === item ? .on : .off
         }
@@ -136,7 +132,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
 
     @objc func chooseIdleRotation(_ sender: NSMenuItem) {
         CubeState.idleRotation = CubeIdleRotation(rawValue: sender.tag) ?? .off
-        CubeWindowController.current?.idleRotationDidChange()
+        CubeWindowController.current?.turntable.idleRotationDidChange()
     }
 
     @objc func toggleZen() {

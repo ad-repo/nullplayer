@@ -15,6 +15,14 @@
   fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
   colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
   Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
+- **New: the Viz Cube.** Windows ▸ Viz Cube, in every skin mode, puts six visualizations on the
+  faces of a cube you can turn: ProjectM, Tripex, AVS, Goom, Corona and NullPlayer-Fractal to start
+  with. Drag or flick to turn it, or press ⌘-arrow for a quarter turn; the faces keep playing as it
+  turns. The face in front plays live: ↑/↓ change its engine, ←/→ its preset, and right-clicking it
+  gives that face's own visualization menu. Visuals ▸ Visualizations ▸ Viz Cube picks each face's
+  engine (hovering a face turns the cube to it), the size, Idle Rotation and Center on Screen. It
+  takes the Visualizations window's place, so opening either closes the other, and it reopens at
+  launch if it was open at quit.
 
 ### Winamp Modern (`.wal`) skins
 
@@ -49,6 +57,13 @@
 - **Resizing the Library Browser in Tiles mode keeps your place.** Changing the width changes how
   many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
   at the top now stay at the top.
+
+### Fixes
+
+- **cPro-Cube's visualizer keeps playing when you hold a turn still.** Stopping partway through a
+  drag used to freeze the visualization box on every face until the cube moved again.
+- **Changing Zen Mode's visualizer no longer changes the Visualizations window's.** Zen Mode's engine
+  is its own, but picking one there used to become the app's choice too.
 
 ## 0.35.3
 

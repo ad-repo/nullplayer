@@ -39,6 +39,45 @@ final class CubeGeometryTests: XCTestCase {
         XCTAssertEqual(geometry.projectedSize.height, 500, accuracy: 1e-6)
     }
 
+    /// The window is the turning square, never cut below the front face plus its margin, and kept on
+    /// the screen; the scene is unscaled at rest and shrinks only when the turn needs more room.
+    func testWindowFitsTheTurnAndScreen() {
+        var geometry = CubeGeometry(size: CubeSize(edge: 500), front: .front)
+        let side = geometry.requiredWindowSide
+        XCTAssertGreaterThan(side, 500 * 3.0.squareRoot())
+        let free = geometry.windowFrame(around: CGPoint(x: 1000, y: 1000), visible: nil,
+                                        minimumFace: CGSize(width: 500, height: 500))
+        XCTAssertEqual(free.size, CGSize(width: side, height: side))
+        XCTAssertEqual(free.midX, 1000, accuracy: 1)
+        let small = CGRect(x: 0, y: 0, width: 600, height: 400)
+        let clipped = geometry.windowFrame(around: CGPoint(x: 590, y: 390), visible: small,
+                                           minimumFace: CGSize(width: 500, height: 500))
+        XCTAssertEqual(clipped.width, 600)
+        XCTAssertEqual(clipped.height, 524, "never smaller than the front face plus its margin")
+        XCTAssertEqual(clipped.minX, 0)
+
+        XCTAssertEqual(geometry.sceneScale(in: CGSize(width: 524, height: 524)), 1, accuracy: 1e-9)
+        geometry.orientation = simd_slerp(CubeFace.front.forwardOrientation, CubeFace.right.forwardOrientation, 0.5)
+        XCTAssertLessThan(geometry.sceneScale(in: CGSize(width: 524, height: 524)), 1)
+        XCTAssertEqual(geometry.sceneScale(in: CGSize(width: side, height: side)), 1, accuracy: 1e-9)
+    }
+
+    /// Six known engines are kept; a missing list, a wrong count or an unknown name is the defaults.
+    func testVizCubeEnginesFallBackToTheDefaults() {
+        let key = "vizCubeEngines", saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
+        XCTAssertFalse(VizCubeState.defaultEngines.contains(.geiss))
+        let picked: [VisualizationType] = [.geiss, .smear, .avs, .avs, .corona, .projectM]
+        VizCubeState.engines = picked
+        XCTAssertEqual(VizCubeState.engines, picked)
+        UserDefaults.standard.set(["AVS", "Goom"], forKey: key)
+        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
+        UserDefaults.standard.set(["AVS", "Goom", "Corona", "Tripex", "Smear", "Nope"], forKey: key)
+        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
+    }
+
     func testHalfwayBetweenTwoFacesBothAreInView() {
         var geometry = CubeGeometry(size: CubeSize(edge: 500), front: .front)
         geometry.orientation = simd_slerp(CubeFace.front.forwardOrientation, CubeFace.right.forwardOrientation, 0.5)
