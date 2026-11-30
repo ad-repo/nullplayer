@@ -135,11 +135,13 @@ struct AIMPSkinIndex: Sendable {
     /// that draws none never asks NullPlayer to work one out, which for a Plex stream means
     /// downloading the whole track.
     var drawsTrackWaveform: Bool {
+        // Controls nest in controls (DEFIX Hi-End's seek slider sits in a panel).
+        func drawsTrack(_ control: AIMPSkinControl) -> Bool {
+            if case .waveform = control.kind { return true }
+            return control.bindings["Waveform"]?.source == "prvPlayingFileInfo" || control.controls.contains(where: drawsTrack)
+        }
         func draws(_ item: AIMPSkinItem) -> Bool {
-            item.controls.contains { control in
-                if case .waveform = control.kind { return true }
-                return control.bindings["Waveform"]?.source == "prvPlayingFileInfo"
-            } || item.items.contains(where: draws)
+            item.controls.contains(where: drawsTrack) || item.items.contains(where: draws)
         }
         return forms.values.contains(where: draws)
     }
