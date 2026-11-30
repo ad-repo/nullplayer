@@ -87,12 +87,7 @@ final class VizCubeMenuTarget: NSObject, NSMenuDelegate {
 
     /// Hovering "Face N" turns an open cube to that face, so the engine is picked for a face you see.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        guard let face = item?.representedObject as? CubeFace,
-              let cube = VizCubeWindowController.current else { return }
-        cube.turntable.turn(to: face)
-        for other in menu.items where other.representedObject is CubeFace {
-            other.state = other === item ? .on : .off
-        }
+        VizCubeWindowController.current?.turntable.highlightFace(in: menu, item)
     }
 
     @objc func toggle() { VizCubeWindowController.toggle() }
@@ -116,5 +111,5 @@ final class VizCubeMenuTarget: NSObject, NSMenuDelegate {
         VizCubeWindowController.current?.turntable.idleRotationDidChange()
     }
 
-    @objc func centreOnScreen() { VizCubeWindowController.current?.centreOnScreen() }
+    @objc func centreOnScreen() { VizCubeWindowController.current?.turntable.centreWindowOnScreen() }
 }

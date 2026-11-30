@@ -78,17 +78,8 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             NSMenu.popUpContextMenu(Self.cubeMenu(), with: event, for: cubeView)
         }
         loadFaces()
-        centreOnScreen()
+        turntable.centreWindowOnScreen()
         turntable.idleRotationDidChange()
-    }
-
-    /// The window into the middle of the screen it is on — not `center()`'s upper third: the cube
-    /// turns about its centre. Where the cube opens, and **Center on Screen**.
-    func centreOnScreen() {
-        guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let visible = screen.visibleFrame
-        window.setFrame(geometry.windowFrame(around: NSPoint(x: visible.midX, y: visible.midY), visible: visible,
-                                             minimumFace: geometry.size.faceSize(front)), display: true)
     }
 
     // MARK: - Faces
@@ -417,7 +408,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         zen = (backdrop, window.level)
         window.level = .floating
         backdrop.show(below: window)
-        centreOnScreen()
+        turntable.centreWindowOnScreen()
     }
 
     /// ⌥-drag anywhere turns the cube; ⌘-arrow turns it a quarter.

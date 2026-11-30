@@ -64,7 +64,19 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
 
     private var edge: CGFloat { turntable.geometry.size.width }
 
-    private convenience init(faces: [CubeFace: WinampModernVisualizationSurfaceView], edge: CGFloat) {
+    /// Builds the six faces first, so a machine with no GL pixel format gives nil and no window at all.
+    private convenience init?(edge: CGFloat) {
+        var faces: [CubeFace: WinampModernVisualizationSurfaceView] = [:]
+        for face in CubeFace.allCases {
+            guard let surface = WinampModernVisualizationSurfaceView(
+                surfaceFrame: NSRect(x: 0, y: 0, width: edge, height: edge), owner: .standalone)
+            else {
+                NSLog("VizCube: no GL pixel format; not opened")
+                faces.values.forEach { $0.prepareForUITeardown() }
+                return nil
+            }
+            faces[face] = surface
+        }
         let window = CubeWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 900),
                                 styleMask: [.borderless, .miniaturizable], backing: .buffered, defer: false)
         self.init(window: window)
@@ -92,7 +104,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
             }
         }
         layout()
-        centreOnScreen()
+        turntable.centreWindowOnScreen()
         turntable.idleRotationDidChange()
         NSLog("VizCube: opened, front %d, edge %.0f, engines %@", turntable.front.rawValue, edge,
               engines.map(\.rawValue).joined(separator: ", "))
@@ -102,19 +114,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
 
     static func show() {
         guard current == nil else { return }
-        let edge = VizCubeState.edge
-        var faces: [CubeFace: WinampModernVisualizationSurfaceView] = [:]
-        for face in CubeFace.allCases {
-            guard let surface = WinampModernVisualizationSurfaceView(
-                surfaceFrame: NSRect(x: 0, y: 0, width: edge, height: edge), isStandalone: true)
-            else {
-                NSLog("VizCube: no GL pixel format; not opened")
-                faces.values.forEach { $0.prepareForUITeardown() }
-                return NSSound.beep()
-            }
-            faces[face] = surface
-        }
-        let cube = VizCubeWindowController(faces: faces, edge: edge)
+        guard let cube = VizCubeWindowController(edge: VizCubeState.edge) else { return NSSound.beep() }
         current = cube
         cube.showWindow(nil)
         cube.faces[cube.turntable.front]?.resumeRendering()
@@ -135,16 +135,6 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         let windowManager = WindowManager.shared
         if windowManager.isProjectMVisible { windowManager.toggleProjectM() }
         show()
-    }
-
-    /// The window into the middle of the screen it is on: the cube turns about its centre.
-    func centreOnScreen() {
-        guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let visible = screen.visibleFrame
-        window.setFrame(turntable.geometry.windowFrame(around: NSPoint(x: visible.midX, y: visible.midY),
-                                                       visible: visible,
-                                                       minimumFace: turntable.geometry.size.faceSize(turntable.front)),
-                        display: true)
     }
 
     // MARK: - Layout
@@ -173,8 +163,9 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
 
     /// One frame of each face in view, read back at the face's own size, onto its face, on every frame
     /// of a turn (`turntableDrawFrame`): every surface is hidden then, so no display link draws them.
-    // ponytail: up to three synchronous GL readbacks per tick on the main thread, only while turning;
-    // every other tick if a release profile says so.
+    // ponytail: up to three synchronous GL readbacks per tick on the main thread, only while turning.
+    // Release, 2x (2026-11-30): 6–10 ms a tick at edge 500, 60 fps held; 9–14 ms at 750, about 36–50 fps
+    // with three faces in view. Round-robin one face a tick only if a larger size or a slower machine needs it.
     private func showFacesWhileTurning() {
         let scale = window?.backingScaleFactor ?? 2
         let pixels = Int((edge * scale).rounded())

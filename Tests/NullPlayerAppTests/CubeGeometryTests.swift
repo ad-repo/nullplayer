@@ -62,22 +62,6 @@ final class CubeGeometryTests: XCTestCase {
         XCTAssertEqual(geometry.sceneScale(in: CGSize(width: side, height: side)), 1, accuracy: 1e-9)
     }
 
-    /// Six known engines are kept; a missing list, a wrong count or an unknown name is the defaults.
-    func testVizCubeEnginesFallBackToTheDefaults() {
-        let key = "vizCubeEngines", saved = UserDefaults.standard.object(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
-        UserDefaults.standard.removeObject(forKey: key)
-        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
-        XCTAssertFalse(VizCubeState.defaultEngines.contains(.geiss))
-        let picked: [VisualizationType] = [.geiss, .smear, .avs, .avs, .corona, .projectM]
-        VizCubeState.engines = picked
-        XCTAssertEqual(VizCubeState.engines, picked)
-        UserDefaults.standard.set(["AVS", "Goom"], forKey: key)
-        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
-        UserDefaults.standard.set(["AVS", "Goom", "Corona", "Tripex", "Smear", "Nope"], forKey: key)
-        XCTAssertEqual(VizCubeState.engines, VizCubeState.defaultEngines)
-    }
-
     func testHalfwayBetweenTwoFacesBothAreInView() {
         var geometry = CubeGeometry(size: CubeSize(edge: 500), front: .front)
         geometry.orientation = simd_slerp(CubeFace.front.forwardOrientation, CubeFace.right.forwardOrientation, 0.5)

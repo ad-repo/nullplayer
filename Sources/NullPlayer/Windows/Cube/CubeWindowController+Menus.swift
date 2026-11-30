@@ -96,12 +96,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
 
     /// Hovering "Face N" turns a running cube to that face, so the skin is picked for a face you see.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        guard let face = item?.representedObject as? CubeFace,
-              let cube = CubeWindowController.current else { return }
-        cube.turntable.turn(to: face)
-        for other in menu.items where other.representedObject is CubeFace {
-            other.state = other === item ? .on : .off
-        }
+        CubeWindowController.current?.turntable.highlightFace(in: menu, item)
     }
 
     @objc func switchToCube() {
@@ -140,7 +135,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
         cube.setZen(!cube.isZen)
     }
 
-    @objc func centreOnScreen() { CubeWindowController.current?.centreOnScreen() }
+    @objc func centreOnScreen() { CubeWindowController.current?.turntable.centreWindowOnScreen() }
 
     @objc func chooseSize(_ sender: NSMenuItem) {
         guard let edge = sender.representedObject as? CGFloat else { return }

@@ -1061,7 +1061,8 @@ class AppStateManager {
                     }
                 }
             }
-            if state.isVizCubeVisible {
+            // One visualization window at a time: the ProjectM restore above wins over a saved cube.
+            if state.isVizCubeVisible && !state.isProjectMVisible {
                 VizCubeWindowController.show()
             }
 

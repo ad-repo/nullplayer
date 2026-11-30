@@ -172,6 +172,24 @@ final class CubeTurntable {
         }
     }
 
+    /// The window into the middle of the screen it is on: the cube turns about its centre, not
+    /// `center()`'s upper third. Where a cube opens, and the menus' **Center on Screen**.
+    func centreWindowOnScreen() {
+        guard let window = host?.window, let screen = window.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        window.setFrame(geometry.windowFrame(around: NSPoint(x: visible.midX, y: visible.midY), visible: visible,
+                                             minimumFace: geometry.size.faceSize(front)), display: true)
+    }
+
+    /// A "Face N" menu item was hovered: turn to its face, and check it. Both cubes' menus.
+    func highlightFace(in menu: NSMenu, _ item: NSMenuItem?) {
+        guard let face = item?.representedObject as? CubeFace else { return }
+        turn(to: face)
+        for other in menu.items where other.representedObject is CubeFace {
+            other.state = other === item ? .on : .off
+        }
+    }
+
     /// ⌘-arrow turns a quarter towards the arrow. True when `keyCode` is an arrow.
     func turnQuarter(keyCode: UInt16) -> Bool {
         let directions: [UInt16: CGVector] = [123: CGVector(dx: -1, dy: 0), 124: CGVector(dx: 1, dy: 0),
@@ -255,7 +273,10 @@ final class CubeTurntable {
             let t = CubeGeometry.settle(linear, initialSlope: slope)
             cube.geometry.orientation = simd_slerp(start, end, t)
             cube.geometry.centreDepth = startDepth + (endDepth - startDepth) * CGFloat(t)
-            guard linear >= 1 else { return cube.host?.turntableDidMove() ?? () }
+            if linear < 1 {
+                cube.host?.turntableDidMove()
+                return
+            }
             cube.finishSnap(at: target)
         }
     }

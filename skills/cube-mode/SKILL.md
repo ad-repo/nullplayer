@@ -23,7 +23,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 | `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
 | `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, the shared-surface handover when a snap settles, ⌥-drag and the hidden title-bar drag (`intercept`); a `CubeTurntableHost`. |
 | `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
-| `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`isStandalone: true` — its engine choice is its own and never written to the app's `visualizationEngineType`, no Fullscreen/Close), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
+| `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`owner: .standalone` — its engine choice is its own and never written to the app's `visualizationEngineType`, no Fullscreen/Close; see `VisualizationSurfaceOwner`), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
 | `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
 | `Windows/Cube/VizCubeWindowController.swift` | The Viz Cube (below): six standalone surfaces, layout, the per-frame readback, input, open/close/toggle; `VizCubeState` (its own UserDefaults keys `vizCubeEngines`, `vizCubeEdge`, `vizCubeFront`, `vizCubeIdleRotation`). |
 | `Windows/Cube/VizCubeWindowController+Menus.swift` | The Viz Cube menu (`cubeMenu`: Show/Hide, Face N ▸ engine, Size, Idle Rotation, Center on Screen) for Visuals ▸ Visualizations ▸ Viz Cube and the cube's right-click, and `VizCubeMenuTarget`, whose `willHighlight` turns an open cube to a hovered Face N. |
@@ -81,7 +81,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
   (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
-  centred (`centreOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
+  centred (`CubeTurntable.centreWindowOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
   saved position. ⌘-drag moves it (`Motion.moving`); a plain drag turns.
 
 ## Viz Cube
@@ -95,7 +95,7 @@ leaves it open.
   puts the Visualizations window (or a `.wal` skin's AVS window) away first, and
   `WindowManager.showProjectM` / `toggleProjectM` close the cube first. Restored at launch
   (`AppState.isVizCubeVisible`).
-- **Faces.** Each face is a standalone `WinampModernVisualizationSurfaceView` (`isStandalone: true`):
+- **Faces.** Each face is a `WinampModernVisualizationSurfaceView` (`owner: .standalone`):
   its own `VisualizationGLView`, engine, menu and keys. Its engine change goes through
   `onEngineChange` into `VizCubeState.engines`, never into the app's `visualizationEngineType`.
   Defaults: ProjectM, Tripex, AVS, Goom, Corona, NullPlayer-Fractal.
@@ -113,7 +113,9 @@ leaves it open.
   surface's own visualization menu (its engine changes that face only), then a Viz Cube ▸ submenu.
 - **Known limits.** Geiss keeps one core per process: a second Geiss face, or Geiss already running in
   a skin's box, draws black, and a Geiss face restarts its picture every turn (hiding releases the core).
-  A turn does up to three synchronous GL readbacks a frame on the main thread, and a face that never ran
+  A turn does up to three synchronous GL readbacks a frame on the main thread: measured in release at
+  2x, 6–10 ms a frame at edge 500 (60 fps held) and 9–14 ms at 750 (about 36–50 fps with three faces in
+  view). A face that never ran
   sets its engine up on its first readback. A skin script that opens its AVS container without going
   through `toggleProjectM` / `showProjectM` can leave both open.
 
