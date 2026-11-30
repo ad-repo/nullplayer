@@ -125,6 +125,61 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertTrue(view.pointerOverHandlers.isEmpty, "not the new skin's")
     }
 
+    /// A skin drawing a soft shadow in a transparent margin (clicks pass through it) is sized from
+    /// where its visible pixels end, not from the view's own edge.
+    func testTheSizingBandRunsAlongTheVisibleEdge() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        var frame = try XCTUnwrap(view.drawnFrame)
+        // Opaque but for a 12-pixel transparent band down the right and along the bottom.
+        let width = frame.image.width, height = frame.image.height, margin = 12
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        // CoreGraphics counts rows from the bottom: the band "along the bottom" of the view is rows 0..<margin.
+        context.fill(CGRect(x: 0, y: margin, width: width - margin, height: height - margin))
+        frame.alpha = AIMPAlphaMask(context.makeImage())
+        view.drawnFrame = frame
+        view.refreshSizingBounds()
+        let band = view.sizingBounds
+        XCTAssertLessThan(band.width, view.bounds.width, "the transparent right margin is left out")
+        XCTAssertLessThan(band.height, view.bounds.height, "and the bottom one")
+        XCTAssertTrue(view.isInside(NSPoint(x: band.maxX - 0.5, y: band.midY)), "the band ends on visible pixels")
+        XCTAssertFalse(view.isInside(NSPoint(x: band.maxX + 0.5, y: band.midY)))
+        XCTAssertTrue(view.isInside(NSPoint(x: band.midX, y: band.maxY - 0.5)))
+        XCTAssertFalse(view.isInside(NSPoint(x: band.midX, y: band.maxY + 0.5)))
+    }
+
+    /// The blur stands only behind what a skin draws partly transparent (a Windows 7 glass bar): none
+    /// for a skin drawn opaque, and clear where the skin draws nothing.
+    func testTheGlassBlurIsMaskedToTranslucentSkins() throws {
+        func image(_ fill: (CGContext) -> Void) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+                                                  space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            fill(context)
+            return try XCTUnwrap(context.makeImage())
+        }
+        let opaque = try image { $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); $0.fill(CGRect(x: 0, y: 0, width: 10, height: 10)) }
+        XCTAssertNil(AIMPSkinGlassView.mask(for: opaque), "nothing partly transparent: no blur")
+        let glass = try image {
+            $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); $0.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
+            $0.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.1)); $0.fill(CGRect(x: 10, y: 0, width: 5, height: 10))
+        }
+        let mask = try XCTUnwrap(AIMPSkinGlassView.mask(for: glass))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 10, bitsPerComponent: 8, bytesPerRow: 20,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+        context.draw(mask, in: CGRect(x: 0, y: 0, width: 20, height: 10))
+        let alpha = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: 200)
+        XCTAssertEqual(alpha[2], 255, "behind the opaque part")
+        XCTAssertEqual(alpha[12], 255, "behind the glass")
+        XCTAssertEqual(alpha[17], 0, "not where the skin draws nothing")
+    }
+
     /// A frame drawn under a resting pointer leaves a control it no longer draws there, with no
     /// pointer move; one still drawn under the pointer stays entered.
     func testAFrameDrawnUnderAStillPointerLeavesWhatItNoLongerDraws() throws {
@@ -266,6 +321,37 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertNil(outputs[0].measured)
         XCTAssertEqual(outputs[1].generation.content, 2, "the latest")
         XCTAssertNotNil(outputs[1].measured, "measured, as one of the requests it stands for asked")
+    }
+
+    /// A hover source a frame draws for the first time (a page turned) counts in its measure though the
+    /// window's last hover rects lack it: a panel shown only while the pointer is away from it (an
+    /// inverse `IsActive` gate) is measured, not left out of every measured bound.
+    func testAMeasureCountsAHoverSourceTheFrameFirstDraws() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,20"/></properties>
+          <items>
+            <item class="LayoutContainer" name="A"><properties><property name="Alignment" value="laLeft"/>
+              <property name="SizeMinimal" value="10,20"/><property name="SizeMaximal" value="10,20"/></properties></item>
+            <item class="LayoutContainer" name="B"><properties><property name="Alignment" value="laLeft"/>
+              <property name="SizeMinimal" value="10,20"/><property name="SizeMaximal" value="10,20"/></properties></item>
+            <item class="LayoutContainer" name="OverA"><properties><property name="Alignment" value="laLeft"/>
+              <property name="SizeMinimal" value="10,20"/><property name="SizeMaximal" value="10,20"/>
+              <property name="Bindings"><link Source="A" SourcePin="IsActive" TargetPin="Visibility"/></property></properties></item>
+            <item class="LayoutContainer" name="AwayFromB"><properties><property name="Alignment" value="laRight"/>
+              <property name="SizeMinimal" value="20,20"/><property name="SizeMaximal" value="20,20"/><property name="Color" value="-1"/>
+              <property name="Bindings"><link Source="B" SourcePin="IsActive" TargetPin="Visibility" Expression="1 - Value"/></property></properties></item>
+          </items>
+        </item></items></layout>
+        """)
+        XCTAssertEqual(skin.index.hoverSources, ["A", "B"])
+        var host = AIMPSkinHostState(player: .probe)
+        host.feedback.hoverRects = ["A": CGRect(x: 0, y: 0, width: 10, height: 20)]
+        let output = AIMPSkinFrameScheduler.draw(.init(skin: skin, size: CGSize(width: 100, height: 20), form: nil, host: host,
+                                                       state: AIMPSkinState(), interaction: .init(), measures: true,
+                                                       generation: .init(skin: 1, content: 0)))
+        XCTAssertNil(output.frame?.drawnBounds, "the pointer anywhere: the panel is hidden")
+        XCTAssertEqual(output.measured?.bounds, CGRect(x: 80, y: 0, width: 20, height: 20), "the pointer away from B: measured")
     }
 
     func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsIt() throws {

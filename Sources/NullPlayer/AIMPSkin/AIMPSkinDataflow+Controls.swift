@@ -173,10 +173,17 @@ extension AIMPSkinDataflow {
         let running = boundValue(control, "Accessibility").map { $0 != 0 } ?? (host.player.playState == .playing)
         // No interval is AIMP's default of none: the animator holds its first frame (RealPlayer 11's
         // VU meter glare, whose second frame is a white sheet).
-        guard running, frames > 1, let asked = boundValue(control, "AnimationInterval") ?? control.animator?.interval
-        else { return 0 }
+        let pace = animatorPace(control)
+        guard running, frames > 1, let asked = pace.interval else { return 0 }
         let step = Int(host.feedback.clock / AIMPSkinFormat.tickedInterval(max(1, asked))) % frames
-        let reversed = boundValue(control, "AnimationReversed").map { $0 != 0 } ?? (control.animator?.reversed ?? false)
-        return reversed ? frames - 1 - step : step
+        return pace.reversed ? frames - 1 - step : step
+    }
+
+    /// An animator's `AnimationInterval` in ms (nil: none, it holds its frame) and whether it runs
+    /// backwards (`AnimationReversed`): each its binding when it has one, else its property. One
+    /// reading for the clock's frame here and a frame the animator keeps (`AIMPSkinScript.Engine.stepAnimators`).
+    func animatorPace(_ control: AIMPSkinControl) -> (interval: Double?, reversed: Bool) {
+        (boundValue(control, "AnimationInterval") ?? control.animator?.interval,
+         boundValue(control, "AnimationReversed").map { $0 != 0 } ?? (control.animator?.reversed ?? false))
     }
 }

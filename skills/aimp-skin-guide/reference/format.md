@@ -57,7 +57,7 @@ Entries end `.img`, or `.myimg` in some older `.acs4` skins (Sony TC-MR2); same 
 |---|---|
 | `bits` | `u32` format (3), width, height, **premultiplied** BGRA, top row first |
 | `bitz` | `.acs5`: the same with a `u32` packed size, then zlib |
-| `layt` | `u8` orientation (1 = frames stacked), `u32` frame count, 4 × `u32` nine-slice margins (left, top, right, bottom), 4 × `u32` content margins (where a caption starts), 17 bytes unknown |
+| `layt` | `u8` orientation (1 = frames stacked), `u32` frame count, 4 × `u32` nine-slice margins (left, top, right, bottom), 4 × `u32` content margins (where a caption starts), `u8` at 37 as `ASEIMG32`'s fill byte, then two stretch spans `x, width, x, width` (with no nine-slice margins: columns where they fit across the picture, else rows where they fit down it, as CyberLink PowerPlayer's scroll track; the corpus has no span that fits only the other way), rest unknown |
 | `draw` | `u32` (1, 3, 5; unknown), `u8` how a frame fills a larger rect: 0 nine-sliced, 1 tiled (Soot's noise grain), 2 centred at its own size (glyphs on flat keys; Vega's 9-px scroll dot) |
 | `fram`/`ifam`, `XDPI` | per-frame flags (unknown); design DPI (96) |
 

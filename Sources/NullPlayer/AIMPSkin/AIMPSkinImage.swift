@@ -10,7 +10,8 @@ import Foundation
 ///   and zlib pixels;
 /// - `layt` u8 orientation (1 stacked), u32 frame count, 4 × u32 nine-slice margins
 ///   (left, top, right, bottom), 4 × u32 content margins (where a caption goes), then as
-///   `ASEIMG32`'s: u8 how it fills and the two stretched columns (`stretchColumns`);
+///   `ASEIMG32`'s: u8 how it fills and the two stretched columns (`stretchColumns`), or rows
+///   down a tall picture (`stretchRows`);
 /// - `draw` u32 (1, 3, 5), then u8 how it fills a larger rect (`fill`).
 /// An image with no pixel chunk is a solid fill AIMP stores as a colour: it has no pixels.
 ///
@@ -40,7 +41,7 @@ struct AIMPSkinImage: Sendable {
     }
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
-    /// keeps its size (Vega AIO's transport panel: its round key stays round and centred as the
+    /// keeps its size (down a tall picture, two rows that take a taller rect's extra height) (Vega AIO's transport panel: its round key stays round and centred as the
     /// window widens; RealPlayer 11's bottom panel keeps its play and record slots).
     struct StretchColumns: Equatable, Sendable {
         let left: Range<Int>
@@ -74,9 +75,14 @@ struct AIMPSkinImage: Sendable {
     let stacked: Bool
     let margins: Margins
     let contentMargins: Margins
-    /// None when the picture has nine-slice margins, or the columns do not fit it (a bar's
-    /// stretched rows are not read yet).
+    /// None when the picture has nine-slice margins, or the columns do not fit across it.
     let stretchColumns: StretchColumns?
+    /// The same two spans read down the picture, where they fit its height and not its width: a
+    /// tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
+    /// length of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding). In the
+    /// 745-skin corpus 474 records fit only across a wide picture, 332 only down a tall one, and
+    /// none only across a tall one or down a wide one.
+    let stretchRows: StretchColumns?
     /// The pixels; nil for a solid fill or AIMP 3.0's 0×0 placeholder (it keeps one for every object).
     private let pixels: AIMPSkinPixels?
     /// An ARGB colour the frames are multiplied by (`tinted`): a texture resource's coloration.
@@ -172,7 +178,9 @@ struct AIMPSkinImage: Sendable {
         margins = layout.margins
         contentMargins = layout.contentMargins
         fill = layout.fill
-        stretchColumns = layout.columns.flatMap { layout.margins == Margins() && $0.right.upperBound <= width ? $0 : nil }
+        let spans = layout.margins == Margins() ? layout.columns : nil
+        stretchColumns = spans.flatMap { $0.right.upperBound <= width ? $0 : nil }
+        stretchRows = stretchColumns == nil ? spans.flatMap { $0.right.upperBound <= height ? $0 : nil } : nil
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 

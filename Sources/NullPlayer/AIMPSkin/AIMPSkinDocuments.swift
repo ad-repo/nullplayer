@@ -34,10 +34,7 @@ final class AIMPSkinDocuments {
     func node(_ name: String) -> AIMPNode? {
         guard let entry = archive.entry(name) else { return nil }
         if let known = parsed[entry.name] { return known }
-        let node = reading(entry.name) {
-            try charge(entry)
-            return try AIMPNode.parse(try archive.payload(entry), name: entry.name)
-        }
+        let node = reading(entry.name) { try AIMPNode.parse(try payload(entry), name: entry.name) }
         parsed[entry.name] = .some(node)
         return node
     }
@@ -47,8 +44,7 @@ final class AIMPSkinDocuments {
     func items(_ name: String) -> [AIMPNode]? {
         guard let entry = archive.entry(name) else { return nil }
         return reading(entry.name) {
-            try charge(entry)
-            var text = String(decoding: try archive.payload(entry), as: UTF8.self)
+            var text = String(decoding: try payload(entry), as: UTF8.self)
             // Only a leading declaration goes (after a byte-order mark): a `?>` later is the document's.
             let start = text.drop { $0 == "\u{FEFF}" || $0.isWhitespace }
             if start.prefix(5).lowercased() == "<?xml", let declaration = start.range(of: "?>") { text = String(start[declaration.upperBound...]) }
@@ -64,6 +60,13 @@ final class AIMPSkinDocuments {
         if findings.count > before { throw findings.removeLast() }
         // Read and reported before (`node` reads each entry once): its failure, kept.
         throw archive.entry(name).flatMap { failures[$0.name] } ?? AIMPSkinFinding(.noMainForm, missing)
+    }
+
+    /// `entry`'s bytes, charged to the load (`charge`) before they are inflated: every document a load
+    /// reads goes through here, its forms and its `.lng` files (`AIMPSkinLanguage.strings(in:preferred:)`) alike.
+    func payload(_ entry: AIMPSkinArchive.Entry) throws -> Data {
+        try charge(entry)
+        return try archive.payload(entry)
     }
 
     /// Charges `entry`'s declared size to the load before it is inflated: past the budget it is not

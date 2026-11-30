@@ -144,9 +144,9 @@ final class AIMPSkinFrameScheduler {
             // Measured with everything a pointer reveals revealed, so the window holds still as it comes
             // and goes; with the pointer outside the window too, so a panel shown only while the
             // pointer is away (an `IsActive` gate's inverse) counts wherever the pointer is now; and
-            // over the frame as drawn. Where the window has no hover rects yet (its first measured
-            // frame), this frame's own say where the pointer would be.
-            let hoverRects = input.host.feedback.hoverRects.isEmpty ? feedback?.hoverRects ?? [:] : input.host.feedback.hoverRects
+            // over the frame as drawn. The window's hover rects with this frame's laid over them: a
+            // source this frame first draws (a page turned) counts, as on its first measured frame.
+            let hoverRects = input.host.feedback.hoverRects.merging(feedback?.hoverRects ?? [:]) { _, current in current }
             func drawn(pointer: AIMPSkinFrameFeedback.Pointer) -> AIMPSkinFrame? {
                 var host = input.host
                 host.feedback.pointer = pointer

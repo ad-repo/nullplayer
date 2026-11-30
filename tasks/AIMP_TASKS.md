@@ -175,3 +175,12 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
     sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
     turns Qodux purple where AIMP draws it green, so some skin relies on case today).
+28. **CyberLink PowerPlayer leftovers** (live pass 2026-11-29): its tab row sits between the side
+    bars, leaving thin transparent lines at its ends where AIMP runs it the full width (an item with
+    no `Alignment` after the side bars); treating such items as top bars changed 11 other skins with
+    no capture to judge them. Its playlist thumb draws ~70 px where AIMP keeps its own 31 px.
+    Windows Media Player 12 SB's library glow now fades halfway (stretch rows); no capture.
+29. **Stretch-row seams and squeezing** (stretch rows, live pass 2026-11-29): a rect of fractional
+    height (Windows Media Player 8's thumb, 95.67 px) puts a piece boundary mid-pixel, leaving a 1-px
+    seam; round piece positions in `paint(_:stretching:down:in:)` (the column path too). Rects shorter
+    than the picture (IpplePlay, Silver grey) and tile-filled pictures are unverified against AIMP.

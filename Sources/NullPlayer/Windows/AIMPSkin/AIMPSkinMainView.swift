@@ -129,6 +129,13 @@ final class AIMPSkinMainView: NSView {
 
     /// The frame last drawn, and when and how the next is.
     var drawnFrame: AIMPSkinFrame?
+    /// The bounds the sizing band runs along (`resetCursorRects`, `mouseDown`): the view's, less
+    /// the transparent margin a skin draws its soft shadow or glow in. Clicks pass
+    /// through those pixels to the window behind, so a band measured from the view's own edge
+    /// showed the sizing cursor where a press could not reach it, and none on the visible border.
+    private(set) var sizingBounds = NSRect.zero
+    /// The blur behind the window's translucent pixels (`AIMPSkinWindowContent`); nil for the probe's views.
+    weak var glass: AIMPSkinGlassView?
     /// The skin `drawnFrame` was drawn for (`Generation.skin`).
     private var drawnFrameSkin = 0
     /// `drawnFrame`, while it is the current skin's: after a switch the old frame still shows until
@@ -254,6 +261,8 @@ final class AIMPSkinMainView: NSView {
         // After the crop: the pointer is compared in the frame's skin pixels.
         leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
+        if outlineMayMove || sizingBounds.isEmpty { refreshSizingBounds() }
+        if outlineMayMove { updateGlass() }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
     }
 
@@ -384,6 +393,42 @@ final class AIMPSkinMainView: NSView {
         guard bounds.width > 0, bounds.height > 0 else { return .zero }
         return CGPoint(x: contentRect.minX + point.x * contentRect.width / bounds.width,
                        y: contentRect.minY + point.y * contentRect.height / bounds.height)
+    }
+
+    /// How far in from the right and bottom edges the skin's visible pixels start, looked for along
+    /// three lines across each edge (a notch or a rounded corner on one does not move the band), at
+    /// most `farthest` view points in.
+    /// Masks the blur to the pixels this frame draws, as it shows them (cropped as `draw` crops), or
+    /// hides it when the frame draws nothing partly transparent. Run when the layout moves, as the
+    /// window's shadow is (`followShadow`): reels and meters turning inside the outline move neither.
+    private func updateGlass() {
+        guard let glass else { return }
+        guard let frame = drawnFrame,
+              let mask = AIMPSkinGlassView.mask(for: frame.image.cropping(to: frame.imageRect(contentRect)) ?? frame.image)
+        else {
+            glass.isHidden = true
+            return
+        }
+        glass.maskImage = NSImage(cgImage: mask, size: bounds.size)
+        glass.isHidden = false
+    }
+
+    func refreshSizingBounds() {
+        let farthest = 40 * uiScale
+        func inset(_ along: [CGFloat], _ point: (CGFloat, CGFloat) -> NSPoint) -> CGFloat {
+            along.map { line in
+                var step: CGFloat = 0
+                while step < farthest, !isInside(point(line, step)) { step += 1 }
+                return step < farthest ? step : 0
+            }.min() ?? 0
+        }
+        let rows = [0.25, 0.5, 0.75].map { bounds.height * $0 }, columns = [0.25, 0.5, 0.75].map { bounds.width * $0 }
+        let right = inset(rows) { y, step in NSPoint(x: bounds.maxX - 0.5 - step, y: y) }
+        let bottom = inset(columns) { x, step in NSPoint(x: x, y: bounds.maxY - 0.5 - step) }
+        let new = NSRect(x: 0, y: 0, width: bounds.width - right, height: bounds.height - bottom)
+        guard new != sizingBounds else { return }
+        sizingBounds = new
+        window?.invalidateCursorRects(for: self)
     }
 
     func isInside(_ point: NSPoint) -> Bool {

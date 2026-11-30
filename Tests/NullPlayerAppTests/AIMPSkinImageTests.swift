@@ -101,6 +101,28 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual((140..<145).map(alpha), [0, 0, 0, 0, 0], "nothing past the rect's right edge")
     }
 
+    /// Stretch spans that fit down a tall picture and not across it are its rows: the bar keeps its
+    /// top and bottom their size and runs the length of a taller rect (CyberLink PowerPlayer's
+    /// 20×52 scroll track over its 303-px playlist, AIMP 5.40), not stretched whole or left out.
+    func testStretchSpansThatFitOnlyDownATallPictureAreItsRows() throws {
+        // Rows 0–4 blue 10, 5–11 blue 20, 12–19 blue 30; rows 5–7 and 10–12 stretch.
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 10, 2]) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        XCTAssertNil(image.stretchColumns, "they do not fit across a 4-px picture")
+        XCTAssertNotNil(image.stretchRows)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 60))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func blue(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 2] }
+        XCTAssertEqual([0, 4].map(blue), [10, 10], "the top five rows keep their size")
+        XCTAssertEqual([5, 30, 47].map(blue), [20, 20, 20], "the stretched rows and what lies between take the rest")
+        XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
+    }
+
     func testCoversBlurOncePerCoverAndLevel() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,

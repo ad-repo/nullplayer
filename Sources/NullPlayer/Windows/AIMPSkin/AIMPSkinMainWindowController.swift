@@ -86,7 +86,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.center()
         super.init(window: window)
         window.delegate = self
-        window.contentView = skinView
+        window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
@@ -169,8 +169,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // after it (`deferUntilSkinLoads`). Read through the routed answer, before the outgoing skin
         // stops: its own window where it draws one, else NullPlayer's.
         let carried = List.allCases.filter(\.isOpen)
+        // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
+        let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
+            || WindowManager.shared.isEqualizerVisible
         swapRuntime(to: shown)
         let nativeOpens = carry(carried)
+        runtime?.setVisible(equalizerForms.map { ($0.name, equalizerOpen) })
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
         // The main window may come on screen after the skin does.
@@ -258,7 +262,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         for list in List.allCases {
             let own = ownForms(list.surface)
             if own.isEmpty {
-                if open.contains(list), !list.isOpen { nativeOpens.append(list) }
+                // A deck that draws its playlist itself (CyberLink PowerPlayer) needs no window for it.
+                if open.contains(list), !list.isOpen, !(list == .playlist && deckDrawsPlaylist) { nativeOpens.append(list) }
                 continue
             }
             shown += own.map { ($0.name, open.contains(list)) }
@@ -277,6 +282,25 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }
 
     func drawsSurface(_ surface: SkinSurface) -> Bool { !ownForms(surface).isEmpty }
+
+    /// Whether the main form draws a playlist of its own (a `PlaylistBox` in the deck), so a skin
+    /// switch carrying an open playlist opens no NullPlayer window beside it.
+    private var deckDrawsPlaylist: Bool {
+        func draws(_ item: AIMPSkinItem) -> Bool {
+            item.controls.contains { if case .playlist = $0.kind { true } else { false } } || item.items.contains(where: draws)
+        }
+        return runtime?.skin.index.form(AIMPFormRole.mainForm).map(draws) ?? false
+    }
+
+    /// The skin's equalizer forms (`AIMPFormRole.equalizer`), which a skin switch opens or closes as
+    /// the equalizer was, not by the incoming skin's `InitialVisible` or its last record: a switch
+    /// popped an equalizer open that was closed before it.
+    private var equalizerForms: [AIMPSkin.Companion] {
+        runtime?.skin.companions.filter { form in
+            let name = form.name.lowercased()
+            return AIMPFormRole(form.name) == .equalizer || name.contains("equalizer") || name.contains("equaform")
+        } ?? []
+    }
 
     /// Whether the skin's state shows one of its forms for `surface`: in its window, or in its dock
     /// site on the deck.

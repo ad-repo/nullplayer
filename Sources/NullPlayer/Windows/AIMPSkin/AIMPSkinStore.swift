@@ -17,10 +17,13 @@ struct AIMPSkinStore {
 
         private var windows: SkinWindowStore { SkinWindowStore(defaults: defaults, keys: .aimp) }
 
-        /// The form window's top-left in screen coordinates, where the user last left it.
-        func origin(window: String) -> CGPoint? { windows.origin(skin: name, window: window) }
+        /// Where the user last left the form window: its top-left's offset from the deck's top-left
+        /// (screen points, y up). Kept beside the deck, not on the screen: the deck stays where it is
+        /// across a skin switch, so a place on the screen put Kantaris's speakers on another monitor
+        /// from the deck they were left docked to.
+        func offset(window: String) -> CGPoint? { windows.origin(skin: name, window: window) }
 
-        func setOrigin(_ origin: CGPoint, window: String) { windows.setOrigin(origin, skin: name, window: window) }
+        func setOffset(_ offset: CGPoint, window: String) { windows.setOrigin(offset, skin: name, window: window) }
 
         /// Whether each form was last shown or hidden, keyed by its lowercased name. A form with no
         /// entry has never been recorded, which is not the same as closed: the skin's own default applies.
@@ -69,7 +72,8 @@ struct AIMPSkinStore {
 }
 
 extension SkinWindowStore.Keys {
-    /// AIMP's form-window origins, beside `.wmz`'s. Which forms show is `AIMPSkinStore`'s
-    /// visibility record, so the open-windows key is never written.
-    static let aimp = Self(origins: "aimpViewOrigins", openWindows: "aimpOpenViews")
+    /// AIMP's form-window offsets from the deck (not `.wmz`'s screen origins, so a new key: the
+    /// screen origins kept before read as offsets would scatter the windows). Which forms show is
+    /// `AIMPSkinStore`'s visibility record, so the open-windows key is never written.
+    static let aimp = Self(origins: "aimpViewOffsets", openWindows: "aimpOpenViews")
 }

@@ -421,10 +421,11 @@ extension AIMPSkinScript.Run {
             case nil: return .number(1)
             }
         // A control's text as it shows: Soot reads its hidden language labels so (`dbLocalOffOn`'s
-        // "Off|On") to build its settings' switch captions; read as a number, they said 0.
+        // "Off|On") to build its settings' switch captions; read as a number, they said 0. A template
+        // a script set (`Template`) is what shows.
         case (_, .displayText):
             guard case .control(let control)? = object.element else { return .string("") }
-            return .string(flow.displayText(control))
+            return .string(flow.text(control))
         // A control's `Tag`, as the skin wrote it (Red Bias 2.0's layout switches: 0, 1, 2).
         case (_, .tag) where object.element?.tag != nil:
             let tag = object.element?.tag ?? ""
@@ -437,13 +438,15 @@ extension AIMPSkinScript.Run {
     /// `FindObject(name).Execute`: an event handler runs in place, on this engine (Mayak-232's left
     /// and right volume knobs run `SetSettings`, which works out the volume and balance from both);
     /// an AIMP action asks the window for it. What the skin declares under a name comes first, as on
-    /// a press: its own handler `acPlayerPlay` is not AIMP's Play. Anything else has nothing to execute.
+    /// a press (`AIMPSkinControl.press`): its own handler `acPlayerPlay` is not AIMP's Play, nor is
+    /// its counter, group or item of that name. Anything else has nothing to execute.
     private func execute(_ object: HostObject) throws {
         if let provider = object.provider, provider.kind == .eventHandler {
             guard let script = provider.script, let program = engine.program(script) else { return }
             _ = try engine.budget.nested { try engine.run(program, sender: object.name) }
-        } else if let action = AIMPAction(object.name) {
-            engine.ask(.action(action))
+            return
         }
+        let declared = object.provider != nil || object.element != nil || skin.index.groups[object.name] != nil
+        if !declared, let action = AIMPAction(object.name) { engine.ask(.action(action)) }
     }
 }

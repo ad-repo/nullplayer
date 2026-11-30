@@ -40,11 +40,13 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertNil(store.skin("B").visualMode)
     }
 
-    /// The origins go where `.wmz`-style origins of the family always went.
-    func testOriginsAreTheFamilysWindowStore() {
+    /// A form's place is kept as its offset from the deck, under a key of its own (screen origins
+    /// kept before under `aimpViewOrigins` are not read as offsets).
+    func testOffsetsAreTheFamilysWindowStore() {
         let defaults = scopedDefaults()
-        AIMPSkinStore(defaults: defaults).skin("Deck").setOrigin(CGPoint(x: 1, y: 2), window: "Speaker")
-        XCTAssertEqual(SkinWindowStore(defaults: defaults, keys: .aimp).origin(skin: "Deck", window: "Speaker"), CGPoint(x: 1, y: 2))
-        XCTAssertEqual(defaults.dictionary(forKey: "aimpViewOrigins") as? [String: [Double]], ["4:deck|speaker": [1, 2]])
+        defaults.set(["4:deck|speaker": [900, 900]], forKey: "aimpViewOrigins")
+        AIMPSkinStore(defaults: defaults).skin("Deck").setOffset(CGPoint(x: 1, y: -2), window: "Speaker")
+        XCTAssertEqual(AIMPSkinStore(defaults: defaults).skin("Deck").offset(window: "Speaker"), CGPoint(x: 1, y: -2))
+        XCTAssertEqual(defaults.dictionary(forKey: "aimpViewOffsets") as? [String: [Double]], ["4:deck|speaker": [1, -2]])
     }
 }

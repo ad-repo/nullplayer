@@ -343,8 +343,8 @@ extension AIMPSkinScript {
 
         // MARK: - Animators
 
-        /// Animators that gate on their own frame, or that a script set, advance on their interval
-        /// while their gate is open (a cone runs from 0 until `Value < 3` closes it).
+        /// Animators that gate on their own frame, or that a script set, step on their interval
+        /// (backwards while reversed) while their gate is open (a cone runs from 0 until `Value < 3` closes it).
         private func stepAnimators() {
             let flow = self.flow
             for animator in skin.index.animatorList {
@@ -366,11 +366,14 @@ extension AIMPSkinScript {
                     if open == 0 { continue }
                 }
                 let frames = max(1, skin.image(animator.picture, links: state.script.resourceLinks)?.frameCount ?? 1)
-                guard let asked = animator.animator?.interval,
+                // Its interval and direction as the clock's frame reads them, a binding first.
+                let pace = flow.animatorPace(animator)
+                guard let asked = pace.interval,
                       host.feedback.clock - (state.animation[name].stepped ?? 0) >= AIMPSkinFormat.tickedInterval(max(1, asked)) else { continue }
                 state.animation[name].stepped = host.feedback.clock
-                // Reduced first, so a script's `Int.max` or negative frame wraps rather than traps.
-                let next = ((frame % frames + frames) % frames + 1) % frames
+                // Reduced first, so a script's `Int.max` or negative frame wraps rather than traps; back one
+                // while reversed.
+                let next = ((frame % frames + frames) % frames + (pace.reversed ? frames - 1 : 1)) % frames
                 state.animation[name].frame = next
                 if let counter { state.script[counter].counter = next }
             }

@@ -6,6 +6,7 @@ extension AIMPSkinMainView {
     override func resetCursorRects() {
         super.resetCursorRects()
         guard let edge = sizing.edge.map({ $0 * uiScale }) else { return }
+        let bounds = sizingBounds.isEmpty ? self.bounds : sizingBounds
         // A view of fixed width sizes only down (Bento's basic view).
         guard sizing.fixedWidth == nil else {
             addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width, height: edge), cursor: .resizeUpDown)

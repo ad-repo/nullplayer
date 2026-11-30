@@ -117,6 +117,23 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .inflatedTooLarge) }
     }
 
+    /// AM0005: the `.lng` files, English and the translation laid over it, are charged to the same
+    /// budget: within it they read, and one past it is not read and fails the load.
+    func testLanguageFilesShareTheLoadsInflationBudget() throws {
+        func lng(_ text: String) throws -> Data { try XCTUnwrap(text.data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 }) }
+        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("English.lng", try lng("[Skin]\r\n1=Main\r\n")),
+                                                             ("Russian.lng", try lng("[Skin]\r\n1=Главная\r\n"))]))
+        let sizes = try ["English.lng", "Russian.lng"].map { try XCTUnwrap(archive.entry($0)).declaredSize }
+        let fits = AIMPSkinDocuments(archive, limit: sizes.reduce(0, +))
+        XCTAssertEqual(AIMPSkinLanguage.strings(in: fits, preferred: ["ru"]), ["1": "Главная"])
+        XCTAssertEqual(fits.inflated, sizes.reduce(0, +), "both charged")
+        XCTAssertNoThrow(try fits.checkBudget())
+
+        let tight = AIMPSkinDocuments(archive, limit: sizes.reduce(0, +) - 1)
+        XCTAssertEqual(AIMPSkinLanguage.strings(in: tight, preferred: ["ru"]), ["1": "Main"], "the translation past the budget, not read")
+        XCTAssertThrowsError(try tight.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .inflatedTooLarge) }
+    }
+
     /// AM0009: an `SXML` name table counting more names than the node limit is refused from its
     /// count, before a name is read.
     func testAnSXMLNameTablePastTheLimitIsRefused() {

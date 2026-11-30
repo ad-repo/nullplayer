@@ -30,11 +30,7 @@ extension AIMPSkinLayout {
             // Clicks too stop at the item's edge, a window's: Soot's play/pause, prev and next are
             // 400-px squares over their panels, each taking clicks only within its own. So do those
             // of the controls it holds, child windows of a window inside the item's.
-            if !outlives(control) {
-                Self.stop(&made, at: rect)
-                // A view's scroll bar has its target once its view is laid out (`withScrollBars`).
-                if case .viewScrollBar = control.kind { made.hitClip = rect }
-            }
+            if !outlives(control) { Self.stop(&made, at: rect) }
             placed.append(made)
         }
         // A confined list and its scroll bar are cut at the item's edge too, drawing and clicks.
@@ -44,8 +40,11 @@ extension AIMPSkinLayout {
     }
 
     /// `placed` and every control it holds taking clicks only within their item's `rect` (`stopped`).
+    /// A view's scroll bar, at any depth, has its target once its view is laid out: `withScrollBars`
+    /// stops it at the `hitClip` kept here.
     private static func stop(_ placed: inout Control, at rect: CGRect) {
         placed.targets = stopped(placed.targets, at: rect)
+        if case .viewScrollBar = placed.control.kind { placed.hitClip = rect }
         for i in placed.controls.indices { stop(&placed.controls[i], at: rect) }
     }
 

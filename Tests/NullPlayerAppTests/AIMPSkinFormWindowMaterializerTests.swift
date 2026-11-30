@@ -45,6 +45,31 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(materializer.materializedAuxiliaryWindows.count, 1, "kept for the next show")
     }
 
+    /// A form the user minimized stays so while it is wanted; hidden meanwhile, it goes, minimized or not.
+    func testAMinimizedFormGoesWhenItIsHidden() throws {
+        let (materializer, runtime) = try make(store())
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        var hidden = 0
+        materializer.onFormHidden = { _ in hidden += 1 }
+        window.miniaturize(nil)
+        let deadline = Date().addingTimeInterval(3)
+        while !window.isMiniaturized, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        try XCTSkipUnless(window.isMiniaturized, "this host cannot minimize a window")
+
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertTrue(window.isMiniaturized, "still wanted: left minimized")
+        XCTAssertEqual(hidden, 0)
+        runtime.state.script["Speaker"].visible = false
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(hidden, 1, "hidden while minimized: it goes")
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(hidden, 1, "once")
+    }
+
     func testADockedFormNeverGetsAWindow() throws {
         let (materializer, runtime) = try make(store(), docked: true)
         defer { materializer.teardown() }
@@ -65,18 +90,18 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(window.frame.maxY, deck.frame.maxY, "tops level")
         materializer.teardown()
 
-        let screen = try XCTUnwrap(NSScreen.main?.visibleFrame)
-        let left = CGPoint(x: screen.minX + 40, y: screen.maxY - 60)
-        store.setOrigin(left, window: "Speaker")
+        // Kept beside the deck: 40 right of its left edge, 60 below its top.
+        store.setOffset(CGPoint(x: 40, y: -60), window: "Speaker")
         (materializer, runtime) = try make(store)
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
         materializer.update(runtime.flow, deck: deck)
         window = try XCTUnwrap(materializer.window(for: "Speaker"))
-        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), left, "where the user left it")
+        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX + 40, y: deck.frame.maxY - 60),
+                       "where the user left it, beside the deck wherever the deck is now")
         materializer.teardown()
 
-        store.setOrigin(CGPoint(x: -100_000, y: -100_000), window: "Speaker")
+        store.setOffset(CGPoint(x: -100_000, y: -100_000), window: "Speaker")
         (materializer, runtime) = try make(store)
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)

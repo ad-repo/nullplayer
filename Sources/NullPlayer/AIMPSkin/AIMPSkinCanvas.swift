@@ -17,30 +17,17 @@ struct AIMPSkinCanvas {
 
     /// A frame filling `rect` as its picture says (`AIMPSkinImage.Fill`): centred at its own size, or
     /// nine-sliced, the margins' corners unscaled, edges and middle stretched (tiled); a picture
-    /// with stretch columns keeps all but those two columns their size.
+    /// with stretch columns (rows) keeps all but those two columns (rows) their size.
     func paint(_ image: AIMPSkinImage?, in rect: CGRect, frame: Int = 0) {
         guard let image, let source = image.frame(frame), rect.width > 0, rect.height > 0 else { return }
         let m = image.margins
         let sw = source.width, sh = source.height
         if let columns = image.stretchColumns, sw == image.width {
-            // Fixed, stretched, fixed, stretched, fixed: each stretched column takes half the change.
-            let (l, r) = (columns.left, columns.right), extra = rect.width - CGFloat(sw)
-            let widths = [CGFloat(l.lowerBound), CGFloat(l.count) + (extra / 2).rounded(.down), CGFloat(r.lowerBound - l.upperBound),
-                          CGFloat(r.count) + extra - (extra / 2).rounded(.down), CGFloat(sw - r.upperBound)]
-            let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
-            let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, sw - r.upperBound]
-            // Pieces wider than the rect are cut at its edge, not drawn over what is beside it: the
-            // fixed ones, or a stretched column shrunk below nothing while the other still draws.
-            let overflows = widths.reduce(0) { $0 + max($1, 0) } > rect.width
-            if overflows { context.saveGState(); context.clip(to: rect) }
-            defer { if overflows { context.restoreGState() } }
-            var x = rect.minX
-            for i in 0..<5 where lengths[i] > 0 && widths[i] > 0 {
-                if let piece = source.cropping(to: CGRect(x: starts[i], y: 0, width: lengths[i], height: sh)) {
-                    drawUpright(piece, in: CGRect(x: x, y: rect.minY, width: widths[i], height: rect.height))
-                }
-                x += widths[i]
-            }
+            paint(source, stretching: columns, down: false, in: rect)
+            return
+        }
+        if let rows = image.stretchRows, sh == image.height {
+            paint(source, stretching: rows, down: true, in: rect)
             return
         }
         switch image.fill {
@@ -68,6 +55,33 @@ struct AIMPSkinCanvas {
             return
         }
         nineSlice(source, margins: m, tiled: tiled, in: rect)
+    }
+
+    /// `source` over `rect` by its two stretch spans, across it (columns) or `down` it (rows):
+    /// fixed, stretched, fixed, stretched, fixed, each stretched span taking half the change.
+    private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, in rect: CGRect) {
+        let (l, r) = (spans.left, spans.right)
+        let length = down ? source.height : source.width, room = down ? rect.height : rect.width
+        let extra = room - CGFloat(length)
+        let sizes = [CGFloat(l.lowerBound), CGFloat(l.count) + (extra / 2).rounded(.down), CGFloat(r.lowerBound - l.upperBound),
+                     CGFloat(r.count) + extra - (extra / 2).rounded(.down), CGFloat(length - r.upperBound)]
+        let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
+        let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, length - r.upperBound]
+        // Pieces longer than the rect are cut at its edge, not drawn over what is beside it: the
+        // fixed ones, or a stretched span shrunk below nothing while the other still draws.
+        let overflows = sizes.reduce(0) { $0 + max($1, 0) } > room
+        if overflows { context.saveGState(); context.clip(to: rect) }
+        defer { if overflows { context.restoreGState() } }
+        var at = down ? rect.minY : rect.minX
+        for i in 0..<5 where lengths[i] > 0 && sizes[i] > 0 {
+            let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
+                : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
+            if let piece = source.cropping(to: cut) {
+                drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: sizes[i])
+                                            : CGRect(x: at, y: rect.minY, width: sizes[i], height: rect.height))
+            }
+            at += sizes[i]
+        }
     }
 
     /// `source` repeated over `rect` from its top-left: one tiled draw (a 1-px tile over a window is

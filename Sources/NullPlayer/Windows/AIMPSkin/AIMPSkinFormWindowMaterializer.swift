@@ -108,6 +108,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// each form's window the first time; hides the rest. Records which forms are shown while the
     /// skin's forms are up (`recordsVisibility`).
     func update(_ flow: AIMPSkinDataflow, deck: NSWindow) {
+        deckWindow = deck
         for (name, view) in views {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
@@ -117,7 +118,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
             // must not bring it back while nothing asked for it again.
             if wanted, wasWanted, windows[name]?.window.isMiniaturized == true { continue }
-            guard wanted != (windows[name]?.window.isVisible ?? false) else { continue }
+            // One no longer wanted goes, minimized or not: out of the Dock too.
+            let shown = windows[name].map { $0.window.isVisible || ($0.window.isMiniaturized && wasWanted) } ?? false
+            guard wanted != shown else { continue }
             guard wanted else {
                 windows[name]?.window.orderOut(nil)
                 onFormHidden?(view)
@@ -153,7 +156,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         window.title = flow.skin.companions.first { $0.name == name }?.title ?? name
         window.setAccessibilityIdentifier("AIMPSkinForm_\(name)")
         window.delegate = self
-        window.contentView = view
+        window.contentView = AIMPSkinWindowContent(skin: view)
         windows[name] = FormWindow(window: window)
         return window
     }
@@ -196,13 +199,16 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         window.invalidateSkinShadowShape("fit")
     }
 
-    /// The window's one placement: where the user last left it; else where the skin opens it beside
+    /// The deck the forms stand beside, as `update` last gave it: where a moved form's place is kept from.
+    private weak var deckWindow: NSWindow?
+
+    /// The window's one placement: where the user last left it beside the deck; else where the skin opens it beside
     /// the deck (`clearOf` keeps it wholly on the deck's screen and off the skin's other windows).
     /// Last, a window out of reach is moved onto a screen.
     private func place(_ window: NSWindow, as form: AIMPSkin.Companion, beside deck: NSWindow, scale: CGFloat) {
         var frame = window.frame
-        if let topLeft = records?.origin(window: form.name) {
-            frame.origin = NSPoint(x: topLeft.x, y: topLeft.y - frame.height)
+        if let offset = records?.offset(window: form.name) {
+            frame.origin = NSPoint(x: deck.frame.minX + offset.x, y: deck.frame.maxY + offset.y - frame.height)
         } else {
             frame.origin = form.origin(size: frame.size, beside: deck.frame, scale: scale)
             if let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
@@ -286,7 +292,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
         }
         WindowManager.shared.postWindowLayoutDidChange()
-        records?.setOrigin(CGPoint(x: window.frame.minX, y: window.frame.maxY), window: name)
+        if let deck = deckWindow {
+            records?.setOffset(CGPoint(x: window.frame.minX - deck.frame.minX, y: window.frame.maxY - deck.frame.maxY), window: name)
+        }
     }
 
     /// A form window brought forward brings the deck and the rest with it, a turn later, once a

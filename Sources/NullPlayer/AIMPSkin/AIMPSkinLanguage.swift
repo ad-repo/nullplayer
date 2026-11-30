@@ -76,7 +76,8 @@ enum AIMPSkinLanguage {
 
     /// The captions the skin reads in `preferred`'s language: English, with the chosen
     /// translation laid over it caption by caption (many translate only some). A file that does
-    /// not read is a finding (`documents`), and reads as no strings.
+    /// not read is a finding (`documents`), and reads as no strings. Each file read is charged to the
+    /// load's budget (`AIMPSkinDocuments.payload`).
     static func strings(in documents: AIMPSkinDocuments, preferred: [String]) -> [String: String] {
         let archive = documents.archive
         // Two files of one language in different folders: the first by entry name, the same every load.
@@ -87,7 +88,7 @@ enum AIMPSkinLanguage {
             files[String(name.dropLast(4))] = entry
         }
         func read(_ name: String) -> [String: String] {
-            files[name].flatMap { entry in documents.reading(entry.name) { try strings(archive.payload(entry), name: entry.name) } } ?? [:]
+            files[name].flatMap { entry in documents.reading(entry.name) { try strings(documents.payload(entry), name: entry.name) } } ?? [:]
         }
         var result = read("english")
         if let chosen = choose(available: Set(files.keys), preferred: preferred), chosen != "english" {

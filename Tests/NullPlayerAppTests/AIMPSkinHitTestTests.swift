@@ -90,6 +90,38 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNotEqual(frame.target(at: CGPoint(x: past.midX, y: past.midY))?.name, "Past")
     }
 
+    /// A view's scroll bar held in a panel that runs past its item takes no clicks past the item's
+    /// edge either, though its target is made only once its view is laid out.
+    @MainActor func testANestedViewScrollBarTakesNoClicksPastItsItem() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Narrow">
+              <properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="50,100"/><property name="SizeMaximal" value="50,100"/></properties>
+              <controls><control class="Panel" name="Holder"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="100,40"/></properties>
+                <controls>
+                  <control class="ScrollBar" name="Inside"><properties><property name="Bindings"><link Source="Sv" SourcePin="ScrollBarVert" TargetPin="Position"/></property>
+                    <property name="PlaceInfo" margins="10,0,0,0" Size="20,40"/></properties></control>
+                  <control class="ScrollBar" name="Past"><properties><property name="Bindings"><link Source="Sv" SourcePin="ScrollBarVert" TargetPin="Position"/></property>
+                    <property name="PlaceInfo" margins="60,0,0,0" Size="20,40"/></properties></control>
+                </controls>
+              </control></controls>
+            </item>
+            <item class="LayoutScrollView" name="Sv">
+              <properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="50,100"/><property name="SizeMaximal" value="50,100"/></properties>
+            </item>
+          </items>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let past = try XCTUnwrap(frame.namedRects["Past"])
+        XCTAssertGreaterThanOrEqual(past.minX, 50, "laid out past the item's edge")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 20, y: 20))?.name, "SvScrollBar")
+        XCTAssertNil(frame.target(at: CGPoint(x: past.midX, y: past.midY)))
+    }
+
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """
