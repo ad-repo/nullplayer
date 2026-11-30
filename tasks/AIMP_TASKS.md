@@ -247,16 +247,17 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
     when a case can be checked against AIMP 5.40.
-44. **Unsquareable's small view** (live pass 2026-11-30; checked in AIMP 5.40 under Wine, light and
-    dark, after its caption's back arrow): (a) its `SliderHorizontal9`/`SliderHorizontal3` track
-    (a 10×3 frame, draw mode 2, nine-slice margins 0,0,0,1, no thumb) is a 1-px line AIMP draws at
-    the 36-px slider's top edge, carrying the red progress there; NullPlayer centres it
-    (`AIMPSkinPainter.drawSlider`, `fill == .center`), a grey line through the artist name, its
-    progress hidden. The customize sliders (10×5, margins 0,2,0,2, a 22-px thumb) are centred in
-    AIMP too, so the rule may follow the thumb or the margins; unmeasured beyond these two.
-    (b) Its repeat and shuffle `Switch1` and `Switch` are 13×13 controls holding 31×31 frames (draw
-    mode 0); AIMP draws the glyph at about 14 px, NullPlayer squeezes the frame into 13×13 (about
-    5 px). Prev/next (20×21 controls) come out near AIMP's size. Unmeasured which rule AIMP uses.
+44. ~~**Unsquareable's small view**~~ (live pass 2026-11-30): done. Checked in AIMP 5.40 under
+    Wine (light and dark, after its caption's back arrow). (a) A centre-drawn slider track sits
+    across the slider where its slice margins put it: equal (or none) centre it, Unsquareable's
+    10×3 text-strip line sliced 0 above and 1 below sits at the strip's top edge, its red progress
+    with it; the lit frame of a centred track now runs its lane as the track does
+    (`AIMPSkinPainter.drawSlider`). (b) A key's picture bigger than the key every way, with no slice
+    margins, draws at its own size, the key grown from its anchored sides (from the middle on a side
+    anchored both ways or neither): Unsquareable's 31×31 repeat/shuffle frames on floating 13×13
+    keys; Sharp GF-777's edit key, Groover's menu glyph, Terran's library key, RealPlayer 10's logo
+    match AIMP the same way (`AIMPSkinPainter.drawKey`). Left open: AIMP places Unsquareable's
+    floating repeat/shuffle keys about 17 px further in than NullPlayer (anchors 0,0,0,0).
 45. **Unsquareable opens light, in its small view, on its playlist page** (live pass 2026-11-30;
     AIMP 5.40 under Wine, fresh skin state): AIMP opens it on `ChangeViewGroup`'s page 0 (the
     "playing now" page, `LayoutContainer54`, saved hidden, `AlignmentLevel` 0), dark, and its page 1

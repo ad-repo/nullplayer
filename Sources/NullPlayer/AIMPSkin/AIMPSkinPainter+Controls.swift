@@ -13,6 +13,21 @@ extension AIMPSkinPainter {
         if glyphFirst, let image {
             let size = image.frameSize
             paint(image, in: CGRect(x: rect.minX, y: rect.midY - (size.height / 2).rounded(), width: size.width, height: size.height), frame: frame)
+        } else if key.isKey, let image, image.fill == .stretch, image.margins == .init(), image.drawnStretch == nil,
+                  image.frameSize.width > rect.width, image.frameSize.height > rect.height {
+            // A key's picture bigger than the key every way, with nothing to slice it by, is not
+            // squeezed: AIMP 5.40 draws it at its own size, the key grown to it from the sides it
+            // is anchored to, from its middle on a side anchored both ways or neither
+            // (Unsquareable's repeat and shuffle: 31×31 frames on floating 13×13 keys, their 13-px
+            // glyphs filling them; Telefunken Magnetophon 77's and Sharp GF-777's keys, grown right
+            // and down from their top-left anchors).
+            let size = image.frameSize, a = control.placement?.anchors ?? [1, 1, 0, 0]
+            func grown(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
+                near && !far ? low : far && !near ? high - length : (mid - length / 2).rounded(.down)
+            }
+            let x = grown(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
+            let y = grown(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
+            paint(image, in: CGRect(x: x, y: y, width: size.width, height: size.height), frame: frame)
         } else {
             paint(image, in: rect, frame: frame)
         }
@@ -111,11 +126,22 @@ extension AIMPSkinPainter {
         let vertical = slider.isVertical
         // A track drawn centred runs the slider's length at its own thickness (Unsquareable's
         // customize sliders: a 10×5 line under a 350-px slider).
+        // Across it, the track's slice margins place it: equal ones centre it, a picture sliced only
+        // at its far side sits at the near edge. AIMP 5.40 draws Unsquareable's 36-px text-strip
+        // sliders (a 10×3 line sliced 0 above, 1 below) as a 1-px line at the strip's top, not
+        // through the track title, and its customize sliders (10×5, sliced 2 and 2) centred.
+        var lane = rect
         if let image, image.fill == .center, let line = image.frame(0) {
             let thickness = vertical ? image.frameSize.width : image.frameSize.height
-            canvas.drawUpright(line, in: vertical
-                ? CGRect(x: rect.midX - (thickness / 2).rounded(), y: rect.minY, width: thickness, height: rect.height)
-                : CGRect(x: rect.minX, y: rect.midY - (thickness / 2).rounded(), width: rect.width, height: thickness))
+            let m = image.margins
+            let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
+            let share = near + far > 0 ? near / (near + far) : 0.5
+            let room = (vertical ? rect.width : rect.height) - thickness
+            let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
+            lane = vertical
+                ? CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
+                : CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
+            canvas.drawUpright(line, in: lane)
         } else {
             paint(image, in: rect)
         }
@@ -129,7 +155,8 @@ extension AIMPSkinPainter {
         if let image, image.frameCount > 1, filled.width > 0, filled.height > 0 {
             context.saveGState()
             context.clip(to: filled)
-            paint(image, in: rect, frame: 1)
+            // A centred track's lit frame runs its lane as the track does (Unsquareable's red line).
+            if image.fill == .center, let lit = image.frame(1) { canvas.drawUpright(lit, in: lane) } else { paint(image, in: rect, frame: 1) }
             context.restoreGState()
         }
         if let thumb {
