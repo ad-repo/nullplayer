@@ -5,6 +5,7 @@ enum CubeState {
     private static let skinsKey = "cubeFaceSkins"
     private static let sizeKey = "cubeSize"
     private static let frontKey = "cubeFront"
+    private static let idleRotationKey = "cubeIdleRotation"
 
     /// Six ClassicPro skins from the corpus, in face order, used until the user picks.
     static let defaultSkinNames = ["2222-cPro__Bento", "cPro__cMP12_1", "cPro__Royale_XP",
@@ -45,8 +46,23 @@ enum CubeState {
         }
     }
 
+    /// The cube turns on its own once nobody has touched the machine for a while, at this speed.
+    static var idleRotation: CubeIdleRotation {
+        get { CubeIdleRotation(rawValue: UserDefaults.standard.integer(forKey: idleRotationKey)) ?? .off }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: idleRotationKey) }
+    }
+
     static var front: CubeFace {
         get { CubeFace(rawValue: UserDefaults.standard.integer(forKey: frontKey)) ?? .front }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: frontKey) }
     }
+}
+
+/// Idle Rotation's speeds.
+enum CubeIdleRotation: Int, CaseIterable {
+    case off, verySlow, slow, medium
+
+    var title: String { ["Off", "Very Slow", "Slow", "Medium"][rawValue] }
+    /// Radians a second: a quarter turn in about a minute, fifteen seconds and five.
+    var rate: Double { [0, 0.025, 0.1, 0.3][rawValue] }
 }

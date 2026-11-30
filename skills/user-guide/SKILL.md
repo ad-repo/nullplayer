@@ -64,7 +64,9 @@ middle of the screen, and **Center on Screen** in the Cpro-Cube menu puts it bac
 the same menu picks each face's skin; a skin can be on only one face. The face in front is checked,
 and hovering a Face N item turns the cube to that face. **Zen Mode** fills the screen with a
 visualizer of its own (separate from the cube's) and floats the cube over it; click it for its keys,
-right-click for its menu, Escape to leave.
+right-click for its menu, Escape to leave. **Idle Rotation** (Off, Very Slow, Slow, Medium) turns
+the cube on its own after 30 seconds without input anywhere, on a random path each time; any input
+stops it on the nearest face.
 **Size** sets the cube to Small, Medium, Large or Extra Large; skin resize handles do nothing on the
 cube. Every face keeps playing while it turns, and the faces share one Media Library and one
 visualizer: browse on one face and the others show the same place. Each skin keeps its own open tab.

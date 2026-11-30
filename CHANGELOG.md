@@ -38,7 +38,8 @@
   front is checked, and hovering a face turns the cube to it. ⌘-drag moves the cube; it opens in the
   middle of the screen, and **Center on Screen** puts it back there. **Zen Mode** fills the screen
   with a visualizer of its own, separate from the cube's, and floats the cube over it; right-click it
-  for the visualizer menu, Escape to leave.
+  for the visualizer menu, Escape to leave. **Idle Rotation** (Very Slow, Slow or Medium) turns the
+  cube on its own, on a different random path each time, after 30 seconds without input.
 
 ### Library Browser
 

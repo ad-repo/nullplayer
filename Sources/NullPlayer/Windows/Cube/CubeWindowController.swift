@@ -33,10 +33,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         /// Spinning on after a release, or easing to a face, on this frame timer.
         case spinning(Timer)
         case snapping(Timer)
+        /// Turning slowly on its own while nobody uses the machine (Idle Rotation).
+        case drifting(Timer)
 
         var timer: Timer? {
             switch self {
-            case .spinning(let timer), .snapping(let timer): return timer
+            case .spinning(let timer), .snapping(let timer), .drifting(let timer): return timer
             default: return nil
             }
         }
@@ -48,7 +50,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// The cube is turning, by hand or on its own: every real view is hidden.
     private var isTurning: Bool {
         switch motion {
-        case .turning, .spinning, .snapping: return true
+        case .turning, .spinning, .snapping, .drifting: return true
         case .idle, .pressed, .moving: return false
         }
     }
@@ -70,6 +72,8 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// Zen mode's own visualizer behind the cube, and the cube's window level before it floated.
     private var zen: (backdrop: CubeZenBackdrop, level: NSWindow.Level)?
     var isZen: Bool { zen != nil }
+    /// Watches for the machine going idle while Idle Rotation is on.
+    private var idleWatch: Timer?
 
     /// The face `WindowManager` routes the `.wal` menus and surfaces to.
     var frontFaceController: WinampModernMainWindowController? { faces[front] }
@@ -99,6 +103,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         }
         loadFaces()
         centreOnScreen()
+        idleRotationDidChange()
     }
 
     /// The window into the middle of the screen it is on — not `center()`'s upper third: the cube
@@ -429,7 +434,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     private func dragGesture(to point: NSPoint) {
         switch motion {
-        case .idle, .spinning, .snapping: return
+        case .idle, .spinning, .snapping, .drifting: return
         case .pressed(let start, let time):
             guard hypot(point.x - start.x, point.y - start.y) >= 3 else { return }
             startTurning(at: start, since: time)
@@ -461,7 +466,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             if isMoving, simd_length(spinVelocity) > Self.spinStopRate { return spin() }
             snap(to: CubeGeometry.snapped(geometry.orientation))
         case .pressed, .moving: motion = .idle
-        case .idle, .spinning, .snapping: return
+        case .idle, .spinning, .snapping, .drifting: return
         }
     }
 
@@ -551,9 +556,75 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// pointer moves down its faces). Never takes over a turn by hand.
     func turn(to face: CubeFace) {
         switch motion {
-        case .idle where face != front, .spinning, .snapping: snap(to: face)
+        case .idle where face != front, .spinning, .snapping, .drifting: snap(to: face)
         default: return
         }
+    }
+
+    // MARK: - Idle rotation
+
+    /// Seconds without any input on the machine before the cube starts turning on its own.
+    private static let idleDelay: CFTimeInterval = 30
+
+    /// Idle Rotation was switched on or off (or the cube opened): watch for idleness, or stop.
+    func idleRotationDidChange() {
+        idleWatch?.invalidate()
+        idleWatch = nil
+        if case .drifting = motion { snap(to: CubeGeometry.snapped(geometry.orientation)) }
+        guard CubeState.idleRotation != .off else { return }
+        let watch = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkIdle() }
+        RunLoop.main.add(watch, forMode: .common)
+        idleWatch = watch
+    }
+
+    /// Start drifting once the machine is idle and the cube is at rest on screen; any input since
+    /// stops it on the face most forward.
+    private func checkIdle() {
+        // Every kind of event, anywhere in the session: the user is away, not only away from the cube.
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        switch motion {
+        case .idle where idle >= Self.idleDelay && window?.occlusionState.contains(.visible) == true:
+            #if DEBUG
+            NSLog("Cube: idle %.0fs, drifting (zen %d)", idle, isZen ? 1 : 0)
+            #endif
+            drift()
+        case .drifting where idle < Self.idleDelay:
+            #if DEBUG
+            NSLog("Cube: input after drifting, snapping")
+            #endif
+            snap(to: CubeGeometry.snapped(geometry.orientation))
+        default: break
+        }
+    }
+
+    /// Turn slowly about a random axis that itself wanders about another, so no two drifts trace
+    /// the same path.
+    // ponytail: the engine readback runs every tick for as long as it drifts, as in any turn; every
+    // other tick if a release profile says idle drifting costs too much.
+    private func drift() {
+        func randomAxis() -> SIMD3<Double> {
+            var axis = SIMD3<Double>(0, 0, 0)
+            while simd_length(axis) < 0.1 { axis = SIMD3(.random(in: -1...1), .random(in: -1...1), .random(in: -1...1)) }
+            return simd_normalize(axis)
+        }
+        var axis = randomAxis()
+        let wanderAxis = randomAxis(), rate = CubeState.idleRotation.rate
+        var last = CACurrentMediaTime()
+        prepareTurn()
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let now = CACurrentMediaTime(), elapsed = now - last
+            last = now
+            // The axis wanders at half the turn's rate.
+            axis = simd_quatd(angle: rate / 2 * elapsed, axis: wanderAxis).act(axis)
+            geometry.orientation = simd_normalize(simd_quatd(angle: rate * elapsed, axis: axis)
+                * geometry.orientation)
+            layout()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        motion = .drifting(timer)
+        for face in faceViews.values { face.windowActiveStateDidChange() }
+        layout()
     }
 
     /// ⌥-drag anywhere turns the cube; ⌘-arrow turns it a quarter.
@@ -613,6 +684,8 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     func prepareForUITeardown() {
         setZen(false)
+        idleWatch?.invalidate()
+        idleWatch = nil
         motion = .idle
         pendingSizePush?.cancel()
         pendingSizePush = nil

@@ -55,6 +55,18 @@ extension CubeWindowController {
         }
         sizeItem.submenu = sizes
         menu.addItem(sizeItem)
+        let idleItem = NSMenuItem(title: "Idle Rotation", action: nil, keyEquivalent: "")
+        let speeds = NSMenu()
+        for speed in CubeIdleRotation.allCases {
+            let choice = NSMenuItem(title: speed.title, action: #selector(CubeMenuTarget.chooseIdleRotation(_:)),
+                                    keyEquivalent: "")
+            choice.target = CubeMenuTarget.shared
+            choice.tag = speed.rawValue
+            choice.state = CubeState.idleRotation == speed ? .on : .off
+            speeds.addItem(choice)
+        }
+        idleItem.submenu = speeds
+        menu.addItem(idleItem)
         if let cube = WindowManager.shared.mainWindowController as? CubeWindowController {
             let zen = NSMenuItem(title: "Zen Mode", action: #selector(CubeMenuTarget.toggleZen), keyEquivalent: "")
             zen.target = CubeMenuTarget.shared
@@ -101,6 +113,11 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     }
 
     @objc func switchToCube() { WindowManager.shared.reloadUI(to: .cube) }
+
+    @objc func chooseIdleRotation(_ sender: NSMenuItem) {
+        CubeState.idleRotation = CubeIdleRotation(rawValue: sender.tag) ?? .off
+        (WindowManager.shared.mainWindowController as? CubeWindowController)?.idleRotationDidChange()
+    }
 
     @objc func toggleZen() {
         guard let cube = WindowManager.shared.mainWindowController as? CubeWindowController else { return }
