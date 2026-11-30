@@ -5319,8 +5319,9 @@ class WindowManager {
         mainFrame.origin.y = mainTopY - mainAdjustedSize.height
         mainWindow.setFrame(mainFrame, display: true, animate: false)
         
-        // Track the bottom edge for stacking windows below main
-        var nextY = mainFrame.minY
+        // Track the bottom edge for stacking windows below main: its visible edge, above an AIMP
+        // deck's transparent margin (`dockingFrame(of:)`; zero for every other family).
+        var nextY = dockingFrame(of: mainWindow).minY
         
         // EQ window - position below main window
         if let eqWindow = equalizerWindowController?.window {
