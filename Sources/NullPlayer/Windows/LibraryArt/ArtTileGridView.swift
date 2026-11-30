@@ -149,7 +149,10 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     override func layout() {
         super.layout()
+        // Layout's own clamp keeps the anchor: only the user's scroll or new items let go of it.
+        isAnchoring = true
         scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)
+        isAnchoring = false
         layoutTiles()
     }
 

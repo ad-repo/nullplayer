@@ -138,7 +138,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             isLoadingFace = false
         }
         geometry = CubeGeometry(size: CubeState.size ?? openingSize(), front: front)
-        geometry.size = clampedSize(geometry.size)
+        resize(to: geometry.size)
         applySizes(to: CubeFace.allCases)
         layout()
         focusFront()
@@ -184,7 +184,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             layout()
             return NSSound.beep()
         }
-        geometry.size = clampedSize(geometry.size)
+        resize(to: geometry.size)
         applySizes(to: CubeFace.allCases)
         layout()
         CubeState.faceSkinNames = loadedSkinNames
@@ -246,11 +246,17 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// Every face onto a cube of `edge`, within every face's limits.
     func setEdge(_ edge: CGFloat) {
         guard !isTurning else { return NSSound.beep() }
-        geometry.size = clampedSize(CubeSize(edge: edge))
-        geometry.centreDepth = geometry.size[front.depthAxis] / 2
+        resize(to: CubeSize(edge: edge))
         applySizes(to: CubeFace.allCases)
         layout()
         CubeState.size = geometry.size
+    }
+
+    /// The cube onto `size` within every face's limits, with the front plane where the live view
+    /// sits: a clamp that grew the cube would otherwise leave the front face's mirror bigger than it.
+    private func resize(to size: CubeSize) {
+        geometry.size = clampedSize(size)
+        geometry.centreDepth = geometry.size[front.depthAxis] / 2
     }
 
     private func clampedSize(_ size: CubeSize) -> CubeSize {
@@ -663,8 +669,11 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             let directions: [UInt16: CGVector] = [123: CGVector(dx: -1, dy: 0), 124: CGVector(dx: 1, dy: 0),
                                                    125: CGVector(dx: 0, dy: -1), 126: CGVector(dx: 0, dy: 1)]
             guard let direction = directions[event.keyCode] else { return false }
-            if case .idle = motion {
-                snap(to: CubeGeometry.neighbour(of: front, towards: direction))
+            switch motion {
+            case .idle: snap(to: CubeGeometry.neighbour(of: front, towards: direction))
+            case .animating(.drift, _):
+                snap(to: CubeGeometry.neighbour(of: CubeGeometry.snapped(geometry.orientation), towards: direction))
+            default: break
             }
             return true
         default:
@@ -715,6 +724,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size }
 
     // MARK: - NSWindowDelegate
+
+    /// One restore undoes Minimize All, as for every other main window.
+    func windowDidDeminiaturize(_ notification: Notification) {
+        guard let window else { return }
+        WindowManager.shared.detachDockedWindowsAfterDeminiaturize(mainWindow: window)
+    }
 
     func windowDidResize(_ notification: Notification) {
         guard !isTurning else { return }
