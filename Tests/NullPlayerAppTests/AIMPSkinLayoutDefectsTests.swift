@@ -1,0 +1,216 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// Layout and interaction rules measured in AIMP 5.40 that four skins broke: an AIMP 3.0 container
+/// that clips its children, a control and its children composited together, a docked form's
+/// `InitialVisible`, a key drawn only while pressed, and a dock site whose form is hidden.
+final class AIMPSkinLayoutDefectsTests: XCTestCase {
+    // MARK: - AIMP 3.0: `ClipChildrens`
+
+    /// A container saying `ClipChildrens="1"` keeps the controls `[Parents]` puts in it within it
+    /// (`AIMPSkinControl.confined`); one that does not lets them outlive it.
+    func testAnAIMP3ContainerThatClipsItsChildrenConfinesItsControls() {
+        let slider = AIMPSkinAIMP3.Object(name: "AIMPSlider1", item: "Container2", anchors: [0, 1, 0, 0], margins: [17, 370, 227, -195],
+                                          size: CGSize(width: 9, height: 68), z: 0, kind: .object("aimpslider1"), font: nil,
+                                          textAlign: nil, orientation: 0)
+        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: [:], objects: [slider], activeTab: nil, playlist: [:])
+        func item(clips: String?) -> AIMPSkinAIMP3.Shaped {
+            var attributes = ["Class": "TAIMPLayoutContainerItem", "Name": "Container2", "Align": "client"]
+            attributes["ClipChildrens"] = clips
+            return shape.item(AIMPSkinAIMP3.Layout(AIMPNode.element("item", attributes)))
+        }
+        XCTAssertEqual(item(clips: "1").controls.map(\.confined), [true])
+        XCTAssertEqual(item(clips: "0").controls.map(\.confined), [false])
+        XCTAssertEqual(item(clips: nil).controls.map(\.confined), [false])
+    }
+
+    /// AIMP Win7 v2.2 at its 596x522: the left panel's equalizer sliders, placed below its 246-px
+    /// cover panel, do not show over the transport bar, as AIMP 5.40 opens it; at 900x700 the
+    /// panel has grown over them and they do.
+    func testWin7KeepsItsEqualizerInsideItsCoverPanel() throws {
+        let skin = try AIMPCorpusSkin.load("AIMP Win7 v2.2.acs3")
+        let natural = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        XCTAssertEqual(natural, CGSize(width: 596, height: 522))
+        let small = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: natural, host: AIMPSkinHostState(), state: AIMPSkinState()))
+        XCTAssertFalse(small.targets.contains { $0.name.hasPrefix("AIMPSlider") }, "no band is shown, nor takes a click")
+        let large = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 900, height: 700), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        XCTAssertTrue(large.targets.contains { $0.name == "AIMPSlider1" })
+    }
+
+    // MARK: - AIMP 4 and 5
+
+    /// A control past its item's edge draws only within the item, as a window inside it: here a
+    /// 60-px panel in a 40-px item leaves the 20 px past it bare. Unless the item's `ClipChildren`
+    /// is False: then it draws whole (Liada's separator lines and Unity 2016's title in AIMP 5.40).
+    @MainActor func testAControlDrawsOnlyWithinItsItemUnlessItsItemSaysClipChildrenFalse() throws {
+        func frame(clipChildren: String?) throws -> AIMPSkinFrame {
+            let clip = clipChildren.map { #"<property name="ClipChildren" value="\#($0)"/>"# } ?? ""
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,40"/></properties>
+              <items><item class="LayoutContainer" name="Narrow">
+                <properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="40,40"/><property name="SizeMaximal" value="40,40"/>\(clip)</properties>
+                <controls><control class="Panel" name="Wide"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="60,40"/>
+                  <property name="Skin" value="Wide.Skin"/></properties></control></controls>
+              </item></items>
+            </item></items></layout>
+            """, files: [("Wide.Skin.img", AIMPTestProject.picture(60, 40))])
+            return try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), host: AIMPSkinHostState(),
+                                                        state: AIMPSkinState()))
+        }
+        for clipChildren in [nil, "True"] {
+            let clipped = try frame(clipChildren: clipChildren)
+            XCTAssertEqual(Self.alpha(clipped.image, x: 30, y: 20), 255, "inside the item")
+            XCTAssertEqual(Self.alpha(clipped.image, x: 50, y: 20), 0, "past it, ClipChildren \(clipChildren ?? "unsaid")")
+        }
+        XCTAssertEqual(Self.alpha(try frame(clipChildren: "False").image, x: 50, y: 20), 255, "past it, ClipChildren False")
+    }
+
+    /// A blended control and the controls it holds draw together, then go over what is under them:
+    /// Telos's backdrop is a dim mask added to the window holding its picture multiplied into it.
+    /// Over grey 100, a grey-64 mask (`bmAddition`) holding grey 128 multiplied in (`bmMultiply`)
+    /// adds about 32; the mask added to the window, then the picture multiplied into both, left
+    /// about 82.
+    @MainActor func testABlendedControlComposesWithWhatItHolds() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="20,20"/><property name="Color" value="4284769380"/></properties>
+          <controls><control class="Panel" name="Mask"><properties><property name="BlendingMode" value="bmAddition"/>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="20,20"/><property name="Skin" value="Mask.Skin"/></properties>
+            <controls><control class="Panel" name="Picture"><properties><property name="BlendingMode" value="bmMultiply"/>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="20,20"/><property name="Skin" value="Picture.Skin"/></properties></control></controls>
+          </control></controls>
+        </item></items></layout>
+        """, files: [("Mask.Skin.img", Self.solid(20, 20, grey: 64)), ("Picture.Skin.img", Self.solid(20, 20, grey: 128))])
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 20, height: 20), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        let red = try XCTUnwrap(Self.red(frame.image, x: 10, y: 10))
+        XCTAssertGreaterThan(red, 115, "the window lit by the dim picture, not darkened by it")
+        XCTAssertLessThan(red, 160)
+    }
+
+    /// A form docked in the deck starts shown or hidden as `Schema.xml` says, though NullPlayer has
+    /// a window of its own for it: Telos's lyrics column (`InitialVisible` False) stays closed, and
+    /// its 523x340 player opens without it, as AIMP 5.40 opens it.
+    func testADockedFormStartsAsItsSchemaSays() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Alignment" value="laClient"/></properties><items>
+          <item class="LayoutDockSite" name="LyrDock"><properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="80,80"/>
+            <property name="ControlName" value="LyricsForm"/></properties></item>
+          <item class="LayoutContainer" name="Deck"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,80"/></properties></item>
+        </items></item></items></layout>
+        """
+        let lyrics = #"<layout><items><item name="Words"><properties><property name="Size" value="80,80"/></properties></item></items></layout>"#
+        func skin(_ initialVisible: String) throws -> AIMPSkin {
+            let schema = """
+            <schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form>
+              <form name="LyricsForm" master="AIMPMainForm"><properties><property name="InitialVisible" value="\(initialVisible)"/></properties></form></forms></schema>
+            """
+            return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("LyricsForm.xml", lyrics)]))
+        }
+        let closed = try skin("False")
+        XCTAssertEqual(closed.companions.first { $0.name == "LyricsForm" }?.initiallyVisible, false)
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(closed)?.width, 100)
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(try skin("True"))?.width, 180)
+    }
+
+    /// Telos opens at AIMP 5.40's 523x340, its lyrics column closed.
+    func testTelosOpensWithoutItsLyricsColumn() throws {
+        let skin = try AIMPCorpusSkin.load("Telos.acs4")
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin), CGSize(width: 523, height: 340))
+    }
+
+    /// A key whose resting picture is empty still takes a click where no key is under it: FLAT
+    /// DARK's "Got It!" and transport keys, drawn only while pressed, answer it in AIMP 5.40.
+    @MainActor func testAKeyDrawnOnlyWhilePressedTakesAClickWithNothingUnderIt() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/></properties>
+          <controls><control class="Button" name="GotIt"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property>
+            <property name="PlaceInfo" margins="10,10,0,0" Size="80,20"/><property name="Skin" value="GotIt.Skin"/></properties></control></controls>
+        </item></items></layout>
+        """, files: [("GotIt.Skin.img", Self.pressedOnly())])
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        XCTAssertEqual(frame.target(at: CGPoint(x: 50, y: 20))?.name, "GotIt")
+    }
+
+    /// FLAT DARK's "Got It!" dismisses its first-use card.
+    func testFlatDarksGotItTakesTheClick() throws {
+        let skin = try AIMPCorpusSkin.load("FLAT DARK v2.1.2.acs4")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        engine.loaded()
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(player: .probe), state: engine.state))
+        let gotIt = try XCTUnwrap(frame.targets.first { $0.name == "wnd_main_c_client_tg_01_c_02_p_02_btn01" })
+        XCTAssertEqual(frame.target(at: CGPoint(x: gotIt.rect.midX, y: gotIt.rect.midY))?.name, gotIt.name)
+    }
+
+    // MARK: - Dock sites
+
+    /// A sizable window gives back its dock site's room when the docked form is hidden, and takes it
+    /// again when it shows: AIMP 5.40 sizes Bliss Compact Dark's 450x647 window to 450x247 with its
+    /// docked playlist closed.
+    @MainActor func testHidingADockedFormGivesBackItsRoom() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Alignment" value="laClient"/>
+          <property name="SizeMinimal" value="200,20"/></properties><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="0,80"/></properties></item>
+          <item class="LayoutDockSite" name="Site"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="200,100"/>
+            <property name="ControlName" value="PlaylistFrame"/></properties></item>
+        </items></item></items></layout>
+        """
+        let schema = """
+        <schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form>
+          <form name="PlaylistFrame" master="AIMPMainForm"/></forms></schema>
+        """
+        let playlist = #"<form name="PlaylistFrame"><control name="List" class="Playlist" link="Playlist"/></form>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema),
+                                                                       ("PlaylistFrame.xml", playlist)]))
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 180))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 180))
+        runtime.setVisible("PlaylistFrame", false)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 80), "the site's 100 px given back")
+        runtime.setVisible("PlaylistFrame", true)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 180), "and taken again")
+    }
+
+    // MARK: - Helpers
+
+    /// A `width`×`height` `ACLIMG32` picture, opaque, every channel `grey`.
+    private static func solid(_ width: Int, _ height: Int, grey: UInt8) -> Data {
+        var pixels = Data(count: width * height * 4)
+        for i in 0..<(width * height) { pixels[i * 4] = grey; pixels[i * 4 + 1] = grey; pixels[i * 4 + 2] = grey; pixels[i * 4 + 3] = 255 }
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
+        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height) + pixels
+        return data
+    }
+
+    /// FLAT DARK's translucent key: four 1x1 frames side by side, only the pressed one (the third) drawn.
+    private static func pressedOnly() -> Data {
+        var pixels = Data(count: 16)
+        pixels[8 + 1] = 119; pixels[8 + 2] = 255; pixels[8 + 3] = 128
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
+        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(4) + AIMPTestProject.u32(1) + pixels
+        data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([0]) + AIMPTestProject.u32(4)
+        return data
+    }
+
+    private static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
+        let rep = NSBitmapImageRep(cgImage: image)
+        guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?
+            .usingColorSpace(.sRGB) else { return nil }
+        return [color.redComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
+    }
+
+    private static func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8? { pixel(image, x: x, y: y)?[1] }
+    private static func red(_ image: CGImage, x: Int, y: Int) -> UInt8? { pixel(image, x: x, y: y)?[0] }
+}

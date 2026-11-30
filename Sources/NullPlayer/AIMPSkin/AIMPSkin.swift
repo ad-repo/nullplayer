@@ -410,8 +410,15 @@ enum AIMPSkinLoader {
             if let known = forms.first(where: { $0.key.caseInsensitiveCompare(name) == .orderedSame }) { return (known.key, known.value) }
             guard let form = documents.node(name + ".xml") else { return nil }
             let role = Self.role(of: form)
+            // It starts shown or hidden as `Schema.xml` says, docked or not: Telos's lyrics column
+            // (`LyricsForm`, `InitialVisible` False) stays closed until its key opens it, as AIMP
+            // 5.40 opens the 523-px player; shown, it widened the window by 293 px and showed its
+            // playing backdrop once a track played.
+            let entry = schema?.child("forms")?.children("form").first {
+                $0["name"]?.caseInsensitiveCompare(name) == .orderedSame
+            }
             var companion = AIMPSkin.Companion(name: name, title: AIMPFormRole.title(ofForm: name, role: role),
-                                               initiallyVisible: true, role: role)
+                                               initiallyVisible: entry?.properties["InitialVisible"]?["value"] != "False", role: role)
             companion.opensWindow = false
             companions.append(companion)
             forms[name] = form

@@ -39,6 +39,11 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     /// A `LayoutScrollView`: what it holds is laid out at full height and scrolled through it (M5's
     /// skin settings, a 1,200-px page of options).
     let isScrollView: Bool
+    /// `ClipChildren` is not False: its controls draw and take clicks only within it, and one wholly
+    /// outside it does not show (`AIMPSkinLayout.controls(of:in:)`). AIMP's default: AIMP 5.40's own
+    /// conversions of older skins write True on all but 54 of 8,129 items that leave it unsaid. It draws Unity 2016's title
+    /// past its False `liTrackInfo` and Liada's separator lines past their False rows.
+    let clipsChildren: Bool
     let layout: Layout
     /// The `Texture` its picture fills it with, and the `Color` under it.
     let texture: String?
@@ -56,8 +61,9 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     init(name: String?, className: String?, isItem: Bool = true, layout: Layout, bindings: AIMPSkinBindings,
          texture: String? = nil, color: AIMPSkinColor? = nil, declaresColor: Bool = false,
          items: [AIMPSkinItem] = [], controls: [AIMPSkinControl] = [], itemsFirst: Bool = true,
-         tag: String? = nil, writtenMargins: [Double] = []) {
+         tag: String? = nil, writtenMargins: [Double] = [], clipsChildren: Bool = true) {
         self.name = name
+        self.clipsChildren = clipsChildren
         self.className = className
         self.tag = tag
         self.writtenMargins = writtenMargins

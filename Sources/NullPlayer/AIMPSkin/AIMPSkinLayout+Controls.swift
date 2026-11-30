@@ -10,9 +10,10 @@ extension AIMPSkinLayout {
         let held = heldControls(item, own: item.controls)
         // A control wholly outside its item does not show: AIMP 4 and 5's controls are windows inside
         // their item's (RealPlayer 11's equalizer sliders sit below its 65-px panel until the window
-        // grows). Not in every format (`AIMPSkinDialect.controlsOutliveItems`).
+        // grows), unless the item's `ClipChildren` is False (`AIMPSkinItem.clipsChildren`). Not in
+        // every format (`AIMPSkinDialect.controlsOutliveItems`).
         let dialectOutlives = skin.index.dialect.controlsOutliveItems
-        func outlives(_ control: AIMPSkinControl) -> Bool { dialectOutlives && !control.confined }
+        func outlives(_ control: AIMPSkinControl) -> Bool { (dialectOutlives && !control.confined) || !item.clipsChildren }
         func inside(_ control: AIMPSkinControl) -> Bool {
             guard !outlives(control), let placement = control.placement else { return true }
             return placement.rect(in: rect, moved: control.name.map { flow.state.script[$0].margins } ?? [:]).intersects(rect)
@@ -21,11 +22,13 @@ extension AIMPSkinLayout {
         func scrolls(_ control: AIMPSkinControl) -> Bool { if case .playlistScrollBar = control.kind { true } else { false } }
         var placed: [Control] = []
         for control in held where !isPlaylist(control) && !scrolls(control) && inside(control) {
-            // Its window cuts a cover at the item's edge (W10's 136-px cover strip in its 50-px icon
-            // bar lay over the big cover beside it).
-            // A confined control is cut there too (`AIMPSkinControl.confined`).
-            let cut: Bool
-            if case .coverArt = control.kind { cut = !outlives(control) } else { cut = control.confined }
+            // A control is a window inside its item's and draws only within it: W10's 136-px cover
+            // strip in its 50-px icon bar lay over the big cover beside it; Telos's 478x330 backdrop
+            // panels, in 110-px areas, lit up its playlist. Not in an item whose `ClipChildren` is
+            // False: Liada's separator lines, across their rows' lower edges, show whole. A confined
+            // control of a format whose controls outlive their items is cut there too
+            // (`AIMPSkinControl.confined`).
+            let cut = !outlives(control)
             guard var made = place(control, in: rect, cut: cut ? rect : nil) else { continue }
             // Clicks too stop at the item's edge, a window's: Soot's play/pause, prev and next are
             // 400-px squares over their panels, each taking clicks only within its own. So do those
@@ -479,12 +482,13 @@ extension AIMPSkinLayout {
         let wholeRuns = count % perState == 0 || (perStateFrames > 0 && count % perStateFrames == 0)
         if mask == nil, isButton, count > 2, !wholeRuns, image?.lastFrameFlat == true { mask = count - 1 }
         // AIMP hits a key on its pixels: one whose resting picture is empty lets clicks through
-        // to what is under it (RealPlayer 11's 209-px A-B key over its whole transport row). Of
-        // four frames, two empty, the last drawn is where it is hit: the key drawn in the deck's
-        // picture, outlined for the pointer (Akai CS-F33's RESET, an 89-px pressed picture over a
-        // 22-px key).
-        if mask == nil, isButton, image?.firstFrameBlank == true {
-            mask = count == 4 && image?.lastFrameBlank == false ? count - 1 : frame
+        // to a key under it (RealPlayer 11's 209-px A-B key over its whole transport row: its
+        // `pixels`, below), and takes them where none is (AIMP 5.40: FLAT DARK's "Got It!" and
+        // transport keys, drawn only while pressed, answer a click). Of four frames, two empty,
+        // the last drawn is where it is hit: the key drawn in the deck's picture, outlined for the
+        // pointer (Akai CS-F33's RESET, an 89-px pressed picture over a 22-px key).
+        if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false {
+            mask = count - 1
         }
         if case .hold = press, !isButton, count > 0 {
             // A reel or record a press seeks on (Tascam 32's, SL-1200's) is hit only on its tape or

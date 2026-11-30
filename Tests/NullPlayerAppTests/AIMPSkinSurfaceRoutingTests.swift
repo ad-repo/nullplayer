@@ -101,6 +101,19 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertEqual(controller.managedSkinWindows.count, 0, "gone with the skin")
     }
 
+    /// A playlist docked in the deck is part of it: a skin switch with NullPlayer's playlist closed
+    /// leaves it as AIMP starts it, shown (FLAT DARK's playlist page, which the carry closed onto its
+    /// "Restore" placeholder; Bliss Compact Dark's list).
+    func testASkinSwitchLeavesADockedPlaylistAsTheSkinStartsIt() throws {
+        let folder = try Self.temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store())
+        defer { controller.prepareForUITeardown() }
+        let url = folder.appendingPathComponent("Docked Playlist.acs5")
+        XCTAssertFalse(WindowManager.shared.isPlaylistVisible, "NullPlayer's playlist is closed")
+        controller.present((try AIMPSkinLoader.load(data: Self.skinWithOwnPlaylist(docked: true)), url), error: nil)
+        XCTAssertTrue(controller.isShowingSurface(.playlist))
+    }
+
     // MARK: - Helpers
 
     private static func temporaryFolder() throws -> URL {

@@ -58,7 +58,7 @@ extension AIMPSkinAIMP3.Layout {
         self.init(name: node["Name"], isDockSite: node["Class"] == "TAIMPLayoutDockSiteItem", align: node["Align"],
                   level: node["AlignLevel"], margins: node["AlignMargins"], minSize: node["MinSize"], maxSize: node["MaxSize"],
                   autoSize: node["AutoSize"], resizesByWidth: node["AllowResizeByWidth"], resizesByHeight: node["AllowResizeByHeight"],
-                  items: Self.items(of: node))
+                  clipsChildren: node["ClipChildrens"], items: Self.items(of: node))
     }
 }
 

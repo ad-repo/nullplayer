@@ -74,12 +74,21 @@ final class AIMPSkinPainter {
         // A control NullPlayer cannot act on is dimmed (`AIMPSkinLayout.unavailable`).
         if placed.unavailable { opacity = (opacity ?? 255) * 0.6 }
         let blend = control.blend
+        // A control and the controls it holds draw together, then go over what is under them with
+        // its opacity and blend: Telos's backdrop, a dim mask (`bmAddition`) holding its picture
+        // multiplied into it (`bmMultiply`), adds a faint pattern, as AIMP 5.40 shows it, where
+        // multiplying the picture into the window lit it up.
+        let grouped = (opacity != nil || blend != nil) && !placed.controls.isEmpty
         if opacity != nil || blend != nil {
             context.saveGState()
             if let opacity { context.setAlpha(CGFloat(opacity / 255)) }
             if let blend { context.setBlendMode(blend) }
+            if grouped { context.beginTransparencyLayer(auxiliaryInfo: nil) }
         }
-        defer { if opacity != nil || blend != nil { context.restoreGState() } }
+        defer {
+            if grouped { context.endTransparencyLayer() }
+            if opacity != nil || blend != nil { context.restoreGState() }
+        }
         let masked = clipToMask(placed)
         defer { if masked { context.restoreGState() } }
         draw(placed)

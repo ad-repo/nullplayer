@@ -193,3 +193,13 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
+31. **FLAT DARK track info** (live pass 2026-11-29): after its first-use card is dismissed, its
+    track-info rows show 2 truncated blue lines where AIMP 5.40 shows 4 white lines.
+32. **Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
+    key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
+    transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
+33. **MMD3 Rainbow's ColorThemesFrame is 25 px short** (layout round, 2026-11-29): NullPlayer opens it
+    215x169, AIMP 5.40 at 215x194 (as its EqualizerFrame). Its `ColorThemesFrameButoon` (laClient,
+    `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
+    SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
+    counted in the form's height (169 + 25 = 194 if it is not); unmeasured.

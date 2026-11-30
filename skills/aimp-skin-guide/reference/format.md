@@ -100,7 +100,10 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
 - `main.ini` (UTF-16) places the controls. `[Parents]` names each one's item; its own section has
   `PlaceAnchors`, `PlaceMargins` (Delphi, as `PlaceInfo`), `PlaceWidth`, `PlaceHeight`, `ZOrder`
   (back to front). Unused objects are parked left of or above their item; objects past its right
-  or bottom edge show when the window grows (Vega AIO's EQ, right of its info panel).
+  or bottom edge show when the window grows (Vega AIO's EQ, right of its info panel). An item with
+  `ClipChildrens="1"` shows and clicks its objects only within its rect (AIMP 5.40 opens AIMP Win7
+  at 596x522 with no equalizer sliders under its cover panel; they show once the panel grows over
+  them); without it they outlive the item.
 - `[MainFrame] SizingHitTestAreaWidth` makes the window sizable from its edges (the root item's
   `SizingHitTestAreaWidth`; the window drags from its right and bottom edges, no smaller than the
   natural size, and keeps the size per skin). `AIMPEQDisplay` is the EQ curve: `EQVISE` the curve,

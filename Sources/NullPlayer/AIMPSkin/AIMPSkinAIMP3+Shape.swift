@@ -19,6 +19,9 @@ extension AIMPSkinAIMP3 {
         var autoSize: String?
         var resizesByWidth: String?
         var resizesByHeight: String?
+        /// `ClipChildrens`: `1` shows the controls `[Parents]` puts in it only within it, drawing and
+        /// clicks (AIMP Win7's equalizer sliders, below its 246-px cover panel at the default size).
+        var clipsChildren: String?
         var items: [Layout] = []
     }
 
@@ -218,7 +221,15 @@ extension AIMPSkinAIMP3 {
             if texture == nil, siteMinimum == nil, content.width > 0 || content.height > 0 {
                 layout.sizeMinimal = CGSize(width: Int(content.width), height: Int(content.height))
             }
-            controls += self.controls(in: name, size: content)
+            // A container that clips its children keeps the controls placed in it within it, as
+            // AIMP 5.40 does: Win7's equalizer sliders sit below its 246-px cover panel at 596x522
+            // and show once the window grows the panel over them. Without it they outlive the item.
+            let clips = source.clipsChildren == "1"
+            controls += self.controls(in: name, size: content).map { spec in
+                var spec = spec
+                if clips { spec.confined = true }
+                return spec
+            }
             let own = layout.floored(texture.flatMap { picture($0)?.frameSize } ?? Self.aggregate(items))
             return Shaped(name: name, layout: layout, texture: texture, items: items, controls: controls, natural: layout.slot(own))
         }

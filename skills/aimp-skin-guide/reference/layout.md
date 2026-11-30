@@ -121,6 +121,17 @@ counterpart: they draw at off, as AIMP shows them with its effects off, take no 
 when a skin's script sets them.
 
 Controls nest: a control's own `controls/control` are placed inside its rect (Cassette-3D's `Panel` of animators).
+A control is a window inside its item: it draws and takes clicks only within the item's rect
+(Telos's 478x330 backdrop panels in their 110-px areas), and one wholly outside it does not show,
+unless the item's `ClipChildren` is False (`AIMPSkinItem.clipsChildren`): then its controls draw
+and take clicks whole, past its edge (Liada's separator lines across their rows' edges, Unity
+2016's title past its `liTrackInfo`, as AIMP 5.40 shows them). Unsaid is True: AIMP 5.40's own
+conversions of older skins write True on all but 54 of 8,129 items that leave it unsaid. In the
+catalogue 272 items say False (112 skins) and 1,790 True; the rest leave it unsaid. A control with an opacity or blend that
+holds others draws with them as one layer, then goes over what is under it with its own opacity
+and blend (Telos's dim `bmAddition` mask holding its `bmMultiply` picture: a faint pattern, as
+AIMP 5.40 shows it). A key whose resting picture is empty lets a click through to a key under it
+and takes it where none is (FLAT DARK's keys, drawn only while pressed, measured in AIMP 5.40).
 A control whose picture names a `MaskFrame` (on its `Skin`, or on the resource that names) shows
 itself and the controls in it only inside that frame's shape, filled as the picture fills: A4's
 keys are their state's fill seen through a glyph (133 corpus skins).
@@ -289,7 +300,14 @@ Telos's equalizer over its transport panel, LX-tix's playlist over its track det
 to the rest until its key shows it; a site that holds no form (its form a window, or
 `InitialDocked` False) is hidden (A4 3.2's library site left its playlist off the window). `ContentExtends`
 (l, t, r, b) lays the form out that far past the site, which clips it: the docked form's own window
-frame falls outside. The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
+frame falls outside. A form docked in a site starts shown or hidden as its `Schema.xml` entry's `InitialVisible`
+says, also one NullPlayer has its own window for (Telos's lyrics column stays closed: its player
+opens 523x340, as AIMP 5.40 opens it). A skin switch never hides a form that starts docked (the
+carry only opens one), nor is its shown or hidden kept per skin: FLAT DARK's playlist and
+equalizer pages start docked, not on their "Restore" placeholders. In a window the user sizes, a
+docked form shown, hidden, docked or undocked refits the window as a page turn does: AIMP 5.40
+gives Bliss Compact Dark's 450x647 window back its playlist site's room (450x247) when its docked
+playlist closes, and takes it again when it opens. The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
 move a form into and out of the site that names it, and `Parent :=` moves an item or control into
 another item (`heldItems`); the layout follows both. A form docks only into its own site: a `Dock`
 given another site stops the script (`Unsupported`).

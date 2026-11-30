@@ -13,7 +13,8 @@ extension AIMPSkinItem {
                   items: (node.child("items")?.children("item") ?? []).map { AIMPSkinItem($0, compile: compile, names: names) },
                   controls: (node.child("controls")?.children("control") ?? []).map(compile),
                   itemsFirst: (order.firstIndex(of: "items") ?? .max) < (order.firstIndex(of: "controls") ?? .max),
-                  tag: props["Tag"]?["value"], writtenMargins: AIMPNode.writtenNumbers(props["PlaceInfo"]?["margins"]))
+                  tag: props["Tag"]?["value"], writtenMargins: AIMPNode.writtenNumbers(props["PlaceInfo"]?["margins"]),
+                  clipsChildren: props["ClipChildren"]?.reference != "False")
     }
 }
 

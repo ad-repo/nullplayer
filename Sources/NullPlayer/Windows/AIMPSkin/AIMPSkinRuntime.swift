@@ -47,8 +47,14 @@ final class AIMPSkinRuntime {
             // A page turned or an item shown anywhere (another window's key, a script, a menu) may
             // change what a window needs: Kantaris-Teyp's settings window shows its main window's
             // track-info panel; LX-tix's main-window keys show its settings and equalizer panels.
-            let pages = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
+            let turned = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
             let shown = state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible)
+            // A form docked in a dock site shown or hidden, docked or undocked, is measured as a page
+            // turn is: AIMP 5.40 gives back its site's room and takes it again (Bliss Compact Dark's
+            // 450x647 window is 450x247 with its docked playlist closed).
+            let pages = turned || skin.index.siteOf.keys.contains { form in
+                state.script[form].visible != oldValue.script[form].visible || state.script[form].docked != oldValue.script[form].docked
+            }
             if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }

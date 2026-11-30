@@ -82,7 +82,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// this skin. A form never recorded keeps the skin's own `InitialVisible`. Run before the skin's
     /// load scripts, which may still change it.
     func restoreVisibility(of skin: AIMPSkin, into state: inout AIMPSkinState) {
-        for companion in skin.companions where Self.isRecordable(companion) {
+        for companion in skin.companions where Self.isRecordable(companion, of: skin) {
             if let visible = recorded[companion.name.lowercased()] { state.script[companion.name].visible = visible }
         }
     }
@@ -161,12 +161,16 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         return window
     }
 
-    /// Whether `form`'s shown or hidden is kept per skin: the playlist and library follow NullPlayer's.
-    private static func isRecordable(_ form: AIMPSkin.Companion) -> Bool { form.opensWindow && form.role == .other }
+    /// Whether `form`'s shown or hidden is kept per skin: the playlist and library follow NullPlayer's,
+    /// and a form docked in the deck starts as AIMP starts it (FLAT DARK's equalizer page, recorded
+    /// hidden, opened on its "Restore" placeholder).
+    private static func isRecordable(_ form: AIMPSkin.Companion, of skin: AIMPSkin) -> Bool {
+        form.opensWindow && form.role == .other && !skin.index.startsDocked(form.name)
+    }
 
     private func record(_ visible: Bool, form name: String, skin: AIMPSkin) {
         guard let records, recorded[name.lowercased()] != visible,
-              let form = skin.companions.first(where: { $0.name == name }), Self.isRecordable(form) else { return }
+              let form = skin.companions.first(where: { $0.name == name }), Self.isRecordable(form, of: skin) else { return }
         recorded[name.lowercased()] = visible
         records.setVisibility(visible, window: name)
     }

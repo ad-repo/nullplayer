@@ -176,7 +176,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             || WindowManager.shared.isEqualizerVisible
         swapRuntime(to: shown)
         let nativeOpens = carry(carried)
-        runtime?.setVisible(equalizerForms.map { ($0.name, equalizerOpen) })
+        runtime?.setVisible(carriedForms(equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
         // The main window may come on screen after the skin does.
@@ -268,10 +268,20 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
                 if open.contains(list), !list.isOpen, !(list == .playlist && deckDrawsPlaylist) { nativeOpens.append(list) }
                 continue
             }
-            shown += own.map { ($0.name, open.contains(list)) }
+            shown += carriedForms(own, open: open.contains(list))
         }
         runtime?.setVisible(shown)
         return nativeOpens
+    }
+
+    /// What a skin switch sets of `forms`, the incoming skin's for a surface that was `open` before
+    /// it: each shown or hidden as the surface was, except that one docked in the deck is only ever
+    /// opened. Closed, it starts as AIMP starts it, as `InitialVisible` says: FLAT DARK's playlist
+    /// and equalizer pages, hidden by a closed playlist and equalizer, showed their "Restore"
+    /// placeholders until clicked; Bliss Compact Dark opens with its playlist.
+    private func carriedForms(_ forms: [AIMPSkin.Companion], open: Bool) -> [(name: String, visible: Bool)] {
+        guard let index = runtime?.skin.index else { return [] }
+        return forms.filter { open || !index.startsDocked($0.name) }.map { ($0.name, open) }
     }
 
     /// The skin's forms standing for NullPlayer's `surface`, docked or in a window of their own.

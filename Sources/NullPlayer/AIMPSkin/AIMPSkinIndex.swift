@@ -120,6 +120,10 @@ struct AIMPSkinIndex: Sendable {
     var sites: [String: AIMPSkinDockSites.Site] = [:]
     var siteOf: [String: String] = [:]
     var holders: [String: AIMPSkinItem] = [:]
+
+    /// Whether `form` starts docked in a site of the main form: part of the deck, shown or hidden as
+    /// AIMP starts it (its `InitialVisible`), whatever NullPlayer's windows were before the skin.
+    func startsDocked(_ form: String) -> Bool { siteOf[form].flatMap { sites[$0]?.initiallyDocked } ?? false }
     /// Every named item and control, and the item it sits in: a script may move one into another
     /// (`FindObject('liMlTable').Parent := FindObject('liAioTableHost')`: Soot's all-in-one mode).
     var byName: [String: Element] = [:]
