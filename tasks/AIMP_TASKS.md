@@ -232,3 +232,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 40. **K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
     pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
     capture.
+41. **Height of width-fixed decks** (live pass 5): a top item spanning the window with
+    `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
+    in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
+    Euphoria Lux's height when its bottom edge was dragged; NullPlayer still sizes it by height.

@@ -89,7 +89,16 @@ extension AIMPSkinRenderer {
         guard let form = skin.index.form(formName) else { return nil }
         // In a format whose windows keep their width, all of it (`AIMPSkinDialect.windowWidthFixed`).
         if skin.index.dialect.windowWidthFixed { return skin.naturalSize(form: formName)?.width }
-        return fixedStartWidth(form, docking: AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state)))
+        let docking = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        // A top item that spans the window and says `AllowResizeByWidth` False holds it to its
+        // width too: AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is
+        // dragged, where NullPlayer stretched it and left black where its pictures stop.
+        let top = form.items.filter { docking.flow.isShown($0) }
+        if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth }) {
+            let width = docking.size(item).width
+            if width > 0 { return width }
+        }
+        return fixedStartWidth(form, docking: docking)
     }
 
     /// The width of the first shown page down `item`'s tree that says `AllowResizeByWidth` False, as
