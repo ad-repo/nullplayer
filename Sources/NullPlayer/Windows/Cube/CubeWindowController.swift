@@ -67,6 +67,9 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// Set while a face loads a skin: its opening canvas size is the skin's default, not a request.
     private var isLoadingFace = false
     private var pendingSizePush: DispatchWorkItem?
+    /// Zen mode's own visualizer behind the cube, and the cube's window level before it floated.
+    private var zen: (backdrop: CubeZenBackdrop, level: NSWindow.Level)?
+    var isZen: Bool { zen != nil }
 
     /// The face `WindowManager` routes the `.wal` menus and surfaces to.
     var frontFaceController: WinampModernMainWindowController? { faces[front] }
@@ -526,6 +529,24 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         if changed { NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil) }
     }
 
+    /// Zen mode on or off: a visualizer of its own fills the screen and the cube floats over it.
+    func setZen(_ on: Bool) {
+        guard on != isZen, let window else { return }
+        if let zen {
+            self.zen = nil
+            zen.backdrop.close()
+            window.level = zen.level
+            return
+        }
+        guard let screen = window.screen ?? NSScreen.main,
+              let backdrop = CubeZenBackdrop(screen: screen, onExit: { [weak self] in self?.setZen(false) })
+        else { return NSSound.beep() }
+        zen = (backdrop, window.level)
+        window.level = .floating
+        backdrop.show(below: window)
+        centreOnScreen()
+    }
+
     /// Turn to `face` and make it the front, catching a snap already under way (the menu, as the
     /// pointer moves down its faces). Never takes over a turn by hand.
     func turn(to face: CubeFace) {
@@ -591,6 +612,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     func clampRestoredFrame(_ frame: NSRect) -> NSRect { window?.frame ?? frame }
 
     func prepareForUITeardown() {
+        setZen(false)
         motion = .idle
         pendingSizePush?.cancel()
         pendingSizePush = nil

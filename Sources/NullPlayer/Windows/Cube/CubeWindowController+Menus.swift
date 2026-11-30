@@ -55,7 +55,11 @@ extension CubeWindowController {
         }
         sizeItem.submenu = sizes
         menu.addItem(sizeItem)
-        if WindowManager.shared.mainWindowController is CubeWindowController {
+        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController {
+            let zen = NSMenuItem(title: "Zen Mode", action: #selector(CubeMenuTarget.toggleZen), keyEquivalent: "")
+            zen.target = CubeMenuTarget.shared
+            zen.state = cube.isZen ? .on : .off
+            menu.addItem(zen)
             let centre = NSMenuItem(title: "Center on Screen", action: #selector(CubeMenuTarget.centreOnScreen),
                                     keyEquivalent: "")
             centre.target = CubeMenuTarget.shared
@@ -97,6 +101,11 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     }
 
     @objc func switchToCube() { WindowManager.shared.reloadUI(to: .cube) }
+
+    @objc func toggleZen() {
+        guard let cube = WindowManager.shared.mainWindowController as? CubeWindowController else { return }
+        cube.setZen(!cube.isZen)
+    }
 
     @objc func centreOnScreen() { (WindowManager.shared.mainWindowController as? CubeWindowController)?.centreOnScreen() }
 

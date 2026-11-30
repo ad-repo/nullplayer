@@ -36,7 +36,9 @@
   Media Library and one visualizer, so browsing on one face shows the same place on the others.
   Pick each face's skin and the cube's size (Small to Extra Large) from the same menu; the face in
   front is checked, and hovering a face turns the cube to it. ⌘-drag moves the cube; it opens in the
-  middle of the screen, and **Center on Screen** puts it back there.
+  middle of the screen, and **Center on Screen** puts it back there. **Zen Mode** fills the screen
+  with a visualizer of its own, separate from the cube's, and floats the cube over it; right-click it
+  for the visualizer menu, Escape to leave.
 
 ### Library Browser
 
