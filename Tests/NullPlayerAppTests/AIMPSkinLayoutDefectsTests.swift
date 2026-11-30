@@ -204,6 +204,34 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         return data
     }
 
+    // MARK: - A hit mask is never drawn
+
+    /// K-2's ПОИСК knob: two keys, one picture a state and a hit mask each (a white half-disc).
+    /// Under the pointer AIMP 5.40 draws the knob as at rest; the mask showed as its hot frame.
+    func testAKeysHitMaskIsNotItsHotFrame() throws {
+        let skin = try AIMPCorpusSkin.load("K-2 v1.15.acs5")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        let rest = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size))
+        let knob = CGPoint(x: 300, y: 1110)
+        let key = try XCTUnwrap(rest.target(at: knob)?.control)
+        let hovered = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, interaction: AIMPSkinInteraction(hovered: key)))
+        for x in stride(from: 250, through: 390, by: 20) {
+            XCTAssertEqual(Self.pixel(hovered.image, x: x, y: 1110), Self.pixel(rest.image, x: x, y: 1110), "x \(x)")
+        }
+    }
+
+    /// Electronica-302's ГРОМКОСТЬ knob: its mute key's mask, a black fan, showed under the pointer.
+    func testAKnobsMuteKeyMaskIsNotItsHotFrame() throws {
+        let skin = try AIMPCorpusSkin.load("Electronica-302 v2.22.acs5")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        let rest = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size))
+        let key = try XCTUnwrap(rest.targets.last { $0.name == "MuteBtn" }?.control)
+        let hovered = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, interaction: AIMPSkinInteraction(hovered: key)))
+        for x in stride(from: 85, through: 160, by: 15) {
+            XCTAssertEqual(Self.pixel(hovered.image, x: x, y: 575), Self.pixel(rest.image, x: x, y: 575), "x \(x)")
+        }
+    }
+
     private static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
         let rep = NSBitmapImageRep(cgImage: image)
         guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?

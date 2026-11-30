@@ -18,6 +18,25 @@ final class AIMPSkinDockingTests: XCTestCase {
     /// A4 3.2's margins, measured on its forms: 7 above and below, 8 left, 12 right.
     private let a4 = NSEdgeInsets(top: 7, left: 8, bottom: 7, right: 12)
 
+    /// Kantaris's speakers docked either side of its deck, and a form apart below it: from 50 % to
+    /// 100 % UI size the speakers stay flush to the grown deck's edges and the gap below doubles.
+    func testFormsKeepTheirPlaceFromTheDeckAsTheUIScaleChanges() {
+        let half = NSRect(x: 400, y: 500, width: 330, height: 100)
+        let left = NSRect(x: 280, y: 500, width: 120, height: 100), right = NSRect(x: 730, y: 500, width: 120, height: 100)
+        let below = NSRect(x: 450, y: 380, width: 200, height: 80)
+        func place(_ frame: NSRect) -> CGPoint { CGPoint(x: frame.minX - half.minX, y: frame.maxY - half.maxY) }
+        // The deck grows from its top-left corner, as `fit` holds it.
+        let full = NSRect(x: half.minX, y: half.maxY - 200, width: 660, height: 200)
+        let kept = { (frame: NSRect) in
+            AIMPSkinFormWindowMaterializer.kept(place(frame), by: 2, beside: full, size: NSSize(width: frame.width * 2, height: frame.height * 2))
+        }
+        XCTAssertEqual(kept(left).maxX, full.minX, "left speaker flush")
+        XCTAssertEqual(kept(left).maxY, full.maxY)
+        XCTAssertEqual(kept(right).minX, full.maxX, "right speaker flush")
+        XCTAssertEqual(full.minY - kept(below).maxY, 2 * (half.minY - below.maxY), "gap below doubled")
+        XCTAssertEqual(kept(below).minX - full.minX, 2 * (below.minX - half.minX))
+    }
+
     func testTheDockingFrameIsTheFrameLessItsMargins() {
         let frame = NSRect(x: 100, y: 200, width: 300, height: 150)
         let docking = WindowManager.dockingFrame(frame, insets: a4)

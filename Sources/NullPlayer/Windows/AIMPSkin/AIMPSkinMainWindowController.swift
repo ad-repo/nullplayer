@@ -350,9 +350,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let scale = max(0.1, scale)
         // Taken before the scale changes: the docking insets scale with it.
         let docking = window.map(WindowManager.shared.dockingFrame(of:))
+        // So are the forms' places beside the deck, which grow with it.
+        let places = window.map(forms.placesFromDeck) ?? [:]
+        let ratio = scale / max(0.1, skinView.uiScale)
         skinView.uiScale = scale
         fitWindow(fromDockingFrame: docking)
-        forms.apply(scale: scale)
+        forms.apply(scale: scale, keeping: places, by: ratio, beside: window)
     }
 
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? {

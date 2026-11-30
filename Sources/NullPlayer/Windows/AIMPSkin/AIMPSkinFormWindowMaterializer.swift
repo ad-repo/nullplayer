@@ -188,10 +188,41 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         Self.fit(window, to: view)
     }
 
-    /// The UI scale changed: every form draws and fits at it.
-    func apply(scale: CGFloat) {
+    /// The visible frame of `size` whose top-left corner stood `place` from the deck's, the place
+    /// grown `ratio` times, beside the deck's visible frame `deck` now.
+    static func kept(_ place: CGPoint, by ratio: CGFloat, beside deck: NSRect, size: NSSize) -> NSRect {
+        NSRect(x: deck.minX + place.x * ratio, y: deck.maxY + place.y * ratio - size.height, width: size.width, height: size.height)
+    }
+
+    /// Where each shown form window stands from `deck`: its visible top-left corner from the deck's
+    /// (`WindowManager.dockingFrame(of:)`), taken before the UI scale changes.
+    func placesFromDeck(_ deck: NSWindow) -> [String: CGPoint] {
+        let manager = WindowManager.shared
+        let deckFrame = manager.dockingFrame(of: deck)
+        var places: [String: CGPoint] = [:]
+        for (name, form) in windows where form.window.isVisible {
+            let frame = manager.dockingFrame(of: form.window)
+            places[name] = CGPoint(x: frame.minX - deckFrame.minX, y: frame.maxY - deckFrame.maxY)
+        }
+        return places
+    }
+
+    /// The UI scale changed: every form draws and fits at it. Given `places` (`placesFromDeck`, at the
+    /// old scale) and the `deck` refitted, each form keeps its place from the deck, grown or shrunk
+    /// `ratio` times as the windows are: a form docked to the deck's edge stays docked to it, one
+    /// apart keeps its gap in proportion (Kantaris's speakers either side of its deck, at 50 % and
+    /// 100 %).
+    func apply(scale: CGFloat, keeping places: [String: CGPoint] = [:], by ratio: CGFloat = 1, beside deck: NSWindow? = nil) {
         for view in views.values { view.uiScale = scale }
-        for (name, form) in windows { if let view = views[name] { Self.fit(form.window, to: view) } }
+        let manager = WindowManager.shared
+        let deckFrame = deck.map(manager.dockingFrame(of:))
+        for (name, form) in windows {
+            guard let view = views[name] else { continue }
+            Self.fit(form.window, to: view)
+            guard let deckFrame, let place = places[name], ratio.isFinite, ratio > 0 else { continue }
+            let frame = Self.kept(place, by: ratio, beside: deckFrame, size: manager.dockingFrame(of: form.window).size)
+            form.window.setFrameOrigin(WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: form.window)).origin)
+        }
     }
 
     /// Sizes `window` to what `view` shows at its scale, holding its top-left corner: the deck's and

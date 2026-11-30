@@ -430,6 +430,10 @@ extension AIMPSkinScript.Run {
         case (_, .tag) where object.element?.tag != nil:
             let tag = object.element?.tag ?? ""
             return Double(tag).map { .number($0) } ?? .string(tag)
+        // An animator's frame as it stands: Kenwood KX-4520's peak marker script reads it and moves
+        // the marker only up; read as 0, the marker sat on the level, hidden in its bar.
+        case (_, .frameIndex):
+            return .number(flow.value(name, "AnimationFrameIndex"))
         default:
             if let colour = colour(of: object, path) { return .number(Double(colour)) }
             return .number(flow.value(name, path))

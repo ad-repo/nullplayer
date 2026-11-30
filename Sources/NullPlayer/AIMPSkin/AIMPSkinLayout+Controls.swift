@@ -78,7 +78,11 @@ extension AIMPSkinLayout {
         let (look, targets) = look(control, image: image, in: rect)
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
         if case .gauge(let reaction?) = control.kind {
-            gauges[control.id] = (flow.boundValue(control, "DisplayValue") ?? 0, reaction.up, reaction.down)
+            // At the speeds a script set, where it did (Kenwood KX-4520's MONITOR key: 20 or 70 up).
+            let set = control.name.map { flow.state.script[$0].properties } ?? [:]
+            func speed(_ key: String, _ declared: Double) -> Double { set[key].flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? declared }
+            gauges[control.id] = (flow.boundValue(control, "DisplayValue") ?? 0,
+                                  speed("ReactionSpeedLevelUp", reaction.up), speed("ReactionSpeedLevelDown", reaction.down))
         }
         // The VU meters' needles swing up quickly and fall back slowly, as a VU's do: about a third
         // of a second to rise, twice that to fall (needle positions 0–1 per thirtieth of a second).
@@ -505,6 +509,11 @@ extension AIMPSkinLayout {
         if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false {
             mask = count - 1
         }
+        // A key with fewer pictures than its hot and pressed frames would ask for keeps its resting
+        // one: the frame after its pictures is its hit mask, never drawn (K-2's ПОИСК knob, one
+        // frame a state and a white half-disc mask for each of its two halves; Electronica-302's
+        // mute key, a black fan: both look the same under the pointer in AIMP 5.40).
+        if isButton, let mask, mask > 0, frame >= mask, mask != count - 1 || image?.lastFrameBlank != true { frame = stateFrame }
         if case .hold = press, !isButton, count > 0 {
             // A reel or record a press seeks on (Tascam 32's, SL-1200's) is hit only on its tape or
             // grooves, the picture's last frame (its hover highlight, lit like AIMP's); its square

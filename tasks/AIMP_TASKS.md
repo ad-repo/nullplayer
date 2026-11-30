@@ -224,3 +224,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 38. **Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
     of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
     Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.
+39. **Sony ES-Style Silver 2's VU / PM1 / PM2 keys** (live pass 2026-11-30): reported doing nothing
+    in the app. Through a live `AIMPSkinMainView` they turn the `Indicator` group's page and light
+    their lamps (`AIMPSkinPageKeyTests`), as AIMP 5.40 does under Wine (each click moves the green
+    lamp), and hit-test as themselves; not reproduced. Needs the user's UI size and where exactly
+    they click, or a debug-build run.
+40. **K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
+    pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
+    capture.
