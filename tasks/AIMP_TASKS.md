@@ -247,3 +247,37 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
     when a case can be checked against AIMP 5.40.
+44. **Unsquareable's small view** (live pass 2026-11-30; checked in AIMP 5.40 under Wine, light and
+    dark, after its caption's back arrow): (a) its `SliderHorizontal9`/`SliderHorizontal3` track
+    (a 10×3 frame, draw mode 2, nine-slice margins 0,0,0,1, no thumb) is a 1-px line AIMP draws at
+    the 36-px slider's top edge, carrying the red progress there; NullPlayer centres it
+    (`AIMPSkinPainter.drawSlider`, `fill == .center`), a grey line through the artist name, its
+    progress hidden. The customize sliders (10×5, margins 0,2,0,2, a 22-px thumb) are centred in
+    AIMP too, so the rule may follow the thumb or the margins; unmeasured beyond these two.
+    (b) Its repeat and shuffle `Switch1` and `Switch` are 13×13 controls holding 31×31 frames (draw
+    mode 0); AIMP draws the glyph at about 14 px, NullPlayer squeezes the frame into 13×13 (about
+    5 px). Prev/next (20×21 controls) come out near AIMP's size. Unmeasured which rule AIMP uses.
+45. **Unsquareable opens light, in its small view, on its playlist page** (live pass 2026-11-30;
+    AIMP 5.40 under Wine, fresh skin state): AIMP opens it on `ChangeViewGroup`'s page 0 (the
+    "playing now" page, `LayoutContainer54`, saved hidden, `AlignmentLevel` 0), dark, and its page 1
+    (playlist) in the full view with a black playlist. NullPlayer opens page 1 (`initialPages`: first
+    page not saved hidden), light and in the small view: as it loads it runs every unbound scripted
+    counter A to Z (`AIMPSkinScript.Engine.settle`), so `Light_Theme` overrides `Dark_Theme`,
+    `Small_Visible` overrides `Full_Visible`, and `NewScriptableOperatorCounter` (linked to nothing)
+    sets the playlist white. Black-box evidence: with `Dark_Theme` removed from the skin's
+    `Schema.xml`, AIMP still opens dark (so `Light_Theme` does not run as it loads); with
+    `DownPanelView` removed from LX-tix v4.2's, AIMP's render is unchanged (so it does not run either).
+    Variants gated (runs n4–n8 vs m30), none committed:
+    (a) counters only fired (`Action`, any `Expression`) or linked to nothing do not run as the skin
+        loads: Unsquareable matches AIMP; LX-tix then shows its `LayoutContainer10` beside the cover
+        (a second laClient at level 1 that AIMP lays out out of sight; NullPlayer's
+        `AIMPSkinAlignment.share` splits the row), Koyna's decks change page (farther), M5 and
+        Acubens differ slightly.
+    (b) counters Z to A: Unsquareable matches, Groover loses its sidebar (`Minimize_Dark` after
+        `Minimize_white`).
+    (c) every tabbed group starts on page 0: Unsquareable, GrooveM2 closer; Eclipse's title bar turns
+        white (AIMP: black; its `T_white` page 0 is saved hidden at level 1, `T_black` level 0).
+    (d) start on the lowest `AlignmentLevel` page (fits Unsquareable and Eclipse): 156 catalogue and
+        11 gate renders change (Mayak, Pioneer, TASCAM, Aiwa decks); untriaged.
+    Next: measure how AIMP lays out two laClient siblings of different levels (LX-tix), then (a);
+    and settle the start-page rule on more skins with a saved-hidden page 0.
