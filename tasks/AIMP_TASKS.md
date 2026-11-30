@@ -184,3 +184,12 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     height (Windows Media Player 8's thumb, 95.67 px) puts a piece boundary mid-pixel, leaving a 1-px
     seam; round piece positions in `paint(_:stretching:down:in:)` (the column path too). Rects shorter
     than the picture (IpplePlay, Silver grey) and tile-filled pictures are unverified against AIMP.
+30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
+    window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
+    snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
+    Skin Settings form snapped flush to the main form, their windows overlapping 24 px, and to the
+    screen edge at x = -12; AIMP Win7's window at -13 on the left and 17 px past the right edge,
+    its frame line (alpha ≥ ~200, not its first pixel ≥ 128). 101 of 366 windows the installed
+    corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
+    group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
+    `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.

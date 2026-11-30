@@ -46,7 +46,7 @@ extension AIMPSkinMainView {
             return
         }
         guard isInside(convert(event.locationInWindow, from: nil)) else { return }
-        guard let target = inputFrame?.target(at: canvasPoint(event)) else { return drag.begin(event) }
+        guard let target = inputFrame?.target(at: canvasPoint(event)), !target.kind.movesWindow else { return drag.begin(event) }
         let under = target.kind.passesDragsThrough ? draggable(at: canvasPoint(event)) : nil
         press.begin(target, under: under.map { ($0, event.locationInWindow) })
         interaction.pressed = target.control
@@ -412,7 +412,7 @@ extension AIMPSkinMainView {
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
-        case .hold, .slider, .knob, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea: break
+        case .hold, .slider, .knob, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea, .face: break
         }
     }
 
@@ -493,6 +493,11 @@ extension AIMPSkinMainView {
         case .setValue(let provider, let value): runtime?.perform(.set(provider, value))
         // Through the view's own dispatch, as a click's: `acOptionSkins` opens the skins menu.
         case .action(let action): perform(action, at: convert(event.locationInWindow, from: nil))
+        // A `PopupMenu` the right button opens (`Input.rightClick`): as a left click on a key opens
+        // its own. One NullPlayer has nothing like (a seek bar's `pmJump`) leaves the player menu.
+        case .menu(let popup) where popup != .unavailable:
+            activate(AIMPSkinTarget(control: target.control, name: target.name, kind: click, rect: target.rect),
+                     at: convert(event.locationInWindow, from: nil))
         default: super.rightMouseDown(with: event)
         }
     }

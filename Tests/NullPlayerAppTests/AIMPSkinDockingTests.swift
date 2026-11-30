@@ -1,0 +1,115 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// AIMP skin windows dock and snap by their visible edges (`WindowManager.dockingFrame(of:)`), inside
+/// the soft shadow a skin draws around its frame, as AIMP 5.40 does: two windows' frame lines meet,
+/// their windows overlapping by both margins. Every other window's docking frame is its frame.
+@MainActor
+final class AIMPSkinDockingTests: XCTestCase {
+    private var windows: [NSWindow] = []
+
+    override func tearDown() {
+        windows.forEach { $0.orderOut(nil) }
+        windows = []
+        super.tearDown()
+    }
+
+    /// A4 3.2's margins, measured on its forms: 7 above and below, 8 left, 12 right.
+    private let a4 = NSEdgeInsets(top: 7, left: 8, bottom: 7, right: 12)
+
+    func testTheDockingFrameIsTheFrameLessItsMargins() {
+        let frame = NSRect(x: 100, y: 200, width: 300, height: 150)
+        let docking = WindowManager.dockingFrame(frame, insets: a4)
+        XCTAssertEqual(docking, NSRect(x: 108, y: 207, width: 280, height: 136), "y up: the bottom margin raises the origin")
+        XCTAssertEqual(WindowManager.windowFrame(forDockingFrame: docking, insets: a4), frame)
+        XCTAssertEqual(WindowManager.dockingFrame(frame, insets: NSEdgeInsets()), frame, "no margin: the frame itself")
+    }
+
+    /// The visible edge is the frame line (alpha 200 and up), not the shadow's ramp before it, looked
+    /// for along three lines a side; a side any line finds no such pixel on is not inset.
+    func testTheVisibleEdgeIsTheFrameLinePastTheShadow() throws {
+        // 60x40: an 8-px ramp of alpha 0…190 all round a solid body, a 4-px one on the right.
+        let insets = (top: 8, left: 8, bottom: 8, right: 4)
+        let image = try XCTUnwrap(Self.image(width: 60, height: 40) { x, y in
+            let depth = min(x - 0 < insets.left ? Double(x) / Double(insets.left) : 1,
+                            59 - x < insets.right ? Double(59 - x) / Double(insets.right) : 1,
+                            y < insets.top ? Double(y) / Double(insets.top) : 1,
+                            39 - y < insets.bottom ? Double(39 - y) / Double(insets.bottom) : 1)
+            return depth < 1 ? UInt8(190 * depth) : 255
+        })
+        let frame = AIMPSkinFrame(image: image, targets: [], alpha: AIMPAlphaMask(image))
+        let measured = frame.visibleEdgeInsets(of: CGRect(x: 0, y: 0, width: 60, height: 40), farthest: 40)
+        XCTAssertEqual([measured.top, measured.left, measured.bottom, measured.right], [8, 8, 8, 4])
+
+        // Drawn at twice the size (a Retina frame), in skin pixels all the same.
+        let double = try XCTUnwrap(Self.image(width: 120, height: 80) { x, y in
+            x < 16 || y < 16 || x >= 112 || y >= 64 ? 120 : 255
+        })
+        var retina = AIMPSkinFrame(image: double, targets: [], alpha: AIMPAlphaMask(double))
+        retina.scale = 2
+        let halved = retina.visibleEdgeInsets(of: CGRect(x: 0, y: 0, width: 60, height: 40), farthest: 40)
+        XCTAssertEqual([halved.top, halved.left, halved.bottom, halved.right], [8, 8, 8, 4])
+
+        // A glow all the way in (nothing reaches 200): docked by the whole rect.
+        let faint = try XCTUnwrap(Self.image(width: 60, height: 40) { _, _ in 150 })
+        let none = AIMPSkinFrame(image: faint, targets: [], alpha: AIMPAlphaMask(faint))
+            .visibleEdgeInsets(of: CGRect(x: 0, y: 0, width: 60, height: 40), farthest: 40)
+        XCTAssertEqual([none.top, none.left, none.bottom, none.right], [0, 0, 0, 0])
+    }
+
+    /// A4 3.2's main form and its Music Library form below it, their frame lines touching: docked by
+    /// their docking frames, as a drag of the deck carries the library; by their window frames they
+    /// overlap by both margins, which no frame-based dock check counts.
+    func testTwoAIMPWindowsWithMarginsDockAtTheirVisibleEdges() {
+        let deck = window(NSRect(x: 100, y: 500, width: 420, height: 160))
+        let deckDocking = WindowManager.dockingFrame(deck.frame, insets: a4)
+        // The library's visible top on the deck's visible bottom: its window 7 + 7 px up into the deck's.
+        let library = window(WindowManager.windowFrame(
+            forDockingFrame: NSRect(x: deckDocking.minX, y: deckDocking.minY - 300, width: deckDocking.width, height: 300), insets: a4))
+        XCTAssertEqual(library.frame.maxY - deck.frame.minY, a4.bottom + a4.top, "the windows overlap by both margins")
+
+        let docking: (NSWindow) -> NSRect = { WindowManager.dockingFrame($0.frame, insets: self.a4) }
+        XCTAssertTrue(WindowManager.framesAreDocked(deckDocking, docking(library), threshold: 3))
+        XCTAssertFalse(WindowManager.framesAreDocked(deck.frame, library.frame, threshold: 3), "by window frames, no dock")
+        XCTAssertEqual(WindowManager.windowsDocked(below: deckDocking, among: [library], threshold: 3, dockingFrame: docking), [library])
+        XCTAssertEqual(WindowManager.windowsDocked(below: deck.frame, among: [library], threshold: 3), [], "by window frames, nothing under the deck")
+
+        // Side by side: the library's visible left edge on the deck's visible right edge.
+        library.setFrame(WindowManager.windowFrame(
+            forDockingFrame: NSRect(x: deckDocking.maxX, y: deckDocking.minY, width: 280, height: deckDocking.height), insets: a4), display: false)
+        XCTAssertTrue(WindowManager.framesAreDocked(deckDocking, docking(library), threshold: 3))
+        XCTAssertEqual(deck.frame.maxX - library.frame.minX, a4.right + a4.left)
+    }
+
+    /// Outside AIMP every window docks by its own frame.
+    func testOtherWindowsDockByTheirFrames() {
+        let plain = window(NSRect(x: 0, y: 0, width: 275, height: 116))
+        XCTAssertEqual(WindowManager.shared.dockingFrame(of: plain), plain.frame)
+    }
+
+    // MARK: - Helpers
+
+    private func window(_ frame: NSRect) -> NSWindow {
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.setFrame(frame, display: false)
+        window.orderFront(nil)
+        windows.append(window)
+        return window
+    }
+
+    /// A white `width`×`height` picture whose alpha at each pixel (top row first) is `alpha(x, y)`.
+    private static func image(width: Int, height: Int, alpha: (Int, Int) -> UInt8) -> CGImage? {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        for y in 0..<height {
+            for x in 0..<width {
+                let a = alpha(x, y), at = y * width * 4 + x * 4
+                (data[at], data[at + 1], data[at + 2], data[at + 3]) = (a, a, a, a)
+            }
+        }
+        return context.makeImage()
+    }
+}

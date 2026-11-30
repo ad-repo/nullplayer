@@ -54,6 +54,9 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// scroll out of sight.
         case viewScroll(view: String, maxTop: CGFloat, thumb: CGFloat)
         case seek
+        /// No left press of its own: a press on it moves the window, as on the form's bare face. It
+        /// is a target for its right-click (`rightClick`): a display's or panel's `PopupMenu`.
+        case face
 
         /// Moved by dragging: a knob, slider or seek bar.
         var isDraggable: Bool {
@@ -62,6 +65,9 @@ struct AIMPSkinTarget: Equatable, Sendable {
             default: return false
             }
         }
+
+        /// A press on it moves the window (`face`).
+        var movesWindow: Bool { self == .face }
 
         /// A key a press on may become a drag of the knob or slider under it, once the pointer moves.
         var passesDragsThrough: Bool {

@@ -295,4 +295,38 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
         XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
     }
+
+    /// A one-digit display bound to the equalizer switch is its key (Sony TC-RX80's EQUALIZER: out,
+    /// latched, held): it shows frame 0 with the EQ off and 1 with it on, and a click on it switches it.
+    @MainActor func testAnEqualizerKeyDrawnAsADigitFollowsTheSwitch() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls><control class="DigitsDisplay" name="Switch_EQ"><properties><property name="Bindings">
+            <link Source="acEqualizerSwitch" SourcePin="State" TargetPin="DisplayValue"/>
+            <link Source="acEqualizerSwitch" SourcePin="Action" TargetPin="Action"/></property>
+            <property name="Digits" value="1"/>
+            <property name="Skin" value="Switch_EQ"/><property name="PlaceInfo" margins="0,0,0,0" Size="34,22"/></properties></control></controls>
+        </item></items></layout>
+        """, files: [("Switch_EQ.img", AIMPTestProject.picture(34, 66, frames: 3))])
+        func look(eqEnabled: Bool) throws -> (value: Double, target: AIMPSkinTarget.Kind?) {
+            var host = AIMPSkinHostState()
+            host.player.eqEnabled = eqEnabled
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == "Switch_EQ" } ?? item.items.lazy.compactMap(find).first
+            }
+            let control = try XCTUnwrap(find(tree.root))
+            guard case .digits(let value, _) = control.look else {
+                XCTFail("drawn as \(control.look), not a digit")
+                return (-1, nil)
+            }
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 50), host: host))
+            return (value, frame.target(at: CGPoint(x: 10, y: 10))?.kind)
+        }
+        XCTAssertEqual(try look(eqEnabled: false).value, 0, "off: the key out")
+        XCTAssertEqual(try look(eqEnabled: true).value, 1, "on: the key latched")
+        XCTAssertEqual(try look(eqEnabled: false).target, .action(.equalizerSwitch))
+    }
 }

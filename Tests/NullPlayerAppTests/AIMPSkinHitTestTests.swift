@@ -122,6 +122,40 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNil(frame.target(at: CGPoint(x: past.midX, y: past.midY)))
     }
 
+    /// AIMP 5.40 opens a `PopupMenu` on the left button only on a key. On a display or panel (A4's
+    /// artist line and the display panels across its title bar, SL-1200's record label) the right
+    /// button opens it, and a left press moves the window as on the form's bare face.
+    @MainActor func testAPopupMenuOnADisplayOrPanelOpensOnTheRightButtonAndAPressMovesTheWindow() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <controls>
+            <control class="Panel" name="Display"><properties><property name="PopupMenu" value="pmDisplay"/>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="200,40"/></properties></control>
+            <control class="TextDisplayEx" name="Artist"><properties><property name="PopupMenu" value="pmSort"/>
+              <property name="PlaceInfo" margins="0,50,0,0" Size="100,20"/></properties></control>
+            <control class="Button" name="Add"><properties><property name="PopupMenu" value="pmAdd"/>
+              <property name="PlaceInfo" margins="0,75,0,0" Size="20,20"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let display = try XCTUnwrap(frame.target(at: CGPoint(x: 100, y: 20)))
+        XCTAssertEqual(display.name, "Display")
+        XCTAssertTrue(display.kind.movesWindow, "a press on the panel moves the window")
+        XCTAssertEqual(display.rightClick, .menu(nil), "a menu NullPlayer has none like: the player's")
+        let artist = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 60)))
+        XCTAssertEqual(artist.name, "Artist")
+        XCTAssertTrue(artist.kind.movesWindow)
+        XCTAssertEqual(artist.rightClick, .menu(.sort))
+        let add = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 85)))
+        XCTAssertEqual(add.name, "Add")
+        XCTAssertEqual(add.kind, .menu(.add), "a key opens its menu on a left click")
+        XCTAssertFalse(add.kind.movesWindow)
+        XCTAssertNil(add.rightClick)
+    }
+
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """

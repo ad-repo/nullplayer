@@ -418,6 +418,11 @@ func setEQBand(_ band: Int, gain: Float) {
 }
 ```
 
+A control the user presses to switch the EQ on or off goes through `AudioEngine.switchEQ(on:)`
+(`AudioEngine+EQSwitch.swift`): `setEQEnabled`, then `.equalizerSwitched`, so every window showing the
+switch follows. Classic `EQView`'s ON key and an AIMP skin's EQ key (and its EQ menu) switch through it
+and listen for it; other families' skins still call `setEQEnabled` directly.
+
 ## Reference Tuning and Playback Speed
 
 Reference Tuning shifts playback pitch by a precise cents offset to retune content from one reference frequency to another (e.g. A=440 → A=432). It is implemented as a shared `PitchTuningController` (`Audio/PitchTuningController.swift`) that owns the local `AVAudioUnitTimePitch` node and creates one configured streaming pitch node per AudioStreaming player. This keeps the primary and Sweet Fades crossfade streaming graphs independent while driving all nodes from the same state.

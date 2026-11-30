@@ -2319,7 +2319,7 @@ class WindowManager {
 
     /// A tiler anchored on the player's current frame, over the screen it is on.
     func winampModernTiler() -> WinampModernTiler? {
-        guard let player = winampModernHostedController?.playerSnapFrame ?? mainWindowController?.window?.frame,
+        guard let player = winampModernHostedController?.playerSnapFrame ?? mainWindowController?.window.map(dockingFrame(of:)),
               let region = (mainWindowController?.window?.screen ?? NSScreen.main)?.visibleFrame
         else { return nil }
         return WinampModernTiler(playerFrame: player, region: region)
@@ -2329,7 +2329,8 @@ class WindowManager {
     func occupiedWindowFrames(excluding excluded: NSWindow? = nil) -> [NSRect] {
         allWindows().compactMap { window in
             guard window !== excluded else { return nil }
-            return window.frame.isEmpty ? nil : window.frame
+            let frame = dockingFrame(of: window)
+            return frame.isEmpty ? nil : frame
         }
     }
 
@@ -2538,14 +2539,15 @@ class WindowManager {
         let deltaY = window.frame.minY - oldFrame.minY
         guard deltaY != 0 else { return }
         let children = window.childWindows ?? []
-        shiftWindowsDocked(below: oldFrame, among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
+        shiftWindowsDocked(below: Self.dockingFrame(oldFrame, insets: dockingInsets(of: window)),
+                           among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
     }
 
     /// Moves the windows of `candidates` docked below `frame` (directly or transitively, within
     /// `dockThreshold`) by `deltaY`, positive up: a programmatic move, so it runs under `isSnappingWindow` and
     /// never starts a group drag.
     private func shiftWindowsDocked(below frame: NSRect, among candidates: [NSWindow], by deltaY: CGFloat) {
-        let toMove = Self.windowsDocked(below: frame, among: candidates, threshold: dockThreshold)
+        let toMove = Self.windowsDocked(below: frame, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
         guard !toMove.isEmpty else { return }
 
         isSnappingWindow = true
@@ -5592,7 +5594,7 @@ class WindowManager {
     /// Find visible center-stack windows that are docked below the main window
     /// (directly or transitively), using the current dock threshold.
     private func dockedCenterStackWindowsBelowMain(mainFrame: NSRect) -> [NSWindow] {
-        Self.windowsDocked(below: mainFrame, among: centerStackSubWindows, threshold: dockThreshold)
+        Self.windowsDocked(below: mainFrame, among: centerStackSubWindows, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
     }
 
     /// The centre stack's windows other than the player.
@@ -5604,8 +5606,10 @@ class WindowManager {
 
     /// The visible windows among `windows` docked below `frame`, directly or through one another, in
     /// the order a breadth-first walk reaches them: a window is docked below a frame when its top edge
-    /// is within `threshold` of that frame's bottom edge and the two overlap horizontally.
-    static func windowsDocked(below frame: NSRect, among windows: [NSWindow], threshold: CGFloat) -> [NSWindow] {
+    /// is within `threshold` of that frame's bottom edge and the two overlap horizontally. Each
+    /// window's edges are `dockingFrame`'s (`dockingFrame(of:)` at run time).
+    static func windowsDocked(below frame: NSRect, among windows: [NSWindow], threshold: CGFloat,
+                              dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
         var docked: [NSWindow] = []
         var frontier: [NSRect] = [frame]
 
@@ -5614,11 +5618,12 @@ class WindowManager {
             for win in windows {
                 guard win.isVisible, !docked.contains(win) else { continue }
                 // win's top (maxY) should be near referenceFrame's bottom (minY)
-                let vertGap = abs(win.frame.maxY - referenceFrame.minY)
-                let horizOverlap = win.frame.minX < referenceFrame.maxX && win.frame.maxX > referenceFrame.minX
+                let winFrame = dockingFrame(win)
+                let vertGap = abs(winFrame.maxY - referenceFrame.minY)
+                let horizOverlap = winFrame.minX < referenceFrame.maxX && winFrame.maxX > referenceFrame.minX
                 if vertGap <= threshold && horizOverlap {
                     docked.append(win)
-                    frontier.append(win.frame)
+                    frontier.append(winFrame)
                 }
             }
         }
@@ -5629,7 +5634,7 @@ class WindowManager {
     /// Calculate the bounding box of the docked vertical center stack
     /// (main + only windows docked below main).
     private func verticalStackBounds() -> NSRect {
-        guard let mainFrame = mainWindowController?.window?.frame else { return .zero }
+        guard let mainFrame = mainWindowController?.window.map(dockingFrame(of:)) else { return .zero }
 
         let topY = mainFrame.maxY
         var bottomY = mainFrame.minY
@@ -5638,7 +5643,7 @@ class WindowManager {
 
         // Only include center windows that are currently docked below main.
         for dockedWindow in dockedCenterStackWindowsBelowMain(mainFrame: mainFrame) {
-            bottomY = min(bottomY, dockedWindow.frame.minY)
+            bottomY = min(bottomY, dockingFrame(of: dockedWindow).minY)
         }
 
         return NSRect(x: x, y: round(bottomY), width: width, height: round(topY) - round(bottomY))
@@ -5648,10 +5653,10 @@ class WindowManager {
     /// (all directions), optionally excluding the window being positioned.
     private func windowClusterBounds(excluding excludedWindow: NSWindow? = nil) -> NSRect {
         guard let mainWindow = mainWindowController?.window else { return .zero }
-        var bounds = mainWindow.frame
+        var bounds = dockingFrame(of: mainWindow)
         for win in findDockedWindows(to: mainWindow) {
             guard win !== excludedWindow else { continue }
-            bounds = bounds.union(win.frame)
+            bounds = bounds.union(dockingFrame(of: win))
         }
         return bounds
     }
@@ -5687,18 +5692,19 @@ class WindowManager {
         guard stackBounds != .zero else { return nil }
 
         let clusterBounds = windowClusterBounds(excluding: window)
-        let rightEdgeX = clusterBounds != .zero ? clusterBounds.maxX : mainWindow.frame.maxX
-        let mainActualHeight = mainWindow.frame.height
+        let mainFrame = dockingFrame(of: mainWindow)
+        let rightEdgeX = clusterBounds != .zero ? clusterBounds.maxX : mainFrame.maxX
+        let mainActualHeight = mainFrame.height
         let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
 
         if stackHasMultipleWindows {
             return NSRect(x: rightEdgeX, y: stackBounds.minY, width: width, height: stackBounds.height)
         }
 
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainWindow.frame)
+        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
         return NSRect(
             x: rightEdgeX,
-            y: mainWindow.frame.maxY - defaultHeight,
+            y: mainFrame.maxY - defaultHeight,
             width: width,
             height: defaultHeight
         )
@@ -5710,18 +5716,19 @@ class WindowManager {
         guard stackBounds != .zero else { return nil }
 
         let clusterBounds = windowClusterBounds(excluding: window)
-        let leftEdgeX = clusterBounds != .zero ? clusterBounds.minX : mainWindow.frame.minX
-        let mainActualHeight = mainWindow.frame.height
+        let mainFrame = dockingFrame(of: mainWindow)
+        let leftEdgeX = clusterBounds != .zero ? clusterBounds.minX : mainFrame.minX
+        let mainActualHeight = mainFrame.height
         let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
 
         if stackHasMultipleWindows {
             return NSRect(x: leftEdgeX - width, y: stackBounds.minY, width: width, height: stackBounds.height)
         }
 
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainWindow.frame)
+        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
         return NSRect(
             x: leftEdgeX - width,
-            y: mainWindow.frame.maxY - defaultHeight,
+            y: mainFrame.maxY - defaultHeight,
             width: width,
             height: defaultHeight
         )
@@ -6241,9 +6248,13 @@ class WindowManager {
         guard var tiler = winampModernTiler() else { return false }
         var arranged: Set<ObjectIdentifier> = [ObjectIdentifier(playerWindow)]
 
+        // By docking frames (`dockingFrame(of:)`): an AIMP skin's windows tile with their visible
+        // edges touching.
         func reposition(_ window: NSWindow) {
             arranged.insert(ObjectIdentifier(window))
-            window.setFrameOrigin(tiler.nextSlot(for: window.frame.size).origin)
+            let insets = dockingInsets(of: window)
+            let slot = tiler.nextSlot(for: dockingFrame(of: window).size)
+            window.setFrameOrigin(Self.windowFrame(forDockingFrame: slot, insets: insets).origin)
         }
 
         // The skin's own views first, in the order it opened them, so the result is the layout the
@@ -6920,9 +6931,13 @@ class WindowManager {
     }
 
     private func applySnapping(for window: NSWindow, to newOrigin: NSPoint) -> NSPoint {
+        // Snapped by its docking frame (`dockingFrame(of:)`), in whose coordinates every snap below is
+        // worked out; the window's own origin is that less its insets.
+        let insets = dockingInsets(of: window)
+        let frame = Self.dockingFrame(NSRect(origin: newOrigin, size: window.frame.size), insets: insets)
+        func windowOrigin(_ docking: NSPoint) -> NSPoint { NSPoint(x: docking.x - insets.left, y: docking.y - insets.bottom) }
         var snappedX = newOrigin.x
         var snappedY = newOrigin.y
-        let frame = NSRect(origin: newOrigin, size: window.frame.size)
         
         // Track best snaps (closest distance)
         var bestHorizontalSnap: (distance: CGFloat, value: CGFloat)? = nil
@@ -6944,7 +6959,7 @@ class WindowManager {
             // Left edge to screen left
             let leftDist = abs(frame.minX - screenFrame.minX)
             if leftDist < snapThreshold {
-                let candidateOrigin = NSPoint(x: screenFrame.minX, y: newOrigin.y)
+                let candidateOrigin = windowOrigin(NSPoint(x: screenFrame.minX, y: frame.minY))
                 // Only snap if it won't cause docked windows to end up on different screen
                 if !isDraggingGroup || !wouldSnapCauseScreenSeparation(mainOrigin: candidateOrigin, mainSize: windowSize) {
                     if bestHorizontalSnap == nil || leftDist < bestHorizontalSnap!.distance {
@@ -6957,7 +6972,7 @@ class WindowManager {
             let rightDist = abs(frame.maxX - screenFrame.maxX)
             if rightDist < snapThreshold {
                 let candidateX = screenFrame.maxX - frame.width
-                let candidateOrigin = NSPoint(x: candidateX, y: newOrigin.y)
+                let candidateOrigin = windowOrigin(NSPoint(x: candidateX, y: frame.minY))
                 if !isDraggingGroup || !wouldSnapCauseScreenSeparation(mainOrigin: candidateOrigin, mainSize: windowSize) {
                     if bestHorizontalSnap == nil || rightDist < bestHorizontalSnap!.distance {
                         bestHorizontalSnap = (rightDist, candidateX)
@@ -6968,7 +6983,7 @@ class WindowManager {
             // Bottom edge to screen bottom
             let bottomDist = abs(frame.minY - screenFrame.minY)
             if bottomDist < snapThreshold {
-                let candidateOrigin = NSPoint(x: newOrigin.x, y: screenFrame.minY)
+                let candidateOrigin = windowOrigin(NSPoint(x: frame.minX, y: screenFrame.minY))
                 if !isDraggingGroup || !wouldSnapCauseScreenSeparation(mainOrigin: candidateOrigin, mainSize: windowSize) {
                     if bestVerticalSnap == nil || bottomDist < bestVerticalSnap!.distance {
                         bestVerticalSnap = (bottomDist, screenFrame.minY)
@@ -6981,7 +6996,7 @@ class WindowManager {
             let topDist = abs(frame.maxY - topOverhang - screenFrame.maxY)
             if topDist < snapThreshold {
                 let candidateY = screenFrame.maxY + topOverhang - frame.height
-                let candidateOrigin = NSPoint(x: newOrigin.x, y: candidateY)
+                let candidateOrigin = windowOrigin(NSPoint(x: frame.minX, y: candidateY))
                 if !isDraggingGroup || !wouldSnapCauseScreenSeparation(mainOrigin: candidateOrigin, mainSize: windowSize) {
                     if bestVerticalSnap == nil || topDist < bestVerticalSnap!.distance {
                         bestVerticalSnap = (topDist, candidateY)
@@ -7002,7 +7017,7 @@ class WindowManager {
             guard !dockedWindowsToMove.contains(otherWindow) else { continue }
             guard otherWindow !== gluedPartner else { continue }
 
-            let otherFrame = otherWindow.frame
+            let otherFrame = dockingFrame(of: otherWindow)
             
             // Check if windows overlap or are close vertically (for horizontal snapping)
             let verticallyClose = rangesOverlap(frame.minY, frame.maxY, otherFrame.minY, otherFrame.maxY)
@@ -7105,10 +7120,10 @@ class WindowManager {
         // `contentAreaRect()`, not by this snap.
         let pixelSnapOrigin = isRunningModernUI
         if let hSnap = bestHorizontalSnap {
-            snappedX = pixelSnapOrigin ? round(hSnap.value) : hSnap.value
+            snappedX = (pixelSnapOrigin ? round(hSnap.value) : hSnap.value) - insets.left
         }
         if let vSnap = bestVerticalSnap {
-            snappedY = pixelSnapOrigin ? round(vSnap.value) : vSnap.value
+            snappedY = (pixelSnapOrigin ? round(vSnap.value) : vSnap.value) - insets.bottom
         }
 
         // Hard-clamp to screen top: macOS enforces this on setFrameOrigin to keep the
@@ -7117,11 +7132,16 @@ class WindowManager {
         // Also clamp so that docked windows above the dragging window don't go off-screen:
         // when a lower window is dragged upward, its docked peers above (positive Y offset)
         // get placed at snappedY + offset.y and can exceed the screen top.
+        // An AIMP skin window's margin outside its visible edge may stand past the top, as it may
+        // past the other edges (`dockingInsets(of:)`).
+        func topOverhang(_ window: NSWindow) -> CGFloat {
+            Self.transparentTopOverhang(of: window) + dockingInsets(of: window).top
+        }
         if let screen = window.screen ?? NSScreen.main {
-            var maxAllowedY = screen.visibleFrame.maxY + Self.transparentTopOverhang(of: window) - frame.height
+            var maxAllowedY = screen.visibleFrame.maxY + topOverhang(window) - window.frame.height
             for dockedWindow in dockedWindowsToMove {
                 if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)], offset.y > 0 {
-                    let clampForDocked = screen.visibleFrame.maxY + Self.transparentTopOverhang(of: dockedWindow)
+                    let clampForDocked = screen.visibleFrame.maxY + topOverhang(dockedWindow)
                         - offset.y - dockedWindow.frame.height
                     maxAllowedY = min(maxAllowedY, clampForDocked)
                 }
@@ -7197,11 +7217,42 @@ class WindowManager {
         isRunningModernUI && (ModernSkinEngine.shared.currentSkin?.config.window.seamlessDocking ?? 0) > 0
     }
 
+    /// The frame `window` docks and snaps by: an AIMP skin window's (the deck's or a form's) visible
+    /// edges, inside the soft shadow some skins draw around their frame, so two of them dock with
+    /// their frame lines touching and snap to a screen edge with the margin past it, as AIMP does;
+    /// every other window's own frame.
+    func dockingFrame(of window: NSWindow) -> NSRect {
+        Self.dockingFrame(window.frame, insets: dockingInsets(of: window))
+    }
+
+    /// How far each side of `window` lies outside its docking frame: zero for every window but an
+    /// AIMP skin's (`AIMPSkinWindowContent`, the deck's and every form window's content).
+    func dockingInsets(of window: NSWindow) -> NSEdgeInsets {
+        guard uiMode.controllerFamily == .aimp, let skin = (window.contentView as? AIMPSkinWindowContent)?.skin else {
+            return NSEdgeInsets()
+        }
+        return skin.dockingInsets
+    }
+
+    /// `frame` less `insets` (screen coordinates, y up).
+    static func dockingFrame(_ frame: NSRect, insets: NSEdgeInsets) -> NSRect {
+        NSRect(x: frame.minX + insets.left, y: frame.minY + insets.bottom,
+               width: frame.width - insets.left - insets.right, height: frame.height - insets.top - insets.bottom)
+    }
+
+    /// The window frame whose docking frame (`dockingFrame(_:insets:)`) is `docking`.
+    static func windowFrame(forDockingFrame docking: NSRect, insets: NSEdgeInsets) -> NSRect {
+        NSRect(x: docking.minX - insets.left, y: docking.minY - insets.bottom,
+               width: docking.width + insets.left + insets.right, height: docking.height + insets.top + insets.bottom)
+    }
+
     /// Check if two windows are docked (touching edges)
     private func areWindowsDocked(_ window1: NSWindow, _ window2: NSWindow) -> Bool {
-        let frame1 = window1.frame
-        let frame2 = window2.frame
-        
+        Self.framesAreDocked(dockingFrame(of: window1), dockingFrame(of: window2), threshold: dockThreshold)
+    }
+
+    /// Whether two docking frames (`dockingFrame(of:)`) touch, side by side or stacked, within `threshold`.
+    static func framesAreDocked(_ frame1: NSRect, _ frame2: NSRect, threshold dockThreshold: CGFloat) -> Bool {
         // Check if windows are touching horizontally (side by side)
         let horizontallyAligned = (frame1.minY < frame2.maxY && frame1.maxY > frame2.minY)
         let hGap1 = abs(frame1.maxX - frame2.minX)

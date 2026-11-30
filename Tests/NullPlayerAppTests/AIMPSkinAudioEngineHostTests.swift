@@ -34,4 +34,39 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNil(AIMPSkinAudioEngineHost.videoTransport(.playerVolumeUp))
         XCTAssertNil(AIMPSkinAudioEngineHost.videoTransport(.playerSeekForward))
     }
+
+    /// The skin's EQ key switches the equalizer as NullPlayer's EQ window's ON key does
+    /// (`AudioEngine.switchEQ(on:)`), so that window hears it; switched from that window (or a menu),
+    /// the skin hears it at once, stopped or not.
+    func testTheEqualizerKeyAndTheEQWindowSwitchTheSameWay() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        engine.setEQEnabled(false)
+        var refreshed = 0
+        let host = AIMPSkinAudioEngineHost(engine: engine) { refreshed += 1 }
+        defer { host.stop() }
+
+        let announced = expectation(forNotification: .equalizerSwitched, object: engine)
+        host.perform(.action(.equalizerSwitch), window: nil)
+        wait(for: [announced], timeout: 2)
+        XCTAssertTrue(engine.isEQEnabled())
+        XCTAssertTrue(host.snapshot().eqEnabled, "the key's State reads it")
+
+        let before = refreshed
+        engine.switchEQ(on: false)
+        let heard = expectation(description: "the skin refreshes")
+        DispatchQueue.main.async { heard.fulfill() }
+        wait(for: [heard], timeout: 2)
+        XCTAssertGreaterThan(refreshed, before, "switched elsewhere, the skin refreshes")
+        XCTAssertFalse(host.snapshot().eqEnabled)
+
+        // Another engine's switch is not this skin's.
+        let other = AudioEngine()
+        let settled = refreshed
+        other.switchEQ(on: true)
+        let after = expectation(description: "a turn later")
+        DispatchQueue.main.async { after.fulfill() }
+        wait(for: [after], timeout: 2)
+        XCTAssertEqual(refreshed, settled)
+    }
 }

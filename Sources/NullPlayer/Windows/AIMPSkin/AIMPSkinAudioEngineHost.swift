@@ -24,6 +24,7 @@ final class AIMPSkinAudioEngineHost {
     private let onBackgroundUpdate: () -> Void
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
+    private var equalizerObserver: NSObjectProtocol?
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -76,7 +77,7 @@ final class AIMPSkinAudioEngineHost {
     var showFileInfo: ((NSWindow?) -> Void)?
 
     /// The skin's scan lamp follows the library's scan; its Night Mode follows the Mac's appearance
-    /// as it changes.
+    /// as it changes; its EQ key follows the equalizer switched elsewhere.
     init(engine: AudioEngine, onBackgroundUpdate: @escaping () -> Void) {
         self.engine = engine
         self.onBackgroundUpdate = onBackgroundUpdate
@@ -92,6 +93,12 @@ final class AIMPSkinAudioEngineHost {
         appearanceObserver = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.onBackgroundUpdate() } }
         }
+        // Switched from NullPlayer's EQ window or a menu, stopped or not: the skin's EQ key follows
+        // at once, not at the next playing tick.
+        equalizerObserver = NotificationCenter.default.addObserver(forName: .equalizerSwitched, object: engine,
+                                                                   queue: .main) { _ in
+            MainActor.assumeIsolated { onBackgroundUpdate() }
+        }
         // The session begins with whatever is playing: a track already playing has started.
         playbackDidChange()
     }
@@ -100,6 +107,8 @@ final class AIMPSkinAudioEngineHost {
     func stop() {
         scanObserver.map(NotificationCenter.default.removeObserver)
         scanObserver = nil
+        equalizerObserver.map(NotificationCenter.default.removeObserver)
+        equalizerObserver = nil
         appearanceObserver = nil
     }
 
@@ -379,7 +388,8 @@ final class AIMPSkinAudioEngineHost {
         // made miniaturizable, which this does, the skin's other windows going with it.
         case .mainMinimize: WindowManager.shared.miniaturizeAllManagedWindows()
         case .mainStayOnTop: WindowManager.shared.isAlwaysOnTop.toggle()
-        case .equalizerSwitch: engine.setEQEnabled(!engine.isEQEnabled())
+        // As NullPlayer's EQ window's ON key switches it, so that window shows the press.
+        case .equalizerSwitch: engine.switchEQ(on: !engine.isEQEnabled())
         case .mainOpenFiles: MenuActions.shared.openFile()
         case .mainDSPManager, .mainDSPManagerEQ: WindowManager.shared.toggleEqualizer()
         case .playerSeekForward, .playerSeekBackward:

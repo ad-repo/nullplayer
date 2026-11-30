@@ -424,8 +424,9 @@ extension AIMPSkinLayout {
         func look(_ frame: Int) -> Look { .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst) }
         var frame = key.fixedFrame
         guard let press = input.press else { return (look(frame), []) }
-        // Only keys have hot and pressed frames: a display that opens a menu (SL-1200's
-        // `Menu_Mask` over its label) keeps its picture under the pointer.
+        // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
+        // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under
+        // the pointer.
         if key.isKey {
             frame = interaction.pressed == control.id ? 2 : interaction.hovered == control.id ? 1 : 0
         }

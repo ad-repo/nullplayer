@@ -104,6 +104,16 @@ class EQView: NSView {
         // (Phase 16); the style is re-derived on each draw, so a repaint is the whole job.
         NotificationCenter.default.addObserver(self, selector: #selector(skinDidChange),
                                                name: .hostedSurfaceStyleDidChange, object: nil)
+        // An AIMP skin's EQ key switched it (`AudioEngine.switchEQ(on:)`): the ON key follows.
+        NotificationCenter.default.addObserver(self, selector: #selector(equalizerSwitched),
+                                               name: .equalizerSwitched, object: WindowManager.shared.audioEngine)
+    }
+
+    @objc private func equalizerSwitched() {
+        let enabled = WindowManager.shared.audioEngine.isEQEnabled()
+        guard enabled != isEnabled else { return }
+        isEnabled = enabled
+        needsDisplay = true
     }
     
     /// Handle track change for Auto EQ
@@ -773,7 +783,7 @@ class EQView: NSView {
         let metrics = self.metrics
         if metrics.onOff.contains(skinPoint) {
             isEnabled.toggle()
-            WindowManager.shared.audioEngine.setEQEnabled(isEnabled)
+            WindowManager.shared.audioEngine.switchEQ(on: isEnabled)
             needsDisplay = true
             return
         }

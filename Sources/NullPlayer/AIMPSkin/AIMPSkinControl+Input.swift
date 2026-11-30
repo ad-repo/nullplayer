@@ -75,11 +75,22 @@ extension AIMPSkinControl {
             if className == "SliderMasked", case .counter? = pressed, let down = handlers.onMouseDown {
                 press = .hold(down: down, up: handlers.onMouseUp)
                 wheel = pressed
+            } else if case .menu? = pressed, className != "Button", className != "Switch" {
+                // AIMP 5.40 opens a `PopupMenu` on the left button only on a key (A4's + key, its
+                // logo). On any other control it is the right-click menu, and a left press there
+                // moves the form as on its bare face: A4's artist line and display panels across
+                // its title bar, SL-1200's record label (`AIMPSkinTarget.Kind.face`).
+                press = .face
+                wheel = nil
             } else {
                 press = pressed
                 wheel = nil
             }
-            rightClick = Self.rightClick(bindings, index: index)
+            // A control that acts on a left click and names a `PopupMenu` opens the menu on a right
+            // click (Sony TC-RX80's EQUALIZER: on/off on the left, the skin's EQ menu on the right).
+            let popup = handlers.popupMenu.map { AIMPSkinTarget.Kind.menu(index.menuNames.contains($0) ? .custom($0) : AIMPSkinPopup($0)) }
+            let pressOpensMenu: Bool = if case .menu = press { true } else { false }
+            rightClick = Self.rightClick(bindings, index: index) ?? (pressOpensMenu ? nil : popup)
             holdAction = bindings.all("ActionOnHold").first { $0.pin == "Action" && $0.expression == nil }?.source.flatMap(AIMPAction.init)
             longClick = bindings["ActionOnLongClick"].flatMap { long in
                 long.source.flatMap { index.counterModule($0) != nil ? AIMPSkinTarget.LongClick(counter: $0, value: Int(long.expression ?? "") ?? 1) : nil }

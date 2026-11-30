@@ -270,7 +270,9 @@ window stands `t` below its top (Vilma M-212C's right speaker, -626: bottoms lev
 is centred, `b` or `t` clear (K-2's open glass lid, Sharp GF-777's handle). Without one, by name: left
 and right speakers beside the deck, anything else below. A window whose items all start hidden
 (K-2's lid, shown while the lid is open) is sized by them (`AIMPSkinRenderer.naturalSize`) and shows
-once they do. Wherever that puts it, `WindowManager.rescuedOrigin` then brings it onto a screen. Its
+once they do. The deck and the window are placed by their visible edges (`WindowManager.dockingFrame(of:)`),
+as they dock: beside the deck is frame line on frame line. Wherever that puts it,
+`WindowManager.rescuedOrigin` then brings it onto a screen. Its
 window is made only when the form is first wanted; from then it is a snap target of `WindowManager`'s
 AIMP branch, so it docks, snaps, minimizes, raises and moves with the deck like a `.wmz` view.
 

@@ -74,7 +74,9 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     click's handler) reads no window's feedback. The runtime compares snapshots by value, the
     playlist by its build (`Playlist.generation`).
   - What a press, drag or wheel notch does is the target's (`AIMPSkinTarget`): `Kind.isDraggable`,
-    `Kind.passesDragsThrough`, and `AIMPSkinStep`, a counter key's or tab selector's `Expression`
+    `Kind.passesDragsThrough`, `Kind.movesWindow` (a display's or panel's `PopupMenu` is its
+    right-click menu, a left press there moving the form: AIMP 5.40 opens one on the left button
+    only on a `Button` or `Switch`), and `AIMPSkinStep`, a counter key's or tab selector's `Expression`
     compiled once and sorted by what the wheel does with it (`ScrollDelta` is the notches, a click one). The
     view's mouse code (`AIMPSkinMainView+Mouse.swift`) dispatches on them; it reads no expression text.
   - The skin's own playlist and library forms, in a window or docked in the deck, answer the app's
@@ -85,7 +87,11 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     closes NullPlayer's beside the skin's own (`dismissFallbackSurfacesTheSkinProvides`). Its other
     windows join docking, snapping, the raise order and Snap To Default through `WindowManager`'s
     AIMP branches (`materializedAuxiliaryWindows`): AIMP is a multi-window family, not a single
-    canvas, so its deck is a centre-stack member as a `.wmz` player is. Whether they are open is the
+    canvas, so its deck is a centre-stack member as a `.wmz` player is. Every one of them docks and
+    snaps by its visible edges (`WindowManager.dockingFrame(of:)`, from the view's `dockingInsets`:
+    the first pixel of alpha 200 or more in from each side, `AIMPSkinFrame.visibleEdgeInsets`), as
+    AIMP 5.40 does: two windows' frame lines meet, their soft-shadow margins overlapping, and a
+    window snaps to a screen edge with its margin past it. Whether they are open is the
     session's; a launch's restore of the playlist or library waits for the first skin
     (`deferUntilSkinLoads`).
 - **Skins:** Skins › AIMP lists `Application Support/NullPlayer/AIMPSkins` (`AIMPSkinImporter`,

@@ -204,19 +204,24 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     /// The window's one placement: where the user last left it beside the deck; else where the skin opens it beside
     /// the deck (`clearOf` keeps it wholly on the deck's screen and off the skin's other windows).
-    /// Last, a window out of reach is moved onto a screen.
+    /// Last, a window out of reach is moved onto a screen. The skin's places are by the windows'
+    /// visible edges (`WindowManager.dockingFrame(of:)`), as they dock: beside the deck is touching it.
     private func place(_ window: NSWindow, as form: AIMPSkin.Companion, beside deck: NSWindow, scale: CGFloat) {
-        var frame = window.frame
+        let manager = WindowManager.shared
+        var origin: NSPoint
         if let offset = records?.offset(window: form.name) {
-            frame.origin = NSPoint(x: deck.frame.minX + offset.x, y: deck.frame.maxY + offset.y - frame.height)
+            origin = NSPoint(x: deck.frame.minX + offset.x, y: deck.frame.maxY + offset.y - window.frame.height)
         } else {
-            frame.origin = form.origin(size: frame.size, beside: deck.frame, scale: scale)
+            let deckFrame = manager.dockingFrame(of: deck)
+            var frame = manager.dockingFrame(of: window)
+            frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
             if let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
-                let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(\.frame)
-                frame = Self.clearOf(others, frame, on: screen, deck: deck.frame)
+                let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(manager.dockingFrame(of:))
+                frame = Self.clearOf(others, frame, on: screen, deck: deckFrame)
             }
+            origin = WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
         }
-        window.setFrameOrigin(frame.origin)
+        window.setFrameOrigin(origin)
         if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }

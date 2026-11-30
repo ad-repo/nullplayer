@@ -134,6 +134,16 @@ final class AIMPSkinMainView: NSView {
     /// through those pixels to the window behind, so a band measured from the view's own edge
     /// showed the sizing cursor where a press could not reach it, and none on the visible border.
     private(set) var sizingBounds = NSRect.zero
+    /// How far in from each side of what the window shows the skin's visible edge is, in skin pixels
+    /// (`AIMPSkinFrame.visibleEdgeInsets`), refreshed when the outline moves.
+    private var visibleEdgeInsets = NSEdgeInsets()
+    /// How far each side of the window lies outside the skin's visible edge, in window points: the
+    /// soft shadow some skins draw around their frame. `WindowManager.dockingFrame(of:)` docks and
+    /// snaps the skin's windows by what is left, as AIMP does.
+    var dockingInsets: NSEdgeInsets {
+        let e = visibleEdgeInsets
+        return NSEdgeInsets(top: e.top * uiScale, left: e.left * uiScale, bottom: e.bottom * uiScale, right: e.right * uiScale)
+    }
     /// The blur behind the window's translucent pixels (`AIMPSkinWindowContent`); nil for the probe's views.
     weak var glass: AIMPSkinGlassView?
     /// The skin `drawnFrame` was drawn for (`Generation.skin`).
@@ -261,7 +271,10 @@ final class AIMPSkinMainView: NSView {
         // After the crop: the pointer is compared in the frame's skin pixels.
         leaveMouseHandlersNoLongerUnderPointer()
         needsDisplay = true
-        if outlineMayMove || sizingBounds.isEmpty { refreshSizingBounds() }
+        if outlineMayMove || sizingBounds.isEmpty {
+            refreshSizingBounds()
+            refreshVisibleEdges()
+        }
         if outlineMayMove { updateGlass() }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
     }
@@ -429,6 +442,12 @@ final class AIMPSkinMainView: NSView {
         guard new != sizingBounds else { return }
         sizingBounds = new
         window?.invalidateCursorRects(for: self)
+    }
+
+    /// Measured in skin pixels from the frame, not the view's bounds: a form's view measures its
+    /// first frames before its window exists, and the window is placed beside the deck by them.
+    private func refreshVisibleEdges() {
+        visibleEdgeInsets = drawnFrame?.visibleEdgeInsets(of: contentRect, farthest: 40) ?? NSEdgeInsets()
     }
 
     /// Whether the skin shows a mostly opaque pixel at `point` (view points): where its visible edge is.

@@ -48,6 +48,35 @@ struct AIMPSkinFrame: Sendable {
     /// soft shadow or glow around it (which `isOpaque` counts, as a click there reaches the skin).
     func isSolid(at point: CGPoint) -> Bool { (alpha?.alpha(Int(point.x * scale), Int(point.y * scale)) ?? 0) >= 128 }
 
+    /// The alpha from which a pixel is the skin's frame line, which AIMP docks and snaps by: the
+    /// soft shadow some skins draw around their frame ramps up to about 200 over 4–18 px before it
+    /// (AIMP 5.40, A4 3.2: two forms dock with their frame lines touching, their windows overlapping
+    /// by both margins, and a form snaps to the screen edge with its margin past it).
+    static let edgeAlpha: UInt8 = 200
+
+    /// How far in from each side of `rect` (top first, as drawn) the skin's visible edge is, in skin
+    /// pixels: the first pixel at least `edgeAlpha` opaque, looked for along three lines across each
+    /// side (a notch or a rounded corner on one does not move it), at most `farthest` in. A side where
+    /// any line finds none that near is not inset, so a skin with no margin docks by its whole rect.
+    func visibleEdgeInsets(of rect: CGRect, farthest: CGFloat) -> NSEdgeInsets {
+        guard let alpha, rect.width > 0, rect.height > 0 else { return NSEdgeInsets() }
+        let reach = Int(farthest.rounded(.down))
+        func inset(_ lines: [CGFloat], _ point: (CGFloat, CGFloat) -> CGPoint) -> CGFloat {
+            CGFloat(lines.map { line in
+                (0..<reach).first { step in
+                    let p = point(line, CGFloat(step) + 0.5)
+                    return alpha.alpha(Int(p.x * scale), Int(p.y * scale)) >= Self.edgeAlpha
+                } ?? 0
+            }.min() ?? 0)
+        }
+        let rows = [0.25, 0.5, 0.75].map { rect.minY + rect.height * $0 }
+        let columns = [0.25, 0.5, 0.75].map { rect.minX + rect.width * $0 }
+        return NSEdgeInsets(top: inset(columns) { x, step in CGPoint(x: x, y: rect.minY + step) },
+                            left: inset(rows) { y, step in CGPoint(x: rect.minX + step, y: y) },
+                            bottom: inset(columns) { x, step in CGPoint(x: x, y: rect.maxY - step) },
+                            right: inset(rows) { y, step in CGPoint(x: rect.maxX - step, y: y) })
+    }
+
     /// What the frame draws, in skin pixels (`AIMPAlphaMask.drawnBounds`, which counts `image`'s).
     var drawnBounds: CGRect? {
         alpha?.drawnBounds.map {
