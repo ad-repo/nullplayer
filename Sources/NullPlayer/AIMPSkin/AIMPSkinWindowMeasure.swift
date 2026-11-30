@@ -94,7 +94,8 @@ extension AIMPSkinRenderer {
         // width too: AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is
         // dragged, where NullPlayer stretched it and left black where its pictures stop.
         let top = form.items.filter { docking.flow.isShown($0) }
-        if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth }) {
+        // Only where the top items stack, each the window's width: in a row they share it.
+        if !form.layout.isRow, !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth }) {
             let width = docking.size(item).width
             if width > 0 { return width }
         }

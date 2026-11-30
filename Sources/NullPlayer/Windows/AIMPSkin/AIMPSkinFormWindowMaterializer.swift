@@ -221,7 +221,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             Self.fit(form.window, to: view)
             guard let deckFrame, let place = places[name], ratio.isFinite, ratio > 0 else { continue }
             let frame = Self.kept(place, by: ratio, beside: deckFrame, size: manager.dockingFrame(of: form.window).size)
-            form.window.setFrameOrigin(WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: form.window)).origin)
+            // A programmatic move: `windowDidMove` would otherwise snap the kept place to a screen edge.
+            manager.withProgrammaticWindowFrameChange {
+                form.window.setFrameOrigin(WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: form.window)).origin)
+            }
         }
     }
 

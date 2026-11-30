@@ -7142,7 +7142,9 @@ class WindowManager {
         if let screen = window.screen ?? NSScreen.main {
             var maxAllowedY = screen.visibleFrame.maxY + topOverhang(window) - window.frame.height
             for dockedWindow in dockedWindowsToMove {
-                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)], offset.y > 0 {
+                // Every carried window, below too: AIMP windows' top margins differ, so one carried
+                // below the dragged window can still stand past the top.
+                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)] {
                     let clampForDocked = screen.visibleFrame.maxY + topOverhang(dockedWindow)
                         - offset.y - dockedWindow.frame.height
                     maxAllowedY = min(maxAllowedY, clampForDocked)

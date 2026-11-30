@@ -234,3 +234,9 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
     in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
     Euphoria Lux's height when its bottom edge was dragged; NullPlayer still sizes it by height.
+42. **CodeRabbit round 9 advisories** (2026-11-30, no code change yet): (a) a skin script can open
+    the native file/URL dialogs or reveal the playing track in Finder without a fresh user action,
+    where quit and clipboard writes need one; (b) installing AIMP skins publishes the validated
+    copies one file at a time, so an interruption can leave a partial batch; (c) a superseded skin
+    load's ordinary error can still reach the AIMP caller and clear a newer skin. Each needs a
+    decision on how far to go; none seen in use.
