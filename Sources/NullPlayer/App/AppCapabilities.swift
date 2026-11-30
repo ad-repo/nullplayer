@@ -17,6 +17,7 @@ enum AppFeature {
     case wmpSkinMode
     case audionFaceMode
     case soniqueSkinMode
+    case cubeMode
     case compactWindowVisualsMenu
 }
 

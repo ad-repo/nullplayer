@@ -16,26 +16,19 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     /// collapses both to one row, which is what every other list in the app does.
     private var selectedRows: Set<Int> = []
 
-    /// The `.wal` window's current UI Size, read live so a scale change needs no re-creation.
-    ///
-    /// This is only the **fallback** the embedded library uses before the view layer pushes it a
-    /// resolved content scale (UI Size × Text Size). It cannot be the whole answer, because Text Size
-    /// is resolved against the *hosting scene's* canvas and the bridge is shared by every window.
-    var libraryContentScaleFallback: (() -> CGFloat)?
-    /// How the embedded browser asks for the server-link sheet, since it has no classic controller.
-    var linkSheetPresenter: (() -> Void)?
-    private var librarySurface: WinampModernLibrarySurface?
+    /// The library browser and visualization engine this skin's holders show: the skin's own, or
+    /// the cube's when the skin is a cube face (`WinampModernHostedSurfaces`).
+    let surfaces: WinampModernHostedSurfaces
     private var videoSurface: WinampModernVideoSurface?
     private weak var videoHolder: NSView?
-    private var visualizationSurface: WinampModernVisualizationSurface?
     private var hostedWindowSurfaces: [WinampModernHostedWindowID: WinampModernHostedSurface] = [:]
     /// The visualization surface if one has been created, without creating one.
-    var currentVisualizationSurface: WinampModernVisualizationSurface? { visualizationSurface }
+    var currentVisualizationSurface: WinampModernVisualizationSurface? { surfaces.visualization }
     /// The video surface if one has been created, without creating one.
     var currentVideoSurface: WinampModernVideoSurface? { videoSurface }
     /// The surface if one has been created, without creating one — session restore must not
     /// instantiate a browser for a skin that never asked for it.
-    var currentLibrarySurface: WinampModernLibrarySurface? { librarySurface }
+    var currentLibrarySurface: WinampModernLibrarySurface? { surfaces.library }
     /// A future `WindowManager` route must be able to inspect a hosted adapter without creating it.
     func currentHostedWindowSurface(id: WinampModernHostedWindowID) -> WinampModernHostedSurface? {
         hostedWindowSurfaces[id]
@@ -43,9 +36,11 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     var hostedWindowSurfaceContextProvider: ((WinampModernHostedWindowID)
         -> WinampModernHostedSurfaceContext)?
 
-    init(engine: AudioEngine, browserVFS: WalVirtualFileSystem? = nil) {
+    init(engine: AudioEngine, browserVFS: WalVirtualFileSystem? = nil,
+         surfaces: WinampModernHostedSurfaces = WinampModernHostedSurfaces()) {
         self.engine = engine
         self.browserVFS = browserVFS
+        self.surfaces = surfaces
     }
 
     // MARK: - Playlist
@@ -278,20 +273,12 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
 
     /// The real library browser, embedded in the skin's own holder (Phase 13.8).
     ///
-    /// The bridge owns it rather than the view layer, so it survives a layout switch that removes and
-    /// re-adds the holder's subview, and so browse mode can be saved and restored through the
-    /// provider protocol. One per skin: a second holder for the same component reuses this surface's
-    /// state rather than opening a second browser against the same servers.
+    /// The bridge's `surfaces` own it rather than the view layer, so it survives a layout switch that
+    /// removes and re-adds the holder's subview, and so browse mode can be saved and restored through
+    /// the provider protocol. One per skin (per cube): a second holder for the same component reuses
+    /// this surface's state rather than opening a second browser against the same servers.
     @MainActor
-    func makeLibrarySurface() -> WinampModernLibrarySurface? {
-        if let librarySurface { return librarySurface }
-        let surface = WinampModernLibrarySurfaceView(
-            frame: NSRect(x: 0, y: 0, width: 400, height: 300),
-            contentScaleFallback: { [weak self] in self?.libraryContentScaleFallback?() ?? 1 },
-            presentLinkSheet: { [weak self] in self?.linkSheetPresenter?() })
-        librarySurface = surface
-        return surface
-    }
+    func makeLibrarySurface() -> WinampModernLibrarySurface? { surfaces.makeLibrary() }
 
     /// One non-persistent WebKit instance per `<browser>` object. The view layer owns it; the bridge
     /// supplies only the loaded skin's read-only VFS for local HTML and related resources.
@@ -305,10 +292,7 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
 
     /// Release the embedded browser. The view layer tears the surface down first; this only drops the
     /// bridge's own reference, and is safe to call twice.
-    func releaseLibrarySurface() {
-        librarySurface?.prepareForUITeardown()
-        librarySurface = nil
-    }
+    func releaseLibrarySurface() { surfaces.releaseLibrary() }
 
     // MARK: - Video
 
@@ -361,20 +345,11 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     /// One per skin, owned here for the library surface's reasons: it must survive a layout switch
     /// that removes and re-adds the holder's subview, and a second holder for the same component
     /// must reuse it rather than stand up a second OpenGL engine against the same audio.
-    func makeVisualizationSurface() -> WinampModernVisualizationSurface? {
-        if let visualizationSurface { return visualizationSurface }
-        guard let surface = WinampModernVisualizationSurfaceView(
-            surfaceFrame: NSRect(x: 0, y: 0, width: 320, height: 240)) else { return nil }
-        visualizationSurface = surface
-        return surface
-    }
+    func makeVisualizationSurface() -> WinampModernVisualizationSurface? { surfaces.makeVisualization() }
 
     /// Stop the engine and drop the surface. The view layer tears the surface down first; this only
     /// drops the bridge's own reference, and is safe to call twice.
-    func releaseVisualizationSurface() {
-        visualizationSurface?.prepareForUITeardown()
-        visualizationSurface = nil
-    }
+    func releaseVisualizationSurface() { surfaces.releaseVisualization() }
 
     // MARK: - Hosted windows
 

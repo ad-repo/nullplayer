@@ -1,0 +1,52 @@
+import Foundation
+
+/// What the cube remembers between launches: the six skins, the size and the face in front.
+enum CubeState {
+    private static let skinsKey = "cubeFaceSkins"
+    private static let sizeKey = "cubeSize"
+    private static let frontKey = "cubeFront"
+
+    /// Six ClassicPro skins from the corpus, in face order, used until the user picks.
+    static let defaultSkinNames = ["2222-cPro__Bento", "cPro__cMP12_1", "cPro__Royale_XP",
+                                   "cPro__FlaT", "cPro__Steam_1_1_1_1", "cPro__Classix"]
+
+    /// The skin on each face, in face order: the user's picks, or the defaults until there are any.
+    /// A face whose skin is not installed gets the next installed ClassicPro skin no face has.
+    static var faceSkinNames: [String] {
+        get {
+            let saved = UserDefaults.standard.stringArray(forKey: skinsKey) ?? []
+            return filling(saved.count == CubeFace.allCases.count ? saved : defaultSkinNames,
+                           from: CubeWindowController.classicProSkins().map(\.name))
+        }
+        set { UserDefaults.standard.set(newValue, forKey: skinsKey) }
+    }
+
+    /// `names` with every name `installed` lacks replaced by the next installed one not in `names`;
+    /// kept when there is none left, so that face stays empty.
+    static func filling(_ names: [String], from installed: [String]) -> [String] {
+        var spare = installed.filter { !names.contains($0) }.makeIterator()
+        return names.map { installed.contains($0) ? $0 : spare.next() ?? $0 }
+    }
+
+    /// One skin, one face: a skin's settings are stored per skin, so two faces would share them.
+    static func skin(_ name: String, isOnAnotherFaceThan face: CubeFace, in names: [String]) -> Bool {
+        names.indices.contains { $0 != face.rawValue && names[$0] == name }
+    }
+
+    static var size: CubeSize? {
+        get {
+            guard let values = UserDefaults.standard.array(forKey: sizeKey) as? [Double], values.count == 3
+            else { return nil }
+            return CubeSize(width: values[0], height: values[1], depth: values[2])
+        }
+        set {
+            UserDefaults.standard.set(newValue.map { [Double($0.width), Double($0.height), Double($0.depth)] },
+                                      forKey: sizeKey)
+        }
+    }
+
+    static var front: CubeFace {
+        get { CubeFace(rawValue: UserDefaults.standard.integer(forKey: frontKey)) ?? .front }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: frontKey) }
+    }
+}

@@ -648,22 +648,6 @@ final class WasabiTextMetrics {
     /// cap drew it at 57% of that size.
     private static let maximumPixelHeight = 512.0
 
-    /// The one place a component's own text comes from.
-    ///
-    /// A skin's playlist status line is `<text id="PE_Info">`, whose contents Winamp fills in from the
-    /// playlist component. The renderer draws it and a script measures it with `getAutoWidth()`, so
-    /// both have to ask the same question — and neither may reach into the component host directly
-    /// (the script runtime has no host adapter, and the measurement runs in the headless harness).
-    /// The window controller installs this; unset, a `PE_Info` simply reads empty.
-    static var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)?
-
-    /// The name beside the thinger: `<text display="componentbucket">` reads whichever icon the
-    /// bucket has the focus on (B34). Installed alongside `componentTextProvider` and for the same
-    /// reason — the state is the loaded skin's, and neither the renderer's static text resolution nor
-    /// a script's `getAutoWidth()` has a route to it. Unset, the caption reads empty, which is what
-    /// it did before there were any icons.
-    static var componentBucketTextProvider: (() -> String?)?
-
     /// Whether this object's content comes from the **host** rather than from its own markup — a
     /// `display=` binding, a songticker, or the playlist status line. Only these can change without a
     /// script touching them, so only these are worth polling for `onTextChanged`.
@@ -724,7 +708,7 @@ final class WasabiTextMetrics {
         // total time). Matching only the id left Defix's script reading an empty string, so
         // `onTextChanged` never fired and both readouts sat on their XML placeholder, "-".
         if isPlaylistStatusLine(object) {
-            return componentTextProvider?()?.infoLine ?? ""
+            return host.componentTextProvider?()?.infoLine ?? ""
         }
         // A script's `setAlternateText` *overrides* the content for as long as it is set (MMD3 shows
         // its SEEK/VOLUME/BASS/TREBLE readouts on the song ticker this way). The XML attribute of the
@@ -791,7 +775,7 @@ final class WasabiTextMetrics {
         // which is the only way MMD3's KBPS/KHZ fields are ever filled in.
         case "songinfo": return host.songInfoText
         // The thinger's caption — the component its strip is pointing at.
-        case "componentbucket": return componentBucketTextProvider?() ?? ""
+        case "componentbucket": return host.componentBucketTextProvider?() ?? ""
         default:
             if object.tag.is(.songticker) {
                 return host.trackDisplayTitle

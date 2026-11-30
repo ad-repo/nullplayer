@@ -1,0 +1,98 @@
+import AppKit
+
+/// The cube's menu — "Face N ▸ skin" and "Size ▸ edge" — for its own right-click and the Skins menu.
+extension CubeWindowController {
+    /// The edges the Size menu offers, in points.
+    static let menuEdges: [(title: String, edge: CGFloat)] = [("Small", 400), ("Medium", 500), ("Large", 600),
+                                                              ("Extra Large", 750)]
+
+    /// The installed skins offered for a face: those whose name says ClassicPro. A skin is still
+    /// only kept if it actually reads the engine (`selectSkin`).
+    static func classicProSkins() -> [WinampModernImportedSkin] {
+        WinampModernSkinImporter.shared.installedSkins()
+            .filter { $0.name.range(of: "cpro", options: .caseInsensitive) != nil
+                || $0.name.range(of: "classicpro", options: .caseInsensitive) != nil }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Usable before cube mode is on: a choice made then is saved and used when the cube opens.
+    static func cubeMenu() -> NSMenu {
+        let menu = NSMenu()
+        let names = CubeState.faceSkinNames
+        let skins = classicProSkins()
+        for face in CubeFace.allCases {
+            let item = NSMenuItem(title: "Face \(face.rawValue + 1): \(names[face.rawValue])", action: nil,
+                                  keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for skin in skins {
+                let choice = NSMenuItem(title: skin.name, action: #selector(CubeMenuTarget.chooseSkin(_:)),
+                                        keyEquivalent: "")
+                choice.target = CubeMenuTarget.shared
+                choice.representedObject = CubeMenuTarget.Choice(face: face, url: skin.archiveURL)
+                choice.state = names[face.rawValue] == skin.name ? .on : .off
+                choice.isEnabled = !CubeState.skin(skin.name, isOnAnotherFaceThan: face, in: names)
+                submenu.addItem(choice)
+            }
+            item.submenu = submenu
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
+        let sizes = NSMenu()
+        let current = CubeState.size?.width
+        for (title, edge) in menuEdges {
+            let choice = NSMenuItem(title: "\(title) (\(Int(edge)))", action: #selector(CubeMenuTarget.chooseSize(_:)),
+                                    keyEquivalent: "")
+            choice.target = CubeMenuTarget.shared
+            choice.representedObject = edge
+            choice.state = current == edge ? .on : .off
+            sizes.addItem(choice)
+        }
+        sizeItem.submenu = sizes
+        menu.addItem(sizeItem)
+        return menu
+    }
+
+    /// The Skins menu's Cube submenu: the switch, then the faces.
+    static func familyMenu() -> NSMenu {
+        let menu = cubeMenu()
+        guard WindowManager.shared.uiMode != .cube else { return menu }
+        let switchItem = NSMenuItem(title: "Switch to Cube", action: #selector(CubeMenuTarget.switchToCube),
+                                    keyEquivalent: "")
+        switchItem.target = CubeMenuTarget.shared
+        menu.insertItem(switchItem, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+}
+
+/// The cube menu's target: menus are built before, and outlive, any one cube controller.
+final class CubeMenuTarget: NSObject {
+    static let shared = CubeMenuTarget()
+
+    struct Choice {
+        let face: CubeFace
+        let url: URL
+    }
+
+    @objc func switchToCube() { WindowManager.shared.reloadUI(to: .cube) }
+
+    @objc func chooseSize(_ sender: NSMenuItem) {
+        guard let edge = sender.representedObject as? CGFloat else { return }
+        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController { return cube.setEdge(edge) }
+        CubeState.size = CubeSize(edge: edge)
+    }
+
+    @objc func chooseSkin(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? Choice else { return }
+        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController {
+            return cube.selectSkin(choice.url, for: choice.face)
+        }
+        var names = CubeState.faceSkinNames
+        let name = choice.url.deletingPathExtension().lastPathComponent
+        guard !CubeState.skin(name, isOnAnotherFaceThan: choice.face, in: names) else { return NSSound.beep() }
+        names[choice.face.rawValue] = name
+        CubeState.faceSkinNames = names
+    }
+}

@@ -114,6 +114,27 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     // MARK: Layout
 
+    /// The row at the top stays at the top across a width change. The column count follows the
+    /// width, so the old offset in points would land in another part of the grid: resizing the
+    /// library, or a cube face showing the one browser in a holder of its own width.
+    override func setFrameSize(_ newSize: NSSize) {
+        guard newSize.width != bounds.width, bounds.width > 0, rowHeight > 0 else { return super.setFrameSize(newSize) }
+        let old = (offset: scrollOffset, rowHeight: rowHeight, columns: columns)
+        super.setFrameSize(newSize)
+        scrollOffset = Self.offset(keepingTopRowOf: old.offset, rowHeight: old.rowHeight, columns: old.columns,
+                                   newRowHeight: rowHeight, newColumns: columns)
+        needsLayout = true
+    }
+
+    /// The offset that puts the row holding the old top row's first item at the top again, as far
+    /// into it as the old one was scrolled.
+    static func offset(keepingTopRowOf offset: CGFloat, rowHeight: CGFloat, columns: Int,
+                       newRowHeight: CGFloat, newColumns: Int) -> CGFloat {
+        let rowsScrolled = offset / rowHeight
+        let topItem = Int(rowsScrolled) * columns
+        return (CGFloat(topItem / newColumns) + rowsScrolled.truncatingRemainder(dividingBy: 1)) * newRowHeight
+    }
+
     override func layout() {
         super.layout()
         scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)

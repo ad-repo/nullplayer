@@ -105,6 +105,9 @@ extension ContextMenuBuilder {
                 skinMenuItem($0.name, #selector(MenuActions.selectSoniqueSkin(_:)), representedObject: $0.name,
                              isOn: isActive && importer.selection.name == $0.name)
             }
+        // The cube picks a skin per face, from its own submenu.
+        case .cube:
+            return []
         }
     }
 
@@ -702,6 +705,8 @@ extension MenuActions {
         case .sonique:
             guard AppCapabilities.supports(.soniqueSkinMode) else { return nil }
             return SoniqueSkinImporter().selection.name.map { .sonique(name: $0) }
+        case .cube:
+            return nil
         }
     }
 

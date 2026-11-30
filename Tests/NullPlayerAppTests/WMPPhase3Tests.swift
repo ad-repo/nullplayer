@@ -31,6 +31,7 @@ final class WMPPhase3Tests: XCTestCase {
                     case .wmp: XCTAssertTrue(controller is WMPMainWindowController)
                     case .audion: XCTAssertTrue(controller is AudionFaceMainWindowController)
                     case .sonique: XCTAssertTrue(controller is SoniqueSkinMainWindowController)
+                    case .cube: XCTAssertTrue(controller is CubeWindowController)
                     }
                     controller.prepareForUITeardown()
                     controller.window?.close()

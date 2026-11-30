@@ -1011,17 +1011,15 @@ final class WinampModernPhase13Tests: XCTestCase {
         let info = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "PE_Info").first)
         let host = TestHost()
 
-        WasabiTextMetrics.componentTextProvider = nil
         XCTAssertEqual(WasabiTextMetrics.content(of: info, host: host), "",
                        "with no playlist component the status line is empty, not a literal")
 
-        WasabiTextMetrics.componentTextProvider = {
+        host.componentTextProvider = {
             WinampModernPlaylistSnapshot(
                 rows: [WinampModernPlaylistRow(title: "A", duration: 90, isCurrent: true),
                        WinampModernPlaylistRow(title: "B", duration: 30, isCurrent: false)],
                 currentIndex: 0, selectedIndex: 1)
         }
-        addTeardownBlock { WasabiTextMetrics.componentTextProvider = nil }
         XCTAssertEqual(WasabiTextMetrics.content(of: info, host: host), "0:30/2:00")
 
         // The measurement a script gets is of that same string.
@@ -1049,12 +1047,11 @@ final class WinampModernPhase13Tests: XCTestCase {
         </WasabiXML>
         """)
         let host = TestHost()
-        WasabiTextMetrics.componentTextProvider = {
+        host.componentTextProvider = {
             WinampModernPlaylistSnapshot(
                 rows: [WinampModernPlaylistRow(title: "A", duration: 90, isCurrent: true)],
                 currentIndex: 0, selectedIndex: 0)
         }
-        addTeardownBlock { WasabiTextMetrics.componentTextProvider = nil }
 
         let byDisplay = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "info.input").first)
         let byID = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "PE_Info").first)
@@ -1128,9 +1125,9 @@ final class WinampModernPhase13Tests: XCTestCase {
           </container>
         </WasabiXML>
         """)
-        let runtime = try WinampModernScriptRuntime(loadedSkin: loaded, host: TestHost())
+        let host = TestHost()
+        let runtime = try WinampModernScriptRuntime(loadedSkin: loaded, host: host)
         addTeardownBlock { runtime.teardown() }
-        addTeardownBlock { WasabiTextMetrics.componentTextProvider = nil }
 
         let bound = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "info.input").first)
         let literal = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "literal").first)
@@ -1139,16 +1136,16 @@ final class WinampModernPhase13Tests: XCTestCase {
                        "a literal cannot change, so polling it would only produce false events")
 
         // Empty content announces nothing — there is no opening value to report yet.
-        WasabiTextMetrics.componentTextProvider = { nil }
+        host.componentTextProvider = { nil }
         runtime.refreshBoundText()
 
-        WasabiTextMetrics.componentTextProvider = {
+        host.componentTextProvider = {
             WinampModernPlaylistSnapshot(
                 rows: [WinampModernPlaylistRow(title: "a", duration: 120, isCurrent: true)],
                 currentIndex: 0, selectedIndex: 0)
         }
         runtime.refreshBoundText()
-        XCTAssertEqual(WasabiTextMetrics.content(of: bound, host: TestHost()), "2:00/2:00",
+        XCTAssertEqual(WasabiTextMetrics.content(of: bound, host: host), "2:00/2:00",
                        "and the content the event carries is the status line itself")
         XCTAssertEqual(runtime.lastDispatchedTextForTesting(bound), "2:00/2:00",
                        "the *first* real value must fire: a queue populated before the first poll "
@@ -1761,6 +1758,7 @@ final class WinampModernPhase13Tests: XCTestCase {
     }
 
     private final class TestHost: WinampModernHost {
+        var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)?
         var playbackState: PlaybackState = .stopped
         var currentTime: TimeInterval = 0
         var duration: TimeInterval = 0

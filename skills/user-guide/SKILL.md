@@ -55,6 +55,17 @@ up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
+### Cube
+
+**Skins ▸ Cube ▸ Switch to Cube** puts six ClassicPro (cPro) `.wal` skins on the faces of one cube.
+The face in front is a full player; drag the scene, a skin's title bar or ⌥-drag anywhere to turn
+it, flick to spin it, or press ⌘-arrow for a quarter turn. ⌘-drag moves the window. **Face N** in
+the same menu picks each face's skin; a skin can be on only one face.
+**Size** sets the cube to Small, Medium, Large or Extra Large; skin resize handles do nothing on the
+cube. Every face keeps playing while it turns, and the faces share one Media Library and one
+visualizer: browse on one face and the others show the same place. Each skin keeps its own open tab.
+See `skills/cube-mode`.
+
 ### Windows
 
 | Window | Description | Toggle |

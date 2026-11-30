@@ -52,7 +52,9 @@ final class WinampModernFrames {
     private let damageCheck: WinampModernDamageCheck?
     private let queue = DispatchQueue(label: "NullPlayer.WinampModernCanvas", qos: .userInteractive)
     /// Paces partial frames to the display; paused whenever nothing is owed.
-    private let link: CADisplayLink
+    private var link: CADisplayLink
+    /// Makes `link`: asked again by `relink()`, because what it answers can change.
+    private let displayLink: (Any, Selector) -> CADisplayLink
     private let clock = FrameClock()
     /// The scene for `rects` (canvas pixels), recorded on the main thread.
     private let record: (Geometry, [CGRect]) -> WinampModernCanvas.Job
@@ -115,20 +117,36 @@ final class WinampModernFrames {
 
     /// `displayLink` is the view's (`NSView.displayLink(target:selector:)`), so it follows the
     /// window's display.
-    init(label: String, displayLink: (Any, Selector) -> CADisplayLink,
+    init(label: String, displayLink: @escaping (Any, Selector) -> CADisplayLink,
          record: @escaping (Geometry, [CGRect]) -> WinampModernCanvas.Job,
          present: @escaping (WinampModernCanvas.Frame, [NSRect]) -> Void) {
         self.record = record
         self.present = present
         damageCheck = WinampModernDamageCheck.isEnabled ? WinampModernDamageCheck(label: label) : nil
-        link = displayLink(clock, #selector(FrameClock.tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        link.isPaused = true
-        link.add(to: .main, forMode: .common)
+        self.displayLink = displayLink
+        link = Self.makeLink(displayLink, clock: clock)
         clock.frames = self
     }
 
     deinit { link.invalidate() }
+
+    /// Make the link again, keeping whether a frame is owed: the view's hosting changed, and a cube
+    /// face is paced by the cube's (`WinampModernViewHosting.displayLinkSource`) because AppKit never
+    /// fires a hidden view's link, and every face is hidden while the cube turns.
+    func relink() {
+        let isPaused = link.isPaused
+        link.invalidate()
+        link = Self.makeLink(displayLink, clock: clock)
+        link.isPaused = isPaused
+    }
+
+    private static func makeLink(_ displayLink: (Any, Selector) -> CADisplayLink, clock: FrameClock) -> CADisplayLink {
+        let link = displayLink(clock, #selector(FrameClock.tick))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.isPaused = true
+        link.add(to: .main, forMode: .common)
+        return link
+    }
 
     /// Ask for `rect` (view points) to be redrawn at the end of this runloop turn. A hidden window
     /// keeps no dirt — a script repainting 30 times a second would otherwise grow the list for as
@@ -252,9 +270,15 @@ extension WinampModernMainView {
     /// This view's frames. Unowned: they are the view's alone and never outlive it.
     func makeFrames() -> WinampModernFrames {
         WinampModernFrames(label: renderer.container.xmlID ?? renderer.container.typeName,
-                           displayLink: { [unowned self] target, selector in displayLink(target: target, selector: selector) },
+                           displayLink: { [unowned self] in frameDisplayLink(target: $0, selector: $1) },
                            record: { [unowned self] geometry, rects in canvasJob(geometry, rects: rects) },
                            present: { [unowned self] frame, rects in present(frame, rects: rects) })
+    }
+
+    /// The display link that paces this view's frames: the hosting's when hosted, so a hidden cube
+    /// face still paints while it turns into view; the view's own otherwise.
+    func frameDisplayLink(target: Any, selector: Selector) -> CADisplayLink {
+        (viewHosting?.displayLinkSource ?? self).displayLink(target: target, selector: selector)
     }
 
     /// Size the canvas to the bounds and the window's backing. Every resize, display move and UI
@@ -293,6 +317,7 @@ extension WinampModernMainView {
         if layer.contentsScale != scale { layer.contentsScale = scale }
         if layer.contentsGravity != .bottomLeft { layer.contentsGravity = .bottomLeft }
         layer.contents = frame.picture
+        onFramePresented?(frame.picture)
         if frame.outline != nil { presentHoleBacking(frame.holes?.backing, in: layer, scale: scale) }
     }
 
@@ -330,7 +355,7 @@ extension WinampModernMainView {
         // Which of `activealpha`/`inactivealpha` every object paints at. Read here rather than
         // cached on the notification: a window can lose key without either notification reaching us
         // (the app deactivating, a sheet), and the read is one Boolean.
-        renderer.isWindowActive = window?.isKeyWindow ?? true
+        renderer.isWindowActive = windowIsActive
         return renderer.canvasJob(pixelWidth: geometry.pixelWidth, pixelHeight: geometry.pixelHeight,
                                   scale: geometry.scale, rects: rects, colorSpace: geometry.colorSpace,
                                   skinScale: skinScale,
@@ -341,7 +366,7 @@ extension WinampModernMainView {
     /// A window too large for a canvas draws straight into AppKit's context, as a translucent layout
     /// once did. Its shadow keeps its last shape.
     func drawDirectly(in context: CGContext) {
-        renderer.isWindowActive = window?.isKeyWindow ?? true
+        renderer.isWindowActive = windowIsActive
         // A display-list context arrives at CTM 1.0 and is replayed at the backing scale, a bitmap
         // one already carries it (B80).
         let contextScale = abs(context.ctm.a)

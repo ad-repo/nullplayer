@@ -212,12 +212,12 @@ final class WinampModernRenderDumpTests: XCTestCase {
                     current = value
                 }
             }
-            let host = RenderComponentHost(count: max(0, count), current: current)
-            playlistHost = host
-            runtime.componentHost = host
-            WasabiTextMetrics.componentTextProvider = { [weak host] in host?.playlistSnapshot() }
+            let component = RenderComponentHost(count: max(0, count), current: current)
+            playlistHost = component
+            runtime.componentHost = component
+            host.componentTextProvider = { [weak component] in component?.playlistSnapshot() }
             runtime.hooks.playlistRevealRowRequested = { print("PLAYLIST reveal row=\($0)") }
-            print("PLAYLIST before: \(host.describe())")
+            print("PLAYLIST before: \(component.describe())")
         }
 
         // `layout.setScale(f)` — a skin driving the host's **UI Size** (Phase 46, B12). The harness
@@ -340,7 +340,7 @@ final class WinampModernRenderDumpTests: XCTestCase {
             // playlist is edited, which is the only thing that raises the event.
             runtime.refreshBoundText()
             if playlistHost == nil {
-                WasabiTextMetrics.componentTextProvider = {
+                host.componentTextProvider = {
                     WinampModernPlaylistSnapshot(
                         rows: (0..<3).map { WinampModernPlaylistRow(title: "t\($0)", duration: 120, isCurrent: $0 == 0) },
                         currentIndex: 0, selectedIndex: 0)
@@ -2037,6 +2037,7 @@ final class WinampModernRenderDumpTests: XCTestCase {
     }
 
     private final class RenderHost: WinampModernHost {
+        var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)?
         var playbackState: PlaybackState = .playing
         var currentTime: TimeInterval = 73
         var duration: TimeInterval = 245
