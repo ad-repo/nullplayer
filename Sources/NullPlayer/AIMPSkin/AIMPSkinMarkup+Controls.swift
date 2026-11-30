@@ -181,7 +181,10 @@ extension AIMPControlClass {
         func slider(seek: Bool) -> AIMPControlClass {
             .slider(Slider(isSeek: seek, isVertical: name == "SliderVertical" || props["Orientation"]?.reference == "oVertical",
                            thumb: props["SkinThumb"]?.reference,
-                           progressColor: AIMPSkinColor(props["ColorProgress"]), color: AIMPSkinColor(props["Color"])))
+                           // A slider's own `Waveform` colours where it gives them (DEFIX Hi-End's seek
+                           // slider: the played part in `Skin.Color.Spect.1`, the rest `Spectdark`).
+                           progressColor: AIMPSkinColor(props["Waveform"]?.named["ColorProgress"]) ?? AIMPSkinColor(props["ColorProgress"]),
+                           color: AIMPSkinColor(props["Waveform"]?.named["Color"]) ?? AIMPSkinColor(props["Color"])))
         }
         let digits = Digits(places: integer("Digits"), indent: integer("IndentBetweenDigits") ?? 0)
         let spectrum = Spectrum(columns: integer("ColumnsCount") ?? 16, indent: CGFloat(integer("ColumnsIndent") ?? 1),

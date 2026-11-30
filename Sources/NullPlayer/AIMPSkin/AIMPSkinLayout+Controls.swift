@@ -284,10 +284,12 @@ extension AIMPSkinLayout {
         case .spectrum(let spectrum): return (.spectrum(spectrum), [])
         case .selector:
             return selector(control, image: image, name: name, in: rect)
-        // A seek bar bound to the track's `Waveform` draws it, once NullPlayer has worked it out (M5's
-        // wave progress bars): played part in `ColorProgress`, else AIMP's orange; the rest in
-        // `Color`, else a half-clear grey the bar's times read over; its thumb, a line, where it plays.
-        case .slider(let slider) where slider.isSeek && control.bindings["Waveform"] != nil && !host.player.waveform.isEmpty:
+        // A seek bar, or any slider, bound to the track's `Waveform` draws it, once NullPlayer has
+        // worked it out (M5's wave progress bars; DEFIX Hi-End's `SliderHorizontal2`, a plain slider
+        // bound to the track's position): played part in `ColorProgress`, else AIMP's orange; the
+        // rest in `Color`, else a half-clear grey the bar's times read over; its thumb, a line, where
+        // it plays.
+        case .slider(let slider) where control.bindings["Waveform"]?.source == "prvPlayingFileInfo" && !host.player.waveform.isEmpty:
             return (.trackWaveform(peaks: host.player.waveform, played: host.player.position, background: nil,
                               content: flow.visibleColor(slider.progressColor) ?? 0xFFFF_970A,
                               rest: flow.visibleColor(slider.color) ?? 0x8080_8080,
