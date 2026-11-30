@@ -12,7 +12,7 @@ final class CubeZenBackdrop {
 
     init?(screen: NSScreen, onExit: @escaping () -> Void) {
         guard let surface = WinampModernVisualizationSurfaceView(
-            surfaceFrame: NSRect(origin: .zero, size: screen.frame.size), isBackdrop: true) else { return nil }
+            surfaceFrame: NSRect(origin: .zero, size: screen.frame.size), owner: .standalone) else { return nil }
         self.surface = surface
         window = CubeWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
