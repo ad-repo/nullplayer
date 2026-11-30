@@ -107,7 +107,7 @@ extension AIMPSkinAIMP3.Shape {
             return backed(screen)
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }
-            if key == "infobar" || key == "countlabel" || key == "lengthlabel" { spec.font = object.font }
+            if key == "infobar" || key == "countlabel" || key == "lengthlabel" || key == "quicksearch" { spec.font = object.font }
             if key == "countlabel" || key == "lengthlabel" { align() }
         }
         return [spec]
@@ -145,6 +145,11 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = orientation == 0 ? .sliderVertical : .slider
             if thumb { spec.thumb = spec.name + "_thumb" }
             bind(provider, "Action", "Action")
+        } else if key == "quicksearch" {
+            // The playlist's quick search box. AIMP 5.40 shows "Quick search" in it until it is
+            // typed into (Vega AIO; its `QuickSearchBtn` arrow starts typing, `acSearchQuick`).
+            spec.isSearch = true
+            spec.caption = "Quick search"
         } else if key == "infobar" {
             spec.type = .runningLine
         } else if key == "countlabel" || key == "lengthlabel" {
@@ -164,7 +169,7 @@ extension AIMPSkinAIMP3.Shape {
         "tageditbtn": "acSendToTagEditor", "tagedit": "acSendToTagEditor", "eqbtn": "acEqualizerShow",
         "plsbtn": "acPlaylistShow", "lib": "acMainShowMusicLibrary", "visualbtn": "acVisualizationShow",
         "dspbtn": "acMainDSPManager", "capradio": "acPlayerRadioCapture",
-        "visprev": "acVisualPrev", "visnext": "acVisualNext",
+        "visprev": "acVisualPrev", "visnext": "acVisualNext", "quicksearchbtn": "acSearchQuick",
         "qficopyfile": "acPlayableFileCopyFileToClipboard", "qficopyfileinfo": "acPlayableFileCopyInfoToClipboard",
     ]
     private static let switches = ["shuffle": "acPlayerShuffle", "repeat_": "acPlayerRepeat", "stayontop": "acMainStayOnTop",
@@ -174,7 +179,11 @@ extension AIMPSkinAIMP3.Shape {
     /// AIMP's sound-effect sliders, which have no NullPlayer counterpart.
     private static let effects = ["chorus": "prvChorus", "flanger": "prvFlanger", "echo": "prvEcho", "reverb": "prvReverb"]
     private static let menus = ["menubtn": "pmMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
-                                "miscbtn": "pmMisc", "plsopt": "pmPlaylist", "btnplaylistslistmenu": "pmPlaylists"]
+                                "miscbtn": "pmMisc",
+                                // As AIMP 5.40 opens them under Vega AIO's two keys: the playback
+                                // options (jump to the next playlist, repeat it, stand by) and the
+                                // list of playlists; NullPlayer has neither (`AIMPSkinPopup.unavailable`).
+                                "plsopt": "pmQuickOptions", "btnplaylistslistmenu": "pmPlaylistList"]
 
     // MARK: - Playlist
 

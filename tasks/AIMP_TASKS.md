@@ -217,7 +217,9 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 36. **`.acs3` font style bits** (live pass 5): `name,colour,height,style` styles are 0 or 2 in most
     skins (654 of the catalogue's tab and header fonts give 2, 4 give 1); only bit 0 is read as bold.
     AIMP 5.40 draws GREEX's and Glass Elegant's style-2 tab captions bold, Mac OS X Style's style-2
-    playlist titles not visibly so. Settle with a test skin on the Wine rig.
+    playlist titles not visibly so. Settle with a test skin on the Wine rig. Vega AIO's style-2
+    top-bar labels ("Quick search", the size and duration values) are bold in AIMP 5.40, plain in
+    NullPlayer.
 37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
     now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
     in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
@@ -240,3 +242,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     copies one file at a time, so an interruption can leave a partial batch; (c) a superseded skin
     load's ordinary error can still reach the AIMP caller and clear a newer skin. Each needs a
     decision on how far to go; none seen in use.
+43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedStartWidth`
+    returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
+    above the page; a row form with two clients, one holding such a page, would be held to the
+    page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
+    when a case can be checked against AIMP 5.40.

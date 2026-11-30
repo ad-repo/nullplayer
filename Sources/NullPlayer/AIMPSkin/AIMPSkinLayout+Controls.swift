@@ -231,7 +231,11 @@ extension AIMPSkinLayout {
         case .search(let list):
             guard list == .playlist else { return (.search(nil, font: control.text.font), []) }
             let search = state.lists.search(list)
-            return (.search(search.isEmpty || state.lists.searchEditing == list ? nil : search, font: control.text.font),
+            // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
+            // "Quick search", `AIMPSkinAIMP3.aimpObject`).
+            let placeholder = flow.displayText(control)
+            let shown = state.lists.searchEditing == list ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
+            return (.search(shown, font: control.text.font),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, caption: manager == "prvMusicLibraryManager" ? "Music Library" : AIMPSkinList.playlistName), [])

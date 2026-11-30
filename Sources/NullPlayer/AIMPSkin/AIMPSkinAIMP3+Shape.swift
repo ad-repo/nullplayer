@@ -86,6 +86,8 @@ extension AIMPSkinAIMP3 {
         var playlist: [String: String]?
         /// A playlist's `link`.
         var isPlaylist = false
+        /// AIMP 3.0's quick search box (`[QuickSearch]`): the playlist's, as AIMP 4's `SearchEdit` is.
+        var isSearch = false
         /// One of AIMP's own widgets the reader stands in for (the tab strip, the list and its scroll
         /// bar): it lives inside its site (`AIMPSkinControl.confined`).
         var confined = false
