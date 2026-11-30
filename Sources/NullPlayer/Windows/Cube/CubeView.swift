@@ -127,11 +127,12 @@ final class CubeLayerView: NSView {
 
     /// `picture` of the shared `kind` (library or visualization) on every face with a holder for it
     /// in `frames` (face points, bottom-left origin); the other faces show none.
-    func setShared(_ kind: WinampModernComponentKind, _ picture: CGImage?, at frames: [CubeFace: CGRect]) {
+    func setShared(_ kind: WinampModernComponentKind, _ pictures: [CubeFace: CGImage], at frames: [CubeFace: CGRect]) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (face, layer) in sharedLayers[kind] ?? [:] {
             let frame = frames[face] ?? .zero
+            let picture = pictures[face]
             layer.isHidden = picture == nil || frames[face] == nil
             // Bounds and position, not frame: the visualization's layer is flipped.
             layer.bounds = CGRect(origin: .zero, size: frame.size)

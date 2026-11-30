@@ -104,6 +104,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     private(set) weak var faceHosting: WinampModernFaceHosting?
     /// The host's audio-tap identity; each cube face needs its own.
     private var consumerID = "winampModernMain"
+    /// A cube face's own settings store (its `consumerID`); nil for a `.wal` window, which keeps the skin's.
+    private var settingsScope: String?
     /// A cube face's library browser and visualization engine: the cube's, shared by all six faces
     /// and torn down by the cube. Nil for a `.wal` controller, whose every skin load makes its own.
     private var sharedSurfaces: WinampModernHostedSurfaces?
@@ -136,6 +138,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         self.init(window: nil)
         self.faceHosting = faceHosting
         self.consumerID = consumerID
+        settingsScope = consumerID
         sharedSurfaces = surfaces
         glue.source = self
         installSkinObservers()
@@ -293,7 +296,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
         }
         do {
-            let loaded = try WinampModernSkinLoader().load(from: url)
+            let loaded = try WinampModernSkinLoader().load(from: url, settingsScope: settingsScope)
             let host = WinampModernAudioEngineHost(engine: WindowManager.shared.audioEngine,
                                                    consumerID: consumerID)
             let componentBridge = WinampModernComponentBridge(engine: WindowManager.shared.audioEngine,
@@ -2123,8 +2126,14 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             if switched { view.needsLayout = true }
             return switched
         }
+        scripts.hooks.layoutSwitchAllowed = { [weak self] container, layoutID in
+            self?.viewsByContainer[container]?.allowsLayout(layoutID) ?? true
+        }
         scripts.hooks.layoutResizeRequested = { [weak self] container, size in
-            self?.viewsByContainer[container]?.applyCanvasResize(size)
+            // A cube face's size is the cube's: a skin's scripted grip (cpro2_dark_aluminum's
+            // corner calls `layout.resize()` on drag) would stretch the face live until let go.
+            guard let self, faceHosting == nil else { return }
+            viewsByContainer[container]?.applyCanvasResize(size)
         }
         scripts.hostedChromeLiftApplied = { [weak self] container, lift in
             // Registered only once materialized; a window still being built takes the lift from
@@ -2278,7 +2287,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// The external route. Consent is kept in the skin's own namespaced configuration.
     private func openInDefaultBrowser(_ url: URL) {
         guard let configuration = loadedSkin?.configuration else { return }
-        SkinExternalLink.open(url, skinName: configuration.namespace, consent: .init(
+        SkinExternalLink.open(url, skinName: loadedSkinName ?? configuration.namespace, consent: .init(
             isGranted: { WinampModernWebNavigationPolicy.allowsDefaultBrowser(in: configuration) },
             grant: { WinampModernWebNavigationPolicy.setAllowsDefaultBrowser(true, in: configuration) }),
             over: window)

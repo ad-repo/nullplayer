@@ -64,18 +64,26 @@ final class CubeGeometryTests: XCTestCase {
                        CubeSize(edge: 400))
     }
 
-    /// A face whose skin is not installed takes the next installed ClassicPro skin no face has.
-    func testMissingFaceSkinsAreFilledFromTheInstalledOnes() {
-        XCTAssertEqual(CubeState.filling(["a", "gone", "b", "lost"], from: ["a", "b", "c", "d"]), ["a", "c", "b", "d"])
-        XCTAssertEqual(CubeState.filling(["gone", "lost"], from: ["a"]), ["a", "lost"])
+    /// A snap leaves at the speed it was given, ends at rest on the target, and never overshoots.
+    func testSettleCarriesItsSpeedAndComesToRest() {
+        for slope in [0.0, 1.0, 3.0, 9.0] {
+            XCTAssertEqual(CubeGeometry.settle(0, initialSlope: slope), 0)
+            XCTAssertEqual(CubeGeometry.settle(1, initialSlope: slope), 1, accuracy: 1e-12)
+            XCTAssertEqual(CubeGeometry.settle(1, initialSlope: slope) - CubeGeometry.settle(0.999, initialSlope: slope),
+                           0, accuracy: 1e-4)
+            let samples = stride(from: 0.0, through: 1, by: 0.01).map { CubeGeometry.settle($0, initialSlope: slope) }
+            XCTAssertEqual(samples, samples.sorted())
+        }
+        XCTAssertEqual(CubeGeometry.settle(0.001, initialSlope: 1) / 0.001, 1, accuracy: 0.01)
     }
 
-    /// A skin's own face may re-pick it; another face may not take it.
-    func testOneSkinOneFace() {
-        let names = ["a", "b", "c", "d", "e", "f"]
-        XCTAssertFalse(CubeState.skin("a", isOnAnotherFaceThan: .front, in: names))
-        XCTAssertTrue(CubeState.skin("a", isOnAnotherFaceThan: .right, in: names))
-        XCTAssertFalse(CubeState.skin("z", isOnAnotherFaceThan: .right, in: names))
+    /// A face whose skin is not installed takes an installed skin no face has, then the installed
+    /// ones again in turn; with nothing installed the names stay.
+    func testMissingFaceSkinsAreFilledFromTheInstalledOnes() {
+        XCTAssertEqual(CubeState.filling(["a", "gone", "b", "lost"], from: ["a", "b", "c", "d"]), ["a", "c", "b", "d"])
+        XCTAssertEqual(CubeState.filling(["gone", "lost", "x"], from: ["a"]), ["a", "a", "a"])
+        XCTAssertEqual(CubeState.filling(["a", "gone", "lost", "x"], from: ["a", "b"]), ["a", "b", "a", "b"])
+        XCTAssertEqual(CubeState.filling(["gone"], from: []), ["gone"])
     }
 
     /// The shared library's picture fills each skin's holder unstretched, from its top-left (y up).

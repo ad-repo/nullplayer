@@ -165,6 +165,14 @@ struct CubeGeometry {
         return simd_quatd(angle: .pi / 2 * Double(distance / max(radius, 1)), axis: axis)
     }
 
+    /// A snap's progress (0…1) at `t` (0…1 of its duration): a cubic leaving at `initialSlope` — the
+    /// speed the cube already had, in progress per duration — and arriving at rest. Clamped to 3, past
+    /// which the curve would overshoot.
+    static func settle(_ t: Double, initialSlope: Double) -> Double {
+        let m = min(3, max(0, initialSlope))
+        return t * t * t * (m - 2) + t * t * (3 - 2 * m) + t * m
+    }
+
     /// The face a release snaps forward: the one facing the viewer most squarely. It is then turned
     /// upright, whatever roll the drag left it at. (The nearest of the six upright orientations is
     /// not the same thing: from a side face a vertical quarter turn is equally near two of them.)

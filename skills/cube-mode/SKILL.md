@@ -6,7 +6,7 @@ description: Cube mode — six ClassicPro `.wal` skins on the faces of one turna
 # Cube mode
 
 Six ClassicPro (cPro) `.wal` skins on a cube in one borderless window. The face snapped forward is a
-live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ Cpro-Cube**
+live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ cPro-Cube**
 switches to it, picks the skin on each face and sets the cube's size.
 
 **The rule: skins are costumes, the cube owns the content.** A face keeps what makes it that skin —
@@ -23,7 +23,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 | `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, and the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap and Idle Rotation move through. |
 | `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
 | `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`isBackdrop: true` — its engine choice is its own, no Fullscreen/Close), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
-| `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front); filling a face whose skin is not installed; one skin, one face. |
+| `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
 | `Windows/WinampModern/WinampModernMainWindowController+Face.swift` | `WinampModernFaceHosting`; a face is a whole `.wal` controller built with `init(faceHosting:consumerID:surfaces:)` and owns no window. |
 | `Windows/WinampModern/WinampModernMainView+Hosting.swift` | `WinampModernViewHosting` — the seams a hosted view asks: active, title-bar drags, `displayLinkSource`, `mountsSharedSurfaces`, plus `holderRect(of:)`, `engineHolderID`. Every gate is `viewHosting != nil`; a `.wal` window has none. |
 | `Windows/WinampModern/WinampModernHostedSurfaces.swift` | The library browser and vis engine a bridge serves. A `.wal` load makes its own; the cube makes one for all six faces. |
@@ -40,15 +40,35 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   (`mountsSharedSurfaces`, asked in `reconcileHostedSurfaces`' `make`), styling them as it does; a
   face that is not in front holds no entry for them, so nothing else of it can touch them. In
   `finishSnap` the old front lets go (`releaseSharedSurfaces`) and the new one's layout takes them.
-  - Mid-turn, the library is one picture taken as the turn begins (`showLibraryOnFaces`), cropped
-    top-left into each face's own library holder. It wears the palette of the face that last held it.
+  - **Each face keeps its own library view.** The browser is one view, so `finishSnap` saves the
+    leaving face's browse mode (`CubeState.browseModes`) and puts the arriving face's back. At
+    launch the front opens in the session-restored mode instead.
+  - Mid-turn, each face shows the library as it last showed it in front (`libraryPictures`, its own
+    mode and palette); the front's is taken as the turn begins (`showLibraryOnFaces`). A face not
+    pictured yet this session borrows the front's only when its saved mode matches, else shows none.
+    Pictures are cropped top-left into each face's own library holder.
   - Mid-turn, the engine is read back every tick (`showVisualizationOnFaces`,
     `VisualizationGLView.renderOffscreenImage`) at its own size, flipped (bottom row first) and
     aspect-filled into each visible face's engine holder.
   - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
-- **Size comes from the menu** (`Size ▸ Small 400 / Medium 500 / Large 600 / Extra Large 750`,
+- **Size comes from the menu** (`Size ▸ Extra Small 300 / Small 400 / Medium 500 / Large 600 / Extra Large 750`,
   `setEdge`). Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
   size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
+  A size clamps to every face's limits, so the cube can come out larger than picked (317 for an
+  Extra Small whose skin stops there); the menu checks the nearest size.
+- **Each face has its own settings store.** A face loads its skin with `settingsScope` = its
+  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>_cube_faceN`, seeded once from
+  the skin's own store (`seededFrom`) while it has nothing stored. Faces wearing one skin are
+  independent, and a `.wal` window keeps the skin's own store, unchanged by the cube.
+- **Faces never shade.** `WinampModernMainView.allowsLayout` refuses a `shade` layout on a hosted
+  view; `activateLayout` asks it (the `SWITCH` button, the layout remembered from `.wal` mode) and
+  so does the script runtime before it records a `switchToLayout` (`hooks.layoutSwitchAllowed`), so
+  the skin never believes it shaded.
+- **No cPro skins.** Switch to cPro-Cube shows `explainNoClassicProSkins` instead of opening; a
+  launch whose saved mode is the cube falls back to `.winampModern` in `WindowManager.init` and shows
+  it. The switch itself runs under `SkinLoadingOverlay` (about 4 s for six faces).
+- **Snapping settles.** A snap takes `snapDuration` (0.6 s) on `CubeGeometry.settle`, a cubic that
+  leaves at the speed a spin already had towards the target and arrives at rest, without overshoot.
 - **Idle Rotation.** `idleWatch` polls the session's idle time (`CGEventSource`, every input kind,
   system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
   about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
@@ -68,7 +88,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   or the vanishing point sits at the window's bottom-left.
 - **The window is transparent around the cube, and clicks there go to the window behind.** So the
   scene's own right-click menu (`CubeLayerView.onRightMouseDown`) is only reachable over a mirror,
-  mid-turn; at rest, Skins ▸ Cpro-Cube is the way to the face and size menu.
+  mid-turn; at rest, Skins ▸ cPro-Cube is the way to the face and size menu.
 - **A face must not hold a shared surface it is not showing.** When every face kept its own entry,
   each of its `make`, layout, unmount and teardown paths could reach the browser another face was
   showing; the one seen live was a face's `make` path putting its own palette on it. Now only the
@@ -88,7 +108,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   both neighbours.
 - **Mouse input only with the user's OK**, and only through `winhelper`, which refuses to press
   outside a NullPlayer window. A hand-rolled CGEvent drag once dragged a label in the user's browser.
-- **Menus by Accessibility:** Skins ▸ Cpro-Cube ▸ Size and Face N via `System Events` menu-bar paths. The
+- **Menus by Accessibility:** Skins ▸ cPro-Cube ▸ Size and Face N via `System Events` menu-bar paths. The
   Windows menu's cPro tab items *add and remove* a tab from the strip (and re-add it at the end); they
   do not open it.
 - `bento_tabs.sh --no-launch click:<tab> …` drives the front face's tab strip (needs

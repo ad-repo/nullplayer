@@ -44,6 +44,13 @@ extension WinampModernMainView {
     /// them, and the front gives them up as it leaves (`releaseSharedSurfaces`).
     var mountsSharedSurfaces: Bool { viewHosting?.mountsSharedSurfaces(self) ?? true }
 
+    /// Whether this view may switch to `layoutID`. A `.wal` view may switch to any; a cube face never
+    /// shades — its size is the cube's, and a shade layout is a strip. Asked by every route: the shade
+    /// button (`SWITCH`), a script's `switchToLayout`, and the layout remembered from `.wal` mode.
+    func allowsLayout(_ layoutID: String) -> Bool {
+        viewHosting == nil || layoutID.caseInsensitiveCompare("shade") != .orderedSame
+    }
+
     /// Which of `activealpha`/`inactivealpha` the scene paints at.
     var windowIsActive: Bool {
         if let viewHosting { return viewHosting.hostedViewIsActive(self) && window?.isKeyWindow != false }

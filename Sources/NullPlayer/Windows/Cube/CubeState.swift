@@ -6,13 +6,14 @@ enum CubeState {
     private static let sizeKey = "cubeSize"
     private static let frontKey = "cubeFront"
     private static let idleRotationKey = "cubeIdleRotation"
+    private static let browseModesKey = "cubeBrowseModes"
 
     /// Six ClassicPro skins from the corpus, in face order, used until the user picks.
     static let defaultSkinNames = ["2222-cPro__Bento", "cPro__cMP12_1", "cPro__Royale_XP",
                                    "cPro__FlaT", "cPro__Steam_1_1_1_1", "cPro__Classix"]
 
     /// The skin on each face, in face order: the user's picks, or the defaults until there are any.
-    /// A face whose skin is not installed gets the next installed ClassicPro skin no face has.
+    /// A face whose skin is not installed gets another installed ClassicPro skin (`filling`).
     static var faceSkinNames: [String] {
         get {
             let saved = UserDefaults.standard.stringArray(forKey: skinsKey) ?? []
@@ -22,16 +23,18 @@ enum CubeState {
         set { UserDefaults.standard.set(newValue, forKey: skinsKey) }
     }
 
-    /// `names` with every name `installed` lacks replaced by the next installed one not in `names`;
-    /// kept when there is none left, so that face stays empty.
+    /// `names` with every name `installed` lacks replaced: first by the installed ones no face has,
+    /// then by the installed ones again in turn, so a single skin fills every face. Kept unchanged
+    /// when nothing is installed.
     static func filling(_ names: [String], from installed: [String]) -> [String] {
-        var spare = installed.filter { !names.contains($0) }.makeIterator()
-        return names.map { installed.contains($0) ? $0 : spare.next() ?? $0 }
-    }
-
-    /// One skin, one face: a skin's settings are stored per skin, so two faces would share them.
-    static func skin(_ name: String, isOnAnotherFaceThan face: CubeFace, in names: [String]) -> Bool {
-        names.indices.contains { $0 != face.rawValue && names[$0] == name }
+        guard !installed.isEmpty else { return names }
+        let unused = installed.filter { !names.contains($0) }
+        var next = 0
+        return names.map { name in
+            guard !installed.contains(name) else { return name }
+            defer { next += 1 }
+            return next < unused.count ? unused[next] : installed[(next - unused.count) % installed.count]
+        }
     }
 
     static var size: CubeSize? {
@@ -50,6 +53,17 @@ enum CubeState {
     static var idleRotation: CubeIdleRotation {
         get { CubeIdleRotation(rawValue: UserDefaults.standard.integer(forKey: idleRotationKey)) ?? .off }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: idleRotationKey) }
+    }
+
+    /// The library's browse mode (`LibraryBrowseMode` raw value, Artists…Data) each face last showed,
+    /// in face order; -1 for a face that has not shown it. The browser is the cube's one view, so a
+    /// face's own mode is put back when it comes to the front.
+    static var browseModes: [Int] {
+        get {
+            let saved = UserDefaults.standard.array(forKey: browseModesKey) as? [Int] ?? []
+            return saved.count == CubeFace.allCases.count ? saved : Array(repeating: -1, count: CubeFace.allCases.count)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: browseModesKey) }
     }
 
     static var front: CubeFace {

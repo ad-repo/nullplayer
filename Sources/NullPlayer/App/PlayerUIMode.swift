@@ -101,7 +101,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .wmp: return "Media Player"
         case .audion: return "Audion Faces"
         case .sonique: return "Sonique"
-        case .cube: return "Cpro-Cube"
+        case .cube: return "cPro-Cube"
         }
     }
 

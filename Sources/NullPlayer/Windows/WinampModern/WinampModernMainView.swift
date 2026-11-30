@@ -392,7 +392,7 @@ final class WinampModernMainView: NSView {
     /// than a resize of the wrong window.
     @discardableResult
     func activateLayout(id: String) -> Bool {
-        guard (try? renderer.activateLayout(id: id)) != nil else { return false }
+        guard allowsLayout(id), (try? renderer.activateLayout(id: id)) != nil else { return false }
         // **Forget the layout we came from before anything can diff against it** (B138).
         //
         // `lastResizeFrames` is the previous *scene*, and `dispatchResize` reads an id that is in it

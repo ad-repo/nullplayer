@@ -148,4 +148,22 @@ final class WinampModernPhase71Tests: XCTestCase {
         XCTAssertEqual(WinampModernSkinState.textScale(in: bento), .p175)
         XCTAssertEqual(WinampModernSkinState.textScale(in: defix), .auto)
     }
+
+    /// A cube face's store starts as a copy of the skin's own, then each keeps its own settings.
+    func testSeededConfigurationCopiesOnceThenStaysIndependent() {
+        let suite = "WinampModernPhase71.seeding.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let skin = WinampModernConfiguration(namespace: "FlaT", defaults: defaults)
+        WinampModernSkinState.setTextScale(.p175, in: skin)
+
+        let face = WinampModernConfiguration(namespace: "FlaT_cube.face0", seededFrom: "FlaT", defaults: defaults)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: face), .p175)
+
+        WinampModernSkinState.setTextScale(.auto, in: face)
+        WinampModernSkinState.setTextScale(.p175, in: skin)
+        let reopened = WinampModernConfiguration(namespace: "FlaT_cube.face0", seededFrom: "FlaT", defaults: defaults)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: reopened), .auto)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: skin), .p175)
+    }
 }

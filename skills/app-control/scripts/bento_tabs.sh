@@ -238,7 +238,7 @@ click_tab() {  # $1 = label, $2 = winhelper verb (click or rclick)
   for i in "${!STRIP[@]}"; do
     [ "${STRIP[$i]}" = "$1" ] || continue
     [ "${CENTRES[$i]}" != "-" ] || { echo "  ('$1' is past the end of the strip, which scrolls)"; return 2; }
-    local win; win=$("$WH" windows --pid "$PID" | /usr/bin/grep -E "Winamp Modern|NullPlayer — Cpro-Cube" | head -1)
+    local win; win=$("$WH" windows --pid "$PID" | /usr/bin/grep -E "Winamp Modern|NullPlayer — cPro-Cube" | head -1)
     [ -n "$win" ] || { echo "  (no player window found)"; return 1; }
     local wx wy ww wh; wx=$(echo "$win" | cut -f3); wy=$(echo "$win" | cut -f4); ww=$(echo "$win" | cut -f5)
     wh=$(echo "$win" | cut -f6)

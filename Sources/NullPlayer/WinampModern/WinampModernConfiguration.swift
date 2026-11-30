@@ -7,10 +7,23 @@ final class WinampModernConfiguration {
     let namespace: String
     private let defaults: UserDefaults
 
-    init(namespace: String, defaults: UserDefaults = WinampModernConfiguration.processDefaults) {
+    /// `seededFrom`: another namespace this one starts as a copy of while it has stored nothing — a
+    /// cube face's own store, which opens looking as the skin last did and is independent after.
+    init(namespace: String, seededFrom base: String? = nil,
+         defaults: UserDefaults = WinampModernConfiguration.processDefaults) {
         self.namespace = Self.safeComponent(namespace)
         self.defaults = defaults
+        if let base { seed(from: Self.safeComponent(base)) }
         foldStoredKeys()
+    }
+
+    private func seed(from base: String) {
+        let own = namespacePrefix, theirs = "\(Self.keyPrefix)\(base)."
+        let stored = defaults.dictionaryRepresentation()
+        guard !stored.keys.contains(where: { $0.hasPrefix(own) }) else { return }
+        for (key, value) in stored where key.hasPrefix(theirs) {
+            defaults.set(value, forKey: own + key.dropFirst(theirs.count))
+        }
     }
 
     /// Where a skin's settings live: the app's own domain, except in an `xctest` process — the corpus

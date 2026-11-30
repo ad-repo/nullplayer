@@ -70,7 +70,10 @@ final class WinampModernSkinLoader {
         self.installedSkinsDirectory = installedSkinsDirectory
     }
 
-    func load(from archiveURL: URL, additionalMounts: [WinampModernAdditionalMount] = []) throws -> WinampModernLoadedSkin {
+    /// `settingsScope`: stores the skin's settings apart from its own, seeded from them — each cube
+    /// face passes its own, so faces wearing one skin keep independent settings. Nil everywhere else.
+    func load(from archiveURL: URL, additionalMounts: [WinampModernAdditionalMount] = [],
+              settingsScope: String? = nil) throws -> WinampModernLoadedSkin {
         guard archiveURL.pathExtension.lowercased() == "wal" else {
             throw WalFailure(WalDiagnostic(.unsupportedContainer, "Winamp Modern skins must use the .wal extension."))
         }
@@ -117,7 +120,9 @@ final class WinampModernSkinLoader {
         for diagnostic in archive.diagnostics + inventory.diagnostics { runtime.record(diagnostic) }
         // Before anything can read it: a skin's scripts lay its windows out from these values inside
         // `onScriptLoaded`, so a first-run seed applied afterwards would arrive a whole layout late.
-        let configuration = WinampModernConfiguration(namespace: mountName)
+        let configuration = settingsScope.map {
+            WinampModernConfiguration(namespace: "\(mountName)_\($0)", seededFrom: mountName)
+        } ?? WinampModernConfiguration(namespace: mountName)
         WinampModernConfigDefaults.apply(document: document, configuration: configuration)
         // Claim the holders the skin left open for a host component, before any script can read
         // `hold` (BB18). This is the whole of what makes Big Bento's waveform-seeker strip reachable

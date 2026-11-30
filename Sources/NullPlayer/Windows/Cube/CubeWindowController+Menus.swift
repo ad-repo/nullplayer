@@ -6,8 +6,8 @@ extension CubeWindowController {
     static var current: CubeWindowController? { WindowManager.shared.mainWindowController as? CubeWindowController }
 
     /// The edges the Size menu offers, in points.
-    static let menuEdges: [(title: String, edge: CGFloat)] = [("Small", 400), ("Medium", 500), ("Large", 600),
-                                                              ("Extra Large", 750)]
+    static let menuEdges: [(title: String, edge: CGFloat)] = [("Extra Small", 300), ("Small", 400), ("Medium", 500),
+                                                              ("Large", 600), ("Extra Large", 750)]
 
     /// The installed skins offered for a face: those whose name says ClassicPro. A skin is still
     /// only kept if it actually reads the engine (`selectSkin`).
@@ -31,14 +31,12 @@ extension CubeWindowController {
             item.representedObject = face
             item.state = face == CubeState.front ? .on : .off
             let submenu = NSMenu()
-            submenu.autoenablesItems = false
             for skin in skins {
                 let choice = NSMenuItem(title: skin.name, action: #selector(CubeMenuTarget.chooseSkin(_:)),
                                         keyEquivalent: "")
                 choice.target = CubeMenuTarget.shared
                 choice.representedObject = CubeMenuTarget.Choice(face: face, url: skin.archiveURL)
                 choice.state = names[face.rawValue] == skin.name ? .on : .off
-                choice.isEnabled = !CubeState.skin(skin.name, isOnAnotherFaceThan: face, in: names)
                 submenu.addItem(choice)
             }
             item.submenu = submenu
@@ -47,7 +45,11 @@ extension CubeWindowController {
         menu.addItem(.separator())
         let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
         let sizes = NSMenu()
-        let current = CubeState.size?.width
+        // The nearest size is checked: a face's skin may not go as small as the size asked for, so the
+        // cube can be a little larger than the size picked.
+        let current = CubeState.size.flatMap { size in
+            menuEdges.min { abs($0.edge - size.width) < abs($1.edge - size.width) }?.edge
+        }
         for (title, edge) in menuEdges {
             let choice = NSMenuItem(title: "\(title) (\(Int(edge)))", action: #selector(CubeMenuTarget.chooseSize(_:)),
                                     keyEquivalent: "")
@@ -87,7 +89,7 @@ extension CubeWindowController {
     static func familyMenu() -> NSMenu {
         let menu = cubeMenu()
         guard WindowManager.shared.uiMode != .cube else { return menu }
-        let switchItem = NSMenuItem(title: "Switch to Cpro-Cube", action: #selector(CubeMenuTarget.switchToCube),
+        let switchItem = NSMenuItem(title: "Switch to cPro-Cube", action: #selector(CubeMenuTarget.switchToCube),
                                     keyEquivalent: "")
         switchItem.target = CubeMenuTarget.shared
         menu.insertItem(switchItem, at: 0)
@@ -115,7 +117,31 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
         }
     }
 
-    @objc func switchToCube() { WindowManager.shared.reloadUI(to: .cube) }
+    @objc func switchToCube() {
+        guard CubeWindowController.classicProSkins().isEmpty else {
+            return SkinLoadingOverlay.shared.run { WindowManager.shared.reloadUI(to: .cube) }
+        }
+        Self.explainNoClassicProSkins()
+    }
+
+    /// Why the cube cannot open, and where to get what it needs: on Switch to cPro-Cube, and at launch
+    /// when the cube was the saved mode (`WindowManager`'s init falls back to Modern).
+    static func explainNoClassicProSkins() {
+        let alert = NSAlert()
+        alert.messageText = "No ClassicPro Skins Installed"
+        alert.informativeText = "cPro-Cube puts six ClassicPro (cPro) skins on the faces of a cube, and none are "
+            + "installed yet.\n\nClassicPro skins are Winamp 5 .wal skins with \u{201c}cPro\u{201d} or "
+            + "\u{201c}ClassicPro\u{201d} in their name. Add at least one to the Modern skins folder: one skin "
+            + "can fill every face, or add six for a different skin on each. Then choose Skins \u{25b8} cPro-Cube \u{25b8} Switch to cPro-Cube."
+        alert.addButton(withTitle: "Get Skins...")
+        alert.addButton(withTitle: "Open Skins Folder")
+        alert.addButton(withTitle: "OK")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: MenuActions.shared.getMoreWinampModernSkins()
+        case .alertSecondButtonReturn: MenuActions.shared.openWinampModernSkinsFolder()
+        default: break
+        }
+    }
 
     @objc func chooseIdleRotation(_ sender: NSMenuItem) {
         CubeState.idleRotation = CubeIdleRotation(rawValue: sender.tag) ?? .off
@@ -141,9 +167,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
             return cube.selectSkin(choice.url, for: choice.face)
         }
         var names = CubeState.faceSkinNames
-        let name = choice.url.deletingPathExtension().lastPathComponent
-        guard !CubeState.skin(name, isOnAnotherFaceThan: choice.face, in: names) else { return NSSound.beep() }
-        names[choice.face.rawValue] = name
+        names[choice.face.rawValue] = choice.url.deletingPathExtension().lastPathComponent
         CubeState.faceSkinNames = names
     }
 }

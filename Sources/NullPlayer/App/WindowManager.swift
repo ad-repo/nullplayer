@@ -935,6 +935,12 @@ class WindowManager {
             storedUIMode = .classic
             storedUIMode.persist()
         }
+        // The cube with every ClassicPro skin gone since: open the `.wal` family it runs on, and say why.
+        if storedUIMode == .cube && CubeWindowController.classicProSkins().isEmpty {
+            storedUIMode = .winampModern
+            storedUIMode.persist()
+            DispatchQueue.main.async { CubeMenuTarget.explainNoClassicProSkins() }
+        }
         // Register and load preferences
         if let persistentDomainName = Bundle.main.bundleIdentifier {
             BrowserBackdropMode.migrateLegacyArtworkPreference(

@@ -18,6 +18,9 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     private var faceViews: [CubeFace: WinampModernMainView] = [:]
     private var geometry = CubeGeometry(size: CubeSize(width: 400, height: 300, depth: 400), front: .front)
     private(set) var front: CubeFace = .front
+    /// The shared library as each face last showed it in front — its own mode, its own palette —
+    /// pictured on that face mid-turn (`showLibraryOnFaces`).
+    private var libraryPictures: [CubeFace: CGImage] = [:]
     private let cubeView = CubeView(frame: NSRect(x: 0, y: 0, width: 900, height: 900))
     /// The one library browser and visualization engine, shown by whichever face is in front.
     private let surfaces = WinampModernHostedSurfaces()
@@ -90,7 +93,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.title = "NullPlayer — Cpro-Cube"
+        window.title = "NullPlayer — cPro-Cube"
         window.delegate = self
         window.contentView = cubeView
         window.interceptor = { [weak self] event in self?.intercept(event) ?? false }
@@ -162,13 +165,11 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     private var loadedSkinNames: [String] { CubeFace.allCases.map { faces[$0]?.loadedSkinName ?? "" } }
 
-    /// Put a different skin on one face. Only a skin that runs on the ClassicPro engine is kept, and
-    /// no skin may be on two faces (`CubeState.skin(_:isOnAnotherFaceThan:in:)`).
+    /// Put a different skin on one face. Only a skin that runs on the ClassicPro engine is kept. A
+    /// skin may be on several faces; they share its stored settings, as its settings are per skin.
     func selectSkin(_ url: URL, for face: CubeFace) {
         let name = url.deletingPathExtension().lastPathComponent
-        guard let controller = faces[face],
-              !CubeState.skin(name, isOnAnotherFaceThan: face, in: loadedSkinNames)
-        else { return NSSound.beep() }
+        guard let controller = faces[face] else { return NSSound.beep() }
         let previous = controller.loadedSkinURL
         isLoadingFace = true
         controller.loadSkin(at: url)
@@ -184,6 +185,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             layout()
             return NSSound.beep()
         }
+        libraryPictures[face] = nil
         resize(to: geometry.size)
         applySizes(to: CubeFace.allCases)
         layout()
@@ -379,12 +381,22 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         return rep.cgImage
     }
 
-    /// The shared library as it is now, on every face whose skin shows it. Taken once as a turn
-    /// begins: only the front face can change it, and the front face is turning too.
+    /// The shared library on every face whose skin shows it: the front's as it is now, taken once as
+    /// a turn begins (only the front can change it, and it is turning too), and every other face's
+    /// as it last showed it. A face not pictured yet this session borrows the front's when its
+    /// browse mode is the same one, and shows none otherwise.
     private func showLibraryOnFaces() {
         var frames: [CubeFace: CGRect] = [:]
         for (face, view) in faceViews { frames[face] = view.holderRect(of: .library) }
-        cubeView.scene.setShared(.library, surfaces.library.flatMap { Self.picture(of: $0.view) }, at: frames)
+        guard let library = surfaces.library else { return cubeView.scene.setShared(.library, [:], at: frames) }
+        if frames[front] != nil { libraryPictures[front] = Self.picture(of: library.view) }
+        var pictures = libraryPictures
+        let modes = CubeState.browseModes
+        for face in CubeFace.allCases where pictures[face] == nil
+            && [-1, library.browseModeRawValue].contains(modes[face.rawValue]) {
+            pictures[face] = libraryPictures[front]
+        }
+        cubeView.scene.setShared(.library, pictures, at: frames)
     }
 
     /// One frame of the shared engine, read back at its own size, on every face in view whose skin
@@ -395,12 +407,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         var frames: [CubeFace: CGRect] = [:]
         for (face, view) in faceViews where geometry.isVisible(face) { frames[face] = view.holderRect(of: .visualization) }
         guard !frames.isEmpty, let engine = (surfaces.visualization as? VisualizationMenuTarget)?.visualizationGLView
-        else { return cubeView.scene.setShared(.visualization, nil, at: [:]) }
+        else { return cubeView.scene.setShared(.visualization, [:], at: [:]) }
         let scale = window?.backingScaleFactor ?? 2
         let picture = engine.renderOffscreenImage(pixelWidth: Int((engine.bounds.width * scale).rounded()),
                                                   pixelHeight: Int((engine.bounds.height * scale).rounded()))
         // A frame the engine could not give (busy, not ready) keeps the last one up.
-        if let picture { cubeView.scene.setShared(.visualization, picture, at: frames) }
+        if let picture { cubeView.scene.setShared(.visualization, frames.mapValues { _ in picture }, at: frames) }
     }
 
     private func focusFront() {
@@ -490,7 +502,9 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         animate(.spin) { cube, elapsed in
             cube.spinVelocity *= exp(-elapsed / Self.spinDecay)
             let rate = simd_length(cube.spinVelocity)
-            guard rate > Self.spinStopRate else { return cube.snap(to: CubeGeometry.snapped(cube.geometry.orientation)) }
+            guard rate > Self.spinStopRate else {
+                return cube.snap(to: CubeGeometry.snapped(cube.geometry.orientation), velocity: cube.spinVelocity)
+            }
             cube.rotate(by: rate * elapsed, about: cube.spinVelocity / rate)
         }
     }
@@ -519,19 +533,27 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         beginGesture(at: event.locationInWindow, moving: event.modifierFlags.contains(.command))
     }
 
-    /// Turn to `target` with a short ease-out, then make it the live front face.
-    private func snap(to target: CubeFace) {
+    /// How long a snap takes to settle, in seconds.
+    private static let snapDuration = 0.6
+
+    /// Turn to `target` and settle there, then make it the live front face. The turn carries on at the
+    /// speed `velocity` (a spin's, radians a second) already has towards `target`, so there is no kick
+    /// at the start, and eases to rest (`CubeGeometry.settle`).
+    private func snap(to target: CubeFace, velocity: SIMD3<Double> = .zero) {
         prepareTurn()
         let start = geometry.orientation, startDepth = geometry.centreDepth
         var end = target.forwardOrientation
         if simd_dot(start.vector, end.vector) < 0 { end = simd_quatd(vector: -end.vector) }
         let endDepth = geometry.size[target.depthAxis] / 2
-        let duration = 0.28
+        let duration = Self.snapDuration
+        let delta = end * start.inverse
+        let speed = delta.angle > 1e-6 ? max(0, simd_dot(velocity, delta.axis)) : 0
+        let slope = delta.angle > 1e-6 ? speed * duration / delta.angle : 0
         var time = 0.0
         animate(.snap) { cube, elapsed in
             time += elapsed
             let linear = min(1, time / duration)
-            let t = 1 - pow(1 - linear, 3)
+            let t = CubeGeometry.settle(linear, initialSlope: slope)
             cube.geometry.orientation = simd_slerp(start, end, t)
             cube.geometry.centreDepth = startDepth + (endDepth - startDepth) * CGFloat(t)
             guard linear >= 1 else { return cube.layout() }
@@ -541,8 +563,14 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     private func finishSnap(at target: CubeFace) {
         let changed = target != front
-        // The old front gives the shared library and engine up; the new one's reconcile takes them.
-        if changed { faceViews[front]?.releaseSharedSurfaces() }
+        // The old front gives the shared library and engine up, keeping its browse mode; the new one's
+        // reconcile takes them, in the mode it last showed.
+        if changed {
+            if let library = surfaces.library { CubeState.browseModes[front.rawValue] = library.browseModeRawValue }
+            faceViews[front]?.releaseSharedSurfaces()
+            let mode = CubeState.browseModes[target.rawValue]
+            if mode >= 0 { surfaces.library?.browseModeRawValue = mode }
+        }
         front = target
         geometry.orientation = target.forwardOrientation
         geometry.centreDepth = geometry.size[target.depthAxis] / 2

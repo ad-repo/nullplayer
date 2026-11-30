@@ -55,21 +55,25 @@ up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
-### Cpro-Cube
+### cPro-Cube
 
-**Skins ▸ Cpro-Cube ▸ Switch to Cpro-Cube** puts six ClassicPro (cPro) `.wal` skins on the faces of one cube.
+**Skins ▸ cPro-Cube ▸ Switch to cPro-Cube** puts six ClassicPro (cPro) `.wal` skins on the faces of one cube.
 The face in front is a full player; drag the scene, a skin's title bar or ⌥-drag anywhere to turn
 it, flick to spin it, or press ⌘-arrow for a quarter turn. ⌘-drag moves the window; it opens in the
-middle of the screen, and **Center on Screen** in the Cpro-Cube menu puts it back there. **Face N** in
-the same menu picks each face's skin; a skin can be on only one face. The face in front is checked,
+middle of the screen, and **Center on Screen** in the cPro-Cube menu puts it back there. **Face N** in
+the same menu picks each face's skin; one skin can be on several faces, each with its own settings,
+and with fewer than six cPro skins installed they repeat to fill the cube. With none installed,
+Switch to cPro-Cube explains what is needed and offers **Get Skins...** and **Open Skins Folder**.
+The face in front is checked,
 and hovering a Face N item turns the cube to that face. **Zen Mode** fills the screen with a
 visualizer of its own (separate from the cube's) and floats the cube over it; click it for its keys,
 right-click for its menu, Escape to leave. **Idle Rotation** (Off, Very Slow, Slow, Medium) turns
 the cube on its own after 30 seconds without input anywhere, on a random path each time; any input
 stops it on the nearest face.
-**Size** sets the cube to Small, Medium, Large or Extra Large; skin resize handles do nothing on the
-cube. Every face keeps playing while it turns, and the faces share one Media Library and one
-visualizer: browse on one face and the others show the same place. Each skin keeps its own open tab.
+**Size** sets the cube to Extra Small, Small, Medium, Large or Extra Large (a skin that cannot go that
+small keeps the cube a little larger); skin resize handles and shade buttons do nothing on the cube.
+Every face keeps playing while it turns, and the faces share one Media Library and one visualizer;
+each face keeps its own open tab and its own library view (Artists, Albums, Data…).
 See `skills/cube-mode`.
 
 ### Windows
