@@ -381,8 +381,8 @@ things are worth knowing:
   has one thinger however many layouts draw it — Mini_Me_2 declares ten (one per variant), mmd3 three
   (`normal` plus both shades) — and a `CB_*` button names no bucket, so a per-object scroll position
   would leave the arrow in one shape scrolling something the user cannot see. `WasabiTextMetrics`
-  reads the focused title through `componentBucketTextProvider`, installed beside
-  `componentTextProvider`, so a caption in a *different* container than its bucket (Styx's drawer,
+  reads the focused title through the host's `componentBucketTextProvider` (per host, beside
+  `componentTextProvider`: cube mode runs six skins at once), so a caption in a *different* container than its bucket (Styx's drawer,
   ZDL's window) still follows it.
 - **The box is Winamp's, the icons are ours.** `WinampModernComponentBucketLayout` reads
   `spacing`, `leftmargin`, `rightmargin` and `vertical` — the two margins run along the **scroll

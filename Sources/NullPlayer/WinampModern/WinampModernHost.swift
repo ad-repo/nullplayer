@@ -166,9 +166,17 @@ protocol WinampModernHost: AnyObject {
     /// nothing here writes a file, URL or promise type, so a skin cannot dress an arbitrary string
     /// up as something the receiving app will open.
     func setClipboardText(_ text: String)
+    /// This skin's playlist status line (`<text id="PE_Info">`, which the renderer draws and a script
+    /// measures with `getAutoWidth()`, so both ask here) and the thinger's caption
+    /// (`<text display="componentbucket">`, B34). Per host, because one skin's text is not another's:
+    /// cube mode runs six skins at once. Nil reads empty.
+    var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)? { get }
+    var componentBucketTextProvider: (() -> String?)? { get }
 }
 
 extension WinampModernHost {
+    var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)? { nil }
+    var componentBucketTextProvider: (() -> String?)? { nil }
     // A host with no panel to show (the render harness, a test double) swallows it.
     func openFolder() {}
     /// A host with only an absolute seek (the render harness, a test double) seeks to the clamped
@@ -355,6 +363,8 @@ final class WinampModernAudioEngineHost: WinampModernHost {
 
     private let engine: AudioEngine
     private let consumerID: String
+    var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)?
+    var componentBucketTextProvider: (() -> String?)?
     private let artworkSnapshot: () -> ArtworkSnapshot
     private let artworkLoading: () -> Bool
     private var isConsumingVisualization = false

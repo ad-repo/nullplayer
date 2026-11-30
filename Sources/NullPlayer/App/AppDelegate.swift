@@ -223,6 +223,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return controller is SoniqueSkinMainWindowController
             case .aimp:
                 return controller is AIMPSkinMainWindowController
+            case .cube:
+                return controller is CubeWindowController
             }
         }
 

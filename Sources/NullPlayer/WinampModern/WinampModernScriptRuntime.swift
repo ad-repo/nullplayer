@@ -180,7 +180,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     var containerAlphaChanged: ((String, CGFloat) -> Void)?
     /// The playlist the `PlEdit` singleton addresses. Weak: the window controller owns the bridge,
     /// and a skin reload tears the runtime down first. `nil` in the headless harness, where every
-    /// read falls back to `WasabiTextMetrics.componentTextProvider` and every write is a no-op.
+    /// read falls back to the host's `componentTextProvider` and every write is a no-op.
     weak var componentHost: WinampModernComponentHost?
     /// Diagnostic tap on every handler that actually ran, with the failure that aborted it or `nil`.
     ///

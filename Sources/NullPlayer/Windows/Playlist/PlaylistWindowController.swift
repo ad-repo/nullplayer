@@ -119,7 +119,7 @@ class PlaylistWindowController: NSWindowController, PlaylistWindowProviding {
     private static var hasFreeMinimumWidth: Bool {
         switch WindowManager.shared.runningControllerFamily {
         case .audion, .wmp, .sonique, .aimp: return true
-        case .classic, .nullPlayerModern, .winampModern: return false
+        case .classic, .nullPlayerModern, .winampModern, .cube: return false
         }
     }
 

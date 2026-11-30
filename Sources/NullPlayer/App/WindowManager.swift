@@ -431,6 +431,7 @@ class WindowManager {
     var runningControllerFamily: PlayerUIControllerFamily {
         switch mainWindowController {
         case is WinampModernMainWindowController: return .winampModern
+        case is CubeWindowController: return .cube
         case is WMPMainWindowController: return .wmp
         case is AudionFaceMainWindowController: return .audion
         case is SoniqueSkinMainWindowController: return .sonique
@@ -446,7 +447,7 @@ class WindowManager {
     private var auxiliaryControllerStyle: AuxiliaryControllerStyle {
         switch uiMode.controllerFamily {
         // Phase 1 aux-window policy (§5): winampModern reuses the classic providers.
-        case .classic, .winampModern: return .classic
+        case .classic, .winampModern, .cube: return .classic
         case .nullPlayerModern: return .nullPlayerModern
         case .wmp: return .wmp
         // The shared controllers, as `.wmp`; their chrome comes from `hostedSurfaceStyle`.
@@ -935,6 +936,12 @@ class WindowManager {
             storedUIMode = .classic
             storedUIMode.persist()
         }
+        // The cube with every ClassicPro skin gone since: open the `.wal` family it runs on, and say why.
+        if storedUIMode == .cube && CubeState.classicProSkins().isEmpty {
+            storedUIMode = .winampModern
+            storedUIMode.persist()
+            DispatchQueue.main.async { CubeMenuTarget.explainNoClassicProSkins() }
+        }
         // Register and load preferences
         if let persistentDomainName = Bundle.main.bundleIdentifier {
             BrowserBackdropMode.migrateLegacyArtworkPreference(
@@ -1012,8 +1019,8 @@ class WindowManager {
     var hostedSkinIdentity: String? {
         switch uiMode.controllerFamily {
         case .classic, .nullPlayerModern: return nil
-        case .winampModern:
-            return (mainWindowController as? WinampModernMainWindowController)?.loadedSkinURL?.path
+        case .winampModern, .cube:
+            return walEngineController?.loadedSkinURL?.path
         case .wmp:
             return (mainWindowController as? WMPMainWindowController)?.loadedSkinURL?.path
         case .audion, .sonique, .aimp:
@@ -1127,6 +1134,7 @@ class WindowManager {
         case .classic: return MainWindowController()
         case .nullPlayerModern: return ModernMainWindowController()
         case .winampModern: return WinampModernMainWindowController()
+        case .cube: return CubeWindowController()
         case .wmp: return WMPMainWindowController()
         case .audion: return AudionFaceMainWindowController()
         case .sonique: return SoniqueSkinMainWindowController()
@@ -1156,8 +1164,7 @@ class WindowManager {
     /// asks here first, so the View menu and the skin's own button can never resolve to different
     /// windows. When the router does not handle a surface, the classic path below runs unchanged.
     private var winampModernSurfaces: WinampModernSurfaceCoordinator? {
-        guard uiMode.controllerFamily == .winampModern else { return nil }
-        return (mainWindowController as? WinampModernMainWindowController)?.surfaceCoordinator
+        return walEngineController?.surfaceCoordinator
     }
 
     // MARK: - Skin surface routing
@@ -1168,7 +1175,7 @@ class WindowManager {
     var skinSurfaceRouter: SkinSurfaceRouter? {
         switch uiMode.controllerFamily {
         case .classic, .nullPlayerModern, .audion: return nil
-        case .winampModern: return winampModernSurfaces
+        case .winampModern, .cube: return winampModernSurfaces
         case .wmp: return (mainWindowController as? WMPMainWindowController).map(WMPSkinSurfaceRouter.init)
         case .sonique: return mainWindowController as? SoniqueSkinMainWindowController
         case .aimp: return mainWindowController as? AIMPSkinMainWindowController
@@ -1229,6 +1236,20 @@ class WindowManager {
         return mainWindowController as? SkinOwnedWindowsProviding
     }
 
+    /// The `.wal` engine instance the skin-surface, palette and menu routing reach: the `.wal`
+    /// mode's own controller, or the cube's front face. Nil in every other family — the one gate
+    /// every `.wal` menu, surface and palette route asks, so none of them checks the family itself.
+    var walEngineController: WinampModernMainWindowController? {
+        guard uiMode.controllerFamily.runsWalEngine else { return nil }
+        switch mainWindowController {
+        case let controller as WinampModernMainWindowController: return controller
+        case let cube as CubeWindowController: return cube.frontFaceController
+        default: return nil
+        }
+    }
+
+    /// The `.wal` controller whose skin opens windows of its own (hosted containers). `.wal` mode
+    /// only: a cube face owns no windows, so the cube is deliberately left out here.
     var winampModernHostedController: WinampModernMainWindowController? {
         guard uiMode.controllerFamily == .winampModern else { return nil }
         return mainWindowController as? WinampModernMainWindowController
@@ -1249,8 +1270,7 @@ class WindowManager {
     }
 
     var winampModernPalette: WasabiPalette? {
-        guard uiMode.controllerFamily == .winampModern else { return nil }
-        return (mainWindowController as? WinampModernMainWindowController)?.currentPalette
+        return walEngineController?.currentPalette
     }
 
     /// The colours NullPlayer's own windows take from the active `.wmz`, or nil in every other mode
@@ -1276,7 +1296,7 @@ class WindowManager {
     var hostedSurfaceStyle: SkinnedSurfaceStyle? {
         switch uiMode.controllerFamily {
         case .classic, .nullPlayerModern: return nil
-        case .winampModern: return winampModernSurfaceStyle
+        case .winampModern, .cube: return winampModernSurfaceStyle
         case .wmp: return wmpSurfaceStyle
         case .audion: return skinFileSurfaceStyle(AudionFaceMainWindowController.self)
         case .sonique: return skinFileSurfaceStyle(SoniqueSkinMainWindowController.self)
@@ -1479,6 +1499,7 @@ class WindowManager {
         case .classic: return "classic"
         case .nullPlayerModern: return "original"
         case .winampModern: return "wal"
+        case .cube: return "cube"
         case .audion: return "audion"
         case .sonique: return "sonique"
         case .aimp: return "aimp"
@@ -1525,7 +1546,9 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        if matchesMainWindowWidth || !uiMode.controllerFamily.hostsForeignSkin,
+        // Not the cube's, whatever was saved: its window is the turning square, not a player.
+        let matches = matchesMainWindowWidth && uiMode.controllerFamily != .cube
+        if matches || !uiMode.controllerFamily.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
         }
@@ -1578,8 +1601,7 @@ class WindowManager {
     /// in every other mode, per the mode-guarding rule in CLAUDE.md — the menu asks this before it
     /// offers an entry point, so a skin that registers nothing shows no menu item at all.
     var hasWinampModernSkinSettings: Bool {
-        guard uiMode.controllerFamily == .winampModern else { return false }
-        return !((mainWindowController as? WinampModernMainWindowController)?
+        return !(walEngineController?
             .registeredSkinSettings.isEmpty ?? true)
     }
 
@@ -1588,24 +1610,20 @@ class WindowManager {
     /// Winamp's own Windows menu, and a ClassicPro strip's tabs (B350). In Winamp these live in its
     /// Windows menu; without this they render and are unreachable. Empty in every other mode.
     var winampModernSkinMenuEntries: [WinampModernSkinMenuEntry] {
-        guard uiMode.controllerFamily == .winampModern else { return [] }
-        return (mainWindowController as? WinampModernMainWindowController)?.skinMenuEntries ?? []
+        return walEngineController?.skinMenuEntries ?? []
     }
 
     func toggleWinampModernSkinMenuEntry(_ target: WinampModernSkinMenuEntry.Target) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.toggleSkinMenuEntry(target)
+        walEngineController?.toggleSkinMenuEntry(target)
     }
 
     /// Whether the loaded skin keeps a ClassicPro tab strip, which **Restore Default Tabs** resets.
     var winampModernHasClassicProTabs: Bool {
-        guard uiMode.controllerFamily == .winampModern else { return false }
-        return (mainWindowController as? WinampModernMainWindowController)?.classicProTabs != nil
+        return walEngineController?.classicProTabs != nil
     }
 
     func restoreWinampModernDefaultTabs() {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.restoreDefaultClassicProTabs()
+        walEngineController?.restoreDefaultClassicProTabs()
     }
 
     /// Whether the loaded `.wal` skin draws its own About page — the `skin.about.group` Winamp puts
@@ -1613,16 +1631,14 @@ class WindowManager {
     /// on the mode like every other reader here: Classic and Original have no such page and answer
     /// false, so nothing they show changes.
     var winampModernHasSkinAbout: Bool {
-        guard uiMode.controllerFamily == .winampModern else { return false }
-        return (mainWindowController as? WinampModernMainWindowController)?.skinAboutContainerID != nil
+        return walEngineController?.skinAboutContainerID != nil
     }
 
     /// Open it. The skin's own window, in the skin's own frame — the same one
     /// `TOGGLE guid:{D6201408-…}` reaches from a skin's button.
     @discardableResult
     func showWinampModernSkinAbout() -> Bool {
-        guard uiMode.controllerFamily == .winampModern else { return false }
-        return (mainWindowController as? WinampModernMainWindowController)?.showSkinAbout() == true
+        return walEngineController?.showSkinAbout() == true
     }
 
     /// The loaded `.wal` skin's colour themes and the applied one (Phase 32). Safe default in every
@@ -1632,13 +1648,11 @@ class WindowManager {
     /// Anexa and ZDL none either: in real Winamp those are picked from Winamp's own preferences
     /// dialog, which is host UI we do not have. The menu built from this is that dialog.
     var winampModernColorThemes: (names: [String], active: String) {
-        guard uiMode.controllerFamily == .winampModern else { return ([], "") }
-        return (mainWindowController as? WinampModernMainWindowController)?.colorThemes ?? ([], "")
+        return walEngineController?.colorThemes ?? ([], "")
     }
 
     func selectWinampModernColorTheme(_ name: String) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.selectColorTheme(name)
+        walEngineController?.selectColorTheme(name)
     }
 
     /// The loaded `.wal` skin's Text Size — how large NullPlayer draws its own text on the surfaces it
@@ -1646,30 +1660,26 @@ class WindowManager {
     /// plus what `.auto` currently resolves to for the menu entry that shows it. Safe default in every
     /// other mode, per the mode-guarding rule in CLAUDE.md.
     var winampModernTextScale: (scale: WinampModernTextScale, resolvedPercent: Int) {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return (.auto, 100) }
         return (controller.textScale, controller.resolvedTextPercent)
     }
 
     func setWinampModernTextScale(_ scale: WinampModernTextScale) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.setTextScale(scale)
+        walEngineController?.setTextScale(scale)
     }
 
     /// Whether the loaded skin reserves a box the host can fill with the waveform seeker, and
     /// whether the user has it switched on (BB18). Safe defaults in every other mode, per CLAUDE.md's
     /// rule that a mode-specific feature is guarded at all three layers.
     var winampModernWaveformSeeker: (declared: Bool, enabled: Bool) {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return (false, false) }
         return (controller.declaresWaveformSeeker, controller.waveformSeekerEnabled)
     }
 
     func setWinampModernWaveformSeekerEnabled(_ enabled: Bool) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?
+        walEngineController?
             .setWaveformSeekerEnabled(enabled)
     }
 
@@ -1677,8 +1687,7 @@ class WindowManager {
     /// or one of NullPlayer's (B53). Safe default in every other mode, per CLAUDE.md's rule that a
     /// mode-specific feature is guarded at all three layers.
     var winampModernSpectrumAnalyzer: WinampModernSpectrumAnalyzer {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return .skin }
         return controller.spectrumAnalyzer
     }
@@ -1686,8 +1695,7 @@ class WindowManager {
     /// Whether the loaded skin draws a `<vis>` at all — Defix declares none, and an engine picker
     /// over a skin with no box to paint would be a control for nothing.
     var winampModernHasVisualizationBox: Bool {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return false }
         return controller.hasVisualizationBox
     }
@@ -1696,8 +1704,7 @@ class WindowManager {
     /// vis_classic's profile catalogue — or nil for the skin's own analyzer, whose options are
     /// `<vis>` attributes and live with the box.
     func winampModernSpectrumAnalyzerMenus() -> [(suite: WinampModernSpectrumAnalyzer, menu: NSMenu)] {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return [] }
         return controller.spectrumAnalyzerMenus()
     }
@@ -1706,26 +1713,22 @@ class WindowManager {
     /// changing anything the visualization clock watches (Sensitivity, B53). A paused player has no
     /// clock running at all, so without this the new gain would not show until the music restarted.
     func repaintWinampModernVisualization() {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.repaintVisualization()
+        walEngineController?.repaintVisualization()
     }
 
     func setWinampModernSpectrumAnalyzer(_ suite: WinampModernSpectrumAnalyzer) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.setSpectrumAnalyzer(suite)
+        walEngineController?.setSpectrumAnalyzer(suite)
     }
 
     /// The engine and the mode for the loaded skin's unhosted `{0000000A}` panes, which carry a
     /// selection of their own (BB9). Mode-guarded like everything else here.
     func setWinampModernVisualizationHolderEngine(_ suite: WinampModernSpectrumAnalyzer) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?
+        walEngineController?
             .setVisualizationHolderEngine(suite)
     }
 
     func setWinampModernVisualizationHolderMode(_ mode: WasabiVisualizationMode) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?
+        walEngineController?
             .setVisualizationHolderMode(mode)
     }
 
@@ -1733,39 +1736,33 @@ class WindowManager {
     /// every other mode, per the mode-guarding rule in CLAUDE.md — Classic and Original have no
     /// `WasabiPalette` to override, and the menu asks this before it offers the entry point.
     var canEditWinampModernSkinColors: Bool {
-        guard uiMode.controllerFamily == .winampModern else { return false }
-        return (mainWindowController as? WinampModernMainWindowController)?.currentPalette != nil
+        return walEngineController?.currentPalette != nil
     }
 
     /// The colours the user has set by hand for the loaded skin under the theme applied now, and the
     /// name of that theme. Safe defaults in every other mode.
     var winampModernPaletteOverrides: (overrides: [WasabiPalette.Role: NSColor], theme: String) {
-        guard uiMode.controllerFamily == .winampModern,
-              let controller = mainWindowController as? WinampModernMainWindowController
+        guard let controller = walEngineController
         else { return ([:], "") }
         return (controller.paletteOverrides, controller.activeThemeName)
     }
 
     func setWinampModernPaletteOverride(_ color: NSColor?, for role: WasabiPalette.Role) {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.setPaletteOverride(color, for: role)
+        walEngineController?.setPaletteOverride(color, for: role)
     }
 
     func resetWinampModernPaletteOverrides() {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.resetAllPaletteOverrides()
+        walEngineController?.resetAllPaletteOverrides()
     }
 
     /// Open the per-skin colour overrides panel.
     func showWinampModernSkinColors() {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.showSkinColors()
+        walEngineController?.showSkinColors()
     }
 
     /// Open the list of settings the skin registered but bound no control to.
     func showWinampModernSkinSettings() {
-        guard uiMode.controllerFamily == .winampModern else { return }
-        (mainWindowController as? WinampModernMainWindowController)?.showSkinSettings()
+        walEngineController?.showSkinSettings()
     }
 
     @discardableResult
@@ -2710,7 +2707,7 @@ class WindowManager {
     /// The skin's embedded library, when this mode/skin has one.
     private var winampModernLibrarySurface: WinampModernLibrarySurface? {
         guard let coordinator = winampModernSurfaces, coordinator.handles(.library) else { return nil }
-        return (mainWindowController as? WinampModernMainWindowController)?.embeddedLibrarySurface
+        return walEngineController?.embeddedLibrarySurface
     }
 
     var isLibraryHistoryVisible: Bool {
@@ -4797,8 +4794,7 @@ class WindowManager {
     /// one and a scene has made it (B20a). The Visualizations menu drives it alongside our own
     /// window, so the two can never disagree about which engine is running.
     var winampModernVisualizationSurface: WinampModernVisualizationSurface? {
-        guard uiMode.controllerFamily == .winampModern else { return nil }
-        return (mainWindowController as? WinampModernMainWindowController)?.embeddedVisualizationSurface
+        return walEngineController?.embeddedVisualizationSurface
     }
 
     /// Current visualization engine type
@@ -6008,8 +6004,8 @@ class WindowManager {
     /// to the display afterwards — nothing else stopped it running off the bottom.
     private func defaultSideWindowHeight(mainFrame: NSRect) -> CGFloat {
         let baseline: CGFloat
-        if mainWindowController is WinampModernMainWindowController
-            || mainWindowController is WMPMainWindowController {
+        // The cube too: its window is the turning square, far taller than any player.
+        if walEngineController != nil || mainWindowController is WMPMainWindowController {
             // Classic's own strip, 145pt at 100% — the height `Skin.mainWindowSize` gives the
             // library and visualization windows their default size from.
             baseline = Skin.mainWindowSize.height * uiScaleLevel.scaleFactor
@@ -6430,7 +6426,7 @@ class WindowManager {
         // Use current main window size (preserves user scaling)
         let fallbackMainSize: NSSize
         switch uiMode.controllerFamily {
-        case .classic, .winampModern: fallbackMainSize = Skin.mainWindowSize
+        case .classic, .winampModern, .cube: fallbackMainSize = Skin.mainWindowSize
         case .nullPlayerModern: fallbackMainSize = ModernSkinElements.mainWindowSize
         case .wmp: fallbackMainSize = WMPMainWindowController.unskinnedSize
         case .audion: fallbackMainSize = AudionFaceMainWindowController.unskinnedSize

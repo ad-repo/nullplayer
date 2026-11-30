@@ -165,17 +165,16 @@ final class WinampModernComponentBucketTests: XCTestCase {
     /// a caption in a different container than its bucket still follows the strip.
     func testTheCaptionReadsTheFocusedIconThroughItsProvider() {
         let state = WinampModernComponentBucketState()
-        WasabiTextMetrics.componentBucketTextProvider = { state.focusedTitle }
-        addTeardownBlock { WasabiTextMetrics.componentBucketTextProvider = nil }
+        let host = StubHost()
+        host.componentBucketTextProvider = { state.focusedTitle }
         let caption = makeBucketCaption()
-        XCTAssertEqual(WasabiTextMetrics.content(of: caption, host: StubHost()), "")
+        XCTAssertEqual(WasabiTextMetrics.content(of: caption, host: host), "")
         state.focus(4)
-        XCTAssertEqual(WasabiTextMetrics.content(of: caption, host: StubHost()), "Video")
+        XCTAssertEqual(WasabiTextMetrics.content(of: caption, host: host), "Video")
     }
 
     /// With no skin loaded the caption reads empty rather than a stale name from the last one.
     func testTheCaptionIsEmptyWithNoProviderInstalled() {
-        WasabiTextMetrics.componentBucketTextProvider = nil
         XCTAssertEqual(WasabiTextMetrics.content(of: makeBucketCaption(),
                                                  host: StubHost()), "")
     }
@@ -188,6 +187,7 @@ final class WinampModernComponentBucketTests: XCTestCase {
     }
 
     private final class StubHost: WinampModernHost {
+        var componentBucketTextProvider: (() -> String?)?
         var playbackState: PlaybackState = .stopped
         var currentTime: TimeInterval = 0
         var duration: TimeInterval = 0

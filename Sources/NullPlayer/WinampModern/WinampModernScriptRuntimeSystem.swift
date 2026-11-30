@@ -221,7 +221,7 @@ extension WinampModernScriptRuntime {
     /// What every playlist read answers from. The component host is the live queue; the text
     /// provider is the same snapshot under the headless harness, so a probe run and the app agree.
     var playlistSnapshot: WinampModernPlaylistSnapshot {
-        componentHost?.playlistSnapshot() ?? WasabiTextMetrics.componentTextProvider?() ?? .empty
+        componentHost?.playlistSnapshot() ?? host.componentTextProvider?() ?? .empty
     }
 
     /// Every `System` table, in the order `invokeSystem` asks them: its own methods, then the ClassicPro

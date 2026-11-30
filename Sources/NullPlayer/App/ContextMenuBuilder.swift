@@ -17,7 +17,7 @@ class ContextMenuBuilder {
     /// decision, not a default*.
     static func supportsSkinnedAuxiliaryWindows(for mode: PlayerUIMode) -> Bool {
         switch mode.controllerFamily {
-        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp: return true
+        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
         }
     }
     
@@ -112,10 +112,10 @@ class ContextMenuBuilder {
     /// stock Winamp Modern's, so this is the whole identifier set the corpus asks for. An unknown
     /// identifier answers `nil` and the entry opens nothing, rather than opening the wrong menu.
     ///
-    /// **Gated on `.winampModern`.** Nothing here changes what Classic or Original show — the
+    /// **Gated on the `.wal` engine (`.winampModern`, `.cube`).** Nothing here changes what Classic or Original show — the
     /// `guard` is the enforcement, not an argument that the caller could only be one mode.
     static func winampModernMenuBarMenu(for identifier: String) -> NSMenu? {
-        guard WindowManager.shared.uiMode.controllerFamily == .winampModern else { return nil }
+        guard WindowManager.shared.uiMode.controllerFamily.runsWalEngine else { return nil }
         switch identifier.lowercased() {
         case "wa5:file":    return buildWinampModernFileMenu()
         case "wa5:play":    return buildMenuBarPlaybackMenu()
@@ -212,7 +212,7 @@ class ContextMenuBuilder {
         // Keep those in their own section: `winampModernSkinWindows` has already removed every
         // container routed as a playlist, EQ, library, video, or visualization window, so none of
         // these entries overlaps the NullPlayer-owned window list above.
-        if wm.uiMode.controllerFamily == .winampModern {
+        if wm.uiMode.controllerFamily.runsWalEngine {
             addWinampModernSkinWindowSection(to: menu, entries: wm.winampModernSkinMenuEntries)
         }
 
@@ -240,7 +240,8 @@ class ContextMenuBuilder {
 
         // Where NullPlayer's own windows open: the classic width, or the width of whatever player
         // the skin draws. A default only — a size saved for the skin still wins. `.wal` and `.wmz`
-        // only: Classic and Original always match (`nativeWindowDefaultWidth`).
+        // only: Classic and Original always match (`nativeWindowDefaultWidth`). Not the cube, whose
+        // window is its turning square rather than a player.
         let family = wm.uiMode.controllerFamily
         if family == .winampModern || family == .wmp {
             let matchWidth = NSMenuItem(title: "Match Main Window Width", action: #selector(MenuActions.toggleMatchMainWindowWidth), keyEquivalent: "")
@@ -262,7 +263,7 @@ class ContextMenuBuilder {
         }
 
         menu.addItem(buildUISizeMenuItem(wm: wm))
-        if wm.uiMode.controllerFamily == .winampModern {
+        if wm.uiMode.controllerFamily.runsWalEngine {
             menu.addItem(buildWinampModernTextSizeMenuItem(wm: wm))
         }
 
@@ -866,6 +867,9 @@ class ContextMenuBuilder {
         }
         if AppCapabilities.supports(.aimpSkinMode) {
             uiMenu.addItem(skinFamilyItem(.aimp, menu: buildAIMPSkinsMenu()))
+        }
+        if AppCapabilities.supports(.cubeMode) {
+            uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.familyMenu()))
         }
         uiMenu.addItem(.separator())
         let nextSkin = NSMenuItem(title: "Next Skin", action: #selector(MenuActions.selectNextSkin), keyEquivalent: "]")

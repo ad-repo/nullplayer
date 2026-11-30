@@ -27,6 +27,29 @@
   animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
   of 20–40.
 
+### cPro-Cube
+
+- **New: six skins on one turnable cube.** Skins ▸ cPro-Cube puts six ClassicPro (cPro) Winamp Modern
+  skins on the faces of a 3D cube, like a Linux desktop cube. The face in front is a full player;
+  drag or flick to turn it, or press ⌘-arrow for a quarter turn. Every face keeps playing while it
+  turns — meters, spectrum, scrolling titles and the visualizer included — and the faces share one
+  Media Library and one visualizer, while each face remembers its own library view (Artists, Albums,
+  Data…) and its own skin settings. Pick each face's skin and the cube's size (Extra Small to Extra
+  Large) from the same menu; one skin can go on several faces, and with fewer than six cPro skins
+  installed they repeat to fill the cube. The face in front is checked, and hovering a face turns the
+  cube to it. With no cPro skins installed, the cube says so and offers where to get some. Faces
+  never shade, and the cube settles gently onto a face after a turn. ⌘-drag moves the cube; it opens in the
+  middle of the screen, and **Center on Screen** puts it back there. **Zen Mode** fills the screen
+  with a visualizer of its own, separate from the cube's, and floats the cube over it; right-click it
+  for the visualizer menu, Escape to leave. **Idle Rotation** (Very Slow, Slow or Medium) turns the
+  cube on its own, on a different random path each time, after 30 seconds without input.
+
+### Library Browser
+
+- **Resizing the Library Browser in Tiles mode keeps your place.** Changing the width changes how
+  many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
+  at the top now stay at the top.
+
 ## 0.35.3
 
 ### Stream Ripper

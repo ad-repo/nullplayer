@@ -9,6 +9,7 @@
 #           or an installed Audion face:     audion:AppleClassic   audion:"Black Bar"
 #           or an installed Sonique skin:    sonique:BlueEyes      (DEBUG; -soniqueSkinMode mid|small after --)
 #           or an installed AIMP skin:       aimp:"28_Kenwood_KX-800"   /abs/AIMPSkins/x.acs4
+#           or cube mode with its saved faces: cube
 #
 # The family (and so -uiMode) comes from the extension: .wsz/.whsz classic, .wal winampModern,
 # .wmz wmp, .acs/.acs3/.acs4/.acs5 aimp (installed only: the app imports AIMP skins from its menu). Nothing needs restoring afterwards: restoration is disabled with a *launch argument*
@@ -52,6 +53,7 @@ aimp_file_for() {
   shopt -u nocasematch
 }
 case "$SKIN" in
+  cube)     FAMILY=cube; NAME=cube ;;
   modern:*) FAMILY=modern; NAME="${SKIN#modern:}" ;;
   metal:*)  FAMILY=metal;  NAME="${SKIN#metal:}" ;;
   audion:*) FAMILY=audion; NAME="${SKIN#audion:}"; FILE="$SUPPORT/AudionFaces/$NAME"
@@ -161,6 +163,8 @@ confirmed() {
     audion)       grep -qF "AudionFace: loaded '$NAME'" "$LOG" ;;
     aimp)         grep -qF "AIMPSkin: loaded '$(basename "$FILE")'" "$LOG" ;;
     sonique)      grep -qF "SoniqueSkin: loaded '$NAME.sgf'" "$LOG" ;;
+    # All six faces: a cube with a face missing (a skin not installed) is not a passing launch.
+    cube)         grep -qF "Cube: loaded 6 faces" "$LOG" ;;
   esac
 }
 for _ in $(seq 60); do

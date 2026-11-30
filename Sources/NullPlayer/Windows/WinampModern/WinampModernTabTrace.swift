@@ -8,7 +8,8 @@ import Foundation
 /// measured in (B350). Which tabs are in the strip and which is active is the engine's own state. Polled, so a change from any
 /// route (a tab click, a menu item, the skin's own timers) is caught; the ClassicPro tab script
 /// `skills/app-control/scripts/bento_tabs.sh` reads the last line after each step. Silent on a skin
-/// without the strip.
+/// without the strip. Silent too while its view is hidden — a cube face turned away — so the last
+/// line is always the face on screen; a face coming forward prints its state afresh.
 final class WinampModernTabTrace {
     static let isEnabled = ProcessInfo.processInfo.environment["WINAMP_MODERN_TAB_TRACE"] != nil
 
@@ -19,14 +20,14 @@ final class WinampModernTabTrace {
         ("centro.other", "other"), ("centro.widget", "widget"), ("centro.playlist1", "side-playlist"),
     ]
 
-    private weak var renderer: WasabiSceneRenderer?
+    private weak var view: WinampModernMainView?
     private let strip: ClassicProTabStrip
     private var timer: Timer?
     private var last = ""
 
-    init?(renderer: WasabiSceneRenderer, strip: ClassicProTabStrip?) {
+    init?(view: WinampModernMainView, strip: ClassicProTabStrip?) {
         guard Self.isEnabled, let strip else { return nil }
-        self.renderer = renderer
+        self.view = view
         self.strip = strip
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.poll() }
     }
@@ -34,7 +35,9 @@ final class WinampModernTabTrace {
     deinit { timer?.invalidate() }
 
     private func poll() {
-        guard let renderer else { return }
+        guard let view else { return }
+        guard !view.isHiddenOrHasHiddenAncestor else { last = ""; return }
+        let renderer = view.renderer
         let nodes = renderer.sceneNodes()
         // Where each drawn tab is, by its long name. A tab in the strip can be past its end — a
         // narrow strip scrolls (Insomnis) — and is then listed with `@-`.

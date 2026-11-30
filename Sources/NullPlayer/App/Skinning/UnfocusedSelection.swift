@@ -25,7 +25,7 @@ enum UnfocusedSelection {
     static func dims(in window: NSWindow?) -> Bool {
         let isKey = window?.isKeyWindow ?? true
         switch WindowManager.shared.uiMode.controllerFamily {
-        case .winampModern: return false
+        case .winampModern, .cube: return false
         case .classic, .nullPlayerModern, .wmp, .audion, .sonique, .aimp: return !isKey
         }
     }

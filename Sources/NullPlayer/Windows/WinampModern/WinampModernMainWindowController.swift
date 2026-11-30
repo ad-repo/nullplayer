@@ -99,6 +99,18 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// view happened to install the callback last (Phase 13.3, R6).
     private(set) var viewsByContainer: [WasabiObjectID: WinampModernMainView] = [:]
     private(set) var loadFailure: Error?
+    /// The window this skin is drawn in when it is not its own: a cube face (`+Face.swift`). Nil for
+    /// the `.wal` mode's own controller, which owns its window, its auxiliary and hosted windows.
+    private(set) weak var faceHosting: WinampModernFaceHosting?
+    /// The host's audio-tap identity; each cube face needs its own.
+    private var consumerID = "winampModernMain"
+    /// A cube face's own settings store (its `consumerID`); nil for a `.wal` window, which keeps the skin's.
+    private var settingsScope: String?
+    /// A cube face's library browser and visualization engine: the cube's, shared by all six faces
+    /// and torn down by the cube. Nil for a `.wal` controller, whose every skin load makes its own.
+    private var sharedSurfaces: WinampModernHostedSurfaces?
+    /// The window the player is drawn in: the controller's own, or a cube face's, the cube's.
+    private var playerWindow: NSWindow? { window ?? skinView?.window }
 
     convenience init() {
         let defaultSize = NSSize(width: 275, height: 116)
@@ -107,6 +119,34 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         self.init(window: window)
         glue.source = self
         setupWindow()
+        installSkinObservers()
+        #if DEBUG
+        if let localPath = UserDefaults.standard.string(forKey: "winampModernSkinPath"),
+           !localPath.isEmpty {
+            loadSkin(at: URL(fileURLWithPath: localPath))
+            return
+        }
+        #endif
+        if let selected = WinampModernSkinImporter.shared.selectedSkin() {
+            loadSkin(at: selected.archiveURL)
+        } else {
+            showPlaceholder("Import a .wal skin from the Winamp Modern menu")
+        }
+    }
+
+    /// One cube face: a skin drawn in `faceHosting`'s window, with no window, auxiliary containers
+    /// or hosted windows of its own, showing the cube's `surfaces`. The cube loads its skin.
+    convenience init(faceHosting: WinampModernFaceHosting, consumerID: String, surfaces: WinampModernHostedSurfaces) {
+        self.init(window: nil)
+        self.faceHosting = faceHosting
+        self.consumerID = consumerID
+        settingsScope = consumerID
+        sharedSurfaces = surfaces
+        glue.source = self
+        installSkinObservers()
+    }
+
+    private func installSkinObservers() {
         // A transparent layer-backed window can lose its cached backing store while the display is
         // asleep. AppKit normally reports the window becoming unoccluded afterwards, but a display
         // sleep/wake can leave the window continuously "visible" and post no such transition. Keep
@@ -160,18 +200,6 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
                 self?.refreshBoundText()
                 self?.auxiliaryContainers.forEach { $0.view.needsDisplay = true }
             }
-        #if DEBUG
-        if let localPath = UserDefaults.standard.string(forKey: "winampModernSkinPath"),
-           !localPath.isEmpty {
-            loadSkin(at: URL(fileURLWithPath: localPath))
-            return
-        }
-        #endif
-        if let selected = WinampModernSkinImporter.shared.selectedSkin() {
-            loadSkin(at: selected.archiveURL)
-        } else {
-            showPlaceholder("Import a .wal skin from the Winamp Modern menu")
-        }
     }
 
     private func setupWindow() {
@@ -222,19 +250,31 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         }
     }
 
+    /// This skin's own library browser and visualization engine; a cube face is handed the cube's.
+    private func makeOwnSurfaces() -> WinampModernHostedSurfaces {
+        let surfaces = WinampModernHostedSurfaces()
+        // Only the fallback before the view layer's first push; the resolved number is UI Size times
+        // Text Size, which the view resolves against its own canvas.
+        surfaces.contentScaleFallback = { [weak self] in self?.skinScale ?? 1 }
+        surfaces.linkSheetPresenter = { [weak self] in self?.presentEmbeddedLibraryLinkSheet() }
+        return surfaces
+    }
+
     func loadSkin(at url: URL, afterTeardown: (() -> Void)? = nil) {
+        // A cube face owns no windows, so it carries none over and leaves the app's UI Size alone.
+        let ownsWindows = faceHosting == nil
         // Before the teardown, because the teardown is what makes them unreadable: which of
         // NullPlayer's own feature windows the user has open, in whichever chrome the outgoing skin
         // gave them. The incoming skin gets asked about each of them again once it is up.
-        let reopenHostedWindows = WindowManager.shared.openWinampModernHostedWindowIDs()
+        let reopenHostedWindows = ownsWindows ? WindowManager.shared.openWinampModernHostedWindowIDs() : []
         // And the playlist, library and equalizer: a skin switch opens and closes nothing.
-        let surfaceVisibility = WindowManager.shared.winampModernSurfaceVisibility()
+        let surfaceVisibility = ownsWindows ? WindowManager.shared.winampModernSurfaceVisibility() : [:]
         // A new skin places NullPlayer's windows afresh rather than where the last skin left them.
-        WindowManager.shared.forgetSkinWindowPlacement()
+        if ownsWindows { WindowManager.shared.forgetSkinWindowPlacement() }
         tearDownSkin()
         afterTeardown?()
         // A UI Size the outgoing skin set goes back to the user's level (B238).
-        WindowManager.shared.endSkinUIScaleLevel()
+        if ownsWindows { WindowManager.shared.endSkinUIScaleLevel() }
         // A `setScale` that arrives while the skin is loading cannot be acted on: `loadSkin` runs
         // from this controller's own initializer, so `WindowManager.mainWindowController` is not
         // assigned yet and `applyDoubleSize` would return having changed nothing while the level it
@@ -258,10 +298,12 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
         }
         do {
-            let loaded = try WinampModernSkinLoader().load(from: url)
-            let host = WinampModernAudioEngineHost(engine: WindowManager.shared.audioEngine)
+            let loaded = try WinampModernSkinLoader().load(from: url, settingsScope: settingsScope)
+            let host = WinampModernAudioEngineHost(engine: WindowManager.shared.audioEngine,
+                                                   consumerID: consumerID)
             let componentBridge = WinampModernComponentBridge(engine: WindowManager.shared.audioEngine,
-                                                               browserVFS: loaded.vfs)
+                                                               browserVFS: loaded.vfs,
+                                                               surfaces: sharedSurfaces ?? makeOwnSurfaces())
             let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: host)
             renderer.componentHost = componentBridge
             renderer.textScale = WinampModernSkinState.textScale(in: loaded.configuration)
@@ -274,7 +316,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
             renderer.attach(scripts: scripts)
             let view = WinampModernMainView(renderer: renderer, scripts: scripts, host: host,
-                                            componentHost: componentBridge)
+                                            componentHost: componentBridge, viewHosting: faceHosting)
 
             loadedSkin = loaded
             self.host = host
@@ -286,12 +328,6 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
                 for view in viewsByContainer.values { view.beginVisualizationSilenceDecay() }
             }
             self.componentBridge = componentBridge
-            // Only the fallback before the view layer's first push; the resolved number is UI Size
-            // times Text Size, which the view resolves against its own canvas.
-            componentBridge.libraryContentScaleFallback = { [weak self] in self?.skinScale ?? 1 }
-            componentBridge.linkSheetPresenter = { [weak self] in
-                self?.presentEmbeddedLibraryLinkSheet()
-            }
             skinView = view
             view.willReconcileSurfaces = { [weak self] in self?.enforceEmbeddedPageExclusivity() }
             view.didClickInWindow = { [weak self] id in self?.dismissTransientContainers(except: id) }
@@ -303,10 +339,16 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             viewsByContainer[view.containerID] = view
             loadFailure = nil
             view.skinScale = skinScale
-            window?.contentView = view
+            if let faceHosting {
+                faceHosting.install(view, of: self)
+            } else {
+                window?.contentView = view
+            }
             resizeWindow(to: view.scaledCanvasSize, reason: "loadSkin")
-            setupAuxiliaryContainers(loaded: loaded, host: host, scripts: scripts,
-                                     componentBridge: componentBridge)
+            if ownsWindows {
+                setupAuxiliaryContainers(loaded: loaded, host: host, scripts: scripts,
+                                         componentBridge: componentBridge)
+            }
             view.componentWindowToggleRequested = { [weak self] kind in
                 self?.toggleAuxiliaryWindow(for: kind) ?? false
             }
@@ -316,14 +358,14 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             // switches a layout from `onScriptLoaded` does it during `start()`.
             // `PE_Info` is filled from the playlist component, and both the renderer and a script's
             // `getAutoWidth()` read it from here so they agree on the string.
-            WasabiTextMetrics.componentTextProvider = { [weak componentBridge] in
+            host.componentTextProvider = { [weak componentBridge] in
                 componentBridge?.playlistSnapshot()
             }
             // And the thinger's caption, from the strip state this skin's runtime owns (B34). One
             // provider serves every window: a bucket in a drawer and the caption beside it are the
             // same thinger whichever container each of them lives in.
             let bucket = loaded.runtime.componentBucket
-            WasabiTextMetrics.componentBucketTextProvider = { bucket.focusedTitle }
+            host.componentBucketTextProvider = { bucket.focusedTitle }
             wireContainerCallbacks(scripts: scripts, loaded: loaded, host: host,
                                    componentBridge: componentBridge)
             ClassicProTabStrip.prepareFlags(in: loaded)
@@ -364,10 +406,12 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             // and against the holders the skin's own scripts built while starting.
             makeSurfaceCoordinator(loaded: loaded, scripts: scripts)
             #if DEBUG
-            tabTrace = WinampModernTabTrace(renderer: view.renderer, strip: classicProTabs)
+            tabTrace = WinampModernTabTrace(view: view, strip: classicProTabs)
             #endif
-            setupHostedWindowMaterializer(loaded: loaded, host: host, scripts: scripts,
-                                          componentBridge: componentBridge)
+            if ownsWindows {
+                setupHostedWindowMaterializer(loaded: loaded, host: host, scripts: scripts,
+                                              componentBridge: componentBridge)
+            }
             revealEmbeddedLibraryAtStartup()
             // The host-bound readouts get their opening value here — the queue is usually already
             // populated by now — and a slow poll keeps them honest through playlist edits.
@@ -378,8 +422,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             startBoundTextPolling()
             scheduleFramePositionReassert()
             // After the materializer exists, so `handlesHostedWindow` answers for *this* skin.
-            WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows)
-            WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility)
+            if ownsWindows {
+                WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows)
+                WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility)
+            }
             #if DEBUG
             // `WINAMP_MODERN_DEBUG_CLICK=x,y[;x,y…]` drives clicks at skin points a few seconds after
             // launch — the only way to reproduce a click-path defect that lives in the *window* layer,
@@ -522,7 +568,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // A film that was running when this skin loaded has to be re-offered to it — see
         // `rehostVideoOutputIfPlaying()`. Also on the failure path: the placeholder declares no video,
         // so the answer there is "NullPlayer's own window keeps it", which is what that call arrives at.
-        rehostVideoOutputIfPlaying()
+        // A cube face hosts no film: NullPlayer's own video window keeps it.
+        if ownsWindows { rehostVideoOutputIfPlaying() }
     }
 
     /// Create one native window per visible non-main container. The main window owns the scripted
@@ -988,7 +1035,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
                     guard let self, let scripts else { return }
                     concealEmbeddedPage(kind, scripts: scripts)
                 },
-                isMainWindowVisible: { [weak self] in self?.window?.isVisible == true },
+                isMainWindowVisible: { [weak self] in self?.playerWindow?.isVisible == true },
                 showsEmbedded: { [weak self] kind in self?.showsEmbeddedPage(kind) ?? false },
                 showsEmbeddedEqualizer: { [weak self] in
                     self?.skinView?.renderer.showsEqualizerControls ?? false
@@ -1644,9 +1691,9 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     }
 
     /// The embedded browser's "link a server" flow. It has no classic controller to present from, so
-    /// the sheet is attached to whichever `.wal` window is hosting it.
-    private func presentEmbeddedLibraryLinkSheet() {
-        guard let window else { return }
+    /// the sheet is attached to whichever `.wal` window is hosting it — a cube face's, the cube's.
+    func presentEmbeddedLibraryLinkSheet() {
+        guard let window = playerWindow else { return }
         let sheet = PlexLinkSheet()
         sheet.showAsSheet(from: window) { [weak self] success in
             guard success else { return }
@@ -1836,7 +1883,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     }
 
     private func minimizeAllWindows() {
-        window?.miniaturize(nil)
+        // A cube face's Minimize sends the cube's window to the Dock.
+        playerWindow?.miniaturize(nil)
         // A child window (a glued backdrop) goes into the Dock with its parent, not on a tile of its own.
         for container in auxiliaryContainers where container.window.isVisible && container.window.parent == nil {
             container.window.miniaturize(nil)
@@ -2042,7 +2090,9 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // which runs inside `scripts.start()`, and the coordinator is not built until after that —
         // every instance came up windowless.
         scripts.containerInstanceCreated = { [weak self, weak scripts] root in
-            guard let self, let scripts else { return }
+            // A cube face owns no windows, so a script's dynamic copy gets none (and so no view that
+            // could take the cube's shared library or engine into its holders).
+            guard let self, faceHosting == nil, let scripts else { return }
             guard let info = WinampModernContainerTopology.analyze(graph: loaded.runtime.graph)
                 .first(where: { $0.object === root }) else { return }
             _ = makeAuxiliaryContainer(info: info, playerOrigin: .zero, loaded: loaded, host: host,
@@ -2077,8 +2127,14 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             if switched { view.needsLayout = true }
             return switched
         }
+        scripts.hooks.layoutSwitchAllowed = { [weak self] container, layoutID in
+            self?.viewsByContainer[container]?.allowsLayout(layoutID) ?? true
+        }
         scripts.hooks.layoutResizeRequested = { [weak self] container, size in
-            self?.viewsByContainer[container]?.applyCanvasResize(size)
+            // A cube face's size is the cube's: a skin's scripted grip (cpro2_dark_aluminum's
+            // corner calls `layout.resize()` on drag) would stretch the face live until let go.
+            guard let self, faceHosting == nil else { return }
+            viewsByContainer[container]?.applyCanvasResize(size)
         }
         scripts.hostedChromeLiftApplied = { [weak self] container, lift in
             // Registered only once materialized; a window still being built takes the lift from
@@ -2232,10 +2288,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// The external route. Consent is kept in the skin's own namespaced configuration.
     private func openInDefaultBrowser(_ url: URL) {
         guard let configuration = loadedSkin?.configuration else { return }
-        SkinExternalLink.open(url, skinName: configuration.namespace, consent: .init(
+        SkinExternalLink.open(url, skinName: loadedSkinName ?? configuration.namespace, consent: .init(
             isGranted: { WinampModernWebNavigationPolicy.allowsDefaultBrowser(in: configuration) },
             grant: { WinampModernWebNavigationPolicy.setAllowsDefaultBrowser(true, in: configuration) }),
-            over: window)
+            over: playerWindow)
     }
 
     @discardableResult
@@ -2350,6 +2406,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// its buttons lands on its own. There is no skin-local scale to keep in step: this *is* the
     /// scale, and `WindowManager` resizes every window in every mode from it.
     private func applyUIScaleRequest(_ factor: CGFloat) {
+        // A cube face's size is the cube's; a skin asking for another UI Size is not heard there.
+        guard faceHosting == nil else { return }
         guard !isLoadingSkin else {
             pendingUIScaleRequest = factor
             return
@@ -2462,6 +2520,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     }
 
     private func resizeWindow(to size: NSSize, reason: String = "skin") {
+        if let faceHosting { return faceHosting.face(self, canvasSizeDidChange: size) }
         guard let window else { return }
         #if DEBUG
         NSLog("WinampModern R1: resizeWindow(%@) reason=%@ from=%@",
@@ -2744,16 +2803,16 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         placedAuxiliaryWindows.removeAll()
         viewsByContainer.removeAll()
         surfaceCoordinator = nil
-        WasabiTextMetrics.componentTextProvider = nil
-        WasabiTextMetrics.componentBucketTextProvider = nil
-        // Views tear their own surfaces down; this releases the bridge's reference behind them.
-        componentBridge?.releaseLibrarySurface()
+        // Views tear their own surfaces down; this releases the reference behind them, safe twice. A
+        // cube face's are the cube's, and outlive the face's skin.
+        let ownedSurfaces = sharedSurfaces == nil ? componentBridge?.surfaces : nil
+        ownedSurfaces?.releaseLibrary()
         // The picture goes home before the windows holding it do — the video view is the app's, not
         // the skin's, and a still-running film survives a skin or mode switch in its own window.
         componentBridge?.tearDownVideoSurface()
         // The visualization engine stops with the skin that asked for it: an OpenGL context and a
         // display link left running behind a torn-down window is a frame a second nobody sees (B20a).
-        componentBridge?.releaseVisualizationSurface()
+        ownedSurfaces?.releaseVisualization()
         componentBridge?.releaseHostedWindowSurfaces()
         skinView?.teardown()
         skinView = nil

@@ -198,6 +198,18 @@ final class WinampModernMainView: NSView {
     /// (`WinampModernHostChrome.swift`).
     var drawsHostChrome = false
 
+    /// The window layer this view lives in when it does not own its window (cube mode); nil for
+    /// every `.wal` window, which drags, resizes and styles its own (`WinampModernMainView+Hosting`).
+    /// Fixed at init, before `frames` picks its display link from it.
+    private(set) weak var viewHosting: WinampModernViewHosting?
+    /// Overrides the window's occlusion for this view's frames and clocks: a cube face turned away
+    /// paints nothing while its window is on screen. Nil follows the window, as every `.wal` window does.
+    var visibilityOverride: Bool? {
+        didSet { if visibilityOverride != oldValue { occlusionDidChange() } }
+    }
+    /// Every picture this view presents, for a mirror drawn elsewhere (a cube face).
+    var onFramePresented: ((CGImage) -> Void)?
+
     /// The main window drives the shared script runtime's *global* callbacks (theme, actions, mouse
     /// position, EQ). Auxiliary container windows render and take input against the same runtime but
     /// must not clobber those single-owner callbacks, so they pass `drivesScripts: false`.
@@ -211,12 +223,13 @@ final class WinampModernMainView: NSView {
 
     init(renderer: WasabiSceneRenderer, scripts: WinampModernScriptRuntime,
          host: WinampModernHost, componentHost: WinampModernComponentHost? = nil,
-         drivesScripts: Bool = true) {
+         drivesScripts: Bool = true, viewHosting: WinampModernViewHosting? = nil) {
         self.renderer = renderer
         self.scripts = scripts
         self.host = host
         self.componentHost = componentHost
         self.drivesScripts = drivesScripts
+        self.viewHosting = viewHosting
         super.init(frame: NSRect(origin: .zero, size: renderer.canvasSize))
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
@@ -268,6 +281,8 @@ final class WinampModernMainView: NSView {
     /// AppKit is composing is not the one waiting for the interpreter.
     private func animationTick() {
         guard !isTornDown else { return }
+        // A cube face turned away shows nothing: its meshes are the most expensive thing it runs.
+        guard viewHosting == nil || frames.isOnScreen else { return }
         scripts.refreshLayerFXMeshes()
         repaintAnimatingObjects()
     }
@@ -376,7 +391,7 @@ final class WinampModernMainView: NSView {
     /// than a resize of the wrong window.
     @discardableResult
     func activateLayout(id: String) -> Bool {
-        guard (try? renderer.activateLayout(id: id)) != nil else { return false }
+        guard allowsLayout(id), (try? renderer.activateLayout(id: id)) != nil else { return false }
         // **Forget the layout we came from before anything can diff against it** (B138).
         //
         // `lastResizeFrames` is the previous *scene*, and `dispatchResize` reads an id that is in it
@@ -980,7 +995,13 @@ final class WinampModernMainView: NSView {
         super.updateTrackingAreas()
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
+    override func hitTest(_ superviewPoint: NSPoint) -> NSView? {
+        // AppKit passes the superview's coordinates. A `.wal` window's view is its content view, so
+        // they are its own; a cube face sits offset inside the cube's view and must convert.
+        // A face turned away is hidden, and AppKit's own `hitTest` (which this replaces) skips a
+        // hidden view; without that the faces stacked above the front one take its clicks.
+        if viewHosting != nil, isHidden { return nil }
+        let point = viewHosting == nil ? superviewPoint : convert(superviewPoint, from: superview)
         // A window's close corner outranks whatever sits under it, subviews included.
         if hostChromeHit(at: point) == .close {
             traceHitTest(point, verdict: "self (close corner)")
@@ -1100,9 +1121,7 @@ final class WinampModernMainView: NSView {
             activeStateObservers.append(NotificationCenter.default.addObserver(
                 forName: name, object: window, queue: .main) { [weak self] _ in
                     guard let self, !self.isTornDown else { return }
-                    self.renderer.isWindowActive = self.window?.isKeyWindow ?? true
-                    self.applySurfacePalette()
-                    self.needsDisplay = true
+                    self.windowActiveStateDidChange()
                 })
         }
         activeStateObservers.append(NotificationCenter.default.addObserver(
@@ -1110,7 +1129,8 @@ final class WinampModernMainView: NSView {
                 self?.occlusionDidChange()
             })
         occlusionDidChange()
-        attachWindowShadow(to: window)
+        // A hosted view shares its window with others, so it neither shadows nor styles it.
+        if viewHosting == nil { attachWindowShadow(to: window) }
         #if DEBUG
         if drivesScripts { scheduleLiveClicksOnce() }
         #endif
@@ -1118,9 +1138,17 @@ final class WinampModernMainView: NSView {
         canvasGeometryDidChange()
     }
 
+    /// The window gained or lost the keyboard, or (hosted) this view became or stopped being the one
+    /// it serves: re-read `isWindowActive` and repaint the focus artwork.
+    func windowActiveStateDidChange() {
+        renderer.isWindowActive = windowIsActive
+        applySurfacePalette()
+        needsDisplay = true
+    }
+
     /// AppKit's edge band only where the skin offers no handle of its own (B161).
     private func matchResizableMaskToLayout() {
-        guard let window else { return }
+        guard viewHosting == nil, let window else { return }
         if renderer.declaresResizeHandles {
             window.styleMask.remove(.resizable)
         } else {
@@ -1136,7 +1164,7 @@ final class WinampModernMainView: NSView {
     /// Self-playing layers start over the first time the window shows (`restartAtFirstVisible`).
     private func occlusionDidChange() {
         frames.isOnScreen = SkinWindowShadow.assumesParentVisible
-            || (window?.occlusionState.contains(.visible) ?? false)
+            || (visibilityOverride ?? window?.occlusionState.contains(.visible) ?? false)
         if frames.claimFirstShow() { renderer.restartSelfPlayingAnimations() }
         guard !isTornDown, frames.isOnScreen, frames.owesWholeFrame else { return }
         frames.owesWholeFrame = false
@@ -1277,6 +1305,15 @@ final class WinampModernMainView: NSView {
     /// path is invisible to every other probe.
     static let surfaceTrace = ProcessInfo.processInfo.environment["WINAMP_MODERN_SURFACE_TRACE"] == "1"
 
+    /// Let go of the shared library browser and visualization engine for another view to mount: a
+    /// cube face leaving the front, or tearing down. They stay alive; they are the cube's.
+    func releaseSharedSurfaces() {
+        for surface in librarySurfaces.values { surface.unmountFromHolder() }
+        for surface in visualizationSurfaces.values { surface.unmountFromHolder() }
+        librarySurfaces.removeAll()
+        visualizationSurfaces.removeAll()
+    }
+
     /// Create a live surface for each library holder the scene now has, and **unmount** the ones whose
     /// holder has gone (a layout switch, a script hiding the tab).
     ///
@@ -1294,7 +1331,8 @@ final class WinampModernMainView: NSView {
         for entry in reconcile(&librarySurfaces, to: holders.filter { $0.kind == .library },
                                unmount: { _, surface in surface.unmountFromHolder() },
                                make: { _ in
-                                   guard let made = componentHost?.makeLibrarySurface() else { return nil }
+                                   guard mountsSharedSurfaces,
+                                         let made = componentHost?.makeLibrarySurface() else { return nil }
                                    made.applyContentScale(libraryContentScale)
                                    made.applyPalette(renderer.rowPalette)
                                    return made
@@ -1307,9 +1345,7 @@ final class WinampModernMainView: NSView {
         // Not every `{0000000A}` holder gets the engine: a letterbox strip is an analyzer's box, and
         // the bridge vends one surface per skin, so a second holder asking for it stole the picture
         // from the first. Everything not named here falls through to the renderer's analyzer (BB9).
-        let engineHolderID = WinampModernVisualizationHolder.engineHolder(
-            among: holders,
-            inVisualizationWindow: WinampModernContainerTopology.kind(of: renderer.container) == .visualization)
+        let engineHolderID = engineHolderID(among: holders)
         let liveVis: Set<WasabiObjectID> = engineHolderID.map { [$0] } ?? []
         if Self.surfaceTrace {
             let boxes = holders.filter { $0.kind == .visualization }.map {
@@ -1332,7 +1368,7 @@ final class WinampModernMainView: NSView {
                 surface.unmountFromHolder()
             },
             make: { _ in
-                guard let made = componentHost?.makeVisualizationSurface() else { return nil }
+                guard mountsSharedSurfaces, let made = componentHost?.makeVisualizationSurface() else { return nil }
                 made.applySkinScale(skinScale)
                 made.applyPalette(renderer.rowPalette)
                 return made
@@ -1677,7 +1713,8 @@ final class WinampModernMainView: NSView {
         // interior disabler, a close button on the top strip — are expressed by what lies over that
         // box. Promising a resize cursor where the press does something else is precisely the defect
         // BB21 was filed for.
-        resizeCursor.update(renderer.resizeEdges(at: point).flatMap {
+        // A cube face has no handles: the cube's size is chosen from its menu.
+        resizeCursor.update(viewHosting != nil ? nil : renderer.resizeEdges(at: point).flatMap {
             .resize(horizontal: $0.isHorizontal, vertical: $0.isVertical,
                     top: $0.contains(.top), left: $0.contains(.left))
         })
@@ -1890,7 +1927,7 @@ final class WinampModernMainView: NSView {
         // claiming the press unconditionally would take shade mode away from every skin that shades
         // by double-clicking its own border (winampmodern566, Styx, Itemskin, mmd3). Dragging
         // resizes, double-clicking still acts, which is the division Winamp makes.
-        if event.clickCount < 2, let edges = renderer.resizeEdges(at: point), let window {
+        if viewHosting == nil, event.clickCount < 2, let edges = renderer.resizeEdges(at: point), let window {
             activeResizeEdges = edges
             resizeStartFrame = window.frame
             resizeStartMouse = NSEvent.mouseLocation
@@ -2071,6 +2108,7 @@ final class WinampModernMainView: NSView {
     private func beginWindowDrag(_ window: NSWindow, from event: NSEvent) {
         isDraggingWindow = true
         windowDragStartPoint = event.locationInWindow
+        if let viewHosting { return viewHosting.hostedView(self, beganDragAt: event.locationInWindow) }
         WindowManager.shared.windowWillStartDragging(window, fromTitleBar: true)
     }
 
@@ -2175,10 +2213,17 @@ final class WinampModernMainView: NSView {
                 pressMovedWindow = true
                 isDraggingWindow = true
                 windowDragStartPoint = current
-                WindowManager.shared.windowWillStartDragging(primed, fromTitleBar: true)
+                if let viewHosting {
+                    viewHosting.hostedView(self, beganDragAt: current)
+                } else {
+                    WindowManager.shared.windowWillStartDragging(primed, fromTitleBar: true)
+                }
             }
         }
-        if isDraggingWindow, let window {
+        if isDraggingWindow, let viewHosting {
+            pressMovedWindow = true
+            viewHosting.hostedView(self, draggedTo: event.locationInWindow)
+        } else if isDraggingWindow, let window {
             let current = event.locationInWindow
             var origin = window.frame.origin
             origin.x += current.x - windowDragStartPoint.x
@@ -2216,7 +2261,11 @@ final class WinampModernMainView: NSView {
         // handle and a `dblclickaction="SWITCH;shade"` control, so its double-click ends in a layout
         // switch that resizes the window — and doing that inside an open drag session hands the
         // docking code a window that moved under it.
-        if isDraggingWindow, let window { WindowManager.shared.windowDidFinishDragging(window) }
+        if isDraggingWindow, let viewHosting {
+            viewHosting.hostedViewEndedDrag(self)
+        } else if isDraggingWindow, let window {
+            WindowManager.shared.windowDidFinishDragging(window)
+        }
         isDraggingWindow = false
         primedDragWindow = nil
         // A press that moved the window is a drag, not a click — releasing it must not also fire the
@@ -2634,6 +2683,8 @@ final class WinampModernMainView: NSView {
         playlistScrollbarGrab = nil
         draggedDivider = nil
         hoveredObject = nil
+        // A cube's shared surfaces outlive a face's skin: the face only lets go of them.
+        if viewHosting != nil { releaseSharedSurfaces() }
         for surface in librarySurfaces.values { surface.prepareForUITeardown() }
         librarySurfaces.removeAll()
         if let surface = hostedVideoSurface {

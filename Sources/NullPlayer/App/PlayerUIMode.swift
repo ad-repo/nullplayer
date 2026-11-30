@@ -14,6 +14,7 @@ import Foundation
 /// - `wmp`: the Windows Media Player `.wmz`/`.wms` family.
 /// - `audion`: Panic Audion faces (folders of `index.json` + PNGs).
 /// - `sonique`: Sonique 1.x skins (`.sgf`).
+/// - `cube`: six ClassicPro `.wal` skins on the faces of one 3D cube (`Windows/Cube/`).
 enum PlayerUIControllerFamily: CaseIterable {
     case classic
     case nullPlayerModern
@@ -22,6 +23,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     case audion
     case sonique
     case aimp
+    case cube
 
     /// Draws a third-party skin format (`.wal`, `.wmz`, an Audion face), so the skin owns the player
     /// and NullPlayer's own windows float free beside it rather than in Classic's centre stack: tiled
@@ -30,7 +32,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// Its main window is the skin's own canvas, so its width is never a classic zoom.
     var hostsForeignSkin: Bool {
         switch self {
-        case .winampModern, .wmp, .audion, .sonique, .aimp: return true
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
         case .classic, .nullPlayerModern: return false
         }
     }
@@ -42,7 +44,8 @@ enum PlayerUIControllerFamily: CaseIterable {
     var bringsOwnRuntime: Bool {
         switch self {
         case .wmp, .audion, .sonique, .aimp: return true
-        case .classic, .nullPlayerModern, .winampModern: return false
+        // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback.
+        case .classic, .nullPlayerModern, .winampModern, .cube: return false
         }
     }
 
@@ -51,7 +54,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// `.wal`, `.wmz` and AIMP declare windows of their own, so they are not.
     var isSingleCanvas: Bool {
         switch self {
-        case .audion, .sonique: return true
+        case .audion, .sonique, .cube: return true
         case .classic, .nullPlayerModern, .winampModern, .wmp, .aimp: return false
         }
     }
@@ -62,7 +65,17 @@ enum PlayerUIControllerFamily: CaseIterable {
     var hasSkinOwnedWindows: Bool {
         switch self {
         case .wmp, .winampModern, .aimp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique: return false
+        case .classic, .nullPlayerModern, .audion, .sonique, .cube: return false
+        }
+    }
+
+    /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
+    /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
+    /// own, or the cube's front face.
+    var runsWalEngine: Bool {
+        switch self {
+        case .winampModern, .cube: return true
+        case .classic, .nullPlayerModern, .wmp, .audion, .sonique, .aimp: return false
         }
     }
 
@@ -72,7 +85,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     var sizesOwnMainWindow: Bool {
         switch self {
         case .winampModern, .wmp, .aimp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique: return false
+        case .classic, .nullPlayerModern, .audion, .sonique, .cube: return false
         }
     }
 
@@ -85,7 +98,7 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .audion: return PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion")
         case .sonique: return PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique")
         case .aimp: return PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp")
-        case .winampModern, .classic, .nullPlayerModern: return PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
+        case .winampModern, .cube, .classic, .nullPlayerModern: return PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
         }
     }
 
@@ -108,6 +121,7 @@ enum PlayerUIMode: String, CaseIterable {
     case audion
     case sonique
     case aimp
+    case cube
 
     static let userDefaultsKey = "uiMode"
     private static let legacyModernEnabledKey = "modernUIEnabled"
@@ -122,6 +136,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .audion: return "Audion Faces"
         case .sonique: return "Sonique"
         case .aimp: return "AIMP"
+        case .cube: return "cPro-Cube"
         }
     }
 
@@ -136,6 +151,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .audion: return .audion
         case .sonique: return .sonique
         case .aimp: return .aimp
+        case .cube: return .cube
         }
     }
 
@@ -146,6 +162,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .audion: return AppCapabilities.supports(.audionFaceMode)
         case .sonique: return AppCapabilities.supports(.soniqueSkinMode)
         case .aimp: return AppCapabilities.supports(.aimpSkinMode)
+        case .cube: return AppCapabilities.supports(.cubeMode)
         case .classic, .nullPlayerModern, .winampModern: return true
         }
     }
@@ -168,14 +185,15 @@ enum PlayerUIMode: String, CaseIterable {
     /// bands so each of its drawer's 20 sliders drives a band of its own.
     var usesModernEQLayout: Bool {
         switch self {
-        case .classic, .winampModern, .wmp, .audion, .aimp: return false
+        // The cube's faces are ClassicPro skins, which embed a classic 10-band EQ.
+        case .classic, .winampModern, .wmp, .audion, .aimp, .cube: return false
         case .modern, .metal, .sonique: return true
         }
     }
 
     var modernSkinFamily: ModernSkinFamily? {
         switch self {
-        case .classic, .winampModern, .wmp, .audion, .sonique, .aimp: return nil
+        case .classic, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return nil
         case .modern: return .modern
         case .metal: return .metal
         }

@@ -48,7 +48,7 @@ final class UnfocusedSelectionTests: XCTestCase {
 
         for mode in PlayerUIMode.allCases {
             windowManager.uiMode = mode
-            let expected = mode.controllerFamily != .winampModern
+            let expected = !mode.controllerFamily.runsWalEngine
             XCTAssertEqual(UnfocusedSelection.dims(in: unfocused), expected, "\(mode)")
             XCTAssertFalse(UnfocusedSelection.dims(in: nil), "\(mode): no window is focused by default")
         }

@@ -102,6 +102,7 @@ skills/app-control/scripts/launch.sh 2222-cPro__Bento       # .wal   → -uiMode
 skills/app-control/scripts/launch.sh modern:NeonWave        # Original submenu
 skills/app-control/scripts/launch.sh "metal:Brushed Steel"  # Original-Metal submenu
 skills/app-control/scripts/launch.sh "audion:Black Bar"     # Audion face → -uiMode audion
+skills/app-control/scripts/launch.sh cube                   # cube mode, its saved faces → -uiMode cube
 ```
 
 It prints one line — `LAUNCH PASS: wmp skin 'corona'  pid … log /tmp/np.log` — or `LAUNCH FAIL: …`
@@ -215,6 +216,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `winhelper drag <x> <y> …` | press, `leftMouseDragged` through the path, release at the last point |
 | `osascript menu.applescript mode\|skin\|load\|list\|current\|family\|closeaux <pid> …` | the Skins / Windows menu verbs. `skin` picks a skin (switching family if needed), `mode` presses "Switch to …", `load <sub> <path>` answers "Load … Skin..."'s open panel (types into it, so the build is raised first), `family` names the ticked family |
 | `bento_tabs.sh [--skin <name\|path>] [--no-launch] [--keep] [click:<tab> \| rclick:<tab> \| menu:<item> \| reset \| relaunch …]` | any ClassicPro skin's SUI tabs, either engine (cPro-Bento by default) — driven from the strip and the Windows menu, one row per step and a `VIOLATION` line per rule still broken after five reads a second apart (tick = tab in the strip, clicks change nothing but the selection, the tab menu offers no Auto Close Tab, a relaunch keeps the strip). The tabs come from the app's `TABS` trace, never a per-skin table, and no steps runs a sequence built from them; exits 1 on a violation, 3 (SKIP) on a skin with no strip (B350) |
+| `bento_tabs.sh --no-launch <step …>` in cube mode | drives the front face: launch with `WINAMP_MODERN_TAB_TRACE=1 skills/app-control/scripts/launch.sh cube --log <log>`, then pass `BENTO_TABS_LOG=<log>` and explicit steps (`click:<tab>` …) — the default suite relaunches, which needs the script to own the launch. Only the face on screen prints `TABS` lines, and the tabs are placed from the window's centre (the face sits centred at scale 1). Turn with `winhelper key <pid> 123–126 command` (⌘-arrows) between runs |
 | `bento_tabs.sh --all [--from <n>] [--count <n>]` / `--list` | the same over every corpus (gold, silver, bronze) and installed skin that loads the ClassicPro engine — about 100, ~2 min each, a skin's own MAKI timers can make it far slower on a debug build — one `PASS`/`FAIL`/`SKIP` line each, the distinct violations under a `FAIL`; `BENTO_TABS_SKIN_LIMIT` (default 600 s) stops one that hangs. `--list` prints the skins |
 | `osascript menu.applescript windowitems <pid>` | one `index\|name\|enabled\|checked` line per Windows-menu window toggle — block 1 minus Main Window, Debug Console and Recreate Windows (Debug), plus a `.wal` skin's own windows |
 | `osascript menu.applescript toggle <pid> <index> <name>` | presses (`AXPress`, menu unopened) Windows item `index`, erroring (exit non-zero, nothing clicked) if its name is no longer `name` |

@@ -43,6 +43,8 @@ struct WinampModernScriptHooks {
     /// skin has one script runtime and several windows; without the container id every playlist
     /// script that resized itself at startup resized the player instead.
     var layoutSwitchRequested: ((WasabiObjectID, String) -> Bool)?
+    /// Asked before a script's layout switch is recorded at all; nil allows every switch.
+    var layoutSwitchAllowed: ((WasabiObjectID, String) -> Bool)?
     var layoutResizeRequested: ((WasabiObjectID, CGSize) -> Void)?
     /// A script moving its own *window*, in Winamp's screen coordinates (top-left origin, the space
     /// `getViewportWidth`/`getViewportHeight` answer in). A container's `x`/`y` are the window's

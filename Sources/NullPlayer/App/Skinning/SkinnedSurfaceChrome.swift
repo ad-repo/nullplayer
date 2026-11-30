@@ -101,8 +101,8 @@ struct SkinnedSurfaceChrome {
         switch manager.runningControllerFamily {
         // An Audion face lends no frame either, so its windows wear the same rim.
         case .wmp, .audion, .sonique, .aimp: return true
-        case .winampModern:
-            return (manager.mainWindowController as? WinampModernMainWindowController)?.currentPalette != nil
+        case .winampModern, .cube:
+            return manager.walEngineController?.currentPalette != nil
         case .classic, .nullPlayerModern: return false
         }
     }
