@@ -59,7 +59,8 @@ show the current preamp, balance and speed but cannot be turned. See `skills/son
 
 **Skins ▸ Cube ▸ Switch to Cube** puts six ClassicPro (cPro) `.wal` skins on the faces of one cube.
 The face in front is a full player; drag the scene, a skin's title bar or ⌥-drag anywhere to turn
-it, flick to spin it, or press ⌘-arrow for a quarter turn. ⌘-drag moves the window. **Face N** in
+it, flick to spin it, or press ⌘-arrow for a quarter turn. ⌘-drag moves the window; it opens in the
+middle of the screen, and **Center on Screen** in the Cube menu puts it back there. **Face N** in
 the same menu picks each face's skin; a skin can be on only one face.
 **Size** sets the cube to Small, Medium, Large or Extra Large; skin resize handles do nothing on the
 cube. Every face keeps playing while it turns, and the faces share one Media Library and one

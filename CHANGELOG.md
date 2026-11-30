@@ -34,7 +34,8 @@
   drag or flick to turn it, or press ⌘-arrow for a quarter turn. Every face keeps playing while it
   turns — meters, spectrum, scrolling titles and the visualizer included — and the faces share one
   Media Library and one visualizer, so browsing on one face shows the same place on the others.
-  Pick each face's skin and the cube's size (Small to Extra Large) from the same menu.
+  Pick each face's skin and the cube's size (Small to Extra Large) from the same menu. ⌘-drag moves
+  the cube; it opens in the middle of the screen, and **Center on Screen** puts it back there.
 
 ### Library Browser
 

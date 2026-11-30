@@ -95,7 +95,15 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             NSMenu.popUpContextMenu(Self.cubeMenu(), with: event, for: cubeView)
         }
         loadFaces()
-        window.center()
+        centreOnScreen()
+    }
+
+    /// The window into the middle of the screen it is on — not `center()`'s upper third: the cube
+    /// turns about its centre. Where the cube opens, and **Center on Screen**.
+    func centreOnScreen() {
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        window.setFrame(windowFrame(around: NSPoint(x: visible.midX, y: visible.midY), on: screen), display: true)
     }
 
     // MARK: - Faces
@@ -570,11 +578,8 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     func playlistMarkersDidChange() { faces.values.forEach { $0.playlistMarkersDidChange() } }
     func prepareForTermination() { faces.values.forEach { $0.prepareForTermination() } }
 
-    /// The window is the cube's to size: only its top-left is restored.
-    func clampRestoredFrame(_ frame: NSRect) -> NSRect {
-        guard let size = window?.frame.size else { return frame }
-        return NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
-    }
+    /// The cube always opens centred on the screen: a saved position is not restored.
+    func clampRestoredFrame(_ frame: NSRect) -> NSRect { window?.frame ?? frame }
 
     func prepareForUITeardown() {
         motion = .idle

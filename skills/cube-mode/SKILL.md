@@ -49,7 +49,9 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   `setEdge`). Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
   size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
-  (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest.
+  (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
+  centred (`centreOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
+  saved position. ⌘-drag moves it (`Motion.moving`); a plain drag turns.
 
 ## Traps already paid for
 
