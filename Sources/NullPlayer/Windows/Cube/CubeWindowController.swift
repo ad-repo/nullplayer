@@ -30,17 +30,21 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         case moving(startMouse: NSPoint, startOrigin: NSPoint)
         /// Turning by hand.
         case turning(last: NSPoint)
-        /// Spinning on after a release, or easing to a face, on this frame timer.
-        case spinning(Timer)
-        case snapping(Timer)
-        /// Turning slowly on its own while nobody uses the machine (Idle Rotation).
-        case drifting(Timer)
+        /// Moving on its own, on this frame timer (`animate`).
+        case animating(Animation, Timer)
+
+        enum Animation {
+            /// Spinning on after a release.
+            case spin
+            /// Easing to a face.
+            case snap
+            /// Turning slowly while nobody uses the machine (Idle Rotation).
+            case drift
+        }
 
         var timer: Timer? {
-            switch self {
-            case .spinning(let timer), .snapping(let timer), .drifting(let timer): return timer
-            default: return nil
-            }
+            if case .animating(_, let timer) = self { return timer }
+            return nil
         }
     }
     /// A timer left behind by a change of motion stops with it.
@@ -50,7 +54,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// The cube is turning, by hand or on its own: every real view is hidden.
     private var isTurning: Bool {
         switch motion {
-        case .turning, .spinning, .snapping, .drifting: return true
+        case .turning, .animating: return true
         case .idle, .pressed, .moving: return false
         }
     }
@@ -434,7 +438,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     private func dragGesture(to point: NSPoint) {
         switch motion {
-        case .idle, .spinning, .snapping, .drifting: return
+        case .idle, .animating: return
         case .pressed(let start, let time):
             guard hypot(point.x - start.x, point.y - start.y) >= 3 else { return }
             startTurning(at: start, since: time)
@@ -466,7 +470,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             if isMoving, simd_length(spinVelocity) > Self.spinStopRate { return spin() }
             snap(to: CubeGeometry.snapped(geometry.orientation))
         case .pressed, .moving: motion = .idle
-        case .idle, .spinning, .snapping, .drifting: return
+        case .idle, .animating: return
         }
     }
 
@@ -477,20 +481,32 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     /// Spin on at the rate the hand let go at, slowing, then snap to the face that ends up forward.
     private func spin() {
+        animate(.spin) { cube, elapsed in
+            cube.spinVelocity *= exp(-elapsed / Self.spinDecay)
+            let rate = simd_length(cube.spinVelocity)
+            guard rate > Self.spinStopRate else { return cube.snap(to: CubeGeometry.snapped(cube.geometry.orientation)) }
+            cube.rotate(by: rate * elapsed, about: cube.spinVelocity / rate)
+        }
+    }
+
+    /// Become the motion `animation`, on a 60 fps timer in every run-loop mode that hands `tick`
+    /// the seconds since the last one. The timer stops with the motion.
+    private func animate(_ animation: Motion.Animation,
+                         tick: @escaping (CubeWindowController, CFTimeInterval) -> Void) {
         var last = CACurrentMediaTime()
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
-            let now = CACurrentMediaTime(), elapsed = now - last
+            let now = CACurrentMediaTime()
+            tick(self, now - last)
             last = now
-            spinVelocity *= exp(-elapsed / Self.spinDecay)
-            let rate = simd_length(spinVelocity)
-            guard rate > Self.spinStopRate else { return snap(to: CubeGeometry.snapped(geometry.orientation)) }
-            geometry.orientation = simd_normalize(simd_quatd(angle: rate * elapsed, axis: spinVelocity / rate)
-                * geometry.orientation)
-            layout()
         }
         RunLoop.main.add(timer, forMode: .common)
-        motion = .spinning(timer)
+        motion = .animating(animation, timer)
+    }
+
+    private func rotate(by angle: Double, about axis: SIMD3<Double>) {
+        geometry.orientation = simd_normalize(simd_quatd(angle: angle, axis: axis) * geometry.orientation)
+        layout()
     }
 
     private func sceneMouseDown(_ event: NSEvent) {
@@ -504,18 +520,17 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         var end = target.forwardOrientation
         if simd_dot(start.vector, end.vector) < 0 { end = simd_quatd(vector: -end.vector) }
         let endDepth = geometry.size[target.depthAxis] / 2
-        let began = CACurrentMediaTime(), duration = 0.28
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
-            guard let self else { return timer.invalidate() }
-            let linear = min(1, (CACurrentMediaTime() - began) / duration)
+        let duration = 0.28
+        var time = 0.0
+        animate(.snap) { cube, elapsed in
+            time += elapsed
+            let linear = min(1, time / duration)
             let t = 1 - pow(1 - linear, 3)
-            geometry.orientation = simd_slerp(start, end, t)
-            geometry.centreDepth = startDepth + (endDepth - startDepth) * CGFloat(t)
-            guard linear >= 1 else { return layout() }
-            finishSnap(at: target)
+            cube.geometry.orientation = simd_slerp(start, end, t)
+            cube.geometry.centreDepth = startDepth + (endDepth - startDepth) * CGFloat(t)
+            guard linear >= 1 else { return cube.layout() }
+            cube.finishSnap(at: target)
         }
-        RunLoop.main.add(timer, forMode: .common)
-        motion = .snapping(timer)
     }
 
     private func finishSnap(at target: CubeFace) {
@@ -556,7 +571,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// pointer moves down its faces). Never takes over a turn by hand.
     func turn(to face: CubeFace) {
         switch motion {
-        case .idle where face != front, .spinning, .snapping, .drifting: snap(to: face)
+        case .idle where face != front, .animating: snap(to: face)
         default: return
         }
     }
@@ -570,7 +585,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     func idleRotationDidChange() {
         idleWatch?.invalidate()
         idleWatch = nil
-        if case .drifting = motion { snap(to: CubeGeometry.snapped(geometry.orientation)) }
+        if case .animating(.drift, _) = motion { snap(to: CubeGeometry.snapped(geometry.orientation)) }
         guard CubeState.idleRotation != .off else { return }
         let watch = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkIdle() }
         RunLoop.main.add(watch, forMode: .common)
@@ -580,22 +595,27 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// Start drifting once the machine is idle and the cube is at rest on screen; any input since
     /// stops it on the face most forward.
     private func checkIdle() {
-        // Every kind of event, anywhere in the session: the user is away, not only away from the cube.
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: Self.anyInputEvent)
+        // Hidden — the screen locked, another Space, minimized — counts as not idle: nobody sees it turn.
+        let isIdle = idle >= Self.idleDelay && window?.occlusionState.contains(.visible) == true
         switch motion {
-        case .idle where idle >= Self.idleDelay && window?.occlusionState.contains(.visible) == true:
+        case .idle where isIdle:
             #if DEBUG
             NSLog("Cube: idle %.0fs, drifting (zen %d)", idle, isZen ? 1 : 0)
             #endif
             drift()
-        case .drifting where idle < Self.idleDelay:
+        case .animating(.drift, _) where !isIdle:
             #if DEBUG
-            NSLog("Cube: input after drifting, snapping")
+            NSLog("Cube: input or hidden after drifting, snapping")
             #endif
             snap(to: CubeGeometry.snapped(geometry.orientation))
         default: break
         }
     }
+
+    /// `kCGAnyInputEventType`, which Swift does not import: every kind of event, anywhere in the
+    /// session, so the user is away from the machine and not only from the cube.
+    private static let anyInputEvent = CGEventType(rawValue: ~0)!
 
     /// Turn slowly about a random axis that itself wanders about another, so no two drifts trace
     /// the same path.
@@ -609,20 +629,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         }
         var axis = randomAxis()
         let wanderAxis = randomAxis(), rate = CubeState.idleRotation.rate
-        var last = CACurrentMediaTime()
         prepareTurn()
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let now = CACurrentMediaTime(), elapsed = now - last
-            last = now
+        animate(.drift) { cube, elapsed in
             // The axis wanders at half the turn's rate.
             axis = simd_quatd(angle: rate / 2 * elapsed, axis: wanderAxis).act(axis)
-            geometry.orientation = simd_normalize(simd_quatd(angle: rate * elapsed, axis: axis)
-                * geometry.orientation)
-            layout()
+            cube.rotate(by: rate * elapsed, about: axis)
         }
-        RunLoop.main.add(timer, forMode: .common)
-        motion = .drifting(timer)
         for face in faceViews.values { face.windowActiveStateDidChange() }
         layout()
     }

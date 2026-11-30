@@ -62,7 +62,22 @@ enum CubeState {
 enum CubeIdleRotation: Int, CaseIterable {
     case off, verySlow, slow, medium
 
-    var title: String { ["Off", "Very Slow", "Slow", "Medium"][rawValue] }
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .verySlow: return "Very Slow"
+        case .slow: return "Slow"
+        case .medium: return "Medium"
+        }
+    }
+
     /// Radians a second: a quarter turn in about a minute, fifteen seconds and five.
-    var rate: Double { [0, 0.025, 0.1, 0.3][rawValue] }
+    var rate: Double {
+        switch self {
+        case .off: return 0
+        case .verySlow: return 0.025
+        case .slow: return 0.1
+        case .medium: return 0.3
+        }
+    }
 }

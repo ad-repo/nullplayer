@@ -2,6 +2,9 @@ import AppKit
 
 /// The cube's menu — "Face N ▸ skin" and "Size ▸ edge" — for its own right-click and the Skins menu.
 extension CubeWindowController {
+    /// The cube on screen, or nil before cube mode is on.
+    static var current: CubeWindowController? { WindowManager.shared.mainWindowController as? CubeWindowController }
+
     /// The edges the Size menu offers, in points.
     static let menuEdges: [(title: String, edge: CGFloat)] = [("Small", 400), ("Medium", 500), ("Large", 600),
                                                               ("Extra Large", 750)]
@@ -67,7 +70,7 @@ extension CubeWindowController {
         }
         idleItem.submenu = speeds
         menu.addItem(idleItem)
-        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController {
+        if let cube = CubeWindowController.current {
             let zen = NSMenuItem(title: "Zen Mode", action: #selector(CubeMenuTarget.toggleZen), keyEquivalent: "")
             zen.target = CubeMenuTarget.shared
             zen.state = cube.isZen ? .on : .off
@@ -105,7 +108,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     /// Hovering "Face N" turns a running cube to that face, so the skin is picked for a face you see.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace,
-              let cube = WindowManager.shared.mainWindowController as? CubeWindowController else { return }
+              let cube = CubeWindowController.current else { return }
         cube.turn(to: face)
         for other in menu.items where other.representedObject is CubeFace {
             other.state = other === item ? .on : .off
@@ -116,25 +119,25 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
 
     @objc func chooseIdleRotation(_ sender: NSMenuItem) {
         CubeState.idleRotation = CubeIdleRotation(rawValue: sender.tag) ?? .off
-        (WindowManager.shared.mainWindowController as? CubeWindowController)?.idleRotationDidChange()
+        CubeWindowController.current?.idleRotationDidChange()
     }
 
     @objc func toggleZen() {
-        guard let cube = WindowManager.shared.mainWindowController as? CubeWindowController else { return }
+        guard let cube = CubeWindowController.current else { return }
         cube.setZen(!cube.isZen)
     }
 
-    @objc func centreOnScreen() { (WindowManager.shared.mainWindowController as? CubeWindowController)?.centreOnScreen() }
+    @objc func centreOnScreen() { CubeWindowController.current?.centreOnScreen() }
 
     @objc func chooseSize(_ sender: NSMenuItem) {
         guard let edge = sender.representedObject as? CGFloat else { return }
-        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController { return cube.setEdge(edge) }
+        if let cube = CubeWindowController.current { return cube.setEdge(edge) }
         CubeState.size = CubeSize(edge: edge)
     }
 
     @objc func chooseSkin(_ sender: NSMenuItem) {
         guard let choice = sender.representedObject as? Choice else { return }
-        if let cube = WindowManager.shared.mainWindowController as? CubeWindowController {
+        if let cube = CubeWindowController.current {
             return cube.selectSkin(choice.url, for: choice.face)
         }
         var names = CubeState.faceSkinNames

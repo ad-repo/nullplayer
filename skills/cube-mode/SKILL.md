@@ -20,7 +20,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 |---|---|
 | `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`. Tested in `CubeGeometryTests`. |
 | `Windows/Cube/CubeView.swift` | `CubeView` (content view; the six real skin views are its subviews), `CubeLayerView` (layer-hosting 3D scene: per face a mirror, a hosted-subview overlay, and one layer per shared kind at that face's holder), `CubeWindow` (interceptor for ⌥-drag and ⌘-arrows). |
-| `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, and the one `Motion` (pressed, moving, turning, spinning, snapping) that gestures, spin and snap move through. |
+| `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, and the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap and Idle Rotation move through. |
 | `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
 | `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`isBackdrop: true` — its engine choice is its own, no Fullscreen/Close), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
 | `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front); filling a face whose skin is not installed; one skin, one face. |
@@ -50,10 +50,10 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   `setEdge`). Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
   size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
 - **Idle Rotation.** `idleWatch` polls the session's idle time (`CGEventSource`, every input kind,
-  system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`Motion.drifting`)
-  about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input
-  snaps it to the face most forward. Debug builds log `Cube: idle …s, drifting (zen N)` and `Cube:
-  input after drifting`. An AX menu click counts as input, so test it hands-off.
+  system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
+  about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
+  or the window going out of sight, snaps it to the face most forward. Debug builds log `Cube: idle
+  …s, drifting (zen N)` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
   (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
   centred (`centreOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
