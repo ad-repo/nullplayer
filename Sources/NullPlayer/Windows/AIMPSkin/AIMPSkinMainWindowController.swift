@@ -25,6 +25,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The playing track's waveform in columns, for the skin's waveform seek bars, and its loading.
     private var waveform: [UInt16] = []
     private var waveformTask: Task<Void, Never>?
+    /// What the last waveform load for the playing track was keyed on.
+    private var waveformSource: WaveformSource?
     let skinLoad = SkinLoadTask()
     /// The skin's level meters: each channel's RMS with VU ballistics, from the stereo tap.
     private let levelModel = PeppyMeterLevelModel(consumerId: "aimpSkinLevels")
@@ -404,7 +406,13 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The playing track's artwork, for the skin's cover-art displays, and its waveform, for its
     /// waveform seek bars: each loaded once per track.
     private func loadTrackMedia(for track: Track?) {
-        guard mediaTrackID != track?.id else { return }
+        guard mediaTrackID != track?.id else {
+            // The same track filled in: a Plex stream's duration arrives after it is queued, and its
+            // waveform can be worked out only then (`WaveformCacheService`), so a load that found
+            // nothing tries again once what it is keyed on has changed.
+            if let track, waveform.isEmpty, WaveformSource(track) != waveformSource { loadWaveform(for: track) }
+            return
+        }
         mediaTrackID = track?.id
         artworkTask?.cancel()
         coverArt = nil
@@ -422,6 +430,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private func loadWaveform(for track: Track?) {
         waveformTask?.cancel()
         waveform = []
+        waveformSource = track.map(WaveformSource.init)
         guard let track else { return }
         waveformTask = Task { [weak self] in
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
@@ -542,5 +551,25 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     func skinViewDidChangeContent(_ view: AIMPSkinMainView) {
         guard view !== skinView else { return }
         updateCompanionVisibility()
+    }
+}
+
+/// What a track's waveform is worked out from (`WaveformCacheService.cacheDescriptor`): a track that
+/// changes any of these under the same id (a Plex stream given its URL or duration) may now have one.
+struct WaveformSource: Equatable {
+    let url: URL
+    let duration: TimeInterval?
+    let bitrate: Int?
+    let sampleRate: Int?
+    let cueStartOffset: TimeInterval?
+    let cueEndOffset: TimeInterval?
+
+    init(_ track: Track) {
+        url = track.url
+        duration = track.duration
+        bitrate = track.bitrate
+        sampleRate = track.sampleRate
+        cueStartOffset = track.cueStartOffset
+        cueEndOffset = track.cueEndOffset
     }
 }
