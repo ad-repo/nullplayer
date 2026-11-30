@@ -526,6 +526,15 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         if changed { NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil) }
     }
 
+    /// Turn to `face` and make it the front, catching a snap already under way (the menu, as the
+    /// pointer moves down its faces). Never takes over a turn by hand.
+    func turn(to face: CubeFace) {
+        switch motion {
+        case .idle where face != front, .spinning, .snapping: snap(to: face)
+        default: return
+        }
+    }
+
     /// ⌥-drag anywhere turns the cube; ⌘-arrow turns it a quarter.
     private func intercept(_ event: NSEvent) -> Bool {
         switch event.type {

@@ -61,7 +61,8 @@ show the current preamp, balance and speed but cannot be turned. See `skills/son
 The face in front is a full player; drag the scene, a skin's title bar or ⌥-drag anywhere to turn
 it, flick to spin it, or press ⌘-arrow for a quarter turn. ⌘-drag moves the window; it opens in the
 middle of the screen, and **Center on Screen** in the Cpro-Cube menu puts it back there. **Face N** in
-the same menu picks each face's skin; a skin can be on only one face.
+the same menu picks each face's skin; a skin can be on only one face. The face in front is checked,
+and hovering a Face N item turns the cube to that face.
 **Size** sets the cube to Small, Medium, Large or Extra Large; skin resize handles do nothing on the
 cube. Every face keeps playing while it turns, and the faces share one Media Library and one
 visualizer: browse on one face and the others show the same place. Each skin keeps its own open tab.

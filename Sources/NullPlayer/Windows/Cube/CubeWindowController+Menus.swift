@@ -18,11 +18,15 @@ extension CubeWindowController {
     /// Usable before cube mode is on: a choice made then is saved and used when the cube opens.
     static func cubeMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = CubeMenuTarget.shared
         let names = CubeState.faceSkinNames
         let skins = classicProSkins()
         for face in CubeFace.allCases {
             let item = NSMenuItem(title: "Face \(face.rawValue + 1): \(names[face.rawValue])", action: nil,
                                   keyEquivalent: "")
+            // Checked: the face in front, which hovering the item turns the cube to.
+            item.representedObject = face
+            item.state = face == CubeState.front ? .on : .off
             let submenu = NSMenu()
             submenu.autoenablesItems = false
             for skin in skins {
@@ -74,12 +78,22 @@ extension CubeWindowController {
 }
 
 /// The cube menu's target: menus are built before, and outlive, any one cube controller.
-final class CubeMenuTarget: NSObject {
+final class CubeMenuTarget: NSObject, NSMenuDelegate {
     static let shared = CubeMenuTarget()
 
     struct Choice {
         let face: CubeFace
         let url: URL
+    }
+
+    /// Hovering "Face N" turns a running cube to that face, so the skin is picked for a face you see.
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        guard let face = item?.representedObject as? CubeFace,
+              let cube = WindowManager.shared.mainWindowController as? CubeWindowController else { return }
+        cube.turn(to: face)
+        for other in menu.items where other.representedObject is CubeFace {
+            other.state = other === item ? .on : .off
+        }
     }
 
     @objc func switchToCube() { WindowManager.shared.reloadUI(to: .cube) }
