@@ -238,6 +238,11 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     func hostedView(_ view: WinampModernMainView, draggedTo point: NSPoint) { dragGesture(to: point) }
 
+    /// A face never shades: its size is the cube's, and a shade layout is a strip.
+    func allowsLayout(_ layoutID: String) -> Bool {
+        layoutID.caseInsensitiveCompare("shade") != .orderedSame
+    }
+
     func hostedViewEndedDrag(_ view: WinampModernMainView) {
         draggingFace = nil
         endGesture()
@@ -308,11 +313,11 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// never smaller than the front face. Keeps its centre, then is pulled back onto the screen.
     private func windowFrame(around centre: NSPoint, on screen: NSScreen?) -> NSRect {
         let side = requiredWindowSide
-        let front = geometry.size.faceSize(front)
+        let frontSize = geometry.size.faceSize(front)
         var size = NSSize(width: side, height: side)
         if let visible = screen?.visibleFrame {
-            size.width = max(front.width + 24, min(size.width, visible.width))
-            size.height = max(front.height + 24, min(size.height, visible.height))
+            size.width = max(frontSize.width + 24, min(size.width, visible.width))
+            size.height = max(frontSize.height + 24, min(size.height, visible.height))
         }
         var frame = NSRect(x: (centre.x - size.width / 2).rounded(), y: (centre.y - size.height / 2).rounded(),
                            width: size.width.rounded(.up), height: size.height.rounded(.up))

@@ -177,6 +177,7 @@ struct CubeGeometry {
     /// upright, whatever roll the drag left it at. (The nearest of the six upright orientations is
     /// not the same thing: from a side face a vertical quarter turn is equally near two of them.)
     static func snapped(_ orientation: simd_quatd) -> CubeFace {
+        // allCases has six faces, so max is never nil.
         CubeFace.allCases.max { orientation.act($0.basis.normal).z < orientation.act($1.basis.normal).z }!
     }
 

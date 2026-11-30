@@ -20,6 +20,9 @@ protocol WinampModernViewHosting: AnyObject {
     func hostedView(_ view: WinampModernMainView, beganDragAt point: NSPoint)
     func hostedView(_ view: WinampModernMainView, draggedTo point: NSPoint)
     func hostedViewEndedDrag(_ view: WinampModernMainView)
+    /// Whether the hosted view may switch to `layoutID`. The host decides: a cube face never shades,
+    /// because its size is the cube's and a shade layout is a strip.
+    func allowsLayout(_ layoutID: String) -> Bool
 }
 
 extension WinampModernMainView {
@@ -44,11 +47,11 @@ extension WinampModernMainView {
     /// them, and the front gives them up as it leaves (`releaseSharedSurfaces`).
     var mountsSharedSurfaces: Bool { viewHosting?.mountsSharedSurfaces(self) ?? true }
 
-    /// Whether this view may switch to `layoutID`. A `.wal` view may switch to any; a cube face never
-    /// shades — its size is the cube's, and a shade layout is a strip. Asked by every route: the shade
-    /// button (`SWITCH`), a script's `switchToLayout`, and the layout remembered from `.wal` mode.
+    /// Whether this view may switch to `layoutID`. A `.wal` view may switch to any; its host may refuse
+    /// (a cube face refuses shade). Asked by every route: the shade button (`SWITCH`), a script's
+    /// `switchToLayout`, and the layout remembered from `.wal` mode.
     func allowsLayout(_ layoutID: String) -> Bool {
-        viewHosting == nil || layoutID.caseInsensitiveCompare("shade") != .orderedSame
+        viewHosting?.allowsLayout(layoutID) ?? true
     }
 
     /// Which of `activealpha`/`inactivealpha` the scene paints at.

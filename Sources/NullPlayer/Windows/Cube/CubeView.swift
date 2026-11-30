@@ -159,17 +159,29 @@ final class CubeLayerView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The cube's borderless window. Takes the keyboard, and lets the controller see ⌥-drags and
-/// ⌘-arrows before the front skin does.
+/// A borderless window that takes the keyboard. The cube's lets the controller see ⌥-drags and
+/// ⌘-arrows before the front skin does; zen's (`CubeZenBackdrop`) hands its keys and right-clicks to
+/// its visualizer.
 final class CubeWindow: NSWindow {
     /// Returns true when the controller consumed the event.
     var interceptor: ((NSEvent) -> Bool)?
+    /// Returns true when the visualizer consumed the key.
+    var keyHandler: ((NSEvent) -> Bool)?
+    /// The visualizer's own menu, on a right-click anywhere on it.
+    var menuProvider: (() -> NSMenu?)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
         if interceptor?(event) == true { return }
+        if event.type == .rightMouseDown, let menu = menuProvider?(), let view = contentView {
+            return NSMenu.popUpContextMenu(menu, with: event, for: view)
+        }
         super.sendEvent(event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if keyHandler?(event) != true { super.keyDown(with: event) }
     }
 }

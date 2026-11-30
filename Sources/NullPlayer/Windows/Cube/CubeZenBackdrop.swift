@@ -6,7 +6,7 @@ import AppKit
 /// engine choice (the Visualizations menu, a face's keys) never reaches it, and its own keys and
 /// right-click menu change only it. The menu bar and Dock hide until the pointer goes to them.
 final class CubeZenBackdrop {
-    private let window: CubeZenWindow
+    private let window: CubeWindow
     private let surface: WinampModernVisualizationSurfaceView
     private let previousPresentation: NSApplication.PresentationOptions
 
@@ -14,7 +14,7 @@ final class CubeZenBackdrop {
         guard let surface = WinampModernVisualizationSurfaceView(
             surfaceFrame: NSRect(origin: .zero, size: screen.frame.size), isBackdrop: true) else { return nil }
         self.surface = surface
-        window = CubeZenWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window = CubeWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.backgroundColor = .black
         window.title = "NullPlayer — Zen"
@@ -44,22 +44,3 @@ final class CubeZenBackdrop {
     }
 }
 
-/// Borderless, so it must be told it can take the keyboard: the visualizer's keys and Escape.
-private final class CubeZenWindow: NSWindow {
-    var keyHandler: ((NSEvent) -> Bool)?
-    /// The visualizer's own menu, on a right-click anywhere on it.
-    var menuProvider: (() -> NSMenu?)?
-
-    override var canBecomeKey: Bool { true }
-
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .rightMouseDown, let menu = menuProvider?(), let view = contentView {
-            return NSMenu.popUpContextMenu(menu, with: event, for: view)
-        }
-        super.sendEvent(event)
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if keyHandler?(event) != true { super.keyDown(with: event) }
-    }
-}
