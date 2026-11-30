@@ -128,7 +128,8 @@ confirmed() {
     metal)        grep -qF "Loaded built-in metal skin '$NAME'" "$LOG" ;;
     audion)       grep -qF "AudionFace: loaded '$NAME'" "$LOG" ;;
     sonique)      grep -qF "SoniqueSkin: loaded '$NAME.sgf'" "$LOG" ;;
-    cube)         grep -qF "Cube: loaded" "$LOG" ;;
+    # All six faces: a cube with a face missing (a skin not installed) is not a passing launch.
+    cube)         grep -qF "Cube: loaded 6 faces" "$LOG" ;;
   esac
 }
 for _ in $(seq 60); do

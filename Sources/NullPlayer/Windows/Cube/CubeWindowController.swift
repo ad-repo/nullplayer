@@ -25,7 +25,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     private enum Motion {
         case idle
         /// Pressed on a handle but not moved yet: still a click (a cPro tab is both), not a turn.
-        case pressed(at: NSPoint)
+        case pressed(at: NSPoint, time: CFTimeInterval)
         /// ⌘-dragging the window.
         case moving(startMouse: NSPoint, startOrigin: NSPoint)
         /// Turning by hand.
@@ -73,7 +73,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     convenience init() {
         let window = CubeWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 900),
-                                styleMask: [.borderless], backing: .buffered, defer: false)
+                                styleMask: [.borderless, .miniaturizable], backing: .buffered, defer: false)
         self.init(window: window)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
@@ -387,20 +387,22 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     private func beginGesture(at point: NSPoint, moving: Bool) {
         // A press on a spinning or snapping cube catches it.
-        if motion.timer != nil { return startTurning(at: point) }
+        if motion.timer != nil { return startTurning(at: point, since: CACurrentMediaTime()) }
         if moving, let window {
             motion = .moving(startMouse: NSEvent.mouseLocation, startOrigin: window.frame.origin)
         } else {
-            motion = .pressed(at: point)
+            motion = .pressed(at: point, time: CACurrentMediaTime())
         }
     }
 
     /// The pointer has moved far enough for a press to be a turn: hide the real views and turn.
-    private func startTurning(at point: NSPoint) {
+    /// `time` is when the pointer was at `point`, so the first momentum sample divides the travel
+    /// since the press by the time since the press.
+    private func startTurning(at point: NSPoint, since time: CFTimeInterval) {
         prepareTurn()
         motion = .turning(last: point)
         spinVelocity = [0, 0, 0]
-        lastTurnTime = CACurrentMediaTime()
+        lastTurnTime = time
         for face in faceViews.values { face.windowActiveStateDidChange() }
         layout()
     }
@@ -417,9 +419,9 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     private func dragGesture(to point: NSPoint) {
         switch motion {
         case .idle, .spinning, .snapping: return
-        case .pressed(let start):
+        case .pressed(let start, let time):
             guard hypot(point.x - start.x, point.y - start.y) >= 3 else { return }
-            startTurning(at: start)
+            startTurning(at: start, since: time)
             dragGesture(to: point)
         case .moving(let startMouse, let startOrigin):
             let mouse = NSEvent.mouseLocation

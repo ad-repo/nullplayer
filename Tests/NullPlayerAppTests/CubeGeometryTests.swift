@@ -94,11 +94,11 @@ final class CubeGeometryTests: XCTestCase {
     /// land on a different row once the column count changes.
     func testTileGridKeepsItsTopRowAcrossAWidthChange() {
         // Two columns of 100 pt rows, scrolled to item 6 (row 3) and a quarter into it.
-        let wider = ArtTileGridView.offset(keepingTopRowOf: 325, rowHeight: 100, columns: 2,
-                                           newRowHeight: 80, newColumns: 4)
-        XCTAssertEqual(wider, 1.25 * 80, accuracy: 1e-9)  // item 6 is in row 1 of four columns
-        let same = ArtTileGridView.offset(keepingTopRowOf: 325, rowHeight: 100, columns: 2,
-                                          newRowHeight: 100, newColumns: 2)
-        XCTAssertEqual(same, 325, accuracy: 1e-9)
+        let anchor = ArtTileGridView.anchor(atOffset: 325, rowHeight: 100, columns: 2)
+        XCTAssertEqual(anchor.item, 6)
+        XCTAssertEqual(anchor.fraction, 0.25, accuracy: 1e-9)
+        // Item 6 is in row 1 of four columns (80 pt rows), and back in row 3 of two.
+        XCTAssertEqual(ArtTileGridView.offset(of: anchor, rowHeight: 80, columns: 4), 1.25 * 80, accuracy: 1e-9)
+        XCTAssertEqual(ArtTileGridView.offset(of: anchor, rowHeight: 100, columns: 2), 325, accuracy: 1e-9)
     }
 }

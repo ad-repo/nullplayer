@@ -1879,7 +1879,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     }
 
     private func minimizeAllWindows() {
-        window?.miniaturize(nil)
+        // A cube face has no window of its own: its Minimize sends the cube's to the Dock.
+        (window ?? skinView?.window)?.miniaturize(nil)
         // A child window (a glued backdrop) goes into the Dock with its parent, not on a tile of its own.
         for container in auxiliaryContainers where container.window.isVisible && container.window.parent == nil {
             container.window.miniaturize(nil)
@@ -2085,7 +2086,9 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // which runs inside `scripts.start()`, and the coordinator is not built until after that —
         // every instance came up windowless.
         scripts.containerInstanceCreated = { [weak self, weak scripts] root in
-            guard let self, let scripts else { return }
+            // A cube face owns no windows, so a script's dynamic copy gets none (and so no view that
+            // could take the cube's shared library or engine into its holders).
+            guard let self, faceHosting == nil, let scripts else { return }
             guard let info = WinampModernContainerTopology.analyze(graph: loaded.runtime.graph)
                 .first(where: { $0.object === root }) else { return }
             _ = makeAuxiliaryContainer(info: info, playerOrigin: .zero, loaded: loaded, host: host,

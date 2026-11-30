@@ -1535,7 +1535,9 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        if matchesMainWindowWidth || !uiMode.controllerFamily.hostsForeignSkin,
+        // Not the cube's, whatever was saved: its window is the turning square, not a player.
+        let matches = matchesMainWindowWidth && uiMode.controllerFamily != .cube
+        if matches || !uiMode.controllerFamily.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
         }

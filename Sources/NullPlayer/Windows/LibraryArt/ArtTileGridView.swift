@@ -24,8 +24,15 @@ final class ArtTileGridView: NSView, LibraryArtView {
     private let gap: CGFloat = 12
     private let labelHeight: CGFloat = 34
 
-    /// Distance scrolled down from the top of the grid.
-    private var scrollOffset: CGFloat = 0
+    /// Distance scrolled down from the top of the grid. Any change but a width change's own lets go
+    /// of `topRowAnchor`.
+    private var scrollOffset: CGFloat = 0 {
+        didSet { if scrollOffset != oldValue, !isAnchoring { topRowAnchor = nil } }
+    }
+    /// The item at the top, and how far into its row, as the first of a run of width changes left
+    /// it: every later one places the grid from this, so a round trip comes back to the same row.
+    private var topRowAnchor: (item: Int, fraction: CGFloat)?
+    private var isAnchoring = false
     private var tiles: [Int: TileLayer] = [:]
     /// Item ids whose preview is being read back from the cache.
     private var resolving: Set<String> = []
@@ -53,6 +60,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         let previousId = items.indices.contains(centerIndex) ? items[centerIndex].id : nil
         if newItems.isEmpty || newItems.first?.id != items.first?.id { lastApproachingEndItemCount = nil }
         items = newItems
+        topRowAnchor = nil
         let aspects = Set(newItems.filter { !$0.isBack }.map(\.artAspect))
         artAspect = aspects.count == 1 ? aspects.first! : 1
         removeAllTiles()
@@ -119,20 +127,24 @@ final class ArtTileGridView: NSView, LibraryArtView {
     /// library, or a cube face showing the one browser in a holder of its own width.
     override func setFrameSize(_ newSize: NSSize) {
         guard newSize.width != bounds.width, bounds.width > 0, rowHeight > 0 else { return super.setFrameSize(newSize) }
-        let old = (offset: scrollOffset, rowHeight: rowHeight, columns: columns)
+        let anchor = topRowAnchor ?? Self.anchor(atOffset: scrollOffset, rowHeight: rowHeight, columns: columns)
         super.setFrameSize(newSize)
-        scrollOffset = Self.offset(keepingTopRowOf: old.offset, rowHeight: old.rowHeight, columns: old.columns,
-                                   newRowHeight: rowHeight, newColumns: columns)
+        isAnchoring = true
+        scrollOffset = Self.offset(of: anchor, rowHeight: rowHeight, columns: columns)
+        isAnchoring = false
+        topRowAnchor = anchor
         needsLayout = true
     }
 
-    /// The offset that puts the row holding the old top row's first item at the top again, as far
-    /// into it as the old one was scrolled.
-    static func offset(keepingTopRowOf offset: CGFloat, rowHeight: CGFloat, columns: Int,
-                       newRowHeight: CGFloat, newColumns: Int) -> CGFloat {
+    /// The first item of the row at the top of `offset`, and how far into that row it is scrolled.
+    static func anchor(atOffset offset: CGFloat, rowHeight: CGFloat, columns: Int) -> (item: Int, fraction: CGFloat) {
         let rowsScrolled = offset / rowHeight
-        let topItem = Int(rowsScrolled) * columns
-        return (CGFloat(topItem / newColumns) + rowsScrolled.truncatingRemainder(dividingBy: 1)) * newRowHeight
+        return (Int(rowsScrolled) * columns, rowsScrolled.truncatingRemainder(dividingBy: 1))
+    }
+
+    /// The offset that puts the row holding `anchor`'s item at the top, as far into it as before.
+    static func offset(of anchor: (item: Int, fraction: CGFloat), rowHeight: CGFloat, columns: Int) -> CGFloat {
+        (CGFloat(anchor.item / columns) + anchor.fraction) * rowHeight
     }
 
     override func layout() {

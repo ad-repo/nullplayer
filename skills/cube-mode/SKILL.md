@@ -72,7 +72,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 ## Launching and driving
 
 - `skills/app-control/scripts/launch.sh cube` builds the debug app and launches the cube, verified by
-  the `Cube: loaded N faces, front F, size …` log line. Launching kills the running instance.
+  the `Cube: loaded 6 faces, front F, size …` log line (fewer faces fails). Launching kills the running instance.
 - **Keys without the mouse:** `winhelper key <pid> 123–126 command` turns a quarter. A capture right
   after the key (delay 0) catches the turn mid-way; 90–150 ms is already too late.
 - **Watching a turn frame by frame:** `screencapture -v -V2 -x -R<x,y,w,h> out.mov`, then
@@ -83,8 +83,9 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 - **Menus by Accessibility:** Skins ▸ Cube ▸ Size and Face N via `System Events` menu-bar paths. The
   Windows menu's cPro tab items *add and remove* a tab from the strip (and re-add it at the end); they
   do not open it.
-- `bento_tabs.sh --no-launch` drives the front face's tab strip (needs `WINAMP_MODERN_TAB_TRACE=1`);
-  only the face on screen prints `TABS` lines.
+- `bento_tabs.sh --no-launch click:<tab> …` drives the front face's tab strip (needs
+  `WINAMP_MODERN_TAB_TRACE=1` and `BENTO_TABS_LOG`; see `app-control`). Give it steps: the default
+  suite relaunches, which `--no-launch` refuses. Only the face on screen prints `TABS` lines.
 - `WINAMP_MODERN_SURFACE_TRACE=1` logs `[surf/vis]` mount/unmount with the engine object's address —
   one address for the whole session is the shared engine.
 - A covered cube window stops painting by design; `WINAMP_MODERN_ASSUME_VISIBLE=1` keeps it painting.
