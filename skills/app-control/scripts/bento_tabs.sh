@@ -156,7 +156,7 @@ read_state() {
   local strip=${line#strip=[}; strip=${strip%%]*}
   local closed=${line#*closed=[}; closed=${closed%%]*}
   PAGES=${line#*pages=[}; PAGES=${PAGES%%]*}
-  CANVAS_W=${line##*canvas=}; CANVAS_W=${CANVAS_W%x*}
+  CANVAS_W=${line##*canvas=}; CANVAS_H=${CANVAS_W#*x}; CANVAS_H=${CANVAS_H%% *}; CANVAS_W=${CANVAS_W%x*}
   STRIP=(); CENTRES=(); CLOSED=(); ACTIVE=""
   local IFS='|' tab
   for tab in $strip; do
@@ -238,11 +238,17 @@ click_tab() {  # $1 = label, $2 = winhelper verb (click or rclick)
   for i in "${!STRIP[@]}"; do
     [ "${STRIP[$i]}" = "$1" ] || continue
     [ "${CENTRES[$i]}" != "-" ] || { echo "  ('$1' is past the end of the strip, which scrolls)"; return 2; }
-    local win; win=$("$WH" windows --pid "$PID" | /usr/bin/grep "Winamp Modern" | head -1)
-    local wx wy ww; wx=$(echo "$win" | cut -f3); wy=$(echo "$win" | cut -f4); ww=$(echo "$win" | cut -f5)
+    local win; win=$("$WH" windows --pid "$PID" | /usr/bin/grep -E "Winamp Modern|NullPlayer — cPro-Cube" | head -1)
+    [ -n "$win" ] || { echo "  (no player window found)"; return 1; }
+    local wx wy ww wh; wx=$(echo "$win" | cut -f3); wy=$(echo "$win" | cut -f4); ww=$(echo "$win" | cut -f5)
+    wh=$(echo "$win" | cut -f6)
     local cx=${CENTRES[$i]%,*} cy=${CENTRES[$i]#*,}
     local x y
-    x=$(echo "$wx + $cx * $ww / $CANVAS_W" | bc -l); y=$(echo "$wy + $cy * $ww / $CANVAS_W" | bc -l)
+    case "$win" in
+      *Cube*)  # cube mode: the front face's view sits centred in the cube window, at scale 1
+        x=$(echo "$wx + ($ww - $CANVAS_W) / 2 + $cx" | bc -l); y=$(echo "$wy + ($wh - $CANVAS_H) / 2 + $cy" | bc -l) ;;
+      *) x=$(echo "$wx + $cx * $ww / $CANVAS_W" | bc -l); y=$(echo "$wy + $cy * $ww / $CANVAS_W" | bc -l) ;;
+    esac
     "$WH" raise "$PID" >/dev/null 2>&1
     "$WH" "${2:-click}" "${x%.*}" "${y%.*}" >/dev/null
     return 0

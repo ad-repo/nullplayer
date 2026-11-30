@@ -10,6 +10,7 @@ import ZIPFoundation
 /// aborted the playlist window's `ontimer` on every single tick.
 final class WinampModernPhase27Tests: XCTestCase {
     private final class TestHost: WinampModernHost {
+        var componentTextProvider: (() -> WinampModernPlaylistSnapshot?)?
         var playbackState: PlaybackState = .stopped
         var currentTime: TimeInterval = 0
         var duration: TimeInterval = 0
@@ -328,17 +329,15 @@ final class WinampModernPhase27Tests: XCTestCase {
     /// It answers from the same snapshot `PE_Info` is built from, so a skin showing both agrees with
     /// itself.
     func testGetPlaylistLengthAnswersFromThePlaylistSnapshot() throws {
-        let (runtime, _, program) = try makeRuntime()
+        let (runtime, host, program) = try makeRuntime()
 
-        WasabiTextMetrics.componentTextProvider = nil
         XCTAssertEqual(try playlistLength(runtime, program), 0, "no component means an empty queue")
 
-        WasabiTextMetrics.componentTextProvider = {
+        host.componentTextProvider = {
             WinampModernPlaylistSnapshot(
                 rows: (0..<3).map { WinampModernPlaylistRow(title: "t\($0)", duration: 60, isCurrent: $0 == 0) },
                 currentIndex: 0, selectedIndex: 0)
         }
-        addTeardownBlock { WasabiTextMetrics.componentTextProvider = nil }
         XCTAssertEqual(try playlistLength(runtime, program), 3)
         XCTAssertTrue(runtime.unsupportedMethodCalls.isEmpty,
                       "the method must be implemented, not merely declared — a refused call takes "

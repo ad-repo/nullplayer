@@ -8,6 +8,7 @@ extension WinampModernScriptRuntime {
 
     /// A script's `switchToLayout`: the container's window now shows `layout`.
     func switchContainer(_ container: WasabiObject, to layout: WasabiObject) throws {
+        guard hooks.layoutSwitchAllowed?(container.stableID, layout.xmlID ?? "") ?? true else { return }
         activeLayoutByContainer[container.stableID] = layout.stableID
         realizedLayouts.insert(layout.stableID)
         _ = hooks.layoutSwitchRequested?(container.stableID, layout.xmlID ?? "")

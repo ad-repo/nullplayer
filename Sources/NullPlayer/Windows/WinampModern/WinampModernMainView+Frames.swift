@@ -249,10 +249,13 @@ private final class FrameClock: NSObject {
 }
 
 extension WinampModernMainView {
-    /// This view's frames. Unowned: they are the view's alone and never outlive it.
+    /// This view's frames. Unowned: they are the view's alone and never outlive it. Paced by the
+    /// hosting's link when hosted, so a hidden cube face still paints while it turns into view.
     func makeFrames() -> WinampModernFrames {
         WinampModernFrames(label: renderer.container.xmlID ?? renderer.container.typeName,
-                           displayLink: { [unowned self] target, selector in displayLink(target: target, selector: selector) },
+                           displayLink: { [unowned self] target, selector in
+                               (viewHosting?.displayLinkSource ?? self).displayLink(target: target, selector: selector)
+                           },
                            record: { [unowned self] geometry, rects in canvasJob(geometry, rects: rects) },
                            present: { [unowned self] frame, rects in present(frame, rects: rects) })
     }
@@ -293,6 +296,7 @@ extension WinampModernMainView {
         if layer.contentsScale != scale { layer.contentsScale = scale }
         if layer.contentsGravity != .bottomLeft { layer.contentsGravity = .bottomLeft }
         layer.contents = frame.picture
+        onFramePresented?(frame.picture)
         if frame.outline != nil { presentHoleBacking(frame.holes?.backing, in: layer, scale: scale) }
     }
 
@@ -330,7 +334,7 @@ extension WinampModernMainView {
         // Which of `activealpha`/`inactivealpha` every object paints at. Read here rather than
         // cached on the notification: a window can lose key without either notification reaching us
         // (the app deactivating, a sheet), and the read is one Boolean.
-        renderer.isWindowActive = window?.isKeyWindow ?? true
+        renderer.isWindowActive = windowIsActive
         return renderer.canvasJob(pixelWidth: geometry.pixelWidth, pixelHeight: geometry.pixelHeight,
                                   scale: geometry.scale, rects: rects, colorSpace: geometry.colorSpace,
                                   skinScale: skinScale,
@@ -341,7 +345,7 @@ extension WinampModernMainView {
     /// A window too large for a canvas draws straight into AppKit's context, as a translucent layout
     /// once did. Its shadow keeps its last shape.
     func drawDirectly(in context: CGContext) {
-        renderer.isWindowActive = window?.isKeyWindow ?? true
+        renderer.isWindowActive = windowIsActive
         // A display-list context arrives at CTM 1.0 and is replayed at the backing scale, a bitmap
         // one already carries it (B80).
         let contextScale = abs(context.ctm.a)

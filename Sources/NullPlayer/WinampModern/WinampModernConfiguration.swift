@@ -7,10 +7,27 @@ final class WinampModernConfiguration {
     let namespace: String
     private let defaults: UserDefaults
 
-    init(namespace: String, defaults: UserDefaults = WinampModernConfiguration.processDefaults) {
-        self.namespace = Self.safeComponent(namespace)
+    /// `scope`: a store of its own under `namespace` — a cube face's, so faces wearing one skin keep
+    /// independent settings. `@` is the separator because `safeComponent` never emits it, so no archive
+    /// name can produce a scoped namespace (`FlaT_cube_face0.wal` must not share `FlaT` + `cube.face0`).
+    /// A scoped store starts as a copy of the skin's own while it has stored nothing, so a cube face
+    /// opens looking as the skin last did and is independent after.
+    init(namespace: String, scope: String? = nil,
+         defaults: UserDefaults = WinampModernConfiguration.processDefaults) {
+        let skin = Self.safeComponent(namespace)
+        self.namespace = scope.map { "\(skin)@\(Self.safeComponent($0))" } ?? skin
         self.defaults = defaults
+        if scope != nil { seed(from: skin) }
         foldStoredKeys()
+    }
+
+    private func seed(from base: String) {
+        let own = namespacePrefix, theirs = "\(Self.keyPrefix)\(base)."
+        let stored = defaults.dictionaryRepresentation()
+        guard !stored.keys.contains(where: { $0.hasPrefix(own) }) else { return }
+        for (key, value) in stored where key.hasPrefix(theirs) {
+            defaults.set(value, forKey: own + key.dropFirst(theirs.count))
+        }
     }
 
     /// Where a skin's settings live: the app's own domain, except in an `xctest` process — the corpus

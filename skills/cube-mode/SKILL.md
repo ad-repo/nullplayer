@@ -1,0 +1,137 @@
+---
+name: cube-mode
+description: Cube mode — six ClassicPro `.wal` skins on the faces of one turnable 3D cube, one player whose faces are six skins. Covers the face-mode `.wal` controller, the cube's window/scene/mirrors, turning and snapping, the size menu, the content the cube owns (one library browser, one visualization engine) and how it reaches every face, and how to launch, drive and debug it. Use when changing anything in `Windows/Cube/`, the `.wal` hosting seams it uses (`WinampModernViewHosting`, `WinampModernFaceHosting`, `WinampModernHostedSurfaces`), or when a cube face draws or behaves differently from the same skin in `.wal` mode.
+---
+
+# Cube mode
+
+Six ClassicPro (cPro) `.wal` skins on a cube in one borderless window. The face snapped forward is a
+live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ cPro-Cube**
+switches to it, picks the skin on each face and sets the cube's size.
+
+**The rule: skins are costumes, the cube owns the content.** A face keeps what makes it that skin —
+its graph, scripts, chrome, and the page (tab) it has open. The library browser and the visualization
+engine are the cube's: one of each, shown by whichever face is in front, and pictured on every other
+face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were already shared app state.
+
+## Files
+
+| File | What it owns |
+|---|---|
+| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`. Tested in `CubeGeometryTests`. |
+| `Windows/Cube/CubeView.swift` | `CubeView` (content view; the six real skin views are its subviews), `CubeLayerView` (layer-hosting 3D scene: per face a mirror, a hosted-subview overlay, and one layer per shared kind at that face's holder), `CubeWindow` (interceptor for ⌥-drag and ⌘-arrows). |
+| `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, and the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap and Idle Rotation move through. |
+| `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
+| `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`isBackdrop: true` — its engine choice is its own, no Fullscreen/Close), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
+| `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
+| `Windows/WinampModern/WinampModernMainWindowController+Face.swift` | `WinampModernFaceHosting`; a face is a whole `.wal` controller built with `init(faceHosting:consumerID:surfaces:)` and owns no window. |
+| `Windows/WinampModern/WinampModernMainView+Hosting.swift` | `WinampModernViewHosting` — the seams a hosted view asks: active, title-bar drags, `displayLinkSource`, `mountsSharedSurfaces`, plus `holderRect(of:)`, `engineHolderID`. Every gate is `viewHosting != nil`; a `.wal` window has none. |
+| `Windows/WinampModern/WinampModernHostedSurfaces.swift` | The library browser and vis engine a bridge serves. A `.wal` load makes its own; the cube makes one for all six faces. |
+
+## How it works
+
+- **Live front, mirrors elsewhere.** At rest only the front face's real view shows, untransformed and
+  centred, so it takes input exactly as a `.wal` window. While turning, every real view is hidden and
+  each face layer shows its *mirror* — the picture the face last presented (`onFramePresented`).
+- **Faces keep painting while turning.** A face's frames are paced by `CubeView`'s display link
+  (`displayLinkSource`), because AppKit never fires a hidden view's link. A face turned away or edge on
+  stops (`visibilityOverride = false`).
+- **Shared content.** Only the front face makes the shared library and engine into its holders
+  (`mountsSharedSurfaces`, asked in `reconcileHostedSurfaces`' `make`), styling them as it does; a
+  face that is not in front holds no entry for them, so nothing else of it can touch them. In
+  `finishSnap` the old front lets go (`releaseSharedSurfaces`) and the new one's layout takes them.
+  - **Each face keeps its own library view.** The browser is one view, so `finishSnap` saves the
+    leaving face's browse mode (`CubeState.browseModes`) and puts the arriving face's back. At
+    launch the front opens in the session-restored mode instead.
+  - Mid-turn, each face shows the library as it last showed it in front (`libraryPictures`, its own
+    mode and palette); the front's is taken as the turn begins (`showLibraryOnFaces`). A face not
+    pictured yet this session borrows the front's only when its saved mode matches, else shows none.
+    Pictures are cropped top-left into each face's own library holder.
+  - Mid-turn, the engine is read back every tick (`showVisualizationOnFaces`,
+    `VisualizationGLView.renderOffscreenImage`) at its own size, flipped (bottom row first) and
+    aspect-filled into each visible face's engine holder.
+  - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
+- **Size comes from the menu** (`Size ▸ Extra Small 300 / Small 400 / Medium 500 / Large 600 / Extra Large 750`,
+  `setEdge`). Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
+  size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
+  A size clamps to every face's limits, so the cube can come out larger than picked (317 for an
+  Extra Small whose skin stops there); the menu checks the nearest size.
+- **Each face has its own settings store.** A face loads its skin with `settingsScope` = its
+  `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>@cube_faceN` (`scope:`; `@`
+  is a separator no archive name can produce). A scoped store is seeded once from the skin's own
+  while it has nothing stored. Faces wearing one skin are
+  independent, and a `.wal` window keeps the skin's own store, unchanged by the cube.
+- **Faces never shade.** `WinampModernMainView.allowsLayout` asks its host
+  (`WinampModernViewHosting.allowsLayout`), and the cube refuses a `shade` layout; a `.wal` window has
+  no host and allows every layout. `activateLayout` asks it (the `SWITCH` button, the layout remembered from `.wal` mode) and
+  so does the script runtime before it records a `switchToLayout` (`hooks.layoutSwitchAllowed`), so
+  the skin never believes it shaded.
+- **No cPro skins.** Switch to cPro-Cube shows `explainNoClassicProSkins` instead of opening; a
+  launch whose saved mode is the cube falls back to `.winampModern` in `WindowManager.init` and shows
+  it. The switch itself runs under `SkinLoadingOverlay` (about 4 s for six faces).
+- **Snapping settles.** A snap takes `snapDuration` (0.6 s) on `CubeGeometry.settle`, a cubic that
+  leaves at the speed a spin already had towards the target and arrives at rest, without overshoot.
+- **Idle Rotation.** `idleWatch` polls the session's idle time (`CGEventSource`, every input kind,
+  system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
+  about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
+  or the window going out of sight, snaps it to the face most forward. Debug builds log `Cube: idle
+  …s, drifting (zen N)` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
+- **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
+  (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
+  centred (`centreOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
+  saved position. ⌘-drag moves it (`Motion.moving`); a plain drag turns.
+
+## Traps already paid for
+
+- **A `CATransaction.begin/commit` in a timer callback commits at once.** AppKit shows and hides the
+  real views at the end of the runloop turn, so `CubeLayerView.apply` uses the implicit transaction;
+  with its own, every snap left the window empty for one frame.
+- **AppKit puts a view layer's anchor at its corner.** `apply` corrects the sublayer transform for it,
+  or the vanishing point sits at the window's bottom-left.
+- **The window is transparent around the cube, and clicks there go to the window behind.** So the
+  scene's own right-click menu (`CubeLayerView.onRightMouseDown`) is only reachable over a mirror,
+  mid-turn; at rest, Skins ▸ cPro-Cube is the way to the face and size menu.
+- **A face must not hold a shared surface it is not showing.** When every face kept its own entry,
+  each of its `make`, layout, unmount and teardown paths could reach the browser another face was
+  showing; the one seen live was a face's `make` path putting its own palette on it. Now only the
+  front holds them (above).
+- **The library browser is one view in holders of different widths.** The Tiles grid keeps its top row
+  across a width change (`ArtTileGridView.setFrameSize`); before that, faces with different column
+  counts showed different parts of the library.
+
+## Launching and driving
+
+- `skills/app-control/scripts/launch.sh cube` builds the debug app and launches the cube, verified by
+  the `Cube: loaded 6 faces, front F, size …` log line (fewer faces fails). Launching kills the running instance.
+- **Keys without the mouse:** `winhelper key <pid> 123–126 command` turns a quarter. A capture right
+  after the key (delay 0) catches the turn mid-way; 90–150 ms is already too late.
+- **Watching a turn frame by frame:** `screencapture -v -V2 -x -R<x,y,w,h> out.mov`, then
+  `ffmpeg -vsync 0 -frame_pts 1` to real frames; a one-frame defect is a brightness spike against
+  both neighbours.
+- **Mouse input only with the user's OK**, and only through `winhelper`, which refuses to press
+  outside a NullPlayer window. A hand-rolled CGEvent drag once dragged a label in the user's browser.
+- **Menus by Accessibility:** Skins ▸ cPro-Cube ▸ Size and Face N via `System Events` menu-bar paths. The
+  Windows menu's cPro tab items *add and remove* a tab from the strip (and re-add it at the end); they
+  do not open it.
+- `bento_tabs.sh --no-launch click:<tab> …` drives the front face's tab strip (needs
+  `WINAMP_MODERN_TAB_TRACE=1` and `BENTO_TABS_LOG`; see `app-control`). Give it steps: the default
+  suite relaunches, which `--no-launch` refuses. Only the face on screen prints `TABS` lines.
+- `WINAMP_MODERN_SURFACE_TRACE=1` logs `[surf/vis]` mount/unmount with the engine object's address —
+  one address for the whole session is the shared engine.
+- A covered cube window stops painting by design; `WINAMP_MODERN_ASSUME_VISIBLE=1` keeps it painting.
+
+## Debugging a live defect
+
+Read `skills/live-ui-testing` first, and `winamp-modern-skin-guide/reference/harness.md` § *Debugging
+a live defect*: a face is a `.wal` view, so that workflow applies unchanged. What the cube adds:
+
+- **Decide which picture you are looking at.** At rest the front is the live view; mid-turn every
+  face is a mirror (the skin's canvas) plus the cube's own layers (hosted-subview overlay, shared
+  library picture, engine readback). A defect only mid-turn is in `CubeLayerView` or the feeds; one
+  also at rest on the front face is the `.wal` engine's — reproduce it in `.wal` mode on the same skin
+  before touching cube code.
+- **A shared-surface defect** (wrong palette, missing browser, black engine): turn on
+  `WINAMP_MODERN_SURFACE_TRACE=1` and check which face last mounted it, then `mountsSharedSurfaces`
+  and `releaseSharedSurfaces` in `WinampModernMainView`.
+- **A transition defect** (flash, jump): record the turn (above) before reading code; the frame tells
+  you which layer was missing.

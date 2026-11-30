@@ -8,6 +8,7 @@
 #           or a bundled family skin:        modern:NeonWave   metal:"Brushed Steel"
 #           or an installed Audion face:     audion:AppleClassic   audion:"Black Bar"
 #           or an installed Sonique skin:    sonique:BlueEyes      (DEBUG; -soniqueSkinMode mid|small after --)
+#           or cube mode with its saved faces: cube
 #
 # The family (and so -uiMode) comes from the extension: .wsz/.whsz classic, .wal winampModern,
 # .wmz wmp. Nothing needs restoring afterwards: restoration is disabled with a *launch argument*
@@ -38,6 +39,7 @@ D=NullPlayer   # the debug build's defaults domain; never com.nullplayer.app
 # --- resolve <skin> to a family and a file --------------------------------------------------
 FAMILY=""; FILE=""; NAME=""
 case "$SKIN" in
+  cube)     FAMILY=cube; NAME=cube ;;
   modern:*) FAMILY=modern; NAME="${SKIN#modern:}" ;;
   metal:*)  FAMILY=metal;  NAME="${SKIN#metal:}" ;;
   audion:*) FAMILY=audion; NAME="${SKIN#audion:}"; FILE="$SUPPORT/AudionFaces/$NAME"
@@ -126,6 +128,8 @@ confirmed() {
     metal)        grep -qF "Loaded built-in metal skin '$NAME'" "$LOG" ;;
     audion)       grep -qF "AudionFace: loaded '$NAME'" "$LOG" ;;
     sonique)      grep -qF "SoniqueSkin: loaded '$NAME.sgf'" "$LOG" ;;
+    # All six faces: a cube with a face missing (a skin not installed) is not a passing launch.
+    cube)         grep -qF "Cube: loaded 6 faces" "$LOG" ;;
   esac
 }
 for _ in $(seq 60); do

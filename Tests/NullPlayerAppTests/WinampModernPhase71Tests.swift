@@ -148,4 +148,38 @@ final class WinampModernPhase71Tests: XCTestCase {
         XCTAssertEqual(WinampModernSkinState.textScale(in: bento), .p175)
         XCTAssertEqual(WinampModernSkinState.textScale(in: defix), .auto)
     }
+
+    /// A cube face's store starts as a copy of the skin's own, then each keeps its own settings.
+    func testSeededConfigurationCopiesOnceThenStaysIndependent() {
+        let suite = "WinampModernPhase71.seeding.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let skin = WinampModernConfiguration(namespace: "FlaT", defaults: defaults)
+        WinampModernSkinState.setTextScale(.p175, in: skin)
+
+        let face = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0",
+                                             defaults: defaults)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: face), .p175)
+
+        WinampModernSkinState.setTextScale(.auto, in: face)
+        WinampModernSkinState.setTextScale(.p175, in: skin)
+        let reopened = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0",
+                                                 defaults: defaults)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: reopened), .auto)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: skin), .p175)
+    }
+
+    /// A standalone `FlaT_cube_face0.wal` must not read or write a cube face's settings: the scoped
+    /// store is keyed with a separator no archive name can produce.
+    func testScopedStoreIsNotReachableByAnArchiveName() {
+        let suite = "WinampModernPhase71.collision.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let face = WinampModernConfiguration(namespace: "FlaT", scope: "cube.face0", defaults: defaults)
+        WinampModernSkinState.setTextScale(.p175, in: face)
+
+        let archive = WinampModernConfiguration(namespace: "FlaT_cube_face0", defaults: defaults)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: archive), .auto)
+        XCTAssertEqual(WinampModernSkinState.textScale(in: face), .p175)
+    }
 }

@@ -24,8 +24,12 @@ final class ArtTileGridView: NSView, LibraryArtView {
     private let gap: CGFloat = 12
     private let labelHeight: CGFloat = 34
 
-    /// Distance scrolled down from the top of the grid.
+    /// Distance scrolled down from the top of the grid. A scroll the user or the selection asks for
+    /// goes through `scroll(to:)`, which lets go of `topRowAnchor`; layout's own writes keep it.
     private var scrollOffset: CGFloat = 0
+    /// The item at the top, and how far into its row, as the first of a run of width changes left
+    /// it: every later one places the grid from this, so a round trip comes back to the same row.
+    private var topRowAnchor: (item: Int, fraction: CGFloat)?
     private var tiles: [Int: TileLayer] = [:]
     /// Item ids whose preview is being read back from the cache.
     private var resolving: Set<String> = []
@@ -53,6 +57,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         let previousId = items.indices.contains(centerIndex) ? items[centerIndex].id : nil
         if newItems.isEmpty || newItems.first?.id != items.first?.id { lastApproachingEndItemCount = nil }
         items = newItems
+        topRowAnchor = nil
         let aspects = Set(newItems.filter { !$0.isBack }.map(\.artAspect))
         artAspect = aspects.count == 1 ? aspects.first! : 1
         removeAllTiles()
@@ -105,17 +110,46 @@ final class ArtTileGridView: NSView, LibraryArtView {
         guard bounds.height > 0 else { return }
         let top = gap + CGFloat(centerIndex / columns) * rowHeight
         if top < scrollOffset {
-            scrollOffset = top - gap
+            scroll(to: top - gap)
         } else if top + rowHeight > scrollOffset + bounds.height {
-            scrollOffset = top + rowHeight - bounds.height
+            scroll(to: top + rowHeight - bounds.height)
         }
-        scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)
+        scroll(to: min(max(scrollOffset, 0), maxScrollOffset))
+    }
+
+    private func scroll(to offset: CGFloat) {
+        if offset != scrollOffset { topRowAnchor = nil }
+        scrollOffset = offset
     }
 
     // MARK: Layout
 
+    /// The row at the top stays at the top across a width change. The column count follows the
+    /// width, so the old offset in points would land in another part of the grid: resizing the
+    /// library, or a cube face showing the one browser in a holder of its own width.
+    override func setFrameSize(_ newSize: NSSize) {
+        guard newSize.width != bounds.width, bounds.width > 0, rowHeight > 0 else { return super.setFrameSize(newSize) }
+        let anchor = topRowAnchor ?? Self.anchor(atOffset: scrollOffset, rowHeight: rowHeight, columns: columns)
+        super.setFrameSize(newSize)
+        scrollOffset = Self.offset(of: anchor, rowHeight: rowHeight, columns: columns)
+        topRowAnchor = anchor
+        needsLayout = true
+    }
+
+    /// The first item of the row at the top of `offset`, and how far into that row it is scrolled.
+    static func anchor(atOffset offset: CGFloat, rowHeight: CGFloat, columns: Int) -> (item: Int, fraction: CGFloat) {
+        let rowsScrolled = offset / rowHeight
+        return (Int(rowsScrolled) * columns, rowsScrolled.truncatingRemainder(dividingBy: 1))
+    }
+
+    /// The offset that puts the row holding `anchor`'s item at the top, as far into it as before.
+    static func offset(of anchor: (item: Int, fraction: CGFloat), rowHeight: CGFloat, columns: Int) -> CGFloat {
+        (CGFloat(anchor.item / columns) + anchor.fraction) * rowHeight
+    }
+
     override func layout() {
         super.layout()
+        // Layout's own clamp keeps the anchor: only the user's scroll or new items let go of it.
         scrollOffset = min(max(scrollOffset, 0), maxScrollOffset)
         layoutTiles()
     }
@@ -193,7 +227,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.deltaY * rowHeight / 3
         let clamped = min(max(scrollOffset - delta, 0), maxScrollOffset)
         guard clamped != scrollOffset else { return }
-        scrollOffset = clamped
+        scroll(to: clamped)
         layoutTiles()
     }
 
