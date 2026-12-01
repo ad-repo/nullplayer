@@ -11,12 +11,11 @@ extension AIMPSkinPainter {
     /// those in view (`AIMPSkinLayout.Look.playlist`).
     func drawPlaylist(_ style: AIMPSkinControl.Playlist, rows: AIMPSkinLayout.Rows, shown: [Int],
                       headers: [Int: AIMPSkinLayout.GroupHeader], in rect: CGRect) {
-        // Its own background picture (GX-77's paper sheet), else its background colour.
-        if let picture = image(style.picture), picture.hasPixels {
-            paint(picture, in: rect)
-        } else {
-            canvas.fill(rect, argb: argb(style.background))
-        }
+        // Its background colour, then its own background picture over it (GX-77's paper sheet; Crysis 2
+        // Nanosuite's hex wallpaper, 47 % opaque over its slate `BK`, as AIMP 5.40's conversion
+        // keeps both, ad-repo/nullplayer#855).
+        canvas.fill(rect, argb: argb(style.background))
+        if let picture = image(style.picture), picture.hasPixels { paint(picture, in: rect) }
         context.saveGState()
         context.clip(to: rect)
         if style.classic {
