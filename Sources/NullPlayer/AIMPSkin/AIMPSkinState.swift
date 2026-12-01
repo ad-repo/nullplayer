@@ -20,7 +20,7 @@ struct AIMPSkinState: Equatable, Sendable {
     /// and measuring the window again for each was a full-frame scan per scroll step. The window
     /// measures its content again only then.
     func layoutMoved(from old: AIMPSkinState) -> Bool {
-        script != old.script || lists.playlistSearch != old.lists.playlistSearch
+        script != old.script || lists.layoutPart != old.lists.layoutPart
     }
 
     /// What keys, bindings and scripts set: each object's `Object`, and what belongs to no one object.
@@ -145,6 +145,10 @@ struct AIMPSkinState: Equatable, Sendable {
         /// The list whose quick search the window is typing into (only "Playlist" takes one); its box
         /// then leaves the text to the field.
         var searchEditing: AIMPSkinList?
+
+        /// The part of the lists a layout measure reads: only the quick search, which sets the row count.
+        /// A new field that moves the layout is added here, or `AIMPSkinState.layoutMoved` ignores it.
+        var layoutPart: String { playlistSearch }
 
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }

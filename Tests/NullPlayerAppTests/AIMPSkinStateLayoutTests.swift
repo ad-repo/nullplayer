@@ -24,6 +24,21 @@ final class AIMPSkinStateLayoutTests: XCTestCase {
         XCTAssertTrue(after.layoutMoved(from: before))
     }
 
+    /// The runtime's seam: a list change that does not move the layout reaches the view without
+    /// invalidating its content, so the view does not measure its frame again.
+    @MainActor
+    func testScrollingSelectingAndEditingDoNotInvalidateTheViewsContent() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let measured = view.generation.content
+        view.runtime?.state.lists.playlistTop = 40
+        view.runtime?.state.lists.select(3)
+        view.runtime?.state.lists.searchEditing = .playlist
+        XCTAssertEqual(view.generation.content, measured)
+        view.runtime?.state.lists.setSearch(.playlist, "dub")
+        XCTAssertGreaterThan(view.generation.content, measured, "the search changes the row count, so it measures")
+    }
+
     func testScriptStateMovesTheLayout() {
         let before = AIMPSkinState()
         var after = before
