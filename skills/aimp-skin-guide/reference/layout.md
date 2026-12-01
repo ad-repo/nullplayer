@@ -185,8 +185,12 @@ keys are their state's fill seen through a glyph (133 corpus skins).
 - `lists`: where the skin's own playlist stands (scrolled, the rows selected and the anchor, searched).
   Its library lists are NullPlayer's browser, which keeps its own.
 
-A change outside `animation` can move the layout (`layoutMoved(from:)`): the window then measures
-its content again. A record with nothing set is no record (`AIMPSkinState.Records`), so equal
+A change to `script`, or to the playlist's quick search, can move the layout (`layoutMoved(from:)`):
+the window then measures its content again, which rebuilds its glass mask, sizing band and shadow.
+The search counts because it changes how many rows there are (`Playlist.Scrolling`, which a skin may
+show its scroll bar by). Scrolling, selecting and typing into the search box only redraw inside the
+list: measuring for each scroll step was a full-frame scan on the main thread that starved the
+spectrum (Gilly Matt&Glossy). A record with nothing set is no record (`AIMPSkinState.Records`), so equal
 states are equal however they got there. A new field goes in the record or part it belongs to and
 in `AIMPSkinState.Changes.fields`, which the round-trip test checks by count.
 

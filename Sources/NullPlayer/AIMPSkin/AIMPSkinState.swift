@@ -13,10 +13,15 @@ struct AIMPSkinState: Equatable, Sendable {
     var animation = Animation()
     var lists = Lists()
 
-    /// Whether going from `old` to this can change which parts of a form show: anything but the
-    /// animation (a page turned, an item shown, a list scrolled). The window measures its content
-    /// again only then.
-    func layoutMoved(from old: AIMPSkinState) -> Bool { script != old.script || lists != old.lists }
+    /// Whether going from `old` to this can change which parts of a form show: a page turned, an item
+    /// shown, the playlist's quick search changed (its row count is `Playlist.Scrolling`, which a skin
+    /// may show its scroll bar by). Not the animation, nor where the playlist is scrolled, what is
+    /// selected in it or whether its search box is being typed into: those redraw inside the list,
+    /// and measuring the window again for each was a full-frame scan per scroll step. The window
+    /// measures its content again only then.
+    func layoutMoved(from old: AIMPSkinState) -> Bool {
+        script != old.script || lists.playlistSearch != old.lists.playlistSearch
+    }
 
     /// What keys, bindings and scripts set: each object's `Object`, and what belongs to no one object.
     struct Script: Equatable, Sendable {
