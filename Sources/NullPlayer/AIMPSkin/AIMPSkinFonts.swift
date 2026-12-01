@@ -170,9 +170,23 @@ struct AIMPSkinFont: Equatable, Sendable {
         where name.hasSuffix(suffix) {
             if let font = family(String(name.dropLast(suffix.count)), bold || heavy) { return (font, true) }
         }
+        // A face the skin ships only in regular, asked for bold where the Mac has no bold of it: the
+        // shipped face, emboldened as it is drawn (`AIMPSkinText.styled`), as AIMP 5.40 draws it
+        // (Karo Block's Segoe Print labels keep their handwriting; iMac Dark Mod's Droid Serif group
+        // header), not the Mac's bold system face. Not a face Windows itself has a bold of (a
+        // shipped `segoeui.ttf`: M5's and Mareala's headings): there Windows draws its own bold, the
+        // Mac's answers for it.
+        if bold, !Self.windowsBold.contains(name.lowercased()), let font = shipped(name, false) { return (font, true) }
         let system = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)
         return (system ?? CTFontCreateWithName(name as CFString, size, nil), false)
     }
+
+    /// Families Windows ships with a bold face of their own.
+    static let windowsBold: Set<String> = [
+        "segoe ui", "segoe ui semibold", "segoe ui light", "segoe ui semilight", "arial", "tahoma", "verdana",
+        "calibri", "cambria", "candara", "consolas", "constantia", "corbel", "courier new", "georgia",
+        "times new roman", "trebuchet ms", "franklin gothic medium", "palatino linotype", "lucida console",
+    ]
 
     /// The line Windows sets a face in, per em: its `OS/2` `usWinAscent` and `usWinDescent` over
     /// its `head`'s units per em (Poppins 1.76 where its Mac line is 1.40); nil without them.

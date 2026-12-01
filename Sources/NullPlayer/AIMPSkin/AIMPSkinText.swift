@@ -31,6 +31,15 @@ enum AIMPSkinText {
         }
     }
 
+    /// Whether `font`, asked for bold, is a regular face the skin ships (not one Windows has a bold of).
+    static func emboldens(_ font: CTFont, shelf: AIMPSkinFonts.Shelf) -> Bool {
+        let family = CTFontCopyFamilyName(font) as String
+        guard shelf.font(named: family) != nil, !AIMPSkinFont.windowsBold.contains(family.lowercased()) else { return false }
+        if CTFontGetSymbolicTraits(font).contains(.traitBold) { return false }
+        let weight = (CTFontCopyTraits(font) as? [CFString: Any])?[kCTFontWeightTrait] as? CGFloat ?? 0
+        return weight <= 0.2
+    }
+
     /// One line's height in `font`.
     static func lineHeight(_ font: AIMPSkinFont, shelf: AIMPSkinFonts.Shelf?) -> CGFloat {
         let ctFont = font.ctFont(on: shelf)
@@ -61,6 +70,15 @@ enum AIMPSkinText {
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): colors.last!,
             ]
             if underline { attributes[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue }
+            // Bold asked of a face the skin ships with no bold of its own (`AIMPSkinFont.face`):
+            // emboldened as Windows does, by about a pixel, its outline stroked in its own colour and
+            // each letter a pixel further on (iMac Dark Mod's Droid Serif header, Karo Block's
+            // handwriting in AIMP 5.40).
+            if bold, let shelf, Self.emboldens(ctFont, shelf: shelf) {
+                attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = -100 / max(CTFontGetSize(ctFont), 1)
+                attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = colors.last!
+                attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = 1
+            }
             out.append(NSAttributedString(string: String(run), attributes: attributes))
         }
         var rest = text[...]

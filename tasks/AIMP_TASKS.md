@@ -288,15 +288,16 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
     shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
     `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
-47. **Bold where AIMP draws regular** (review of the style-bit round, 2026-11-30; 76 renders the
-    pixel score called farther, checked by eye: 55 closer, 9 mixed, 8 farther, 4 unjudgeable).
-    (a) The same flat spec draws bold in one skin and regular in another in AIMP 5.40: group
-    headers in Light WMP12 Aero, Waingro, OREN, Dreaminess, 8-bit, Origami, Vkmini, MI-SK maxi/mini
-    regular where Minimal Gray's and Greyvee's identical specs are bold; Koyna's rows regular where
-    Koyna B's identical spec is bold; Experience's "Quick search" regular. Something besides the
-    style bit decides (a playlist setting, or the face Wine finds); a controlled AIMP test on one
-    pair settles it. (b) A bold ask on a face the skin ships only in regular falls to the Mac's
-    system bold (Karo Block and Karo Block Kletka's Segoe Print labels turn sans; AIMP keeps the
-    handwriting): Windows emboldens the shipped face. Synthetic bold from the shipped face would
-    match, and would change Bliss's rows too. (c) Mac OS X Style's rows (Lucida Grande, no bold
-    under Wine) and A4 Negative's playing row (bold on "Segoe UI Semibold") draw bold here.
+47. ~~**Bold where AIMP draws regular**~~ (review of the style-bit round, 2026-11-30; settled the same
+    day). (a) Not a rule: a controlled test in AIMP 5.40 under Wine (Koyna v4.1's row font swapped
+    between `Arial,…,13,2`, `Tahoma,…,13,2`, `Verdana,…,13,2` and `Arial,…,13,0`; style 5 too) draws
+    style 2 bold every time, style 5 italic and underlined. Wine has none of Arial, Verdana or
+    Segoe UI and draws their bold in a narrow fallback face, which read as "regular" beside our Mac
+    bold in the captures of Light WMP12 Aero, Waingro, OREN, Dreaminess, Origami, Vkmini, MI-SK and
+    Experience; on Windows those are bold, as we draw them. (b) Done: a bold ask on a face the skin
+    ships only in regular, not one Windows has a bold of, draws that face emboldened (stroked in
+    its own colour, a pixel apart) where it fell to the Mac's bold system face: Karo Block's Segoe
+    Print labels, iMac Dark Mod's Droid Serif header, Arctur's, 8-bit's, GT's and Koyna's digital
+    faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
+    Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
+    captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.
