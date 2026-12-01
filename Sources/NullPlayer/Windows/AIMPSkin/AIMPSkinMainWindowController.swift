@@ -147,7 +147,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
                          if let first = installed.first { self.importer.selection.select(first.name) }
                          self.reloadSelectedSkin()
                      },
-                     failed: { error in
+                     failed: { [weak self] error in
+                         // An import started while the first skin loaded cancelled that load: the
+                         // selected skin loads again, so the window presents and the opens it held run.
+                         if let self, !self.skinPresented { self.reloadSelectedSkin() }
                          let alert = NSAlert()
                          alert.messageText = "“\(url.lastPathComponent)” could not be loaded."
                          alert.informativeText = "\(error.localizedDescription)"
@@ -178,12 +181,20 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             || WindowManager.shared.isEqualizerVisible
         swapRuntime(to: shown)
         let nativeOpens = carry(carried)
-        runtime?.setVisible(carriedForms(equalizerForms, open: equalizerOpen))
+        // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
+        // another equalizer panel is the skin's own keys' to show, and NullPlayer's window stays
+        // beside it. A closed one closes every equalizer form, whatever `InitialVisible` says.
+        let equalizer = source(.equalizer)
+        runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)
+        // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
+        if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible {
+            WindowManager.shared.showEqualizer()
+        }
     }
 
     /// One skin at a time: the outgoing one stops and its windows go, then the incoming one (none
@@ -309,12 +320,18 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// that was closed before it.
     private var equalizerForms: [AIMPSkin.Companion] { runtime.map { AIMPSkinSurfaceSource.equalizerForms($0.skin) } ?? [] }
 
-    /// Whether the running skin shows `list` only docked in its deck: forms of its own for it, every
-    /// visible one docked (none in a window of its own).
+    /// Whether the running skin shows `list` only in its deck: the deck's own list, or forms of its
+    /// own for it, every visible one docked (none in a window of its own).
     private func deckOnly(_ list: List) -> Bool {
         guard let flow = runtime?.flow else { return false }
-        let shown = source(list.surface).forms.filter { flow.isVisible($0.name) }
-        return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
+        switch source(list.surface) {
+        // The deck's own list (CyberLink PowerPlayer's, Crysis 2 Nanosuite's dock site) lives in it.
+        case .deck: return true
+        case .forms(let forms):
+            let shown = forms.filter { flow.isVisible($0.name) }
+            return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
+        case .none: return false
+        }
     }
 
     /// Whether the skin's state shows `surface`: one of its forms, in its window or in its dock site
@@ -547,8 +564,8 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     var playlistCommands: AIMPSkinPlaylistMenuTarget { playlistMenu }
 
     /// The deck's window, or the form's, refits.
-    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView) {
-        if view === skinView { fitWindow() } else { forms.fitWindow(of: view) }
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?) {
+        if view === skinView { fitWindow(fromDockingFrame: oldDocking) } else { forms.fitWindow(of: view) }
     }
 
     /// A form that starts or stops drawing anything shows or hides its window.

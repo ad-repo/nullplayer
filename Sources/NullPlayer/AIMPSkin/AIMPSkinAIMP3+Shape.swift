@@ -202,7 +202,7 @@ extension AIMPSkinAIMP3 {
             if source.isDockSite {
                 // A dock site holds a frame of its own layout (`PlaylistFrame`; the equalizer's is
                 // `EqFrame`); one that does not read is a finding, and the site is left as if it had none.
-                let file = name == "EqualizerFrame" ? "EqFrame.xml" : name + ".xml"
+                let file = name.caseInsensitiveCompare("EqualizerFrame") == .orderedSame ? "EqFrame.xml" : name + ".xml"
                 if !framesReading.contains(file.lowercased()), framesRead < Self.mostFrames, let layout = frame(file) {
                     framesRead += 1
                     framesReading.insert(file.lowercased())

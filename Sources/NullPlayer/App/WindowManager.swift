@@ -1794,6 +1794,9 @@ class WindowManager {
                                   (SkinSurface.equalizer, equalizerWindowController?.window),
                                   (SkinSurface.library, plexBrowserWindowController?.window)] {
             guard router.drawsSurface(surface), let window, window.isVisible else { continue }
+            // Keep where the user left the library, so the next skin that needs ours reopens it
+            // there (as `classicTogglePlexBrowser` does before hiding it).
+            if surface == .library { rememberPlexBrowserFrame() }
             window.orderOut(nil)
             // Ordering the library out posts no occlusion change, so its Cava backdrop would keep
             // analysing for a hidden window (as `togglePlexBrowser` reconciles it).
@@ -5324,7 +5327,8 @@ class WindowManager {
         
         // Track the bottom edge for stacking windows below main: its visible edge, above an AIMP
         // deck's transparent margin (`dockingFrame(of:)`; zero for every other family).
-        var nextY = dockingFrame(of: mainWindow).minY
+        let mainDockingFrame = dockingFrame(of: mainWindow)
+        var nextY = mainDockingFrame.minY
         
         // EQ window - position below main window
         if let eqWindow = equalizerWindowController?.window {
@@ -5476,14 +5480,15 @@ class WindowManager {
             restackSpectrumFamilyWindow(centerStackFeatureWindow(feature).controller?.window, kind: feature.kind)
         }
 
-        // Side windows - match the vertical stack height and reposition
-        let stackTopY = mainFrame.maxY
+        // Side windows - match the vertical stack height and reposition, against the main
+        // window's visible edges (its docking frame; the full frame for every family but AIMP)
+        let stackTopY = mainDockingFrame.maxY
         let stackHeight = stackTopY - nextY
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
             let newWidth = plexWindow.frame.width * ratio
             let plexFrame = NSRect(
-                x: mainFrame.maxX,
+                x: mainDockingFrame.maxX,
                 y: nextY,
                 width: newWidth,
                 height: stackHeight
@@ -5494,7 +5499,7 @@ class WindowManager {
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
             let newWidth = projectMWindow.frame.width * ratio
             let projectMFrame = NSRect(
-                x: mainFrame.minX - (projectMWindow.frame.width * ratio),
+                x: mainDockingFrame.minX - newWidth,
                 y: nextY,
                 width: newWidth,
                 height: stackHeight

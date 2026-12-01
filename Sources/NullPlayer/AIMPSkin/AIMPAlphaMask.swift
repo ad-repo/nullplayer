@@ -26,6 +26,29 @@ struct AIMPAlphaMask: Equatable, Sendable {
         pixels = data as Data
     }
 
+    /// The mask of a skin picture's frame, read once for every control that hits by it: a frame's
+    /// pixels are a copy (`CGDataProvider.data`), and two controls on one 512 × 512 frame copied
+    /// 2 MiB at each layout. Kept unflipped; each control mirrors its own (`flipped`). Held weakly
+    /// by its frame, so a frame the picture lets go of takes its mask too. A frame drawn once (the
+    /// deck's own render) reads with `init` instead, so it never fills the cache.
+    static func shared(_ image: CGImage?) -> AIMPAlphaMask? {
+        guard let image else { return nil }
+        return masks.value(ObjectIdentifier(image), isValid: { $0.isRead(from: image) }) {
+            SharedMask(source: image, mask: AIMPAlphaMask(image))
+        }.mask
+    }
+
+    private final class SharedMask: @unchecked Sendable {
+        private weak var source: CGImage?
+        let mask: AIMPAlphaMask?
+        init(source: CGImage, mask: AIMPAlphaMask?) { self.source = source; self.mask = mask }
+        func isRead(from image: CGImage) -> Bool { source === image }
+    }
+
+    private static let masks = AIMPSkinCache<ObjectIdentifier, SharedMask>(limit: 512, byteLimit: 32 << 20) {
+        $0.mask?.pixels.count ?? 0
+    }
+
     /// The same pixels mirrored across, down or both, as a control's `FlipHorizontally` and
     /// `FlipVertically` draw them.
     func flipped(x: Bool, y: Bool) -> AIMPAlphaMask {
