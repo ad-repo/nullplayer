@@ -22,6 +22,11 @@ struct AIMPSkinSizing {
     private(set) var fixedWidth: CGFloat?
     /// The width the pages shown drew at when last measured (`apply`).
     private var shownWidth: CGFloat?
+    /// The skin's own limits (`AIMPSkinIndex.Sizing`): the largest it lets the form grow, a side 0
+    /// four times the natural one, and the sides it locks at the natural size.
+    private var skinMaximum: CGSize?
+    private var locksWidth = false
+    private var locksHeight = false
 
     /// A form `minimum` at its natural size, sizable from a band `edge` wide (nil: fixed); `load`
     /// sizes a skin's.
@@ -35,7 +40,11 @@ struct AIMPSkinSizing {
     /// size, else for a form the user may size the size they last gave it (`saved`), else the skin's own.
     mutating func load(_ skin: AIMPSkin?, form formName: String?, saved: CGSize? = nil) {
         minimum = skin?.naturalSize(form: formName) ?? AIMPSkinMainView.unskinnedSize
-        edge = skin?.index.sizing[formName ?? ""]?.edge
+        let declared = skin?.index.sizing[formName ?? ""]
+        edge = declared?.edge
+        skinMaximum = declared?.maximum
+        locksWidth = declared?.locksWidth ?? false
+        locksHeight = declared?.locksHeight ?? false
         shownWidth = nil
         // The last skin's maximize and drag are not this one's: restoring from them gave it the
         // last skin's size, and kept it as its own.
@@ -146,32 +155,50 @@ struct AIMPSkinSizing {
         }
     }
 
-    /// At least the natural size, at most four times it.
+    /// The largest the form grows: the skin's `SizeMaximal` where it gives one (Gilly's `VIS`,
+    /// 600×500), else four times the natural size; a side it locks, the natural one. Never less
+    /// than the natural size.
+    var maximum: CGSize {
+        func side(_ least: CGFloat, _ skin: CGFloat?, locked: Bool) -> CGFloat {
+            locked ? least : skin.flatMap { $0 > 0 ? max($0, least) : nil } ?? least * 4
+        }
+        return CGSize(width: side(minimum.width, skinMaximum?.width, locked: locksWidth),
+                      height: side(minimum.height, skinMaximum?.height, locked: locksHeight))
+    }
+
+    /// At least the natural size, at most `maximum`.
     func clamped(_ size: CGSize) -> CGSize {
-        CGSize(width: fixedWidth ?? min(max(size.width, minimum.width), minimum.width * 4).rounded(),
-               height: min(max(size.height, minimum.height), minimum.height * 4).rounded())
+        let most = maximum
+        return CGSize(width: fixedWidth ?? min(max(size.width, minimum.width), most.width).rounded(),
+                      height: min(max(size.height, minimum.height), most.height).rounded())
     }
 
     /// The edges a press at `point` sizes, for a form the user may size; `bounds` and `point` in
     /// view points, `scale` view points per skin pixel.
     func edges(at point: NSPoint, in bounds: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
         guard let edge = edge.map({ $0 * scale }), bounds.contains(point) else { return nil }
-        let right = fixedWidth == nil && point.x >= bounds.maxX - edge, bottom = point.y >= bounds.maxY - edge
+        let right = fixedWidth == nil && !locksWidth && point.x >= bounds.maxX - edge
+        let bottom = !locksHeight && point.y >= bounds.maxY - edge
         return right || bottom ? (right, bottom) : nil
     }
 
     /// The canvas the sizing drag asks for with the pointer at `pointer` (screen points): grown
     /// from the top-left corner, clamped; nil while no drag is under way or it asks for no change.
     /// An edge the drag does not move keeps its size, and one it moves may stay as large as it
-    /// started (a maximized form, past four times its natural size).
+    /// started (a maximized form, past `maximum`).
     func dragged(to pointer: NSPoint, scale: CGFloat) -> CGSize? {
         guard let drag else { return nil }
-        func limited(_ value: CGFloat, least: CGFloat, from start: CGFloat) -> CGFloat {
-            min(max(value, least), max(least * 4, start)).rounded()
+        func limited(_ value: CGFloat, least: CGFloat, most: CGFloat, from start: CGFloat) -> CGFloat {
+            min(max(value, least), max(most, start)).rounded()
         }
+        let most = maximum
         var size = drag.size
-        if drag.right { size.width = limited(size.width + (pointer.x - drag.start.x) / scale, least: minimum.width, from: drag.size.width) }
-        if drag.bottom { size.height = limited(size.height - (pointer.y - drag.start.y) / scale, least: minimum.height, from: drag.size.height) }
+        if drag.right {
+            size.width = limited(size.width + (pointer.x - drag.start.x) / scale, least: minimum.width, most: most.width, from: drag.size.width)
+        }
+        if drag.bottom {
+            size.height = limited(size.height - (pointer.y - drag.start.y) / scale, least: minimum.height, most: most.height, from: drag.size.height)
+        }
         if let fixedWidth { size.width = fixedWidth }
         return size == canvas ? nil : size
     }
@@ -190,6 +217,8 @@ struct AIMPSkinSizing {
         unmaximizedTopLeft = topLeft
         canvas = CGSize(width: fixedWidth ?? max(minimum.width, (screen.width / scale).rounded(.down)),
                         height: max(minimum.height, (screen.height / scale).rounded(.down)))
+        // A form the skin bounds fills the screen only as far as the skin lets it grow.
+        if skinMaximum != nil { canvas = clamped(canvas) }
         return NSPoint(x: screen.minX, y: screen.maxY)
     }
 }

@@ -105,10 +105,15 @@ struct AIMPSkinIndex: Sendable {
     var hoverSources: Set<String> = []
 
     /// How the user sizes a form: how near its right and bottom edges a drag does
-    /// (`SizingHitTestAreaWidth`), and the size it opens at before any is saved (`InitialSize`).
+    /// (`SizingHitTestAreaWidth`), the size it opens at before any is saved (`InitialSize`), the
+    /// largest the skin lets it grow (its root item's `SizeMaximal`; a side 0, or none given, four
+    /// times the natural one), and the sides its root item locks (`AllowResizeByWidth`/`Height` False).
     struct Sizing: Sendable, Equatable {
         let edge: CGFloat
         let initialSize: CGSize?
+        var maximum: CGSize?
+        var locksWidth = false
+        var locksHeight = false
     }
 
     /// `Schema.xml`'s resources by `ID`, and the `.lng` strings, which controls' fonts and texts

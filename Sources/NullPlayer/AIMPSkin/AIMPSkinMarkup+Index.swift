@@ -14,7 +14,7 @@ extension AIMPSkinIndex {
          unopened: [(name: String, form: AIMPNode?)] = [],
          dialect: AIMPSkinDialect = .modern) {
         self.init(names: Names(), companions: companions, sites: sites.mapValues(\.site),
-                  sizing: Self.sizing(main: main, companions: companions, schema: schema),
+                  sizing: Self.sizing(main: main, companions: companions, forms: forms, schema: schema),
                   resources: resources, strings: strings, dialect: dialect)
         let nodes = ([main] + companions.compactMap { forms[$0.name] }).flatMap { $0.descendants() }
         let schemaNodes = schema?.descendants() ?? []
@@ -174,10 +174,18 @@ extension AIMPSkinIndex {
 
     /// Each sizable form's sizing. The main form says how near its edges a drag sizes it on its
     /// root item (Vega AIO), or on `Schema.xml`'s entry (RealPlayer 11); a skin's playlist and
-    /// library windows on their `Schema.xml` entry; its deck's other windows keep their size. A
-    /// form opens at its entry's `InitialSize` (Pandemic's and Red Bias's 920×640), a side given as
-    /// 0 the natural one.
-    private static func sizing(main: AIMPNode, companions: [AIMPSkin.Companion], schema: AIMPNode?) -> [String: Sizing] {
+    /// library windows on their `Schema.xml` entry. A form opens at its entry's `InitialSize`
+    /// (Pandemic's and Red Bias's 920×640), a side given as 0 the natural one.
+    ///
+    /// The deck's other windows are decided one by one, as `.wal` layouts and `.wmz` views are: a
+    /// band alone does not make one sizable (Gilly gives every form of its schema one, its tray and
+    /// drop wheel too), the band and a `SizeMaximal` on its root item do, unless that item locks both
+    /// sides. Its limits are then the skin's: AIMP 5.40 sizes Gilly Matt&Glossy's `VIS` (root
+    /// `SizeMaximal=600,500`) both ways and stops its width at 600. A side the root item locks keeps
+    /// its natural size. Without a maximum it keeps its size: the photo-real decks' speakers and
+    /// amplifiers, one picture each.
+    private static func sizing(main: AIMPNode, companions: [AIMPSkin.Companion], forms: [String: AIMPNode],
+                               schema: AIMPNode?) -> [String: Sizing] {
         let entries = schema?.child("forms")?.children("form") ?? []
         func entry(_ name: String) -> AIMPNode? { entries.first { $0["name"] == name } }
         func number(_ node: AIMPNode?, _ name: String) -> Double? {
@@ -187,14 +195,30 @@ extension AIMPSkinIndex {
             guard let edge else { return nil }
             return Sizing(edge: CGFloat(edge), initialSize: AIMPNode.size(entry?.properties["InitialSize"]?.reference))
         }
+        /// A deck window's own sizing, from its root item: nil where the skin does not say it grows.
+        func declared(_ name: String) -> Sizing? {
+            let root = forms[name]?.descendants().first { $0.tag == "item" }
+            let props = root?.properties
+            guard let maximum = AIMPNode.size(props?["SizeMaximal"]?.reference),
+                  maximum.width > 0 || maximum.height > 0 else { return nil }
+            let locksWidth = props?["AllowResizeByWidth"]?.reference == "False"
+            let locksHeight = props?["AllowResizeByHeight"]?.reference == "False"
+            guard !(locksWidth && locksHeight), var sizing = made(number(entry(name), "SizingHitTestAreaWidth"), entry(name)) else { return nil }
+            sizing.maximum = maximum
+            sizing.locksWidth = locksWidth
+            sizing.locksHeight = locksHeight
+            return sizing
+        }
         var sizing: [String: Sizing] = [:]
         let root = main.descendants().first { $0.tag == "item" }
         let mainEntry = entry(AIMPFormRole.mainForm)
         // The root item's value is read as written: one that is not a number reads no sizing.
         let rootEdge = root?.properties["SizingHitTestAreaWidth"]?.reference ?? mainEntry?.properties["SizingHitTestAreaWidth"]?.reference
         sizing[""] = made(rootEdge.flatMap(Double.init).flatMap(Self.sizingEdge), mainEntry)
-        for companion in companions where companion.role != .other {
-            sizing[companion.name] = made(number(entry(companion.name), "SizingHitTestAreaWidth"), entry(companion.name))
+        for companion in companions {
+            sizing[companion.name] = companion.role == .other
+                ? declared(companion.name)
+                : made(number(entry(companion.name), "SizingHitTestAreaWidth"), entry(companion.name))
         }
         return sizing
     }

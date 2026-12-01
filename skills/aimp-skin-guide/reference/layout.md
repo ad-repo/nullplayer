@@ -246,6 +246,15 @@ where `Schema.xml` gives the form `SizingHitTestAreaWidth`, are no smaller than 
 `SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolicy.listRoom`; the other measuring
 thresholds sit beside it).
 
+The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
+as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one
+sizes when `Schema.xml` gives it `SizingHitTestAreaWidth` **and** its root item a `SizeMaximal`,
+unless that item says `AllowResizeByWidth` and `AllowResizeByHeight` False. It grows up to that
+maximum (a side 0: four times its natural size), a side its root item locks stays natural. A band
+alone is not enough: Gilly puts one on every form, tray and drop wheel included. Ground truth, AIMP
+5.40: Gilly Matt&Glossy's `VIS` (root `SizeMaximal=600,500`, no locks) sizes both ways and stops
+at 600 wide.
+
 | Control | Drawn and done |
 |---|---|
 | `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
