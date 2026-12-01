@@ -146,8 +146,6 @@ final class AIMPSkinMainView: NSView {
         let e = visibleEdgeInsets
         return NSEdgeInsets(top: e.top * uiScale, left: e.left * uiScale, bottom: e.bottom * uiScale, right: e.right * uiScale)
     }
-    /// The blur behind the window's translucent pixels (`AIMPSkinWindowContent`); nil for the probe's views.
-    weak var glass: AIMPSkinGlassView?
     /// The skin `drawnFrame` was drawn for (`Generation.skin`).
     private var drawnFrameSkin = 0
     /// `drawnFrame`, while it is the current skin's: after a switch the old frame still shows until
@@ -244,8 +242,6 @@ final class AIMPSkinMainView: NSView {
     func render(clock: Double) {
         guard let runtime else {
             drawnFrame = nil
-            // The last skin's blur goes with it, and a mask still being made for it never shows.
-            updateGlass()
             needsDisplay = true
             return
         }
@@ -267,7 +263,7 @@ final class AIMPSkinMainView: NSView {
         drawnFrameSkin = output.generation.skin
         let libraryMoved = takeFeedback(output.feedback, clock: clock)
         let outlineMayMove = output.measured != nil || drawnFrameSize != shadowFrameSize
-        // Read before `refreshSizingBounds` takes the new size: the glass mask is sized to the view too.
+        // Read before `refreshSizingBounds` takes the new size.
         let viewResized = bounds.size != sizingBoundsMeasuredAt
         shadowFrameSize = drawnFrameSize
         settleContent(output)
@@ -283,7 +279,6 @@ final class AIMPSkinMainView: NSView {
             refreshSizingBounds()
             refreshVisibleEdges()
         }
-        if outlineMayMove || viewResized { updateGlass() }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
     }
 
@@ -428,52 +423,6 @@ final class AIMPSkinMainView: NSView {
     /// Masks the blur to the pixels this frame draws, as it shows them (cropped as `draw` crops), or
     /// hides it when the frame draws nothing partly transparent. Run when the layout moves, as the
     /// window's shadow is (`followShadow`): reels and meters turning inside the outline move neither.
-    /// Masks the blur behind the skin to the translucent pixels of the frame as shown. Worked out off
-    /// the main thread from the frame's own alpha, and only when that alpha or the view's size
-    /// changed: a full scan of the frame on the main thread at every outline change stalled the skin
-    /// (ad-repo/nullplayer#848, Gilly Matt&Glossy's playlist scrolling).
-    private func updateGlass() {
-        guard let glass else { return }
-        guard let frame = drawnFrame, let alpha = frame.alpha else {
-            glassJob.latest += 1
-            glassJob.signature = nil
-            glass.isHidden = true
-            return
-        }
-        let crop = frame.imageRect(contentRect), size = bounds.size
-        glassJob.latest += 1
-        let job = glassJob.latest, last = glassJob.signature
-        Self.glassQueue.async {
-            guard let plane = alpha.plane(in: crop) else { return }
-            let signature = AIMPAlphaMask.signature(plane.bytes, width: plane.width, height: plane.height)
-            let key = GlassJob.Key(signature: signature, size: size)
-            guard key != last else { return }
-            let mask = AIMPSkinGlassView.mask(plane: plane.bytes, width: plane.width, height: plane.height)
-            DispatchQueue.main.async { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self, let glass = self.glass, job == self.glassJob.latest else { return }
-                    self.glassJob.signature = key
-                    if let mask {
-                        glass.maskImage = NSImage(cgImage: mask, size: size)
-                        glass.isHidden = false
-                    } else {
-                        glass.isHidden = true
-                    }
-                }
-            }
-        }
-    }
-
-    /// The glass mask being worked out (`updateGlass`): the latest asked, and what the shown mask
-    /// was made from.
-    private var glassJob = GlassJob()
-    struct GlassJob {
-        struct Key: Equatable, Sendable { let signature: Int; let size: CGSize }
-        var latest = 0
-        var signature: Key?
-    }
-    private static let glassQueue = DispatchQueue(label: "com.nullplayer.aimp.glass", qos: .userInitiated)
-
     func refreshSizingBounds() {
         let farthest = 40 * uiScale
         func inset(_ along: [CGFloat], _ point: (CGFloat, CGFloat) -> NSPoint) -> CGFloat {
