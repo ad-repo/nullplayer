@@ -322,9 +322,14 @@ struct AIMPSkinImage: Sendable {
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // u8 at 44 is how it fills (0 as is, 1 stretched, 2 tiled); `MySknImg` keeps the two
-        // columns after it, at 45.
-        if try header.u8(at: 44) == 1 { layout.columns = try columns(header, at: 45) }
+        // u8 at 44 is how it fills (0 as is, 1 stretched, 2 tiled: Crysis 2 Nanosuite's 28×25 hex
+        // wallpaper repeats down its playlist, as AIMP 5.40's conversion draws it); `MySknImg` keeps
+        // the two columns after it, at 45.
+        switch try header.u8(at: 44) {
+        case 1: layout.columns = try columns(header, at: 45)
+        case 2: layout.fill = .tile
+        default: break
+        }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a
