@@ -126,6 +126,16 @@ extension AIMPSkinLayout {
         }
     }
 
+    /// A key that scrolls a playlist tab row (`PlaylistTabs.ScrollUp`, `ScrollDown`): NullPlayer has
+    /// one playlist, its tab always fits, and AIMP 5.40 turns such keys off while nothing is hidden:
+    /// MediaTower's ◂ ▸ either side of its "Default" tab show their disabled frame, nothing.
+    private func scrollsFittingTabs(_ control: AIMPSkinControl) -> Bool {
+        guard let link = control.bindings["Action"], link.pin == "ScrollUp" || link.pin == "ScrollDown",
+              let source = link.source, case .control(let tabs)? = skin.index.byName[source], case .playlistTabs = tabs.kind
+        else { return false }
+        return true
+    }
+
     /// A display that sizes its height to its text (`AutoSize` `csHeight`) is as tall as its lines,
     /// down from its top margin, whatever the margins leave it (FLAT DARK's tips: -38 px).
     ///
@@ -232,8 +242,13 @@ extension AIMPSkinLayout {
             guard list == .playlist else { return (.search(nil, font: control.text.font), []) }
             let search = state.lists.search(list)
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
-            // "Quick search", `AIMPSkinAIMP3.aimpObject`).
-            let placeholder = flow.displayText(control)
+            // "Quick search", `AIMPSkinAIMP3.aimpObject`), and AIMP's own "Quick search" in an XML
+            // `.acs3`'s `<control link="PlaylistSearch">` (MediaTower, in AIMP 5.40). An `.acs4`'s
+            // `SearchEdit` shows it too, but in a weight and alignment of AIMP's own not yet worked
+            // out (backlog row 46): drawn in the box's font it moved 58 renders farther from AIMP.
+            let caption = flow.displayText(control)
+            let linked = control.className == nil && control.styleKey == "PlaylistSearch"
+            let placeholder = caption.isEmpty && linked ? "Quick search" : caption
             let shown = state.lists.searchEditing == list ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
             return (.search(shown, font: control.text.font),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
@@ -451,6 +466,8 @@ extension AIMPSkinLayout {
         let glyphFirst = key.isKey && image?.fill == .center && control.text.isLeftJustified && flow.displayText(control).first == " "
         func look(_ frame: Int) -> Look { .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst) }
         var frame = key.fixedFrame
+        // Off, in its disabled frame (the fourth of four), and not clicked.
+        if key.isKey, scrollsFittingTabs(control), let count = image?.frameCount, count >= 4 { return (look(3), []) }
         guard let press = input.press else { return (look(frame), []) }
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under

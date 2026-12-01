@@ -49,7 +49,7 @@ enum AIMPSkinText {
     /// unknown tag stays text.
     static func styled(_ text: String, font: AIMPSkinFont, shelf: AIMPSkinFonts.Shelf?) -> NSAttributedString {
         let out = NSMutableAttributedString()
-        var colors = [color(font.color)], bold = font.bold, italic = false, underline = false
+        var colors = [color(font.color)], bold = font.bold, italic = font.italic, underline = font.underline
         func append(_ run: Substring) {
             guard !run.isEmpty else { return }
             var face = font
@@ -78,8 +78,8 @@ enum AIMPSkinText {
             rest = rest[rest.index(after: close)...]
             switch tag {
             case "B", "/B": bold = tag == "B" || font.bold
-            case "I", "/I": italic = tag == "I"
-            case "U", "/U": underline = tag == "U"
+            case "I", "/I": italic = tag == "I" || font.italic
+            case "U", "/U": underline = tag == "U" || font.underline
             case "/COLOR": if colors.count > 1 { colors.removeLast() }
             default: if let rgb { colors.append(color(0xFF00_0000 | rgb)) }
             }

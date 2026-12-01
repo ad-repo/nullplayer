@@ -67,6 +67,9 @@ struct AIMPSkinFont: Equatable, Sendable {
     var height: Int
     var bold: Bool
     var color: UInt32
+    /// Slanted and underlined (`fsItalic`, `fsUnderline`; a flat font's style bits 1 and 4).
+    var italic = false
+    var underline = false
     /// The height is the letters' (Windows' negative `Height`: `Tahoma,…,-11,0`), not the line's.
     var emHeight = false
     /// `ColorID`: a colour resource it takes its colour from, through the aliases a theme script
@@ -202,10 +205,17 @@ struct AIMPSkinFont: Equatable, Sendable {
 extension AIMPSkinFont {
     /// `.acs3`'s one-value font, `name,colour,height,style`: a Delphi colour and a style set
     /// (bit 0 bold).
+    ///
+    /// The style's bits, measured in AIMP 5.40 under Wine with a test skin (`Tahoma,…,17,n`):
+    /// 1 italic, 2 bold, 4 underline, 8 strikeout. MediaTower's group headers (`12,6`) are bold and
+    /// underlined; GREEX's, Glass Elegant's and Vega AIO's style-2 captions bold; Mac OS X Style's
+    /// style-3 group header italic (its Lucida Grande has no bold under Wine).
     init?(flat value: String?) {
         let parts = (value ?? "").split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 4, let colour = Int64(parts[1]), let height = Int(parts[2]), height != .min, let style = Int(parts[3]) else { return nil }
-        self.init(name: parts[0], height: abs(height), bold: style & 1 != 0, color: AIMPSkinColor.argb(delphi: colour))
+        self.init(name: parts[0], height: abs(height), bold: style & 2 != 0, color: AIMPSkinColor.argb(delphi: colour))
+        italic = style & 1 != 0
+        underline = style & 4 != 0
         emHeight = height < 0
     }
 
@@ -234,7 +244,11 @@ extension AIMPSkinFont {
             self.height = abs(height)
             emHeight = height < 0
         }
-        if let style = declared["Style"] { bold = style.contains("fsBold") }
+        if let style = declared["Style"] {
+            bold = style.contains("fsBold")
+            italic = style.contains("fsItalic")
+            underline = style.contains("fsUnderline")
+        }
         if let id = declaration.colorID, !id.isEmpty { colorID = id }
         if let number = declared["Color"].flatMap({ Int64($0) }) {
             let argb = UInt32(truncatingIfNeeded: number)

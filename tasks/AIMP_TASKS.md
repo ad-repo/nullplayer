@@ -214,12 +214,12 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
     margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
     it; keys inset by it as read. Read them signed and triage the renders.
-36. **`.acs3` font style bits** (live pass 5): `name,colour,height,style` styles are 0 or 2 in most
-    skins (654 of the catalogue's tab and header fonts give 2, 4 give 1); only bit 0 is read as bold.
-    AIMP 5.40 draws GREEX's and Glass Elegant's style-2 tab captions bold, Mac OS X Style's style-2
-    playlist titles not visibly so. Settle with a test skin on the Wine rig. Vega AIO's style-2
-    top-bar labels ("Quick search", the size and duration values) are bold in AIMP 5.40, plain in
-    NullPlayer.
+36. ~~**Flat font style bits**~~ (live pass 5; settled 2026-11-30): measured in AIMP 5.40 under
+    Wine with a test skin (`Tahoma,…,17,n`, n = 1, 2, 4, 8): 1 italic, 2 bold, 4 underline,
+    8 strikeout, for every flat `name,colour,height,style` font (AIMP 3.0 `main.ini` and XML layouts
+    alike). NullPlayer now draws italic, bold and underline; strikeout is not drawn yet. Mac OS X
+    Style's style-2 rows look plain in AIMP because its bundled Lucida Grande has no bold under
+    Wine; NullPlayer draws them bold.
 37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
     now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
     in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
@@ -283,3 +283,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
         11 gate renders change (Mayak, Pioneer, TASCAM, Aiwa decks); untriaged.
     Next: measure how AIMP lays out two laClient siblings of different levels (LX-tix), then (a);
     and settle the start-page rule on more skins with a saved-hidden page 0.
+46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
+    search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
+    its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
+    shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
+    `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
