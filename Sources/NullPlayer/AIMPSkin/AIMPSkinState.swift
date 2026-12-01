@@ -139,6 +139,8 @@ struct AIMPSkinState: Equatable, Sendable {
         var playlistTop = 0
         var playlistSelection: Set<Int> = []
         var playlistAnchor: Int?
+        /// The row the keys move from: the last one clicked or reached by a key (`move`).
+        var playlistFocus: Int?
         /// The skin playlist's quick search: only rows holding every word of it show.
         var playlistSearch = ""
         /// The list whose quick search the window is typing into (only "Playlist" takes one); its box
@@ -169,8 +171,10 @@ struct AIMPSkinState: Equatable, Sendable {
             guard let row else {
                 playlistSelection = []
                 playlistAnchor = nil
+                playlistFocus = nil
                 return
             }
+            playlistFocus = row
             if extending, let anchor = playlistAnchor {
                 if let shown, let from = shown.firstIndex(of: anchor), let to = shown.firstIndex(of: row) {
                     playlistSelection = Set(shown[min(from, to)...max(from, to)])
@@ -185,6 +189,42 @@ struct AIMPSkinState: Equatable, Sendable {
                 playlistSelection = [row]
             }
             playlistAnchor = row
+        }
+
+        /// Where a playlist key takes the selection: `by` rows down (negative: up; Page Down and Page
+        /// Up are a page of rows), or to the first or last row.
+        enum Move: Equatable, Sendable {
+            case by(Int)
+            case first
+            case last
+        }
+
+        /// A playlist key (`AIMPSkinMainView.playlistMove`): the selection moves along `shown` (the
+        /// rows the quick search leaves, in their order) from the focused row, or with none from the
+        /// selection's edge that way; `extending` (Shift) selects from the anchor to where it lands.
+        /// With nothing selected a step lands on the top row in view. The list then scrolls the
+        /// least that shows the row, `visible` whole rows fitting. As AIMP 5.40's playlist moves.
+        mutating func move(_ move: Move, extending: Bool = false, shown: [Int], visible: Int) {
+            guard !shown.isEmpty else { return }
+            let last = shown.count - 1
+            let target: Int
+            switch move {
+            case .first: target = 0
+            case .last: target = last
+            case .by(let step):
+                let positions = playlistSelection.compactMap { shown.firstIndex(of: $0) }
+                if let focus = playlistFocus, playlistSelection.contains(focus), let at = shown.firstIndex(of: focus) {
+                    target = at + step
+                } else if let edge = step < 0 ? positions.min() : positions.max() {
+                    target = edge + step
+                } else {
+                    target = min(max(0, playlistTop), last)
+                }
+            }
+            let at = min(max(0, target), last)
+            select(shown[at], extending: extending, shown: shown)
+            playlistTop = PlayingRowPlacement.edge.firstRow(showing: at, visibleRows: max(1, visible),
+                                                            firstRow: playlistTop, rowCount: shown.count)
         }
     }
 }

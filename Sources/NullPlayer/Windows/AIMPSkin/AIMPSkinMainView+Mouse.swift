@@ -513,13 +513,57 @@ extension AIMPSkinMainView {
     }
 
     override func keyDown(with event: NSEvent) {
-        // Delete takes the selected rows out of the skin's own playlist; Return plays the first. As
-        // its menu's Remove and Play do (`AIMPSkinPlaylistMenuTarget`): never a row the search hides.
-        if let commands = delegate?.playlistCommands, !skinState.lists.playlistSelection.isEmpty,
-           inputFrame?.targets.contains(where: { if case .playlist = $0.kind { true } else { false } }) == true {
-            if [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) { return commands.removeSelected(nil) }
-            if Int(event.keyCode) == kVK_Return { return commands.playSelected(nil) }
+        if let commands = delegate?.playlistCommands, let rows = shownPlaylistRows {
+            // A change to the playlist not yet brought in would clear the selection: read it after.
+            commands.refreshRows?()
+            let selected = !skinState.lists.playlistSelection.isEmpty
+            // Delete takes the selected rows out of the skin's own playlist; Return plays the first.
+            // As its menu's Remove and Play do (`AIMPSkinPlaylistMenuTarget`): never a row the search
+            // hides.
+            if selected, [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) { return commands.removeSelected(nil) }
+            if selected, Int(event.keyCode) == kVK_Return { return commands.playSelected(nil) }
+            if let move = Self.playlistMove(keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
+                                            selected: selected, visible: rows.visible) {
+                return skinState.lists.move(move, extending: event.modifierFlags.contains(.shift),
+                                            shown: host.playlistIndices(matching: skinState.lists.playlistSearch),
+                                            visible: rows.visible)
+            }
         }
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
+    }
+
+    /// Where a key moves the selection in the skin's own playlist, as in AIMP 5.40's playlist and
+    /// NullPlayer's: Up and Down a row, Page Up and Page Down the `visible` whole rows, Home and End to
+    /// the first and last row; Shift extends. Up and Down move it only while a row is selected, and
+    /// are otherwise the volume (`MainWindowKeys`); with Command, Option or Control none of them is a
+    /// playlist key (⌘-arrows are the visualization keys).
+    static func playlistMove(keyCode: Int, modifiers: NSEvent.ModifierFlags, selected: Bool,
+                             visible: Int) -> AIMPSkinState.Lists.Move? {
+        guard modifiers.intersection([.command, .option, .control]).isEmpty else { return nil }
+        let page = max(1, visible)
+        switch keyCode {
+        case kVK_UpArrow where selected: return .by(-1)
+        case kVK_DownArrow where selected: return .by(1)
+        case kVK_PageUp: return .by(-page)
+        case kVK_PageDown: return .by(page)
+        case kVK_Home: return .first
+        case kVK_End: return .last
+        default: return nil
+        }
+    }
+
+    /// The rows of the skin's own playlist this view drew, when it draws one.
+    private var shownPlaylistRows: AIMPSkinLayout.Rows? {
+        inputFrame?.targets.lazy.compactMap { if case .playlist(let rows) = $0.kind { rows } else { nil } }.first
+    }
+
+    /// Edit > Select All (⌘A, AIMP's Ctrl+A) selects every row the skin's playlist shows, as its menu's
+    /// Select All does; a view without that playlist passes it on.
+    @objc override func selectAll(_ sender: Any?) {
+        guard let commands = delegate?.playlistCommands, shownPlaylistRows != nil else {
+            nextResponder?.tryToPerform(#selector(selectAll(_:)), with: sender)
+            return
+        }
+        commands.selectAll(sender)
     }
 }
