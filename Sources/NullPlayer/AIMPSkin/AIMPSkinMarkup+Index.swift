@@ -62,12 +62,11 @@ extension AIMPSkinIndex {
             for source in sources where shownWith[source]?.contains(page) == true { mirrors[page] = source }
         }
         names.groups = Set(groups.keys)
-        // An unopened form's group follows its own `ActivePage` link too, unless a shown form's
-        // group of the name came first (as `groups` reads them).
+        // The first group of a name owns its `ActivePage` link, as `groups` reads them: a shown
+        // form's before a later namesake, and an unopened form's only when no shown group came first.
         var shownGroups = Set<String>()
         for node in nodes where node.tag == "item" {
-            guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup else { continue }
-            shownGroups.insert(name)
+            guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
             pageLinks[name] = Self.pageLink(node, names: names)
         }
         for node in unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {

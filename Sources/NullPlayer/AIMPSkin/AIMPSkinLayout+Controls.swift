@@ -444,7 +444,7 @@ extension AIMPSkinLayout {
         // Hit only on its mask's drawn pixels, as AIMP reads a turn only there: a ring's clear middle
         // lets clicks through to the keys inside it (Crysis 2 Nanosuite's transport cluster, ringed
         // by its 150-px volume knob).
-        let mask = AIMPAlphaMask(image?.frame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) }
+        let mask = AIMPAlphaMask.shared(image?.frame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) }
         return (.frame(frame), [AIMPSkinTarget(control: control.id, name: name, kind: .knob(provider: provider), rect: rect, mask: mask)])
     }
 
@@ -563,7 +563,7 @@ extension AIMPSkinLayout {
         let blankMask = mask == count - 1 && image?.lastFrameBlank == true
         // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
         func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
-        let hitMask = blankMask ? nil : drawn(AIMPAlphaMask(mask.flatMap { image?.frame($0) }))
+        let hitMask = blankMask ? nil : drawn(AIMPAlphaMask.shared(mask.flatMap { image?.frame($0) }))
         // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
         // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
         let pixelsHit = mask == nil && isButton
@@ -573,7 +573,7 @@ extension AIMPSkinLayout {
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
-        if pixelsHit { target.pixels = drawn(AIMPAlphaMask(image?.frame(frame))) }
+        if pixelsHit { target.pixels = drawn(AIMPAlphaMask.shared(image?.frame(frame))) }
         target.holdAction = input.holdAction
         target.longClick = input.longClick
         switch press {

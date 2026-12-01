@@ -244,6 +244,8 @@ final class AIMPSkinMainView: NSView {
     func render(clock: Double) {
         guard let runtime else {
             drawnFrame = nil
+            // The last skin's blur goes with it, and a mask still being made for it never shows.
+            updateGlass()
             needsDisplay = true
             return
         }
@@ -265,6 +267,8 @@ final class AIMPSkinMainView: NSView {
         drawnFrameSkin = output.generation.skin
         let libraryMoved = takeFeedback(output.feedback, clock: clock)
         let outlineMayMove = output.measured != nil || drawnFrameSize != shadowFrameSize
+        // Read before `refreshSizingBounds` takes the new size: the glass mask is sized to the view too.
+        let viewResized = bounds.size != sizingBoundsMeasuredAt
         shadowFrameSize = drawnFrameSize
         settleContent(output)
         // Against the crop this frame settled: reported against the one before, lists moved with
@@ -275,11 +279,11 @@ final class AIMPSkinMainView: NSView {
         needsDisplay = true
         // The view resized at the same frame size (a UI scale change on a screen whose frames are
         // already drawn at the cap, `renderScale`) moves the band too: it is in view points.
-        if outlineMayMove || sizingBounds.isEmpty || bounds.size != sizingBoundsMeasuredAt {
+        if outlineMayMove || sizingBounds.isEmpty || viewResized {
             refreshSizingBounds()
             refreshVisibleEdges()
         }
-        if outlineMayMove { updateGlass() }
+        if outlineMayMove || viewResized { updateGlass() }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
     }
 
@@ -309,8 +313,12 @@ final class AIMPSkinMainView: NSView {
         let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
         if rect != contentRect {
             let crop = contentRect, viewBounds = bounds
+            // The window refits from its docking frame before the crop, to its visible edges after:
+            // a window docked below moves by both the frame's change and its inset's.
+            let oldDocking = window.map(WindowManager.shared.dockingFrame(of:))
             contentRect = rect
-            delegate?.skinViewDidChangeDisplaySize(self)
+            refreshVisibleEdges()
+            delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking)
             // The pointer, still where it was in the window, is over another skin pixel now.
             repointAfterCropMove(from: crop, bounds: viewBounds)
             // The library browser follows the crop: a crop moved at the same size refits nothing
@@ -537,8 +545,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
-    /// What `view` shows changed size: its window refits.
-    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView)
+    /// What `view` shows changed size: its window refits, carrying what docked against
+    /// `oldDocking` (the window's docking frame before the change).
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?)
     /// Whether `view`'s form draws anything changed (measured with its frame, off the main thread).
     func skinViewDidChangeContent(_ view: AIMPSkinMainView)
 }

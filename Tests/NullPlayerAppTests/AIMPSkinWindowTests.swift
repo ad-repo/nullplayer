@@ -213,7 +213,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
         func companionMenuItems() -> [NSMenuItem] { [] }
         func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView) {}
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) { insetsWhenContentChanged = view.dockingInsets }
     }
 

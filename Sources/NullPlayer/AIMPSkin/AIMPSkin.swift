@@ -397,9 +397,10 @@ enum AIMPSkinLoader {
         // does TC-MR2's `Menu`, a popup its MENU key stands in for with NullPlayer's. The skin's own
         // playlist and library windows open, over NullPlayer's playlist and library.
         // A skin's own cover window (Tascam CD-RW2000's, AIMP-Cassette's) has no NullPlayer twin: it opens.
+        // A form the schema lists twice opens once, as its first declaration says.
         for entry in schema?.child("forms")?.children("form") ?? [] {
             guard let name = entry["name"], entry["master"] == AIMPFormRole.mainForm,
-                  !AIMPFormRole(name).isNullPlayers,
+                  !AIMPFormRole(name).isNullPlayers, forms[name] == nil,
                   let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
             let role = Self.role(of: form)
@@ -407,7 +408,7 @@ enum AIMPSkinLoader {
             var companion = AIMPSkin.Companion(name: name, title: title, initiallyVisible: props["InitialVisible"] != "False", role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
             companions.append(companion)
-            if forms[name] == nil { forms[name] = form }
+            forms[name] = form
         }
         // A dock site may hold one of the forms NullPlayer has its own window for (Acubens'
         // visualization and file info): it joins the companions, shown only while docked, standing
@@ -433,8 +434,9 @@ enum AIMPSkinLoader {
             forms[name] = form
             return (name, form)
         }
+        let companionNames = Set(companions.map(\.name))
         let unopened = (schema?.child("forms")?.children("form") ?? []).compactMap { entry -> (name: String, form: AIMPNode?)? in
-            guard let name = entry["name"], name != AIMPFormRole.mainForm, !companions.contains(where: { $0.name == name }) else { return nil }
+            guard let name = entry["name"], name != AIMPFormRole.mainForm, !companionNames.contains(name) else { return nil }
             return (name, documents.node(name + ".xml"))
         }
         let index = AIMPSkinIndex(main: mainForm, companions: companions, forms: forms, schema: schema, sites: sites,
