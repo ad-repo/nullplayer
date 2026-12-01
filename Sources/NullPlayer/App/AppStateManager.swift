@@ -234,6 +234,7 @@ class AppStateManager {
         var isRipVisible: Bool = false
         var isWaveformVisible: Bool = false
         var isEqualizerStudioVisible: Bool = false
+        var isVizCubeVisible: Bool = false
 
         // Window frames (as strings for NSRect compatibility)
         var mainWindowFrame: String?
@@ -353,7 +354,7 @@ class AppStateManager {
         // MARK: - Custom Decoding for Backward Compatibility
         
         enum CodingKeys: String, CodingKey {
-            case isPlaylistVisible, isEqualizerVisible, isPlexBrowserVisible, isProjectMVisible, isSpectrumVisible, isAudioAnalysisVisible, isPeppyMeterVisible, isArtVisible, isNetworkMonitorVisible, isCavaVisible, isSonosVisible, isRipVisible, isWaveformVisible, isEqualizerStudioVisible
+            case isPlaylistVisible, isEqualizerVisible, isPlexBrowserVisible, isProjectMVisible, isSpectrumVisible, isAudioAnalysisVisible, isPeppyMeterVisible, isArtVisible, isNetworkMonitorVisible, isCavaVisible, isSonosVisible, isRipVisible, isWaveformVisible, isEqualizerStudioVisible, isVizCubeVisible
             case mainWindowFrame, playlistWindowFrame, equalizerWindowFrame, plexBrowserWindowFrame, projectMWindowFrame, spectrumWindowFrame, audioAnalysisWindowFrame, peppyMeterWindowFrame, artWindowFrame, networkMonitorWindowFrame, cavaWindowFrame, sonosWindowFrame, ripWindowFrame, waveformWindowFrame, equalizerStudioWindowFrame, isProjectMFullscreen
             case volume, balance, shuffleEnabled, repeatEnabled, gaplessPlaybackEnabled, volumeNormalizationEnabled
             case sweetFadeEnabled, sweetFadeDuration
@@ -395,6 +396,7 @@ class AppStateManager {
             isRipVisible = try container.decodeIfPresent(Bool.self, forKey: .isRipVisible) ?? false
             isWaveformVisible = try container.decodeIfPresent(Bool.self, forKey: .isWaveformVisible) ?? false
             isEqualizerStudioVisible = try container.decodeIfPresent(Bool.self, forKey: .isEqualizerStudioVisible) ?? false
+            isVizCubeVisible = try container.decodeIfPresent(Bool.self, forKey: .isVizCubeVisible) ?? false
             
             // Window frames
             mainWindowFrame = try container.decodeIfPresent(String.self, forKey: .mainWindowFrame)
@@ -752,6 +754,7 @@ class AppStateManager {
             state[keyPath: feature.savedFrame] = wm.centerStackWindow(feature).map { NSStringFromRect($0.frame) }
         }
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
+        state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
 
         saveQueue.async { [self, state] in
@@ -1063,10 +1066,15 @@ class AppStateManager {
                     }
                 }
             }
-
             // One-time self-heal for classic sessions affected by cross-mode frame contamination.
             self.repairClassicDockedStackWidthsIfNeeded()
             completion?()
+
+            // One visualization window at a time: read live after the completion, so a visualization it or the
+            // ProjectM restore above brought up (a `.wal` skin's AVS window) wins over a saved cube.
+            if state.isVizCubeVisible && !wm.isProjectMVisible {
+                VizCubeWindowController.show()
+            }
 
             // Launch has settled: the player is at its restored frame, every sub-window the session
             // had open is up at its final size, and for `.wal` the completion above has run the

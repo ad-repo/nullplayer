@@ -63,6 +63,10 @@ struct CubeSize: Equatable {
 
     init(edge: CGFloat) { self.init(width: edge, height: edge, depth: edge) }
 
+    /// The edges both cubes' Size menus offer, in points.
+    static let menuEdges: [(title: String, edge: CGFloat)] = [("Extra Small", 300), ("Small", 400), ("Medium", 500),
+                                                              ("Large", 600), ("Extra Large", 750)]
+
     subscript(axis: CubeAxis) -> CGFloat {
         get {
             switch axis {
@@ -130,6 +134,49 @@ struct CubeGeometry {
             reach = simd_max(reach, simd_abs(SIMD2(p.x, p.y)) * eye / (eye - p.z))
         }
         return CGSize(width: 2 * reach.x, height: 2 * reach.y)
+    }
+
+    /// The square the cube needs to turn in without clipping: its sweep, magnified by the perspective
+    /// where it comes nearest the eye.
+    var requiredWindowSide: CGFloat {
+        let radius = size.radius, eye = eyeDistance
+        let nearest = max(0, radius - min(size.width, size.height, size.depth) / 2)
+        return (2 * radius * eye / max(1, eye - nearest)).rounded(.up) + 24
+    }
+
+    /// How far the scene is shrunk to fit a view of `bounds` as it is now turned. 1 whenever the
+    /// projection fits — always at rest, where it is the front face — so nothing jumps as a turn
+    /// begins, and the front face projects at its own size under its live view.
+    func sceneScale(in bounds: CGSize) -> CGFloat {
+        let projection = projectedSize
+        let room = CGSize(width: max(0, bounds.width - 24), height: max(0, bounds.height - 24))
+        return min(1, room.width / max(projection.width, 1), room.height / max(projection.height, 1))
+    }
+
+    /// The window's frame for the cube: the turning square, cut down to `visible` (the screen's
+    /// visible frame), and never smaller than `minimumFace`. Keeps its centre, then is pulled back
+    /// onto the screen.
+    func windowFrame(around centre: CGPoint, visible: CGRect?, minimumFace: CGSize) -> CGRect {
+        let side = requiredWindowSide
+        var size = CGSize(width: side, height: side)
+        if let visible {
+            size.width = max(minimumFace.width + 24, min(size.width, visible.width))
+            size.height = max(minimumFace.height + 24, min(size.height, visible.height))
+        }
+        var frame = CGRect(x: (centre.x - size.width / 2).rounded(), y: (centre.y - size.height / 2).rounded(),
+                           width: size.width.rounded(.up), height: size.height.rounded(.up))
+        if let visible {
+            frame.origin.x = min(max(frame.minX, visible.minX), max(visible.minX, visible.maxX - frame.width))
+            frame.origin.y = min(max(frame.minY, visible.minY), max(visible.minY, visible.maxY - frame.height))
+        }
+        return frame
+    }
+
+    /// The edge a cube can show on a screen whose visible frame is `visible`: `edge`, or the largest that
+    /// keeps its window (the face and its margin) on the screen. The chosen edge is the caller's to keep.
+    static func fittedEdge(_ edge: CGFloat, visible: CGRect?) -> CGFloat {
+        guard let visible else { return edge }
+        return min(edge, min(visible.width, visible.height).rounded(.down) - 24)
     }
 
     /// How squarely a face looks at the eye: 1 head on, 0 edge on, negative turned away.

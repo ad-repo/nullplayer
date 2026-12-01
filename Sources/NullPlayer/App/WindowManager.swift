@@ -3991,6 +3991,8 @@ class WindowManager {
     ///   fullscreen (`VIS_FS`) and the classic fallback the surface coordinator calls back into.
     func showProjectM(at restoredFrame: NSRect? = nil, restoringPresetIndex presetIndex: Int? = nil,
                       routeToSkin: Bool = true) {
+        // One visualization window at a time: the Viz Cube is one.
+        VizCubeWindowController.close()
         if routeToSkin,
            routeWinampModernSurface(.visualization, toggle: false, restoredFrame: restoredFrame) { return }
         if routeToSkin,
@@ -4138,6 +4140,7 @@ class WindowManager {
             updateDockedChildWindows()
             return
         }
+        VizCubeWindowController.close()
         if routeWinampModernSurface(.visualization, toggle: true) { return }
         if routeWinampModernHostedWindow(.projectM, toggle: true) { return }
         if let controller = projectMWindowController, controller.window?.isVisible == true {

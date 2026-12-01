@@ -1,5 +1,22 @@
 import AppKit
 
+/// Who owns a visualization surface, and so what it answers to. One value answers every question
+/// that differs between them, so the surface asks it rather than checking a flag at each site.
+enum VisualizationSurfaceOwner {
+    /// A skin's visualization box: the app's engine setting, through the window manager; Fullscreen and Close.
+    case skinBox
+    /// A surface of its own — cube zen's backdrop, a Viz Cube face: its engine choice is its own,
+    /// never the app's; already a screen of its own, so no Fullscreen or Close.
+    case standalone
+
+    /// Engine picks go through `WindowManager`, which is the app's engine setting for the menu bar and window.
+    var routesEngineThroughWindowManager: Bool { self == .skinBox }
+    /// Fullscreen, Close and the F key.
+    var hasFullscreenAndClose: Bool { self == .skinBox }
+    /// An engine change is saved as the app's `visualizationEngineType`.
+    var savesEngineAsAppSetting: Bool { self == .skinBox }
+}
+
 /// The host's visualization engine, drawn into a `.wal` skin's own AVS/visualization window (B20a).
 ///
 /// Eight of the installed skins declare a container — `avs`, `avs_window`, `AVS`, `AVS_window` —
@@ -32,9 +49,9 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     /// The occlusion watch on whichever window this surface is in — see `viewDidMoveToWindow`.
     private var windowVisibilityObserver: NSObjectProtocol?
     private var isTornDown = false
-    /// Cube zen mode's screen-filling backdrop: its engine choice is its own, not the app's, and it
-    /// is already a screen of its own, so it has no Fullscreen or Close.
-    private let isBackdrop: Bool
+    private let owner: VisualizationSurfaceOwner
+    /// Told every engine change, so a standalone host can remember its surface's choice.
+    var onEngineChange: ((VisualizationType) -> Void)?
 
     /// The audio engine's spectrum tap is reference-counted by consumer name, and every consumer has
     /// to be a distinct one or the first `remove` silences the others.
@@ -48,8 +65,8 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     /// gives up when the machine has no usable pixel format, and there is nothing this surface can
     /// be without it. `makeVisualizationSurface()` then answers nil and the skin's box keeps the
     /// analyzer, which is exactly what the seam's "nil when unavailable" default is for.
-    init?(surfaceFrame frameRect: NSRect, isBackdrop: Bool = false) {
-        self.isBackdrop = isBackdrop
+    init?(surfaceFrame frameRect: NSRect, owner: VisualizationSurfaceOwner = .skinBox) {
+        self.owner = owner
         guard let gl = VisualizationGLView(frame: NSRect(origin: .zero, size: frameRect.size),
                                            pixelFormat: nil) else { return nil }
         engineView = gl
@@ -120,7 +137,8 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
 
     func switchEngine(to type: VisualizationType) {
         guard !isTornDown, type != engineView.currentEngineType else { return }
-        engineView.switchEngine(to: type)
+        engineView.switchEngine(to: type, persistPreference: owner.savesEngineAsAppSetting)
+        onEngineChange?(type)
     }
 
     /// `VIS_NEXT` / `VIS_PREV`. Each engine's own idea of "the next one": ProjectM steps its preset
@@ -147,8 +165,8 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
         VisualizationContextMenu.build(target: self, options: .init(
             // Both apply here: Fullscreen moves the engine to a screen-filling window of its own,
             // and Close puts the skin's AVS window away through the surface catalog.
-            showsFullscreen: !isBackdrop,
-            showsClose: !isBackdrop))
+            showsFullscreen: owner.hasFullscreenAndClose,
+            showsClose: owner.hasFullscreenAndClose))
     }
 
     /// Nothing here for a colour theme to recolour: what fills the box is a rendered frame, and the
@@ -193,9 +211,9 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     }
 
     /// Through the window manager, not straight into the engine: the choice is a preference the menu
-    /// bar and NullPlayer's own visualization window share. A backdrop's is its own.
+    /// bar and NullPlayer's own visualization window share. Any other surface's is its own.
     private func chooseEngine(_ type: VisualizationType) {
-        if isBackdrop { return switchEngine(to: type) }
+        guard owner.routesEngineThroughWindowManager else { return switchEngine(to: type) }
         WindowManager.shared.switchVisualizationEngine(to: type)
     }
 
@@ -304,7 +322,7 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
             toggleFullscreen()
             return true
         case 3: // F
-            guard !isBackdrop else { return false }
+            guard owner.hasFullscreenAndClose else { return false }
             toggleFullscreen()
             return true
         case 35: // P — 30/60fps

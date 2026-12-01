@@ -1,6 +1,6 @@
 ---
 name: cube-mode
-description: Cube mode — six ClassicPro `.wal` skins on the faces of one turnable 3D cube, one player whose faces are six skins. Covers the face-mode `.wal` controller, the cube's window/scene/mirrors, turning and snapping, the size menu, the content the cube owns (one library browser, one visualization engine) and how it reaches every face, and how to launch, drive and debug it. Use when changing anything in `Windows/Cube/`, the `.wal` hosting seams it uses (`WinampModernViewHosting`, `WinampModernFaceHosting`, `WinampModernHostedSurfaces`), or when a cube face draws or behaves differently from the same skin in `.wal` mode.
+description: Cube mode — six ClassicPro `.wal` skins on the faces of one turnable 3D cube, one player whose faces are six skins. Covers the face-mode `.wal` controller, the cube's window/scene/mirrors, turning and snapping, the size menu, the content the cube owns (one library browser, one visualization engine) and how it reaches every face, and how to launch, drive and debug it; also the Viz Cube (six visualization engines on the same cube, every skin mode) and the turning both share (`CubeTurntable`). Use when changing anything in `Windows/Cube/`, the `.wal` hosting seams it uses (`WinampModernViewHosting`, `WinampModernFaceHosting`, `WinampModernHostedSurfaces`), or when a cube face draws or behaves differently from the same skin in `.wal` mode.
 ---
 
 # Cube mode
@@ -18,12 +18,15 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 
 | File | What it owns |
 |---|---|
-| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`. Tested in `CubeGeometryTests`. |
+| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits; `menuEdges`, both cubes' Size menu), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`, and the window maths (`requiredWindowSide`, `sceneScale(in:)`, `windowFrame(around:visible:minimumFace:)`). Tested in `CubeGeometryTests`. |
 | `Windows/Cube/CubeView.swift` | `CubeView` (content view; the six real skin views are its subviews), `CubeLayerView` (layer-hosting 3D scene: per face a mirror, a hosted-subview overlay, and one layer per shared kind at that face's holder), `CubeWindow` (interceptor for ⌥-drag and ⌘-arrows). |
-| `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, and the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap and Idle Rotation move through. |
+| `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
+| `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, the shared-surface handover when a snap settles, ⌥-drag and the hidden title-bar drag (`intercept`); a `CubeTurntableHost`. |
 | `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
-| `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`isBackdrop: true` — its engine choice is its own, no Fullscreen/Close), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
+| `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`owner: .standalone` — its engine choice is its own and never written to the app's `visualizationEngineType`, no Fullscreen/Close; see `VisualizationSurfaceOwner`), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
 | `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
+| `Windows/Cube/VizCubeWindowController.swift` | The Viz Cube (below): six standalone surfaces, layout, the per-frame readback, input, open/close/toggle; `VizCubeState` (its own UserDefaults keys `vizCubeEngines`, `vizCubeEdge`, `vizCubeFront`, `vizCubeIdleRotation`). |
+| `Windows/Cube/VizCubeWindowController+Menus.swift` | The Viz Cube menu (`cubeMenu`: Show/Hide, Face N ▸ engine, Size, Idle Rotation, Center on Screen) for Visuals ▸ Visualizations ▸ Viz Cube and the cube's right-click, and `VizCubeMenuTarget`, whose `willHighlight` turns an open cube to a hovered Face N. |
 | `Windows/WinampModern/WinampModernMainWindowController+Face.swift` | `WinampModernFaceHosting`; a face is a whole `.wal` controller built with `init(faceHosting:consumerID:surfaces:)` and owns no window. |
 | `Windows/WinampModern/WinampModernMainView+Hosting.swift` | `WinampModernViewHosting` — the seams a hosted view asks: active, title-bar drags, `displayLinkSource`, `mountsSharedSurfaces`, plus `holderRect(of:)`, `engineHolderID`. Every gate is `viewHosting != nil`; a `.wal` window has none. |
 | `Windows/WinampModern/WinampModernHostedSurfaces.swift` | The library browser and vis engine a bridge serves. A `.wal` load makes its own; the cube makes one for all six faces. |
@@ -39,15 +42,15 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 - **Shared content.** Only the front face makes the shared library and engine into its holders
   (`mountsSharedSurfaces`, asked in `reconcileHostedSurfaces`' `make`), styling them as it does; a
   face that is not in front holds no entry for them, so nothing else of it can touch them. In
-  `finishSnap` the old front lets go (`releaseSharedSurfaces`) and the new one's layout takes them.
-  - **Each face keeps its own library view.** The browser is one view, so `finishSnap` saves the
+  `turntableDidSettle` the old front lets go (`releaseSharedSurfaces`) and the new one's layout takes them.
+  - **Each face keeps its own library view.** The browser is one view, so `turntableDidSettle` saves the
     leaving face's browse mode (`CubeState.browseModes`) and puts the arriving face's back. At
     launch the front opens in the session-restored mode instead.
   - Mid-turn, each face shows the library as it last showed it in front (`libraryPictures`, its own
     mode and palette); the front's is taken as the turn begins (`showLibraryOnFaces`). A face not
     pictured yet this session borrows the front's only when its saved mode matches, else shows none.
     Pictures are cropped top-left into each face's own library holder.
-  - Mid-turn, the engine is read back every tick (`showVisualizationOnFaces`,
+  - Mid-turn, the engine is read back on every frame of the turn, held still too (`turntableDrawFrame` → `showVisualizationOnFaces`,
     `VisualizationGLView.renderOffscreenImage`) at its own size, flipped (bottom row first) and
     aspect-filled into each visible face's engine holder.
   - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
@@ -75,11 +78,55 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
   about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
   or the window going out of sight, snaps it to the face most forward. Debug builds log `Cube: idle
-  …s, drifting (zen N)` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
+  …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
   (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
-  centred (`centreOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
+  centred (`CubeTurntable.centreWindowOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
   saved position. ⌘-drag moves it (`Motion.moving`); a plain drag turns.
+
+## Viz Cube
+
+**Windows ▸ Viz Cube**, or Visuals ▸ Visualizations ▸ Viz Cube, in every skin mode: six visualization
+engines on one cube in a borderless window of its own, turned exactly as cPro-Cube is (the same
+`CubeTurntable`, geometry and scene). It is not a skin mode and not docked; a skin-family switch
+leaves it open.
+
+- **One visualization at a time.** It replaces the Visualizations window: `VizCubeWindowController.toggle`
+  puts the Visualizations window (or a `.wal` skin's AVS window) away first, and
+  `WindowManager.showProjectM` / `toggleProjectM` close the cube first. Restored at launch
+  (`AppState.isVizCubeVisible`) after the launch completion, and only if no visualization window is up
+  by then (`isProjectMVisible`, read live). A restore that fails to open still counts as wanted
+  (`VizCubeWindowController.isWantedOpen`), so the next save keeps it; `close` clears it.
+- **Faces.** Each face is a `WinampModernVisualizationSurfaceView` (`owner: .standalone`):
+  its own `VisualizationGLView`, engine, menu and keys. Its engine change goes through
+  `onEngineChange` into `VizCubeState.engines`, never into the app's `visualizationEngineType`.
+  Defaults: ProjectM, Tripex, AVS, Goom, Corona, NullPlayer-Fractal.
+- **Live front, read-back faces.** At rest only the front surface is unhidden, centred over its face
+  and drawn by its own display link; the other five are hidden, so their engines are idle (hiding stops
+  a `VisualizationGLView`'s link, showing starts it). While turning every surface is hidden and
+  `turntableDrawFrame` reads back each visible face (`renderOffscreenImage`, at `edge × backingScale`,
+  a fixed size: a size that changed every frame would rebuild the offscreen buffer every frame) into
+  `CubeLayerView.setShared(.visualization, …)` at the full face. A face whose readback fails keeps its
+  last picture. The readbacks run one after another on the main thread, so two instances of an engine
+  never render at once.
+- **Input** is the window's (`intercept`): a drag turns (the press still reaches AppKit so the window
+  becomes key), ⌘-drag moves the window, ⌘-arrows turn a quarter (during a snap or spin they retarget it; during a hand turn they are swallowed,
+  since the front surface would take ⌘-arrow as its own preset key), every other key goes to the front
+  surface's `handleKeyDown` (plain ↑/↓ engine, ←/→ preset, R, C, P). Right-click is the front
+  surface's own visualization menu (its engine changes that face only), then a Viz Cube ▸ submenu.
+- **Size.** The saved edge is kept as picked; the cube's faces are cut to the screen it opens on or is
+  sized on (`CubeGeometry.fittedEdge`: the visible frame less the 24-point margin), so Extra Large on a
+  720-point screen shows a smaller cube. It is not re-fitted when the window moves to another screen.
+- **Geiss, one face at a time.** Geiss keeps one core per process. A face whose engine change would give
+  a second Geiss beeps and goes back to its engine (the menus and the face's own menu both), and a
+  saved duplicate restores as its face's default (`VizCubeState.engines`). Geiss already running in a
+  skin's box still draws black.
+- **Known limits.** A Geiss face restarts its picture every turn (hiding releases the core).
+  A turn does up to three synchronous GL readbacks a frame on the main thread: measured in release at
+  2x, 6–10 ms a frame at edge 500 (60 fps held) and 9–14 ms at 750 (about 36–50 fps with three faces in
+  view). A face that never ran
+  sets its engine up on its first readback. A skin script that opens its AVS container without going
+  through `toggleProjectM` / `showProjectM` can leave both open.
 
 ## Traps already paid for
 
@@ -119,6 +166,14 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 - `WINAMP_MODERN_SURFACE_TRACE=1` logs `[surf/vis]` mount/unmount with the engine object's address —
   one address for the whole session is the shared engine.
 - A covered cube window stops painting by design; `WINAMP_MODERN_ASSUME_VISIBLE=1` keeps it painting.
+- **Viz Cube:** launch any skin (`skills/app-control/scripts/launch.sh <skin>`), then click Windows ▸
+  Viz Cube by Accessibility (`System Events`, the process by unix id); it logs `VizCube: opened, front
+  F, edge E, engines …`. `winhelper key <pid> 123–126 command` turns it and a capture with no delay
+  catches the turn; a plain `126`/`125` steps the front face's engine (`defaults read NullPlayer
+  vizCubeEngines`). Its menu is Visuals ▸ Visualizations ▸ Viz Cube. A restore test needs
+  `launch.sh <skin> --restore` on both launches and a ⌘Q quit (`winhelper key <pid> 12 command`), with
+  **Save State on Quit** enabled: `--restore` does not switch it on, and with it off quit saves no state,
+  so the second launch cannot restore the cube.
 
 ## Debugging a live defect
 

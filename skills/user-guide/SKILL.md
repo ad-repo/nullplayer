@@ -74,7 +74,20 @@ stops it on the nearest face.
 small keeps the cube a little larger); skin resize handles and shade buttons do nothing on the cube.
 Every face keeps playing while it turns, and the faces share one Media Library and one visualizer;
 each face keeps its own open tab and its own library view (Artists, Albums, Data…).
-See `skills/cube-mode`.
+
+### Viz Cube
+
+**Windows ▸ Viz Cube** (or **Visuals ▸ Visualizations ▸ Viz Cube**), in every skin mode, puts six
+visualizations on the faces of a cube in a window of its own, in place of the Visualizations
+window: opening either closes the other. Drag to turn it, flick to spin it, ⌘-arrow for a quarter
+turn, ⌘-drag to move it. The face in front plays live; ↑/↓ change its engine and ←/→ its preset,
+and its right-click menu is that face's own visualization menu. The **Viz Cube** menu picks each
+face's engine (**Face N**; hovering one turns the cube to it), the **Size**, **Idle Rotation** and
+**Center on Screen**. Its engines are its own and never change the Visualizations window's. It
+reopens at launch if it was open at quit.
+**Size** sets the cube to Extra Small, Small, Medium, Large or Extra Large (on a screen too short for it,
+the cube is cut to fit, and the choice is kept for a larger screen). Every face keeps playing while it
+turns. See `skills/cube-mode`.
 
 ### Windows
 

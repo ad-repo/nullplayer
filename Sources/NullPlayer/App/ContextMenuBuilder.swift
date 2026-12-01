@@ -182,6 +182,7 @@ class ContextMenuBuilder {
         menu.addItem(buildWindowItem("Equalizer Studio", visible: wm.isEqualizerStudioVisible, action: #selector(MenuActions.toggleEqualizerStudio)))
         menu.addItem(NSMenuItem.separator())
         menu.addItem(buildWindowItem("Visualizations", visible: wm.isProjectMVisible, action: #selector(MenuActions.toggleProjectM), enabled: supportsSkinnedAuxiliaryWindows))
+        menu.addItem(buildWindowItem("Viz Cube", visible: VizCubeWindowController.isVisible, action: #selector(MenuActions.toggleVizCube)))
         menu.addItem(buildWindowItem("Spectrum Analyzer", visible: wm.isSpectrumVisible, action: #selector(MenuActions.toggleSpectrum), enabled: supportsSkinnedAuxiliaryWindows))
         menu.addItem(buildWindowItem("Cava", visible: wm.isCavaVisible, action: #selector(MenuActions.toggleCava), enabled: supportsSkinnedAuxiliaryWindows))
         menu.addItem(buildWindowItem("Waveform", visible: wm.isWaveformVisible, action: #selector(MenuActions.toggleWaveform), enabled: supportsSkinnedAuxiliaryWindows))
@@ -915,6 +916,10 @@ class ContextMenuBuilder {
         windowItem.target = MenuActions.shared
         windowItem.state = wm.isProjectMVisible ? .on : .off
         visMenu.addItem(windowItem)
+        let cubeItem = NSMenuItem(title: "Viz Cube", action: nil, keyEquivalent: "")
+        cubeItem.submenu = VizCubeWindowController.cubeMenu()
+        cubeItem.state = VizCubeWindowController.isVisible ? .on : .off
+        visMenu.addItem(cubeItem)
         visMenu.addItem(NSMenuItem.separator())
 
         if let liveMenu = wm.buildVisualizationMenu() {
@@ -3235,6 +3240,8 @@ class MenuActions: NSObject {
         WindowManager.shared.togglePlexBrowser()
     }
     
+    @objc func toggleVizCube() { VizCubeWindowController.toggle() }
+
     @objc func toggleProjectM() {
         WindowManager.shared.toggleProjectM()
     }

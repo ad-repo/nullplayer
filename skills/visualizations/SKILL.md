@@ -94,6 +94,7 @@ menu's.
 | `.wal` skin's AVS window (`WinampModernVisualizationSurfaceView`) | `WindowManager.switchVisualizationEngine` (the shared preference) | the engine's presets | yes |
 | `.wmz` / Sonique `<EFFECTS>` | `SkinEffectsSurfaceView.handleKeyDown` (effect) | within the effect | no: seek / volume |
 | Visualizations window (`ProjectMView`, `ModernProjectMView`) | `VisualizationType.advanced(by:)` | presets | yes |
+| Viz Cube face (standalone `WinampModernVisualizationSurfaceView`) | the front face's own engine (`VizCubeState.engines`); ⌘-arrows turn the cube instead | the face's presets | yes |
 | Spectrum window | `SpectrumQualityMode.advanced(by:)` | style / profile | yes |
 | Art window | `ArtVisEffect.advancedGroup(by:)` | `ArtVisEffect.advanced(by:)` | yes |
 | Audion | no visualization: the keys do nothing | | |
@@ -129,6 +130,7 @@ Visualization choices are durable `UserDefaults` preferences, not AppState sessi
 
 | Skill | Scope |
 |-------|-------|
+| [cube-mode](../cube-mode/SKILL.md) | The Viz Cube: six engines on one turnable cube, every skin mode, replacing the Visualizations window |
 | [main-window-visualization](../main-window-visualization/SKILL.md) | The 76×16 main-window display area: 12 modes, switching, mode-specific settings |
 | [spectrum-analyzer-window](../spectrum-analyzer-window/SKILL.md) | Dedicated 84-bar spectrum window: docking, geometry, mode list, the cropped analyzer curve, vis_classic waveform demand |
 | [audio-analysis-window](../audio-analysis-window/SKILL.md) | Friture-style multi-pane Audio Analyzer window: Scope/Levels/Spectrogram/Octave/Pitch/Delay panes, stereo PCM + FFT-magnitudes paths, per-pane consumer gating, AudioAnalysisDSP module |
