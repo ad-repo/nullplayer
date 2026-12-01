@@ -175,4 +175,49 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNotNil(frame.hint(at: CGPoint(x: child.minX + 5, y: child.midY)))
         XCTAssertNil(frame.hint(at: CGPoint(x: child.minX + 70, y: child.midY)), "past the holder's edge, where it does not draw")
     }
+
+    /// A knob is hit only on its mask's drawn pixels: Crysis 2 Nanosuite rings its transport keys
+    /// with a 150-px volume knob, listed after them, and a click in the ring's clear middle reaches
+    /// the key there, not the knob.
+    @MainActor func testAClickInARingKnobsClearMiddleReachesTheKeyInside() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/></properties>
+          <controls>
+            <control class="Button" name="Play"><properties><property name="Bindings"><link Source="acPlayerPlayPause" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="45,15,0,0" Size="10,10"/><property name="Skin" value="Play.Skin"/></properties></control>
+            <control class="SliderMasked" name="Volume"><properties><property name="Bindings"><link Source="prvVolume" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="30,0,0,0" Size="40,40"/><property name="Skin" value="Volume.Skin"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, files: [("Play.Skin.img", AIMPTestProject.picture(10, 10)), ("Volume.Skin.img", Self.ring())])
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        XCTAssertTrue(frame.targets.contains { if case .knob = $0.kind { $0.name == "Volume" } else { false } }, "the knob turns")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 50, y: 20))?.name, "Play", "the ring's clear middle")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 33, y: 20))?.name, "Volume", "on the ring")
+    }
+
+    /// A 40x40 knob strip, two frames stacked: a grey ring, then its mask, the same ring grey by
+    /// angle (4 px wide, clear inside and out).
+    private static func ring() -> Data {
+        let (side, frames) = (40, 2)
+        var pixels = Data(count: side * side * frames * 4)
+        for frame in 0..<frames {
+            for y in 0..<side {
+                for x in 0..<side {
+                    let distance = ((Double(x) - 19.5) * (Double(x) - 19.5) + (Double(y) - 19.5) * (Double(y) - 19.5)).squareRoot()
+                    guard distance >= 16, distance < 20 else { continue }
+                    let at = ((frame * side + y) * side + x) * 4
+                    let grey = UInt8(frame == 0 ? 128 : (atan2(Double(y) - 19.5, Double(x) - 19.5) + .pi) / (2 * .pi) * 255)
+                    pixels[at] = grey; pixels[at + 1] = grey; pixels[at + 2] = grey; pixels[at + 3] = 255
+                }
+            }
+        }
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
+        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(side) + AIMPTestProject.u32(side * frames) + pixels
+        data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([1]) + AIMPTestProject.u32(frames)
+        return data
+    }
 }

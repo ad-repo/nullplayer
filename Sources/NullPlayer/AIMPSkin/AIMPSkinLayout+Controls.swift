@@ -441,7 +441,11 @@ extension AIMPSkinLayout {
         let masked = image.map { $0.lastFrameGrey && !$0.lastFrameFlat } ?? false
         guard let provider, provider != .position, !provider.isSoundEffect, masked,
               source.flatMap(AIMPSkinProvider.init(player:)) != nil else { return (.frame(frame), []) }
-        return (.frame(frame), target(.knob(provider: provider)))
+        // Hit only on its mask's drawn pixels, as AIMP reads a turn only there: a ring's clear middle
+        // lets clicks through to the keys inside it (Crysis 2 Nanosuite's transport cluster, ringed
+        // by its 150-px volume knob).
+        let mask = AIMPAlphaMask(image?.frame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) }
+        return (.frame(frame), [AIMPSkinTarget(control: control.id, name: name, kind: .knob(provider: provider), rect: rect, mask: mask)])
     }
 
     /// The frame showing `position` of `count` in a strip of `frames`: one frame per position (plus
