@@ -64,32 +64,88 @@ final class AIMPSkinGlassView: NSVisualEffectView {
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let data = context.data else { return nil }
         // Rows as the context lays them out, which may pad past `width`.
-        let stride = context.bytesPerRow
-        let alpha = data.bindMemory(to: UInt8.self, capacity: stride * height)
+        let plane = UnsafeBufferPointer(start: data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height),
+                                        count: context.bytesPerRow * height)
+        return mask(plane: plane, width: width, height: height, stride: context.bytesPerRow)
+    }
+
+    /// The mask of `alpha`'s pixels inside `crop` (the frame's own alpha, read off the main thread:
+    /// no image drawn again), the same as `mask(for:)` of the frame's image cropped there.
+    static func mask(alpha: AIMPAlphaMask, crop: CGRect) -> CGImage? {
+        guard let plane = alpha.plane(in: crop) else { return nil }
+        return mask(plane: plane.bytes, width: plane.width, height: plane.height)
+    }
+
+    /// The mask of an alpha plane `width` bytes a row, top row first.
+    static func mask(plane bytes: [UInt8], width: Int, height: Int) -> CGImage? {
+        bytes.withUnsafeBufferPointer { mask(plane: $0, width: width, height: height, stride: width) }
+    }
+
+    /// The mask of an alpha plane, top row first, `stride` bytes a row: see `mask(for:)`. Plain
+    /// loops over raw bytes: run for every outline change of a frame up to 4K, generic ranges cost
+    /// tens of milliseconds a pass in a debug build.
+    private static func mask(plane buffer: UnsafeBufferPointer<UInt8>, width: Int, height: Int, stride: Int) -> CGImage? {
+        guard width > 0, height > 0, width * height <= 16_000_000, buffer.count >= stride * (height - 1) + width,
+              let alpha = buffer.baseAddress else { return nil }
         // A faint anti-aliased edge is not glass: only alpha the skin means as a see-through area.
         let drawn: UInt8 = 8, solid: UInt8 = 128
         var minX = width, minY = height, maxX = -1, maxY = -1
-        var spans = [(first: Int, last: Int)?](repeating: nil, count: height)
-        for y in 0..<height {
-            for x in 0..<width {
-                let value = alpha[y * stride + x]
-                if value >= solid { minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y) }
-                if value >= drawn { spans[y] = (spans[y]?.first ?? x, x) }
+        var first = [Int](repeating: -1, count: height), last = [Int](repeating: -1, count: height)
+        var y = 0
+        while y < height {
+            let row = y * stride
+            var x = 0, rowFirst = -1, rowLast = -1, rowMinSolid = width, rowMaxSolid = -1
+            while x < width {
+                let value = alpha[row + x]
+                if value >= drawn {
+                    if rowFirst < 0 { rowFirst = x }
+                    rowLast = x
+                    if value >= solid {
+                        if x < rowMinSolid { rowMinSolid = x }
+                        rowMaxSolid = x
+                    }
+                }
+                x += 1
             }
+            first[y] = rowFirst; last[y] = rowLast
+            if rowMaxSolid >= 0 {
+                if rowMinSolid < minX { minX = rowMinSolid }
+                if rowMaxSolid > maxX { maxX = rowMaxSolid }
+                if y < minY { minY = y }
+                maxY = y
+            }
+            y += 1
         }
         guard maxX >= minX, maxY >= minY else { return nil }
         var translucent = false
-        scan: for y in minY...maxY {
-            for x in minX...maxX {
-                let value = alpha[y * stride + x]
+        y = minY
+        scan: while y <= maxY {
+            let row = y * stride
+            var x = minX
+            while x <= maxX {
+                let value = alpha[row + x]
                 if value >= drawn, value < 248 { translucent = true; break scan }
+                x += 1
             }
+            y += 1
         }
         guard translucent else { return nil }
-        for y in 0..<height {
-            let span = (minY...maxY).contains(y) ? spans[y].map { (max($0.first, minX), min($0.last, maxX)) } : nil
-            for x in 0..<width { alpha[y * stride + x] = span.map { x >= $0.0 && x <= $0.1 } == true ? 255 : 0 }
+        var out = [UInt8](repeating: 0, count: width * height)
+        out.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            var y = minY
+            while y <= maxY {
+                if first[y] >= 0 {
+                    let from = max(first[y], minX), to = min(last[y], maxX)
+                    if from <= to { (base + y * width + from).update(repeating: 255, count: to - from + 1) }
+                }
+                y += 1
+            }
         }
-        return context.makeImage()
+        // An alpha-only image, as the context `mask(for:)` drew into makes one.
+        return out.withUnsafeMutableBytes { raw in
+            CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)?.makeImage()
+        }
     }
 }

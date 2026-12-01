@@ -14,9 +14,13 @@ struct AIMPSkinState: Equatable, Sendable {
     var lists = Lists()
 
     /// Whether going from `old` to this can change which parts of a form show: anything but the
-    /// animation (a page turned, an item shown, a list scrolled). The window measures its content
-    /// again only then.
-    func layoutMoved(from old: AIMPSkinState) -> Bool { script != old.script || lists != old.lists }
+    /// animation (a page turned, an item shown, a quick search typed). The window measures its
+    /// content again only then. A list scrolled or its selection changed moves no part: what a
+    /// binding reads of the lists (`Playlist.Scrolling`) follows the search and the rows in view, not
+    /// the top row or the selection, and measuring on every scroll step recomputed the window's
+    /// outline, glass and shadow each time (Gilly Matt&Glossy's playlist scrolled at a few frames a
+    /// second).
+    func layoutMoved(from old: AIMPSkinState) -> Bool { script != old.script || lists.shapesLayout != old.lists.shapesLayout }
 
     /// What keys, bindings and scripts set: each object's `Object`, and what belongs to no one object.
     struct Script: Equatable, Sendable {
@@ -140,6 +144,11 @@ struct AIMPSkinState: Equatable, Sendable {
         /// The list whose quick search the window is typing into (only "Playlist" takes one); its box
         /// then leaves the text to the field.
         var searchEditing: AIMPSkinList?
+
+        /// What of the lists can change which parts of a form show (`layoutMoved`): the quick search
+        /// (the rows it leaves decide whether the playlist scrolls) and the box being typed into.
+        var shapesLayout: LayoutPart { LayoutPart(search: playlistSearch, editing: searchEditing) }
+        struct LayoutPart: Equatable { let search: String; let editing: AIMPSkinList? }
 
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }
