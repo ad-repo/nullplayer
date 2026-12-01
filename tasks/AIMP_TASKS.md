@@ -301,3 +301,14 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
     Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
     captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.
+48. **AIMP 3.0 deck surfaces, leftovers** (ad-repo/nullplayer#851, 2026-11-30). The deck's `MainDock`
+    now follows its playlist site, its playlist key hides and shows that site (the deck shrinks to
+    it, 415x288 for Crysis 2 Nanosuite), and an `EqFrame.xml` no dock site names is a window of its
+    own that stands for the equalizer (130 of the 136 catalogue skins so made open it at AIMP 5.40's
+    size). Left: (a) Crysis's deck is 415x547 where AIMP 5.40's is 415x558, its playlist frame 11 px
+    shorter; unmeasured which part. (b) The floating equalizer's preset name ("General" in AIMP's
+    captures of Crysis, Eske, Metalik Glass) is not drawn. (c) Alice / Alice Clean, Amazonite (and
+    its run-string variant) and ALFA Evolution: AIMP 5.40 opens their equalizer window as a 10-19 px
+    strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
+    (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
+    unchanged: its key still opens NullPlayer's equalizer.

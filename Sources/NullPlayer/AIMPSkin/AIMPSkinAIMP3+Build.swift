@@ -56,8 +56,13 @@ extension AIMPSkinAIMP3 {
         mutating func item(_ shaped: Shaped) -> AIMPSkinItem {
             let items = shaped.items.map { item($0) }
             let controls = shaped.controls.map { control($0) }
-            return AIMPSkinItem(name: shaped.name, className: "LayoutContainer", layout: shaped.layout,
-                                bindings: AIMPSkinBindings(links: [], declared: false), texture: shaped.texture,
+            // A picture bound to a `State` is a `LayoutTexture`, as AIMP's conversion writes it: the
+            // painter shows the frame it reads (`Shaped.stateSource`).
+            let links = shaped.stateSource.map {
+                [AIMPSkinLink(source: $0, pin: "Visibility", target: "State", expression: nil, names: index.names)]
+            } ?? []
+            return AIMPSkinItem(name: shaped.name, className: links.isEmpty ? "LayoutContainer" : "LayoutTexture", layout: shaped.layout,
+                                bindings: AIMPSkinBindings(links: links, declared: !links.isEmpty), texture: shaped.texture,
                                 items: items, controls: controls)
         }
 

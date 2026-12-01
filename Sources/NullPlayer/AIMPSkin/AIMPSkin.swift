@@ -22,6 +22,10 @@ struct AIMPSkin: Sendable {
         /// False for a form NullPlayer has its own window for (Acubens' visualization): it shows
         /// only while docked.
         var opensWindow = true
+        /// The form AIMP's equalizer action shows, which then stands for NullPlayer's equalizer
+        /// window: an AIMP 3.0 skin's floating `EqualizerFrame` (Crysis 2 Nanosuite). Other skins'
+        /// equalizer forms are their keys' to show, NullPlayer's window beside them.
+        var standsForEqualizer = false
         /// Where `Schema.xml` opens it beside its master (`Placement`), when it says.
         var declaredPlacement: DeclaredPlacement?
         /// Where it opens beside the deck when `Schema.xml` does not say: where the skin's layout puts
@@ -74,6 +78,11 @@ struct AIMPSkin: Sendable {
             let side: Placement
             /// Down from the master's top, for a window beside it; the gap to it, above or below.
             let offset: CGFloat
+
+            init(side: Placement, offset: CGFloat) {
+                self.side = side
+                self.offset = offset
+            }
 
             init?(_ node: AIMPNode?) {
                 guard let node, let value = node["value"].flatMap(Int.init) else { return nil }
@@ -345,8 +354,8 @@ enum AIMPSkinLoader {
                 .read(dialect: dialect)
             for (name, image) in images.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
         case .aimp3(let ini):
-            (companions, resources) = ([], [:])
-            index = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
+            resources = [:]
+            (index, companions) = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
         }
         // A form read past the load's budget is not left out: the skin does not load.
         try documents.checkBudget()

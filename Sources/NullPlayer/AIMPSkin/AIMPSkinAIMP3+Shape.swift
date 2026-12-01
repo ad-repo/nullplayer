@@ -35,6 +35,9 @@ extension AIMPSkinAIMP3 {
         let controls: [Spec]
         /// What it takes up when nothing stretches it, its margins around it.
         let natural: CGSize
+        /// The item whose visibility picks the picture's frame (its `State`), as AIMP's conversion
+        /// binds it: an AIMP 3.0 `MainDock` reads its playlist dock site.
+        var stateSource: String? = nil
     }
 
     /// A control, as an AIMP 4 form would declare it: its class, placement, picture and what its
@@ -117,9 +120,12 @@ extension AIMPSkinAIMP3 {
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`, their `…Hdr` titles) and colours
         /// (`BK`, `ABK`, `SBK`, `SABK`).
         let playlist: [String: String]
-        /// AIMP 2's: a window of the skin's own that the equalizer keys show and hide; nil when they
-        /// open the equalizer as AIMP's action does.
+        /// AIMP 2's, and an AIMP 3.0 skin's floating `EqFrame`: a window of the skin's own that the
+        /// equalizer keys show and hide; nil when they open the equalizer as AIMP's action does.
         var equalizerWindow: String?
+        /// An AIMP 3.0 deck's playlist dock site (`PlaylistFrame`): the playlist key shows and hides
+        /// it, and the deck's `MainDock` picture follows it.
+        var playlistSite: String?
         /// AIMP 2's: the playlist keeps 170 px of its own (AIMP 5.40 does not open AIMP 2 skins); an
         /// AIMP 3.0 skin's takes none, as AIMP 5.40 opens it.
         var playlistRoom = false
@@ -249,7 +255,17 @@ extension AIMPSkinAIMP3 {
                 return spec
             }
             let own = layout.floored(texture.flatMap { picture($0)?.frameSize } ?? Self.aggregate(items))
-            return Shaped(name: name, layout: layout, texture: texture, items: items, controls: controls, natural: layout.slot(own))
+            var shaped = Shaped(name: name, layout: layout, texture: texture, items: items, controls: controls, natural: layout.slot(own))
+            // The deck's bottom edge under a docked playlist: its two frames are the main window's
+            // own rounded bottom (0) and the strip running on into the playlist (1). AIMP's
+            // conversion binds its `State` to the playlist site's `Visibility`, and AIMP 5.40 draws
+            // Crysis 2 Nanosuite's in one piece with its playlist, its rounded edge when the
+            // playlist key hides it (415x288). A one-frame `MainDock` keeps its only frame.
+            if name.caseInsensitiveCompare("MainDock") == .orderedSame, framesReading.isEmpty, let site = playlistSite,
+               let frames = texture.flatMap({ picture($0)?.frameCount }), frames >= 2 {
+                shaped.stateSource = site
+            }
+            return shaped
         }
 
         /// What `items` take docked around each other, their clients over one another; a hidden one

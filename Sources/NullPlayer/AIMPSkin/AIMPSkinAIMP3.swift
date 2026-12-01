@@ -15,9 +15,13 @@ import Foundation
 /// Objects AIMP 3 parks left of or above their item (every unused one) are left out. Its colours are
 /// Delphi's (`$00BBGGRR`). It has no scripts, providers or resources.
 enum AIMPSkinAIMP3 {
-    /// The main form, its index, read from the skin's layout documents and `main.ini`.
+    /// The floating equalizer's window name: AIMP's conversion calls the form `EqualizerFrame`.
+    static let equalizerWindow = "EqualizerFrame"
+
+    /// The main form, its index, read from the skin's layout documents and `main.ini`, and the
+    /// window beside it: the skin's equalizer, where `EqFrame.xml` is docked nowhere.
     static func read(_ documents: AIMPSkinDocuments, ini: INIFile, images: [String: AIMPSkinImage],
-                     strings: [String: String] = [:], dialect: AIMPSkinDialect) throws -> AIMPSkinIndex {
+                     strings: [String: String] = [:], dialect: AIMPSkinDialect) throws -> (index: AIMPSkinIndex, companions: [AIMPSkin.Companion]) {
         let layout = try documents.throwing("MainFrame.xml", missing: "An AIMP 3.0 skin with no MainFrame.xml.", documents.node)
         // A dock site's frame that does not read is a finding (`documents`), and the site is left as
         // if it had none.
@@ -26,11 +30,41 @@ enum AIMPSkinAIMP3 {
         for key in ["TabsOffset", "VerticalLayout", "ActiveTab", "PlayingActiveTab", "ActiveTabTextOffset", "TextAlignment"] {
             shape.tabSettings[key] = ini["TabCtrl", key]
         }
+        let main = Layout.items(of: layout)
+        func site(_ name: String, in items: [Layout]) -> Bool {
+            items.contains { ($0.isDockSite && $0.name?.caseInsensitiveCompare(name) == .orderedSame) || site(name, in: $0.items) }
+        }
+        if site("PlaylistFrame", in: main) { shape.playlistSite = "PlaylistFrame" }
+        // `EqFrame.xml` that no dock site names is a window of its own beside the deck: AIMP 5.40
+        // opens one for each of the 139 AIMP 3.0 catalogue skins so made (Crysis 2 Nanosuite's
+        // "GRAPHIC EQUALIZER", 399x262 at 401,11 beside its 415-px deck), its key and its own hide
+        // key showing and hiding it. One docked in the deck or the playlist frame stays there.
+        let playlistFrame = documents.node("PlaylistFrame.xml").map(Layout.items) ?? []
+        let equalizer = site("EqualizerFrame", in: main + playlistFrame) ? nil : documents.node("EqFrame.xml")
+        if equalizer != nil { shape.equalizerWindow = equalizerWindow }
         // A layout that lets neither side be sized is a window of its own size: AIMP 5.40 keeps Glass
         // Elegant at 332x475 however its edges are dragged, its `SizingHitTestAreaWidth` notwithstanding.
         let fixed = layout["AllowResizeByWidth"] == "0" && layout["AllowResizeByHeight"] == "0"
-        let form = shape.form(Layout.items(of: layout), sizingEdge: fixed ? nil : ini["MainFrame", "SizingHitTestAreaWidth"])
-        return Build(shape: shape, dialect: dialect, strings: strings).index(form)
+        let form = shape.form(main, sizingEdge: fixed ? nil : ini["MainFrame", "SizingHitTestAreaWidth"])
+        var companions: [(companion: AIMPSkin.Companion, root: Shaped)] = []
+        if let equalizer {
+            // Its items lock their sizes (Crysis's `EQ`, `AllowResizeBy*` 0): it keeps the size it opens at.
+            let root = shape.form(Layout.items(of: equalizer), sizingEdge: nil).root
+            var companion = AIMPSkin.Companion(name: equalizerWindow, title: "Equalizer", initiallyVisible: false, role: .other,
+                                               placement: .right)
+            // AIMP's equalizer action is its key's: NullPlayer's equalizer opens it, not a second one.
+            companion.standsForEqualizer = true
+            // `[EquaForm] Extends` (left, top, right, bottom) places it beside the deck, as AIMP's
+            // conversion writes its `Placement` (2, right, the same margins): Crysis's 14,11,14,0
+            // opens it 11 px down from the deck's top.
+            let extends = AIMPNode.numbers(ini["EquaForm", "Extends"])
+            if extends.count == 4 { companion.declaredPlacement = .init(side: .right, offset: CGFloat(extends[1])) }
+            companions.append((companion, root))
+        }
+        var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)
+        // The deck gives up its playlist's room when its key hides it.
+        if let site = shape.playlistSite { index.collapsibleItems = [site] }
+        return (index, companions.map(\.companion))
     }
 
     /// How each BMP picture is cut, by lowercased object name: its `main.ini` section's `SkinFrames`,

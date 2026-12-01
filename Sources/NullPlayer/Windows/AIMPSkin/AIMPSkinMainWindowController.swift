@@ -234,8 +234,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     // MARK: - The skin's own playlist and library (`SkinSurfaceRouter`)
 
-    /// The surfaces an AIMP skin may draw its own of. Its equalizer is one of its forms, never a
-    /// stand-in: NullPlayer's EQ window serves beside every skin.
+    /// The lists an AIMP skin may draw its own of, which a skin switch carries open or closed. Its
+    /// equalizer forms are carried apart (`present`).
     private enum List: CaseIterable {
         case playlist, library
 
@@ -273,13 +273,16 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         var shown: [(name: String, visible: Bool)] = []
         var nativeOpens: [List] = []
         for list in List.allCases {
-            let own = ownForms(list.surface)
-            if own.isEmpty {
-                // A deck that draws its playlist itself (CyberLink PowerPlayer) needs no window for it.
-                if open.contains(list), !list.isOpen, !(list == .playlist && deckDrawsPlaylist) { nativeOpens.append(list) }
-                continue
+            switch source(list.surface) {
+            case .forms(let own):
+                shown += carriedForms(own, open: open.contains(list))
+            // A deck that draws its playlist itself needs no window for it (CyberLink PowerPlayer); one
+            // the skin's key hides (an AIMP 3.0 deck's dock site) is only ever opened, as a docked form.
+            case .deck(let site):
+                if let site, open.contains(list) { shown.append((site, true)) }
+            case .none:
+                if open.contains(list), !list.isOpen { nativeOpens.append(list) }
             }
-            shown += carriedForms(own, open: open.contains(list))
         }
         runtime?.setVisible(shown)
         return nativeOpens
@@ -295,61 +298,53 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         return forms.filter { open || !index.startsDocked($0.name) }.map { ($0.name, open) }
     }
 
-    /// The skin's forms standing for NullPlayer's `surface`, docked or in a window of their own.
-    private func ownForms(_ surface: SkinSurface) -> [AIMPSkin.Companion] {
-        switch surface {
-        case .playlist: return runtime?.skin.companions(.playlist) ?? []
-        case .library: return runtime?.skin.companions(.library) ?? []
-        case .equalizer, .video: return []
-        }
-    }
+    /// Where the running skin draws `surface`: its forms, its deck, or nowhere (NullPlayer's
+    /// window). Every question about a surface reads this one answer.
+    private func source(_ surface: SkinSurface) -> AIMPSkinSurfaceSource { AIMPSkinSurfaceSource(surface, of: runtime?.skin) }
 
-    func drawsSurface(_ surface: SkinSurface) -> Bool { !ownForms(surface).isEmpty }
+    func drawsSurface(_ surface: SkinSurface) -> Bool { source(surface).drawsSurface }
+
+    /// The skin's equalizer forms, which a skin switch opens or closes as the equalizer was, not by
+    /// the incoming skin's `InitialVisible` or its last record: a switch popped an equalizer open
+    /// that was closed before it.
+    private var equalizerForms: [AIMPSkin.Companion] { runtime.map { AIMPSkinSurfaceSource.equalizerForms($0.skin) } ?? [] }
 
     /// Whether the running skin shows `list` only docked in its deck: forms of its own for it, every
     /// visible one docked (none in a window of its own).
     private func deckOnly(_ list: List) -> Bool {
         guard let flow = runtime?.flow else { return false }
-        let shown = ownForms(list.surface).filter { flow.isVisible($0.name) }
+        let shown = source(list.surface).forms.filter { flow.isVisible($0.name) }
         return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
     }
 
-    /// Whether the main form draws a playlist of its own (a `PlaylistBox` in the deck), so a skin
-    /// switch carrying an open playlist opens no NullPlayer window beside it.
-    private var deckDrawsPlaylist: Bool {
-        func draws(_ item: AIMPSkinItem) -> Bool {
-            item.controls.contains { if case .playlist = $0.kind { true } else { false } } || item.items.contains(where: draws)
-        }
-        return runtime?.skin.index.form(AIMPFormRole.mainForm).map(draws) ?? false
-    }
-
-    /// The skin's equalizer forms (`AIMPFormRole.equalizer`), which a skin switch opens or closes as
-    /// the equalizer was, not by the incoming skin's `InitialVisible` or its last record: a switch
-    /// popped an equalizer open that was closed before it.
-    private var equalizerForms: [AIMPSkin.Companion] {
-        runtime?.skin.companions.filter { form in
-            let name = form.name.lowercased()
-            return AIMPFormRole(form.name) == .equalizer || name.contains("equalizer") || name.contains("equaform")
-        } ?? []
-    }
-
-    /// Whether the skin's state shows one of its forms for `surface`: in its window, or in its dock
-    /// site on the deck.
+    /// Whether the skin's state shows `surface`: one of its forms, in its window or in its dock site
+    /// on the deck; the deck's own, while the item holding it shows.
     func isShowingSurface(_ surface: SkinSurface) -> Bool {
         guard let flow = runtime?.flow else { return false }
-        return ownForms(surface).contains { flow.isVisible($0.name) }
+        switch source(surface) {
+        case .forms(let forms): return forms.contains { flow.isVisible($0.name) }
+        case .deck(let site): return site.map { flow.value($0, "Visibility") != 0 } ?? true
+        case .none: return false
+        }
     }
 
     /// A show or toggle of the skin's own forms. Where a form's window opens is the skin's and the
     /// user's (`AIMPSkinFormWindowMaterializer`), so `restoredFrame` is not used.
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
         let open = toggle ? !isShowingSurface(surface) : true
-        runtime?.setVisible(ownForms(surface).map { ($0.name, open) })
+        switch source(surface) {
+        case .forms(let forms): runtime?.setVisible(forms.map { ($0.name, open) })
+        // The deck's own playlist: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
+        case .deck(let site): if let site { runtime?.setVisible(site, open) }
+        case .none: break
+        }
     }
 
     /// A playlist or library show waits for the first skin: until it is up, nothing says whether the
     /// skin draws its own (a launch restores the playlist before the skin has loaded), so NullPlayer's
-    /// would open and then close again. The equalizer is always NullPlayer's.
+    /// would open and then close again. The equalizer does not wait: a skin's own is an AIMP 3.0
+    /// skin's floating one only, and a switch to it closes NullPlayer's
+    /// (`dismissFallbackSurfacesTheSkinProvides`).
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool {
         guard List.allCases.contains(where: { $0.surface == surface }), !skinPresented else { return false }
         opensAwaitingSkin.append(open)

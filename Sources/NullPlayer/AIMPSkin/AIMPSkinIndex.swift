@@ -41,6 +41,9 @@ struct AIMPSkinIndex: Sendable {
     /// Items the form starts with hidden (`InitialVisible` False: Cassette-3D's VU meters), less
     /// tab pages and `AutoHide` items (`AIMPSkinAlignment.startsShown`).
     var hiddenItems: Set<String> = []
+    /// Items a fixed form gives up its room for while hidden: an AIMP 3.0 deck's playlist dock
+    /// site, which its playlist key hides (Crysis 2 Nanosuite: 415x558, 415x288 without it).
+    var collapsibleItems: Set<String> = []
     /// `Schema.xml`'s providers, the skin's own dataflow, by name.
     var providers: [String: Provider] = [:]
     /// `Animator` controls in form order, and by name (one animator follows another's frame).

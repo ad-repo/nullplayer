@@ -133,6 +133,13 @@ extension AIMPSkinRenderer {
     static func fittedSize(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize, state: AIMPSkinState) -> CGSize {
         guard skin.index.sizing[formName ?? ""] == nil, let form = skin.index.form(formName) else { return natural }
         let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
+        // An item it gives up its room for, hidden: the window loses its height, as AIMP 5.40 shrinks
+        // Crysis 2 Nanosuite's deck to 415x288 when its playlist key hides its docked playlist.
+        if let hidden = skin.index.collapsibleItems.first(where: { form.item(named: $0) != nil && flow.value($0, "Visibility") == 0 }),
+           let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()))
+               .tree(size: natural, form: formName)?.offers.namedRects[hidden] {
+            return CGSize(width: natural.width, height: max(1, natural.height - shown.height))
+        }
         guard skin.index.hiddenItems.contains(where: { form.item(named: $0) != nil && flow.value($0, "Visibility") != 0 }),
               let tree = AIMPSkinLayout(flow: flow).tree(size: natural, form: formName) else { return natural }
         let rects = tree.offers.namedRects

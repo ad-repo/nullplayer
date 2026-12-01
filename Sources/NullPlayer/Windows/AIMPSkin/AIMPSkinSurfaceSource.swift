@@ -1,0 +1,70 @@
+import Foundation
+
+/// Where an AIMP skin draws one of NullPlayer's surfaces (playlist, library, equalizer), worked
+/// out once per surface for every question the window controller answers about it
+/// (`drawsSurface`, `isShowingSurface`, `revealSurface`, a skin switch's carry): the AIMP
+/// counterpart of `.wal`'s `WinampModernSurfaceTarget` and `.wmz`'s `WMPSkinSurfaces`.
+enum AIMPSkinSurfaceSource {
+    /// Forms of the skin's own, in windows or docked in its deck (Bliss's playlist, Kenwood's EQ
+    /// unit, an AIMP 3.0 skin's floating `EqualizerFrame`).
+    case forms([AIMPSkin.Companion])
+    /// The main form draws it itself. `site` is the item that holds it and the skin's key shows
+    /// and hides (an AIMP 3.0 deck's `PlaylistFrame` dock site: Crysis 2 Nanosuite); nil where
+    /// it is always there (CyberLink PowerPlayer's list).
+    case deck(site: String?)
+    /// The skin draws none: NullPlayer's window serves.
+    case none
+
+    init(_ surface: SkinSurface, of skin: AIMPSkin?) {
+        guard let skin else { self = .none; return }
+        switch surface {
+        case .playlist:
+            let own = skin.companions(.playlist)
+            if !own.isEmpty { self = .forms(own); return }
+            self = Self.deckPlaylist(skin).map { .deck(site: $0) } ?? .none
+        case .library:
+            let own = skin.companions(.library)
+            self = own.isEmpty ? .none : .forms(own)
+        // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
+        // to show, NullPlayer's window beside them.
+        case .equalizer:
+            let own = skin.companions.filter(\.standsForEqualizer)
+            self = own.isEmpty ? .none : .forms(own)
+        case .video:
+            self = .none
+        }
+    }
+
+    /// The skin's forms for it; none for one in the deck.
+    var forms: [AIMPSkin.Companion] {
+        if case .forms(let forms) = self { return forms }
+        return []
+    }
+
+    var drawsSurface: Bool {
+        if case .none = self { return false }
+        return true
+    }
+
+    /// The skin's equalizer forms (`AIMPFormRole.equalizer`, or named for one: AIMP 2's `EquaForm`,
+    /// AIMP 3.0's `EqualizerFrame`), which a skin switch opens or closes as the equalizer was.
+    static func equalizerForms(_ skin: AIMPSkin) -> [AIMPSkin.Companion] {
+        skin.companions.filter { form in
+            let name = form.name.lowercased()
+            return AIMPFormRole(form.name) == .equalizer || name.contains("equalizer") || name.contains("equaform")
+        }
+    }
+
+    /// Where the main form draws a playlist of its own (a `PlaylistBox` in the deck): `.some(site)`,
+    /// the item named `PlaylistFrame` that holds it where there is one, `.some(nil)` where the list
+    /// has no such item around it; nil where the deck draws none.
+    private static func deckPlaylist(_ skin: AIMPSkin) -> String?? {
+        func find(_ item: AIMPSkinItem, site: String?) -> String?? {
+            let site = item.name?.caseInsensitiveCompare("PlaylistFrame") == .orderedSame ? item.name : site
+            if item.controls.contains(where: { if case .playlist = $0.kind { true } else { false } }) { return .some(site) }
+            for child in item.items { if let found = find(child, site: site) { return found } }
+            return nil
+        }
+        return skin.index.form(nil).flatMap { find($0, site: nil) }
+    }
+}

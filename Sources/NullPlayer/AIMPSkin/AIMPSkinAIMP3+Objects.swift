@@ -119,8 +119,15 @@ extension AIMPSkinAIMP3.Shape {
         func bind(_ source: String, _ pin: String, _ target: String) { spec.links.append(.init(source: source, pin: pin, target: target)) }
         if let window = equalizerWindow, key == "eqbtn" || key == "hidebtn" {
             // AIMP 2's equalizer is a window beside the player: its key and the window's own hide key
-            // show and hide it.
+            // show and hide it. So is an AIMP 3.0 skin's `EqFrame` that no dock site names (AIMP's
+            // conversion binds both keys to `EqualizerFrame.Visible`).
             bind(window, "Visible", "Action")
+        } else if let site = playlistSite, key == "plsbtn" {
+            // An AIMP 3.0 deck's playlist key shows and hides its docked playlist, the deck growing
+            // and shrinking with it (Crysis 2 Nanosuite: 415x558, 415x288 hidden, in AIMP 5.40), never
+            // a second playlist beside it. Its `Visibility`: the site is an item of the deck, not a
+            // window (a key bound to a form named for the playlist opens NullPlayer's).
+            bind(site, "Visibility", "Action")
         } else if let action = Self.actions[key] {
             bind(action, "Action", "Action")
         } else if key == "playpausebtn" {
