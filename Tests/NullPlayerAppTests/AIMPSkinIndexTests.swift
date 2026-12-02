@@ -187,6 +187,11 @@ final class AIMPSkinIndexTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 320)
+        let inset = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.replacingOccurrences(
+            of: #"<property name="AllowResizeByHeight" value="False"/>"#,
+            with: #"<property name="AllowResizeByHeight" value="False"/><property name="AlignmentMargins" value="10,0,10,0"/>"#).utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(inset, state: AIMPSkinState()), 340, "with its side margins")
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(inset, state: AIMPSkinState()), inset.naturalSize(form: nil)?.width)
     }
 
     func testDeclaredPlacementReadsSideAndOffset() throws {

@@ -110,8 +110,9 @@ extension AIMPSkinRenderer {
             !holder.layout.isRow || [nil, .top, .bottom].contains(item.layout.dock)
         }
         if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth && spans($0) }) {
+            // With its side `AlignmentMargins`, which its slot in the window takes too.
             let width = docking.size(item).width
-            if width > 0 { return width }
+            if width > 0 { return item.layout.slot(CGSize(width: width, height: 0)).width }
         }
         return fixedStartWidth(form, docking: docking)
     }
