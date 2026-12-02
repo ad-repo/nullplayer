@@ -159,9 +159,10 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// AIMP 3.0's `MySknImg` counts its fill from 1, which AIMP 5.40's conversion lowers by one:
     /// 1 nine-slices (Lost Minimal's 78-px `MainClient` panel stretches down its window, not
-    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper), and 3, centred once
-    /// converted, still stretches (Kibtech's info bar fills its rect in AIMP 5.40).
-    func testAnAIMP3MySknImgPictureCountsItsFillFromOne() {
+    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper). Neither `.acs3` header
+    /// centres: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel fills its rect in AIMP 5.40), and
+    /// `MySknImg`'s 3 stretches.
+    func testAnAIMP3PictureReadsItsFillByItsHeader() {
         let fills = (0...4).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill),
                      tag: "MySknImg") { _, _ in 10 }.fill
@@ -170,7 +171,7 @@ final class AIMPSkinImageTests: XCTestCase {
         let ase = (0...3).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill)) { _, _ in 10 }.fill
         }
-        XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch], "ASEIMG32's counts from 0, as ACLIMG32's")
+        XCTAssertEqual(ase, [.stretch, .tile, .tile, .stretch], "ASEIMG32's counts from 0, and its 2 tiles")
     }
 
     /// An `ASEIMG32` that fills by tiling and names two columns is drawn by its columns, not tiled,

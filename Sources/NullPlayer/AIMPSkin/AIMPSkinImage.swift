@@ -40,14 +40,22 @@ struct AIMPSkinImage: Sendable {
         /// 240-px key).
         case center = 2
 
-        /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or `ASEIMG32`'s at 44, which
-        /// AIMP 5.40's conversion copies into it. AIMP 3.0's `MySknImg` counts from 1, which the
-        /// conversion lowers by one: its 2 tiles (Crysis 2 Nanosuite's hex wallpaper), and its 3,
-        /// centred once converted, still stretches, as Kibtech's info bar fills in AIMP 5.40
-        /// (`reference/format.md`). An unknown byte stretches.
-        init(byte: UInt8, mySknImg: Bool = false) {
-            self = mySknImg ? (byte == 2 ? .tile : .stretch) : Fill(rawValue: byte) ?? .stretch
+        /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or an `.acs3` picture's at 44
+        /// (`reference/format.md`). AIMP 5.40's conversion copies `ASEIMG32`'s and lowers AIMP 3.0's
+        /// `MySknImg`'s by one (2 tiles: Crysis 2 Nanosuite's hex wallpaper), but the one it names
+        /// centred is not drawn so: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel and Kvadro's
+        /// 4-px header background fill their rects in AIMP 5.40), `MySknImg`'s 3 stretches as it
+        /// did. An unknown byte stretches.
+        init(byte: UInt8, acs3 tag: ACS3Tag? = nil) {
+            switch tag {
+            case nil: self = Fill(rawValue: byte) ?? .stretch
+            case .aseimg32: self = byte == 1 || byte == 2 ? .tile : .stretch
+            case .mySknImg: self = byte == 2 ? .tile : .stretch
+            }
         }
+
+        /// The two `.acs3` picture headers, which number their fills differently.
+        enum ACS3Tag { case aseimg32, mySknImg }
     }
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
@@ -336,7 +344,7 @@ struct AIMPSkinImage: Sendable {
         // others' include spans NullPlayer does not yet draw as AIMP does (Lost Minimal's playlist
         // bars, a zero-width second span).
         let fill = try header.u8(at: 44)
-        layout.fill = Fill(byte: fill, mySknImg: data.prefix(8) == Data("MySknImg".utf8))
+        layout.fill = Fill(byte: fill, acs3: data.prefix(8) == Data("MySknImg".utf8) ? .mySknImg : .aseimg32)
         if fill == 1 { layout.columns = try columns(header, at: 45) }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
