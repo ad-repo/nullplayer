@@ -5,24 +5,11 @@ extension AIMPSkinAIMP3.Shape {
     /// The controls in `item`, back to front, less those parked.
     func controls(in item: String, size: CGSize) -> [AIMPSkinAIMP3.Spec] {
         (objects[item.lowercased()] ?? []).flatMap { object -> [AIMPSkinAIMP3.Spec] in
-            // On an axis anchored to neither side, at the size its margins were set for: there it
-            // sits at its margin, where in a smaller item it moves off by half the difference
-            // (`AIMPPlacement`) and would read as parked.
-            var at = size
-            if object.anchors.count == 4, object.margins.count == 4 {
-                let m = object.margins.map(CGFloat.init)
-                if object.anchors[0] == 0, object.anchors[2] == 0 { at.width = m[0] + object.size.width + m[2] }
-                if object.anchors[1] == 0, object.anchors[3] == 0 { at.height = m[1] + object.size.height + m[3] }
-            }
-            let rect = AIMPPlacement.rect(anchors: object.anchors, margins: object.margins, size: object.size,
-                                          in: CGRect(origin: .zero, size: at)) ?? .zero
             // Parked objects sit left of or above the item; those past its right or bottom edge
             // show when the window grows (Vega's EQ, right of the info panel), as does one anchored
             // to both sides that has no room yet at the item's own size.
-            let stretches = object.anchors.count == 4 ? (object.anchors[0] != 0 && object.anchors[2] != 0,
-                                                         object.anchors[1] != 0 && object.anchors[3] != 0) : (false, false)
-            guard rect.width > 0 || stretches.0, rect.height > 0 || stretches.1, rect.maxX > 0 || stretches.0,
-                  rect.maxY > 0 || stretches.1 else { return [] }
+            guard !AIMPPlacement.isParked(anchors: object.anchors, margins: object.margins, size: object.size,
+                                          in: size) else { return [] }
             return control(object)
         }
     }
