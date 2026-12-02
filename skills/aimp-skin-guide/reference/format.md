@@ -69,9 +69,17 @@ No `bits`/`bitz` chunk: a solid fill stored as a colour (not decoded yet).
 18), 5 bytes, `u8` orientation at 27 (1 = frames stacked), 4 × `u32` nine-slice margins from 28
 (order unconfirmed), 18 bytes, `u32` width and height at 62, then premultiplied BGRA from byte 70,
 then a byte per frame (some skins 16 more). AIMP 3.0 calls the same layout `MySknImg`, and keeps a
-0×0 one for every object, drawn or not. Its `u8` at 44 is how a picture fills (0 as is, 1
-stretched, 2 tiled); with no margins and 1, the four `u32` at 45 are two columns `x, width, x,
-width` that share the extra width while the rest keeps its size (Vega AIO's transport panel).
+0×0 one for every object, drawn or not. The `u8` at 44 is how a picture fills and the four `u32` at
+45 are two columns `x, width, x, width` that share the extra width while the rest keeps its size
+(Vega AIO's transport panel): AIMP 5.40's conversion to `.acs5` copies `ASEIMG32`'s unchanged into
+`ACLIMG32`'s `draw` byte and `layt` spans (0 nine-sliced, 1 tiled, 2 centred), as it copies the
+margins. `MySknImg` counts its fill from 1 (0 and 1 nine-sliced, 2 tiled, 3 centred), and the
+conversion lowers it by one (Lost Minimal, ESET NOD32): Crysis 2 Nanosuite's hex wallpaper, 2,
+repeats down its playlist. NullPlayer reads the fill so, except the one the conversion makes
+centred: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel and Kvadro's 4-px header background fill
+their rects in AIMP 5.40, where centring leaves them bare) and `MySknImg`'s 3 stretches. It reads
+the columns with fill 1 only: the others' include spans it does not yet draw as AIMP does (Lost
+Minimal's playlist bars, a zero-width second span).
 
 ## AIMP 3.0 BMP pictures
 

@@ -16,8 +16,9 @@ import Foundation
 /// An image with no pixel chunk is a solid fill AIMP stores as a colour: it has no pixels.
 ///
 /// `.acs3` skins store `ASEIMG32` instead: a 70-byte header (u32 version, u32 pixel bytes, u32 frame
-/// count at 18, u8 stacked at 27, 4 × u32 nine-slice margins at 28, u32 width and height at 62),
-/// the same premultiplied BGRA pixels, then a byte per frame.
+/// count at 18, u8 stacked at 27, 4 × u32 nine-slice margins at 28, u8 how it fills at 44, the two
+/// stretched columns at 45, u32 width and height at 62), the same premultiplied BGRA pixels, then
+/// a byte per frame.
 struct AIMPSkinImage: Sendable {
     struct Margins: Equatable, Sendable {
         var left = 0, top = 0, right = 0, bottom = 0
@@ -38,6 +39,23 @@ struct AIMPSkinImage: Sendable {
         /// At its own size in the middle (2: glyphs on flat keys, Soot's 50-px play icon on its
         /// 240-px key).
         case center = 2
+
+        /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or an `.acs3` picture's at 44
+        /// (`reference/format.md`). AIMP 5.40's conversion copies `ASEIMG32`'s and lowers AIMP 3.0's
+        /// `MySknImg`'s by one (2 tiles: Crysis 2 Nanosuite's hex wallpaper), but the one it names
+        /// centred is not drawn so: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel and Kvadro's
+        /// 4-px header background fill their rects in AIMP 5.40), `MySknImg`'s 3 stretches as it
+        /// did. An unknown byte stretches.
+        init(byte: UInt8, acs3 tag: ACS3Tag? = nil) {
+            switch tag {
+            case nil: self = Fill(rawValue: byte) ?? .stretch
+            case .aseimg32: self = byte == 1 || byte == 2 ? .tile : .stretch
+            case .mySknImg: self = byte == 2 ? .tile : .stretch
+            }
+        }
+
+        /// The two `.acs3` picture headers, which number their fills differently.
+        enum ACS3Tag { case aseimg32, mySknImg }
     }
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
@@ -281,7 +299,7 @@ struct AIMPSkinImage: Sendable {
             throw AIMPSkinFinding(.entryUnreadable, "\(name) has \(raw.end - 12) bytes for \(width)×\(height).")
         }
         var layout = Layout()
-        if let draw = chunks["draw"], draw.end >= 5 { layout.fill = Fill(rawValue: try draw.u8(at: 4)) ?? .stretch }
+        if let draw = chunks["draw"], draw.end >= 5 { layout.fill = Fill(byte: try draw.u8(at: 4)) }
         if let layt = chunks["layt"] {
             layout.stacked = try layt.end >= 1 && layt.u8(at: 0) == 1
             if layt.end >= 5 { layout.frames = max(1, try layt.u32(at: 1)) }
@@ -316,20 +334,18 @@ struct AIMPSkinImage: Sendable {
         return (chunks["bits"], false)
     }
 
-    /// `ASEIMG32`: a 70-byte header, then the pixels.
+    /// `ASEIMG32` or `MySknImg`: a 70-byte header, then the pixels.
     private static func ase(_ data: Data, name: String) throws -> Header {
         let header = AIMPSkinBytes(data, code: .entryUnreadable)
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // u8 at 44 is how it fills (0 as is, 1 stretched, 2 tiled: Crysis 2 Nanosuite's 28×25 hex
-        // wallpaper repeats down its playlist, as AIMP 5.40's conversion draws it); `MySknImg` keeps
-        // the two columns after it, at 45.
-        switch try header.u8(at: 44) {
-        case 1: layout.columns = try columns(header, at: 45)
-        case 2: layout.fill = .tile
-        default: break
-        }
+        // Columns are read with fill 1 only: the conversion keeps them for every fill, but the
+        // others' include spans NullPlayer does not yet draw as AIMP does (Lost Minimal's playlist
+        // bars, a zero-width second span).
+        let fill = try header.u8(at: 44)
+        layout.fill = Fill(byte: fill, acs3: data.prefix(8) == Data("MySknImg".utf8) ? .mySknImg : .aseimg32)
+        if fill == 1 { layout.columns = try columns(header, at: 45) }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a
