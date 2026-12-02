@@ -97,15 +97,17 @@ extension AIMPSkinRenderer {
         // deck says it under one): Aurorae's 396-px deck kept AIMP 5.40's width, where NullPlayer let
         // it stretch and the cover art with it.
         var holder = form
+        // Not into a tabbed group, whose pages are not all shown: `fixedStartWidth` takes the one that is.
         while holder.items.count == 1, let only = holder.items.first, only.texture == nil, !only.layout.fixedWidth,
-              only.layout.dock == nil || only.layout.dock == .client {
+              !only.isTabbedGroup, only.layout.dock == nil || only.layout.dock == .client {
             holder = only
         }
         let top = holder.items.filter { docking.flow.isShown($0) }
         // Only an item that is the window's width: in a row a client shares it, a top or bottom item
-        // still spans it.
+        // still spans it, as does one with no `Alignment`, which runs down from the top whatever the
+        // direction (Dark v1.7's fixed `Main` deck over its `laClient` playlist site).
         func spans(_ item: AIMPSkinItem) -> Bool {
-            !holder.layout.isRow || item.layout.dock == .top || item.layout.dock == .bottom
+            !holder.layout.isRow || [nil, .top, .bottom].contains(item.layout.dock)
         }
         if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth && spans($0) }) {
             let width = docking.size(item).width

@@ -174,6 +174,21 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertNil(AIMPSkinRenderer.fixedWidth(skin, state: state), "shown by a script: the page is beside it")
     }
 
+    /// A fixed deck with no `Alignment` runs down from the top across the window, so it holds the
+    /// window to its width though the form lays out as a row (Dark v1.7, #865).
+    func testAnUnalignedFixedDeckOverAClientHoldsTheWidth() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="320,140"/>
+            <property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/></properties></item>
+          <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="SizeMinimal" value="200,100"/>
+            <property name="Alignment" value="laClient"/></properties></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 320)
+    }
+
     func testDeclaredPlacementReadsSideAndOffset() throws {
         func placement(_ value: String, _ margins: String) throws -> AIMPSkin.Companion.DeclaredPlacement? {
             .init(try AIMPTestProject.node("<property name=\"Placement\" value=\"\(value)\" margins=\"\(margins)\"/>"))
