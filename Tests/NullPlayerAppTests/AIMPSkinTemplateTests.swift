@@ -63,6 +63,7 @@ final class AIMPSkinTemplateTests: XCTestCase {
         host.player.today = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 11, day: 27, hour: 12).date
         XCTAssertEqual(AIMPSkinTemplate.format("a[%TN]b[%TC]c[%DC]d[%RT]", host: host), "a[7]b[20:18:20]c[2026.11.27]d[-]")
         XCTAssertEqual(AIMPSkinTemplate.format("e[%TrackNumber]h[%Rating]i[%IN]", host: host), "e[7]h[-]i[01]")
+        XCTAssertEqual(AIMPSkinTemplate.format("%in", host: host), "01", "any case: Dark v1.7's playing-track tag")
         host.player.trackNumber = 0
         host.player.playlistIndex = 100
         host.player.today = nil

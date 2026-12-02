@@ -81,9 +81,6 @@ enum AIMPSkinTemplate {
             if let variable = variables[field.lowercased()] { return variable }
             let player = host.player
             switch field {
-            // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
-            // in AIMP 5.40).
-            case "IN": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
             // AIMP 3's short fields, which AIMP 5.40 still reads though its list no longer names them
             // (seen in AIMP 5.40 with Tunes' `%TN` and Eclipse's `%RT / 5.00` and `%TC %DC`): the
             // track number (empty untagged), the clock and today's date in AIMP's own forms (as
@@ -106,6 +103,9 @@ enum AIMPSkinTemplate {
             default: break
             }
             switch field.lowercased() {
+            // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
+            // in AIMP 5.40), and reads it in any case: Dark v1.7's playing-track tag writes `%in`.
+            case "in": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
             // `%FileFormat` is the type AIMP names the file by, which NullPlayer takes from its
             // extension as `%E` does, and `%FileName` the name without it: the Windows Media Player
             // skins write `%FileName.%FileFormat`, Office 2016 `%IF(%FileFormat,%FileFormat, ,)...`.
