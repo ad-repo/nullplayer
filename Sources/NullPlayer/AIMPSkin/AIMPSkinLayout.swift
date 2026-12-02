@@ -476,11 +476,16 @@ final class AIMPSkinLayout {
             }
             return size
         case .frame(let depth):
-            var size = layout.floored(layout.size ?? .zero)
+            // One that sizes to its content takes its picture's size before its `SizeMinimal`, which
+            // is then only a floor: Aurorae's 238-px `MainClient` (minimum 230) holds its seek bar at
+            // 224, and its `MainDock` (8 to 16) shows its 16-px frame, as AIMP 5.40 lays them out.
+            // `AutoSize` `False` keeps the minimum as its size (Crysis 2 Nanosuite's `MainClient`).
+            var size = layout.autoSize ? (layout.size ?? .zero) : layout.floored(layout.size ?? .zero)
             if size.width == 0 || size.height == 0, let picture = flow.image(item.texture), picture.hasPixels {
                 if size.width == 0 { size.width = picture.frameSize.width }
                 if size.height == 0 { size.height = picture.frameSize.height }
             }
+            if layout.autoSize { size = layout.floored(size) }
             // `SizeMinimal` is only a minimum: the item grows to hold its children, their margins included
             // (RealPlayer 11's 60-px `Conta` holds a 210-px cover 17 px down, above the equalizer).
             let grows = layout.size == nil && layout.sizeMinimal != nil

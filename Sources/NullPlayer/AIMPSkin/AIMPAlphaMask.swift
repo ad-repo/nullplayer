@@ -60,47 +60,6 @@ struct AIMPAlphaMask: Equatable, Sendable {
 
     func covers(_ x: Int, _ y: Int) -> Bool { alpha(x, y) > 0 }
 
-    /// The alpha of the pixels inside `rect` (in this mask's pixels, made integral and kept inside
-    /// it), a byte each, top row first; nil when nothing of it is inside. The window's glass is
-    /// masked from it (`AIMPSkinGlassView.mask(alpha:crop:)`), with no picture drawn again.
-    func plane(in rect: CGRect) -> (bytes: [UInt8], width: Int, height: Int)? {
-        let clipped = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
-        guard !clipped.isNull, clipped.width >= 1, clipped.height >= 1 else { return nil }
-        let x0 = Int(clipped.minX), y0 = Int(clipped.minY), w = Int(clipped.width), h = Int(clipped.height)
-        var bytes = [UInt8](repeating: 0, count: w * h)
-        if flipX || flipY {
-            for y in 0..<h { for x in 0..<w { bytes[y * w + x] = alpha(x0 + x, y0 + y) } }
-            return (bytes, w, h)
-        }
-        pixels.withUnsafeBytes { raw in
-            guard let source = raw.bindMemory(to: UInt8.self).baseAddress else { return }
-            let count = raw.count
-            bytes.withUnsafeMutableBufferPointer { buffer in
-                guard let out = buffer.baseAddress else { return }
-                var y = 0
-                while y < h {
-                    var at = (y0 + y) * bytesPerRow + x0 * 4 + offset, x = 0
-                    let row = out + y * w
-                    while x < w, at < count {
-                        row[x] = source[at]
-                        at += 4; x += 1
-                    }
-                    y += 1
-                }
-            }
-        }
-        return (bytes, w, h)
-    }
-
-    /// A cheap fingerprint of the pixels' alpha inside `rect`'s plane: the glass is masked again
-    /// only when it changes.
-    static func signature(_ plane: [UInt8], width: Int, height: Int) -> Int {
-        var hasher = Hasher()
-        hasher.combine(width); hasher.combine(height)
-        plane.withUnsafeBytes { hasher.combine(bytes: $0) }
-        return hasher.finalize()
-    }
-
     /// The pixel's alpha, 0 outside the picture.
     func alpha(_ x: Int, _ y: Int) -> UInt8 {
         guard x >= 0, y >= 0, x < width, y < height else { return 0 }
