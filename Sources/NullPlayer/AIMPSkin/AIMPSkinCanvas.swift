@@ -289,6 +289,8 @@ struct AIMPSkinCanvas {
         if ellipsizes, !scrolls, let room = room(box: box, clip: clip, from: point.x, rightAligned: rightAligned, alignBox: alignBox),
            CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) > room {
             let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
+            // Where not even the dots fit, the dots, cut by the clip: AIMP 5.40 draws Chroma's
+            // narrowest display as ". .".
             line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
         }
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
@@ -316,7 +318,7 @@ struct AIMPSkinCanvas {
 
     /// The width a line has before it runs out of its box: the centring box, else from `x` (or the
     /// right alignment's 4-px inset) to the clip's edge; nil when nothing bounds it.
-    private func room(box: CGRect?, clip: CGRect?, from x: CGFloat, rightAligned: Bool, alignBox: CGRect?) -> CGFloat? {
+    func room(box: CGRect?, clip: CGRect?, from x: CGFloat, rightAligned: Bool, alignBox: CGRect?) -> CGFloat? {
         if let box { return box.width }
         if rightAligned, let edge = alignBox ?? clip { return edge.width - 4 }
         return clip.map { $0.maxX - x }

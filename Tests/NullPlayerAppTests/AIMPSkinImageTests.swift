@@ -91,6 +91,35 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertTrue(fitted.lowerBound >= 100 && fitted.upperBound < 134, "cut to fit: \(fitted)")
     }
 
+    /// The room a line ellipsizes to: the centring box; the clip less the right alignment's 4-px
+    /// inset; from where a left-aligned line starts to the clip's edge; nothing unbounded.
+    func testTheRoomALineEllipsizesToFollowsItsAlignment() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let canvas = AIMPSkinCanvas(context: context, clock: 0), clip = CGRect(x: 10, y: 0, width: 50, height: 12)
+        XCTAssertEqual(canvas.room(box: CGRect(x: 0, y: 0, width: 34, height: 12), clip: clip, from: 0, rightAligned: false, alignBox: nil), 34)
+        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 14, rightAligned: true, alignBox: nil), 46)
+        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 14, rightAligned: false, alignBox: nil), 46)
+        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 30, rightAligned: false, alignBox: nil), 30, "from where it starts")
+        XCTAssertNil(canvas.room(box: nil, clip: nil, from: 0, rightAligned: false, alignBox: nil))
+    }
+
+    /// A running line scrolls what does not fit rather than cutting it.
+    func testARunningLineIsNotEllipsized() throws {
+        func pixels(ellipsizes: Bool) throws -> [UInt8] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 120, height: 20, bitsPerComponent: 8, bytesPerRow: 120 * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            AIMPSkinCanvas(context: context, clock: 0).draw("Sample Artist - Sample Track 1", font: AIMPSkinFont(name: "Tahoma", height: 12, bold: false, color: 0xFFFF_FFFF),
+                                                          at: CGPoint(x: 14, y: 10), centeredIn: nil, clippedTo: CGRect(x: 10, y: 0, width: 60, height: 20),
+                                                          scrolls: true, ellipsizes: ellipsizes)
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return Array(UnsafeBufferPointer(start: bytes, count: 120 * 20 * 4))
+        }
+        XCTAssertEqual(try pixels(ellipsizes: true), try pixels(ellipsizes: false))
+    }
+
     /// A strip of very many tiny frames makes a frame's picture as it is drawn, not every one up
     /// front: the first, the last, and past the last (clamped) each read their own pixels.
     func testAStripOfManyFramesMakesEachFrameAsItIsDrawn() throws {
