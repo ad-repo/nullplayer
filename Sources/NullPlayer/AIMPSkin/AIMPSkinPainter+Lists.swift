@@ -17,7 +17,9 @@ extension AIMPSkinPainter {
         canvas.fill(rect, argb: argb(style.background))
         if let picture = image(style.picture), picture.hasPixels {
             paint(picture, in: rect)
-            canvas.fill(rect, argb: argb(style.overlay))
+            canvas.fill(rect, argb: argb(style.overlay).map { color in
+                style.overlayAlpha.map { color & 0x00FF_FFFF | UInt32(clamping: max(0, min(255, $0))) << 24 } ?? color
+            })
         }
         context.saveGState()
         context.clip(to: rect)

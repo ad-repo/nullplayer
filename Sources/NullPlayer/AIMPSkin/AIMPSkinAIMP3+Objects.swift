@@ -257,7 +257,8 @@ extension AIMPSkinAIMP3.Shape {
         return dark
     }
 
-    /// Whether the list's background, its `PlaylistWallpaper` or else its `BK` colour, is dark.
+    /// Whether the list's background, its `PlaylistWallpaper` (under its `Overlay` at
+    /// `OverlayAlpha`, as it is painted) or else its `BK` colour, is dark.
     private func listIsDark() -> Bool {
         if let picture = picture("PlaylistWallpaper")?.frame(0) {
             // The context draws into the buffer only while it is borrowed.
@@ -270,7 +271,15 @@ extension AIMPSkinAIMP3.Shape {
                 context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
                 return true
             }
-            if drawn { return Self.luminance(red: pixel[0], green: pixel[1], blue: pixel[2]) < 0.5 }
+            if drawn {
+                var rgb = pixel.prefix(3).map(Double.init)
+                if let alpha = playlist["OverlayAlpha"].flatMap({ Int($0) }), alpha > 0, let overlay = playlist["Overlay"].flatMap({ Int64($0) }) {
+                    let argb = AIMPSkinColor.argb(delphi: overlay), a = Double(min(alpha, 255)) / 255
+                    let tint = [(argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF].map(Double.init)
+                    rgb = zip(rgb, tint).map { $0 * (1 - a) + $1 * a }
+                }
+                return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 < 0.5
+            }
         }
         return Self.isDark(playlist["BK"]) ?? true
     }

@@ -104,6 +104,9 @@ extension AIMPSkinControl {
         /// it); nil with none or at alpha 0. Only with a picture: AIMP 5.40 tints no bare colour
         /// (Euphoria AIO's and Dekor Blue's white at 200 over no wallpaper are not drawn).
         var overlay: AIMPSkinColor?
+        /// `OverlayAlpha`, 0–255, laid on `overlay` as drawn (a colour resource's too); nil keeps the
+        /// colour's own alpha.
+        var overlayAlpha: Int?
 
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(state, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format

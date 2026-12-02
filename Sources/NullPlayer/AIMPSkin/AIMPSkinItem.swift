@@ -177,18 +177,6 @@ enum AIMPSkinColor: Sendable, Equatable {
     case argb(UInt32)
     case resource(String)
 
-    /// This colour at `alpha` (0–255, as a playlist's `OverlayAlpha` gives it) where one is given,
-    /// else at its own; nil where that comes to nothing drawn.
-    func overlay(alpha: Int?) -> AIMPSkinColor? {
-        switch self {
-        case .argb(let value):
-            let a = alpha.map { UInt32(clamping: max(0, min(255, $0))) } ?? value >> 24
-            return a == 0 ? nil : .argb(value & 0x00FF_FFFF | a << 24)
-        case .resource:
-            return alpha == 0 ? nil : self
-        }
-    }
-
     init?(_ property: AIMPNode?) {
         guard let property else { return nil }
         if let argb = Self.number(property) {
