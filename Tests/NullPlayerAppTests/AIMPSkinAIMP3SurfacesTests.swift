@@ -71,16 +71,24 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         guard case .none = AIMPSkinSurfaceSource(.equalizer, of: skin) else { return XCTFail("unchanged: NullPlayer's equalizer") }
     }
 
+    /// An AIMP 3.0 deck that says `AllowResizeByWidth` False holds the window to its width, as AIMP
+    /// 5.40 keeps Aurorae's at 396 px; one that does not leaves it free (AIMP Win7 widens).
+    func testAnAIMP3DeckThatKeepsItsWidthHoldsTheWindow() throws {
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(try Self.skin(fixedWidth: true), state: AIMPSkinState()), 40)
+        XCTAssertNil(AIMPSkinRenderer.fixedWidth(try Self.skin(), state: AIMPSkinState()))
+    }
+
     // MARK: - A synthetic AIMP 3.0 skin
 
     /// A Crysis-like deck: `Main` (a client picture over a `MainDock` of `dockFrames` frames) above a
     /// `PlaylistFrame` dock site; a playlist key and an equalizer key in the client; `EqFrame.xml`
-    /// docked in an `EqualizerFrame` site when `equalizerSite`, else floating.
-    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false) throws -> AIMPSkin {
+    /// docked in an `EqualizerFrame` site when `equalizerSite`, else floating; `Main` says
+    /// `AllowResizeByWidth` False when `fixedWidth`.
+    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false) throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout>
-        <item Class="TAIMPLayoutContainerItem" Name="Main" AlignLevel="1">
+        <item Class="TAIMPLayoutContainerItem" Name="Main" AlignLevel="1"\(fixedWidth ? #" AllowResizeByWidth="0""# : "")>
         <item Class="TAIMPLayoutTextureItem" Name="MainClient" AlignLevel="1" MinSize="40,20"/>
         <item Class="TAIMPLayoutTextureItem" Name="MainDock" Align="bottom" MinSize="40,4"/>
         </item>

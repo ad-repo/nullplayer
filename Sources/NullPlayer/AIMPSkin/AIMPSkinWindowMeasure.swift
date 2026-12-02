@@ -93,11 +93,19 @@ extension AIMPSkinRenderer {
         // A top item that spans the window and says `AllowResizeByWidth` False holds it to its
         // width too: AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is
         // dragged, where NullPlayer stretched it and left black where its pictures stop.
-        let top = form.items.filter { docking.flow.isShown($0) }
+        // Through an item that only holds the window's whole layout (AIMP 3.0's form, whose `Main`
+        // deck says it under one): Aurorae's 396-px deck kept AIMP 5.40's width, where NullPlayer let
+        // it stretch and the cover art with it.
+        var holder = form
+        while holder.items.count == 1, let only = holder.items.first, only.texture == nil, !only.layout.fixedWidth,
+              only.layout.dock == nil || only.layout.dock == .client {
+            holder = only
+        }
+        let top = holder.items.filter { docking.flow.isShown($0) }
         // Only an item that is the window's width: in a row a client shares it, a top or bottom item
         // still spans it.
         func spans(_ item: AIMPSkinItem) -> Bool {
-            !form.layout.isRow || item.layout.dock == .top || item.layout.dock == .bottom
+            !holder.layout.isRow || item.layout.dock == .top || item.layout.dock == .bottom
         }
         if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth && spans($0) }) {
             let width = docking.size(item).width
