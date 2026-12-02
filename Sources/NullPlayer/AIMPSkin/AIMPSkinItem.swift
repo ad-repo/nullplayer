@@ -121,6 +121,9 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
             return CGSize(width: size.width + CGFloat(m.left + m.right), height: size.height + CGFloat(m.top + m.bottom))
         }
 
+        /// `width` grown by its side `AlignmentMargins`: the width of its slot.
+        func slotWidth(_ width: CGFloat) -> CGFloat { width + CGFloat((margins?.left ?? 0) + (margins?.right ?? 0)) }
+
         /// `rect` inset by its `AlignmentMargins`.
         func inset(_ rect: CGRect) -> CGRect { margins?.inset(rect) ?? rect }
 

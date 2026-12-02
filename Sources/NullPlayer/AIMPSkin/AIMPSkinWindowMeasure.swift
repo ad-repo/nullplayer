@@ -48,7 +48,7 @@ extension AIMPSkinRenderer {
         // A start page the user cannot size across, as wide as the window's picture, holds the window
         // to that width, whatever its other pages need (Bento's 346-px basic view; its wider advanced
         // views come with their own size). One narrower is a part beside others (Akai GX-F90's deck).
-        if formName == nil, let width = fixedStartWidth(root, docking: docking), width >= pictured { size.width = width }
+        if formName == nil, let width = fixedWidth(of: root, holdsWindow: false, docking: docking), width >= pictured { size.width = width }
         let ceiling = max(AIMPSkinPolicy.listGrowthCeiling, size.height * AIMPSkinPolicy.listGrowthFactor)
         guard let formName else {
             // A main form gives each form docked in it at least its site's `SizeMinimal`, as AIMP holds
@@ -90,42 +90,21 @@ extension AIMPSkinRenderer {
         // In a format whose windows keep their width, all of it (`AIMPSkinDialect.windowWidthFixed`).
         if skin.index.dialect.windowWidthFixed { return skin.naturalSize(form: formName)?.width }
         let docking = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
-        // A top item that spans the window and says `AllowResizeByWidth` False holds it to its
-        // width too: AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is
-        // dragged, where NullPlayer stretched it and left black where its pictures stop.
-        // Through an item that only holds the window's whole layout (AIMP 3.0's form, whose `Main`
-        // deck says it under one): Aurorae's 396-px deck kept AIMP 5.40's width, where NullPlayer let
-        // it stretch and the cover art with it.
-        var holder = form
-        // Not into a tabbed group, whose pages are not all shown: `fixedStartWidth` takes the one that is.
-        while holder.items.count == 1, let only = holder.items.first, only.texture == nil, !only.layout.fixedWidth,
-              !only.isTabbedGroup, only.layout.dock == nil || only.layout.dock == .client {
-            holder = only
-        }
-        let top = holder.items.filter { docking.flow.isShown($0) }
-        // Only an item that is the window's width: in a row a client shares it, a top or bottom item
-        // still spans it, as does one with no `Alignment`, which runs down from the top whatever the
-        // direction (Dark v1.7's fixed `Main` deck over its `laClient` playlist site).
-        func spans(_ item: AIMPSkinItem) -> Bool {
-            !holder.layout.isRow || [nil, .top, .bottom].contains(item.layout.dock)
-        }
-        if !top.contains(where: { $0.layout.dock?.isSide == true }), let item = top.first(where: { $0.layout.fixedWidth && spans($0) }) {
-            // With its side `AlignmentMargins`, which its slot in the window takes too.
-            let width = docking.size(item).width
-            if width > 0 { return item.layout.slot(CGSize(width: width, height: 0)).width }
-        }
-        return fixedStartWidth(form, docking: docking)
+        return fixedWidth(of: form, holdsWindow: true, docking: docking)
     }
 
-    /// The width of the first shown page down `item`'s tree that says `AllowResizeByWidth` False, as
-    /// it measures, with the side `AlignmentMargins` of it and of what holds it; nil when none does.
-    private static func fixedStartWidth(_ item: AIMPSkinItem, docking: AIMPSkinLayout) -> CGFloat? {
+    /// The width `item`'s shown content holds the window to, with the side `AlignmentMargins` of
+    /// each level it passes through; nil when none holds it. `holdsWindow`: `item` is the window's
+    /// whole layout, the form or an item that only wraps it (AIMP 3.0's form, whose `Main` deck sits
+    /// under one).
+    private static func fixedWidth(of item: AIMPSkinItem, holdsWindow: Bool, docking: AIMPSkinLayout) -> CGFloat? {
         let index = docking.flow.skin.index
-        func withMargins(_ width: CGFloat) -> CGFloat { item.layout.slot(CGSize(width: width, height: 0)).width }
-        if item.layout.fixedWidth, let name = item.name, index.tabOf[name] != nil {
+        func measured(_ item: AIMPSkinItem) -> CGFloat? {
             let width = docking.size(item).width
-            return width > 0 ? withMargins(width) : nil
+            return width > 0 ? item.layout.slotWidth(width) : nil
         }
+        // A page that says `AllowResizeByWidth` False (Bento's basic view).
+        if item.layout.fixedWidth, let name = item.name, index.tabOf[name] != nil { return measured(item) }
         // Not into what is hidden, which takes no room in the window.
         let children = (item.isTabbedGroup
             ? item.items.filter { $0.name.flatMap { index.tabOf[$0]?.index } == docking.flow.activePage(item.name ?? "") }
@@ -133,7 +112,24 @@ extension AIMPSkinRenderer {
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
         // between its volume and menu panels): any shown, a script's showing one saved hidden too.
         if children.contains(where: { $0.layout.dock?.isSide == true }) { return nil }
-        return children.lazy.compactMap { fixedStartWidth($0, docking: docking) }.first.map(withMargins)
+        // A top item that spans the window and says `AllowResizeByWidth` False holds it to its width:
+        // AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is dragged, and
+        // Aurorae's 396-px deck under AIMP 3.0's wrapper, where NullPlayer stretched them. In a row
+        // a client shares the width; a top or bottom item still spans it, as does one with no
+        // `Alignment`, which runs down from the top whatever the direction (Dark v1.7's `Main` deck
+        // over its `laClient` playlist site).
+        if holdsWindow, !item.isTabbedGroup, let deck = children.first(where: {
+            $0.layout.fixedWidth && (!item.layout.isRow || [nil, .top, .bottom].contains($0.layout.dock))
+        }), let width = measured(deck) {
+            return item.layout.slotWidth(width)
+        }
+        // Down an item that only wraps the rest, the window still; a tabbed group's page is one view.
+        func wraps(_ child: AIMPSkinItem) -> Bool {
+            holdsWindow && !item.isTabbedGroup && children.count == 1 && child.texture == nil
+                && (child.layout.dock == nil || child.layout.dock == .client)
+        }
+        return children.lazy.compactMap { fixedWidth(of: $0, holdsWindow: wraps($0), docking: docking) }.first
+            .map(item.layout.slotWidth)
     }
 
     /// A fixed form's size once items that start hidden have been shown: `natural`, grown to the

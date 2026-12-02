@@ -156,6 +156,24 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 100)
     }
 
+    /// A deck under a plain wrapper with side margins takes the wrapper's margins too, as the page
+    /// path does.
+    func testAWrappedFixedDecksWidthTakesItsWrappersSideMargins() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutContainer" name="Wrap"><properties><property name="AlignmentMargins" value="5,0,5,0"/></properties><items>
+            <item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="320,140"/>
+              <property name="AllowResizeByWidth" value="False"/></properties></item>
+            <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="SizeMinimal" value="200,100"/>
+              <property name="Alignment" value="laClient"/></properties></item>
+          </items></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 330)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+    }
+
     /// A fixed page's lock takes its side margins and its group's, as its slot in the window does.
     func testAFixedPagesWidthTakesItsSideMargins() throws {
         let form = """
