@@ -322,14 +322,18 @@ struct AIMPSkinImage: Sendable {
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // u8 at 44 is how it fills (0 as is, 1 stretched, 2 tiled: Crysis 2 Nanosuite's 28×25 hex
-        // wallpaper repeats down its playlist, as AIMP 5.40's conversion draws it); `MySknImg` keeps
-        // the two columns after it, at 45.
+        // u8 at 44 is how it fills and the four u32 at 45 its two stretch columns: AIMP 5.40's
+        // conversion to `.acs5` copies both into `ACLIMG32`'s draw byte and spans unchanged (all
+        // 12,883 pictures of the 94 converted `.acs3` skins), so they read as there. 1 tiles
+        // (Elabore's 11-px equalizer grid column, repeated across its 188-px box); 2, centred in
+        // `ACLIMG32`, also tiles here: Crysis 2 Nanosuite's 28×25 hex wallpaper repeats down its
+        // playlist, as AIMP 5.40 draws it. Columns given stretch whatever the fill (RealPlayer 11's
+        // bottom panel, `ACLIMG32`).
         switch try header.u8(at: 44) {
-        case 1: layout.columns = try columns(header, at: 45)
-        case 2: layout.fill = .tile
+        case 1, 2: layout.fill = .tile
         default: break
         }
+        layout.columns = try columns(header, at: 45)
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a

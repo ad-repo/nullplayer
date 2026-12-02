@@ -138,6 +138,34 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual((140..<145).map(alpha), [0, 0, 0, 0, 0], "nothing past the rect's right edge")
     }
 
+    /// An `ASEIMG32` whose fill byte is 1 and that names no columns repeats across a wider rect, as
+    /// AIMP 5.40 draws it (its conversion writes `ACLIMG32` draw 1, tiled): Elabore's 11-px grid
+    /// column fills its 188-px equalizer box as 17 columns (ad-repo/nullplayer#873).
+    func testAnAIMP3PictureThatFillsByTilingRepeatsAcrossItsRect() throws {
+        // A 4-px column: blue 50 at its left edge, clear after it.
+        let image = Self.ase(width: 4, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: 1) { x, _ in
+            x == 0 ? 50 : 0
+        }
+        XCTAssertEqual(image.fill, .tile)
+        XCTAssertNil(image.stretchColumns)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 12, height: 2, bitsPerComponent: 8, bytesPerRow: 12 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 12, height: 2))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let drawn = (0..<12).filter { bytes[$0 * 4 + 3] > 0 }
+        XCTAssertEqual(drawn, [0, 4, 8], "the edge repeats every 4 px, not stretched to one 3-px bar")
+    }
+
+    /// An `ASEIMG32`'s columns stretch whatever its fill byte says, as AIMP 5.40's conversion keeps
+    /// them (`ACLIMG32` spans): SKUMFUK2's playlist bottom bar fills "as is" and names two.
+    func testAnAIMP3PicturesColumnsStretchWhateverItsFill() {
+        let image = Self.ase(width: 100, height: 4, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [10, 1, 80, 10], fill: 0) { _, _ in 9 }
+        XCTAssertEqual(image.fill, .stretch)
+        XCTAssertNotNil(image.stretchColumns)
+    }
+
     /// Stretch spans that fit down a tall picture and not across it are its rows: the bar keeps its
     /// top and bottom their size and runs the length of a taller rect (CyberLink PowerPlayer's
     /// 20×52 scroll track over its 303-px playlist, AIMP 5.40), not stretched whole or left out.
@@ -247,17 +275,16 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
     private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
-                            columns: [Int]? = nil, blue: (Int, Int) -> UInt8, onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
+                            columns: [Int]? = nil, fill: UInt8? = nil, blue: (Int, Int) -> UInt8,
+                            onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
         var header = [UInt8](repeating: 0, count: 70)
         header.replaceSubrange(0..<8, with: Array("ASEIMG32".utf8))
         func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
         put(frames, at: 18)
         header[27] = stacked ? 1 : 0
         for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
-        if let columns {
-            header[44] = 1
-            for (i, value) in columns.enumerated() { put(value, at: 45 + 4 * i) }
-        }
+        header[44] = fill ?? (columns == nil ? 0 : 1)
+        for (i, value) in (columns ?? []).enumerated() { put(value, at: 45 + 4 * i) }
         put(width, at: 62)
         put(height, at: 66)
         var pixels: [UInt8] = []
