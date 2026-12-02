@@ -80,7 +80,7 @@ final class AIMPSkinImageTests: XCTestCase {
             context.scaleBy(x: 1, y: -1)
             let box = CGRect(x: 100, y: 8, width: 34, height: 24)
             AIMPSkinCanvas(context: context, clock: 0).draw("15315", font: AIMPSkinFont(name: "Tahoma", height: 19, bold: false, color: 0xFFFF_FFFF),
-                                                          at: CGPoint(x: box.minX, y: box.midY), centeredIn: box, ellipsizes: ellipsizes)
+                                                          at: CGPoint(x: box.minX, y: box.midY), centeredIn: box, overflow: ellipsizes ? .ellipsize : .clip)
             let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
             let inked = (0..<300).filter { x in (0..<40).contains { y in bytes[y * 300 * 4 + x * 4 + 3] > 0 } }
             return inked.first.map { $0...inked.last! }
@@ -91,33 +91,19 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertTrue(fitted.lowerBound >= 100 && fitted.upperBound < 134, "cut to fit: \(fitted)")
     }
 
-    /// The room a line ellipsizes to: the centring box; the clip less the right alignment's 4-px
-    /// inset; from where a left-aligned line starts to the clip's edge; nothing unbounded.
-    func testTheRoomALineEllipsizesToFollowsItsAlignment() throws {
-        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        let canvas = AIMPSkinCanvas(context: context, clock: 0), clip = CGRect(x: 10, y: 0, width: 50, height: 12)
-        XCTAssertEqual(canvas.room(box: CGRect(x: 0, y: 0, width: 34, height: 12), clip: clip, from: 0, rightAligned: false, alignBox: nil), 34)
-        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 14, rightAligned: true, alignBox: nil), 46)
-        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 14, rightAligned: false, alignBox: nil), 46)
-        XCTAssertEqual(canvas.room(box: nil, clip: clip, from: 30, rightAligned: false, alignBox: nil), 30, "from where it starts")
-        XCTAssertNil(canvas.room(box: nil, clip: nil, from: 0, rightAligned: false, alignBox: nil))
-    }
-
-    /// A running line scrolls what does not fit rather than cutting it.
-    func testARunningLineIsNotEllipsized() throws {
-        func pixels(ellipsizes: Bool) throws -> [UInt8] {
-            let context = try XCTUnwrap(CGContext(data: nil, width: 120, height: 20, bitsPerComponent: 8, bytesPerRow: 120 * 4,
-                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            AIMPSkinCanvas(context: context, clock: 0).draw("Sample Artist - Sample Track 1", font: AIMPSkinFont(name: "Tahoma", height: 12, bold: false, color: 0xFFFF_FFFF),
-                                                          at: CGPoint(x: 14, y: 10), centeredIn: nil, clippedTo: CGRect(x: 10, y: 0, width: 60, height: 20),
-                                                          scrolls: true, ellipsizes: ellipsizes)
-            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
-            return Array(UnsafeBufferPointer(start: bytes, count: 120 * 20 * 4))
+    /// Where a line starts and the room it ellipsizes to: right-aligned 4 px inside its edge, no
+    /// further left than it; centred in its box; else from where it starts to the clip's edge.
+    func testALinesPlacementFollowsItsAlignment() {
+        let clip = CGRect(x: 10, y: 0, width: 50, height: 12)
+        func place(_ width: CGFloat, box: CGRect? = nil, edge: CGRect? = nil, from x: CGFloat = 14, clip: CGRect? = clip) -> [CGFloat?] {
+            let p = AIMPSkinCanvas.placement(width: width, from: x, centeredIn: box, rightOf: edge, clip: clip)
+            return [p.x, p.room]
         }
-        XCTAssertEqual(try pixels(ellipsizes: true), try pixels(ellipsizes: false))
+        XCTAssertEqual(place(20, box: CGRect(x: 0, y: 0, width: 34, height: 12)), [7, 34], "centred in its box")
+        XCTAssertEqual(place(20, edge: clip), [36, 46], "4 px in from the right")
+        XCTAssertEqual(place(60, edge: clip), [10, 46], "no further left than the edge")
+        XCTAssertEqual(place(20, from: 30), [30, 30], "from where it starts")
+        XCTAssertEqual(place(20, clip: nil), [14, nil], "unbounded")
     }
 
     /// A strip of very many tiny frames makes a frame's picture as it is drawn, not every one up

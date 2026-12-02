@@ -277,35 +277,37 @@ struct AIMPSkinCanvas {
         context.restoreGState()
     }
 
+    /// What a line too long for its room does: the clip cuts it, it scrolls leftward at 30 px a
+    /// second with the next pass a gap behind (a running line), or it ends in "..." and fits, as
+    /// AIMP 5.40 draws a display's text (Dark v1.7's track count of 15315 in 34 px: "1...").
+    enum Overflow { case clip, scroll, ellipsize }
+
     /// One line, vertically centred on `at.y`; `Segoe UI` and other Windows faces fall back to the
-    /// system font. Centred in `box` when given; right-aligned 4 px inside `clip` (less where it would not fit); a line that
-    /// `scrolls` and is too long for `clip` runs leftward at 30 px a second, the next pass a gap behind.
-    /// One that `ellipsizes` and is too long for its room ends in "..." and fits it, as AIMP 5.40
-    /// draws a display's text (Dark v1.7's track count of 15315 in 34 px: "1...").
+    /// system font. Placed as `placement` says; `overflow` says what it does past its room.
     func draw(_ text: String, font: AIMPSkinFont, at point: CGPoint, centeredIn box: CGRect?, clippedTo clip: CGRect? = nil,
-              scrolls: Bool = false, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil, ellipsizes: Bool = false) {
+              overflow: Overflow = .clip, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil) {
         let ctFont = font.ctFont(on: fonts)
         var line = CTLineCreateWithAttributedString(AIMPSkinText.styled(text, font: font, shelf: fonts))
-        if ellipsizes, !scrolls, let room = room(box: box, clip: clip, from: point.x, rightAligned: rightAligned, alignBox: alignBox),
-           CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) > room {
+        var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        // Right-aligned against `alignBox` where given (a button's caption, drawn unclipped), else the clip.
+        let edge = rightAligned ? alignBox ?? clip : nil
+        var place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
+        if overflow == .ellipsize, let room = place.room, width > room {
             let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
             // Where not even the dots fit, the dots, cut by the clip: AIMP 5.40 draws Chroma's
             // narrowest display as ". .".
             line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
+            width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+            place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
         }
-        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        var x = box.map { $0.midX - CGFloat(width) / 2 } ?? point.x
-        // Text that only just fits takes the inset rather than running out of the left edge (AIMP
-        // Modern v3.63's "Search :", 40 px in a 40-px label, lost its S).
-        // Right-aligned against `alignBox` where given (a button's caption, drawn unclipped), else the clip.
-        if rightAligned, let edge = alignBox ?? clip { x = max(edge.minX, edge.maxX - 4 - CGFloat(width)) }
+        var x = place.x
         let baseline = point.y + (CTFontGetAscent(ctFont) - CTFontGetDescent(ctFont)) / 2
         context.saveGState()
         if let clip { context.clip(to: clip) }
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         var passes = [x]
-        if scrolls, let clip, CGFloat(width) > clip.maxX - x {
-            let lap = CGFloat(width) + 40
+        if overflow == .scroll, let clip, width > clip.maxX - x {
+            let lap = width + 40
             x -= CGFloat((clock * 30).truncatingRemainder(dividingBy: Double(lap)))
             passes = [x, x + lap]
         }
@@ -316,11 +318,14 @@ struct AIMPSkinCanvas {
         context.restoreGState()
     }
 
-    /// The width a line has before it runs out of its box: the centring box, else from `x` (or the
-    /// right alignment's 4-px inset) to the clip's edge; nil when nothing bounds it.
-    func room(box: CGRect?, clip: CGRect?, from x: CGFloat, rightAligned: Bool, alignBox: CGRect?) -> CGFloat? {
-        if let box { return box.width }
-        if rightAligned, let edge = alignBox ?? clip { return edge.width - 4 }
-        return clip.map { $0.maxX - x }
+    /// Where a line `width` wide starts and the room it has before it runs out of its box:
+    /// right-aligned 4 px inside `edge`, no further left than its left edge (AIMP Modern v3.63's
+    /// "Search :", 40 px in a 40-px label, kept its S); else centred in `box`; else at `x`, with the
+    /// room to the clip's edge, none when nothing bounds it.
+    static func placement(width: CGFloat, from x: CGFloat, centeredIn box: CGRect?, rightOf edge: CGRect?,
+                          clip: CGRect?) -> (x: CGFloat, room: CGFloat?) {
+        if let edge { return (max(edge.minX, edge.maxX - 4 - width), edge.width - 4) }
+        if let box { return (box.midX - width / 2, box.width) }
+        return (x, clip.map { $0.maxX - x })
     }
 }

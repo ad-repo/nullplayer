@@ -46,7 +46,7 @@ extension AIMPSkinPainter {
         }
         // A key's caption sits in its picture's content margins, centred unless its `Alignment` says
         // otherwise (FLAT DARK's text keys); a display's `Alignment` (`taCenter`, `taRightJustify`)
-        // places its text in its box; a running line scrolls what does not fit.
+        // places its text in its box; a running line scrolls what does not fit, a display ends it in "...".
         let isButton = key.role == .button, running = key.role == .runningLine
         let box = isButton ? image.map { $0.contentMargins.inset(rect) } ?? rect : rect
         // A display sized to its text sets it past its picture's left content margin too (FLAT
@@ -56,8 +56,8 @@ extension AIMPSkinPainter {
         let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
         canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,
-                    clippedTo: isButton ? nil : rect, scrolls: running, rightAligned: alignment == .right,
-                    alignedIn: isButton ? box : nil, ellipsizes: key.role == .textDisplay)
+                    clippedTo: isButton ? nil : rect, overflow: running ? .scroll : key.role == .textDisplay ? .ellipsize : .clip,
+                    rightAligned: alignment == .right, alignedIn: isButton ? box : nil)
     }
 
     /// `places` frames of a digit strip (0–9 first), zero-padded, left to right, each overlapping
