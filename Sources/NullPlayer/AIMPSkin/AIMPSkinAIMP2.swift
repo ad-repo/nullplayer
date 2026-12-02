@@ -19,7 +19,7 @@ import Foundation
 ///   `EQBtn` opens (`[EquaForm]`).
 /// - **Placement.** Version 3's object sections give `Bounds` (left, top, right, bottom in the
 ///   panel), `ParentBounds` (the panel when the skin was saved) and `Align`: 0 keeps the left
-///   edge, 1 the right, 2 both (it stretches), 3 neither (it keeps its proportion). Version 2
+///   edge, 1 the right, 2 both (it stretches), 3 neither (it keeps its distance from the middle). Version 2
 ///   keeps the bounds in `[SKIN_OBJS]`, the parents in `[PARENTS]` (none for the equalizer's
 ///   objects) and the rest as `[SKIN_WIDTHS]` `<Object>_align`, `_HORIZONTAL` and `Digits`,
 ///   `[SKIN_FONTS]` and `[SKIN_TEXTALIGNS]`. Unused objects have empty bounds.

@@ -5,15 +5,11 @@ extension AIMPSkinAIMP3.Shape {
     /// The controls in `item`, back to front, less those parked.
     func controls(in item: String, size: CGSize) -> [AIMPSkinAIMP3.Spec] {
         (objects[item.lowercased()] ?? []).flatMap { object -> [AIMPSkinAIMP3.Spec] in
-            let rect = AIMPPlacement.rect(anchors: object.anchors, margins: object.margins, size: object.size,
-                                          in: CGRect(origin: .zero, size: size)) ?? .zero
             // Parked objects sit left of or above the item; those past its right or bottom edge
             // show when the window grows (Vega's EQ, right of the info panel), as does one anchored
             // to both sides that has no room yet at the item's own size.
-            let stretches = object.anchors.count == 4 ? (object.anchors[0] != 0 && object.anchors[2] != 0,
-                                                         object.anchors[1] != 0 && object.anchors[3] != 0) : (false, false)
-            guard rect.width > 0 || stretches.0, rect.height > 0 || stretches.1, rect.maxX > 0 || stretches.0,
-                  rect.maxY > 0 || stretches.1 else { return [] }
+            guard !AIMPPlacement.isParked(anchors: object.anchors, margins: object.margins, size: object.size,
+                                          in: size) else { return [] }
             return control(object)
         }
     }
