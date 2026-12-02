@@ -156,6 +156,36 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNil(add.rightClick)
     }
 
+    /// Keys sharing one rect, each shaped by its mask, show the tooltip of the key a click there
+    /// reaches (Aurorae's dial: five keys on one square); nowhere a click reaches none of them, a
+    /// label's tooltip still covers its rect.
+    func testATooltipFollowsTheShapedKeyAClickReaches() throws {
+        func mask(_ fill: CGRect) throws -> AIMPAlphaMask {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                                                  space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); context.fill(fill)
+            return try XCTUnwrap(AIMPAlphaMask(try XCTUnwrap(context.makeImage())))
+        }
+        let rect = CGRect(x: 0, y: 0, width: 20, height: 20)
+        let left = AIMPSkinControl.ID(value: 1), right = AIMPSkinControl.ID(value: 2), label = AIMPSkinControl.ID(value: 3)
+        let image = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                                            space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+        var frame = AIMPSkinFrame(image: image, targets: [
+            AIMPSkinTarget(control: left, name: "Previous", kind: .action(.playerPrevTrack), rect: rect,
+                           mask: try mask(CGRect(x: 0, y: 0, width: 8, height: 20))),
+            AIMPSkinTarget(control: right, name: "Next", kind: .action(.playerNextTrack), rect: rect,
+                           mask: try mask(CGRect(x: 12, y: 0, width: 8, height: 20))),
+        ])
+        frame.hints = [.init(rect: rect, text: "Previous track", control: left), .init(rect: rect, text: "Next track", control: right),
+                       .init(rect: CGRect(x: 20, y: 0, width: 20, height: 20), text: "Title", control: label)]
+        XCTAssertEqual(frame.hint(at: CGPoint(x: 3, y: 10)), "Previous track", "not the topmost square's")
+        XCTAssertEqual(frame.hint(at: CGPoint(x: 16, y: 10)), "Next track")
+        XCTAssertNil(frame.hint(at: CGPoint(x: 10, y: 10)), "between the keys, where no click lands")
+        XCTAssertEqual(frame.hint(at: CGPoint(x: 30, y: 10)), "Title", "a label's over its rect")
+    }
+
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """

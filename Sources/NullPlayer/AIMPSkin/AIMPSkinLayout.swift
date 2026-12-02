@@ -600,7 +600,7 @@ extension AIMPSkinLayout {
     struct Offers {
         /// Topmost last, as drawn.
         var targets: [AIMPSkinTarget] = []
-        var hints: [(rect: CGRect, text: String)] = []
+        var hints: [AIMPSkinFrame.Hint] = []
         var namedRects: [String: CGRect] = [:]
         var mouseHandlers: [AIMPSkinFrame.MouseHandlers] = []
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
@@ -626,7 +626,7 @@ extension AIMPSkinLayout {
             targets.replaceSubrange(first..., with: Self.clipped(Array(targets[first...]), to: clip))
             hints.replaceSubrange(firstHint..., with: hints[firstHint...].compactMap { hint in
                 let shown = hint.rect.intersection(clip)
-                return shown.isNull || shown.isEmpty ? nil : (shown, hint.text)
+                return shown.isNull || shown.isEmpty ? nil : AIMPSkinFrame.Hint(rect: shown, text: hint.text, control: hint.control)
             })
             mouseHandlers.replaceSubrange(firstHandlers..., with: Self.clipped(Array(mouseHandlers[firstHandlers...]), to: clip))
         }
@@ -676,7 +676,7 @@ extension AIMPSkinLayout {
             let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
             let note = AIMPSkinLayout.unavailableNote
             let hint = placed.unavailable ? placed.hint.map { $0.isEmpty ? note : $0 + " (\(note.lowercased()))" } ?? note : placed.hint
-            if let hint, !hint.isEmpty, !shown.isNull, !shown.isEmpty { hints.append((shown, hint)) }
+            if let hint, !hint.isEmpty, !shown.isNull, !shown.isEmpty { hints.append(.init(rect: shown, text: hint, control: control.id)) }
             // Its pointer handlers hear the pointer only where it draws too.
             if let name = control.name, input.onMouseEnter != nil || input.onMouseMove != nil || input.onMouseLeave != nil {
                 let handlers = AIMPSkinFrame.MouseHandlers(name: name, rect: placed.rect, enter: input.onMouseEnter, move: input.onMouseMove,
