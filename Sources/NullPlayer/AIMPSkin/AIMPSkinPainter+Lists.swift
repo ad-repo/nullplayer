@@ -15,7 +15,10 @@ extension AIMPSkinPainter {
         // Nanosuite's hex wallpaper, 47 % opaque over its slate `BK`, as AIMP 5.40's conversion
         // keeps both, ad-repo/nullplayer#855).
         canvas.fill(rect, argb: argb(style.background))
-        if let picture = image(style.picture), picture.hasPixels { paint(picture, in: rect) }
+        if let picture = image(style.picture), picture.hasPixels {
+            paint(picture, in: rect)
+            canvas.fill(rect, argb: argb(style.overlay))
+        }
         context.saveGState()
         context.clip(to: rect)
         if style.classic {

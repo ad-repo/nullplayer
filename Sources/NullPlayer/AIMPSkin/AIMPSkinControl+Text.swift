@@ -99,6 +99,11 @@ extension AIMPSkinControl {
         let headerSwitches: String?
         /// AIMP 2's list: one line a track, no group headers (`AIMPSkinDialect.classicPlaylist`).
         var classic = false
+        /// A colour laid over its background picture, under the rows, at `OverlayAlpha` (Aurorae's
+        /// near-black 0x101010 at 250 over its grey `BK` and faint wallpaper, as AIMP 5.40 draws
+        /// it); nil with none or at alpha 0. Only with a picture: AIMP 5.40 tints no bare colour
+        /// (Euphoria AIO's and Dekor Blue's white at 200 over no wallpaper are not drawn).
+        var overlay: AIMPSkinColor?
 
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(state, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format

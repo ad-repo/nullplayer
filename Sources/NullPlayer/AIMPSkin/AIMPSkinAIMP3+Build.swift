@@ -148,6 +148,7 @@ extension AIMPSkinAIMP3 {
                 expandButtons: resources["HeaderExpandButtons"], marks: resources["ItemMarks"],
                 switches: resources["ItemSwitches"], headerSwitches: resources["ItemSwitches"])
             playlist.classic = index.dialect.classicPlaylist
+            playlist.overlay = color("OverlayColor")?.overlay(alpha: resources["OverlayAlpha"].flatMap { Int($0) })
             return playlist
         }
     }
