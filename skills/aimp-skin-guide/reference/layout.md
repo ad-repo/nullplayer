@@ -297,7 +297,7 @@ window is made only when the form is first wanted; from then it is a snap target
 AIMP branch, so it docks, snaps, minimizes, raises and moves with the deck like a `.wmz` view.
 
 A translucent frame band (Crysis 2 Nanosuite's grey glass) is read as shadow, so such windows dock
-with their bands overlapping; the fix tried and the moves it got wrong are `tasks/AIMP_TASKS.md`
+with their bands overlapping; the fix tried and the moves that looked wrong are `tasks/AIMP_TASKS.md`
 row 54.
 
 ## Dock sites
