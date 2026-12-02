@@ -129,9 +129,10 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// `template` shows them: the clock moves every second, and would run every script watching a title.
     func templateFingerprint(_ template: String) -> Int {
         var hasher = Hasher()
-        if Self.showsRow(template) { hasher.combine(playlistIndex) }
-        if template.contains("%TC") { hasher.combine(timeOfDay) }
-        if template.contains("%DC") {
+        let fields = AIMPSkinTemplate.fieldNames(in: template)
+        if fields.contains(where: { $0.lowercased() == "in" }) { hasher.combine(playlistIndex) }
+        if fields.contains("TC") { hasher.combine(timeOfDay) }
+        if fields.contains("DC") {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
         }
         for text in [title, artist, album, genre, fileType, fileName, fileDirectory] { hasher.combine(text) }
@@ -141,19 +142,6 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         hasher.combine(playCount)
         for date in [lastPlayed, fileCreated, fileModified] { hasher.combine(date) }
         return hasher.finalize()
-    }
-
-    /// Whether `template` shows `%IN`, in any case, as a whole field: the template reads a field's
-    /// letters and digits, so `%Info…` and `%IN2` are others.
-    private static func showsRow(_ template: String) -> Bool {
-        var rest = template[...]
-        while let found = rest.range(of: "%IN", options: .caseInsensitive) {
-            if found.upperBound == rest.endIndex { return true }
-            let next = rest[found.upperBound]
-            if !next.isLetter && !next.isNumber { return true }
-            rest = rest[found.upperBound...]
-        }
-        return false
     }
 
     var playState = PlayState.stopped

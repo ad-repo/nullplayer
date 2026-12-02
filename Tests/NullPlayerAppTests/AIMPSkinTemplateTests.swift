@@ -70,6 +70,12 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("a[%TN]i[%IN]c[%DC]", host: host), "a[]i[101]c[]", "untagged reads empty")
     }
 
+    /// The fields a template names, read as the parser reads them: letters and digits, nested too.
+    func testFieldNamesAreReadAsTheParserReadsThem() {
+        XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "%in. %IF(%TC,%Info,)%IN2 %DC"), ["in", "IF", "TC", "Info", "IN2", "DC"])
+        XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "no fields"), [])
+    }
+
     func testTextTemplatesSplitAndMeasureAsAIMPCounts() {
         let host = AIMPSkinHostState()
         // Soot's off and on labels, split from one language string.
