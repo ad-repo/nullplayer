@@ -362,3 +362,14 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     WMP12Basit/BS, Rubin, MG_1.1; today's rule snaps past the rim). **Done when** Crysis docks band
     to band and every other moved window is checked against its catalog screenshot or AIMP 5.40
     (row 50).
+55. **A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
+    picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
+    but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the
+    form, `largest` is not read. Counting such panels by `AIMPSkinLayout.size` was tried and dropped:
+    it double-counted Tunes' library tree pane (606 → 640, AIMP 607) and both of W8 Dark's alternate
+    80-px title bars (510 → 590, AIMP 510), and shrank Siren's playlist window (530 → 385). Reach:
+    2 of 703 forms in 323 skins (AIMP 5.40's `.acs5` conversions of the captured `.acs3` skins, plus
+    the crawl's `.acs4`/`.acs5`): Bento v2.1's and MMD3 Rainbow v2's main forms, a docked panel with
+    no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
+    when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
+    further from AIMP.

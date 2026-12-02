@@ -90,4 +90,94 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(skin.index.sizing["PlaylistFrame"]?.maximum)
         XCTAssertEqual(sizing.maximum, CGSize(width: sizing.minimum.width * 4, height: sizing.minimum.height * 4))
     }
+
+    /// A `VIS` form laid out as Gilly Matt&Glossy's is: a 176×121 screen picture between 15-px side
+    /// strips, under a 15-px top strip with no `Alignment`, over a 49-px bottom bar. `top` replaces
+    /// the top strip's XML, `left` and `bottom` are those strips' extra properties, `extra` goes beside
+    /// the side strips, before the screen, and `after` after it.
+    private func visualization(top: String? = nil, left: String = "", bottom: String = "", extra: String = "",
+                               after: String = "") throws -> AIMPSkin {
+        func strip(_ name: String, _ dock: String?, _ more: String = "") -> String {
+            let alignment = dock.map { #"<property name="Alignment" value="\#($0)"/>"# } ?? ""
+            return #"<item class="LayoutTexture" name="\#(name)"><properties>\#(alignment)<property name="Texture" value="\#(name)"/>\#(more)</properties></item>"#
+        }
+        let form = """
+        <layout><items><item class="LayoutContainer" name="Window"><properties><property name="Alignment" value="laClient"/>
+          <property name="SizeMaximal" value="600,500"/></properties><items>
+          \(top ?? strip("Top", nil))
+          <item class="LayoutContainer" name="Center"><properties><property name="Alignment" value="laClient"/></properties><items>
+            \(strip("Left", "laLeft", left))\(strip("Right", "laRight"))\(extra)
+            <item class="LayoutContainer" name="Screen"><properties><property name="Alignment" value="laClient"/>
+              <property name="Texture" value="Screen"/></properties></item>\(after)
+          </items></item>
+          \(strip("Bottom", "laBottom", bottom))
+        </items></item></items></layout>
+        """
+        let main = #"<layout><items><item name="Deck"><properties><property name="Texture" value="Deck"/></properties></item></items></layout>"#
+        let band = #"<property name="SizingHitTestAreaWidth" value="4"/>"#
+        let schema = """
+        <schema><forms><form name="AIMPMainForm"><properties>\(band)</properties></form>
+          <form name="VIS" master="AIMPMainForm"><properties>\(band)</properties></form></forms></schema>
+        """
+        return try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8)), ("Schema.xml", Data(schema.utf8)), ("VIS.xml", Data(form.utf8)),
+                                         ("Deck.img", AIMPTestProject.picture(200, 100)), ("Top.img", AIMPTestProject.picture(206, 15)),
+                                         ("Left.img", AIMPTestProject.picture(15, 121)), ("Right.img", AIMPTestProject.picture(15, 121)),
+                                         ("Screen.img", AIMPTestProject.picture(176, 121)), ("Bottom.img", AIMPTestProject.picture(206, 49)),
+                                         ("Tile.img", AIMPTestProject.picture(20, 20)), ("Logo.img", AIMPTestProject.picture(100, 80))])
+    }
+
+    /// Gilly Matt&Glossy's `VIS`: AIMP 5.40 opens it at 206×185, its soft shadow drawn in the strips
+    /// around the screen, and sizes it to 600×500 with that shadow.
+    func testAVisualizationOpensWithTheStripsAroundItsScreen() throws {
+        let skin = try visualization()
+        XCTAssertEqual(skin.naturalSize(form: "VIS"), CGSize(width: 206, height: 185))
+        let sizing = loaded(skin, "VIS")
+        XCTAssertEqual(sizing.canvas, CGSize(width: 206, height: 185), "it opens at its natural size")
+        XCTAssertEqual(sizing.clamped(CGSize(width: 900, height: 900)), CGSize(width: 600, height: 500), "the maximum counts the shadow strips")
+    }
+
+    /// A strip is as thick as the layout makes it (`AIMPSkinLayout.size`): its `Size`, a side given
+    /// as 0 its texture's; with `AutoSize` False, its `SizeMinimal` whatever its texture; else its
+    /// texture, no thinner than its `SizeMinimal`.
+    func testAStripIsAsThickAsItIsLaidOut() throws {
+        func width(left: String) throws -> CGFloat? { try visualization(left: left).naturalSize(form: "VIS")?.width }
+        XCTAssertEqual(try width(left: #"<property name="Size" value="40,121"/>"#), 176 + 40 + 15)
+        XCTAssertEqual(try width(left: #"<property name="SizeMinimal" value="30,0"/>"#), 176 + 30 + 15)
+        XCTAssertEqual(try width(left: #"<property name="AutoSize" value="False"/><property name="SizeMinimal" value="10,0"/>"#), 176 + 10 + 15)
+        let bottom = try visualization(bottom: #"<property name="Size" value="0,30"/>"#)
+        XCTAssertEqual(bottom.naturalSize(form: "VIS"), CGSize(width: 206, height: 15 + 121 + 30))
+    }
+
+    /// A strip's `AlignmentMargins` are part of its room, as the layout docks it.
+    func testAStripTakesItsMargins() throws {
+        let skin = try visualization(left: #"<property name="AlignmentMargins" value="2,0,3,0"/>"#)
+        XCTAssertEqual(skin.naturalSize(form: "VIS")?.width, 176 + 2 + 15 + 3 + 15)
+    }
+
+    /// Only tiles that hold no picture are strips. A bar docked under the screen whose tile holds a
+    /// picture adds no strip: the form measures as it does with no bar at all. (That its picture does
+    /// not stack is the first-picture rule, unchanged here and not checked against AIMP.) A `laNone`
+    /// tile over the screen takes no room.
+    func testOnlyEmptyDockedTilesAreStrips() throws {
+        let bare = try visualization().naturalSize(form: "VIS")
+        let pictured = #"<item class="LayoutContainer" name="Bar"><properties><property name="Alignment" value="laBottom"/>"#
+            + #"<property name="Texture" value="Tile"/></properties><items><item class="LayoutTexture" name="Logo"><properties>"#
+            + #"<property name="Texture" value="Logo"/></properties></item></items></item>"#
+        XCTAssertEqual(try visualization(after: pictured).naturalSize(form: "VIS"), bare)
+        let overlay = #"<item class="LayoutTexture" name="Glare"><properties><property name="Alignment" value="laNone"/><property name="Texture" value="Tile"/></properties></item>"#
+        XCTAssertEqual(try visualization(extra: overlay).naturalSize(form: "VIS"), bare)
+    }
+
+    /// A tabbed group's pages are alternatives, not strips: in a group with no name, whose pages all
+    /// take part in the measure, a tiled page beside the one holding the screen adds nothing. The form
+    /// measures as it does with that page left out.
+    func testATabbedGroupsPagesAreNotStrips() throws {
+        func group(_ pages: String) -> String {
+            #"<item class="LayoutTabbedGroup"><items>"#
+                + #"<item class="LayoutContainer" name="Shown"><properties><property name="Alignment" value="laClient"/><property name="Texture" value="Screen"/></properties></item>"#
+                + pages + #"</items></item>"#
+        }
+        let other = #"<item class="LayoutTexture" name="Other"><properties><property name="Alignment" value="laTop"/><property name="Texture" value="Tile"/></properties></item>"#
+        XCTAssertEqual(try visualization(top: group(other)).naturalSize(form: "VIS"), try visualization(top: group("")).naturalSize(form: "VIS"))
+    }
 }

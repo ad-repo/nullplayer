@@ -82,7 +82,17 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    whose `AutoSize` is False keeps its own size whatever it holds. A tabbed group whose active page
    is hidden shows its first shown page. A main form opens tall enough to give each form docked in
    it its site's `SizeMinimal` beside the rest (Trident 3's 299-px playlist under its 242-px deck,
-   not an 18-px strip of it).
+   not an 18-px strip of it). A form sized by a picture in a `laClient` item also holds the parts
+   docked around that item: each sibling whose texture is a tile (under 64 px one way,
+   `AIMPSkinPolicy.pictureSide`) and that holds no picture adds the room the layout gives it
+   (`AIMPSkinLayout.size`, with its `AlignmentMargins`), a side one its width, a top or bottom one
+   (or one with no `Alignment`) its height. A `laNone` item lies over the room and adds none. A
+   docked panel with no texture, only a `SizeMinimal`, is not counted: a known gap
+   (`tasks/AIMP_TASKS.md` row 55; counting them too double-counted Tunes' library and W8 Dark's
+   alternate title bars). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`
+   opens at 206×185, a 176×121 screen between 15-px sides under a 15-px top over a 49-px bottom;
+   its soft shadow is drawn in those strips (visible frame 184×163), and its `SizeMaximal` 600×500
+   is the window with that shadow (visible 578×478).
 7. Every item's picture draws first, then every control, an item's own before its children's: a
    parent's control lies under its children's controls and over their pictures (the Mayaks'
    meter glass under their level bars; Kenwood KX-800's keys over its panels).

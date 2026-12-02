@@ -8,7 +8,8 @@ import Foundation
 extension AIMPSkinRenderer {
     /// The size a form is drawn at when nothing else decides it: the first texture down the item
     /// tree that is a picture rather than a tile (`AIMPSkinPolicy.pictureSide`), plus the margins of
-    /// the items around it; else the largest `SizeMinimal` met on the way. A window whose every item
+    /// the items around it and the tile strips docked beside them (Gilly's `VIS` frame); else the
+    /// largest `SizeMinimal` met on the way. A window whose every item
     /// starts hidden is measured by what it shows once they show (K-2's open glass lid, shown while
     /// the lid is up).
     /// `state` turns tabbed groups to other pages than their start ones (Bento's advanced view).
@@ -19,14 +20,14 @@ extension AIMPSkinRenderer {
         if let rootName, form.item(named: rootName) == nil { return nil }
         let root = rootName.flatMap(form.item(named:)) ?? form
         let flow = AIMPSkinDataflow(skin: skin, host: .init(), state: state)
-        let measure = NaturalSize(skin: skin, page: { flow.activePage($0) })
+        let docking = AIMPSkinLayout(flow: flow)
+        let measure = NaturalSize(skin: skin, layout: docking)
         var search = measure.search(root, revealing: false)
         if search.measured == nil {
             let revealed = measure.search(root, revealing: true)
             search.meet(revealed)
             search.size = revealed.size
         }
-        let docking = AIMPSkinLayout(flow: flow)
         // A main form the user sizes with no picture to go by (its parts flat fills) opens at the
         // least its docked parts allow: Unsquareable's six cover sizes side by side are not its
         // width. One with a picture keeps it (Pulsar's 1040-px arm).
@@ -175,8 +176,9 @@ extension AIMPSkinRenderer {
     /// run, each tabbed group on its start page (`AIMPSkinIndex.initialPages`).
     private struct NaturalSize {
         let skin: AIMPSkin
-        /// The page each tabbed group shows.
-        let page: (String) -> Int
+        /// The form laid out as it was saved: the page each tabbed group shows, and how big the strips
+        /// docked around a picture are.
+        let layout: AIMPSkinLayout
         /// Each search made, by item and what it inherits: a tree of side-by-side parts under items
         /// with minimums is searched once per item, not again at every level that passes a floor.
         private let searches = Searches()
@@ -192,8 +194,8 @@ extension AIMPSkinRenderer {
             var found: [Key: Found] = [:]
         }
 
-        init(skin: AIMPSkin, page: @escaping (String) -> Int) {
-            (self.skin, self.page) = (skin, page)
+        init(skin: AIMPSkin, layout: AIMPSkinLayout) {
+            (self.skin, self.layout) = (skin, layout)
         }
 
         /// What a search found: the size, when it met a picture (or a row of parts beside each
@@ -242,7 +244,7 @@ extension AIMPSkinRenderer {
                 found.pictured = true
                 return found
             }
-            let children = AIMPSkinAlignment.participants(item.items, of: item, pages: .active(page),
+            let children = AIMPSkinAlignment.participants(item.items, of: item, pages: .active { layout.flow.activePage($0) },
                                                      index: skin.index) { revealing || AIMPSkinAlignment.startsShown($0, in: skin.index) }
             // Items docked side by side are as wide as all of them (Sony ES-Style Silver 2's panels
             // and display; GX-77's playlist window: a button bar left of the list).
@@ -272,9 +274,31 @@ extension AIMPSkinRenderer {
                     return found
                 }
             }
+            // A picture in the room the docked strips leave (`laClient`) is that much smaller than
+            // the item: each strip beside it, a tile too thin to size a window by and holding no
+            // picture, takes the room the layout gives it (`AIMPSkinLayout.size`, its
+            // `AlignmentMargins` included). Gilly Matt&Glossy's `VIS` opens at 206×185 in AIMP 5.40:
+            // a 176×121 screen between 15-px sides, under a 15-px top (no `Alignment`) and over a
+            // 49-px bottom. Parts with no texture are left out, so a `SizeMinimal`-only panel beside
+            // the picture is not counted (`tasks/AIMP_TASKS.md`): counting them too opened Tunes'
+            // library 34 px too wide and W8 Dark 80 px too tall (both of its alternate title bars).
+            // A `laNone` item lies over the room; a tabbed group's pages are alternatives.
+            let strips = item.isTabbedGroup || !children.contains { $0.layout.dock == .client } ? .zero
+                : children.reduce(CGSize.zero) { sum, child in
+                    guard child.isItem, let image = layout.flow.image(child.texture), image.hasPixels, !AIMPSkinPolicy.isPicture(image),
+                          search(child, revealing: revealing).size == nil else { return sum }
+                    let strip = child.layout.slot(layout.size(child))
+                    switch child.layout.dock {
+                    case .left?, .right?: return CGSize(width: sum.width + strip.width, height: sum.height)
+                    case .top?, .bottom?, nil: return CGSize(width: sum.width, height: sum.height + strip.height)
+                    case .client?, .none?: return sum
+                    }
+                }
             for (i, child) in children.enumerated() {
-                let part = i < sideBySide.count && inset == .zero && floor == .zero ? sideBySide[i]
-                    : search(child, revealing: revealing, inset: inset, floor: floor)
+                let beside = child.layout.dock == .client ? strips : .zero
+                let within = CGSize(width: inset.width + beside.width, height: inset.height + beside.height)
+                let part = i < sideBySide.count && within == .zero && floor == .zero ? sideBySide[i]
+                    : search(child, revealing: revealing, inset: within, floor: floor)
                 found.meet(part)
                 if let size = part.size {
                     found.size = size
