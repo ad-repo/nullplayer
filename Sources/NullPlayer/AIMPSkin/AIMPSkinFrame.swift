@@ -9,7 +9,12 @@ struct AIMPSkinFrame: Sendable {
     /// The image's alpha: where the window is.
     var alpha: AIMPAlphaMask?
     /// Each shown control's tooltip (its `Hint`), topmost last.
-    var hints: [(rect: CGRect, text: String)] = []
+    var hints: [Hint] = []
+    struct Hint: Sendable {
+        let rect: CGRect
+        let text: String
+        let control: AIMPSkinControl.ID
+    }
     /// Where each named item and control was drawn, for `IsActive` on the next frame.
     var namedRects: [String: CGRect] = [:]
     /// A control's `OnMouseEnter`, `OnMouseMove` and `OnMouseLeave` handlers, where it was drawn.
@@ -39,7 +44,17 @@ struct AIMPSkinFrame: Sendable {
     var scale: CGFloat = 1
 
     func target(at point: CGPoint) -> AIMPSkinTarget? { AIMPSkinTarget.topmost(targets, at: point) }
-    func hint(at point: CGPoint) -> String? { hints.last { $0.rect.contains(point) }?.text }
+    /// The tooltip of the control a click at `point` reaches (`target`), shaped as its picture is:
+    /// Aurorae's dial is five keys on one 170-px square (shuffle, repeat, previous, play, next),
+    /// and the whole square said "Next track", the topmost. Over a key with none, none: never the
+    /// playing track from a display under it. Where no click lands, a label's over its rect.
+    func hint(at point: CGPoint) -> String? {
+        if let target = target(at: point) {
+            return hints.last(where: { $0.control == target.control && $0.rect.contains(point) })?.text
+        }
+        let clickable = Set(targets.map(\.control))
+        return hints.last { $0.rect.contains(point) && !clickable.contains($0.control) }?.text
+    }
 
     /// Whether a pixel is part of the window: anything drawn there.
     func isOpaque(at point: CGPoint) -> Bool { alpha?.covers(Int(point.x * scale), Int(point.y * scale)) ?? false }

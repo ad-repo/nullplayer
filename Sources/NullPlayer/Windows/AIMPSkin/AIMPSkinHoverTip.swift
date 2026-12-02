@@ -4,6 +4,9 @@ import AppKit
 @MainActor
 final class AIMPSkinHoverTip {
     private var text = ""
+    /// Where the pointer is while the tip waits to show: it shows there, not where its text began
+    /// (one track title over the whole deck showed by the title, not by the key the pointer rested on).
+    private var screenPoint = NSPoint.zero
     private var timer: Timer?
     private lazy var label: NSTextField = {
         let label = NSTextField(labelWithString: "")
@@ -29,13 +32,17 @@ final class AIMPSkinHoverTip {
 
     /// The pointer is over `text` at `screenPoint` ("" for nothing): a new text restarts the wait.
     func point(at text: String, screenPoint: NSPoint) {
-        guard text != self.text else { return }
+        guard text != self.text else {
+            if !panel.isVisible { self.screenPoint = screenPoint }
+            return
+        }
         self.text = text
+        self.screenPoint = screenPoint
         timer?.invalidate()
         panel.orderOut(nil)
         guard !text.isEmpty else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.show(at: screenPoint) }
+            MainActor.assumeIsolated { self.map { $0.show(at: $0.screenPoint) } }
         }
     }
 
