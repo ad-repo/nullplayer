@@ -156,6 +156,21 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 100)
     }
 
+    /// A fixed page's lock takes its side margins and its group's, as its slot in the window does.
+    func testAFixedPagesWidthTakesItsSideMargins() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutTabbedGroup" name="Views"><properties><property name="AlignmentMargins" value="2,0,2,0"/></properties><items>
+            <item class="LayoutContainer" name="Basic"><properties><property name="SizeMinimal" value="100,50"/>
+              <property name="AllowResizeByWidth" value="False"/><property name="AlignmentMargins" value="8,0,8,0"/></properties></item>
+          </items></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 120)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+    }
+
     /// A side panel saved hidden that a script shows makes the fixed page beside it the middle of
     /// the window, not its width, as one saved shown does.
     func testASidePanelAScriptShowsLeavesTheWindowWidthFree() throws {

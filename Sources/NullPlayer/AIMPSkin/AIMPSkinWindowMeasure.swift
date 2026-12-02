@@ -118,12 +118,13 @@ extension AIMPSkinRenderer {
     }
 
     /// The width of the first shown page down `item`'s tree that says `AllowResizeByWidth` False, as
-    /// it measures; nil when none does.
+    /// it measures, with the side `AlignmentMargins` of it and of what holds it; nil when none does.
     private static func fixedStartWidth(_ item: AIMPSkinItem, docking: AIMPSkinLayout) -> CGFloat? {
         let index = docking.flow.skin.index
+        func withMargins(_ width: CGFloat) -> CGFloat { item.layout.slot(CGSize(width: width, height: 0)).width }
         if item.layout.fixedWidth, let name = item.name, index.tabOf[name] != nil {
             let width = docking.size(item).width
-            return width > 0 ? width : nil
+            return width > 0 ? withMargins(width) : nil
         }
         // Not into what is hidden, which takes no room in the window.
         let children = (item.isTabbedGroup
@@ -132,7 +133,7 @@ extension AIMPSkinRenderer {
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
         // between its volume and menu panels): any shown, a script's showing one saved hidden too.
         if children.contains(where: { $0.layout.dock?.isSide == true }) { return nil }
-        return children.lazy.compactMap { fixedStartWidth($0, docking: docking) }.first
+        return children.lazy.compactMap { fixedStartWidth($0, docking: docking) }.first.map(withMargins)
     }
 
     /// A fixed form's size once items that start hidden have been shown: `natural`, grown to the
