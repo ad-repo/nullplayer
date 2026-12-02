@@ -75,9 +75,9 @@ then a byte per frame (some skins 16 more). AIMP 3.0 calls the same layout `MySk
 `ACLIMG32`'s `draw` byte and `layt` spans (0 nine-sliced, 1 tiled, 2 centred), as it copies the
 margins. `MySknImg` counts its fill from 1 (0 and 1 nine-sliced, 2 tiled, 3 centred), and the
 conversion lowers it by one (Lost Minimal, ESET NOD32): Crysis 2 Nanosuite's hex wallpaper, 2,
-repeats down its playlist. NullPlayer reads the fill so, and the columns with fill 1 only: the
-others' include spans it does not yet draw as AIMP does (Lost Minimal's playlist bars, a zero-width
-second span).
+repeats down its playlist. NullPlayer reads the fill so, except that `MySknImg`'s 3 stretches
+(Kibtech's info bar fills its rect in AIMP 5.40, where NullPlayer's centring leaves it bare), and the columns with fill 1 only: the others' include spans it does not
+yet draw as AIMP does (Lost Minimal's playlist bars, a zero-width second span).
 
 ## AIMP 3.0 BMP pictures
 

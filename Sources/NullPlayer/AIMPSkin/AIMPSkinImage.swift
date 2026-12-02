@@ -41,12 +41,12 @@ struct AIMPSkinImage: Sendable {
         case center = 2
 
         /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or `ASEIMG32`'s at 44, which
-        /// AIMP 5.40's conversion copies into it; AIMP 3.0's `MySknImg` counts from 1 (0 and 1
-        /// nine-sliced, 2 tiled, 3 centred), which the conversion lowers by one: Crysis 2 Nanosuite's
-        /// hex wallpaper, 2, repeats down its playlist (`reference/format.md`). An unknown byte
-        /// stretches.
+        /// AIMP 5.40's conversion copies into it. AIMP 3.0's `MySknImg` counts from 1, which the
+        /// conversion lowers by one: its 2 tiles (Crysis 2 Nanosuite's hex wallpaper), and its 3,
+        /// centred once converted, still stretches, as Kibtech's info bar fills in AIMP 5.40
+        /// (`reference/format.md`). An unknown byte stretches.
         init(byte: UInt8, mySknImg: Bool = false) {
-            self = Fill(rawValue: mySknImg ? max(byte, 1) - 1 : byte) ?? .stretch
+            self = mySknImg ? (byte == 2 ? .tile : .stretch) : Fill(rawValue: byte) ?? .stretch
         }
     }
 

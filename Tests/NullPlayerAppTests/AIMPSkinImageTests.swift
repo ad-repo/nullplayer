@@ -159,13 +159,14 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// AIMP 3.0's `MySknImg` counts its fill from 1, which AIMP 5.40's conversion lowers by one:
     /// 1 nine-slices (Lost Minimal's 78-px `MainClient` panel stretches down its window, not
-    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper), 3 centres.
+    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper), and 3, centred once
+    /// converted, still stretches (Kibtech's info bar fills its rect in AIMP 5.40).
     func testAnAIMP3MySknImgPictureCountsItsFillFromOne() {
         let fills = (0...4).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill),
                      tag: "MySknImg") { _, _ in 10 }.fill
         }
-        XCTAssertEqual(fills, [.stretch, .stretch, .tile, .center, .stretch])
+        XCTAssertEqual(fills, [.stretch, .stretch, .tile, .stretch, .stretch])
         let ase = (0...3).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill)) { _, _ in 10 }.fill
         }
