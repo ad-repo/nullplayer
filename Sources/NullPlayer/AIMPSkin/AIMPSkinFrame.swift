@@ -46,11 +46,11 @@ struct AIMPSkinFrame: Sendable {
     func target(at point: CGPoint) -> AIMPSkinTarget? { AIMPSkinTarget.topmost(targets, at: point) }
     /// The tooltip of the control a click at `point` reaches (`target`), shaped as its picture is:
     /// Aurorae's dial is five keys on one 170-px square (shuffle, repeat, previous, play, next),
-    /// and the whole square said "Next track", the topmost. Over a control that takes no clicks (a
-    /// label), its rect.
+    /// and the whole square said "Next track", the topmost. Over a key with none, none: never the
+    /// playing track from a display under it. Where no click lands, a label's over its rect.
     func hint(at point: CGPoint) -> String? {
-        if let target = target(at: point), let hint = hints.last(where: { $0.control == target.control && $0.rect.contains(point) }) {
-            return hint.text
+        if let target = target(at: point) {
+            return hints.last(where: { $0.control == target.control && $0.rect.contains(point) })?.text
         }
         let clickable = Set(targets.map(\.control))
         return hints.last { $0.rect.contains(point) && !clickable.contains($0.control) }?.text

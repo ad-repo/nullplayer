@@ -48,6 +48,9 @@ extension AIMPSkinControl {
             case playingTrack
             /// The volume, after its label.
             case volume(String)
+            /// A key that shows and hides a window: its name, then what a click does to it now
+            /// (AIMP 5.40's `Form.Visible`, "Playlist - hide").
+            case formVisible(name: String, item: String)
         }
 
         /// The script handlers and texts a control names, which what it does is worked out from with
@@ -100,6 +103,7 @@ extension AIMPSkinControl {
             onMouseMove = handlers.onMouseMove
             onMouseLeave = handlers.onMouseLeave
             hint = Self.hint(bindings, text: handlers.hint, strings: index.strings) ?? Self.actionHint(bindings)
+                ?? Self.formHint(bindings) ?? handlers.popupMenu.flatMap { Self.menuHints[$0] }.map(Hint.text)
             let action = bindings["Action"]
             source = action?.source
             if let action, let source = action.source {
@@ -218,6 +222,30 @@ extension AIMPSkinControl {
             guard let link = bindings["Action"], link.pin == "Action", let title = link.source.flatMap(AIMPAction.init)?.title else { return nil }
             return .text(title)
         }
+
+        /// A key bound to a window's `Visible`, or to a docked one's `Visibility` (Aurorae's `PlsBtn`
+        /// and `EQBtn`): AIMP 5.40 names the window and what a click does, "Playlist - hide" or
+        /// "Equalizer - show".
+        private static func formHint(_ bindings: AIMPSkinBindings) -> Hint? {
+            guard let link = bindings["Action"], link.pin == "Visible" || link.pin == "Visibility", let frame = link.source else { return nil }
+            let name: String
+            switch AIMPFormRole(frame) {
+            case .playlist: name = "Playlist"
+            case .equalizer: name = "Equalizer"
+            default: return nil
+            }
+            return .formVisible(name: name, item: frame)
+        }
+
+        /// A menu key's tooltip, AIMP 5.40's own for the menu it opens (`english.lng`'s `pm….h`):
+        /// Aurorae's `MenuBtn` is "Main menu".
+        static let menuHints = [
+            "pmMainMenu": "Main menu", "pmMLMainMenu": "Main menu - music library", "pmQuickOptions": "Quick settings",
+            "pmEqualizer": "Equalizer Settings", "pmAdd": "Add items menu", "pmDelete": "Remove items menu",
+            "pmMLDelete": "Remove items menu", "pmMisc": "Misc menu", "pmMLMisc": "Misc menu", "pmSorting": "Sort items menu",
+            "pmManagePlaylist": "Playlist management", "pmPlaylistList": "Playlists list", "pmNewPlaylist": "New Playlist...",
+            "pmUtilities": "Utilities", "pmMLGroupingPresets": "Grouping Presets", "pmMLLabels": "Labels menu", "pmMLTableViews": "Views",
+        ]
 
         /// The player values a hint may name, as AIMP's own menus call them.
         static let valueNames = [

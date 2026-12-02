@@ -185,7 +185,7 @@ extension AIMPSkinAIMP3.Shape {
                                   "temposlider": "prvTempo", "pitchslider": "prvPitch"]
     /// AIMP's sound-effect sliders, which have no NullPlayer counterpart.
     private static let effects = ["chorus": "prvChorus", "flanger": "prvFlanger", "echo": "prvEcho", "reverb": "prvReverb"]
-    private static let menus = ["menubtn": "pmMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
+    private static let menus = ["menubtn": "pmMainMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
                                 "miscbtn": "pmMisc",
                                 // As AIMP 5.40 opens them under Vega AIO's two keys: the playback
                                 // options (jump to the next playlist, repeat it, stand by) and the

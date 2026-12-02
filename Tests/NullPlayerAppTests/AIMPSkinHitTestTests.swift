@@ -184,6 +184,10 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(frame.hint(at: CGPoint(x: 16, y: 10)), "Next track")
         XCTAssertNil(frame.hint(at: CGPoint(x: 10, y: 10)), "between the keys, where no click lands")
         XCTAssertEqual(frame.hint(at: CGPoint(x: 30, y: 10)), "Title", "a label's over its rect")
+        // A key with no tooltip over a display with one: none, not the display's.
+        frame.hints.append(.init(rect: rect, text: "Artist – Title", control: label))
+        frame.hints.removeAll { $0.control == right }
+        XCTAssertNil(frame.hint(at: CGPoint(x: 16, y: 10)), "over a key with no tooltip")
     }
 
     /// A control held in a smaller one shows its tooltip only over the part that draws.
