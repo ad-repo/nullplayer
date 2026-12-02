@@ -69,6 +69,43 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(alpha(13), 0, "the left corner does not run out past the right edge")
     }
 
+    /// Text wider than its box ends in "..." and fits it, as AIMP 5.40 draws Dark v1.7's track count
+    /// of 15315 in its 34-px display ("1..."); without it the number runs out of both sides (#866).
+    func testADisplaysTextTooWideForItsBoxEndsInAnEllipsis() throws {
+        func inkColumns(ellipsizes: Bool) throws -> ClosedRange<Int>? {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 300, height: 40, bitsPerComponent: 8, bytesPerRow: 300 * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.translateBy(x: 0, y: 40)
+            context.scaleBy(x: 1, y: -1)
+            let box = CGRect(x: 100, y: 8, width: 34, height: 24)
+            AIMPSkinCanvas(context: context, clock: 0).draw("15315", font: AIMPSkinFont(name: "Tahoma", height: 19, bold: false, color: 0xFFFF_FFFF),
+                                                          at: CGPoint(x: box.minX, y: box.midY), centeredIn: box, overflow: ellipsizes ? .ellipsize : .clip)
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            let inked = (0..<300).filter { x in (0..<40).contains { y in bytes[y * 300 * 4 + x * 4 + 3] > 0 } }
+            return inked.first.map { $0...inked.last! }
+        }
+        let spilled = try XCTUnwrap(inkColumns(ellipsizes: false))
+        XCTAssertTrue(spilled.lowerBound < 100 && spilled.upperBound >= 134, "the whole number is wider than the box")
+        let fitted = try XCTUnwrap(inkColumns(ellipsizes: true))
+        XCTAssertTrue(fitted.lowerBound >= 100 && fitted.upperBound < 134, "cut to fit: \(fitted)")
+    }
+
+    /// Where a line starts and the room it ellipsizes to: right-aligned 4 px inside its edge, no
+    /// further left than it; centred in its box; else from where it starts to the clip's edge.
+    func testALinesPlacementFollowsItsAlignment() {
+        let clip = CGRect(x: 10, y: 0, width: 50, height: 12)
+        func place(_ width: CGFloat, box: CGRect? = nil, edge: CGRect? = nil, from x: CGFloat = 14, clip: CGRect? = clip) -> [CGFloat?] {
+            let p = AIMPSkinCanvas.placement(width: width, from: x, centeredIn: box, rightOf: edge, clip: clip)
+            return [p.x, p.room]
+        }
+        XCTAssertEqual(place(20, box: CGRect(x: 0, y: 0, width: 34, height: 12)), [7, 34], "centred in its box")
+        XCTAssertEqual(place(20, edge: clip), [36, 46], "4 px in from the right")
+        XCTAssertEqual(place(60, edge: clip), [10, 46], "no further left than the edge")
+        XCTAssertEqual(place(20, from: 30), [30, 30], "from where it starts")
+        XCTAssertEqual(place(20, clip: nil), [14, nil], "unbounded")
+    }
+
     /// A strip of very many tiny frames makes a frame's picture as it is drawn, not every one up
     /// front: the first, the last, and past the last (clamped) each read their own pixels.
     func testAStripOfManyFramesMakesEachFrameAsItIsDrawn() throws {
