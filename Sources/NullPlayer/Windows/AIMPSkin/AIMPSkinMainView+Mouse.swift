@@ -24,10 +24,12 @@ extension AIMPSkinMainView {
         pointerMoved(to: point)
         runMouseHandlers(at: point)
         // A control's hint, else the playing track: AIMP shows both on hover, and skins like
-        // Cassette-3D have no title display of their own. Drawn by the view, not AppKit's tooltips,
-        // which only show while the app is active.
-        let tip = isInside(convert(event.locationInWindow, from: nil)) ? inputFrame?.hint(at: point)
-            ?? [host.player.artist, host.player.title].filter { !$0.isEmpty }.joined(separator: " – ") : ""
+        // Cassette-3D have no title display of their own. Over a key, only the key's: the track
+        // over a key with none of its own read as what the key does. Drawn by the view, not
+        // AppKit's tooltips, which only show while the app is active.
+        let onKey = inputFrame?.target(at: point).map { !$0.kind.movesWindow } ?? false
+        let track = onKey ? "" : [host.player.artist, host.player.title].filter { !$0.isEmpty }.joined(separator: " – ")
+        let tip = isInside(convert(event.locationInWindow, from: nil)) ? inputFrame?.hint(at: point) ?? track : ""
         hoverTip.point(at: tip, screenPoint: window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? .zero)
     }
 
