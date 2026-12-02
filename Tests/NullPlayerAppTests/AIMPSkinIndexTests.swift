@@ -156,6 +156,39 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 100)
     }
 
+    /// A deck under a plain wrapper with side margins takes the wrapper's margins too, as the page
+    /// path does.
+    func testAWrappedFixedDecksWidthTakesItsWrappersSideMargins() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutContainer" name="Wrap"><properties><property name="AlignmentMargins" value="5,0,5,0"/></properties><items>
+            <item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="320,140"/>
+              <property name="AllowResizeByWidth" value="False"/></properties></item>
+            <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="SizeMinimal" value="200,100"/>
+              <property name="Alignment" value="laClient"/></properties></item>
+          </items></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 330)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+    }
+
+    /// A fixed page's lock takes its side margins and its group's, as its slot in the window does.
+    func testAFixedPagesWidthTakesItsSideMargins() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutTabbedGroup" name="Views"><properties><property name="AlignmentMargins" value="2,0,2,0"/></properties><items>
+            <item class="LayoutContainer" name="Basic"><properties><property name="SizeMinimal" value="100,50"/>
+              <property name="AllowResizeByWidth" value="False"/><property name="AlignmentMargins" value="8,0,8,0"/></properties></item>
+          </items></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 120)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+    }
+
     /// A side panel saved hidden that a script shows makes the fixed page beside it the middle of
     /// the window, not its width, as one saved shown does.
     func testASidePanelAScriptShowsLeavesTheWindowWidthFree() throws {
@@ -172,6 +205,26 @@ final class AIMPSkinIndexTests: XCTestCase {
         var state = AIMPSkinState()
         state.script["Side"].visible = true
         XCTAssertNil(AIMPSkinRenderer.fixedWidth(skin, state: state), "shown by a script: the page is beside it")
+    }
+
+    /// A fixed deck with no `Alignment` runs down from the top across the window, so it holds the
+    /// window to its width though the form lays out as a row (Dark v1.7, #865).
+    func testAnUnalignedFixedDeckOverAClientHoldsTheWidth() throws {
+        let form = """
+        <layout><items>
+          <item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="320,140"/>
+            <property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/></properties></item>
+          <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="SizeMinimal" value="200,100"/>
+            <property name="Alignment" value="laClient"/></properties></item>
+        </items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 320)
+        let inset = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.replacingOccurrences(
+            of: #"<property name="AllowResizeByHeight" value="False"/>"#,
+            with: #"<property name="AllowResizeByHeight" value="False"/><property name="AlignmentMargins" value="10,0,10,0"/>"#).utf8))])
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(inset, state: AIMPSkinState()), 340, "with its side margins")
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(inset, state: AIMPSkinState()), inset.naturalSize(form: nil)?.width)
     }
 
     func testDeclaredPlacementReadsSideAndOffset() throws {
