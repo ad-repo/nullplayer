@@ -150,6 +150,7 @@ final class AIMPSkinResourceTests: XCTestCase {
         XCTAssertNotEqual(player.templateFingerprint("%IN. %T"), before.row)
         XCTAssertNotEqual(player.templateFingerprint("%in"), before.lower, "Dark v1.7's tag writes it lowercase")
         XCTAssertEqual(player.templateFingerprint("%Info"), AIMPSkinPlayerSnapshot().templateFingerprint("%Info"), "a longer field is not the row")
+        XCTAssertEqual(player.templateFingerprint("%IN2"), AIMPSkinPlayerSnapshot().templateFingerprint("%IN2"), "nor one with digits after it")
         XCTAssertNotEqual(player.templateFingerprint("%TC"), before.clock)
         XCTAssertNotEqual(player.templateFingerprint("%DC"), before.day)
     }
