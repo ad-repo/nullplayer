@@ -312,3 +312,53 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
     (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
     unchanged: its key still opens NullPlayer's equalizer.
+49. **The load gate's baseline covers no corpus on this machine** (tooling review, 2026-12-01).
+    `corpus-baseline.tsv` records 45 skins, and the 745-skin crawl the survey above quotes no longer
+    exists. The new crawl (797 skins, rev `c20baa3c`) now sits in `AIMPSkins`, the folder the gate
+    runs over by default (moved there from `AIMPCorpus/skins`, 2026-12-01): `793/797 loaded, 4
+    rejected, 751 unranked`, every script running (4,022 of 4,022). Census kept at
+    `AIMPCorpus/census-c20baa3c.tsv` (`scripts/aimp_skin_census.sh <out> --corpus <folder>`). The 4 rejections are deliberate limits: `AM0002` ASC AS6002S
+    (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. **Done when**
+    the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
+    to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
+50. **The AIMP 5.40 oracle can't be rebuilt** (tooling review, 2026-12-01). The skill and rows 20,
+    23, 27, 44–47 cite measurements made in AIMP 5.40 under Wine. No install exists on this machine,
+    and nothing documents one. Wine itself is here (`~/Applications/Wine Devel.app`, the Sonique
+    oracle's). **Done when** `reference/harness.md` has a § *Rebuilding the oracle install* like
+    `sonique-skin-guide/reference/harness.md`'s (its own prefix under
+    `Application Support/NullPlayer/AIMPOracle`, the AIMP 5.40 installer, the skins folder) and one
+    earlier measurement is reproduced from it.
+51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
+    corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
+    download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
+    only sources and a skin test on top of `wal_corpus_crawl.crawl`. Two faults it hit, and the shared
+    code may already handle: aimp.ru serves the last page again for any page past the end, and its
+    zips name members in cp866. **Done when** it is rebuilt on `wal_corpus_crawl` with the same
+    output, and `reference/harness.md` stops saying "No downloader ships in the repository".
+52. **The catalog's AIMP 2 skins don't import** (crawl, 2026-12-01). aimp.ru ships AIMP 2 skins as
+    `.acs2`: 131 of its 752 zips. They are `ACSP` packages (magic `ACSP 03`), which the engine reads,
+    but `AIMPSkinImporter.fileExtensions` lists only `acs5 acs4 acs3 acs`:
+    `AIMPSkinImporter.unzipSkins` on the catalog's `Minimal.zip` (one member, `Minimal.acs2`) returns
+    no skins, so importing it from the menu installs nothing. **Done when**
+    importing `Minimal.zip` (catalog id 504) installs and shows the skin.
+53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
+    `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
+    matrix over about 20 skins; and check them against AIMP 5.40 (needs row 50). Playlist navigation
+    already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
+    Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
+    confirmed defect is a row of its own.
+54. **Translucent frame bands dock overlapped** (#854; a fix tried and dropped, 2026-12-01). A visible
+    edge is the first pixel of alpha ≥ 200 (`AIMPSkinFrame.visibleEdgeInsets`), so Crysis 2
+    Nanosuite's grey glass band (alpha 65–238 over 8 px) is read as shadow and its equalizer snaps
+    over the deck's band. Tried: a margin is shadow only while its alpha never falls by more than 8
+    and its pixels of alpha 32–159 stay within 64 of one colour; otherwise the edge is its first
+    drawn pixel. It matched all eight skins #854 measured in AIMP 5.40, and moved 110 of 1,962
+    windows (76 skins) when the corpus in `AIMPSkins` was rendered (`AIMP_RENDER_OUT`) and each
+    render's insets compared old against new. Dropped because the moves could not be judged
+    improvements. Two kinds looked wrong: a shadow that dips read as frame (TASCAM CD-RW750's bottom,
+    a detached shadow strip its catalog screenshot shows; Legenda-404's right; Dual C828's bottom:
+    17–35 px out), and a shadow, then a rim (~190), then translucent frame (~130–170) snapped at the
+    shadow's outside where the rim looks like the edge (Gravity – New Year AIO, Vega AIO,
+    WMP12Basit/BS, Rubin, MG_1.1; today's rule snaps past the rim). **Done when** Crysis docks band
+    to band and every other moved window is checked against its catalog screenshot or AIMP 5.40
+    (row 50).
