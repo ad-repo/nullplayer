@@ -28,6 +28,24 @@ enum AIMPSkinTemplate {
         return parser.text(until: [])
     }
 
+    /// The fields and calls `template` names, as the parser reads them (`IN` of `%IN.`, `IF` of
+    /// `%IF(…)`), nested ones too.
+    static func fieldNames(in template: String) -> Set<String> {
+        let chars = Array(template)
+        var names: Set<String> = [], at = 0
+        while at < chars.count {
+            if chars[at] == "%" { at += 1; names.insert(name(in: chars, at: &at)) } else { at += 1 }
+        }
+        return names
+    }
+
+    /// The name of a field or call starting at `at`, which moves past it: its letters and digits.
+    private static func name(in chars: [Character], at: inout Int) -> String {
+        var name = ""
+        while at < chars.count, chars[at].isLetter || chars[at].isNumber { name.append(chars[at]); at += 1 }
+        return name
+    }
+
     private struct Parser {
         let chars: [Character]
         let host: AIMPSkinHostState
@@ -55,8 +73,7 @@ enum AIMPSkinTemplate {
 
         mutating func field() -> String {
             at += 1  // %
-            var name = ""
-            while at < chars.count, chars[at].isLetter || chars[at].isNumber { name.append(chars[at]); at += 1 }
+            let name = AIMPSkinTemplate.name(in: chars, at: &at)
             guard at < chars.count, chars[at] == "(" else { return value(of: name) }
             // Calls nested past 64 are no skin's, and each one is a frame of the stack: the rest of
             // the template reads empty.
@@ -76,14 +93,12 @@ enum AIMPSkinTemplate {
         }
 
         /// Short fields (`%T`) and long ones (`%Title`) both occur. Short ones are case-sensitive
-        /// (`%a` is the artist, `%A` the album); long ones are not (`%playcount`, `%PlayCount`).
+        /// (`%a` is the artist, `%A` the album), except `%IN`, which AIMP reads in any case (Dark
+        /// v1.7's `%in`); long ones are not (`%playcount`, `%PlayCount`).
         func value(of field: String) -> String {
             if let variable = variables[field.lowercased()] { return variable }
             let player = host.player
             switch field {
-            // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
-            // in AIMP 5.40).
-            case "IN": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
             // AIMP 3's short fields, which AIMP 5.40 still reads though its list no longer names them
             // (seen in AIMP 5.40 with Tunes' `%TN` and Eclipse's `%RT / 5.00` and `%TC %DC`): the
             // track number (empty untagged), the clock and today's date in AIMP's own forms (as
@@ -106,6 +121,9 @@ enum AIMPSkinTemplate {
             default: break
             }
             switch field.lowercased() {
+            // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
+            // in AIMP 5.40), and reads it in any case: Dark v1.7's playing-track tag writes `%in`.
+            case "in": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
             // `%FileFormat` is the type AIMP names the file by, which NullPlayer takes from its
             // extension as `%E` does, and `%FileName` the name without it: the Windows Media Player
             // skins write `%FileName.%FileFormat`, Office 2016 `%IF(%FileFormat,%FileFormat, ,)...`.

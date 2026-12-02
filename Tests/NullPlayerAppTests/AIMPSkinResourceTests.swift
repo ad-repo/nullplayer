@@ -141,13 +141,16 @@ final class AIMPSkinResourceTests: XCTestCase {
     /// shows them, and only there: the clock does not move a title's.
     func testTheTemplateFingerprintFollowsWhatTheTemplateShows() {
         var player = AIMPSkinPlayerSnapshot()
-        let before = (title: player.templateFingerprint("%T"), row: player.templateFingerprint("%IN. %T"),
+        let before = (title: player.templateFingerprint("%T"), row: player.templateFingerprint("%IN. %T"), lower: player.templateFingerprint("%in"),
                       clock: player.templateFingerprint("%TC"), day: player.templateFingerprint("%DC"))
         player.playlistIndex += 1
         player.timeOfDay += 1
         player.today = Date(timeIntervalSince1970: 86_400 * 400)
         XCTAssertEqual(player.templateFingerprint("%T"), before.title)
         XCTAssertNotEqual(player.templateFingerprint("%IN. %T"), before.row)
+        XCTAssertNotEqual(player.templateFingerprint("%in"), before.lower, "Dark v1.7's tag writes it lowercase")
+        XCTAssertEqual(player.templateFingerprint("%Info"), AIMPSkinPlayerSnapshot().templateFingerprint("%Info"), "a longer field is not the row")
+        XCTAssertEqual(player.templateFingerprint("%IN2"), AIMPSkinPlayerSnapshot().templateFingerprint("%IN2"), "nor one with digits after it")
         XCTAssertNotEqual(player.templateFingerprint("%TC"), before.clock)
         XCTAssertNotEqual(player.templateFingerprint("%DC"), before.day)
     }
