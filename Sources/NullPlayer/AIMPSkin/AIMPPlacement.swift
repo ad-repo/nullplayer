@@ -1,9 +1,10 @@
 import CoreGraphics
 
 /// Delphi's anchors, as AIMP places a control in its parent (`PlaceInfo`): anchored to both sides
-/// of an axis, it stretches between the margins; to one, it keeps that margin; to neither, it keeps
-/// the margins' proportion, or the middle when it has none (Mayak-232's reel hubs in their 118-px
-/// panels).
+/// of an axis, it stretches between the margins; to one, it keeps that margin; to neither, it moves
+/// by half the parent's change, keeping its distance from the middle (Elabore's seven transport
+/// keys stay a group in the middle of a stretched deck in AIMP 5.40; Mayak-232's reel hubs, with
+/// no margins, sit in the middle of their 118-px panels).
 enum AIMPPlacement {
     /// `anchors` and `margins` left, top, right, bottom; nil when either is not four numbers.
     static func rect(anchors: [Int], margins: [Int], size: CGSize, in parent: CGRect) -> CGRect? {
@@ -16,8 +17,7 @@ enum AIMPPlacement {
             case (true, false): return (CGFloat(mLow), size)
             case (false, true): return (total - CGFloat(mHigh) - size, size)
             case (false, false):
-                let span = CGFloat(mLow) + CGFloat(mHigh)
-                return (span == 0 ? ((total - size) / 2).rounded() : (CGFloat(mLow) * (total - size) / span).rounded(), size)
+                return ((CGFloat(mLow) + (total - CGFloat(mLow) - size - CGFloat(mHigh)) / 2).rounded(), size)
             }
         }
         let (x, w) = axis(anchors[0], anchors[2], margins[0], margins[2], size.width, parent.width)
