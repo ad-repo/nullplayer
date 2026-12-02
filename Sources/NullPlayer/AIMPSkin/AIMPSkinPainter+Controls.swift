@@ -57,7 +57,7 @@ extension AIMPSkinPainter {
         canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,
                     clippedTo: isButton ? nil : rect, scrolls: running, rightAligned: alignment == .right,
-                    alignedIn: isButton ? box : nil)
+                    alignedIn: isButton ? box : nil, ellipsizes: key.role == .textDisplay)
     }
 
     /// `places` frames of a digit strip (0–9 first), zero-padded, left to right, each overlapping

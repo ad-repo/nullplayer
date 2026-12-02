@@ -280,10 +280,17 @@ struct AIMPSkinCanvas {
     /// One line, vertically centred on `at.y`; `Segoe UI` and other Windows faces fall back to the
     /// system font. Centred in `box` when given; right-aligned 4 px inside `clip` (less where it would not fit); a line that
     /// `scrolls` and is too long for `clip` runs leftward at 30 px a second, the next pass a gap behind.
+    /// One that `ellipsizes` and is too long for its room ends in "..." and fits it, as AIMP 5.40
+    /// draws a display's text (Dark v1.7's track count of 15315 in 34 px: "1...").
     func draw(_ text: String, font: AIMPSkinFont, at point: CGPoint, centeredIn box: CGRect?, clippedTo clip: CGRect? = nil,
-              scrolls: Bool = false, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil) {
+              scrolls: Bool = false, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil, ellipsizes: Bool = false) {
         let ctFont = font.ctFont(on: fonts)
-        let line = CTLineCreateWithAttributedString(AIMPSkinText.styled(text, font: font, shelf: fonts))
+        var line = CTLineCreateWithAttributedString(AIMPSkinText.styled(text, font: font, shelf: fonts))
+        if ellipsizes, !scrolls, let room = room(box: box, clip: clip, from: point.x, rightAligned: rightAligned, alignBox: alignBox),
+           CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) > room {
+            let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
+            line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
+        }
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
         var x = box.map { $0.midX - CGFloat(width) / 2 } ?? point.x
         // Text that only just fits takes the inset rather than running out of the left edge (AIMP
@@ -305,5 +312,13 @@ struct AIMPSkinCanvas {
             CTLineDraw(line, context)
         }
         context.restoreGState()
+    }
+
+    /// The width a line has before it runs out of its box: the centring box, else from `x` (or the
+    /// right alignment's 4-px inset) to the clip's edge; nil when nothing bounds it.
+    private func room(box: CGRect?, clip: CGRect?, from x: CGFloat, rightAligned: Bool, alignBox: CGRect?) -> CGFloat? {
+        if let box { return box.width }
+        if rightAligned, let edge = alignBox ?? clip { return edge.width - 4 }
+        return clip.map { $0.maxX - x }
     }
 }
