@@ -157,6 +157,21 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(drawn, [0, 4, 8], "the edge repeats every 4 px, not stretched to one 3-px bar")
     }
 
+    /// AIMP 3.0's `MySknImg` counts its fill from 1, which AIMP 5.40's conversion lowers by one:
+    /// 1 nine-slices (Lost Minimal's 78-px `MainClient` panel stretches down its window, not
+    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper), 3 centres.
+    func testAnAIMP3MySknImgPictureCountsItsFillFromOne() {
+        let fills = (0...4).map { fill in
+            Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill),
+                     tag: "MySknImg") { _, _ in 10 }.fill
+        }
+        XCTAssertEqual(fills, [.stretch, .stretch, .tile, .center, .stretch])
+        let ase = (0...3).map { fill in
+            Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill)) { _, _ in 10 }.fill
+        }
+        XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch], "ASEIMG32's counts from 0, as ACLIMG32's")
+    }
+
     /// An `ASEIMG32` that fills by tiling and names two columns is drawn by its columns, not tiled,
     /// as `ACLIMG32` draws them (SKUMFUK2's playlist tabs, 311×23, fill 1, columns 204 and 311).
     func testAnAIMP3PictureThatTilesStillStretchesItsColumns() throws {
@@ -285,10 +300,10 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
     private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
-                            columns: [Int]? = nil, fill: UInt8 = 0, blue: (Int, Int) -> UInt8,
+                            columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32", blue: (Int, Int) -> UInt8,
                             onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
         var header = [UInt8](repeating: 0, count: 70)
-        header.replaceSubrange(0..<8, with: Array("ASEIMG32".utf8))
+        header.replaceSubrange(0..<8, with: Array(tag.utf8))
         func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
         put(frames, at: 18)
         header[27] = stacked ? 1 : 0

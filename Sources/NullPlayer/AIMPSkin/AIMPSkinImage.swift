@@ -41,11 +41,12 @@ struct AIMPSkinImage: Sendable {
         case center = 2
 
         /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or `ASEIMG32`'s at 44, which
-        /// AIMP 5.40's conversion copies into it (`reference/format.md`). An unknown byte stretches.
-        /// `ASEIMG32`'s 2 tiles, though its conversion's is centred: Crysis 2 Nanosuite's hex
-        /// wallpaper repeats down its playlist in AIMP 5.40.
-        init(byte: UInt8, aseimg32: Bool = false) {
-            self = aseimg32 && byte == 2 ? .tile : Fill(rawValue: byte) ?? .stretch
+        /// AIMP 5.40's conversion copies into it; AIMP 3.0's `MySknImg` counts from 1 (0 and 1
+        /// nine-sliced, 2 tiled, 3 centred), which the conversion lowers by one: Crysis 2 Nanosuite's
+        /// hex wallpaper, 2, repeats down its playlist (`reference/format.md`). An unknown byte
+        /// stretches.
+        init(byte: UInt8, mySknImg: Bool = false) {
+            self = Fill(rawValue: mySknImg ? max(byte, 1) - 1 : byte) ?? .stretch
         }
     }
 
@@ -325,18 +326,17 @@ struct AIMPSkinImage: Sendable {
         return (chunks["bits"], false)
     }
 
-    /// `ASEIMG32`: a 70-byte header, then the pixels.
+    /// `ASEIMG32` or `MySknImg`: a 70-byte header, then the pixels.
     private static func ase(_ data: Data, name: String) throws -> Header {
         let header = AIMPSkinBytes(data, code: .entryUnreadable)
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // The fill byte reads as `ACLIMG32`'s, which AIMP 5.40's conversion copies it into
-        // (`reference/format.md`). Columns are read with fill 1 only: the conversion keeps them for
-        // every fill, but fill 0's include spans NullPlayer does not yet draw as AIMP does (Lost
-        // Minimal's zero-width second span).
+        // Columns are read with fill 1 only: the conversion keeps them for every fill, but the
+        // others' include spans NullPlayer does not yet draw as AIMP does (Lost Minimal's playlist
+        // bars, a zero-width second span).
         let fill = try header.u8(at: 44)
-        layout.fill = Fill(byte: fill, aseimg32: true)
+        layout.fill = Fill(byte: fill, mySknImg: data.prefix(8) == Data("MySknImg".utf8))
         if fill == 1 { layout.columns = try columns(header, at: 45) }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
