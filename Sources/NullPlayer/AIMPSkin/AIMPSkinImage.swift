@@ -16,8 +16,9 @@ import Foundation
 /// An image with no pixel chunk is a solid fill AIMP stores as a colour: it has no pixels.
 ///
 /// `.acs3` skins store `ASEIMG32` instead: a 70-byte header (u32 version, u32 pixel bytes, u32 frame
-/// count at 18, u8 stacked at 27, 4 × u32 nine-slice margins at 28, u32 width and height at 62),
-/// the same premultiplied BGRA pixels, then a byte per frame.
+/// count at 18, u8 stacked at 27, 4 × u32 nine-slice margins at 28, u8 how it fills at 44, the two
+/// stretched columns at 45, u32 width and height at 62), the same premultiplied BGRA pixels, then
+/// a byte per frame.
 struct AIMPSkinImage: Sendable {
     struct Margins: Equatable, Sendable {
         var left = 0, top = 0, right = 0, bottom = 0
@@ -38,6 +39,14 @@ struct AIMPSkinImage: Sendable {
         /// At its own size in the middle (2: glyphs on flat keys, Soot's 50-px play icon on its
         /// 240-px key).
         case center = 2
+
+        /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or `ASEIMG32`'s at 44, which
+        /// AIMP 5.40's conversion copies into it (`reference/format.md`). An unknown byte stretches.
+        /// `ASEIMG32`'s 2 tiles, though its conversion's is centred: Crysis 2 Nanosuite's hex
+        /// wallpaper repeats down its playlist in AIMP 5.40.
+        init(byte: UInt8, aseimg32: Bool = false) {
+            self = aseimg32 && byte == 2 ? .tile : Fill(rawValue: byte) ?? .stretch
+        }
     }
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
@@ -281,7 +290,7 @@ struct AIMPSkinImage: Sendable {
             throw AIMPSkinFinding(.entryUnreadable, "\(name) has \(raw.end - 12) bytes for \(width)×\(height).")
         }
         var layout = Layout()
-        if let draw = chunks["draw"], draw.end >= 5 { layout.fill = Fill(rawValue: try draw.u8(at: 4)) ?? .stretch }
+        if let draw = chunks["draw"], draw.end >= 5 { layout.fill = Fill(byte: try draw.u8(at: 4)) }
         if let layt = chunks["layt"] {
             layout.stacked = try layt.end >= 1 && layt.u8(at: 0) == 1
             if layt.end >= 5 { layout.frames = max(1, try layt.u32(at: 1)) }
@@ -322,18 +331,13 @@ struct AIMPSkinImage: Sendable {
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // u8 at 44 is how it fills and the four u32 at 45 its two stretch columns: AIMP 5.40's
-        // conversion to `.acs5` copies both into `ACLIMG32`'s draw byte and spans unchanged (all
-        // 12,883 pictures of the 94 converted `.acs3` skins), so they read as there. 1 tiles
-        // (Elabore's 11-px equalizer grid column, repeated across its 188-px box); 2, centred in
-        // `ACLIMG32`, also tiles here: Crysis 2 Nanosuite's 28×25 hex wallpaper repeats down its
-        // playlist, as AIMP 5.40 draws it. Columns given stretch whatever the fill (RealPlayer 11's
-        // bottom panel, `ACLIMG32`).
-        switch try header.u8(at: 44) {
-        case 1, 2: layout.fill = .tile
-        default: break
-        }
-        layout.columns = try columns(header, at: 45)
+        // The fill byte reads as `ACLIMG32`'s, which AIMP 5.40's conversion copies it into
+        // (`reference/format.md`). Columns are read with fill 1 only: the conversion keeps them for
+        // every fill, but fill 0's include spans NullPlayer does not yet draw as AIMP does (Lost
+        // Minimal's zero-width second span).
+        let fill = try header.u8(at: 44)
+        layout.fill = Fill(byte: fill, aseimg32: true)
+        if fill == 1 { layout.columns = try columns(header, at: 45) }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a

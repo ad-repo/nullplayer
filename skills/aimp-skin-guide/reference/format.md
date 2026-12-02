@@ -73,8 +73,9 @@ then a byte per frame (some skins 16 more). AIMP 3.0 calls the same layout `MySk
 45 are two columns `x, width, x, width` that share the extra width while the rest keeps its size
 (Vega AIO's transport panel): AIMP 5.40's conversion to `.acs5` copies them unchanged into
 `ACLIMG32`'s `draw` byte and `layt` spans (0 nine-sliced, 1 tiled, 2 centred), as it copies the
-margins. NullPlayer reads them so, except that 2 tiles (Crysis 2 Nanosuite's hex wallpaper repeats
-down its playlist in AIMP 5.40); columns given stretch whatever the fill.
+margins. NullPlayer reads the fill so, except that 2 tiles (Crysis 2 Nanosuite's hex wallpaper
+repeats down its playlist in AIMP 5.40), and reads the columns with fill 1 only: fill 0's include
+spans it does not yet draw as AIMP does (Lost Minimal's playlist bars, a zero-width second span).
 
 ## AIMP 3.0 BMP pictures
 
