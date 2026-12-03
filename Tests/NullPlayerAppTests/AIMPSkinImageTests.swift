@@ -159,19 +159,78 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// AIMP 3.0's `MySknImg` counts its fill from 1, which AIMP 5.40's conversion lowers by one:
     /// 1 nine-slices (Lost Minimal's 78-px `MainClient` panel stretches down its window, not
-    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper). Neither `.acs3` header
-    /// centres: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel fills its rect in AIMP 5.40), and
-    /// `MySknImg`'s 3 stretches.
+    /// repeated every 78 px), 2 tiles (Crysis 2 Nanosuite's hex wallpaper), 3 centres. `ASEIMG32`'s
+    /// counts from 0, as `ACLIMG32`'s does.
     func testAnAIMP3PictureReadsItsFillByItsHeader() {
         let fills = (0...4).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill),
                      tag: "MySknImg") { _, _ in 10 }.fill
         }
-        XCTAssertEqual(fills, [.stretch, .stretch, .tile, .stretch, .stretch])
+        XCTAssertEqual(fills, [.stretch, .stretch, .tile, .center, .stretch])
         let ase = (0...3).map { fill in
             Self.ase(width: 2, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(), fill: UInt8(fill)) { _, _ in 10 }.fill
         }
-        XCTAssertEqual(ase, [.stretch, .tile, .tile, .stretch], "ASEIMG32's counts from 0, and its 2 tiles")
+        XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch])
+    }
+
+    /// A centred picture with margins keeps its middle its size and stretches its margins over the
+    /// rest, shared by their widths, the near one rounded (AIMP 5.40, ad-repo/nullplayer#874):
+    /// Kvadro Dark's 4-px group header, sliced 1 and 1, is a rule the width of the header, not a
+    /// 4-px dot in its middle.
+    func testACentredPictureWithMarginsStretchesItsMarginsAndKeepsItsMiddle() throws {
+        // Sliced 1 and 1: blue 10, then a 2-px middle of 20, then 30.
+        let rule = Self.ase(width: 4, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                            margins: [1, 0, 1, 0], fill: 2) { x, _ in x == 0 ? 10 : x < 3 ? 20 : 30 }
+        XCTAssertEqual(rule.fill, .center)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(rule, in: CGRect(x: 0, y: 0, width: 9, height: 1)),
+                       CGRect(x: 0, y: 0, width: 9, height: 1), "drawn over the whole rect")
+        // 7 px to share, 3.5 each: the near margin takes 4.
+        XCTAssertEqual(try Self.painted(rule, width: 9, height: 1)[0], [10, 10, 10, 10, 20, 20, 30, 30, 30])
+        // Sliced 2 and 8 around a 2-px middle: in 62 px, 60 shared 12 and 48 (AIMP: 2 and 8 around
+        // 10 in 120 px are 22 and 88).
+        let uneven = Self.ase(width: 12, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                              margins: [2, 0, 8, 0], fill: 2) { x, _ in x < 2 ? 10 : x < 4 ? 20 : 30 }
+        let row = try Self.painted(uneven, width: 62, height: 1)[0]
+        XCTAssertEqual([row.filter { $0 == 10 }.count, row.filter { $0 == 20 }.count, row.filter { $0 == 30 }.count], [12, 2, 48])
+        // A rect over 4,096 px is sliced once into a cached raster, the same way round.
+        let large = try Self.painted(rule, width: 100, height: 50)[25]
+        XCTAssertEqual([large.filter { $0 == 10 }.count, large.filter { $0 == 20 }.count, large.filter { $0 == 30 }.count], [49, 2, 49])
+    }
+
+    /// Along a side with no margins, a centred picture with margins on the other stretches whole
+    /// (AIMP 5.40 draws a 20-px picture sliced 3 and 3 across, none down, three times as tall in a
+    /// 60-px rect), not at its own height in the middle.
+    func testACentredPictureStretchesAlongTheSideWithoutMargins() throws {
+        let image = Self.ase(width: 4, height: 2, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             margins: [1, 0, 1, 0], fill: 2) { _, y in y == 0 ? 10 : 20 }
+        let rows = try Self.painted(image, width: 9, height: 6)
+        // Smoothed where the two rows meet; the top and bottom reach the rect's edges.
+        XCTAssertEqual([0, 1, 4, 5].map { rows[$0][4] }, [10, 10, 20, 20])
+    }
+
+    /// A stretch span of no width takes none of a wider rect's extra width: the other takes it all
+    /// (Kibtech skin AIO's 20-px top panel, columns 10–19 and 20–20, fills its info bar in AIMP 5.40;
+    /// centred, it left the bar bare but for one 20-px square).
+    func testAStretchSpanOfNoWidthLeavesTheExtraToTheOther() throws {
+        let image = Self.ase(width: 20, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [10, 10, 20, 0], fill: 2) { x, _ in x < 10 ? 10 : 20 }
+        XCTAssertEqual(image.fill, .center)
+        XCTAssertNotNil(image.drawnStretch)
+        let row = try Self.painted(image, width: 60, height: 1)[0]
+        XCTAssertEqual(Array(row.prefix(10)), Array(repeating: 10, count: 10), "the first ten columns keep their size")
+        XCTAssertEqual(Array(row.dropFirst(10)), Array(repeating: 20, count: 50), "columns 10–19 take the rest, to the right edge")
+    }
+
+    /// Stretch columns are drawn over a picture's nine-slice margins (AIMP 5.40: a 20-px test
+    /// picture sliced 3 and 3 with columns 8–9 and 12–13 stretches by its columns, drawn 0 or 2).
+    func testStretchColumnsWinOverMargins() throws {
+        // A 6-px picture: blue 10, then a 1-px stretched column of blue 20, then blue 30; sliced 1 and 1.
+        let image = Self.ase(width: 6, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             margins: [1, 0, 1, 0], columns: [2, 1, 4, 1], fill: 0) { x, _ in x < 2 ? 10 : x < 4 ? 20 : 30 }
+        XCTAssertNotNil(image.drawnStretch)
+        let row = try Self.painted(image, width: 16, height: 1)[0]
+        XCTAssertEqual(row.filter { $0 == 10 }.count, 2, "the left two keep their size, not the left one alone")
+        XCTAssertEqual(row.last, 30)
     }
 
     /// An `ASEIMG32` that fills by tiling and names two columns is drawn by its columns, not tiled,
@@ -219,7 +278,7 @@ final class AIMPSkinImageTests: XCTestCase {
     /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
     /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.
     func testAStretchedCentredPictureIsDrawnOverTheWholeRect() throws {
-        func acl(width: Int, height: Int, frames: Int, columns: [Int]?) -> AIMPSkinImage {
+        func acl(width: Int, height: Int, frames: Int, columns: [Int]?, flags: Int = 1) -> AIMPSkinImage {
             let u32 = AIMPTestProject.u32
             let pixels = Data(repeating: 0xFF, count: width * height * 4)
             var data = Data("ACLIMG32".utf8) + Data(count: 8)
@@ -228,7 +287,7 @@ final class AIMPSkinImageTests: XCTestCase {
             var layt = Data([0]) + u32(frames) + Data(count: 32) + Data([0])
             layt += (columns ?? [0, 0, 0, 0]).reduce(Data()) { $0 + u32($1) }
             data += Data("layt".utf8) + u32(layt.count) + layt
-            data += Data("draw".utf8) + u32(5) + u32(1) + Data([2])
+            data += Data("draw".utf8) + u32(5) + u32(flags) + Data([2])
             return try! AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
         }
         let rect = CGRect(x: 0, y: 0, width: 60, height: 20)
@@ -239,10 +298,17 @@ final class AIMPSkinImageTests: XCTestCase {
 
         let centred = acl(width: 20, height: 10, frames: 1, columns: nil)
         XCTAssertEqual(AIMPSkinCanvas.drawnRect(centred, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
-        // Frames side by side are narrower than the picture: its columns do not draw, so it stays centred.
+        // Frames side by side each take the columns (AIMP 5.40 stretches a two-frame strip's first
+        // frame by them).
         let strip = acl(width: 40, height: 10, frames: 2, columns: [5, 2, 12, 2])
-        XCTAssertNil(strip.drawnStretch)
-        XCTAssertEqual(AIMPSkinCanvas.drawnRect(strip, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
+        // Bit 1 of `draw`'s first word turns the columns off (Terran's window frame, AIMP 5.40).
+        XCTAssertNil(acl(width: 20, height: 10, frames: 1, columns: [5, 2, 12, 2], flags: 3).drawnStretch)
+        XCTAssertNotNil(strip.drawnStretch)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(strip, in: rect), rect)
+        // Columns that fit across the strip but not a frame are not drawn: it stays centred.
+        let wide = acl(width: 40, height: 10, frames: 2, columns: [5, 2, 30, 2])
+        XCTAssertNil(wide.drawnStretch)
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(wide, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
     }
 
     func testCoversBlurOncePerCoverAndLevel() throws {
@@ -326,6 +392,18 @@ final class AIMPSkinImageTests: XCTestCase {
             onDecode()
             return data
         }
+    }
+
+    /// `image` painted into a `width`×`height` rect: each row's blue, top row first.
+    private static func painted(_ image: AIMPSkinImage, width: Int, height: Int) throws -> [[UInt8]] {
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return (0..<height).map { y in (0..<width).map { x in bytes[(y * width + x) * 4 + 2] } }
     }
 
     private static func blue(_ image: CGImage?) -> [UInt8] {
