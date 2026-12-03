@@ -196,7 +196,7 @@ Reviewers may close PRs that:
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the project's GPL-3.0 license.
+By contributing, you agree that your contributions are licensed under the project's license (GPL-3.0-only with the app store distribution permission in [LICENSE](LICENSE)), and you allow the project maintainer to relicense them under other terms in future.
 
 ## Questions?
 
