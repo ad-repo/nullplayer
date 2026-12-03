@@ -467,7 +467,8 @@ extension AIMPSkinLayout {
         let caption = key.showsText ? flow.text(control) : ""
         // A left-aligned key whose caption opens with spaces leaves them for its centred glyph
         // (Unsquareable's radios: a 22-px circle, then "       Light", in a box as wide as its words).
-        let glyphFirst = key.isKey && image?.fill == .center && control.text.isLeftJustified && flow.displayText(control).first == " "
+        let glyph = image.map { $0.fill == .center && $0.margins == .init() && $0.drawnStretch == nil } ?? false
+        let glyphFirst = key.isKey && glyph && control.text.isLeftJustified && flow.displayText(control).first == " "
         func look(_ frame: Int) -> Look { .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst) }
         var frame = key.fixedFrame
         // Off, in its disabled frame (the fourth of four), and not clicked.

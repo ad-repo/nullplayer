@@ -17,7 +17,8 @@ struct AIMPSkinCanvas {
 
     /// A frame filling `rect` as its picture says (`AIMPSkinImage.Fill`): centred at its own size, or
     /// nine-sliced, the margins' corners unscaled, edges and middle stretched (tiled); a picture
-    /// with stretch columns (rows) keeps all but those two columns (rows) their size.
+    /// with stretch columns (rows) keeps all but those two columns (rows) their size. A centred
+    /// picture with margins is nine-sliced the other way round (`nineSlice`).
     func paint(_ image: AIMPSkinImage?, in rect: CGRect, frame: Int = 0) {
         guard let image, let source = image.frame(frame), rect.width > 0, rect.height > 0 else { return }
         let m = image.margins
@@ -26,13 +27,11 @@ struct AIMPSkinCanvas {
             paint(source, stretching: stretch.spans, down: stretch.down, in: rect)
             return
         }
-        switch image.fill {
-        case .center where rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh):
+        let centred = image.fill == .center && rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh)
+        if centred, m == .init() {
             drawUpright(source, in: CGRect(x: (rect.midX - CGFloat(sw) / 2).rounded(.down), y: (rect.midY - CGFloat(sh) / 2).rounded(.down),
                                            width: CGFloat(sw), height: CGFloat(sh)))
             return
-        default:
-            break
         }
         let tiled = image.fill == .tile
         guard m != .init(), m.left + m.right <= sw, m.top + m.bottom <= sh else {
@@ -45,22 +44,24 @@ struct AIMPSkinCanvas {
         let device = context.userSpaceToDeviceSpaceTransform
         let scale = (device.a * device.a + device.b * device.b).squareRoot()
         if rect.width * rect.height > 4_096, scale > 0,
-           let sliced = Self.sliced(source, margins: m, tiled: tiled, width: Int((rect.width * scale).rounded()),
+           let sliced = Self.sliced(source, margins: m, tiled: tiled, insideOut: centred, width: Int((rect.width * scale).rounded()),
                                     height: Int((rect.height * scale).rounded()), scale: scale) {
             drawUpright(sliced, in: rect)
             return
         }
-        nineSlice(source, margins: m, tiled: tiled, in: rect)
+        nineSlice(source, margins: m, tiled: tiled, insideOut: centred, in: rect)
     }
 
     /// `source` over `rect` by its two stretch spans, across it (columns) or `down` it (rows):
-    /// fixed, stretched, fixed, stretched, fixed, each stretched span taking half the change.
+    /// fixed, stretched, fixed, stretched, fixed, each stretched span taking half the change (the
+    /// near one the smaller half), or all of it where the other has no width (AIMP 5.40).
     private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, in rect: CGRect) {
         let (l, r) = (spans.left, spans.right)
         let length = down ? source.height : source.width, room = down ? rect.height : rect.width
         let extra = room - CGFloat(length)
-        let sizes = [CGFloat(l.lowerBound), CGFloat(l.count) + (extra / 2).rounded(.down), CGFloat(r.lowerBound - l.upperBound),
-                     CGFloat(r.count) + extra - (extra / 2).rounded(.down), CGFloat(length - r.upperBound)]
+        let toLeft = l.isEmpty ? 0 : r.isEmpty ? extra : (extra / 2).rounded(.down)
+        let sizes = [CGFloat(l.lowerBound), CGFloat(l.count) + toLeft, CGFloat(r.lowerBound - l.upperBound),
+                     CGFloat(r.count) + extra - toLeft, CGFloat(length - r.upperBound)]
         let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
         let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, length - r.upperBound]
         // Pieces longer than the rect are cut at its edge, not drawn over what is beside it: the
@@ -97,6 +98,7 @@ struct AIMPSkinCanvas {
         let source: ObjectIdentifier
         let margins: [Int]
         let tiled: Bool
+        let insideOut: Bool
         let width: Int
         let height: Int
         /// The device pixels a skin pixel: one raster at 1× and at 2× has corners of two sizes.
@@ -107,11 +109,11 @@ struct AIMPSkinCanvas {
     private static let slicings = AIMPSkinCache<Sliced, AIMPDerivedImage>(limit: 64, byteLimit: 256 << 20) { $0.image?.aimpCacheBytes ?? 0 }
 
     /// `source` nine-sliced by `margins` into `width`×`height` device pixels, `scale` of them a skin pixel.
-    private static func sliced(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool, width: Int, height: Int,
-                               scale: CGFloat) -> CGImage? {
+    private static func sliced(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool, insideOut: Bool,
+                               width: Int, height: Int, scale: CGFloat) -> CGImage? {
         guard width > 0, height > 0, width * height <= 16_000_000 else { return nil }
         let key = Sliced(source: ObjectIdentifier(source), margins: [m.left, m.top, m.right, m.bottom], tiled: tiled,
-                         width: width, height: height, scale: scale)
+                         insideOut: insideOut, width: width, height: height, scale: scale)
         return slicings.value(key, isValid: { $0.isMade(from: source) }) {
             guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                           space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -119,7 +121,8 @@ struct AIMPSkinCanvas {
             context.translateBy(x: 0, y: CGFloat(height))
             context.scaleBy(x: scale, y: -scale)
             AIMPSkinCanvas(context: context, clock: 0)
-                .nineSlice(source, margins: m, tiled: tiled, in: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
+                .nineSlice(source, margins: m, tiled: tiled, insideOut: insideOut,
+                           in: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
             return AIMPDerivedImage(source: source, image: context.makeImage())
         }.image
     }
@@ -127,19 +130,35 @@ struct AIMPSkinCanvas {
     /// `source`'s corners unscaled, its edges and middle stretched over `rect`, or repeated when it
     /// tiles: AIMP keeps a tiled picture's margins too (Terran's 616-px window frame over its 660-px
     /// window, its right corners at the right edge, not a second left edge past a cut-off first copy).
-    private func nineSlice(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool = false, in rect: CGRect) {
+    ///
+    /// `insideOut` (a centred picture, in a rect no smaller than it): the middle keeps its size and
+    /// the margins stretch over the rest, shared by their widths, the near one rounded; along a side
+    /// with no margins the picture stretches whole. AIMP 5.40 draws Kvadro Dark's 4-px group header,
+    /// sliced 1 and 1, as a rule the width of the header, and a 20-px test picture sliced 2 and 8 in
+    /// 120 px as 22, 10 and 88.
+    private func nineSlice(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool = false, insideOut: Bool = false,
+                           in rect: CGRect) {
         let sw = source.width, sh = source.height
         // Margins wider or taller than the rect keep their corners unscaled, cut at its edge (as a
         // large picture's pre-sliced raster is at its bounds), not drawn over what is beside it.
         let overflows = CGFloat(m.left + m.right) > rect.width || CGFloat(m.top + m.bottom) > rect.height
         if overflows { context.saveGState(); context.clip(to: rect) }
         defer { if overflows { context.restoreGState() } }
-        let xs = [(0, m.left, rect.minX, rect.minX + CGFloat(m.left)),
-                  (m.left, sw - m.right, rect.minX + CGFloat(m.left), rect.maxX - CGFloat(m.right)),
-                  (sw - m.right, sw, rect.maxX - CGFloat(m.right), rect.maxX)]
-        let ys = [(0, m.top, rect.minY, rect.minY + CGFloat(m.top)),
-                  (m.top, sh - m.bottom, rect.minY + CGFloat(m.top), rect.maxY - CGFloat(m.bottom)),
-                  (sh - m.bottom, sh, rect.maxY - CGFloat(m.bottom), rect.maxY)]
+        /// How far the near and far margins reach into `extent`.
+        func bands(_ near: Int, _ far: Int, of size: Int, in extent: CGFloat) -> (CGFloat, CGFloat) {
+            guard insideOut, near + far > 0 else { return (CGFloat(near), CGFloat(far)) }
+            let rest = extent - CGFloat(size - near - far)
+            let reach = (rest * CGFloat(near) / CGFloat(near + far)).rounded()
+            return (reach, rest - reach)
+        }
+        let (left, right) = bands(m.left, m.right, of: sw, in: rect.width)
+        let (top, bottom) = bands(m.top, m.bottom, of: sh, in: rect.height)
+        let xs = [(0, m.left, rect.minX, rect.minX + left),
+                  (m.left, sw - m.right, rect.minX + left, rect.maxX - right),
+                  (sw - m.right, sw, rect.maxX - right, rect.maxX)]
+        let ys = [(0, m.top, rect.minY, rect.minY + top),
+                  (m.top, sh - m.bottom, rect.minY + top, rect.maxY - bottom),
+                  (sh - m.bottom, sh, rect.maxY - bottom, rect.maxY)]
         for (sx0, sx1, dx0, dx1) in xs where sx1 > sx0 && dx1 > dx0 {
             for (sy0, sy1, dy0, dy1) in ys where sy1 > sy0 && dy1 > dy0 {
                 if let piece = source.cropping(to: CGRect(x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0)) {
@@ -150,11 +169,12 @@ struct AIMPSkinCanvas {
         }
     }
 
-    /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture, the
-    /// whole rect for one drawn by its stretch spans whatever its fill says.
+    /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture with no
+    /// margins, the whole rect for one with margins or drawn by its stretch spans.
     static func drawnRect(_ image: AIMPSkinImage, in rect: CGRect) -> CGRect {
         let frame = image.frameSize
-        guard image.fill == .center, image.drawnStretch == nil, rect.width >= frame.width, rect.height >= frame.height else { return rect }
+        guard image.fill == .center, image.drawnStretch == nil, image.margins == .init(),
+              rect.width >= frame.width, rect.height >= frame.height else { return rect }
         return CGRect(x: (rect.midX - frame.width / 2).rounded(.down), y: (rect.midY - frame.height / 2).rounded(.down),
                       width: frame.width, height: frame.height)
     }

@@ -373,3 +373,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
     when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
     further from AIMP.
+56. **Centred slider tracks and rows against margins** (#874 review, 2026-12-03). A centred slider
+    track is drawn by its own lane (`AIMPSkinPainter+Controls`, the track's line stretched whole along
+    the slider), not by its stretch columns or the margins-stretch rule `AIMPSkinCanvas.paint` now
+    follows for other pictures; and stretch rows still give way to nine-slice margins while columns
+    no longer do. Both were tested in AIMP 5.40 only on keys and textures. **Done when** a synthetic
+    slider track (columns; margins along its length) and a tall scroll-bar picture with rows and
+    margins are drawn in AIMP 5.40 under Wine and NullPlayer matches.

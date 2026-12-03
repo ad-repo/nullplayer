@@ -12,7 +12,7 @@ import Foundation
 ///   (left, top, right, bottom), 4 × u32 content margins (where a caption goes), then as
 ///   `ASEIMG32`'s: u8 how it fills and the two stretched columns (`stretchColumns`), or rows
 ///   down a tall picture (`stretchRows`);
-/// - `draw` u32 (1, 3, 5), then u8 how it fills a larger rect (`fill`).
+/// - `draw` u32 flags (bit 1: no stretch columns), then u8 how it fills a larger rect (`fill`).
 /// An image with no pixel chunk is a solid fill AIMP stores as a colour: it has no pixels.
 ///
 /// `.acs3` skins store `ASEIMG32` instead: a 70-byte header (u32 version, u32 pixel bytes, u32 frame
@@ -37,20 +37,18 @@ struct AIMPSkinImage: Sendable {
         /// Repeated (1: Soot's noise grain).
         case tile = 1
         /// At its own size in the middle (2: glyphs on flat keys, Soot's 50-px play icon on its
-        /// 240-px key).
+        /// 240-px key); with margins, nine-sliced the other way round: the middle keeps its size and
+        /// the margins stretch (`AIMPSkinCanvas.paint`).
         case center = 2
 
         /// The fill a picture's byte names: `ACLIMG32`'s `draw` byte, or an `.acs3` picture's at 44
         /// (`reference/format.md`). AIMP 5.40's conversion copies `ASEIMG32`'s and lowers AIMP 3.0's
-        /// `MySknImg`'s by one (2 tiles: Crysis 2 Nanosuite's hex wallpaper), but the one it names
-        /// centred is not drawn so: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel and Kvadro's
-        /// 4-px header background fill their rects in AIMP 5.40), `MySknImg`'s 3 stretches as it
-        /// did. An unknown byte stretches.
+        /// `MySknImg`'s by one (2 tiles: Crysis 2 Nanosuite's hex wallpaper; 3 centres). An unknown
+        /// byte stretches.
         init(byte: UInt8, acs3 tag: ACS3Tag? = nil) {
             switch tag {
-            case nil: self = Fill(rawValue: byte) ?? .stretch
-            case .aseimg32: self = byte == 1 || byte == 2 ? .tile : .stretch
-            case .mySknImg: self = byte == 2 ? .tile : .stretch
+            case nil, .aseimg32: self = Fill(rawValue: byte) ?? .stretch
+            case .mySknImg: self = byte >= 2 ? Fill(rawValue: byte - 1) ?? .stretch : .stretch
             }
         }
 
@@ -60,15 +58,17 @@ struct AIMPSkinImage: Sendable {
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
     /// keeps its size (down a tall picture, two rows that take a taller rect's extra height) (Vega AIO's transport panel: its round key stays round and centred as the
-    /// window widens; RealPlayer 11's bottom panel keeps its play and record slots).
+    /// window widens; RealPlayer 11's bottom panel keeps its play and record slots). One of no
+    /// width takes none of it: the other takes it all (Kibtech skin AIO's 20-px top panel, columns
+    /// 10–19 and 20–20, fills its bar in AIMP 5.40).
     struct StretchColumns: Equatable, Sendable {
         let left: Range<Int>
         let right: Range<Int>
 
-        /// The two, in either order, when both are columns of some width and they do not overlap.
+        /// The two, in either order, when at least one has some width and they do not overlap.
         init?(_ a: (x: Int, width: Int), _ b: (x: Int, width: Int)) {
             let (l, r) = a.x <= b.x ? (a, b) : (b, a)
-            guard l.x >= 0, l.width > 0, r.width > 0, l.x + l.width <= r.x else { return nil }
+            guard l.x >= 0, l.width >= 0, r.width >= 0, l.width + r.width > 0, l.x + l.width <= r.x else { return nil }
             left = l.x..<(l.x + l.width)
             right = r.x..<(r.x + r.width)
         }
@@ -93,7 +93,9 @@ struct AIMPSkinImage: Sendable {
     let stacked: Bool
     let margins: Margins
     let contentMargins: Margins
-    /// None when the picture has nine-slice margins, or the columns do not fit across it.
+    /// None when the columns do not fit across a frame. They are drawn over the picture's nine-slice
+    /// margins and its fill, as AIMP 5.40 draws them (`ACLIMG32` test pictures with margins and
+    /// columns, drawn 0 or 2, stretch by their columns and plainly down the rect).
     let stretchColumns: StretchColumns?
     /// The same two spans read down the picture, where they fit its height and not its width: a
     /// tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
@@ -140,10 +142,10 @@ struct AIMPSkinImage: Sendable {
     }
 
     /// The spans a frame is drawn stretched by (`AIMPSkinCanvas.paint`), and whether they run down
-    /// it (rows): columns only where a frame is the picture's whole width, rows its whole height.
+    /// it (rows): columns across any frame, rows only where a frame is the picture's whole height.
     var drawnStretch: (spans: StretchColumns, down: Bool)? {
         let frame = frameSize
-        if let stretchColumns, Int(frame.width) == width { return (stretchColumns, false) }
+        if let stretchColumns { return (stretchColumns, false) }
         if let stretchRows, Int(frame.height) == height { return (stretchRows, true) }
         return nil
     }
@@ -205,9 +207,12 @@ struct AIMPSkinImage: Sendable {
         margins = layout.margins
         contentMargins = layout.contentMargins
         fill = layout.fill
-        let spans = layout.margins == Margins() ? layout.columns : nil
-        stretchColumns = spans.flatMap { $0.right.upperBound <= width ? $0 : nil }
-        stretchRows = stretchColumns == nil ? spans.flatMap { $0.right.upperBound <= height ? $0 : nil } : nil
+        // Frames side by side each take the columns (AIMP 5.40 stretches a two-frame strip's first
+        // frame by them).
+        let frameWidth = layout.stacked ? width : width / max(1, layout.frames)
+        stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
+        stretchRows = layout.margins == Margins()
+            ? layout.columns.flatMap { $0.right.upperBound > width && $0.right.upperBound <= height ? $0 : nil } : nil
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
@@ -309,6 +314,10 @@ struct AIMPSkinImage: Sendable {
             // 11's bottom panel fills "as is" and names its two).
             if layt.end >= 54 { layout.columns = try columns(layt, at: 38) }
         }
+        // Bit 1 of `draw`'s first word (2 or 3, in some `.acs4` skins) turns the columns off, and the
+        // picture fills by its margins and fill alone: AIMP 5.40 frames Terran's windows with a
+        // 616-px picture sliced 248 and 247 that also names columns 236–260 and 261–261.
+        if let draw = chunks["draw"], draw.end >= 4, try draw.u32(at: 0) & 2 != 0 { layout.columns = nil }
         let pixels: ((Data) throws -> Data)? = width > 0 && height > 0 ? { try aclPixels($0, name: name) } : nil
         return Header(width: width, height: height, layout: layout, pixels: pixels)
     }
@@ -340,12 +349,9 @@ struct AIMPSkinImage: Sendable {
         guard header.end >= 70 else { throw AIMPSkinFinding(.entryUnreadable, "\(name) has a short ASEIMG32 header.") }
         let width = try header.u32(at: 62), height = try header.u32(at: 66)
         var layout = Layout(frames: max(1, try header.u32(at: 18)), stacked: try header.u8(at: 27) == 1, margins: try margins(header, at: 28))
-        // Columns are read with fill 1 only: the conversion keeps them for every fill, but the
-        // others' include spans NullPlayer does not yet draw as AIMP does (Lost Minimal's playlist
-        // bars, a zero-width second span).
-        let fill = try header.u8(at: 44)
-        layout.fill = Fill(byte: fill, acs3: data.prefix(8) == Data("MySknImg".utf8) ? .mySknImg : .aseimg32)
-        if fill == 1 { layout.columns = try columns(header, at: 45) }
+        // The conversion keeps the columns whatever the fill, and AIMP 5.40 draws them so.
+        layout.fill = Fill(byte: try header.u8(at: 44), acs3: data.prefix(8) == Data("MySknImg".utf8) ? .mySknImg : .aseimg32)
+        layout.columns = try columns(header, at: 45)
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a

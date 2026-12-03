@@ -57,8 +57,8 @@ Entries end `.img`, or `.myimg` in some older `.acs4` skins (Sony TC-MR2); same 
 |---|---|
 | `bits` | `u32` format (3), width, height, **premultiplied** BGRA, top row first |
 | `bitz` | `.acs5`: the same with a `u32` packed size, then zlib |
-| `layt` | `u8` orientation (1 = frames stacked), `u32` frame count, 4 × `u32` nine-slice margins (left, top, right, bottom), 4 × `u32` content margins (where a caption starts), `u8` at 37 as `ASEIMG32`'s fill byte, then two stretch spans `x, width, x, width` (with no nine-slice margins: columns where they fit across the picture, else rows where they fit down it, as CyberLink PowerPlayer's scroll track; the corpus has no span that fits only the other way), rest unknown |
-| `draw` | `u32` (1, 3, 5; unknown), `u8` how a frame fills a larger rect: 0 nine-sliced, 1 tiled (Soot's noise grain), 2 centred at its own size (glyphs on flat keys; Vega's 9-px scroll dot) |
+| `layt` | `u8` orientation (1 = frames stacked), `u32` frame count, 4 × `u32` nine-slice margins (left, top, right, bottom), 4 × `u32` content margins (where a caption starts), `u8` at 37 as `ASEIMG32`'s fill byte, then two stretch spans `x, width, x, width`: columns where they fit across a frame (frames side by side each take them), drawn over the margins and whatever the fill, the picture stretched plainly down the rect; with no margins, rows where they fit down the picture and not across it, as CyberLink PowerPlayer's scroll track (the corpus has no span that fits only the other way). The extra length is shared half each, the near span the smaller half; a span of no width takes none (Kibtech skin AIO's 20-px top panel, columns 10–19 and 20–20). Rest unknown |
+| `draw` | `u32` flags: bit 1 (2, 3) turns the stretch spans off, the picture then filling by its margins and fill alone (Terran's 616-px window frame, sliced 248 and 247, names columns 236–260 and 261–261 that AIMP 5.40 does not draw by; tested with synthetic pictures at 0–5); other bits unknown. `u8` how a frame fills a larger rect: 0 nine-sliced, 1 tiled (Soot's noise grain), 2 centred: with no margins at its own size (glyphs on flat keys; Vega's 9-px scroll dot); with margins nine-sliced the other way round, the middle at its own size and the margins stretched over the rest, shared by their widths (Kvadro Dark's 4-px group header, sliced 1 and 1, a rule the header's width); along a side with no margins it stretches whole |
 | `fram`/`ifam`, `XDPI` | per-frame flags (unknown); design DPI (96) |
 
 No `bits`/`bitz` chunk: a solid fill stored as a colour (not decoded yet).
@@ -75,11 +75,9 @@ then a byte per frame (some skins 16 more). AIMP 3.0 calls the same layout `MySk
 `ACLIMG32`'s `draw` byte and `layt` spans (0 nine-sliced, 1 tiled, 2 centred), as it copies the
 margins. `MySknImg` counts its fill from 1 (0 and 1 nine-sliced, 2 tiled, 3 centred), and the
 conversion lowers it by one (Lost Minimal, ESET NOD32): Crysis 2 Nanosuite's hex wallpaper, 2,
-repeats down its playlist. NullPlayer reads the fill so, except the one the conversion makes
-centred: `ASEIMG32`'s 2 tiles (Kibtech's 20-px top panel and Kvadro's 4-px header background fill
-their rects in AIMP 5.40, where centring leaves them bare) and `MySknImg`'s 3 stretches. It reads
-the columns with fill 1 only: the others' include spans it does not yet draw as AIMP does (Lost
-Minimal's playlist bars, a zero-width second span).
+repeats down its playlist. NullPlayer reads the fill and the columns so, for every fill. The rules
+for `draw` 2 and for the spans (above) were found with synthetic `ACLIMG32` pictures in AIMP 5.40
+under Wine (ad-repo/nullplayer#874).
 
 ## AIMP 3.0 BMP pictures
 
