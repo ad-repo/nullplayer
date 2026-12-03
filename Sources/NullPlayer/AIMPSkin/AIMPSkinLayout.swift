@@ -321,28 +321,40 @@ final class AIMPSkinLayout {
             return false
         }
         var free = rect
+        // Docked and run items, placed in their slots; clients' shares of what is left, inset below.
         var placed: [Int: CGRect] = [:]
+        var shared: [Int: CGRect] = [:]
         // An item's `AlignmentMargins` sit outside it: its slot is its size plus them (Sony TC-MR2's
-        // cassette docks left with 85 px before it and 509 after), and it is inset from the slot below.
+        // cassette docks left with 85 px before it and 509 after), and it is inset from the slot.
         func slot(_ item: AIMPSkinItem) -> (CGFloat, CGFloat) {
             let slot = item.layout.slot(size(item))
             return (slot.width, slot.height)
+        }
+        // The item in a slot at `x`, `y`, `width` by `height`, inset by its margins from those edges,
+        // not from a `CGRect` of the slot: negative margins can leave a slot 0 or less (its size the
+        // item's plus them), which a `CGRect` standardises, flipping the item over the run. Inset
+        // from its edges, the item keeps its own size at its margins: hm Touch's 30-px title-bar fill
+        // (margins 74,-227,14,0, a slot of -197) stood 424 px tall over its display.
+        func inSlot(_ item: AIMPSkinItem, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) -> CGRect {
+            let m = item.layout.margins ?? AIMPSkinImage.Margins()
+            return CGRect(x: x + CGFloat(m.left), y: y + CGFloat(m.top),
+                          width: width - CGFloat(m.left + m.right), height: height - CGFloat(m.top + m.bottom))
         }
         let order = AIMPSkinAlignment.levelOrder(items.map(\.layout))
         for i in order {
             let (w, h) = slot(items[i])
             switch items[i].layout.dock {
             case .top?:
-                placed[i] = CGRect(x: free.minX, y: free.minY, width: free.width, height: h)
+                placed[i] = inSlot(items[i], x: free.minX, y: free.minY, width: free.width, height: h)
                 free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
             case .bottom?:
-                placed[i] = CGRect(x: free.minX, y: free.maxY - h, width: free.width, height: h)
+                placed[i] = inSlot(items[i], x: free.minX, y: free.maxY - h, width: free.width, height: h)
                 free.size.height -= h
             case .left?:
-                placed[i] = CGRect(x: free.minX, y: free.minY, width: w, height: free.height)
+                placed[i] = inSlot(items[i], x: free.minX, y: free.minY, width: w, height: free.height)
                 free = CGRect(x: free.minX + w, y: free.minY, width: free.width - w, height: free.height)
             case .right?:
-                placed[i] = CGRect(x: free.maxX - w, y: free.minY, width: w, height: free.height)
+                placed[i] = inSlot(items[i], x: free.maxX - w, y: free.minY, width: w, height: free.height)
                 free.size.width -= w
             default:
                 break
@@ -353,7 +365,7 @@ final class AIMPSkinLayout {
         // side by side); one with no height of its own takes what remains. Where negative margins
         // pull one back over the run (TEAC CD-RW890's NEXT key: 20 px tall with -20 above, beside
         // PREV, 20 tall with -84 above), its slot is 0 or less: it is placed all the same, sits at
-        // its margins (`Margins.inset`), and the run moves on by the slot.
+        // its margins (`inSlot`), and the run moves on by the slot.
         for i in order where placed[i] == nil && items[i].layout.dock == nil {
             let item = items[i]
             var (_, h) = slot(item)
@@ -366,7 +378,7 @@ final class AIMPSkinLayout {
                 if least > ih { h += least - ih }
             }
             if h > 0 || ih > 0 {
-                placed[i] = CGRect(x: free.minX, y: free.minY, width: free.width, height: h)
+                placed[i] = inSlot(item, x: free.minX, y: free.minY, width: free.width, height: h)
                 free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
             }
         }
@@ -375,10 +387,10 @@ final class AIMPSkinLayout {
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
         if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) }) {
             for i in clients where isHollow(items[i]) {
-                placed[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
+                shared[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
                     : CGRect(x: free.minX, y: free.minY, width: free.width, height: 0)
             }
-            clients.removeAll { placed[$0] != nil }
+            clients.removeAll { shared[$0] != nil }
         }
         if clients.count > 1 {
             // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel). In a
@@ -394,10 +406,10 @@ final class AIMPSkinLayout {
             let fits = fixed && clients.map { horizontal ? slot(items[$0]).0 : slot(items[$0]).1 }.reduce(0, +) <= extent(free.size) + 0.5
             let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
                                             minimums: fits ? zip(least, frames).map(max) : least)
-            for (i, rect) in zip(clients, shares) { placed[i] = rect }
+            for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
         return items.enumerated().map { i, item in
-            (item, item.layout.inset(placed[i] ?? free))
+            (item, placed[i] ?? item.layout.inset(shared[i] ?? free))
         }
     }
 
