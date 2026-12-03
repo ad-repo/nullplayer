@@ -23,10 +23,13 @@ struct AIMPSkinImage: Sendable {
     struct Margins: Equatable, Sendable {
         var left = 0, top = 0, right = 0, bottom = 0
 
-        /// `rect` with these taken off its sides.
+        /// `rect` with these taken off its sides, read as it was made, not standardised: a slot that
+        /// negative margins leave 0 or less (its size its item's plus these) still puts the item at
+        /// its margins at its own size, where `minY` and `height` would flip it first (hm Touch's
+        /// 30-px title-bar fill, 227 px above its display, stood 424 px tall over the display).
         func inset(_ rect: CGRect) -> CGRect {
-            CGRect(x: rect.minX + CGFloat(left), y: rect.minY + CGFloat(top),
-                   width: rect.width - CGFloat(left + right), height: rect.height - CGFloat(top + bottom))
+            CGRect(x: rect.origin.x + CGFloat(left), y: rect.origin.y + CGFloat(top),
+                   width: rect.size.width - CGFloat(left + right), height: rect.size.height - CGFloat(top + bottom))
         }
     }
 

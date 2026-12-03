@@ -348,13 +348,12 @@ final class AIMPSkinLayout {
                 break
             }
         }
-        // Where negative margins pull an item back over the run (TEAC CD-RW890's NEXT key: 20 px tall
-        // with -20 above, beside PREV, 20 tall with -84 above), its slot is 0 or less: it sits at its
-        // margins and the run moves on by the slot.
         // Items with no `Alignment` run down from the top in `AlignmentLevel` order whatever the
         // parent's `LayoutDirection` (Soot's 50-px caption bar over its three transport keys, laid
-        // side by side); one with no height of its own takes what remains.
-        var pulled: [Int: CGRect] = [:]
+        // side by side); one with no height of its own takes what remains. Where negative margins
+        // pull one back over the run (TEAC CD-RW890's NEXT key: 20 px tall with -20 above, beside
+        // PREV, 20 tall with -84 above), its slot is 0 or less: it is placed all the same, sits at
+        // its margins (`Margins.inset`), and the run moves on by the slot.
         for i in order where placed[i] == nil && items[i].layout.dock == nil {
             let item = items[i]
             var (_, h) = slot(item)
@@ -366,17 +365,12 @@ final class AIMPSkinLayout {
                 let least = leastSize(item).height
                 if least > ih { h += least - ih }
             }
-            if let m = item.layout.margins, h <= 0 && ih > 0 {
-                pulled[i] = CGRect(x: free.minX + CGFloat(m.left), y: free.minY + CGFloat(m.top), width: free.width - CGFloat(m.left + m.right), height: ih)
-                free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
-                continue
-            }
-            if h > 0 {
+            if h > 0 || ih > 0 {
                 placed[i] = CGRect(x: free.minX, y: free.minY, width: free.width, height: h)
                 free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
             }
         }
-        var clients = items.indices.filter { placed[$0] == nil && pulled[$0] == nil && items[$0].layout.dock == .client }
+        var clients = items.indices.filter { placed[$0] == nil && items[$0].layout.dock == .client }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
         if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) }) {
@@ -403,7 +397,7 @@ final class AIMPSkinLayout {
             for (i, rect) in zip(clients, shares) { placed[i] = rect }
         }
         return items.enumerated().map { i, item in
-            (item, pulled[i] ?? item.layout.inset(placed[i] ?? free))
+            (item, item.layout.inset(placed[i] ?? free))
         }
     }
 

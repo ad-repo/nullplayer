@@ -64,7 +64,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    Himera's 885-px deck whole beside its 354-px playlist site in a 1261-px window. Black-box
    (Himera's `liCaption` edited): with no picture the deck takes no room (376-px window); with
    `SizeMaximal` 600 it still draws 885 px. A form the user sizes keeps the even split (unseen there).
-4. `AlignmentMargins` (l, t, r, b; may be negative) insets the result.
+4. `AlignmentMargins` (l, t, r, b; may be negative) insets the result. An item whose negative
+   margins leave it a slot of 0 or less, on any edge or with no `Alignment`, still sits at its
+   margins at its own size, and the run moves on by the slot (`Margins.inset` reads the slot as
+   made, not standardised: AIMP 5.40 draws hm Touch's 30-px title-bar fill, 227 px above its
+   display, in the title bar; it stood 424 px tall over the display).
    Before any of this, an item with `AutoHide` True leaves the layout while its parent is smaller
    than its `AutoHideParentSizeThreshold` along its axis (across for side panels and a row's
    clients, down for bars), or, with none given, too small to hold it (80 corpus skins; Soot's
