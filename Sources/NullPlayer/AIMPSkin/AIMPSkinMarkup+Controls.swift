@@ -228,7 +228,7 @@ extension AIMPControlClass {
         case "CoverArtDisplay":
             self = .coverArt(Cover(coverFrame: coverFrame, blur: number("BlurLevel")))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
-        case "Rating": self = .rating(keyed(.picture))
+        case "Rating": self = .rating(keyed(.picture), indent: integer("IndentBetweenFrames") ?? 0)
         case "SpectrogramDisplay":
             self = .spectrogram(Spectrogram(background: AIMPSkinColor(props["ColorBackground"]), content: AIMPSkinColor(props["ColorContent"])))
         case "PageSelector": self = .pageSelector(group: bindings.links.first { $0.target == "Action" && $0.pin == "Pages" }?.source)

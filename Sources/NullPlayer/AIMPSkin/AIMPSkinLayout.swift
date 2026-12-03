@@ -61,7 +61,7 @@ final class AIMPSkinLayout {
         case time(seconds: Int, AIMPControlClass.Digits)
         /// A slider's or seek bar's value, 0–1, and its thumb.
         case slider(AIMPControlClass.Slider, fraction: Double, thumb: AIMPSkinImage?)
-        case rating(Int)
+        case rating(Int, indent: Int)
         /// A page selector's cells, `count` of them, `shown` lit.
         case pageSelector(count: Int, shown: Int)
         /// A spectrogram's background, and what its picture of the spectrum over time is drawn in:

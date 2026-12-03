@@ -139,6 +139,7 @@ final class AIMPSkinAudioEngineHost {
         player.year = details?.year ?? 0
         player.fileSize = details?.size ?? 0
         player.rating = details?.rating
+        player.ratingAvailable = details != nil
         player.playCount = details?.playCount
         player.lastPlayed = details?.lastPlayed
         player.trackNumber = details?.trackNumber ?? 0

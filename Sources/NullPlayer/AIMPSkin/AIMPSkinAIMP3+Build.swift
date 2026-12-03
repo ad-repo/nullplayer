@@ -82,9 +82,10 @@ extension AIMPSkinAIMP3 {
         }
 
         private func kind(_ spec: Spec, bindings: AIMPSkinBindings) -> AIMPControlClass {
-            func key(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass {
-                .key(.init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState))
+            func keyed(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass.Key {
+                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState)
             }
+            func key(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass { .key(keyed(role)) }
             func slider(seek: Bool) -> AIMPControlClass {
                 .slider(.init(isSeek: seek, isVertical: spec.type == .sliderVertical, thumb: spec.thumb, progressColor: nil, color: nil))
             }
@@ -113,6 +114,7 @@ extension AIMPSkinAIMP3 {
             case .equalizer: return .equalizer(preamp: AIMPSkinColor.visible(argb: spec.preamp), curve: AIMPSkinColor.visible(argb: spec.curve))
             case .scrollBar: return .playlistScrollBar(thumb: spec.thumb)
             case .panel: return key(.picture)
+            case .rating: return .rating(keyed(.picture), indent: spec.indent.flatMap { Int($0) } ?? 0)
             }
         }
 

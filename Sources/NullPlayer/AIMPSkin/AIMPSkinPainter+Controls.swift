@@ -116,12 +116,14 @@ extension AIMPSkinPainter {
         }
     }
 
-    /// The track's rating: a star picture (empty, lit, …) five across, lit up to the rating.
-    func drawRating(_ image: AIMPSkinImage?, rating: Int, in rect: CGRect) {
+    /// The track's rating: a star picture (empty, lit, …) across as many as fit `indent` apart, lit up
+    /// to the rating. AIMP 5.40 draws MESS v1.1's 38-px stars 10 px over each other, five in 150 px.
+    func drawRating(_ image: AIMPSkinImage?, rating: Int, indent: CGFloat, in rect: CGRect) {
         guard let image else { return }
         let size = image.frameSize
-        for i in 0..<max(1, Int(rect.width / max(1, size.width))) {
-            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * size.width, y: rect.minY, width: size.width, height: size.height),
+        let step = max(1, size.width + indent)
+        for i in 0..<max(1, Int((rect.width + indent) / step)) {
+            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * step, y: rect.minY, width: size.width, height: size.height),
                   frame: i < rating ? 1 : 0)
         }
     }

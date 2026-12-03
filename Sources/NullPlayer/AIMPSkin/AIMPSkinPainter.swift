@@ -152,7 +152,7 @@ final class AIMPSkinPainter {
         case .digits(let value, let digits): drawDigits(image, value: value, digits: digits, in: rect)
         case .time(let seconds, let digits): drawTime(image, seconds: seconds, digits: digits, in: rect)
         case .slider(let slider, let fraction, let thumb): drawSlider(slider, image: image, fraction: fraction, thumb: thumb, in: rect)
-        case .rating(let rating): drawRating(image, rating: rating, in: rect)
+        case .rating(let rating, let indent): drawRating(image, rating: rating, indent: CGFloat(indent), in: rect)
         // Its picture under (Pioneer RT-707's frame), the background over it, the spectrum over that,
         // all mirrored by the control's flips above: `FlipHorizontally` puts the newest at the left,
         // `FlipVertically` the low frequencies at the top (AIMP 5.40).

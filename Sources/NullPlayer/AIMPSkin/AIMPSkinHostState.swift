@@ -68,7 +68,7 @@ struct AIMPSkinHostState: Sendable {
         case .sampleRate: return Double(player.sampleRate / 1_000)
         case .channels: return Double(player.channels)
         case .rating: return Double(player.rating ?? 0)
-        case .ratingAvailable: return player.rating == nil ? 0 : 1
+        case .ratingAvailable: return player.ratingAvailable ? 1 : 0
         case .clockFlash: return Double(player.timeOfDay % 2)
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
@@ -107,6 +107,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var fileSize: Int64 = 0
     var genre = ""
     var rating: Int?
+    /// Whether the playing track is a file that can carry a rating, rated or not: AIMP 5.40 shows its
+    /// unrated sample track's `MarkAvailable` strip as five empty stars (hm Touch's display).
+    var ratingAvailable = false
     /// The file's type, as AIMP's `%E` gives it (`MP3`, `FLAC`).
     var fileType = ""
     /// The playing file's name without its extension (`%FileName`) and its folder (`%FileDir`),

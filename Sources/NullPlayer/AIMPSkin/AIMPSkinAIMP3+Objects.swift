@@ -90,6 +90,12 @@ extension AIMPSkinAIMP3.Shape {
             var cover = Spec(name: name, placement: spec.placement)
             cover.type = .coverArt
             return backed(cover)
+        case .rating(let indent):
+            // Bound as AIMP's conversion binds it: the playing file's mark, shown while the file can carry one.
+            spec.type = .rating
+            spec.indent = indent
+            bind("prvPlayingFileInfo", "Mark", "DisplayValue")
+            bind("prvPlayingFileInfo", "MarkAvailable", "Visibility")
         case .equalizerDisplay(let curve, let preamp):
             // Its picture is the grid; the curve is `EQVISE`, the preamp line `EQVISL`.
             spec.type = .equalizer
@@ -174,6 +180,10 @@ extension AIMPSkinAIMP3.Shape {
         "dspbtn": "acMainDSPManager", "capradio": "acPlayerRadioCapture",
         "visprev": "acVisualPrev", "visnext": "acVisualNext", "quicksearchbtn": "acSearchQuick",
         "qficopyfile": "acPlayableFileCopyFileToClipboard", "qficopyfileinfo": "acPlayableFileCopyInfoToClipboard",
+        // As AIMP 5.40's conversion binds them (hm Touch's Opt., copy, help and sleep keys, Ecoute 2's
+        // search); help and sleep NullPlayer has not, so they come out dimmed (`AIMPSkinLayout.unavailable`).
+        "aimpoptions": "acOptions", "filecopy": "acPlayableFileCopyFileToClipboard", "findbtn": "acSearchAdvanced",
+        "helpbtn": "acHelp", "sleepbtn": "acOptionShutdown",
     ]
     private static let switches = ["shuffle": "acPlayerShuffle", "repeat_": "acPlayerRepeat", "stayontop": "acMainStayOnTop",
                                    "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch"]
@@ -182,11 +192,12 @@ extension AIMPSkinAIMP3.Shape {
     /// AIMP's sound-effect sliders, which have no NullPlayer counterpart.
     private static let effects = ["chorus": "prvChorus", "flanger": "prvFlanger", "echo": "prvEcho", "reverb": "prvReverb"]
     private static let menus = ["menubtn": "pmMainMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
-                                "miscbtn": "pmMisc",
+                                "miscbtn": "pmMisc", "plsmanbtn": "pmManagePlaylist",
                                 // As AIMP 5.40 opens them under Vega AIO's two keys: the playback
                                 // options (jump to the next playlist, repeat it, stand by) and the
-                                // list of playlists; NullPlayer has neither (`AIMPSkinPopup.unavailable`).
-                                "plsopt": "pmQuickOptions", "btnplaylistslistmenu": "pmPlaylistList"]
+                                // list of playlists, and hm Touch's Utils; NullPlayer has none of
+                                // them (`AIMPSkinPopup.unavailable`).
+                                "plsopt": "pmQuickOptions", "btnplaylistslistmenu": "pmPlaylistList", "utils": "pmUtilities"]
 
     // MARK: - Playlist
 

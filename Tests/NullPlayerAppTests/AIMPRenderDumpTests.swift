@@ -236,6 +236,7 @@ enum AIMPSkinProbe {
             host.player.fileType = "MP3"
             (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.year, host.player.fileSize, host.player.rating) = (320, 44_100, 2, 1985, 8_400_000, 4)
             host.player.durationSeconds = 360
+            host.player.ratingAvailable = true
             // `AIMP_RENDER_LIKE_AIMP=1`: AIMP 5.40's own sample session, as its captures show it, for
             // comparing with them: track 1 (2:38) playing and selected 8 s in, mono 22 kHz 32 kbps,
             // unrated, with no cover art.
