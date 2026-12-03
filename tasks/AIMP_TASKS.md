@@ -380,3 +380,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     no longer do. Both were tested in AIMP 5.40 only on keys and textures. **Done when** a synthetic
     slider track (columns; margins along its length) and a tall scroll-bar picture with rows and
     margins are drawn in AIMP 5.40 under Wine and NullPlayer matches.
+57. **Windows docked to the right of a main form that changes width** (#879 review, 2026-12-03). A
+    fixed main form now narrows and widens with its docked forms (Himera: 1261 ↔ 907 as its playlist
+    key closes and opens the docked playlist), and a sizable one with its pages (Bento's views), but
+    `WindowManager` carries only the windows docked below a form that resizes in place
+    (`carryWindowsDockedBelow`): a window snapped to the right edge keeps its place, leaving a gap
+    or being overlapped. Not yet seen in AIMP 5.40. **Done when** Himera with a window snapped to its
+    right edge is checked in AIMP 5.40 under Wine, and NullPlayer moves that window as AIMP does.

@@ -58,6 +58,12 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    and what it holds needs (LX-tix's cover beside its info panel), and those whose `SizeMaximal`
    allows split the rest evenly (`AIMPSkinAlignment.share`: Office 2016's ribbon groups, Red Bias's
    library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys).
+   In a form the user cannot size (none in `sizing`, the dock site's item holding one included:
+   `AIMPSkinIndex.fixedItems`), where the room holds every client at its frame size (its picture's,
+   `AIMPSkinLayout.size`), each starts there and the rest is shared as above: AIMP 5.40 draws
+   Himera's 885-px deck whole beside its 354-px playlist site in a 1261-px window. Black-box
+   (Himera's `liCaption` edited): with no picture the deck takes no room (376-px window); with
+   `SizeMaximal` 600 it still draws 885 px. A form the user sizes keeps the even split (unseen there).
 4. `AlignmentMargins` (l, t, r, b; may be negative) insets the result.
    Before any of this, an item with `AutoHide` True leaves the layout while its parent is smaller
    than its `AutoHideParentSizeThreshold` along its axis (across for side panels and a row's
@@ -86,7 +92,9 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    docked around that item: each sibling whose texture is a tile (under 64 px one way,
    `AIMPSkinPolicy.pictureSide`) and that holds no picture adds the room the layout gives it
    (`AIMPSkinLayout.size`, with its `AlignmentMargins`), a side one its width, a top or bottom one
-   (or one with no `Alignment`) its height. A `laNone` item lies over the room and adds none. A
+   (or one with no `Alignment`) its height. Beside a picture client and a dock site's `SizeMinimal`,
+   a side strip adds its width to theirs (Himera: 885 + 354 + 22 = 1261); a dock site whose form
+   starts hidden or undocked adds nothing (`AIMPSkinLayout.siteHolds`). A `laNone` item lies over the room and adds none. A
    docked panel with no texture, only a `SizeMinimal`, is not counted: a known gap
    (`tasks/AIMP_TASKS.md` row 55; counting them too double-counted Tunes' library and W8 Dark's
    alternate title bars). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`
@@ -330,7 +338,11 @@ carry only opens one), nor is its shown or hidden kept per skin: FLAT DARK's pla
 equalizer pages start docked, not on their "Restore" placeholders. In a window the user sizes, a
 docked form shown, hidden, docked or undocked refits the window as a page turn does: AIMP 5.40
 gives Bliss Compact Dark's 450x647 window back its playlist site's room (450x247) when its docked
-playlist closes, and takes it again when it opens. The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
+playlist closes, and takes it again when it opens. A fixed main form does the same with its
+width (`AIMPSkinRenderer.fittedSize` → `docked`): Himera is 1261x700 with its playlist docked beside
+the deck and 907x700 with it closed, in AIMP 5.40. Its height stays: a site above or below a fixed
+deck has not been seen giving its height back (AIMP 3.0's playlist site does, by
+`collapsibleItems`). The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
 move a form into and out of the site that names it, and `Parent :=` moves an item or control into
 another item (`heldItems`); the layout follows both. A form docks only into its own site: a `Dock`
 given another site stops the script (`Unsupported`).

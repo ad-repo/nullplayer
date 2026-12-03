@@ -265,7 +265,8 @@ final class AIMPSkinLayout {
     /// it out: an empty site takes no room in the window's least size either. Lumin's split view holds
     /// a 603-px library site beside its 425-px playlist site; AIMP 5.40 opens the 443-px player over
     /// its playlist, the library a window of its own, where counting both opened it 1,046 px wide.
-    private func siteHolds(_ item: AIMPSkinItem) -> Bool {
+    /// A window's natural size counts it the same way (`AIMPSkinRenderer.naturalSize`).
+    func siteHolds(_ item: AIMPSkinItem) -> Bool {
         guard item.isDockSite else { return true }
         guard let form = item.name.flatMap({ skin.index.sites[$0]?.form }) else { return false }
         return flow.isDocked(form) && flow.isVisible(form)
@@ -386,10 +387,19 @@ final class AIMPSkinLayout {
             clients.removeAll { placed[$0] != nil }
         }
         if clients.count > 1 {
-            // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel).
-            let least = clients.map { leastSize(items[$0]) }
+            // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel). In a
+            // form the user cannot size, where the room holds every one at the size its pictures give
+            // it, each starts there: AIMP 5.40 draws Himera's 885-px deck whole beside its 354-px
+            // playlist site in a 1261-px window, whatever `SizeMaximal` its deck's picture says, and
+            // gives the deck no room without one. A form the user sizes keeps the even split, unseen
+            // in AIMP and with no jump at the size where every picture just fits.
+            func extent(_ size: CGSize) -> CGFloat { horizontal ? size.width : size.height }
+            let least = clients.map { extent(leastSize(items[$0])) }
+            let fixed = skin.index.fixedItems.contains(ObjectIdentifier(item))
+            let frames = fixed ? clients.map { extent(size(items[$0])) } : []
+            let fits = fixed && clients.map { horizontal ? slot(items[$0]).0 : slot(items[$0]).1 }.reduce(0, +) <= extent(free.size) + 0.5
             let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
-                                            minimums: least.map { horizontal ? $0.width : $0.height })
+                                            minimums: fits ? zip(least, frames).map(max) : least)
             for (i, rect) in zip(clients, shares) { placed[i] = rect }
         }
         return items.enumerated().map { i, item in

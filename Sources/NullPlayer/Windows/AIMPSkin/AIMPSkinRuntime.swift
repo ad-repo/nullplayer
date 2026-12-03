@@ -50,12 +50,14 @@ final class AIMPSkinRuntime {
             let turned = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
             let shown = state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible)
             // A form docked in a dock site shown or hidden, docked or undocked, is measured as a page
-            // turn is: AIMP 5.40 gives back its site's room and takes it again (Bliss Compact Dark's
-            // 450x647 window is 450x247 with its docked playlist closed).
-            let pages = turned || skin.index.siteOf.keys.contains { form in
+            // turn is in a window the user sizes, and as an item shown in a fixed one: AIMP 5.40 gives
+            // back its site's room and takes it again (Bliss Compact Dark's 450x647 window is 450x247
+            // with its docked playlist closed; fixed Himera's 1261x700 is 907x700).
+            let sites = skin.index.siteOf.keys.contains { form in
                 state.script[form].visible != oldValue.script[form].visible || state.script[form].docked != oldValue.script[form].docked
             }
-            if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown) } }
+            let pages = turned || sites
+            if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown || sites) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }

@@ -138,9 +138,11 @@ extension AIMPSkinRenderer {
     /// so Cassette-3D's VU meter panel (206 px, overlapping by 36) stacks over the 440-px cassette
     /// in a 610-px window instead of pushing the cassette out of a 440-px one. A form the user sizes
     /// keeps `natural`, as does one with nothing hidden shown or with room already (Denon Classic
-    /// Style's units, measured into its frame).
+    /// Style's units, measured into its frame). A fixed main form first gives back or takes its dock
+    /// sites' width (`docked`).
     static func fittedSize(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize, state: AIMPSkinState) -> CGSize {
         guard skin.index.sizing[formName ?? ""] == nil, let form = skin.index.form(formName) else { return natural }
+        let natural = formName == nil ? docked(natural, skin: skin, form: form, state: state) : natural
         let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
         // An item it gives up its room for, hidden: the window loses its height, as AIMP 5.40 shrinks
         // Crysis 2 Nanosuite's deck to 415x288 when its playlist key hides its docked playlist.
@@ -154,6 +156,32 @@ extension AIMPSkinRenderer {
         let rects = tree.offers.namedRects
         let bottom = form.items.compactMap { $0.name.flatMap { rects[$0] }?.maxY }.max() ?? 0
         return CGSize(width: natural.width, height: min(max(natural.height, bottom.rounded(.up)), natural.height * 4))
+    }
+
+    /// A fixed main form's `natural` width, giving back or taking the room its dock sites take as
+    /// `state` shows, hides, docks or undocks their forms (by a script, a key's binding or a menu):
+    /// what the form lays out at (`AIMPSkinLayout.size`, where a site holding no form takes none),
+    /// less what it lays out at with only those sites as they started. AIMP 5.40 opens Himera at
+    /// 1261x700 with its playlist docked beside the deck and narrows it to 907x700 when its playlist
+    /// key hides it. Only the width: a site above or below the deck keeps its height until AIMP is
+    /// seen to give it back; AIMP 3.0's playlist site gives its height back by `collapsibleItems`.
+    /// Measured only while a site's form is not as it started.
+    private static func docked(_ natural: CGSize, skin: AIMPSkin, form: AIMPSkinItem, state: AIMPSkinState) -> CGSize {
+        let start = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        let now = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
+        let changed = skin.index.siteOf.filter { form, site in
+            !skin.index.collapsibleItems.contains(site)
+                && (now.isVisible(form) != start.isVisible(form) || now.isDocked(form) != start.isDocked(form))
+        }.keys
+        guard !changed.isEmpty else { return natural }
+        var before = state
+        for name in changed {
+            before.script[name].visible = start.isVisible(name)
+            before.script[name].docked = start.isDocked(name)
+        }
+        let width = AIMPSkinLayout(flow: now).size(form).width
+            - AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: before)).size(form).width
+        return CGSize(width: max(1, natural.width + width), height: natural.height)
     }
 
     /// `size` grown down, in a few steps (as panels may take the first growth) and no taller than
@@ -244,8 +272,12 @@ extension AIMPSkinRenderer {
                 found.pictured = true
                 return found
             }
+            // A dock site whose form starts hidden or in a window of its own takes no room (Himera
+            // with its playlist closed: 907 px, not 1261).
             let children = AIMPSkinAlignment.participants(item.items, of: item, pages: .active { layout.flow.activePage($0) },
-                                                     index: skin.index) { revealing || AIMPSkinAlignment.startsShown($0, in: skin.index) }
+                                                     index: skin.index) {
+                (revealing || AIMPSkinAlignment.startsShown($0, in: skin.index)) && layout.siteHolds($0)
+            }
             // Items docked side by side are as wide as all of them (Sony ES-Style Silver 2's panels
             // and display; GX-77's playlist window: a button bar left of the list).
             // Only at the top, or where a part has no picture and only its minimum: elsewhere docked
@@ -264,8 +296,16 @@ extension AIMPSkinRenderer {
                         sizes.append(size)
                         continue
                     }
-                    bare = true
-                    if let minimum = child.layout.sizeMinimal { sizes.append(minimum) }
+                    if let minimum = child.layout.sizeMinimal {
+                        bare = true
+                        sizes.append(minimum)
+                    } else if child.layout.dock?.isSide == true, let strip = strip(child) {
+                        // A strip beside them, only as wide as its tile: the row's height is the
+                        // others' (Himera's 22-px right edge beside its 885-px deck and 354-px
+                        // playlist site, 1261 px in AIMP 5.40). A strip alone does not make pictures
+                        // in an item sit side by side.
+                        sizes.append(CGSize(width: strip.width, height: 0))
+                    }
                 }
                 if sizes.count == children.count, bare || !item.isItem {
                     // Clients share along the item's direction, as the layout lays them (`ldVertical`: stacked).
@@ -285,9 +325,7 @@ extension AIMPSkinRenderer {
             // A `laNone` item lies over the room; a tabbed group's pages are alternatives.
             let strips = item.isTabbedGroup || !children.contains { $0.layout.dock == .client } ? .zero
                 : children.reduce(CGSize.zero) { sum, child in
-                    guard child.isItem, let image = layout.flow.image(child.texture), image.hasPixels, !AIMPSkinPolicy.isPicture(image),
-                          search(child, revealing: revealing).size == nil else { return sum }
-                    let strip = child.layout.slot(layout.size(child))
+                    guard let strip = strip(child), search(child, revealing: revealing).size == nil else { return sum }
                     switch child.layout.dock {
                     case .left?, .right?: return CGSize(width: sum.width + strip.width, height: sum.height)
                     case .top?, .bottom?, nil: return CGSize(width: sum.width, height: sum.height + strip.height)
@@ -306,6 +344,14 @@ extension AIMPSkinRenderer {
                 }
             }
             return found
+        }
+
+        /// The room a strip takes as the layout docks it (`AIMPSkinLayout.size`, its
+        /// `AlignmentMargins` included): an item whose texture is a tile too thin to size a window
+        /// by. Nil for anything else.
+        private func strip(_ item: AIMPSkinItem) -> CGSize? {
+            guard item.isItem, let image = layout.flow.image(item.texture), image.hasPixels, !AIMPSkinPolicy.isPicture(image) else { return nil }
+            return item.layout.slot(layout.size(item))
         }
     }
 
