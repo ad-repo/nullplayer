@@ -138,6 +138,10 @@ struct AIMPSkinIndex: Sendable {
     var parentOf: [String: String] = [:]
     /// The main form (nil) and each companion's, read.
     private var forms: [String: AIMPSkinItem] = [:]
+    /// The items of the forms the user cannot size (none in `sizing`), as written and as the item a
+    /// dock site holds such a form in (`holders`): AIMP lays such a form out at what its pictures
+    /// give it (`AIMPSkinLayout.layout`'s clients).
+    private(set) var fixedItems: Set<ObjectIdentifier> = []
     /// Whether any form draws the playing track's waveform: a `WaveformDisplay`-style track
     /// waveform, or a control bound to the track's `Waveform` (DEFIX Hi-End's seek slider). A skin
     /// that draws none never asks NullPlayer to work one out, which for a Plex stream means
@@ -259,6 +263,12 @@ struct AIMPSkinIndex: Sendable {
         }
         for root in [forms[""]] + companions.map({ forms[$0.name] }) {
             if let root { held(.item(root), in: nil) }
+        }
+        var fixed: [AIMPSkinItem] = forms.filter { sizing[$0.key] == nil }.map(\.value)
+            + holders.compactMap { site, holder in sites[site].flatMap { sizing[$0.form] == nil ? holder : nil } }
+        while let item = fixed.popLast() {
+            fixedItems.insert(ObjectIdentifier(item))
+            fixed += item.items
         }
         animators = Dictionary(animatorList.compactMap { control in control.name.map { ($0, control) } },
                                uniquingKeysWith: { first, _ in first })
