@@ -110,9 +110,9 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         let skin = try Self.skin(objects: [("Rating1", "ClassRating")], objectSettings: "IndentBetweenDigits=-10\r\n")
         guard case .control(let rating)? = skin.index.byName["Rating1"] else { return XCTFail("no Rating1") }
         guard case .rating = rating.kind else { return XCTFail("a \(rating.kind), not a rating") }
-        func look(rating: Int?, available: Bool) throws -> AIMPSkinLayout.Look? {
+        func look(_ mark: AIMPSkinPlayerSnapshot.Mark) throws -> AIMPSkinLayout.Look? {
             var host = AIMPSkinHostState()
-            (host.player.rating, host.player.ratingAvailable) = (rating, available)
+            host.player.mark = mark
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 40, height: 50)))
             func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
@@ -120,9 +120,9 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
             }
             return find(tree.root)?.look
         }
-        guard case .rating(3, indent: -10)? = try look(rating: 3, available: true) else { return XCTFail("a 3-star track not drawn as 3 stars 10 px over each other") }
-        guard case .rating(0, _)? = try look(rating: nil, available: true) else { return XCTFail("an unrated file not drawn as empty stars") }
-        XCTAssertNil(try look(rating: nil, available: false), "a stream has no rating to show")
+        guard case .rating(3, indent: -10)? = try look(.stars(3)) else { return XCTFail("a 3-star track not drawn as 3 stars 10 px over each other") }
+        guard case .rating(0, _)? = try look(.unrated) else { return XCTFail("an unrated file not drawn as empty stars") }
+        XCTAssertNil(try look(.unavailable), "a stream has no rating to show")
     }
 
     private struct Missing: Error { let name: String }

@@ -114,7 +114,7 @@ extension AIMPSkinAIMP3 {
             case .equalizer: return .equalizer(preamp: AIMPSkinColor.visible(argb: spec.preamp), curve: AIMPSkinColor.visible(argb: spec.curve))
             case .scrollBar: return .playlistScrollBar(thumb: spec.thumb)
             case .panel: return key(.picture)
-            case .rating: return .rating(keyed(.picture), indent: spec.indent.flatMap { Int($0) } ?? 0)
+            case .rating: return .rating(keyed(.picture), indent: digits.indent)
             }
         }
 

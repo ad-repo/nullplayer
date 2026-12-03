@@ -34,7 +34,7 @@ enum AIMPControlClass: Sendable {
     /// half-wave progress bars).
     case waveform(background: AIMPSkinColor?, content: AIMPSkinColor?)
     /// `Rating`: five stars of its picture, `indent` px between them (`IndentBetweenFrames`, negative
-    /// to overlap); with no picture, a key's (`Key`).
+    /// to overlap), fewer if they do not fit (`AIMPSkinPainter.ratingCells`); with no picture, a key's (`Key`).
     case rating(Key, indent: Int)
     /// `PageSelector`: a cell of its picture for each page of the tabbed group its `Action` names
     /// (`Pages`), the shown one lit; a click on a cell shows that page (M5's, Red Bias's, A4's and

@@ -234,9 +234,8 @@ enum AIMPSkinProbe {
             }, generation: 1)
             host.player.playlistIndex = 2
             host.player.fileType = "MP3"
-            (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.year, host.player.fileSize, host.player.rating) = (320, 44_100, 2, 1985, 8_400_000, 4)
+            (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.year, host.player.fileSize, host.player.mark) = (320, 44_100, 2, 1985, 8_400_000, .stars(4))
             host.player.durationSeconds = 360
-            host.player.ratingAvailable = true
             // `AIMP_RENDER_LIKE_AIMP=1`: AIMP 5.40's own sample session, as its captures show it, for
             // comparing with them: track 1 (2:38) playing and selected 8 s in, mono 22 kHz 32 kbps,
             // unrated, with no cover art.
@@ -249,7 +248,7 @@ enum AIMPSkinProbe {
                 state.lists.playlistSelection = [0]
                 (host.player.elapsedSeconds, host.player.durationSeconds) = (8, 158)
                 host.player.position = 8.0 / 158
-                (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.fileSize, host.player.rating) = (32, 22_050, 1, 628_869, nil)
+                (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.fileSize, host.player.mark) = (32, 22_050, 1, 628_869, .unrated)
                 host.player.coverArt = nil
                 host.player.title = "Sample Track 1"
             }

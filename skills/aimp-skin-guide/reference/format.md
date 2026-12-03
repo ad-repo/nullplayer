@@ -120,7 +120,7 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   state; `ClassSeekBar`, `ClassAnimator`, `ClassSpectrum` with `Peaks` bars in `Color`,
   `Orientation=1` upside down; `ClassCoverArt`; `ClassRating` the playing track's rating, five
   stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
-  `MarkAvailable`, shown while a local or library file plays, rated or not, as AIMP shows its
+  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
   unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else
   AIMP's object by name: `PlayPauseBtn` (play's four frames, then pause's), `PrevBtn`, `Shuffle`
   (a switch: three frames off, three on, a mask), `VolumeBar` (`Orientation` 0 upright, 1 across,

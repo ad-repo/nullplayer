@@ -67,8 +67,8 @@ struct AIMPSkinHostState: Sendable {
         // In kHz: Sony Media Tower labels it so.
         case .sampleRate: return Double(player.sampleRate / 1_000)
         case .channels: return Double(player.channels)
-        case .rating: return Double(player.rating ?? 0)
-        case .ratingAvailable: return player.ratingAvailable ? 1 : 0
+        case .rating: if case .stars(let stars) = player.mark { return Double(stars) } else { return 0 }
+        case .ratingAvailable: return player.mark == .unavailable ? 0 : 1
         case .clockFlash: return Double(player.timeOfDay % 2)
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
@@ -98,18 +98,14 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var title = ""
     var artist = ""
     var album = ""
-    /// The playing file's details, for info pages (`%Y`, `%B`, `%H`, `%C`, `%S`, `%G`) and its
-    /// rating (0–5; nil when the library has none for it).
+    /// The playing file's details, for info pages (`%Y`, `%B`, `%H`, `%C`, `%S`, `%G`), and its mark.
     var year = 0
     var bitrate = 0
     var sampleRate = 0
     var channels = 0
     var fileSize: Int64 = 0
     var genre = ""
-    var rating: Int?
-    /// Whether the playing track is a file that can carry a rating, rated or not: AIMP 5.40 shows its
-    /// unrated sample track's `MarkAvailable` strip as five empty stars (hm Touch's display).
-    var ratingAvailable = false
+    var mark = Mark.unavailable
     /// The file's type, as AIMP's `%E` gives it (`MP3`, `FLAC`).
     var fileType = ""
     /// The playing file's name without its extension (`%FileName`) and its folder (`%FileDir`),
@@ -141,10 +137,18 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         for text in [title, artist, album, genre, fileType, fileName, fileDirectory] { hasher.combine(text) }
         for number in [year, bitrate, sampleRate, channels, durationSeconds, trackNumber, discNumber] { hasher.combine(number) }
         hasher.combine(fileSize)
-        hasher.combine(rating)
+        hasher.combine(mark)
         hasher.combine(playCount)
         for date in [lastPlayed, fileCreated, fileModified] { hasher.combine(date) }
         return hasher.finalize()
+    }
+
+    /// The playing track's mark, as AIMP's `prvPlayingFileInfo` gives it (`Mark`, `MarkAvailable`):
+    /// none for what carries no mark (a stream), else unrated or its stars, 1–5. AIMP 5.40 shows its
+    /// unrated sample track's strip as five empty stars (hm Touch's display).
+    enum Mark: Hashable, Sendable {
+        case unavailable, unrated
+        case stars(Int)
     }
 
     var playState = PlayState.stopped

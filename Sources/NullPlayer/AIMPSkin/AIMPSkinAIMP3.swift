@@ -146,7 +146,7 @@ extension AIMPSkinAIMP3 {
         /// `ClassRating`: the playing track's rating, five stars of its picture `indent` apart (AIMP's
         /// conversion makes it a `Rating`, `IndentBetweenDigits` its `IndentBetweenFrames`; hm Touch's
         /// 60x12 strip of 12-px stars, MESS v1.1's 150-px strip of 38-px stars 10 px over each other).
-        case rating(indent: String)
+        case rating(indent: String?)
         /// `AIMPEQDisplay`: the curve's and the preamp line's colours (`EQVISE`, `EQVISL`, Delphi).
         case equalizerDisplay(curve: Int64?, preamp: Int64?)
         /// AIMP's own object (`playpausebtn`, `volumebar`), lowercased: the name, or through
@@ -183,7 +183,7 @@ extension AIMPSkinAIMP3 {
                                  colour: setting("Color").flatMap { Int64($0) }, flipped: setting("Orientation") == "1",
                                  masked: setting("SkinHitTestMask") == "1")
             case "ClassCoverArt": self = .coverArt
-            case "ClassRating": self = .rating(indent: setting("IndentBetweenDigits") ?? "0")
+            case "ClassRating": self = .rating(indent: setting("IndentBetweenDigits"))
             default:
                 func colour(_ key: String) -> Int64? { setting(key).flatMap { UInt32($0) }.map(Int64.init) }
                 switch base {
