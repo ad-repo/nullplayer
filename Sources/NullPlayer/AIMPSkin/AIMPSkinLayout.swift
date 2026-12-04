@@ -383,7 +383,7 @@ final class AIMPSkinLayout {
                 free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
             }
         }
-        var clients = items.indices.filter { placed[$0] == nil && items[$0].layout.dock == .client }
+        var clients = items.indices.filter { placed[$0] == nil && items[$0].layout.room == .shares }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
         if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) }) {
@@ -437,9 +437,40 @@ final class AIMPSkinLayout {
     /// with its `AlignmentMargins`; a tabbed group's saved-shown pages are alternatives. An item that
     /// declares none and holds none counts its picture when it is a tabbed group's page and the
     /// picture a real one (`AIMPSkinPolicy.pictureSide`: RealPlayer 11's 210-px cover page): a page is
-    /// sized by what it shows. It reads the skin as written, not the frame's state: a row's clients
-    /// take at least this (LX-tix's cover beside its info panel), and a window opens no smaller.
+    /// sized by what it shows. It reads which items count from the skin as written and from where
+    /// its forms dock, not from the frame's other state: a row's clients take at least this (LX-tix's
+    /// cover beside its info panel), and a window opens no smaller. Tile strips docked at an item's
+    /// edges count their room across their dock (`stripRoom`). Pictures and strips are read as the
+    /// frame shows them (`picture(of:)`, `isStrip`), following any resource a script repointed.
     func leastSize(_ item: AIMPSkinItem, page: Bool = false) -> CGSize { measured(item, .least(page: page)) }
+
+    /// `item`'s texture as the frame shows it, when it is a picture (`AIMPSkinPolicy.isPicture`).
+    func picture(of item: AIMPSkinItem) -> AIMPSkinImage? {
+        texture(of: item).flatMap { AIMPSkinPolicy.isPicture($0) ? $0 : nil }
+    }
+
+    /// Whether `item` is a tile strip: its texture, as the frame shows it, a tile too thin to size a
+    /// window by (`AIMPSkinPolicy.isPicture`).
+    func isStrip(_ item: AIMPSkinItem) -> Bool {
+        texture(of: item).map { !AIMPSkinPolicy.isPicture($0) } ?? false
+    }
+
+    /// `item`'s texture as the frame shows it, when it has pixels; nil for a form's root.
+    private func texture(of item: AIMPSkinItem) -> AIMPSkinImage? {
+        guard item.isItem, let image = flow.image(item.texture), image.hasPixels else { return nil }
+        return image
+    }
+
+    /// The room a tile strip takes across its dock as the layout gives it, 0 the other way and for
+    /// anything else: BLACK ONIX's 51-px `BaseLeft` and `BaseRight` beside its 899-px middle, which
+    /// AIMP 5.40 opens at 1001 px. One that hides itself when its window is too small (`AutoHide`)
+    /// takes none: the window may shrink past it; nor does one hidden by where a form docks
+    /// (`hiddenByDocking`). Either still counts what it holds, as any item: leaving a playlist's
+    /// undocked-only bars out whole, with what they hold, shrank 18 playlist windows.
+    private func stripRoom(_ item: AIMPSkinItem) -> CGSize {
+        guard isStrip(item), !item.layout.autoHide, !hiddenByDocking(item) else { return .zero }
+        return item.layout.room.project(size(item))
+    }
 
     /// `item`'s size as `measure` asks, measured once a frame.
     private func measured(_ item: AIMPSkinItem, _ measure: Measure) -> CGSize {
@@ -481,14 +512,23 @@ final class AIMPSkinLayout {
             // `G1`, holds nothing but its picture, which sizes it).
             let off = { (page: AIMPSkinItem) in page.items.isEmpty && page.controls.isEmpty && shown.count > 1 }
             let children = page.map { off($0) ? [] : turned ? [$0] : shown } ?? shown
-            var size = layout.floored(AIMPSkinAlignment.content(item, children: children) { measured($0, .least(page: tabbed)) })
+            // Its strips take their room (`stripRoom`), unless it has a picture of its own: the picture
+            // sizes it and holds them (Cloudy Dreams' 30- and 50-px bars in its 800×400 `MyMaster`,
+            // which AIMP 5.40 opens at 800×400).
+            let picture = self.picture(of: item)
+            var size = layout.floored(AIMPSkinAlignment.content(item, children: children) { child in
+                let least = measured(child, .least(page: tabbed))
+                guard picture == nil else { return least }
+                let strip = stripRoom(child)
+                return CGSize(width: max(least.width, strip.width), height: max(least.height, strip.height))
+            })
             // One the user cannot size by height keeps the height its pictures give it: Arctur's top
             // bar (`Main`, its 61-px picture on the bar inside it) over its playlist site's 220-px
             // minimum, which AIMP 5.40 opens at 281; Protoss's whole 644-px face.
             if layout.fixedHeight, item.isItem {
                 size.height = max(size.height, measured(item, .frame(depth: 0)).height)
             }
-            if pageItem, layout.sizeMinimal == nil, size == .zero, item.isItem, let picture = skin.image(item.texture), AIMPSkinPolicy.isPicture(picture) {
+            if pageItem, layout.sizeMinimal == nil, size == .zero, let picture {
                 return picture.frameSize
             }
             return size
@@ -550,6 +590,18 @@ final class AIMPSkinLayout {
         }
     }
 
+    /// Whether `item` is hidden by where a form docks: a `Visibility` binding to a form's `Docked` pin
+    /// that reads 0, as `siteHolds` reads the dock sites. Retrix's 5-px `Basic_downpanel` shows only
+    /// while its playlist is undocked; AIMP 5.40 opens Retrix, its playlist docked, at 629×480. Only a
+    /// strip's own room reads it (`stripRoom`): items count as written, as they did, so a playlist's
+    /// undocked-only bars still size its own window (Glass AIMP's, Trident 4's).
+    private func hiddenByDocking(_ item: AIMPSkinItem) -> Bool {
+        item.gates.contains { gate in
+            guard case .docked = gate.read else { return false }
+            return flow.value(of: gate) == 0
+        }
+    }
+
     /// Whether `source`'s `pin` moves only with the skin's own state: a counter, scripted or not (both
     /// start at their default position in AIMP: M5's scripted panels open its 752×511 window, which
     /// counting them shown opened at 1001×772), an item's or control's `Visibility`, or a commutator
@@ -579,7 +631,7 @@ final class AIMPSkinLayout {
         let shown = shownItems(of: item)
         guard !shown.isEmpty, depth < 8 else { return true }
         return shown.contains { child in
-            let fills = child.layout.dock == .client || child.layout.dock?.isSide == true
+            let fills = child.layout.room == .shares || child.layout.room == .across
                 || (item.isTabbedGroup && shown.count == 1 && !hasOwnSize(child))
             return fills && stretchesDown(child, depth: depth + 1)
         }
@@ -620,8 +672,7 @@ final class AIMPSkinLayout {
     /// of a `row`; down for a bar), or, with none given, too small for the item itself.
     func autoHides(_ item: AIMPSkinItem, in rect: CGRect, row: Bool) -> Bool {
         guard item.layout.autoHide else { return false }
-        let dock = item.layout.dock
-        let across = dock?.isSide == true || (dock == .client && row)
+        let across = item.layout.room == .across || (item.layout.room == .shares && row)
         let room = across ? rect.width : rect.height
         if let threshold = item.layout.autoHideThreshold { return Double(room) < threshold }
         let size = size(item)
