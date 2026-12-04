@@ -185,7 +185,8 @@ struct AIMPSkinExpression: Sendable, Equatable {
     private struct Parser {
         let tokens: [String]
         var at = 0
-        /// How deep `unary` has nested (`not`, `-`, brackets, calls), held to `nestingLimit`.
+        /// How deep `negation` and `unary` have nested (`not`, `-`, brackets, calls), held to
+        /// `nestingLimit`.
         var nesting = 0
 
         mutating func next(_ options: Set<String>) -> String? {
@@ -213,7 +214,20 @@ struct AIMPSkinExpression: Sendable, Equatable {
 
         mutating func or() -> Node? { chain([.or, .xor]) { $0.and() } }
 
-        mutating func and() -> Node? { chain([.and]) { $0.comparison() } }
+        mutating func and() -> Node? { chain([.and]) { $0.negation() } }
+
+        /// `not` and what follows it up to the next `and`, `or` or `xor`: AIMP 5.40 reads a
+        /// binding's `not` below the comparisons and arithmetic, not as Pascal's tightest unary
+        /// (Antares' play key, `NOT Value = 1`, shows while paused, state 2; `NOT Value - 1` hides
+        /// then, `NOT Value DIV 8 MOD 2` shows, `NOT Value AND 0` never does). A `not` after an
+        /// arithmetic or comparison operator (`value * not value2`) is still `unary`'s.
+        mutating func negation() -> Node? {
+            guard next(["not"]) != nil else { return comparison() }
+            guard nesting < AIMPSkinExpression.nestingLimit else { return nil }
+            nesting += 1
+            defer { nesting -= 1 }
+            return negation().map { .not($0) }
+        }
 
         mutating func comparison() -> Node? {
             guard let left = sum() else { return nil }

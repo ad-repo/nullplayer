@@ -38,6 +38,45 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("true and not false", value: 0), 1)
     }
 
+    /// `not` binds below the comparisons and arithmetic and above `and` and `or`, as AIMP 5.40 reads
+    /// a binding (#894: Antares' play key, `NOT Value = 1`, shows while paused, state 2). Each case
+    /// was drawn by AIMP 5.40 on a key bound to the player state, playing (1) and paused (2).
+    func testNotBindsBelowComparisonsAndAboveAnd() {
+        for (text, playing, paused) in [("NOT Value = 1", 0.0, 1.0), ("NOT Value", 0, 0), ("NOT Value - 1", 1, 0),
+                                        ("NOT Value DIV 8 MOD 2", 1, 1), ("NOT Value AND 0", 0, 0), ("NOT Value OR 1", 1, 1),
+                                        ("NOT Value = 2 OR Value = 2", 1, 1)] {
+            XCTAssertEqual(AIMPSkinExpression.evaluate(text, value: 1), playing, "\(text) playing")
+            XCTAssertEqual(AIMPSkinExpression.evaluate(text, value: 2), paused, "\(text) paused")
+        }
+        XCTAssertEqual(AIMPSkinExpression.evaluate("not value1 and value2=1", variables: ["value1": 0, "value2": 1]), 1,
+                       "(not value1) and (value2 = 1)")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("not not value = 1", value: 1), 1)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("If( NOT Value=2,2,0)", value: 3), 2, "an argument reads it so too")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value * not value", value: 0), 0, "after an operator, still the operand's")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("2 * not value", value: 0), 2)
+        let deep = Array(repeating: "not", count: AIMPSkinExpression.nestingLimit + 1).joined(separator: " ") + " value"
+        XCTAssertNil(AIMPSkinExpression(deep), "a chain of nots past the nesting limit does not compile")
+        XCTAssertNotNil(AIMPSkinExpression(Array(repeating: "not", count: 8).joined(separator: " ") + " value = 1"))
+    }
+
+    /// Antares v1.7's play key, shown by `NOT Value = 1` on the player state, shows while stopped
+    /// and paused and hides while playing, as AIMP 5.40 draws it (#894: it hid while paused).
+    func testAKeyShownWhileNotPlayingShowsWhilePaused() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><controls><control class="Button" name="Play"><properties>
+          <property name="Bindings"><link Source="prvPlayerState" SourcePin="State" TargetPin="Visibility" Expression=" NOT Value = 1"/></property>
+          <property name="PlaceInfo" anchors="1,1,0,0" margins="0,0,0,0" Size="10,10"/>
+        </properties></control></controls></item></items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8))])
+        guard case .control(let play)? = skin.index.byName["Play"] else { return XCTFail("no Play key") }
+        for (state, shown) in [(AIMPSkinPlayerSnapshot.PlayState.stopped, true), (.playing, false), (.paused, true)] {
+            var host = AIMPSkinHostState()
+            host.player.playState = state
+            XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: .init()).isShown(play), shown, "\(state)")
+        }
+    }
+
     /// Anything the evaluator cannot answer is nil, so the caller keeps the unshaped value.
     func testWhatEvaluatesToNil() {
         XCTAssertNil(AIMPSkinExpression("value +"), "incomplete syntax does not compile")
