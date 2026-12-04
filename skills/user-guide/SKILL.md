@@ -749,7 +749,7 @@ visual mode.
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
-- **Original, AIMP, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
+- **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
   stop, **S** shuffle, **R** repeat, and **L / E / P** show/hide Library / Equalizer / Playlist.
   Classic has only the keys above (`MainWindowView.keyDown`).
 - **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
