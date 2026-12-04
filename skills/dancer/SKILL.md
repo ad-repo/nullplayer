@@ -186,7 +186,7 @@ which rigs it automatically, then download it as FBX and add it.
 
 ## Keys in code
 
-`DancerSession.handleKey(_:in:)` handles D (key code 2) without ⌘, ⌃ or ⌥. Every view that takes
+`DancerSession.handleKey(_:in:)` (`DancerMenu.swift`) handles D (key code 2) without ⌘, ⌃ or ⌥. Every view that takes
 visualization keys asks it first:
 - `ProjectMView` (Classic's Visualizations window);
 - `ModernProjectMView`;
@@ -251,9 +251,10 @@ Launch arguments such as
 
 | File | What it holds |
 |---|---|
-| `Sources/NullPlayer/Visualization/Dancer/DancerSession.swift` | The shared session: settings, the menu, loading, stepping. |
+| `Sources/NullPlayer/Visualization/Dancer/DancerSession.swift` | The shared session: the C core's phases, loading, stepping, applying the saved settings. |
+| `Sources/NullPlayer/Visualization/Dancer/DancerMenu.swift` | The Dancer menu, the radio helpers, the D keys and the name flash (main thread). |
 | `Sources/NullPlayer/Visualization/Dancer/DancerOverlay.swift` | The GL drawing and the shader. |
-| `Sources/NullPlayer/Visualization/Dancer/DancerCharacters.swift` | The character folders, Add Character, the Rocketbox downloads, the menu grouping. |
+| `Sources/NullPlayer/Visualization/Dancer/DancerCharacters.swift` | The character folders, Add Character, the Rocketbox downloads. |
 | `Sources/NullPlayer/Visualization/VisualizationGLView.swift` | The hook that draws the overlay after the engine. |
 | `Sources/CDancerCore/DancerCore.cpp`, `include/DancerCore.h` | The C shim over SURI's session. |
 | `Sources/CDancerCore/DancerConvert.cpp` | FBX/GLB → character, rig detection, the descriptor. |

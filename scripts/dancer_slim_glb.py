@@ -13,8 +13,10 @@ import struct
 
 
 def read_glb(path):
-    data = open(path, "rb").read()
-    assert data[:4] == b"glTF", "not a GLB"
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"glTF":
+        raise SystemExit(f"{path}: not a GLB")
     off, doc, bin_ = 12, None, b""
     while off < len(data):
         length, kind = struct.unpack_from("<II", data, off)

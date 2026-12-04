@@ -1015,12 +1015,7 @@ class VisualizationGLView: NSOpenGLView {
 
         addPCM(to: engine, pcm: pcm)
 
-        // Render the frame, then the dancer over it, in the framebuffer the engine drew into
-        let dancerTarget = DancerOverlay.currentTarget()
-        engine.renderFrame()
-        if engine.drewLastFrame {
-            dancerOverlay.draw(target: dancerTarget, width: width, height: height)
-        }
+        dancerOverlay.render(engine, width: width, height: height)  // the frame, then the dancer over it
     }
 
     private func addPCM(to engine: VisualizationEngine, pcm: [Float]) {

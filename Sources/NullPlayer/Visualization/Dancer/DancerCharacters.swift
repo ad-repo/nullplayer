@@ -1,5 +1,5 @@
-import AppKit
 import CDancerCore
+import Foundation
 
 /// The dancer's characters (skills/dancer): folders of `Dancer/models` in the bundle, and the person's
 /// own in Application Support - added from an FBX or GLB, or downloaded from Microsoft Rocketbox - both
@@ -51,11 +51,11 @@ enum DancerCharacters {
     }
 
     /// The Rocketbox avatars the app can fetch, as `Assets/Avatars` paths ("Adults/Female_Adult_01").
-    static func rocketboxAvatars() -> [String] {
+    static let rocketboxAvatars: [String] = {
         guard let url = BundleHelper.url(forResource: "Dancer", withExtension: nil)?.appendingPathComponent("rocketbox.txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         return text.split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") && !$0.isEmpty }
-    }
+    }()
 
     static func rocketboxFolder(_ path: String) -> String {
         "rocketbox-" + folderName((path as NSString).lastPathComponent)
@@ -84,7 +84,11 @@ enum DancerCharacters {
         let folder = rocketboxFolder(path)
         _ = try convert(fbx, into: folder)
         if let licence = bundledDirectory?.appendingPathComponent("rocketbox-male-adult-01/LICENSE.txt") {
-            try? FileManager.default.copyItem(at: licence, to: userDirectory.appendingPathComponent("\(folder)/LICENSE.txt"))
+            do {
+                try FileManager.default.copyItem(at: licence, to: userDirectory.appendingPathComponent("\(folder)/LICENSE.txt"))
+            } catch {
+                NSLog("Dancer: %@: the Rocketbox licence was not copied: %@", folder, error.localizedDescription)
+            }
         }
         return folder
     }
@@ -107,42 +111,7 @@ enum DancerCharacters {
     }
 
     private static func folderName(_ name: String) -> String {
-        let kept = name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }
-        return String(kept).split(separator: "-").joined(separator: "-")
+        name.lowercased().split { !($0.isLetter || $0.isNumber) }.joined(separator: "-")
     }
 
-    // MARK: - Menu (main thread)
-
-    struct Entry {
-        let title: String
-        let value: Any
-        var state: NSControl.StateValue = .off
-        var enabled = true
-    }
-
-    /// Menu items grouped by their title's first word (Business, Female, Rocketbox...), each group a
-    /// submenu whose items drop that word; a group of one stays a plain item.
-    static func grouped(_ entries: [Entry], action: Selector, target: AnyObject) -> [NSMenuItem] {
-        let groups = Dictionary(grouping: entries) { String($0.title.split(separator: " ").first ?? "") }
-        return groups.keys.sorted().map { group in
-            let members = groups[group] ?? []
-            func item(_ e: Entry, title: String) -> NSMenuItem {
-                let item = NSMenuItem(title: title, action: e.enabled ? action : nil, keyEquivalent: "")
-                item.target = target
-                item.representedObject = e.value
-                item.state = e.state
-                return item
-            }
-            guard members.count > 1 else { return item(members[0], title: members[0].title) }
-            let submenu = NSMenu()
-            for e in members {
-                let rest = e.title.split(separator: " ").dropFirst().joined(separator: " ")
-                submenu.addItem(item(e, title: rest.isEmpty ? e.title : rest))
-            }
-            let groupItem = NSMenuItem(title: group, action: nil, keyEquivalent: "")
-            groupItem.submenu = submenu
-            groupItem.state = members.contains { $0.state == .on } ? .mixed : .off
-            return groupItem
-        }
-    }
 }

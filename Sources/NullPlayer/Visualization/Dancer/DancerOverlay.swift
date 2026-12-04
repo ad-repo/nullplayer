@@ -35,14 +35,23 @@ final class DancerOverlay {
         return target
     }
 
-    func draw(target: GLint, width: Int, height: Int) {
+    /// Renders `engine`'s frame, then the dancer over it, in the framebuffer the engine drew into. The
+    /// target is read before the engine draws, since an engine may leave its own bound.
+    func render(_ engine: VisualizationEngine, width: Int, height: Int) {
+        let target = Self.currentTarget()
+        engine.renderFrame()
+        guard engine.drewLastFrame else { return }
+        draw(target: target, width: width, height: height)
+    }
+
+    private func draw(target: GLint, width: Int, height: Int) {
         guard width > 0, height > 0,
               DancerSession.shared.advance(now: CACurrentMediaTime()) else { return }
         let saved = SavedGLState()
         defer { saved.restore() }
-        _ = DancerSession.shared.withMesh { mesh -> Bool in
+        DancerSession.shared.withMesh { mesh in
             if mesh.loadGeneration != loadGeneration { cleanup() }  // another character
-            guard setUp(mesh) else { return false }
+            guard setUp(mesh) else { return }
             glUseProgram(program)
             glBindVertexArray(vao)
             if mesh.generation != generation {
@@ -77,7 +86,6 @@ final class DancerOverlay {
             glActiveTexture(GLenum(GL_TEXTURE0))
             glBindTexture(GLenum(GL_TEXTURE_2D), texture)
             glDrawElements(GLenum(GL_TRIANGLES), indexCount, GLenum(GL_UNSIGNED_INT), nil)
-            return true
         }
     }
 
@@ -234,43 +242,70 @@ final class DancerOverlay {
 
 /// The GL state `DancerOverlay` changes, read before it draws and put back after.
 private struct SavedGLState {
-    private var ints = [GLint](repeating: 0, count: 9)
-    private var viewport = [GLint](repeating: 0, count: 4)
-    private var colorMask = [GLboolean](repeating: 0, count: 4)
-    private var depthMask: GLboolean = 0
-    private var clearDepth: GLdouble = 1
+    private let drawFramebuffer: GLint
+    private let readFramebuffer: GLint
+    private let program: GLint
+    private let vertexArray: GLint
+    private let arrayBuffer: GLint
+    private let activeUnit: GLint
+    private let unit0Texture: GLint
+    private let unit1Texture: GLint  // the scene copy's unit (`DancerOverlay.copyScene`)
+    private let depthFunc: GLint
+    private let viewport: [GLint]
+    private let colorMask: [GLboolean]
+    private let depthMask: GLboolean
+    private let clearDepth: GLdouble
     private let enabled: [(GLenum, GLboolean)]
-    private static let queries: [GLenum] = [
-        GLenum(GL_DRAW_FRAMEBUFFER_BINDING), GLenum(GL_CURRENT_PROGRAM), GLenum(GL_VERTEX_ARRAY_BINDING),
-        GLenum(GL_ARRAY_BUFFER_BINDING), GLenum(GL_ACTIVE_TEXTURE), GLenum(GL_DEPTH_FUNC),
-        GLenum(GL_READ_FRAMEBUFFER_BINDING),
-    ]
 
     init() {
-        for (i, query) in Self.queries.enumerated() { glGetIntegerv(query, &ints[i]) }
+        drawFramebuffer = Self.integer(GLenum(GL_DRAW_FRAMEBUFFER_BINDING))
+        readFramebuffer = Self.integer(GLenum(GL_READ_FRAMEBUFFER_BINDING))
+        program = Self.integer(GLenum(GL_CURRENT_PROGRAM))
+        vertexArray = Self.integer(GLenum(GL_VERTEX_ARRAY_BINDING))
+        arrayBuffer = Self.integer(GLenum(GL_ARRAY_BUFFER_BINDING))
+        activeUnit = Self.integer(GLenum(GL_ACTIVE_TEXTURE))
+        depthFunc = Self.integer(GLenum(GL_DEPTH_FUNC))
         glActiveTexture(GLenum(GL_TEXTURE1))
-        glGetIntegerv(GLenum(GL_TEXTURE_BINDING_2D), &ints[8])
+        unit1Texture = Self.integer(GLenum(GL_TEXTURE_BINDING_2D))
         glActiveTexture(GLenum(GL_TEXTURE0))
-        glGetIntegerv(GLenum(GL_TEXTURE_BINDING_2D), &ints[7])
-        glGetIntegerv(GLenum(GL_VIEWPORT), &viewport)
-        glGetBooleanv(GLenum(GL_COLOR_WRITEMASK), &colorMask)
-        glGetBooleanv(GLenum(GL_DEPTH_WRITEMASK), &depthMask)
-        glGetDoublev(GLenum(GL_DEPTH_CLEAR_VALUE), &clearDepth)
+        unit0Texture = Self.integer(GLenum(GL_TEXTURE_BINDING_2D))
+        viewport = Self.integers(GLenum(GL_VIEWPORT), count: 4)
+        var mask = [GLboolean](repeating: 0, count: 4)
+        glGetBooleanv(GLenum(GL_COLOR_WRITEMASK), &mask)
+        colorMask = mask
+        var depthWrite: GLboolean = 0
+        glGetBooleanv(GLenum(GL_DEPTH_WRITEMASK), &depthWrite)
+        depthMask = depthWrite
+        var depth: GLdouble = 1
+        glGetDoublev(GLenum(GL_DEPTH_CLEAR_VALUE), &depth)
+        clearDepth = depth
         enabled = [GL_SCISSOR_TEST, GL_DEPTH_TEST, GL_BLEND, GL_CULL_FACE].map { (GLenum($0), glIsEnabled(GLenum($0))) }
     }
 
+    private static func integer(_ pname: GLenum) -> GLint {
+        var value: GLint = 0
+        glGetIntegerv(pname, &value)
+        return value
+    }
+
+    private static func integers(_ pname: GLenum, count: Int) -> [GLint] {
+        var values = [GLint](repeating: 0, count: count)
+        glGetIntegerv(pname, &values)
+        return values
+    }
+
     func restore() {
-        glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(ints[0]))
-        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(ints[6]))
-        glUseProgram(GLuint(ints[1]))
-        glBindVertexArray(GLuint(ints[2]))
-        glBindBuffer(GLenum(GL_ARRAY_BUFFER), GLuint(ints[3]))
+        glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(drawFramebuffer))
+        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(readFramebuffer))
+        glUseProgram(GLuint(program))
+        glBindVertexArray(GLuint(vertexArray))
+        glBindBuffer(GLenum(GL_ARRAY_BUFFER), GLuint(arrayBuffer))
         glActiveTexture(GLenum(GL_TEXTURE1))
-        glBindTexture(GLenum(GL_TEXTURE_2D), GLuint(ints[8]))
+        glBindTexture(GLenum(GL_TEXTURE_2D), GLuint(unit1Texture))
         glActiveTexture(GLenum(GL_TEXTURE0))
-        glBindTexture(GLenum(GL_TEXTURE_2D), GLuint(ints[7]))
-        glActiveTexture(GLenum(ints[4]))
-        glDepthFunc(GLenum(ints[5]))
+        glBindTexture(GLenum(GL_TEXTURE_2D), GLuint(unit0Texture))
+        glActiveTexture(GLenum(activeUnit))
+        glDepthFunc(GLenum(depthFunc))
         glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
         glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3])
         glDepthMask(depthMask)
