@@ -137,6 +137,9 @@ struct AIMPSkin: Sendable {
 
     /// The natural size of form `name` (nil: the main form).
     func naturalSize(form name: String?) -> CGSize? { naturalSizes[name ?? ""] }
+    /// For each form the user sizes, whether anything it shows at the start takes its height
+    /// (`AIMPSkinRenderer.collapsedHeight`), measured as the skin loads.
+    fileprivate(set) var startStretching: [String: Bool] = [:]
 
     var name: String { archive.name }
 
@@ -367,6 +370,11 @@ enum AIMPSkinLoader {
         // A schema listing one form twice must not trap here: the first measure is kept.
         skin.naturalSizes = Dictionary(([nil] + companions.map(\.name)).compactMap { form in
             AIMPSkinRenderer.naturalSize(skin, form: form).map { (form ?? "", $0) }
+        }, uniquingKeysWith: { first, _ in first })
+        let start = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        skin.startStretching = Dictionary(([nil] + companions.map(\.name)).compactMap { form in
+            guard skin.index.sizing[form ?? ""]?.edge != nil, let item = skin.index.form(form) else { return nil }
+            return (form ?? "", start.stretchesDown(item))
         }, uniquingKeysWith: { first, _ in first })
         return skin
     }

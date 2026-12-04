@@ -187,6 +187,15 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   fed elapsed seconds.
 - A resource whose `Resource` is a `link` is an alias for another resource (`Skin.BodyFace_` →
   `Skin.BodyFace_4`); `AIMPSkin.image` follows it.
+- A window the user sizes whose key or script hides the last item that takes its height (a
+  `laClient` or side panel, down to one that holds nothing shown: `AIMPSkinLayout.stretchesDown`)
+  is held to the height of what it still shows, and takes no height drag; its width still sizes.
+  Shown again, it goes back to the height it had (`AIMPSkinRenderer.collapsedHeight`,
+  `AIMPSkinSizing.collapse`). AIMP 5.40 sizes RealPlayer 10's 700x480 window, or one the user made
+  630 tall, to 700x118 (caption over transport bar) when its playlist key hides `LCon`, and back to
+  480 or 630; RealPlayer 11, 12 and 15 go to 686x114, 664x93 and 700x102. A form with nothing to
+  take its height as it starts is not held (unseen in AIMP). The size kept for the next load is
+  the user's height, not the held one.
 
 ## Providers and skin state
 

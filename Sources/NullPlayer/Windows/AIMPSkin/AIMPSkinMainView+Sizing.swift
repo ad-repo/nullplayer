@@ -7,9 +7,14 @@ extension AIMPSkinMainView {
         super.resetCursorRects()
         guard let edge = sizing.edge.map({ $0 * uiScale }) else { return }
         let bounds = sizingBounds.isEmpty ? self.bounds : sizingBounds
-        // A view of fixed width sizes only down (Bento's basic view).
+        // A view of fixed width sizes only down (Bento's basic view); one held to its height only
+        // across (RealPlayer 10 with its playlist hidden).
         guard sizing.fixedWidth == nil else {
-            addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width, height: edge), cursor: .resizeUpDown)
+            if sizing.sizesHeight { addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width, height: edge), cursor: .resizeUpDown) }
+            return
+        }
+        guard sizing.sizesHeight else {
+            addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height), cursor: .resizeLeftRight)
             return
         }
         addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height - edge), cursor: .resizeLeftRight)
@@ -31,7 +36,7 @@ extension AIMPSkinMainView {
     /// A sizing drag ended: the size it left is kept for the skin.
     func endResize() {
         sizing.drag = nil
-        keep(sizing.canvas)
+        keep(sizing.kept(sizing.canvas))
     }
 
     /// A sizable window fills its screen's visible area from its top-left corner, and back to the
@@ -44,7 +49,7 @@ extension AIMPSkinMainView {
         renderNow()
         window.setFrameTopLeftPoint(topLeft)
         if sizing.unmaximized == nil, let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
-        keep(sizing.unmaximized ?? sizing.canvas)
+        keep(sizing.kept(sizing.unmaximized ?? sizing.canvas))
     }
 
     /// The skin's state turned a page (`pages`) or showed or hid an item (`shown`), anywhere: a key in
@@ -69,7 +74,8 @@ extension AIMPSkinMainView {
             self.refits.measuring = false
             // A skin switched meanwhile (`skinDidChange`) is measured anew.
             if skin == self.generation.skin, self.sizing.apply(measure) {
-                if case .pages = refit.kind { self.window?.invalidateCursorRects(for: self) }
+                // A form the user sizes has sizing cursors: a turn or a held height moves them.
+                if self.sizing.edge != nil { self.window?.invalidateCursorRects(for: self) }
                 self.invalidateContent()
                 if redraws { self.refits.renderWaits = true }
             }
