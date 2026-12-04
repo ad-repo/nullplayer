@@ -116,13 +116,22 @@ extension AIMPSkinPainter {
         }
     }
 
-    /// The track's rating: a star picture (empty, lit, …) five across, lit up to the rating.
-    func drawRating(_ image: AIMPSkinImage?, rating: Int, in rect: CGRect) {
+    /// The track's rating: its star picture (empty, lit, …) in each of `ratingCells`, lit up to the rating.
+    func drawRating(_ image: AIMPSkinImage?, rating: Int, indent: CGFloat, in rect: CGRect) {
         guard let image else { return }
-        let size = image.frameSize
-        for i in 0..<max(1, Int(rect.width / max(1, size.width))) {
-            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * size.width, y: rect.minY, width: size.width, height: size.height),
-                  frame: i < rating ? 1 : 0)
+        for (i, cell) in Self.ratingCells(star: image.frameSize, indent: indent, in: rect).enumerated() {
+            paint(image, in: cell, frame: i < rating ? 1 : 0)
+        }
+    }
+
+    /// Where a rating's stars go: five, `indent` apart (negative overlaps them), fewer if the strip
+    /// is too narrow, at least one. AIMP 5.40 draws MESS v1.1's 38-px stars at -10, five in 150 px,
+    /// and hm Touch's 12-px stars at 0, five in 60.
+    static func ratingCells(star: CGSize, indent: CGFloat, in rect: CGRect) -> [CGRect] {
+        let step = star.width + indent
+        let fits = step > 0 ? Int((rect.width + indent) / step) : 5
+        return (0..<min(5, max(1, fits))).map {
+            CGRect(x: rect.minX + CGFloat($0) * max(0, step), y: rect.minY, width: star.width, height: star.height)
         }
     }
 

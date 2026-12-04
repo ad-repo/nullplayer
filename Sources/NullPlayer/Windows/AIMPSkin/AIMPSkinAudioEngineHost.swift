@@ -138,7 +138,12 @@ final class AIMPSkinAudioEngineHost {
         }
         player.year = details?.year ?? 0
         player.fileSize = details?.size ?? 0
-        player.rating = details?.rating
+        // Any local file carries a mark, as in AIMP, which marks every file it plays; deliberately not
+        // `TrackRatingService.isRateable`, which needs the library's answer (off main) and would leave
+        // the strip blank until it came, and which also takes in server tracks, whose stars only the
+        // server knows. The stars are the library's, once `details` has them.
+        player.mark = track?.url.isFileURL != true ? .unavailable
+            : (details?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
         player.playCount = details?.playCount
         player.lastPlayed = details?.lastPlayed
         player.trackNumber = details?.trackNumber ?? 0

@@ -78,13 +78,64 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNil(AIMPSkinRenderer.fixedWidth(try Self.skin(), state: AIMPSkinState()))
     }
 
+    /// AIMP's own keys bound as AIMP 5.40's conversion binds them: hm Touch's Opt. and copy keys,
+    /// Ecoute 2's search, the playlist manager's menu. Its keys for what NullPlayer does not do (the
+    /// sleep timer, AIMP's help, the utilities menu) are bound all the same, and come out dimmed.
+    func testAIMPsOwnKeysAreBoundAsItsConversionBindsThem() throws {
+        let skin = try Self.skin(objects: [("AIMPOptions", nil), ("FileCopy", nil), ("FindBtn", nil), ("PlsManBtn", nil),
+                                           ("SleepBtn", nil), ("HelpBtn", nil), ("Utils", nil)])
+        func control(_ name: String) throws -> AIMPSkinControl {
+            guard case .control(let control)? = skin.index.byName[name] else { throw Missing(name: name) }
+            return control
+        }
+        XCTAssertEqual(try control("AIMPOptions").bindings["Action"]?.source, "acOptions")
+        XCTAssertEqual(try control("FileCopy").bindings["Action"]?.source, "acPlayableFileCopyFileToClipboard")
+        XCTAssertEqual(try control("FindBtn").bindings["Action"]?.source, "acSearchAdvanced")
+        if case .menu(.managePlaylist?)? = try control("PlsManBtn").input.press {} else { XCTFail("PlsManBtn opens no playlist manager") }
+        XCTAssertEqual(try control("SleepBtn").bindings["Action"]?.source, "acOptionShutdown")
+        XCTAssertEqual(try control("HelpBtn").bindings["Action"]?.source, "acHelp")
+        for name in ["AIMPOptions", "FileCopy", "FindBtn", "PlsManBtn"] {
+            XCTAssertFalse(AIMPSkinLayout.unavailable(try control(name), index: skin.index), name)
+        }
+        for name in ["SleepBtn", "HelpBtn", "Utils"] {
+            XCTAssertTrue(AIMPSkinLayout.unavailable(try control(name), index: skin.index), name)
+        }
+    }
+
+    /// A `ClassRating` object is the playing track's rating, as AIMP 5.40's conversion makes it: five
+    /// stars of its picture, not the picture stretched over its strip (hm Touch's 60x12 `Rating1`),
+    /// shown while the playing file can carry a rating, rated or not, as AIMP shows its unrated sample;
+    /// its `IndentBetweenDigits` spaces the stars (MESS v1.1's -10).
+    func testARatingObjectIsTheTracksRating() throws {
+        let skin = try Self.skin(objects: [("Rating1", "ClassRating")], objectSettings: "IndentBetweenDigits=-10\r\n")
+        guard case .control(let rating)? = skin.index.byName["Rating1"] else { return XCTFail("no Rating1") }
+        guard case .rating = rating.kind else { return XCTFail("a \(rating.kind), not a rating") }
+        func look(_ mark: AIMPSkinPlayerSnapshot.Mark) throws -> AIMPSkinLayout.Look? {
+            var host = AIMPSkinHostState()
+            host.player.mark = mark
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 40, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == "Rating1" } ?? item.items.lazy.compactMap(find).first
+            }
+            return find(tree.root)?.look
+        }
+        guard case .rating(3, indent: -10)? = try look(.stars(3)) else { return XCTFail("a 3-star track not drawn as 3 stars 10 px over each other") }
+        guard case .rating(0, _)? = try look(.unrated) else { return XCTFail("an unrated file not drawn as empty stars") }
+        XCTAssertNil(try look(.unavailable), "a stream has no rating to show")
+    }
+
+    private struct Missing: Error { let name: String }
+
     // MARK: - A synthetic AIMP 3.0 skin
 
     /// A Crysis-like deck: `Main` (a client picture over a `MainDock` of `dockFrames` frames) above a
     /// `PlaylistFrame` dock site; a playlist key and an equalizer key in the client; `EqFrame.xml`
     /// docked in an `EqualizerFrame` site when `equalizerSite`, else floating; `Main` says
-    /// `AllowResizeByWidth` False when `fixedWidth`.
-    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false) throws -> AIMPSkin {
+    /// `AllowResizeByWidth` False when `fixedWidth`; `objects` more 8x8 objects in the client, each
+    /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section.
+    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false,
+                             objects: [(name: String, custom: String?)] = [], objectSettings: String = "") throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout>
@@ -103,17 +154,20 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         [FILE]\r\nSkinName=Test Deck\r\n\
         [MainDock]\r\nSkinFrames=\(dockFrames)\r\nSkinLayout=1\r\n\
         [EquaForm]\r\nExtends=14,11,14,0\r\n\
-        [Parents]\r\nPlsBtn=MainClient\r\nEQBtn=MainClient\r\n\
+        [Parents]\r\nPlsBtn=MainClient\r\nEQBtn=MainClient\r\n\(objects.map { "\($0.name)=MainClient\r\n" }.joined())\
+        [CustomObjects]\r\n\(objects.compactMap { o in o.custom.map { "\(o.name)=\($0)\r\n" } }.joined())\
+        \(objects.map { "[\($0.name)]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=2,10,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\(objectSettings)" }.joined())\
         [PlsBtn]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=2,2,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\
         [EQBtn]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=20,2,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n
         """
-        let entries: [String: Data] = [
+        var entries: [String: Data] = [
             "main.ini": Data([0xFF, 0xFE]) + Data(ini.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }),
             "MainFrame.xml": Data(main.utf8), "PlaylistFrame.xml": Data(playlist.utf8), "EqFrame.xml": Data(equalizer.utf8),
             "MainClient.bmp": bitmap(width: 40, height: 20), "MainDock.bmp": bitmap(width: 40, height: 4 * dockFrames),
             "PlsBtn.bmp": bitmap(width: 8, height: 8), "EQBtn.bmp": bitmap(width: 8, height: 8),
             "EQ.bmp": bitmap(width: 30, height: 20), "PlsBody.bmp": bitmap(width: 40, height: 30),
         ]
+        for object in objects { entries[object.name + ".bmp"] = bitmap(width: 8, height: 8) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(zlib(toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))

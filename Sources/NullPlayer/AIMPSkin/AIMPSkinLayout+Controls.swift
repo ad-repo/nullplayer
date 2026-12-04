@@ -197,10 +197,10 @@ extension AIMPSkinLayout {
                        rect: CGRect(x: rect.minX + CGFloat(i) * size.width, y: rect.minY, width: size.width, height: min(size.height, rect.height)))
             }
             return (.pageSelector(count: fits, shown: flow.activePage(group)), cells)
-        // The track's rating, five stars across; without a picture, a key's.
-        case .rating(let key):
+        // The track's rating, five stars across (`AIMPSkinPainter.ratingCells`); without a picture, a key's.
+        case .rating(let key, let indent):
             guard image != nil else { return self.key(control, key, image: image, name: name, in: rect) }
-            return (.rating(AIMPSkinFormat.integer(flow.boundValue(control, "DisplayValue") ?? 0)), [])
+            return (.rating(AIMPSkinFormat.integer(flow.boundValue(control, "DisplayValue") ?? 0), indent: indent), [])
         // The standard playlist a skin places in its own frame: rows from the top, the first the quick
         // search and scrolling leave.
         case .playlist(let style):

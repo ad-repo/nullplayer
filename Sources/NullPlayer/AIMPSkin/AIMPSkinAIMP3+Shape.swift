@@ -49,7 +49,7 @@ extension AIMPSkinAIMP3 {
             case spectrum = "SpectrumDisplay", coverArt = "CoverArtDisplay", equalizer = "EqualizerDisplay"
             case visualDisplay = "VisualDisplay"
             case slider = "Slider", sliderVertical = "SliderVertical", sliderMasked = "SliderMasked"
-            case runningLine = "RunningLine", scrollBar = "ScrollBar", panel = "Panel"
+            case runningLine = "RunningLine", scrollBar = "ScrollBar", panel = "Panel", rating = "Rating"
         }
 
         /// One binding, `source`'s `pin` to `target`.

@@ -118,10 +118,17 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   `name,BGR,height,style`, `TextAlign` 0 left, 1 right, 2 centre; `ClassNumLabel;4` time,
   `Static=1` the duration, `;5` bitrate, `;6` sample rate; `ClassStatusLabel;2` a picture per play
   state; `ClassSeekBar`, `ClassAnimator`, `ClassSpectrum` with `Peaks` bars in `Color`,
-  `Orientation=1` upside down; `ClassCoverArt`), else `[Clones]` (a copy of AIMP's object), else
+  `Orientation=1` upside down; `ClassCoverArt`; `ClassRating` the playing track's rating, five
+  stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
+  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
+  unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else
   AIMP's object by name: `PlayPauseBtn` (play's four frames, then pause's), `PrevBtn`, `Shuffle`
   (a switch: three frames off, three on, a mask), `VolumeBar` (`Orientation` 0 upright, 1 across,
-  2 a knob through its frames), `MenuBtn`, `AddBtn` and the other popup keys.
+  2 a knob through its frames), `MenuBtn`, `AddBtn` and the other popup keys, `AIMPOptions`,
+  `FileCopy`, `FindBtn`, `PlsManBtn`, and `SleepBtn` (`acOptionShutdown`), `HelpBtn` (`acHelp`),
+  `Utils` (`pmUtilities`), which NullPlayer does not do and so dims with "Not available in
+  NullPlayer" (`AIMPSkinLayout.unavailable`). AIMP's conversion leaves `NextPLS`/`PrevPLS` out
+  (Siveria v1.2), so they stay pictures that take no click.
 - `[Playlist]` gives the playlist's fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`,
   `SBK`, `SABK`); `[TabCtrl]` the tabs' (`ActiveTab`).
 

@@ -33,8 +33,9 @@ enum AIMPControlClass: Sendable {
     /// `WaveformDisplay`: the playing track's waveform, played part lit, a seek bar (M5's wave and
     /// half-wave progress bars).
     case waveform(background: AIMPSkinColor?, content: AIMPSkinColor?)
-    /// `Rating`: five stars of its picture; with no picture, a key's (`Key`).
-    case rating(Key)
+    /// `Rating`: five stars of its picture, `indent` px between them (`IndentBetweenFrames`, negative
+    /// to overlap), fewer if they do not fit (`AIMPSkinPainter.ratingCells`); with no picture, a key's (`Key`).
+    case rating(Key, indent: Int)
     /// `PageSelector`: a cell of its picture for each page of the tabbed group its `Action` names
     /// (`Pages`), the shown one lit; a click on a cell shows that page (M5's, Red Bias's, A4's and
     /// Soot's info-page dots).
@@ -146,7 +147,7 @@ enum AIMPControlClass: Sendable {
     /// A key, or a control drawn as one.
     var key: Key? {
         switch self {
-        case .key(let key), .rating(let key): return key
+        case .key(let key), .rating(let key, _): return key
         default: return nil
         }
     }
