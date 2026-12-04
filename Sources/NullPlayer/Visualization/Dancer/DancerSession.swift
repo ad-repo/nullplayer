@@ -371,9 +371,45 @@ final class DancerSession: NSObject, @unchecked Sendable {  // `lock` guards eve
     }
 
     @objc private func selectStyle(_ sender: NSMenuItem) {
-        let id = sender.representedObject as? String ?? ""
+        setStyle(sender.representedObject as? String ?? "")
+    }
+
+    private func setStyle(_ id: String) {
         UserDefaults.standard.set(id, forKey: Self.styleKey)
         lock.withLock { if state == .ready, let core { DancerCore_setStyle(core, id) } }
+    }
+
+    // MARK: - Keys (main thread)
+
+    /// D / ⇧D in any visualization view: the next or previous dance Style (Auto first, wrapping), its
+    /// name flashed over `view`. False when the dancer is hidden or the key is another, so the
+    /// view's own keys still run.
+    func handleKey(_ event: NSEvent, in view: NSView) -> Bool {
+        guard isEnabled, event.keyCode == 2,  // D
+              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        let all = [("", "Auto")] + styles()
+        let current = UserDefaults.standard.string(forKey: Self.styleKey) ?? ""
+        let id = all.map(\.0).stepping(from: current, by: event.modifierFlags.contains(.shift) ? -1 : 1)
+        setStyle(id)
+        Self.flash("Dance: " + (all.first { $0.0 == id }?.1 ?? id), over: view)
+        return true
+    }
+
+    private static let flashID = NSUserInterfaceItemIdentifier("DancerStyleFlash")
+
+    /// The style's name in the view's lower-left corner for a moment; a newer one replaces it.
+    private static func flash(_ text: String, over view: NSView) {
+        view.subviews.first { $0.identifier == flashID }?.removeFromSuperview()
+        let label = NSTextField(labelWithString: " \(text) ")
+        label.identifier = flashID
+        label.font = .boldSystemFont(ofSize: 13)
+        label.textColor = .white
+        label.drawsBackground = true
+        label.backgroundColor = NSColor.black.withAlphaComponent(0.6)
+        label.sizeToFit()
+        label.setFrameOrigin(NSPoint(x: 8, y: 8))
+        view.addSubview(label)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak label] in label?.removeFromSuperview() }
     }
 
     @objc private func selectMode(_ sender: NSMenuItem) {

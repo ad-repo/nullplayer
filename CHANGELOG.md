@@ -18,8 +18,10 @@
   cartoon skeleton built in, more free Rocketbox avatars to download, or your own rigged model via
   **Add Character…**), the dance **Style** (House, Hip-Hop, Trance, Chillout and more, or Auto), the
   **Dance Mode** (Flow, smooth dances recorded from real dancers, or Classic, short moves on the
-  beat) and its **Color** (White, Black or the model's own). By default the figure is white and lit
-  by the visualization behind it; turn off **Blend into Visualization** to draw it solid. A port of
+  beat) and its **Color** (White, Black or the model's own). Press **D** or **⇧D** on the
+  visualization to step through the dance styles; the style's name shows for a moment. By default
+  the figure is white and lit by the visualization behind it; turn off **Blend into
+  Visualization** to draw it solid. A port of
   MilkDrop 3.0.S's dancing figure, with its author's permission.
 
 ### cPro-Cube

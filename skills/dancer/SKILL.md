@@ -37,6 +37,21 @@ Everything is on one menu: **right-click the visualization ▸ Dancer**.
 
 All of these choices are remembered.
 
+### Keys
+
+With the dancer shown and a visualization focused, **D** moves to the next dance Style and **⇧D** to
+the previous one. Auto comes first, the order is the Style menu's, and it wraps at both ends. The
+style's name flashes in the view's lower-left corner for 1.5 s.
+
+The keys live in `DancerSession.handleKey(_:in:)`. Every view that takes visualization keys asks it
+first:
+- `ProjectMView` (Classic's Visualizations window);
+- `ModernProjectMView`;
+- `WinampModernVisualizationSurfaceView` (a `.wal` skin's visualization window and the Viz Cube's front
+  face).
+
+It answers false while the dancer is hidden or for any other key, so the view's own keys still run.
+
 ### A typical first use
 
 1. Play some music and open **Windows ▸ Visualizations**.
