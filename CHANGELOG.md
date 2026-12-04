@@ -1,20 +1,9 @@
 # Changelog
 
-## 0.35.4
+## Unreleased
 
 ### Visualizations
 
-- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
-  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
-  zooms and colours, all changing with the music on their own. Pick it like any other Goom
-  effect; the rest of Goom stays Goom2k26.
-- **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
-  only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
-  and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
-  music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
-  fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
-  colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
-  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
 - **New: the Viz Cube.** Windows ▸ Viz Cube, in every skin mode, puts six visualizations on the
   faces of a cube you can turn: ProjectM, Tripex, AVS, Goom, Corona and NullPlayer-Fractal to start
   with. Drag or flick to turn it, or press ⌘-arrow for a quarter turn; the faces keep playing as it
@@ -23,17 +12,6 @@
   engine (hovering a face turns the cube to it), the size, Idle Rotation and Center on Screen. It
   takes the Visualizations window's place, so opening either closes the other, and it reopens at
   launch if it was open at quit.
-
-### Winamp Modern (`.wal`) skins
-
-- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
-  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
-  and each resize used to lay out every window of the skin and repaint the whole player. Now a
-  script's change lays out only what it touched and repaints only the pixels that moved, and a
-  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
-  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
-  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
-  of 20–40.
 
 ### cPro-Cube
 
@@ -58,20 +36,38 @@
   many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
   at the top now stay at the top.
 
-### Fixes
+### License
 
-- **cPro-Cube's visualizer keeps playing when you hold a turn still.** Stopping partway through a
-  drag used to freeze the visualization box on every face until the cube moved again.
-- **Changing Zen Mode's visualizer no longer changes the Visualizations window's.** Zen Mode's engine
-  is its own, but picking one there used to become the app's choice too.
-- **The Viz Cube fits its screen.** Extra Large on a short screen no longer hangs off the top; the size
-  you picked is kept for a larger screen.
-- **Only one Geiss face on the Viz Cube.** A second Geiss face goes back to its engine with a beep, and a
-  saved duplicate restores as its face's default, so the second face no longer draws black.
-- **The Viz Cube reopens at launch only when no visualization window is up**, and a restore that fails to
-  open is kept for the next launch.
-- **Viz Cube turns respond cleanly:** a ⌘-arrow during a snap starts the next quarter turn instead of
-  being ignored, and a drag that pauses before its release no longer spins on its old speed.
+- **NullPlayer's own code may now be distributed through app stores** whose terms add restrictions
+  the GPL would otherwise forbid (a permission under GPLv3 section 7, in `LICENSE`). Third-party
+  components keep their own licenses.
+
+## 0.35.4
+
+### Visualizations
+
+- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
+  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
+  zooms and colours, all changing with the music on their own. Pick it like any other Goom
+  effect; the rest of Goom stays Goom2k26.
+- **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
+  only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
+  and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
+  music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
+  fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
+  colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
+  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
+
+### Winamp Modern (`.wal`) skins
+
+- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
+  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
+  and each resize used to lay out every window of the skin and repaint the whole player. Now a
+  script's change lays out only what it touched and repaints only the pixels that moved, and a
+  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
+  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
+  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
+  of 20–40.
 
 ## 0.35.3
 
