@@ -1,6 +1,6 @@
 ---
 name: dancer
-description: The Dancer, a 3D figure that dances to the music over any visualization (a port of MilkDrop 3.0.S's dancing figure). How users use it, its menu, characters (built in, added, Rocketbox downloads), color and blend, saved settings, key files, credits and licence limits, and debugging the beat.
+description: The Dancer, a 3D figure that dances to the music over the visualizations (a port of MilkDrop 3.0.S's dancing figure). The complete user guide (where it appears, every menu option, D / shift-D keys, dance styles and modes, characters - built in, Rocketbox downloads, your own models, removing them - troubleshooting) and the implementation (saved settings, key files, credits and licence limits, adding AIST++ dances, debugging the beat).
 ---
 
 # Dancer
@@ -9,57 +9,174 @@ A 3D figure that dances to whatever is playing, drawn on top of the visualizatio
 user turns it on. It's a port of the dancing figure in MilkDrop 3.0.S (MilkDrop3-SURI, by SaarSin,
 BSD-3), done with its author's permission.
 
-The app listens to the music, finds the beat, and has the figure move in time. When nothing is playing,
-the figure idles.
+The app listens to the music, finds the beat, and has the figure move in time. There is one dancer for
+the whole app: every window that shows it shows the same figure doing the same dance on the same beat.
 
-## Where it appears
+The first half of this skill is the **user guide**: everything a user can see and do, written to be the
+source of the user-facing how-to. The second half is the implementation.
 
-On top of any visualization engine (ProjectM/MilkDrop, Goom, Geiss and the rest) in:
+# User guide
 
-- the **Visualizations** window;
-- the **Viz Cube**, where every face shows the same figure moving in sync.
+## Getting started
 
-There's one dance per app (`DancerSession.shared`), so every window and every cube face shows the same
-figure on the same beat. Everything that draws through `VisualizationGLView` gets it.
+1. Play some music.
+2. Open **Windows ▸ Visualizations**. Any visualization engine will do.
+3. Right-click the visualization and choose **Dancer ▸ Show Dancer**.
 
-## How a user controls it
+A white female figure appears and, after a few seconds, starts dancing to the beat. The pause is the
+app finding the beat. When nothing is playing, she stands and idles.
 
-Everything is on one menu: **right-click the visualization ▸ Dancer**.
+## Where the dancer appears
 
-| Item | What it does |
+Over any visualization engine (ProjectM/MilkDrop, Goom, Geiss, Tripex, AVS and the rest):
+
+| Place | Dancer | D / ⇧D keys |
+|---|---|---|
+| The **Visualizations** window, in every skin mode, windowed or full screen (F) | Yes | Yes |
+| A Winamp Modern (`.wal`) skin's own visualization window | Yes | Yes |
+| The **Viz Cube** (Windows ▸ Viz Cube): every face shows the same dancer, in step | Yes | Yes, on the front face |
+| cPro-Cube's **Zen Mode** backdrop | Yes | Yes |
+| The visualization box inside a Windows Media Player (`.wmz`) skin, and Sonique's visual screen | Yes, while the box shows a visualization engine (not Cava, Bars, Spikes, Ambience or vis_classic): right-click the box | No: use the menu. These boxes sit inside the skin, whose own keys come first. |
+
+It does not appear in the small built-in visualizations of the Classic and Original main windows, the
+Spectrum Analyzer, Cava, PeppyMeter or the other meter windows.
+
+## The Dancer menu
+
+Right-click the visualization ▸ **Dancer**. Every choice is remembered between launches.
+
+| Item | What it does | Default |
+|---|---|---|
+| **Show Dancer** | Turns the dancer on or off. | Off |
+| **Blend into Visualization** | On: the figure takes its color and light from the visualization behind it, with a bright rim, and a little of the picture shows through. Off: the figure is drawn solid on top. | On |
+| **Character ▸** | Who dances. See *Characters* below. | Female Adult 01 |
+| **Style ▸** | The kind of dancing. See *Dance styles* below. | Auto |
+| **Dance Mode ▸ Flow / Classic** | How the dance is built. See *Dance modes* below. | Flow |
+| **Color ▸ White / Black / Model's Own** | **White** paints the whole figure white, like a mannequin; **Black** makes a dark silhouette; **Model's Own** shows the character's real skin, hair and clothes. With Blend on, the color still takes its tint from the visualization. | White |
+
+**Back to the defaults:** **Reset Visualizations Window** (right-click menu ▸ Visualizations) or
+**Visuals ▸ Reset All Visualization Preferences…** in the menu bar puts every Dancer choice back to
+its default, along with the rest of the visualization settings. Characters you've added or downloaded
+stay.
+
+## Keys
+
+Click the visualization first so it has the keyboard, and have the dancer shown.
+
+| Key | Does |
 |---|---|
-| **Show Dancer** | Turns it on or off. |
-| **Blend into Visualization** | On (the default): the figure takes its colors and light from the visualization behind it. Off: it's drawn as a solid figure on top. |
-| **Character** | Picks who dances. Built in: the female and male avatars (Rocketbox Female/Male Adult 01) and a cartoon skeleton ("Minion"). **Add Character…** imports your own 3D model. **Rocketbox Characters** downloads more free avatars from Microsoft. |
-| **Style** | The kind of dancing: Auto, House, Deep House, Hip-Hop, Trance, Chillout, Core, and the recorded AIST++ styles (AIST Pop, Pop 2, House, House 2, Krump, LA Hip-Hop, Middle Hip-Hop, Waacking). |
-| **Dance Mode** | **Flow** (the default) plays smooth dances recorded from real dancers. **Classic** builds the dance from short moves (nods, steps, arm waves) that land on the beat. |
-| **Color** | **White** (the default) paints the whole figure white, like a mannequin. **Black** makes a dark silhouette. **Model's Own** shows the character's real skin and clothes. |
+| **D** | Next dance style |
+| **⇧D** | Previous dance style |
 
-All of these choices are remembered.
+Auto comes first, the order is the Style menu's, and it wraps around at both ends. The style's name
+(for example "Dance: AIST Krump") shows in the lower-left corner of the visualization for a moment.
+While the dancer is hidden, D does nothing.
 
-### Keys
+The visualization's own keys still work alongside: ←/→ change the preset, ↑/↓ the engine, F full
+screen and so on.
 
-With the dancer shown and a visualization focused, **D** moves to the next dance Style and **⇧D** to
-the previous one. Auto comes first, the order is the Style menu's, and it wraps at both ends. The
-style's name flashes in the view's lower-left corner for 1.5 s.
+## Dance styles
 
-The keys live in `DancerSession.handleKey(_:in:)`. Every view that takes visualization keys asks it
-first:
-- `ProjectMView` (Classic's Visualizations window);
-- `ModernProjectMView`;
-- `WinampModernVisualizationSurfaceView` (a `.wal` skin's visualization window and the Viz Cube's front
-  face).
+**Auto** (the default) picks the style for you, from the song's tempo and energy, and changes it as the
+music changes. Choosing any other style locks the dancer to it until you choose Auto again.
 
-It answers false while the dancer is hidden or for any other key, so the view's own keys still run.
+| Style | What it is |
+|---|---|
+| House, Deep House, Hip-Hop, Chillout, Trance | Built from moves on the beat; in Flow mode they play smooth recorded dances (see below) |
+| Core | Simple, general moves on the beat |
+| AIST Pop, AIST House | Recorded from professional dancers (AIST++ dataset) |
+| AIST Pop 2, AIST House 2, AIST Krump, AIST LA Hip-Hop, AIST Middle Hip-Hop, AIST Waacking | More recorded dances from the same dataset |
 
-### A typical first use
+Every style has a tempo range. Its moves are played at the song's tempo, fitted into that range, so a
+song far outside a style's range makes it look rushed or slow. Auto avoids that by choosing styles
+whose range fits.
 
-1. Play some music and open **Windows ▸ Visualizations**.
-2. Right-click it and turn on **Dancer ▸ Show Dancer**. The white female figure starts dancing to the
-   beat.
-3. Optionally, try another **Style**, or switch **Character** to the male avatar or the skeleton.
+## Dance modes
 
-## Defaults
+- **Flow** (the default): smooth, continuous dances recorded from real dancers (six Rokoko dances), cut
+  into pieces and joined so they flow into each other. With **Auto**, the dancer walks through these
+  recordings, choosing pieces near the song's tempo and energy. With a style picked, House, Deep House,
+  Hip-Hop, Chillout and Trance play their own recordings. The others (Core and every AIST style) have
+  none, so they play their own moves even in Flow.
+- **Classic**: the dance is built from short moves (head nods, steps, arm waves, the AIST recordings'
+  8-count loops) that land on the beat. Auto picks among all styles by tempo.
+
+So to see the AIST dances, pick them from **Style** or step to them with **D**. Auto in Flow mode
+plays the Rokoko recordings.
+
+## Characters
+
+**Dancer ▸ Character** lists every character, grouped into submenus by their first word, with the
+current one checked.
+
+### Built in
+
+| Character | What it is |
+|---|---|
+| **Rocketbox Female Adult 01** (the default) | A realistic woman (Microsoft Rocketbox) |
+| **Rocketbox Male Adult 01** | A realistic man (Microsoft Rocketbox) |
+| **Minion** | A cartoon skeleton (KayKit) |
+
+### Download more: Rocketbox Characters
+
+**Dancer ▸ Character ▸ Rocketbox Characters** lists 115 free avatars from Microsoft's Rocketbox
+library (MIT licence), grouped by their first word: Male (23), Female (21), Business (11), Fire (10),
+Construction (9), Police (8), Military (8), Medical (8), Sports (6), Pilot (5), Security (2), Wood, Gardener,
+Delivery and Chef.
+
+- **Picking one downloads it from Microsoft's GitHub and switches to it.** That's about 40 MB to fetch,
+  which the app converts to a 1–2 MB character. It needs an internet connection.
+- While it downloads, the menu shows it as "(downloading…)" and greyed out.
+- Once it's on disk, it shows checked in this submenu and appears in the main Character list, under
+  "Rocketbox".
+
+### Add your own: Add Character…
+
+**Dancer ▸ Character ▸ Add Character…** takes a rigged 3D character as an **.fbx** or **.glb** file.
+The app converts it, adds it to the Character list under the file's name, and switches to it.
+
+What makes a model dance well:
+
+- **It needs a skeleton (a rig).** A model without one is refused: "the model has no skin: it needs a
+  skeleton to dance".
+- **Mixamo and 3ds Max Biped skeletons work fully.** Rocketbox avatars use Biped. The app recognizes
+  both, maps the bones to the dance automatically, and lowers the arms from a T-pose or A-pose.
+- **Any other skeleton** is still added, with a warning: "the skeleton is not a Biped (Rocketbox) or
+  Mixamo rig: few dance moves will fit it". The figure will move only partly.
+- **FBX:** textures inside the file are used. Textures it only refers to are looked for at the path it
+  names, then in a `Textures` folder beside the file, then beside the file. A missing texture leaves
+  that part a plain color.
+- **GLB:** it must hold one mesh and face forward. If it faces another way, the app asks for it to be
+  re-exported facing forward, or as FBX.
+
+**The easy route for any character:** upload it to Mixamo (mixamo.com, free with an Adobe account),
+which rigs it automatically, then download it as FBX and add it.
+
+### Where characters live, and removing one
+
+- **Downloaded and added characters** go in
+  `~/Library/Application Support/NullPlayer/Dancer/models/`, one folder per character.
+- **To remove one,** quit the app and delete its folder; there's no Remove item in the menu. If the
+  removed character was the one in use, the dancer goes back to the default (Female Adult 01).
+- To keep one for later, move its folder somewhere else, and move it back to restore it.
+- A folder there with the same name as a built-in character replaces the built-in one.
+- The built-in characters are inside the app and can't be removed.
+
+## Troubleshooting
+
+| What you see | Why, and what to do |
+|---|---|
+| The figure stands still | Nothing is playing, or the music just started: the app takes a few seconds to find the beat. |
+| No Dancer item in the menu | You're in a view that doesn't host it (see *Where the dancer appears*). In a `.wmz` or Sonique skin's box, switch the box to a visualization engine first. |
+| D does nothing | Click the visualization first; the dancer must be shown. In a `.wmz` or Sonique skin's box, use the menu. |
+| An alert says the character couldn't be loaded, and the dancer turned off | The character's files are damaged or unusable. Pick another character, then turn **Show Dancer** back on. |
+| An added character barely moves, or moves oddly | Its skeleton isn't Mixamo or Biped. Re-rig it on Mixamo. |
+| A Rocketbox download fails | No internet, or GitHub was unreachable; try again. |
+| The dance looks too fast or too slow | The song is far outside the style's tempo range; try Auto or another style. |
+
+# Implementation
+
+## Defaults in code
 
 - **Character:** `rocketbox-female-adult-01`. This lives in one place, `DancerSession.defaultCharacter`.
   When the saved character's folder is gone (a removed character), `load()` dances the default instead.
@@ -67,48 +184,38 @@ It answers false while the dancer is hidden or for any other key, so the view's 
   left as upstream's `"skeleton"`) never runs. Don't change the default there.
 - **Color:** White. **Blend:** on. **Dance Mode:** Flow. **Style:** Auto.
 
-## Characters
+## Keys in code
+
+`DancerSession.handleKey(_:in:)` handles D (key code 2) without ⌘, ⌃ or ⌥. Every view that takes
+visualization keys asks it first:
+- `ProjectMView` (Classic's Visualizations window);
+- `ModernProjectMView`;
+- `WinampModernVisualizationSurfaceView` (a `.wal` skin's visualization window, the Viz Cube's faces,
+  and the Zen Mode backdrop).
+
+It answers false while the dancer is hidden or for any other key, so the view's own keys still run.
+`SkinEffectsSurfaceView` (`.wmz` `<EFFECTS>` and Sonique) deliberately doesn't ask: it takes only
+⌘-keys, because the skin's plain keys come first. The name flash is a transient `NSTextField` added to
+the view.
+
+## Character folders
 
 A character is a folder named after it, holding `<name>.glb` (one skinned mesh) and, for a rig the
 converter knows, `<name>.dance.json` (which bones are the dance's joints, and the neutral pose).
-The app looks in two places, and a user folder with the same name as a bundled one hides the bundled one:
+`DancerCharacters` looks in two places, the user's first:
 
-- **Bundled:** `Sources/NullPlayer/Resources/Dancer/models/`: `minion`, `rocketbox-female-adult-01`, `rocketbox-male-adult-01`.
+- **Bundled:** `Sources/NullPlayer/Resources/Dancer/models/`: `minion`, `rocketbox-female-adult-01`,
+  `rocketbox-male-adult-01`.
 - **The user's:** `~/Library/Application Support/NullPlayer/Dancer/models/`.
 
-### Add Character… (the user's own model)
+**Adding** runs `DancerCore_convert` (`DancerConvert.cpp`: ufbx for FBX, cgltf for GLB) on a
+background queue. The output folder is named after the file, with `-2` and so on if the name is taken.
 
-1. An open panel asks for a rigged character as an `.fbx` or `.glb`, and suggests a Mixamo download.
-2. The app converts it in the background (`DancerCore_convert`) into a new folder in the user's
-   directory, named after the file (with `-2` and so on if the name is taken), and switches to it.
-   - **FBX:** turned into one skinned mesh. Its textures are packed into one atlas, and it's turned
-     to face forward. Textures the file only refers to are looked for at the path it gives, then in a
-     `Textures/` folder beside it, then beside it.
-   - **GLB:** a one-mesh GLB is copied as it is. It has to face forward (glTF's +Z); if it doesn't,
-     the app asks for it to be re-exported facing forward, or as FBX.
+**Rocketbox** downloads come from `raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/Avatars/<path>/`:
+- the FBX first, then the color maps `DancerCore_fbxTextureFiles` says it names;
+- then the conversion, and Rocketbox's MIT licence is copied into the folder.
 
-What makes a model dance well:
-
-- **It must have a skeleton.** Without one, adding fails with "the model has no skin: it needs a
-  skeleton to dance".
-- **Mixamo and 3ds Max Biped skeletons work fully.** Rocketbox avatars use Biped. For those two, the
-  converter matches the bones to the dance automatically and brings the arms down from the T or A pose.
-- **Any other skeleton** is still added, with a warning: "the skeleton is not a Biped (Rocketbox) or
-  Mixamo rig: few dance moves will fit it".
-
-For a user's own character, the easy route is to upload it to Mixamo, which auto-rigs it, and
-download it as FBX.
-
-### Rocketbox Characters (downloads)
-
-- The submenu lists the avatars in `Resources/Dancer/rocketbox.txt` (Microsoft Rocketbox, MIT).
-- Picking one downloads its FBX and textures (about 40 MB) from Microsoft's GitHub repository,
-  converts it the same way, and puts Rocketbox's MIT licence in the folder.
-- While it downloads, the menu shows it as "(downloading…)". Once it's on disk, it shows checked.
-
-### Removing one
-
-Delete its folder from the user's models directory. There's no Remove item in the menu.
+The list of avatars is `Resources/Dancer/rocketbox.txt`.
 
 ## Settings saved
 
@@ -121,7 +228,9 @@ UserDefaults keys (`DancerSession.preferenceKeys`):
 - `dancer.solid`: true turns blend off.
 - `dancer.paint`: `white`, `black` or `own`; absent means white.
 
-The debug build's domain is `NullPlayer` (`app-control`). Launch arguments such as
+They're registered with `VisualizationPreferences` (the Visualizations-window scope), so the two
+visualization reset items clear them. The installed app's domain is `com.nullplayer.app`; the debug build's domain is `NullPlayer` (`app-control`).
+Launch arguments such as
 `-dancer.paint black` override the domain, so a menu pick doesn't take effect while one is set.
 
 ## How it draws
