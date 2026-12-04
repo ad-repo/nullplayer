@@ -279,9 +279,52 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
         _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
         XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 80), "maximized, still held")
+        XCTAssertEqual(sizing.kept(sizing.unmaximized ?? sizing.canvas), CGSize(width: 260, height: 300))
         XCTAssertTrue(sizing.apply(.collapse(nil)))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 800), "let go while maximized, it fills the screen")
         _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
         XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 300))
+    }
+
+    /// Maximized, then held, then restored: the window keeps its hold, and the height kept and
+    /// given back when it is let go is the one it had before it was maximized, not the screen's.
+    @MainActor func testAWindowMaximizedThenHeldGoesBackToItsOwnHeight() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 80))
+        _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 80), "restored, still held")
+        XCTAssertEqual(sizing.kept(sizing.canvas), CGSize(width: 260, height: 300), "kept: its own height")
+        XCTAssertTrue(sizing.apply(.collapse(nil)))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 300))
+    }
+
+    /// A page turn while held that grows the form's least height (a panel shown down the window,
+    /// Kantaris-Teyp's) grows the height it goes back to as well; one that also lets the hold go
+    /// (Bliss Compact Dark's docked playlist, `testHidingADockedFormGivesBackItsRoom`) does not.
+    @MainActor func testATurnWhileHeldGrowsTheHeightToGoBackTo() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        XCTAssertTrue(sizing.apply(.pages(natural: CGSize(width: 200, height: 230), shownWidth: 0, startWidth: nil, fixedWidth: nil, collapsed: 80)))
+        XCTAssertEqual(sizing.canvas.height, 80, "still held")
+        XCTAssertTrue(sizing.apply(.collapse(nil)))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 350), "300 and the 50-px panel")
+    }
+
+    /// A hold that lands while the user drags the right edge holds the drag too.
+    @MainActor func testAHoldLandingMidDragHoldsTheDrag() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        sizing.drag = (NSPoint(x: 259, y: 150), sizing.canvas, true, false)
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        XCTAssertEqual(sizing.dragged(to: NSPoint(x: 299, y: 150), scale: 1), CGSize(width: 300, height: 80))
     }
 
     /// RealPlayer 10's PLAYLIST key, clicked in its window: the window goes to 700x118 and back.

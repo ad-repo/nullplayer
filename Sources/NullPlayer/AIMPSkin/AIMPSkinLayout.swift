@@ -574,12 +574,25 @@ final class AIMPSkinLayout {
     /// down from the top, or a top or bottom bar, keeps its own height. RealPlayer 10's form with its
     /// `LCon` client hidden has only its caption and its 90-px transport bar left: nothing takes more.
     func stretchesDown(_ item: AIMPSkinItem, depth: Int = 0) -> Bool {
+        guard !holdsStretchedList(item) else { return true }
         let shown = shownItems(of: item)
         guard !shown.isEmpty, depth < 8 else { return true }
         return shown.contains { child in
             let fills = child.layout.dock == .client || child.layout.dock?.isSide == true
                 || (item.isTabbedGroup && shown.count == 1 && !hasOwnSize(child))
             return fills && stretchesDown(child, depth: depth + 1)
+        }
+    }
+
+    /// Whether `item` holds a playlist or library list anchored to its top and bottom: the list takes
+    /// what height the item gets, so the item does too.
+    private func holdsStretchedList(_ item: AIMPSkinItem) -> Bool {
+        heldControls(item, own: item.controls).contains { control in
+            switch control.kind {
+            case .playlist, .libraryTree, .libraryTable:
+                return control.placement.flatMap { AIMPPlacement.anchoring($0.anchors)?.y } == .stretch
+            default: return false
+            }
         }
     }
 
