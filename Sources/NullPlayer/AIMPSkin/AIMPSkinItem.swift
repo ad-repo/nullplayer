@@ -88,6 +88,15 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         let isTabbedGroup: Bool
         /// `Alignment`, read once; nil where the item has none: it runs down from the top.
         var dock: AIMPSkinDock?
+        /// The room the item takes in its parent as `dock` places it.
+        var room: AIMPSkinDockRoom {
+            switch dock {
+            case .left?, .right?: return .across
+            case .top?, .bottom?, nil: return .down
+            case .client?: return .shares
+            case .none?: return .over
+            }
+        }
         /// `AlignmentLevel`: lower docks first, against its edge.
         let level: Int
         /// `AlignmentMargins` (l, t, r, b), which sit outside the item.
@@ -113,7 +122,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         /// Whether its size follows what it holds; measuring the `least` a form takes, a client's
         /// still counts, its size being its parent's (Unsquareable's six cover sizes, one shown at a
         /// time, say `AutoSize` False).
-        func sizesToContent(least: Bool = false) -> Bool { autoSize || (least && dock == .client) }
+        func sizesToContent(least: Bool = false) -> Bool { autoSize || (least && room == .shares) }
 
         /// `size` grown by its `AlignmentMargins`: the slot it takes.
         func slot(_ size: CGSize) -> CGSize {
@@ -158,9 +167,25 @@ enum AIMPSkinDock: Hashable, Sendable {
         default: self = .none
         }
     }
+}
 
-    /// A side panel's: docked across its parent.
-    var isSide: Bool { self == .left || self == .right }
+/// The way an item takes room in its parent as its `Alignment` docks it: `across` it (a side
+/// panel's width), `down` it (a bar's height, and an item with no `Alignment`, which runs down from
+/// the top), a share of what the docked ones leave (`laClient`), or none, lying `over` it (`laNone`).
+/// Tile strips take their room by it (`AIMPSkinLayout.leastSize`, `naturalSize`).
+/// `AIMPSkinAlignment.aggregate` still stacks a `laNone` item's `SizeMinimal` down, as a bar's, as it
+/// did before strips took room: changing that reaches every such skin and is not measured in AIMP.
+enum AIMPSkinDockRoom: Sendable {
+    case across, down, shares, over
+
+    /// The part of `size` it takes: its width across, its height down, none otherwise.
+    func project(_ size: CGSize) -> CGSize {
+        switch self {
+        case .across: return CGSize(width: size.width, height: 0)
+        case .down: return CGSize(width: 0, height: size.height)
+        case .shares, .over: return .zero
+        }
+    }
 }
 
 extension AIMPSkinImage.Margins {

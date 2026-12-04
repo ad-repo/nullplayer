@@ -128,7 +128,7 @@ extension AIMPSkinRenderer {
             : item.items).filter { docking.flow.isShown($0) }
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
         // between its volume and menu panels): any shown, a script's showing one saved hidden too.
-        if children.contains(where: { $0.layout.dock?.isSide == true }) { return nil }
+        if children.contains(where: { $0.layout.room == .across }) { return nil }
         // A top item that spans the window and says `AllowResizeByWidth` False holds it to its width:
         // AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is dragged, and
         // Aurorae's 396-px deck under AIMP 3.0's wrapper, where NullPlayer stretched them. In a row
@@ -136,7 +136,7 @@ extension AIMPSkinRenderer {
         // `Alignment`, which runs down from the top whatever the direction (Dark v1.7's `Main` deck
         // over its `laClient` playlist site).
         if holdsWindow, !item.isTabbedGroup, let deck = children.first(where: {
-            $0.layout.fixedWidth && (!item.layout.isRow || [nil, .top, .bottom].contains($0.layout.dock))
+            $0.layout.fixedWidth && (!item.layout.isRow || $0.layout.room == .down)
         }), let width = measured(deck) {
             return item.layout.slotWidth(width)
         }
@@ -301,7 +301,7 @@ extension AIMPSkinRenderer {
             // Each child's search there, with no inset or floor: reused below where none is inherited,
             // so a tree of side-by-side parts is not searched twice at every level.
             var sideBySide: [Found] = []
-            if children.count > 1, children.allSatisfy({ $0.layout.dock?.isSide == true || $0.layout.dock == .client }) {
+            if children.count > 1, children.allSatisfy({ $0.layout.room == .across || $0.layout.room == .shares }) {
                 var bare = false
                 var sizes: [CGSize] = []
                 for child in children {
@@ -315,7 +315,7 @@ extension AIMPSkinRenderer {
                     if let minimum = child.layout.sizeMinimal {
                         bare = true
                         sizes.append(minimum)
-                    } else if child.layout.dock?.isSide == true, let strip = strip(child) {
+                    } else if child.layout.room == .across, let strip = strip(child) {
                         // A strip beside them, only as wide as its tile: the row's height is the
                         // others' (Himera's 22-px right edge beside its 885-px deck and 354-px
                         // playlist site, 1261 px in AIMP 5.40). A strip alone does not make pictures
@@ -332,24 +332,21 @@ extension AIMPSkinRenderer {
             }
             // A picture in the room the docked strips leave (`laClient`) is that much smaller than
             // the item: each strip beside it, a tile too thin to size a window by and holding no
-            // picture, takes the room the layout gives it (`AIMPSkinLayout.size`, its
+            // picture, takes the room the layout gives it (`strip`, its
             // `AlignmentMargins` included). Gilly Matt&Glossy's `VIS` opens at 206×185 in AIMP 5.40:
             // a 176×121 screen between 15-px sides, under a 15-px top (no `Alignment`) and over a
             // 49-px bottom. Parts with no texture are left out, so a `SizeMinimal`-only panel beside
             // the picture is not counted (`tasks/AIMP_TASKS.md`): counting them too opened Tunes'
             // library 34 px too wide and W8 Dark 80 px too tall (both of its alternate title bars).
             // A `laNone` item lies over the room; a tabbed group's pages are alternatives.
-            let strips = item.isTabbedGroup || !children.contains { $0.layout.dock == .client } ? .zero
+            let strips = item.isTabbedGroup || !children.contains { $0.layout.room == .shares } ? .zero
                 : children.reduce(CGSize.zero) { sum, child in
                     guard let strip = strip(child), search(child, revealing: revealing).size == nil else { return sum }
-                    switch child.layout.dock {
-                    case .left?, .right?: return CGSize(width: sum.width + strip.width, height: sum.height)
-                    case .top?, .bottom?, nil: return CGSize(width: sum.width, height: sum.height + strip.height)
-                    case .client?, .none?: return sum
-                    }
+                    let room = child.layout.room.project(strip)
+                    return CGSize(width: sum.width + room.width, height: sum.height + room.height)
                 }
             for (i, child) in children.enumerated() {
-                let beside = child.layout.dock == .client ? strips : .zero
+                let beside = child.layout.room == .shares ? strips : .zero
                 let within = CGSize(width: inset.width + beside.width, height: inset.height + beside.height)
                 let part = i < sideBySide.count && within == .zero && floor == .zero ? sideBySide[i]
                     : search(child, revealing: revealing, inset: within, floor: floor)
@@ -362,13 +359,11 @@ extension AIMPSkinRenderer {
             return found
         }
 
-        /// The room a strip takes as the layout docks it (`AIMPSkinLayout.size`, its
-        /// `AlignmentMargins` included): an item whose texture is a tile too thin to size a window
-        /// by. Nil for anything else.
-        private func strip(_ item: AIMPSkinItem) -> CGSize? {
-            guard item.isItem, let image = layout.flow.image(item.texture), image.hasPixels, !AIMPSkinPolicy.isPicture(image) else { return nil }
-            return item.layout.slot(layout.size(item))
-        }
+        /// The room a tile strip (`AIMPSkinLayout.isStrip`) takes as the layout docks it, its
+        /// `AlignmentMargins` included; nil for anything else. Unlike `leastSize`'s strips, every one
+        /// counts, `AutoHide` and dock-hidden ones too, as this search has always counted them: it
+        /// gives the size a window opens at, not a floor the user cannot size it under.
+        private func strip(_ item: AIMPSkinItem) -> CGSize? { layout.isStrip(item) ? item.layout.slot(layout.size(item)) : nil }
     }
 
     /// The size a window the user sizes opens at before any is saved: its `InitialSize`
