@@ -1,0 +1,20 @@
+AIST++ dance motions (in the Dancer's dance content)
+====================================================
+
+The "AIST Pop" and "AIST House" dance styles of MilkDrop 3.0.S's dance content
+(motions/aistpop, motions/aisthouse, phrases/aistpop, phrases/aisthouse) use
+motion data from the AIST++ dataset. The annotations are licensed by Google LLC
+under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). MilkDrop 3.0.S
+cut them into short segments and retargeted them to its skeleton (sequences
+gPO_sFM_cAll_d10_mPO1_ch02 and gHO_sFM_cAll_d19_mHO5_ch06). No video, image or
+music from the AIST Dance Video Database is used or shipped.
+
+  Ruilong Li, Shan Yang, David A. Ross, Angjoo Kanazawa. AI Choreographer:
+  Music Conditioned 3D Dance Generation with AIST++. ICCV 2021.
+  https://google.github.io/aistplusplus_dataset/
+
+The source dances come from the AIST Dance Video Database:
+
+  Shuhei Tsuchida, Satoru Fukayama, Masahiro Hamasaki, Masataka Goto. AIST
+  Dance Video Database: Multi-genre, Multi-dancer, and Multi-camera Database
+  for Dance Information Processing. ISMIR 2019.

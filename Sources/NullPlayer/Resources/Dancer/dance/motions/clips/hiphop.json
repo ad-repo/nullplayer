@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "clip.hiphop",
+  "kind": "clip",
+  "category": "groove",
+  "tags": ["hip-hop"],
+  "clip": "Hip_Hop_Dance",
+  "clipBpm": 95,
+  "intensity": {"min": 0.3, "max": 1.0},
+  "fallback": ["hiphop.bounce"]
+}

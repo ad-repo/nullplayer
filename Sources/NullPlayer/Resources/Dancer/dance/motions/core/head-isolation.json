@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.head-isolation",
+  "kind": "tracks",
+  "category": "isolation",
+  "tags": ["head"],
+  "durationCounts": 2,
+  "loop": true,
+  "requiredJoints": ["Neck", "Head"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.head-nod"],
+  "tracks": [
+    {
+      "joint": "Neck",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 12]},
+        {"count": 0.25, "value": [0, 0, 10.8]},
+        {"count": 0.5, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, -12]},
+        {"count": 1.25, "value": [0, 0, -10.8]},
+        {"count": 1.5, "value": [0, 0, 0]},
+        {"count": 2, "value": [0, 0, 12]}
+      ]
+    },
+    {
+      "joint": "Head",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, -10, -6]},
+        {"count": 0.25, "value": [0, -9, -5.4]},
+        {"count": 0.5, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 10, 6]},
+        {"count": 1.25, "value": [0, 9, 5.4]},
+        {"count": 1.5, "value": [0, 0, 0]},
+        {"count": 2, "value": [0, -10, -6]}
+      ]
+    }
+  ]
+}

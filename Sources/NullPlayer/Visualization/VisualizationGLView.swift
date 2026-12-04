@@ -123,6 +123,9 @@ class VisualizationGLView: NSOpenGLView {
     private let dataLock = OSAllocatedUnfairLock()  // Faster than NSLock for short critical sections
 
     private let hostSpectrum = HostSpectrum()
+
+    /// Draws the shared dancer over the engine (`DancerSession`, skills/dancer). Render thread.
+    private let dancerOverlay = DancerOverlay()
     
     /// Frame counter for frame skipping (renders at 30fps instead of 60fps to save CPU)
     private var frameCounter: UInt64 = 0
@@ -314,6 +317,7 @@ class VisualizationGLView: NSOpenGLView {
 
     private func cleanupOpenGL() {
         releaseOffscreenTargetsWithCurrentContext()
+        dancerOverlay.cleanup()
         // Nothing to clean up - projectM manages its own resources
     }
 
@@ -1011,8 +1015,12 @@ class VisualizationGLView: NSOpenGLView {
 
         addPCM(to: engine, pcm: pcm)
 
-        // Render the frame
+        // Render the frame, then the dancer over it, in the framebuffer the engine drew into
+        let dancerTarget = DancerOverlay.currentTarget()
         engine.renderFrame()
+        if engine.drewLastFrame {
+            dancerOverlay.draw(target: dancerTarget, width: width, height: height)
+        }
     }
 
     private func addPCM(to engine: VisualizationEngine, pcm: [Float]) {

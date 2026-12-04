@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.chest-pop",
+  "kind": "tracks",
+  "category": "accent",
+  "tags": ["torso", "hit"],
+  "durationCounts": 1,
+  "loop": true,
+  "requiredJoints": ["Chest"],
+  "optionalJoints": ["Spine", "LeftShoulder", "RightShoulder"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.body-wave"],
+  "tracks": [
+    {
+      "joint": "Spine",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [8, 0, 0]},
+        {"count": 0.25, "value": [4, 0, 0]},
+        {"count": 0.5, "value": [1.12, 0, 0]},
+        {"count": 0.8, "value": [0, 0, 0]},
+        {"count": 1, "value": [8, 0, 0]}
+      ]
+    },
+    {
+      "joint": "Chest",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [18, 0, 0]},
+        {"count": 0.25, "value": [9, 0, 0]},
+        {"count": 0.5, "value": [2.52, 0, 0]},
+        {"count": 0.8, "value": [0, 0, 0]},
+        {"count": 1, "value": [18, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftShoulder",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 8]},
+        {"count": 0.25, "value": [0, 0, 4]},
+        {"count": 0.5, "value": [0, 0, 1.12]},
+        {"count": 0.8, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, 8]}
+      ]
+    },
+    {
+      "joint": "RightShoulder",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, -8]},
+        {"count": 0.25, "value": [0, 0, -4]},
+        {"count": 0.5, "value": [0, 0, -1.12]},
+        {"count": 0.8, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, -8]}
+      ]
+    }
+  ]
+}

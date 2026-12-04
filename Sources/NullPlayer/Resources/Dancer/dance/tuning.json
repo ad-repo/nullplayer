@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "3.1.0",
+  "activityLevels": {"low": 0.35, "medium": 0.65, "high": 0.9},
+  "fade": {"minSec": 1.2, "maxSec": 3.0},
+  "stateFadeSec": 2.0,
+  "minRunSec": 8.0,
+  "styleHoldCounts": 16,
+  "styleSwitchRatio": 1.25,
+  "timing": {
+    "lockConf": 0.8,
+    "softConf": 0.5,
+    "freeRunAfterSec": 4,
+    "recoverConf": 0.6,
+    "recoverSec": 2,
+    "freeRunBpm": 90
+  },
+  "warmup": {"seconds": 6, "lowEnergy": 0.35, "maxSeconds": 20},
+  "peakSeconds": 6,
+  "smoothingSec": 0.03,
+  "maxJointSpeedDegPerSec": 3600,
+  "accentMaxDeg": 15,
+  "accentMaxH": 0.02,
+  "latencyMs": 0,
+  "layerBlendCounts": 0.5
+}

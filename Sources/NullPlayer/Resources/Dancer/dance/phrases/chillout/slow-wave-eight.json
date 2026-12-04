@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "chillout.slow-wave-eight",
+  "lengthCounts": 8,
+  "intensity": 0.45,
+  "energy": {"target": 0.3, "width": 0.5},
+  "repeat": {"min": 2, "max": 4},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "chillout.slow-wave", "role": "primary"}
+  ]
+}

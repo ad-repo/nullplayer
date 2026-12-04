@@ -1,0 +1,6490 @@
+{
+ "schemaVersion": "flow-1",
+ "pieceCounts": 4,
+ "pieces": [
+  {
+   "id": "dancing-medium-00",
+   "motion": "flow.dancing-medium-00",
+   "recording": "dancing-medium",
+   "index": 0,
+   "energy": 0.462,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -16.1,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-01",
+     "dist": 183.12,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 296.15,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 308.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 323.53,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 372.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 407.54,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 421.48,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 428.2,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 429.3,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 429.77,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 434.26,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-13",
+     "dist": 439.46,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-01",
+   "motion": "flow.dancing-medium-01",
+   "recording": "dancing-medium",
+   "index": 1,
+   "energy": 0.4589,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 12.9,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-02",
+     "dist": 112.89,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 260.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 290.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 329.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-00",
+     "dist": 346.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 348.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 356.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 365.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 376.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 379.37,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 382.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 383.21,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-02",
+   "motion": "flow.dancing-medium-02",
+   "recording": "dancing-medium",
+   "index": 2,
+   "energy": 0.4416,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -24.4,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-03",
+     "dist": 102.46,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 319.59,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 351.28,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 352.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 360.23,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 371.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 375.03,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 375.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 380.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-01",
+     "dist": 381.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 394.27,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 396.0,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-03",
+   "motion": "flow.dancing-medium-03",
+   "recording": "dancing-medium",
+   "index": 3,
+   "energy": 0.3762,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 22.4,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-04",
+     "dist": 197.24,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 268.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 273.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-01",
+     "dist": 306.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 323.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 325.03,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 351.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 352.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-13",
+     "dist": 360.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-13",
+     "dist": 361.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 364.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 364.6,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-04",
+   "motion": "flow.dancing-medium-04",
+   "recording": "dancing-medium",
+   "index": 4,
+   "energy": 0.4252,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -1.7,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-05",
+     "dist": 109.89,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 336.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 349.07,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 351.59,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 355.07,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 369.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-01",
+     "dist": 372.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 374.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 374.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 378.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 382.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 388.29,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-05",
+   "motion": "flow.dancing-medium-05",
+   "recording": "dancing-medium",
+   "index": 5,
+   "energy": 0.349,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 9.0,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-06",
+     "dist": 120.98,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 289.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 299.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 304.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 314.07,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 314.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 342.28,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 348.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 382.77,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 391.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 399.56,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-13",
+     "dist": 403.48,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-06",
+   "motion": "flow.dancing-medium-06",
+   "recording": "dancing-medium",
+   "index": 6,
+   "energy": 0.3739,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -4.7,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-07",
+     "dist": 85.37,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 331.49,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 346.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 368.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 370.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 373.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 392.75,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 402.53,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-12",
+     "dist": 405.08,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-03",
+     "dist": 565.71,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-07",
+   "motion": "flow.dancing-medium-07",
+   "recording": "dancing-medium",
+   "index": 7,
+   "energy": 0.3386,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -3.5,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-08",
+     "dist": 93.96,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-06",
+     "dist": 266.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 301.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 315.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 338.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 344.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 383.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 388.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-04",
+     "dist": 389.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 391.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 408.07,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-01",
+     "dist": 416.84,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-08",
+   "motion": "flow.dancing-medium-08",
+   "recording": "dancing-medium",
+   "index": 8,
+   "energy": 0.4048,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 22.1,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-09",
+     "dist": 106.44,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-10",
+     "dist": 311.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-12",
+     "dist": 365.58,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 370.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 379.37,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 383.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 389.39,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-10",
+     "dist": 390.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 391.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 403.76,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-09",
+     "dist": 406.69,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 411.14,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-09",
+   "motion": "flow.dancing-medium-09",
+   "recording": "dancing-medium",
+   "index": 9,
+   "energy": 0.5361,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -0.7,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-10",
+     "dist": 143.12,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-12",
+     "dist": 352.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-10",
+     "dist": 438.51,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-05",
+     "dist": 444.5,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 444.74,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-03",
+     "dist": 457.84,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-03",
+     "dist": 470.23,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-04",
+     "dist": 481.56,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-07",
+     "dist": 482.55,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-08",
+     "dist": 485.04,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-09",
+     "dist": 486.01,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-01",
+     "dist": 500.42,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-10",
+   "motion": "flow.dancing-medium-10",
+   "recording": "dancing-medium",
+   "index": 10,
+   "energy": 0.5561,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -67.3,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-11",
+     "dist": 139.51,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 437.28,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-00",
+     "dist": 445.88,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-08",
+     "dist": 449.46,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-01",
+     "dist": 450.27,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 467.53,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 468.51,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-03",
+     "dist": 478.66,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-04",
+     "dist": 484.29,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-05",
+     "dist": 488.45,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 490.51,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 491.44,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-11",
+   "motion": "flow.dancing-medium-11",
+   "recording": "dancing-medium",
+   "index": 11,
+   "energy": 0.6008,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 89.3,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-12",
+     "dist": 185.06,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-10",
+     "dist": 405.57,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 445.47,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-10",
+     "dist": 529.17,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-07",
+     "dist": 544.79,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-13",
+     "dist": 564.02,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-12",
+   "motion": "flow.dancing-medium-12",
+   "recording": "dancing-medium",
+   "index": 12,
+   "energy": 0.5691,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -14.0,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "dancing-medium-13",
+     "dist": 149.68,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 358.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 362.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 381.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 385.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 389.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 390.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 393.07,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 412.61,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 416.98,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 423.76,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 429.36,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "dancing-medium-13",
+   "motion": "flow.dancing-medium-13",
+   "recording": "dancing-medium",
+   "index": 13,
+   "energy": 0.2522,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 21.6,
+   "bpm": 113.2,
+   "edges": [
+    {
+     "to": "with-drink-09",
+     "dist": 263.39,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 278.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 289.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 293.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 298.45,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 300.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 306.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 306.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 321.95,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 322.83,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 329.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 330.77,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-00",
+   "motion": "flow.with-drink-00",
+   "recording": "with-drink",
+   "index": 0,
+   "energy": 0.069,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -0.6,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-01",
+     "dist": 47.46,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 87.26,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 146.35,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 170.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 170.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 174.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 174.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 183.45,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 190.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 192.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 199.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 206.25,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-01",
+   "motion": "flow.with-drink-01",
+   "recording": "with-drink",
+   "index": 1,
+   "energy": 0.1018,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 11.2,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-02",
+     "dist": 55.75,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 162.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 190.46,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 213.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 221.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 226.23,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 229.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 232.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 234.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 236.37,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 241.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 250.63,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-02",
+   "motion": "flow.with-drink-02",
+   "recording": "with-drink",
+   "index": 2,
+   "energy": 0.0866,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": -8.5,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-03",
+     "dist": 36.36,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 184.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 209.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 214.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 222.12,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 228.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 235.44,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 244.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 252.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 252.6,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 254.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 255.62,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-03",
+   "motion": "flow.with-drink-03",
+   "recording": "with-drink",
+   "index": 3,
+   "energy": 0.161,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -3.1,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-04",
+     "dist": 42.19,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 109.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 172.02,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 189.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 194.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 211.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 218.09,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 224.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 226.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 234.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 237.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 238.22,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-04",
+   "motion": "flow.with-drink-04",
+   "recording": "with-drink",
+   "index": 4,
+   "energy": 0.085,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 1.9,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-05",
+     "dist": 83.25,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 196.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 213.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 215.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 221.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 229.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 232.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 240.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 250.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 252.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 256.28,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 256.67,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-05",
+   "motion": "flow.with-drink-05",
+   "recording": "with-drink",
+   "index": 5,
+   "energy": 0.0866,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 3.6,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-06",
+     "dist": 29.24,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 168.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 229.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 230.19,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 238.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 251.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 257.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 258.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 261.05,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 262.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 268.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 270.66,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-06",
+   "motion": "flow.with-drink-06",
+   "recording": "with-drink",
+   "index": 6,
+   "energy": 0.0631,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -9.9,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-07",
+     "dist": 30.52,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 107.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 154.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 173.15,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 174.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 176.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 179.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 180.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 181.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 188.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 192.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 198.95,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-07",
+   "motion": "flow.with-drink-07",
+   "recording": "with-drink",
+   "index": 7,
+   "energy": 0.074,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 3.1,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-08",
+     "dist": 42.7,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 162.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 179.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 181.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 181.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 198.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 211.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 217.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 224.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 225.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 232.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 257.09,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-08",
+   "motion": "flow.with-drink-08",
+   "recording": "with-drink",
+   "index": 8,
+   "energy": 0.105,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 14.7,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-09",
+     "dist": 35.45,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 116.08,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 193.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 195.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 195.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 206.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 207.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 208.59,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 213.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 214.58,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 217.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 226.28,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-09",
+   "motion": "flow.with-drink-09",
+   "recording": "with-drink",
+   "index": 9,
+   "energy": 0.1376,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -13.9,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-10",
+     "dist": 83.01,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 180.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 195.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 228.54,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 239.76,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 240.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 242.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 243.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 243.51,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 243.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 250.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 251.3,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-10",
+   "motion": "flow.with-drink-10",
+   "recording": "with-drink",
+   "index": 10,
+   "energy": 0.2062,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -5.7,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-11",
+     "dist": 50.52,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 198.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 212.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 217.53,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 225.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 228.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 233.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 234.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 234.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 235.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 238.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-13",
+     "dist": 241.36,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-11",
+   "motion": "flow.with-drink-11",
+   "recording": "with-drink",
+   "index": 11,
+   "energy": 0.1466,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 15.6,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-12",
+     "dist": 55.25,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 116.6,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 210.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 219.15,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 228.83,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 236.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-13",
+     "dist": 242.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 242.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 243.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 246.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 251.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 254.19,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-12",
+   "motion": "flow.with-drink-12",
+   "recording": "with-drink",
+   "index": 12,
+   "energy": 0.2465,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -5.3,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-13",
+     "dist": 100.44,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 228.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 233.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 255.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 298.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 311.07,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 317.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 326.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 330.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 331.09,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 332.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 334.61,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "with-drink-13",
+   "motion": "flow.with-drink-13",
+   "recording": "with-drink",
+   "index": 13,
+   "energy": 0.2412,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -1.8,
+   "bpm": 86.4,
+   "edges": [
+    {
+     "to": "with-drink-12",
+     "dist": 97.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 131.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 175.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 185.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 218.37,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 223.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 225.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 229.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 231.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 233.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 235.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 237.47,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-02",
+   "motion": "flow.robot-02",
+   "recording": "robot",
+   "index": 2,
+   "energy": 0.3371,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 17.1,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-03",
+     "dist": 90.1,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 271.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 273.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 273.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 276.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 282.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 286.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 291.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 294.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 295.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-10",
+     "dist": 298.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 302.43,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-03",
+   "motion": "flow.robot-03",
+   "recording": "robot",
+   "index": 3,
+   "energy": 0.1811,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": -8.0,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-05",
+     "dist": 142.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 261.09,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 270.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 289.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 303.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 307.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 315.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 316.39,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 320.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 321.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 322.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 327.24,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-05",
+   "motion": "flow.robot-05",
+   "recording": "robot",
+   "index": 5,
+   "energy": 0.3707,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -16.0,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-06",
+     "dist": 153.5,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "robot-07",
+     "dist": 273.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 308.82,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-03",
+     "dist": 310.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-10",
+     "dist": 311.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 326.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 328.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 333.19,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 337.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 338.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 341.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 342.8,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-06",
+   "motion": "flow.robot-06",
+   "recording": "robot",
+   "index": 6,
+   "energy": 0.4759,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -15.2,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-07",
+     "dist": 113.66,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "robot-09",
+     "dist": 280.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 303.95,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 304.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 307.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 316.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-14",
+     "dist": 316.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 319.44,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 321.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 322.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 325.49,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 329.63,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-07",
+   "motion": "flow.robot-07",
+   "recording": "robot",
+   "index": 7,
+   "energy": 0.4008,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 9.8,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-08",
+     "dist": 146.42,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 242.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 256.05,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 256.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 258.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 265.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 276.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 279.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 282.39,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 284.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 289.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 290.24,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-08",
+   "motion": "flow.robot-08",
+   "recording": "robot",
+   "index": 8,
+   "energy": 0.4504,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -1.2,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-09",
+     "dist": 91.67,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "robot-07",
+     "dist": 205.65,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 289.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 293.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 293.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 296.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-14",
+     "dist": 299.33,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 299.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-10",
+     "dist": 301.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 306.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 309.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 310.11,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-09",
+   "motion": "flow.robot-09",
+   "recording": "robot",
+   "index": 9,
+   "energy": 0.3024,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 20.1,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-10",
+     "dist": 97.36,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 287.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-07",
+     "dist": 288.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 291.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-03",
+     "dist": 296.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 299.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 300.65,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 304.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 306.03,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 308.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-08",
+     "dist": 309.51,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 310.51,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "robot-10",
+   "motion": "flow.robot-10",
+   "recording": "robot",
+   "index": 10,
+   "energy": 0.49,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 56.7,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-11",
+     "dist": 137.1,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 450.47,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 478.13,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 479.51,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 486.53,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-05",
+     "dist": 486.53,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-04",
+     "dist": 487.41,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-12",
+     "dist": 489.7,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 491.93,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 494.59,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-02",
+     "dist": 495.22,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-03",
+     "dist": 496.97,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "robot-11",
+   "motion": "flow.robot-11",
+   "recording": "robot",
+   "index": 11,
+   "energy": 0.4419,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -53.5,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-12",
+     "dist": 83.27,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 370.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 378.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-07",
+     "dist": 381.37,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 386.84,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 387.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 390.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 395.09,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-10",
+     "dist": 395.68,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-08",
+     "dist": 396.24,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 396.4,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-03",
+     "dist": 403.09,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "robot-12",
+   "motion": "flow.robot-12",
+   "recording": "robot",
+   "index": 12,
+   "energy": 0.4031,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 11.5,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "robot-13",
+     "dist": 225.36,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-14",
+     "dist": 362.82,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-12",
+     "dist": 400.05,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-03",
+     "dist": 407.6,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-05",
+     "dist": 408.57,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-06",
+     "dist": 410.33,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-04",
+     "dist": 415.78,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-09",
+     "dist": 421.29,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-07",
+     "dist": 427.52,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 430.78,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-10",
+     "dist": 432.87,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-08",
+     "dist": 433.46,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "robot-13",
+   "motion": "flow.robot-13",
+   "recording": "robot",
+   "index": 13,
+   "energy": 0.4455,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 39.7,
+   "bpm": 97.7,
+   "edges": [
+    {
+     "to": "with-drink-09",
+     "dist": 309.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 326.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 333.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 334.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 336.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 344.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 347.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 349.59,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 350.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 352.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 355.12,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 355.81,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "twist-00",
+   "motion": "flow.twist-00",
+   "recording": "twist",
+   "index": 0,
+   "energy": 0.6985,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 5.3,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-01",
+     "dist": 189.06,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 427.26,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 435.96,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-11",
+     "dist": 439.54,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-02",
+     "dist": 446.97,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 451.99,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-10",
+     "dist": 454.66,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 455.05,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 456.64,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 458.2,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-15",
+     "dist": 461.39,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 462.5,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-01",
+   "motion": "flow.twist-01",
+   "recording": "twist",
+   "index": 1,
+   "energy": 0.7937,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 34.6,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-02",
+     "dist": 174.13,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "twist-07",
+     "dist": 415.06,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-04",
+     "dist": 416.68,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 431.05,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-06",
+     "dist": 463.39,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-10",
+     "dist": 490.96,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-12",
+     "dist": 493.32,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-13",
+     "dist": 515.39,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-10",
+     "dist": 532.72,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-14",
+     "dist": 535.6,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-08",
+     "dist": 575.86,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "robot-07",
+     "dist": 580.09,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-02",
+   "motion": "flow.twist-02",
+   "recording": "twist",
+   "index": 2,
+   "energy": 0.7948,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": -38.9,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-03",
+     "dist": 389.19,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "twist-05",
+     "dist": 541.04,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 545.46,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-08",
+     "dist": 546.54,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-03",
+   "motion": "flow.twist-03",
+   "recording": "twist",
+   "index": 3,
+   "energy": 0.7859,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 27.1,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-04",
+     "dist": 301.33,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "twist-06",
+     "dist": 416.31,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-07",
+     "dist": 508.42,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 541.63,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-13",
+     "dist": 574.52,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-04",
+   "motion": "flow.twist-04",
+   "recording": "twist",
+   "index": 4,
+   "energy": 0.8193,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": -19.4,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-05",
+     "dist": 333.34,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 517.12,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 527.15,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-03",
+     "dist": 554.08,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-11",
+     "dist": 557.66,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-00",
+     "dist": 577.8,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-12",
+     "dist": 578.09,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-10",
+     "dist": 578.71,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-03",
+     "dist": 588.0,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-05",
+   "motion": "flow.twist-05",
+   "recording": "twist",
+   "index": 5,
+   "energy": 0.756,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 16.7,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-06",
+     "dist": 303.92,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "twist-04",
+     "dist": 404.72,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-07",
+     "dist": 507.72,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 571.39,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-09",
+     "dist": 571.55,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-14",
+     "dist": 586.65,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-02",
+     "dist": 587.76,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-06",
+   "motion": "flow.twist-06",
+   "recording": "twist",
+   "index": 6,
+   "energy": 0.7569,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -13.6,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "twist-07",
+     "dist": 191.97,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "dancing-medium-09",
+     "dist": 514.5,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "twist-04",
+     "dist": 550.78,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-09",
+     "dist": 555.66,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-00",
+     "dist": 563.83,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-12",
+     "dist": 570.25,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 581.95,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-02",
+     "dist": 587.14,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "party-08",
+     "dist": 587.57,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "twist-07",
+   "motion": "flow.twist-07",
+   "recording": "twist",
+   "index": 7,
+   "energy": 1.0,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 59.7,
+   "bpm": 79.8,
+   "edges": [
+    {
+     "to": "dancing-medium-06",
+     "dist": 530.84,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-05",
+     "dist": 531.5,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-07",
+     "dist": 545.05,
+     "natural": false,
+     "join": 2
+    },
+    {
+     "to": "dancing-medium-02",
+     "dist": 548.37,
+     "natural": false,
+     "join": 2
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-00",
+   "motion": "flow.gentle-sway-00",
+   "recording": "gentle-sway",
+   "index": 0,
+   "energy": 0.0165,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -7.3,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-01",
+     "dist": 16.78,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 69.4,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 82.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 112.33,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 180.6,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 191.63,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 201.74,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 231.29,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 231.54,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 241.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 243.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 243.23,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-01",
+   "motion": "flow.gentle-sway-01",
+   "recording": "gentle-sway",
+   "index": 1,
+   "energy": 0.0118,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 4.5,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-02",
+     "dist": 13.96,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 52.53,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 62.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 123.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 168.03,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 188.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 197.67,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 211.54,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 213.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 234.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 241.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 244.69,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-02",
+   "motion": "flow.gentle-sway-02",
+   "recording": "gentle-sway",
+   "index": 2,
+   "energy": 0.0489,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -12.7,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-03",
+     "dist": 26.81,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 110.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 119.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 148.23,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 185.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 191.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 201.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 235.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 244.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 247.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 253.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 253.14,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-03",
+   "motion": "flow.gentle-sway-03",
+   "recording": "gentle-sway",
+   "index": 3,
+   "energy": 0.1745,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -13.9,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-04",
+     "dist": 47.27,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 215.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 253.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 256.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 261.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 264.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 268.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 270.53,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 276.35,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 277.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 301.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 308.11,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-04",
+   "motion": "flow.gentle-sway-04",
+   "recording": "gentle-sway",
+   "index": 4,
+   "energy": 0.1846,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 39.5,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-05",
+     "dist": 86.19,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 219.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 257.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 263.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 281.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 282.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 289.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 289.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 295.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 301.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 302.33,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 304.28,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-05",
+   "motion": "flow.gentle-sway-05",
+   "recording": "gentle-sway",
+   "index": 5,
+   "energy": 0.2027,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -13.4,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-06",
+     "dist": 35.55,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 157.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 166.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 196.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 205.05,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 206.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 219.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 220.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 221.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 222.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 225.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 231.64,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-06",
+   "motion": "flow.gentle-sway-06",
+   "recording": "gentle-sway",
+   "index": 6,
+   "energy": 0.1125,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 7.9,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-07",
+     "dist": 35.81,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 149.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 198.43,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 200.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 210.65,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 215.4,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 222.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 228.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 230.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 237.69,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 245.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 246.42,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-07",
+   "motion": "flow.gentle-sway-07",
+   "recording": "gentle-sway",
+   "index": 7,
+   "energy": 0.0839,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -11.7,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-08",
+     "dist": 30.77,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 135.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 149.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 162.19,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 178.28,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 187.53,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 199.18,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 206.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 212.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 225.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 226.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 232.6,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-08",
+   "motion": "flow.gentle-sway-08",
+   "recording": "gentle-sway",
+   "index": 8,
+   "energy": 0.1138,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -2.5,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-09",
+     "dist": 38.53,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 121.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 155.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 172.14,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 180.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 185.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 198.76,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 210.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 217.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 218.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 232.96,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 254.99,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-09",
+   "motion": "flow.gentle-sway-09",
+   "recording": "gentle-sway",
+   "index": 9,
+   "energy": 0.0,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 7.8,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-10",
+     "dist": 8.18,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 58.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 74.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 78.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 124.12,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 161.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 181.26,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 182.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 193.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 216.82,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 225.35,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 225.9,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-10",
+   "motion": "flow.gentle-sway-10",
+   "recording": "gentle-sway",
+   "index": 10,
+   "energy": 0.0794,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -7.9,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-11",
+     "dist": 17.39,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 121.44,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-13",
+     "dist": 181.28,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-14",
+     "dist": 190.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-15",
+     "dist": 236.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 260.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 280.58,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 286.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 287.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 294.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 296.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 309.61,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-11",
+   "motion": "flow.gentle-sway-11",
+   "recording": "gentle-sway",
+   "index": 11,
+   "energy": 0.0603,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 3.4,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-12",
+     "dist": 14.55,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-13",
+     "dist": 143.49,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-14",
+     "dist": 197.83,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-15",
+     "dist": 209.43,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 260.49,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 293.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 294.45,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 309.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-06",
+     "dist": 310.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 313.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 313.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 317.73,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-12",
+   "motion": "flow.gentle-sway-12",
+   "recording": "gentle-sway",
+   "index": 12,
+   "energy": 0.1042,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 12.4,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-13",
+     "dist": 43.54,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-14",
+     "dist": 146.13,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-15",
+     "dist": 178.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 207.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 292.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 298.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 310.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 312.03,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 314.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 314.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 320.59,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 326.26,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-13",
+   "motion": "flow.gentle-sway-13",
+   "recording": "gentle-sway",
+   "index": 13,
+   "energy": 0.1308,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 5.1,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-14",
+     "dist": 24.59,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-15",
+     "dist": 163.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 195.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 208.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 277.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 306.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 308.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 311.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 315.6,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 318.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 320.65,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 327.83,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-14",
+   "motion": "flow.gentle-sway-14",
+   "recording": "gentle-sway",
+   "index": 14,
+   "energy": 0.1521,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -0.6,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-15",
+     "dist": 50.65,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-13",
+     "dist": 157.77,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 198.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 224.02,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 282.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 290.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 307.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 322.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 325.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 327.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 332.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 335.09,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "gentle-sway-15",
+   "motion": "flow.gentle-sway-15",
+   "recording": "gentle-sway",
+   "index": 15,
+   "energy": 0.1753,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -3.4,
+   "bpm": 80.3,
+   "edges": [
+    {
+     "to": "gentle-sway-14",
+     "dist": 119.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-13",
+     "dist": 158.46,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-12",
+     "dist": 172.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-11",
+     "dist": 173.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 271.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 284.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 293.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 295.44,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 296.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 305.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 306.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 312.55,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-00",
+   "motion": "flow.party-00",
+   "recording": "party",
+   "index": 0,
+   "energy": 0.062,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -5.7,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-01",
+     "dist": 54.2,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 109.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 122.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 164.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 189.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 198.63,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 199.75,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 200.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 212.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 219.66,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 224.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 239.93,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-01",
+   "motion": "flow.party-01",
+   "recording": "party",
+   "index": 1,
+   "energy": 0.0635,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 5.5,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-02",
+     "dist": 27.9,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 136.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 145.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 179.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 183.13,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 184.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 186.55,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 194.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 203.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 205.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 205.97,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 207.51,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-02",
+   "motion": "flow.party-02",
+   "recording": "party",
+   "index": 2,
+   "energy": 0.0842,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 0.7,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-03",
+     "dist": 34.51,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 95.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 109.95,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 122.77,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 124.91,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 167.45,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 187.84,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 198.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 203.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 217.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 227.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 232.69,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-03",
+   "motion": "flow.party-03",
+   "recording": "party",
+   "index": 3,
+   "energy": 0.0608,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -0.3,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-04",
+     "dist": 24.55,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 115.29,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 138.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 140.78,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 180.45,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 183.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 192.21,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 203.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 212.84,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 218.63,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 228.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 229.81,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-04",
+   "motion": "flow.party-04",
+   "recording": "party",
+   "index": 4,
+   "energy": 0.0602,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 6.2,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-05",
+     "dist": 36.13,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 115.0,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 126.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 144.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 174.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 191.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 194.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 205.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 210.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 216.94,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 222.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 224.2,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-05",
+   "motion": "flow.party-05",
+   "recording": "party",
+   "index": 5,
+   "energy": 0.0796,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": -2.8,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-06",
+     "dist": 53.73,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 110.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 115.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 161.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 172.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 186.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 204.23,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 217.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 230.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-08",
+     "dist": 230.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 231.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 232.18,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-06",
+   "motion": "flow.party-06",
+   "recording": "party",
+   "index": 6,
+   "energy": 0.0847,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 10.8,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-07",
+     "dist": 73.07,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 207.7,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 216.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-05",
+     "dist": 261.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-07",
+     "dist": 262.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 270.76,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 270.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 272.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 274.44,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 278.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 279.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 292.22,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-07",
+   "motion": "flow.party-07",
+   "recording": "party",
+   "index": 7,
+   "energy": 0.1262,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -18.8,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-08",
+     "dist": 57.08,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 136.05,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 143.58,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 149.81,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 178.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 184.22,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 202.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 203.95,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 211.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 219.58,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 223.92,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 224.49,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-08",
+   "motion": "flow.party-08",
+   "recording": "party",
+   "index": 8,
+   "energy": 0.0536,
+   "foot0": 1,
+   "foot1": 1,
+   "headingDeg": 17.9,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-09",
+     "dist": 50.68,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 149.54,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 180.31,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 196.73,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 200.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-05",
+     "dist": 202.06,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 204.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-02",
+     "dist": 206.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 212.23,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 225.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 225.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-01",
+     "dist": 235.15,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-09",
+   "motion": "flow.party-09",
+   "recording": "party",
+   "index": 9,
+   "energy": 0.086,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": -30.5,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-10",
+     "dist": 68.45,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 155.35,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 211.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 215.99,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 218.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 220.34,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 231.87,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 253.36,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 277.38,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 289.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 292.57,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 295.22,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-10",
+   "motion": "flow.party-10",
+   "recording": "party",
+   "index": 10,
+   "energy": 0.0448,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 14.8,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-11",
+     "dist": 40.22,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 175.82,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 187.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 195.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 199.08,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 210.25,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 227.9,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 236.56,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 245.93,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 247.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 249.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 258.36,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-11",
+   "motion": "flow.party-11",
+   "recording": "party",
+   "index": 11,
+   "energy": 0.0974,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": 36.9,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-12",
+     "dist": 35.99,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 234.1,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-09",
+     "dist": 235.86,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 239.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 250.85,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 250.89,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 253.62,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-13",
+     "dist": 259.71,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 267.84,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 269.65,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 279.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-07",
+     "dist": 280.95,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-12",
+   "motion": "flow.party-12",
+   "recording": "party",
+   "index": 12,
+   "energy": 0.0895,
+   "foot0": 0,
+   "foot1": 0,
+   "headingDeg": -20.5,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-13",
+     "dist": 50.32,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "with-drink-03",
+     "dist": 251.77,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-04",
+     "dist": 252.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 256.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 266.79,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "robot-02",
+     "dist": 268.84,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-10",
+     "dist": 269.24,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 270.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-05",
+     "dist": 273.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-11",
+     "dist": 273.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 278.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 278.28,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-13",
+   "motion": "flow.party-13",
+   "recording": "party",
+   "index": 13,
+   "energy": 0.1076,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": -7.3,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-14",
+     "dist": 26.62,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 299.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-00",
+     "dist": 307.3,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 311.42,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 315.4,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 317.01,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 317.16,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 321.8,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 324.2,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 324.32,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 329.5,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 343.75,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-14",
+   "motion": "flow.party-14",
+   "recording": "party",
+   "index": 14,
+   "energy": 0.2628,
+   "foot0": 1,
+   "foot1": 0,
+   "headingDeg": 15.0,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-15",
+     "dist": 114.98,
+     "natural": true,
+     "join": 1
+    },
+    {
+     "to": "party-11",
+     "dist": 263.17,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-10",
+     "dist": 267.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-12",
+     "dist": 271.04,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-02",
+     "dist": 282.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-01",
+     "dist": 286.09,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-10",
+     "dist": 291.41,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "twist-00",
+     "dist": 292.11,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-03",
+     "dist": 292.72,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-00",
+     "dist": 296.27,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-12",
+     "dist": 296.48,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-00",
+     "dist": 297.26,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  },
+  {
+   "id": "party-15",
+   "motion": "flow.party-15",
+   "recording": "party",
+   "index": 15,
+   "energy": 0.1249,
+   "foot0": 0,
+   "foot1": 1,
+   "headingDeg": 44.4,
+   "bpm": 127.5,
+   "edges": [
+    {
+     "to": "party-00",
+     "dist": 298.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-04",
+     "dist": 304.98,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-02",
+     "dist": 310.52,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-09",
+     "dist": 313.88,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-01",
+     "dist": 319.61,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-03",
+     "dist": 321.64,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-08",
+     "dist": 321.68,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-09",
+     "dist": 324.39,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-08",
+     "dist": 325.47,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "gentle-sway-06",
+     "dist": 328.02,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "party-06",
+     "dist": 328.33,
+     "natural": false,
+     "join": 1
+    },
+    {
+     "to": "with-drink-07",
+     "dist": 334.5,
+     "natural": false,
+     "join": 1
+    }
+   ]
+  }
+ ],
+ "styles": {
+  "house.style": [
+   "party",
+   "dancing-medium"
+  ],
+  "deephouse.style": [
+   "dancing-medium"
+  ],
+  "hiphop.style": [
+   "robot",
+   "with-drink",
+   "twist"
+  ],
+  "chillout.style": [
+   "gentle-sway",
+   "with-drink"
+  ],
+  "trance.style": [
+   "party"
+  ]
+ }
+}

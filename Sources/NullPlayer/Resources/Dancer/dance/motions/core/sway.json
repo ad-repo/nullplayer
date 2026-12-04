@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.sway",
+  "kind": "tracks",
+  "category": "groove",
+  "tags": ["sway", "calm"],
+  "durationCounts": 4,
+  "loop": true,
+  "requiredJoints": ["Hips", "Spine"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.head-nod"],
+  "tracks": [
+    {
+      "joint": "Hips",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, -8]},
+        {"count": 2, "value": [0, 0, 8]},
+        {"count": 4, "value": [0, 0, -8]}
+      ]
+    },
+    {
+      "joint": "Spine",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 6]},
+        {"count": 2, "value": [0, 0, -6]},
+        {"count": 4, "value": [0, 0, 6]}
+      ]
+    },
+    {
+      "joint": "LeftUpperLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 8]},
+        {"count": 2, "value": [0, 0, -8]},
+        {"count": 4, "value": [0, 0, 8]}
+      ]
+    },
+    {
+      "joint": "RightUpperLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 8]},
+        {"count": 2, "value": [0, 0, -8]},
+        {"count": 4, "value": [0, 0, 8]}
+      ]
+    }
+  ],
+  "optionalJoints": ["LeftUpperLeg", "RightUpperLeg"]
+}
