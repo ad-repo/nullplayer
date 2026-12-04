@@ -240,6 +240,50 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(view.sizing.kept(view.sizing.canvas), view.sizing.canvas)
     }
 
+    /// A caption over a client, sizable, for the hold tests: `Body` is its client, `Panel` a bar.
+    @MainActor private static func heldSkin() throws -> AIMPSkin {
+        try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
+          <item class="LayoutItem" name=""><properties><property name="Alignment" value="laClient"/></properties><items>
+            <item class="LayoutContainer" name="Panel"><properties><property name="Alignment" value="laBottom"/><property name="SizeMinimal" value="200,50"/></properties></item>
+            <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="200,100"/></properties></item>
+          </items></item>
+        </items></layout>
+        """, schema: #"<forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms>"#)
+    }
+
+    /// An item shown or hidden outside a window the user sizes (another window's, or one a script
+    /// blinks elsewhere) is not measured there: each measure holds the window's frames.
+    @MainActor func testAShowOutsideASizableFormIsNotMeasured() throws {
+        let skin = try Self.heldSkin()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        var state = AIMPSkinState()
+        XCTAssertNotNil(sizing.refit(skin, form: nil, state: state, pages: false, shown: true), "the first is measured")
+        XCTAssertNil(sizing.refit(skin, form: nil, state: state, pages: false, shown: true), "nothing of its own moved")
+        state.script["Elsewhere"].visible = false
+        XCTAssertNil(sizing.refit(skin, form: nil, state: state, pages: false, shown: true), "another window's item")
+        state.script["Panel"].visible = false
+        XCTAssertNotNil(sizing.refit(skin, form: nil, state: state, pages: false, shown: true), "its own bar")
+        XCTAssertNotNil(sizing.refit(skin, form: nil, state: state, pages: true, shown: false), "a page turn always is")
+    }
+
+    /// Held, maximized, and let go while maximized: restored, the window goes back to the user's
+    /// height, not to the held one it was maximized from.
+    @MainActor func testAHoldLetGoWhileMaximizedRestoresTheUsersHeight() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 80), "maximized, still held")
+        XCTAssertTrue(sizing.apply(.collapse(nil)))
+        _ = sizing.toggleMaximized(screen: screen, scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 300))
+    }
+
     /// RealPlayer 10's PLAYLIST key, clicked in its window: the window goes to 700x118 and back.
     @MainActor func testRealPlayer10sPlaylistKeyShrinksItsWindow() throws {
         let skin = try AIMPCorpusSkin.load("RealPlayer10.acs4")

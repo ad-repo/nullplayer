@@ -31,6 +31,11 @@ struct AIMPSkinSizing {
     /// (`AIMPSkinRenderer.collapsedHeight`), and the height it had before, to go back to.
     private var collapsedHeight: CGFloat?
     private var heldHeight: CGFloat?
+    /// The names of the form's items, and whether each was shown when it was last measured: an item
+    /// shown or hidden in another window, or by a script that blinks one elsewhere, is not measured
+    /// here (each measure holds the window's frames until it is done).
+    private var itemNames: [String] = []
+    private var shownMeasured: [Bool?]?
 
     /// A form `minimum` at its natural size, sizable from a band `edge` wide (nil: fixed); `load`
     /// sizes a skin's.
@@ -52,6 +57,8 @@ struct AIMPSkinSizing {
         shownWidth = nil
         collapsedHeight = nil
         heldHeight = nil
+        itemNames = edge == nil ? [] : skin?.index.form(formName).map(Self.names) ?? []
+        shownMeasured = nil
         // The last skin's maximize and drag are not this one's: restoring from them gave it the
         // last skin's size, and kept it as its own.
         unmaximized = nil
@@ -86,6 +93,19 @@ struct AIMPSkinSizing {
         }
     }
 
+    /// The names of `form`'s items, each once.
+    private static func names(_ form: AIMPSkinItem) -> [String] {
+        var seen = Set<String>(), names: [String] = []
+        func walk(_ item: AIMPSkinItem) {
+            for child in item.items {
+                if let name = child.name, !name.isEmpty, seen.insert(name).inserted { names.append(name) }
+                walk(child)
+            }
+        }
+        walk(form)
+        return names
+    }
+
     /// What `measure` found.
     enum Measure: Sendable {
         /// A form the user sizes: its natural size on the pages `state` shows (nil: none), the width
@@ -106,10 +126,13 @@ struct AIMPSkinSizing {
     /// advanced views) and an item shown that leaves nothing to take its height (RealPlayer 10's
     /// playlist key), a fixed one an item shown (Cassette-3D's VU meter panel). Nil when neither
     /// applies.
-    func refit(_ skin: AIMPSkin?, form formName: String?, state: AIMPSkinState, pages: Bool, shown: Bool) -> Refit? {
+    mutating func refit(_ skin: AIMPSkin?, form formName: String?, state: AIMPSkinState, pages: Bool, shown: Bool) -> Refit? {
         guard let skin else { return nil }
         if edge != nil {
             guard pages || shown else { return nil }
+            let shownNow = itemNames.map { state.script[$0].visible }
+            defer { shownMeasured = shownNow }
+            guard pages || shownNow != shownMeasured else { return nil }
             return Refit(skin: skin, form: formName, state: state, kind: pages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
         }
         guard shown else { return nil }
@@ -173,6 +196,9 @@ struct AIMPSkinSizing {
         let restore = height == nil ? heldHeight : nil
         if height != nil, heldHeight == nil { heldHeight = before }
         if height == nil { heldHeight = nil }
+        // Held as it was maximized, and let go while still maximized: restored, it goes back to the
+        // user's height, not the held one it was maximized from.
+        if height == nil, let restore, unmaximized?.height == collapsedHeight { unmaximized?.height = restore }
         collapsedHeight = height
         // The new hold handed in, not read back: a release build (-O) read `collapsedHeight` here
         // as it was before this call and left RealPlayer 10 at 452 px, the hole under its caption.
