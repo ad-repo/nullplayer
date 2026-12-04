@@ -405,3 +405,15 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
     it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
     Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
+60. **Other controls whose picture is bigger than they are every way** (#892, 2026-12-04). Keys
+    (`AIMPSkinPainter.ownSizeRect`) and, since #892, animators draw such a picture at its own size,
+    as AIMP 5.40 does. A census of the 745 crawl skins finds the same shape on other classes, still
+    squeezed into their declared rect: `DigitsDisplay` 29 controls, `StateDisplay` 11, `Gauge` 9
+    (Antares v1.7's VU needles, 222x220 frames on 184x190 gauges), `Panel` 9, `Switch` 5 and a few
+    more. Animators with a `Size` of 0 are left as they are (Telefunken Magnetophon 77's 1x1
+    `AnimatorLeft`). The two classes grow by different routes (#892 review): a key keeps its
+    declared rect and the painter and its hit target grow it, an animator is placed grown by the
+    layout; one predicate deciding it in the layout, its geometry moved out of the painter, would let
+    `drawKey`, the hit rect and the mask all read the placed rect. **Done when** each class is checked
+    against AIMP 5.40, those AIMP draws whole are drawn so through one layout rule, and no
+    capture-matched window is further from AIMP.

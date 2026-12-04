@@ -27,9 +27,17 @@ enum AIMPTestProject {
     static func data(_ entries: [(String, String)]) -> Data { data(entries.map { ($0, Data($1.utf8)) }) }
 
     /// A solid `width`×`height` `ACLIMG32` picture: its 16-byte header, a raw `bits` chunk, and, given
-    /// `frames`, a `layt` chunk with that many frames stacked.
-    static func picture(_ width: Int, _ height: Int, frames: Int? = nil) -> Data {
-        let pixels = Data(repeating: 0xFF, count: width * height * 4)
+    /// `frames`, a `layt` chunk with that many frames stacked. Given `lit` (frame, x, y within the
+    /// frame), only the pixels it picks are opaque white; the rest are clear.
+    static func picture(_ width: Int, _ height: Int, frames: Int? = nil, lit: ((Int, Int, Int) -> Bool)? = nil) -> Data {
+        var pixels = Data(repeating: 0xFF, count: width * height * 4)
+        if let lit {
+            let frameHeight = max(1, height / max(1, frames ?? 1))
+            for y in 0..<height { for x in 0..<width where !lit(y / frameHeight, x, y % frameHeight) {
+                pixels.replaceSubrange(pixels.startIndex + (y * width + x) * 4 ..< pixels.startIndex + (y * width + x + 1) * 4,
+                                       with: Data(count: 4))
+            } }
+        }
         var data = Data("ACLIMG32".utf8) + Data(count: 8)
         data += Data("bits".utf8) + u32(12 + pixels.count)
         data += u32(0) + u32(width) + u32(height) + pixels
