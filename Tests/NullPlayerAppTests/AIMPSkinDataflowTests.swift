@@ -118,6 +118,29 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(text.count, AIMPSkinTemplate.textLimit)
         XCTAssertEqual(flow.value("C0", "Result"), 0)
     }
+
+    /// Antares v1.7's play key, shown by `NOT Value = 1` on the player state, shows while stopped
+    /// and paused and hides while playing, as AIMP 5.40 draws it (#894: it hid while paused).
+    func testAKeyShownWhileNotPlayingShowsWhilePaused() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><controls><control class="Button" name="Play">
+          <properties>
+            <property name="Bindings">
+              <link Source="prvPlayerState" SourcePin="State" TargetPin="Visibility" Expression=" NOT Value = 1"/>
+            </property>
+            <property name="PlaceInfo" anchors="1,1,0,0" margins="0,0,0,0" Size="10,10"/>
+          </properties>
+        </control></controls></item></items></layout>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8))])
+        guard case .control(let play)? = skin.index.byName["Play"] else { return XCTFail("no Play key") }
+        let states: [(AIMPSkinPlayerSnapshot.PlayState, Bool)] = [(.stopped, true), (.playing, false), (.paused, true)]
+        for (state, shown) in states {
+            var host = AIMPSkinHostState()
+            host.player.playState = state
+            XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: .init()).isShown(play), shown, "\(state)")
+        }
+    }
 }
 
 // MARK: - Captions and file tags in concatenations

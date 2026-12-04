@@ -178,7 +178,8 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   `Source`'s: an item's visibility (1/0), or a provider pin. It is shaped by `Expression`
   (`AIMPSkinExpression`: `not value`, `value=1`, `value<>50`, `div`, `mod`). From loosest:
   `or`/`xor`, `and`, `not`, comparisons, `+ -`, `* / div mod shl shr`, as AIMP 5.40 reads them:
-  `NOT Value = 1` is `not (value = 1)`, `not` is logical (#894). Its operators on
+  `NOT Value = 1` is `not (value = 1)`, `not` is logical (#894). A `not` right after an
+  operator (`2 * not value`) binds to its operand alone; not measured in AIMP. Its operators on
   numbers are the scripts' too (`AIMPSkinExpression.Operator.apply`): `and`, `or`, `xor` bitwise
   on whole numbers, as Pascal's on integers (so logical on 1 and 0); a zero divisor nil, the
   unshaped value kept, where a script raises an error its `except` catches.

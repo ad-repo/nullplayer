@@ -224,10 +224,7 @@ struct AIMPSkinExpression: Sendable, Equatable {
         /// tightest; no corpus skin writes one unbracketed, so how AIMP reads it is not measured.
         mutating func negation() -> Node? {
             guard next(["not"]) != nil else { return comparison() }
-            guard nesting < AIMPSkinExpression.nestingLimit else { return nil }
-            nesting += 1
-            defer { nesting -= 1 }
-            return negation().map { .not($0) }
+            return deeper { $0.negation().map { .not($0) } }
         }
 
         mutating func comparison() -> Node? {
@@ -242,24 +239,31 @@ struct AIMPSkinExpression: Sendable, Equatable {
         mutating func product() -> Node? { chain([.multiply, .divide, .div, .mod, .shl, .shr]) { $0.unary() } }
 
         mutating func unary() -> Node? {
+            deeper { parser in
+                if parser.next(["not"]) != nil { return parser.unary().map { .not($0) } }
+                if parser.next(["-"]) != nil { return parser.unary().map { .negate($0) } }
+                if parser.next(["("]) != nil {
+                    let inner = parser.or()
+                    return parser.next([")"]) != nil ? inner : nil
+                }
+                guard parser.at < parser.tokens.count else { return nil }
+                let token = parser.tokens[parser.at]
+                parser.at += 1
+                if let function = Function(rawValue: token) { return parser.call(function) }
+                switch token {
+                case "true": return .number(1)
+                case "false": return .number(0)
+                default: return Double(token).map { .number($0) } ?? .variable(token)
+                }
+            }
+        }
+
+        /// `body` one level deeper, nil past `nestingLimit`.
+        mutating func deeper(_ body: (inout Parser) -> Node?) -> Node? {
             guard nesting < AIMPSkinExpression.nestingLimit else { return nil }
             nesting += 1
             defer { nesting -= 1 }
-            if next(["not"]) != nil { return unary().map { .not($0) } }
-            if next(["-"]) != nil { return unary().map { .negate($0) } }
-            if next(["("]) != nil {
-                let inner = or()
-                return next([")"]) != nil ? inner : nil
-            }
-            guard at < tokens.count else { return nil }
-            let token = tokens[at]
-            at += 1
-            if let function = Function(rawValue: token) { return call(function) }
-            switch token {
-            case "true": return .number(1)
-            case "false": return .number(0)
-            default: return Double(token).map { .number($0) } ?? .variable(token)
-            }
+            return body(&self)
         }
 
         /// `name(args…)`.

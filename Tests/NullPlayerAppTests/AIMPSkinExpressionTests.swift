@@ -42,42 +42,48 @@ final class AIMPSkinExpressionTests: XCTestCase {
     /// a binding (#894: Antares' play key, `NOT Value = 1`, shows while paused, state 2). Each case
     /// was drawn by AIMP 5.40 on a key bound to the player state, playing (1) and paused (2).
     func testNotBindsBelowComparisonsAndAboveAnd() {
-        for (text, playing, paused) in [("NOT Value = 1", 0.0, 1.0), ("NOT Value", 0, 0), ("NOT Value - 1", 1, 0),
-                                        ("NOT Value DIV 8 MOD 2", 1, 1), ("NOT Value AND 0", 0, 0), ("NOT Value OR 1", 1, 1),
-                                        ("NOT Value = 2 OR Value = 2", 1, 1)] {
+        let drawn: [(String, Double, Double)] = [
+            ("NOT Value = 1", 0, 1),
+            ("NOT Value", 0, 0),
+            ("NOT Value - 1", 1, 0),
+            ("NOT Value DIV 8 MOD 2", 1, 1),
+            ("NOT Value AND 0", 0, 0),
+            ("NOT Value OR 1", 1, 1),
+            ("NOT Value = 2 OR Value = 2", 1, 1),
+        ]
+        for (text, playing, paused) in drawn {
             XCTAssertEqual(AIMPSkinExpression.evaluate(text, value: 1), playing, "\(text) playing")
             XCTAssertEqual(AIMPSkinExpression.evaluate(text, value: 2), paused, "\(text) paused")
         }
-        XCTAssertEqual(AIMPSkinExpression.evaluate("not value1 and value2=1", variables: ["value1": 0, "value2": 1]), 1,
-                       "(not value1) and (value2 = 1)")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("not value1 and value2=1", variables: ["value1": 0, "value2": 1]),
+                       1, "(not value1) and (value2 = 1)")
         XCTAssertEqual(AIMPSkinExpression.evaluate("not not value = 1", value: 1), 1)
         XCTAssertEqual(AIMPSkinExpression.evaluate("If( NOT Value=2,2,0)", value: 3), 2, "an argument reads it so too")
-        XCTAssertEqual(AIMPSkinExpression.evaluate("value * not value", value: 0), 0, "after an operator, still the operand's")
-        XCTAssertEqual(AIMPSkinExpression.evaluate("2 * not value", value: 0), 2)
         // Bracketed, as the corpus writes a `not` inside arithmetic, it binds to its brackets only.
         XCTAssertEqual(AIMPSkinExpression.evaluate("(not value) = 1", value: 2), 0)
         XCTAssertEqual(AIMPSkinExpression.evaluate("2 * (not value) + 1", value: 0), 3)
-        let deep = Array(repeating: "not", count: AIMPSkinExpression.nestingLimit + 1).joined(separator: " ") + " value"
-        XCTAssertNil(AIMPSkinExpression(deep), "a chain of nots past the nesting limit does not compile")
-        XCTAssertNotNil(AIMPSkinExpression(Array(repeating: "not", count: 8).joined(separator: " ") + " value = 1"))
     }
 
-    /// Antares v1.7's play key, shown by `NOT Value = 1` on the player state, shows while stopped
-    /// and paused and hides while playing, as AIMP 5.40 draws it (#894: it hid while paused).
-    func testAKeyShownWhileNotPlayingShowsWhilePaused() throws {
-        let main = """
-        <layout><items><item class="LayoutContainer" name="Main"><controls><control class="Button" name="Play"><properties>
-          <property name="Bindings"><link Source="prvPlayerState" SourcePin="State" TargetPin="Visibility" Expression=" NOT Value = 1"/></property>
-          <property name="PlaceInfo" anchors="1,1,0,0" margins="0,0,0,0" Size="10,10"/>
-        </properties></control></controls></item></items></layout>
-        """
-        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8))])
-        guard case .control(let play)? = skin.index.byName["Play"] else { return XCTFail("no Play key") }
-        for (state, shown) in [(AIMPSkinPlayerSnapshot.PlayState.stopped, true), (.playing, false), (.paused, true)] {
-            var host = AIMPSkinHostState()
-            host.player.playState = state
-            XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: .init()).isShown(play), shown, "\(state)")
+    /// A `not` right after an operator binds to its operand alone. Not measured in AIMP: no corpus
+    /// skin writes one unbracketed; this pins the parser's fallback, not AIMP's rule.
+    func testNotAfterAnOperatorBindsToItsOperand() {
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value * not value", value: 0), 0, "value * (not value), unmeasured")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("2 * not value", value: 0), 2, "2 * (not value), unmeasured")
+    }
+
+    /// Nesting is held to `nestingLimit`, counting the operand's own level: a chain of `not`s or of
+    /// brackets one short of it compiles, the limit does not. A bracket costs one level, a `not`
+    /// one, whichever rule reads it.
+    func testTheNestingLimitIsExact() {
+        let limit = AIMPSkinExpression.nestingLimit
+        func nots(_ count: Int) -> String { Array(repeating: "not", count: count).joined(separator: " ") + " value" }
+        XCTAssertNotNil(AIMPSkinExpression(nots(limit - 1)), "\(limit - 1) nots and the operand")
+        XCTAssertNil(AIMPSkinExpression(nots(limit)), "one past")
+        func brackets(_ count: Int) -> String {
+            String(repeating: "(", count: count) + "value" + String(repeating: ")", count: count)
         }
+        XCTAssertNotNil(AIMPSkinExpression(brackets(limit - 1)), "\(limit - 1) brackets and the operand")
+        XCTAssertNil(AIMPSkinExpression(brackets(limit)), "one past")
     }
 
     /// Anything the evaluator cannot answer is nil, so the caller keeps the unshaped value.
