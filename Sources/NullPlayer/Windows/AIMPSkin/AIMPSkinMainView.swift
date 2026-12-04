@@ -257,8 +257,9 @@ final class AIMPSkinMainView: NSView {
         }
     }
 
-    /// Takes a drawn frame: what it tells the next one, its measured content, then shows it.
-    private func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
+    /// Takes a drawn frame: what it tells the next one, its measured content, then shows it. Internal
+    /// so tests can hand it a frame that lands late.
+    func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
         let libraryMoved = takeFeedback(output.feedback, clock: clock)
@@ -297,13 +298,16 @@ final class AIMPSkinMainView: NSView {
         return libraryMoved
     }
 
-    /// Settled once a measured frame of the latest change shows (or there is no frame to measure);
-    /// the window refits to a measure of the latest content only: an older render finishing after a
-    /// resize would refit it to a size already replaced (`contentDirty` keeps the next one measuring).
+    /// Settled once a measured frame of the latest change shows (or there is no frame to measure).
+    /// The window refits to a measure of the latest content, or of an older change's frame drawn at
+    /// the size the window has now: shown with the crop of the size before, it would be stretched
+    /// over it (Analogue's page turn: its scripts move the layout while the first frames at the
+    /// held size draw, and those land out of date). A frame drawn at an older size does not refit
+    /// it: it would refit it to a size already replaced (`contentDirty` keeps the next one measuring).
     private func settleContent(_ output: AIMPSkinFrameScheduler.RenderOutput) {
         let latest = output.generation.content == generation.content
         if latest, output.measured != nil || output.frame == nil { contentDirty = false }
-        guard let measured = output.measured, latest else { return }
+        guard let measured = output.measured, latest || measured.size == sizing.canvas else { return }
         // The size first: a form's window opened on the content change is fitted and placed at it.
         let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
         if rect != contentRect {
