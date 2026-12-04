@@ -270,6 +270,39 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(view.sizing.kept(view.sizing.canvas), view.sizing.canvas)
     }
 
+    /// A frame that lands out of date (the skin's scripts moved its layout while it drew) but was
+    /// drawn at the window's size now takes its crop: kept at the crop of the size before, the
+    /// shorter frame was stretched over the taller window for a frame or two (Analogue's page turn).
+    /// One drawn at a size since replaced does not take its crop.
+    @MainActor func testALateFrameAtTheWindowsSizeTakesItsCrop() throws {
+        let skin = try Self.heldSkin()
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 260, height: 300))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        view.sizing.canvas = CGSize(width: 260, height: 300)
+        view.invalidateContent()
+        view.renderNow()
+        XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 300))
+
+        func lateFrame(at size: CGSize) throws -> AIMPSkinFrameScheduler.RenderOutput {
+            let input = AIMPSkinFrameScheduler.RenderInput(skin: skin, size: size, form: nil, host: runtime.host(drawnBy: view, clock: 0),
+                                                           state: runtime.state, interaction: view.interaction, measures: true,
+                                                           generation: view.generation)
+            let output = AIMPSkinFrameScheduler.draw(input)
+            XCTAssertNotNil(output.measured)
+            view.invalidateContent()
+            return output
+        }
+        // Held: the window has its short size before any frame of it shows.
+        view.sizing.canvas = CGSize(width: 260, height: 80)
+        view.show(try lateFrame(at: CGSize(width: 260, height: 80)), clock: 0)
+        XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 80), "drawn at the window's size: its crop")
+        view.show(try lateFrame(at: CGSize(width: 260, height: 300)), clock: 0)
+        XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 80), "drawn at a size since replaced: not")
+    }
+
     /// A caption over a client, sizable, for the hold tests: `Body` is its client, `Panel` a bar.
     @MainActor private static func heldSkin() throws -> AIMPSkin {
         try AIMPSkinScriptTests.skin(form: """
