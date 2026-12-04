@@ -398,3 +398,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     (AIMP 588): their layout at a small measuring rect then runs items upward. **Done when** hm
     Touch's title bar is filled as in AIMP 5.40 (`vcap/782-hm_Touch.acs3`) with no capture-matched
     window further from AIMP in a corpus sweep.
+59. **A client in what an overrun leaves** (#882 review, 2026-12-03). Once docked or run items overrun
+    their holder, what is left has a negative height; NullPlayer standardises it before taking a
+    client's margins off it. Nesu Mulih v2.69's `PlaylistFrame` (`laClient`, margins 0,-468,0,0,
+    under its 500-px deck) is drawn at y 22; AIMP 5.40 draws it at 46, which reading that leftover
+    raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
+    it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
+    Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
