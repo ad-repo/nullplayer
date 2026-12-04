@@ -303,6 +303,35 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 260, height: 300))
     }
 
+    /// A hold let go while the user drags the right edge: the drag keeps the height given back, not
+    /// the held one it started at (which the next load would have kept).
+    @MainActor func testAHoldLetGoMidDragKeepsTheHeightGivenBack() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        sizing.drag = (NSPoint(x: 259, y: 40), sizing.canvas, true, false)
+        XCTAssertTrue(sizing.apply(.collapse(nil)))
+        XCTAssertEqual(sizing.dragged(to: NSPoint(x: 299, y: 40), scale: 1), CGSize(width: 300, height: 300))
+    }
+
+    /// A hold that starts in a page turn hiding a panel goes back to the height the turn left, as the
+    /// window would without the hold; one let go in a turn showing a panel adds the panel's height.
+    @MainActor func testAHoldStartedOrLetGoInATurnFollowsTheTurn() throws {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try Self.heldSkin(), form: nil)
+        sizing.canvas = CGSize(width: 260, height: 300)
+        // A 30-px panel hidden as the hold starts (least 180 → 150).
+        XCTAssertTrue(sizing.apply(.pages(natural: CGSize(width: 200, height: 150), shownWidth: 0, startWidth: nil, fixedWidth: nil, collapsed: 80)))
+        XCTAssertEqual(sizing.canvas.height, 80)
+        XCTAssertTrue(sizing.apply(.collapse(nil)))
+        XCTAssertEqual(sizing.canvas.height, 270, "300 less the panel")
+        // Held again, then let go as the panel shows (least 150 → 180).
+        XCTAssertTrue(sizing.apply(.collapse(80)))
+        XCTAssertTrue(sizing.apply(.pages(natural: CGSize(width: 200, height: 180), shownWidth: 0, startWidth: nil, fixedWidth: nil, collapsed: nil)))
+        XCTAssertEqual(sizing.canvas.height, 300, "270 and the panel")
+    }
+
     /// A page turn while held that grows the form's least height (a panel shown down the window,
     /// Kantaris-Teyp's) grows the height it goes back to as well; one that also lets the hold go
     /// (Bliss Compact Dark's docked playlist, `testHidingADockedFormGivesBackItsRoom`) does not.

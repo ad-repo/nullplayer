@@ -137,9 +137,9 @@ struct AIMPSkinSizing {
 
     /// What to measure for the form `formName` of `skin` once `state` turned a page (`pages`) or
     /// showed or hid an item (`shown`): a form the user sizes takes a page turn (Bento's basic and
-    /// advanced views) and an item shown that leaves nothing to take its height (RealPlayer 10's
-    /// playlist key), a fixed one an item shown (Cassette-3D's VU meter panel). Nil when neither
-    /// applies.
+    /// advanced views) and an item of its own shown or hidden, which may leave nothing to take its
+    /// height (RealPlayer 10's playlist key, `itemNames`); a fixed one takes an item shown anywhere
+    /// (Cassette-3D's VU meter panel). Nil when neither applies.
     mutating func refit(_ skin: AIMPSkin?, form formName: String?, state: AIMPSkinState, pages: Bool, shown: Bool) -> Refit? {
         guard let skin else { return nil }
         if edge != nil {
@@ -196,14 +196,12 @@ struct AIMPSkinSizing {
             guard edge != nil else { return false }
             let height = canvas.height, least = minimum.height
             let turned = turn(natural: natural, shown: shown, start: start, fixed: fixed)
-            // A turn while held that stays held (Kantaris-Teyp's panels) grows or gives back the
-            // height to go back to as well.
-            if collapsed != nil, collapsedHeight != nil, let held = heldHeight {
-                heldHeight = max(held + minimum.height - least, minimum.height)
-            }
-            // Held from, and given back, the height before the turn: the room a docked form gives
-            // back (Bliss Compact Dark's playlist) is in what it is held to.
-            let collapsedNow = collapse(to: collapsed, from: height)
+            // The height to go back to moves with the turn's least height, as the window would
+            // without the hold: a panel shown down it (Kantaris-Teyp's) adds its height, a docked
+            // form closed (Bliss Compact Dark's playlist) gives back its site's.
+            let moved = minimum.height - least
+            if let held = heldHeight { heldHeight = max(held + moved, minimum.height) }
+            let collapsedNow = collapse(to: collapsed, from: max(height + moved, minimum.height))
             return turned || collapsedNow
         }
     }
@@ -218,8 +216,9 @@ struct AIMPSkinSizing {
         if height != nil, heldHeight == nil { heldHeight = before }
         if height == nil { heldHeight = nil }
         collapsedHeight = height
-        // The new hold handed in, not read back: a release build (-O) read `collapsedHeight` here
-        // as it was before this call and left RealPlayer 10 at 452 px, the hole under its caption.
+        // The new hold handed in, not read back from `collapsedHeight`: with the read, the installed
+        // (-O) build left RealPlayer 10 at 452 px under its hidden playlist, every time, until a log
+        // line was added here. The cause was not found; the tests, -O included, pass either way.
         let size = CGSize(width: canvas.width, height: height ?? restore ?? canvas.height)
         // Maximized past what the skin bounds, it stays as wide as the screen (`toggleMaximized`).
         canvas = unmaximized != nil && skinMaximum == nil ? size : clamped(size, held: height)
@@ -244,6 +243,7 @@ struct AIMPSkinSizing {
         // A turn that moves only the least height keeps the width the user gave it.
         canvas = clamped(CGSize(width: widthMoved ? natural.width : canvas.width, height: max(canvas.height + grown, natural.height)))
         unmaximized = nil
+        maximizedHeight = nil
         return true
     }
 
@@ -308,7 +308,9 @@ struct AIMPSkinSizing {
             size.height = limited(size.height - (pointer.y - drag.start.y) / scale, least: minimum.height, most: most.height, from: drag.size.height)
         }
         if let fixedWidth { size.width = fixedWidth }
-        // A hold that lands mid-drag (a script's timer hides the client) holds the drag too.
+        // A drag that does not move the bottom edge keeps the height the form has now: a hold that
+        // lands or is let go mid-drag (a script's timer hides or shows the client) is kept.
+        if !drag.bottom { size.height = canvas.height }
         if let collapsedHeight { size.height = collapsedHeight }
         return size == canvas ? nil : size
     }
@@ -331,7 +333,7 @@ struct AIMPSkinSizing {
         unmaximized = CGSize(width: canvas.width, height: heldHeight ?? canvas.height)
         unmaximizedTopLeft = topLeft
         let filled = max(minimum.height, (screen.height / scale).rounded(.down))
-        maximizedHeight = skinMaximum != nil ? min(filled, maximum(held: nil).height) : filled
+        maximizedHeight = filled
         canvas = CGSize(width: fixedWidth ?? max(minimum.width, (screen.width / scale).rounded(.down)),
                         height: collapsedHeight ?? filled)
         // A form the skin bounds fills the screen only as far as the skin lets it grow.
