@@ -743,16 +743,18 @@ visual mode.
 
 ## Keyboard Shortcuts
 
-### Playback
+### Playback (main window)
 - **Space**: Play/Pause
-- **V**: Stop
-- **B**: Next track
-- **Z**: Previous track
+- **X / C / V**: Play / Pause / Stop
+- **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
-- The same on the main window of every skin family — Classic, Original, Winamp Modern `.wal`,
-  Windows Media Player `.wmz`, Audion and Sonique. A skin's own key handler still wins where it
-  binds an arrow, and a focused slider in a `.wmz` skin takes them.
+- **Original, AIMP, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
+  stop, **S** shuffle, **R** repeat, and **L / E / P** show/hide Library / Equalizer / Playlist.
+  Classic has only the keys above (`MainWindowView.keyDown`).
+- **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
+  (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
+  arrows.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine
@@ -770,6 +772,9 @@ visual mode.
 - **F** (or the right-click menu's Fullscreen) takes any of those windows fullscreen, including in a
   `.wal` skin; **Esc** or **F** comes back (in a `.wal` skin's own visualization window, a
   double-click too).
+- **P** (Visualizations window): Quality, Optimized 30fps ↔ Full 60fps (also in the right-click menu)
+- **ProjectM**: click the lower part of the Visualizations window to rate the preset — **1–5**
+  stars, **Delete** clears, **Esc** closes
 
 ### vis_classic Profiles
 - **Main window**: **, / .** previous/next profile
@@ -836,12 +841,13 @@ visual mode.
 - These are the Visualizations window's keys. In a `.wmz` / Sonique effects area only
   **⌘→ / ⌘←** pick the scene ([Visualization Keys](#visualization-keys-every-window-that-shows-one)).
 
-### Windows
-- **Cmd+L**: Show/hide Playlist
-- **Cmd+G**: Show/hide Equalizer
-- **Cmd+S**: Show/hide Spectrum Analyzer (Original/Original-Metal UI) or Library Browser (Classic UI)
-- **Cmd+K**: Show/hide ProjectM
-- **Cmd+J**: Jump to current track in playlist
+### Art window
+- **V**: Effects on/off; **R** / **C** toggle random / cycle while effects are on
+- **F**: Fullscreen; **Esc** leaves fullscreen, else turns effects off
+- Click the cover for the rating overlay: **1–5** stars, **Delete** clears, **Esc** closes
+
+### Video Player
+- **Space**: Play/Pause; **←/→** skip 10s; **F** fullscreen; **Esc** leave fullscreen or close
 
 ### Skins
 - **Cmd+] / Cmd+[**: Next / Previous skin in the on-screen family's list, wrapping (Skins menu; never changes family)
@@ -850,6 +856,7 @@ visual mode.
 - **Enter**: Play selected track
 - **Delete**: Remove selected tracks
 - **Cmd+A**: Select all
+- **↑/↓**: Move selection (Shift extends); **Home / End** first / last; **Page Up / Down** a page
 
 The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (Ctrl → Cmd, Alt → Option): **Z X C V B** previous / play / pause / stop / next; **L**, **Shift+L**, **Cmd+L** add files / folder / URL; **Cmd+I** invert selection; **Cmd+Delete** crop, **Cmd+Shift+Delete** clear; **Cmd+Shift+1 / 2** sort by title / filename; **Cmd+R** reverse, **Cmd+Shift+R** randomize; **Option+3** file info; **Cmd+N / O / S** new / load / save playlist; **Option+Up / Down** move the selection. Sort by Path has no key (Cmd+Shift+3 is the macOS screenshot); it is in MISC.
 
@@ -863,7 +870,6 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 - **Tab / Shift+Tab**: Cycle forward/backward through tabs (Artists → Albums → Playlists (Plists in the UI) → Movies → TV → Radio → Search → Data)
 - **Space**: Play/Pause
 - **Type letters**: Jump to first matching item by name (type-ahead, clears after ~1s); Backspace removes last character, Escape clears immediately
-- **Cmd+F**: Focus search field
 - **Escape**: Clear search (in search tab) or clear type-ahead buffer
 
 ## Data Storage
@@ -879,15 +885,13 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 
 ## Additional Documentation
 
-For comprehensive documentation, see:
-- [features-reference.md](features-reference.md) - Detailed window/feature documentation
-- [keyboard-shortcuts.md](keyboard-shortcuts.md) - Complete keyboard shortcut reference
+The public version of this guide is at https://nullplayer.fyi/user-guide/ (source:
+`nullplayer-site/user-guide.md`); update both when a key changes.
 
 ## Quick Tips
 
 - **Drag & drop** files/folders onto the player to add them
 - **Right-click** anywhere for the context menu
 - **Shift+Click** for multi-select in playlist/browser
-- **Cmd+J** to jump to currently playing track
 - Windows **dock automatically** when dragged near each other
 - **UI Size** offers 50%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart)
