@@ -12,6 +12,15 @@
   engine (hovering a face turns the cube to it), the size, Idle Rotation and Center on Screen. It
   takes the Visualizations window's place, so opening either closes the other, and it reopens at
   launch if it was open at quit.
+- **New: the Dancer.** A 3D figure that dances to the beat of whatever is playing, over any
+  visualization in the Visualizations window and on every face of the Viz Cube, all in step. Turn it
+  on from the right-click **Dancer** menu, which also picks the character (a woman, a man or a
+  cartoon skeleton built in, more free Rocketbox avatars to download, or your own rigged model via
+  **Add Character…**), the dance **Style** (House, Hip-Hop, Trance, Chillout and more, or Auto), the
+  **Dance Mode** (Flow, smooth dances recorded from real dancers, or Classic, short moves on the
+  beat) and its **Color** (White, Black or the model's own). By default the figure is white and lit
+  by the visualization behind it; turn off **Blend into Visualization** to draw it solid. A port of
+  MilkDrop 3.0.S's dancing figure, with its author's permission.
 
 ### cPro-Cube
 
