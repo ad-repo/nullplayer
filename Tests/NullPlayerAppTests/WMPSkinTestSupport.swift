@@ -22,13 +22,21 @@ struct WMPTestArchiveEntry {
 }
 
 enum WMPSkinTestSupport {
-    /// A fresh folder, deleted when the test bundle finishes. None of the ~380 callers clean up,
-    /// and 400,000 leaked folders in `$TMPDIR` made every listing of it take seconds.
-    static func temporaryDirectory() throws -> URL {
+    // ponytail: `atexit` does not run on a signal kill, crash or harness timeout, so those runs
+    // leave their session folder behind. Upgrade: sweep stale `WMPSkinTests-*` folders at launch.
+    private static let sessionRoot: URL = {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("WMPSkinTests-\(UUID().uuidString)", isDirectory: true)
+        atexit { try? FileManager.default.removeItem(at: WMPSkinTestSupport.sessionRoot) }
+        return url
+    }()
+
+    /// A fresh folder in this test process's session root under `$TMPDIR`, removed at process exit
+    /// with everything in it. Many callers never clean up, and leaked folders made every listing of
+    /// `$TMPDIR` take seconds.
+    static func temporaryDirectory() throws -> URL {
+        let url = sessionRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        TemporaryDirectoryCleanup.shared.track(url)
         return url
     }
 
@@ -244,24 +252,5 @@ final class WMPMemoryResourceProvider: WMPResourceProviding {
             throw WMPFailure(WMPDiagnostic(.resourceMissing, "Missing \(path)"))
         }
         return data
-    }
-}
-
-/// Deletes the folders `WMPSkinTestSupport.temporaryDirectory()` handed out when the test process
-/// exits, so a fixture a class shares across its tests is never pulled out from under it. `atexit`,
-/// not an `XCTestObservation`: some callers run off main, where observers can't be registered.
-private final class TemporaryDirectoryCleanup: @unchecked Sendable {
-    static let shared: TemporaryDirectoryCleanup = {
-        atexit { TemporaryDirectoryCleanup.shared.removeAll() }
-        return TemporaryDirectoryCleanup()
-    }()
-
-    private let lock = NSLock()
-    private var urls: [URL] = []
-
-    func track(_ url: URL) { lock.withLock { urls.append(url) } }
-
-    private func removeAll() {
-        for url in lock.withLock({ urls }) { try? FileManager.default.removeItem(at: url) }
     }
 }

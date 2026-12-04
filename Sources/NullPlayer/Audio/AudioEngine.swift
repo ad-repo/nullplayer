@@ -4993,9 +4993,8 @@ class AudioEngine {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
               isDirectory.boolValue else { return false }
-        // The first entry answers it; listing the whole folder took 2.3 s for 500,000 entries.
-        return FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [],
-                                              options: [.skipsSubdirectoryDescendants])?.nextObject() != nil
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return !entries.isEmpty
     }
 
     /// `advanceToNextTrack` is opt-in because `loadTrack(at:)` runs its own synchronous skip on a
