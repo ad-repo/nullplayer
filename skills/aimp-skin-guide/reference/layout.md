@@ -64,7 +64,14 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    Himera's 885-px deck whole beside its 354-px playlist site in a 1261-px window. Black-box
    (Himera's `liCaption` edited): with no picture the deck takes no room (376-px window); with
    `SizeMaximal` 600 it still draws 885 px. A form the user sizes keeps the even split (unseen there).
-4. `AlignmentMargins` (l, t, r, b; may be negative) insets the result.
+4. `AlignmentMargins` (l, t, r, b; may be negative) insets the result. An item whose negative
+   margins leave it a slot of 0 or less still sits at its margins at its own size, and the run
+   moves on by the slot (`inSlot` insets from the slot's edges, not a standardised `CGRect`). Seen
+   in AIMP 5.40 for `laTop` (hm Touch's 30-px title-bar fill, margins 74,-227,14,0, is 30 px tall;
+   it stood 424 px tall over the display) and with no `Alignment` (TEAC CD-RW890's NEXT key);
+   `laBottom`, `laLeft` and `laRight` follow the same rule, unseen there. Where AIMP puts hm Touch's
+   fill (in the title bar, 174,24) is not yet matched: NullPlayer puts it above the window, 174,-54
+   (`tasks/AIMP_TASKS.md` row 58).
    Before any of this, an item with `AutoHide` True leaves the layout while its parent is smaller
    than its `AutoHideParentSizeThreshold` along its axis (across for side panels and a row's
    clients, down for bars), or, with none given, too small to hold it (80 corpus skins; Soot's

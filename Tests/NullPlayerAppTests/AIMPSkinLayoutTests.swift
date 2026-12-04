@@ -217,6 +217,42 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(bar.rect, CGRect(x: 5, y: 5, width: 190, height: 20), "the bar keeps its 20 px inside its margins")
     }
 
+    /// An item whose negative margins leave it a slot of 0 or less still sits at its margins at its
+    /// own size, and the run moves on by the slot: hm Touch's 30-px title-bar fill, 227 px above its
+    /// display, stood 424 px tall over the display instead. Seen in AIMP 5.40 on `laTop` and with no
+    /// `Alignment`; the other edges follow the same rule. What is left once docked items overrun
+    /// their holder is still read standardised, as before: a client there keeps its margins' room.
+    @MainActor func testAnItemPulledBackByItsMarginsKeepsItsSize() throws {
+        func rects(_ children: String) throws -> [String: CGRect] {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items>
+              <item name="Holder"><properties><property name="Alignment" value="laTop"/><property name="Size" value="200,100"/></properties>
+                <items>\(children)</items></item>
+            </items></layout>
+            """)
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+            let holder = try XCTUnwrap(layout.tree(size: CGSize(width: 200, height: 100))?.root.items.first)
+            return Dictionary(uniqueKeysWithValues: holder.items.map { ($0.item.name ?? "", $0.rect) })
+        }
+        func item(_ name: String, _ alignment: String?, margins: String, level: Int = 0, size: String = "30,30") -> String {
+            let docked = alignment.map { #"<property name="Alignment" value="\#($0)"/>"# } ?? ""
+            return """
+            <item name="\(name)"><properties>\(docked)<property name="Size" value="\(size)"/>
+              <property name="AlignmentLevel" value="\(level)"/><property name="AlignmentMargins" value="\(margins)"/></properties></item>
+            """
+        }
+        let top = try rects(item("Strip", "laTop", margins: "10,-50,10,0") + item("Bar", "laTop", margins: "0,0,0,0", level: 1, size: "200,20"))
+        XCTAssertEqual(top["Strip"], CGRect(x: 10, y: -50, width: 180, height: 30), "30 px tall, 50 px above the run")
+        XCTAssertEqual(top["Bar"], CGRect(x: 0, y: -20, width: 200, height: 20), "the run moved on by the strip's -20-px slot")
+        XCTAssertEqual(try rects(item("Foot", "laBottom", margins: "10,0,10,-50"))["Foot"], CGRect(x: 10, y: 120, width: 180, height: 30))
+        XCTAssertEqual(try rects(item("Side", "laLeft", margins: "-50,0,10,0"))["Side"], CGRect(x: -50, y: 0, width: 30, height: 100))
+        XCTAssertEqual(try rects(item("Side", "laRight", margins: "10,0,-50,0"))["Side"], CGRect(x: 220, y: 0, width: 30, height: 100))
+        XCTAssertEqual(try rects(item("Loose", nil, margins: "10,-50,10,0"))["Loose"], CGRect(x: 10, y: -50, width: 180, height: 30),
+                       "an item with no `Alignment` alike")
+        let over = try rects(item("Deck", "laTop", margins: "0,0,0,0", size: "200,130") + item("Fill", "laClient", margins: "5,5,5,5"))
+        XCTAssertEqual(over["Fill"], CGRect(x: 5, y: 105, width: 190, height: 20), "the 30 px the deck overran, less the margins")
+    }
+
     /// A main form gives the form docked in it at least its site's `SizeMinimal`: the deck docked
     /// over the site keeps its size and the window grows, rather than cutting the docked playlist
     /// to a strip (Trident 3).

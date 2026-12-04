@@ -387,3 +387,21 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     (`carryWindowsDockedBelow`): a window snapped to the right edge keeps its place, leaving a gap
     or being overlapped. Not yet seen in AIMP 5.40. **Done when** Himera with a window snapped to its
     right edge is checked in AIMP 5.40 under Wine, and NullPlayer moves that window as AIMP does.
+58. **A run that goes past its holder's bottom is flipped** (#882, 2026-12-03). AIMP 3.0 items with no
+    `Align` run down their holder; AIMP keeps the run going past the holder's bottom, NullPlayer's
+    run cursor is a `CGRect` whose height goes negative there and is standardised (`minY`). hm Touch:
+    `Texture1` (display backdrop, 103 px down) holds `Texture3` (118 px down) and then `Texture2`
+    (margins 74,-227,14,0, 30 px tall); AIMP 5.40 fills the title-bar gap with `Texture2` at
+    174,24 324×30 (103 + 148 − 227), NullPlayer places it at 174,-54, above the window, so the gap
+    stays dark. Reading the cursor raw (`origin`/`size`) gives hm Touch's 174,24 and moves PipBoy F4
+    v1.11's height 591 → 569 (AIMP 555), but collapses Gilly AIO and Gilly AIO M&G Dark 632 → 66
+    (AIMP 588): their layout at a small measuring rect then runs items upward. **Done when** hm
+    Touch's title bar is filled as in AIMP 5.40 (`vcap/782-hm_Touch.acs3`) with no capture-matched
+    window further from AIMP in a corpus sweep.
+59. **A client in what an overrun leaves** (#882 review, 2026-12-03). Once docked or run items overrun
+    their holder, what is left has a negative height; NullPlayer standardises it before taking a
+    client's margins off it. Nesu Mulih v2.69's `PlaylistFrame` (`laClient`, margins 0,-468,0,0,
+    under its 500-px deck) is drawn at y 22; AIMP 5.40 draws it at 46, which reading that leftover
+    raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
+    it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
+    Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
