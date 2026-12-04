@@ -120,6 +120,9 @@ struct AIMPSkinImage: Sendable {
     var lastFrameGrey: Bool { frameCount > 1 && pixels?.flags()?.lastFrameGrey == true }
     /// Nothing drawn in the last of several frames: no hit mask (M5's radio dots and switches).
     var lastFrameBlank: Bool { frameCount > 1 && pixels?.flags()?.lastFrameBlank == true }
+    /// Nothing drawn in the third of three or more frames, a key's pressed one: a key that never
+    /// shows anything as it is used (RealPlayer 10's A-B key over its transport row).
+    var pressedFrameBlank: Bool { frameCount > 2 && pixels?.flags()?.pressedFrameBlank == true }
 
     /// Masks made from the picture's frames, by frame and size (`AIMPSkinPainter.clipToMask`): made
     /// once, not every frame for every masked key (A4 has dozens). The picture's own, not the
