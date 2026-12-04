@@ -185,7 +185,8 @@ struct AIMPSkinExpression: Sendable, Equatable {
     private struct Parser {
         let tokens: [String]
         var at = 0
-        /// How deep `unary` has nested (`not`, `-`, brackets, calls), held to `nestingLimit`.
+        /// How deep `negation` and `unary` have nested (`not`, `-`, brackets, calls), held to
+        /// `nestingLimit`.
         var nesting = 0
 
         mutating func next(_ options: Set<String>) -> String? {
@@ -213,7 +214,18 @@ struct AIMPSkinExpression: Sendable, Equatable {
 
         mutating func or() -> Node? { chain([.or, .xor]) { $0.and() } }
 
-        mutating func and() -> Node? { chain([.and]) { $0.comparison() } }
+        mutating func and() -> Node? { chain([.and]) { $0.negation() } }
+
+        /// `not` and what follows it up to the next `and`, `or` or `xor`: AIMP 5.40 reads a
+        /// binding's `not` below the comparisons and arithmetic, not as Pascal's tightest unary
+        /// (Antares' play key, `NOT Value = 1`, shows while paused, state 2; `NOT Value - 1` hides
+        /// then, `NOT Value DIV 8 MOD 2` shows, `NOT Value AND 0` never does). A `not` after an
+        /// arithmetic or comparison operator (`value * not value2`) falls to `unary` and binds
+        /// tightest; no corpus skin writes one unbracketed, so how AIMP reads it is not measured.
+        mutating func negation() -> Node? {
+            guard next(["not"]) != nil else { return comparison() }
+            return deeper { $0.negation().map { .not($0) } }
+        }
 
         mutating func comparison() -> Node? {
             guard let left = sum() else { return nil }
@@ -227,24 +239,31 @@ struct AIMPSkinExpression: Sendable, Equatable {
         mutating func product() -> Node? { chain([.multiply, .divide, .div, .mod, .shl, .shr]) { $0.unary() } }
 
         mutating func unary() -> Node? {
+            deeper { parser in
+                if parser.next(["not"]) != nil { return parser.unary().map { .not($0) } }
+                if parser.next(["-"]) != nil { return parser.unary().map { .negate($0) } }
+                if parser.next(["("]) != nil {
+                    let inner = parser.or()
+                    return parser.next([")"]) != nil ? inner : nil
+                }
+                guard parser.at < parser.tokens.count else { return nil }
+                let token = parser.tokens[parser.at]
+                parser.at += 1
+                if let function = Function(rawValue: token) { return parser.call(function) }
+                switch token {
+                case "true": return .number(1)
+                case "false": return .number(0)
+                default: return Double(token).map { .number($0) } ?? .variable(token)
+                }
+            }
+        }
+
+        /// `body` one level deeper, nil past `nestingLimit`.
+        mutating func deeper(_ body: (inout Parser) -> Node?) -> Node? {
             guard nesting < AIMPSkinExpression.nestingLimit else { return nil }
             nesting += 1
             defer { nesting -= 1 }
-            if next(["not"]) != nil { return unary().map { .not($0) } }
-            if next(["-"]) != nil { return unary().map { .negate($0) } }
-            if next(["("]) != nil {
-                let inner = or()
-                return next([")"]) != nil ? inner : nil
-            }
-            guard at < tokens.count else { return nil }
-            let token = tokens[at]
-            at += 1
-            if let function = Function(rawValue: token) { return call(function) }
-            switch token {
-            case "true": return .number(1)
-            case "false": return .number(0)
-            default: return Double(token).map { .number($0) } ?? .variable(token)
-            }
+            return body(&self)
         }
 
         /// `name(args…)`.
