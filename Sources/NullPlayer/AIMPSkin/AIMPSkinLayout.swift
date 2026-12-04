@@ -20,8 +20,9 @@ final class AIMPSkinLayout {
         var maxTop: CGFloat = 0
     }
 
-    /// A control placed: where `PlaceInfo` puts it, where it draws (a display grown to its text),
-    /// how it looks and what it offers the pointer, and the controls placed in it.
+    /// A control placed: where `PlaceInfo` puts it (an animator grown to its frames' size), where it
+    /// draws (a display grown to its text), how it looks and what it offers the pointer, and the
+    /// controls placed in it.
     struct Control {
         /// As a script restyled it.
         let control: AIMPSkinControl

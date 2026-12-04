@@ -12,7 +12,21 @@ extension AIMPSkinPainter {
     /// top-left anchors). Nil for any other key, drawn into `rect`. The key's click targets use the
     /// same rect, so a hit mask the picture's size maps onto the picture as drawn.
     static func ownSizeRect(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
-        guard key.isKey, let image, image.fill == .stretch, image.margins == .init(), image.drawnStretch == nil,
+        key.isKey ? ownSizeRect(control, image: image, in: rect) : nil
+    }
+
+    /// Where an animator's frame bigger than it every way, with nothing to slice it by, is drawn: at
+    /// its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`). Antares' speaker cones are
+    /// 206×206 frames on 16×16 animators, drawn whole from their top-left anchors by AIMP 5.40. Unlike
+    /// a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0 animator
+    /// (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
+    static func ownSizeRect(animator control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        guard case .animator = control.kind, !rect.isEmpty else { return nil }
+        return ownSizeRect(control, image: image, in: rect)
+    }
+
+    private static func ownSizeRect(_ control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        guard let image, image.fill == .stretch, image.margins == .init(), image.drawnStretch == nil,
               image.frameSize.width > rect.width, image.frameSize.height > rect.height else { return nil }
         let size = image.frameSize, a = control.placement?.anchors ?? [1, 1, 0, 0]
         func grown(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
