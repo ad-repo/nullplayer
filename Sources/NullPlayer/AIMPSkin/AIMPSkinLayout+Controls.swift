@@ -533,8 +533,13 @@ extension AIMPSkinLayout {
         // `pixels`, below), and takes them where none is (AIMP 5.40: FLAT DARK's "Got It!" and
         // transport keys, drawn only while pressed, answer a click). Of four frames, two empty,
         // the last drawn is where it is hit: the key drawn in the deck's picture, outlined for the
-        // pointer (Akai CS-F33's RESET, an 89-px pressed picture over a 22-px key).
-        if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false {
+        // pointer (Akai CS-F33's RESET, an 89-px pressed picture over a 22-px key). Not a key on an
+        // AIMP action that draws nothing even pressed: its fourth frame is the action's disabled
+        // look, not where it is hit. RealPlayer 10's A-B key (192 px over Play, Stop, Prev, Next,
+        // Rew and FF; the transport row greyed out in its fourth frame) took every click on them,
+        // which AIMP 5.40 gives to the keys under it; so do the WMP 11 and 12 skins' A-B keys.
+        let disabledLook = image?.pressedFrameBlank == true && { if case .action = press { true } else { false } }()
+        if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false, !disabledLook {
             mask = count - 1
         }
         // A key with fewer pictures than its hot and pressed frames would ask for keeps its resting

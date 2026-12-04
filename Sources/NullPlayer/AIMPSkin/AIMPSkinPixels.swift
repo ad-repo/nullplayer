@@ -126,6 +126,8 @@ final class AIMPSkinPixels: @unchecked Sendable {
         let lastFrameFlat: Bool
         let lastFrameBlank: Bool
         let lastFrameGrey: Bool
+        /// Nothing drawn in the third frame, a key's pressed one.
+        let pressedFrameBlank: Bool
     }
 
     init(width: Int, height: Int, frameCount: Int, stacked: Bool, source: Source) {
@@ -148,7 +150,7 @@ final class AIMPSkinPixels: @unchecked Sendable {
         if let known = budget.locked({ measured }) { return known }
         guard let strip = residentStrip() else { return nil }
         let found = Flags(firstFrameBlank: strip.blank(0), lastFrameFlat: strip.lastFrameFlat, lastFrameBlank: strip.blank(strip.count - 1),
-                          lastFrameGrey: strip.lastFrameGrey)
+                          lastFrameGrey: strip.lastFrameGrey, pressedFrameBlank: strip.count > 2 && strip.blank(2))
         budget.locked { measured = found }
         return found
     }

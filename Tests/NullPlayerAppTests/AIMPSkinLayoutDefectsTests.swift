@@ -148,6 +148,36 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(frame.target(at: CGPoint(x: gotIt.rect.midX, y: gotIt.rect.midY))?.name, gotIt.name)
     }
 
+    /// A key on an AIMP action that draws nothing, even pressed, lets clicks through to the keys
+    /// under it: RealPlayer 10's 192-px A-B key lies over its Play, Stop, Prev, Next, Rew and FF
+    /// keys, its fourth frame the row greyed out. NullPlayer read that frame as the key's hit mask
+    /// and gave it every click; AIMP 5.40 steps tracks with Next and Prev. RealPlayer 11, 12 and 15
+    /// have the same key.
+    func testARealPlayersTransportKeysTakeTheClickUnderItsABKey() throws {
+        for name in ["RealPlayer10.acs4", "RealPlayer11.acs4", "RealPlayer12.acs4", "RealPlayer15.acs4"] {
+            let skin = try AIMPCorpusSkin.load(name)
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size))
+            for key in ["PrevBtn", "NextBtn", "StopBtn"] {
+                let target = try XCTUnwrap(frame.targets.first { $0.name == key }, "\(name) \(key)")
+                XCTAssertEqual(frame.target(at: CGPoint(x: target.rect.midX, y: target.rect.midY))?.name, key, "\(name) \(key)")
+            }
+        }
+    }
+
+    /// A key whose pressed frame is drawn keeps its last frame as its hit mask (Akai CS-F33's RESET
+    /// and tray keys, Equinox's power key, on `acMainExit`), as does one on no AIMP action (Союз-110's
+    /// reel keys, hit on a disc).
+    func testAKeyDrawnPressedKeepsItsLastFrameAsItsMask() throws {
+        for (name, key) in [("Akai CS-F33.acs4", "Btn_Reset"), ("Akai CS-F33.acs4", "Btn_Tray"), ("Equinox.acs4", "Btn_Power")] {
+            let skin = try AIMPCorpusSkin.load(name)
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size))
+            let target = try XCTUnwrap(frame.targets.first { $0.name == key }, "\(name) \(key)")
+            XCTAssertNotNil(target.mask, "\(name) \(key)")
+        }
+    }
+
     // MARK: - Dock sites
 
     /// A sizable window gives back its dock site's room when the docked form is hidden, and takes it
