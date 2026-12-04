@@ -181,6 +181,92 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 180), "and taken again")
     }
 
+    // MARK: - A window with nothing left to take its height
+
+    /// AIMP 5.40 sizes RealPlayer 10's window to 700x118, its caption over its transport bar, when
+    /// its playlist key hides `LCon`; NullPlayer kept the height, a see-through hole above the bar.
+    /// RealPlayer 11, 12 and 15 the same: 686x114, 664x93 and 700x102.
+    func testRealPlayersCollapseWithTheirPlaylistsHidden() throws {
+        for (name, height) in [("RealPlayer10.acs4", 118.0), ("RealPlayer11.acs4", 114), ("RealPlayer12.acs4", 93), ("RealPlayer15.acs4", 102)] {
+            let skin = try AIMPCorpusSkin.load(name)
+            XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: AIMPSkinState()), name)
+            var hidden = AIMPSkinState()
+            hidden.script["LCon"].visible = false
+            XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), height, name)
+            // Its cover and equalizer column hidden as well, the same.
+            hidden.script["Container4"].visible = false
+            XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), height, name)
+            var cover = AIMPSkinState()
+            cover.script["Container4"].visible = false
+            XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: cover), "\(name): the playlist still takes the height")
+        }
+    }
+
+    /// A window the user sizes, its client hidden, is held to the height of what is left and takes
+    /// no height drag; shown again, it goes back to the height the user gave it (AIMP 5.40: 700x630
+    /// → 700x118 → 700x630). Its width stays the user's, and the size kept for the next load is the
+    /// user's, not the held one.
+    @MainActor func testHidingTheOnlyClientHoldsTheWindowToWhatIsLeft() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
+          <item class="LayoutItem" name=""><properties><property name="Alignment" value="laClient"/></properties><items>
+            <item class="LayoutContainer" name="Panel"><properties><property name="Alignment" value="laBottom"/><property name="SizeMinimal" value="200,50"/></properties></item>
+            <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="200,100"/></properties></item>
+          </items></item>
+        </items></layout>
+        """, schema: #"<forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms>"#)
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 180))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        view.sizing.canvas = CGSize(width: 260, height: 300)
+        let bounds = CGRect(x: 0, y: 0, width: 260, height: 300)
+        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 100, y: 299), in: bounds, scale: 1)?.bottom, true)
+
+        runtime.setVisible("Body", false)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 260, height: 80), "the caption over the panel")
+        XCTAssertFalse(view.sizing.sizesHeight)
+        let held = CGRect(x: 0, y: 0, width: 260, height: 80)
+        XCTAssertNil(view.sizing.edges(at: CGPoint(x: 100, y: 79), in: held, scale: 1), "no height drag")
+        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 259, y: 40), in: held, scale: 1)?.right, true, "the width still sizes")
+        XCTAssertEqual(view.sizing.clamped(CGSize(width: 260, height: 500)).height, 80)
+        XCTAssertEqual(view.sizing.kept(view.sizing.canvas), CGSize(width: 260, height: 300))
+
+        runtime.setVisible("Body", true)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 260, height: 300), "the user's height back")
+        XCTAssertTrue(view.sizing.sizesHeight)
+        XCTAssertEqual(view.sizing.kept(view.sizing.canvas), view.sizing.canvas)
+    }
+
+    /// A form with nothing to take its height as it starts is not held: a stack of bars down from
+    /// the top, a bar hidden.
+    @MainActor func testAFormWithNoClientAtItsStartIsNotHeld() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Top"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
+          <item class="LayoutContainer" name="Bar"><properties><property name="Alignment" value="laBottom"/><property name="SizeMinimal" value="200,50"/></properties></item>
+        </items></layout>
+        """)
+        var hidden = AIMPSkinState()
+        hidden.script["Bar"].visible = false
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: hidden))
+    }
+
+    /// A side panel left beside a hidden client still takes the height: nothing is held.
+    @MainActor func testASidePanelLeftTakesTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="60,100"/></properties></item>
+          <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,100"/></properties></item>
+        </items></layout>
+        """)
+        var hidden = AIMPSkinState()
+        hidden.script["Body"].visible = false
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: hidden))
+    }
+
     // MARK: - Helpers
 
     /// A `width`×`height` `ACLIMG32` picture, opaque, every channel `grey`.

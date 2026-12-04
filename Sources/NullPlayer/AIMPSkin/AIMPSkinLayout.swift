@@ -568,6 +568,21 @@ final class AIMPSkinLayout {
         }
     }
 
+    /// Whether `item` takes the height its parent gives it beyond its own, as `layout` places what it
+    /// shows: one holding nothing shown fills its rect; else a shown client or side panel that does
+    /// (a tabbed group's page with no size of its own fills the group, as `layout` places it). An item
+    /// down from the top, or a top or bottom bar, keeps its own height. RealPlayer 10's form with its
+    /// `LCon` client hidden has only its caption and its 90-px transport bar left: nothing takes more.
+    func stretchesDown(_ item: AIMPSkinItem, depth: Int = 0) -> Bool {
+        let shown = shownItems(of: item)
+        guard !shown.isEmpty, depth < 8 else { return true }
+        return shown.contains { child in
+            let fills = child.layout.dock == .client || child.layout.dock?.isSide == true
+                || (item.isTabbedGroup && shown.count == 1 && !hasOwnSize(child))
+            return fills && stretchesDown(child, depth: depth + 1)
+        }
+    }
+
     /// Whether an item shows nothing: no size, picture or colour of its own, no controls, and only
     /// items like it inside.
     func isHollow(_ item: AIMPSkinItem) -> Bool {

@@ -94,6 +94,21 @@ extension AIMPSkinRenderer {
         return fixedWidth(of: form, holdsWindow: true, docking: docking)
     }
 
+    /// The height a form the user sizes is held to while what `state` shows leaves nothing to take
+    /// more (`AIMPSkinLayout.stretchesDown`): the height of what it shows. AIMP 5.40 sizes RealPlayer
+    /// 10's 700x480 window (or one the user made 630 tall) to 700x118 when its playlist key hides
+    /// `LCon`, its caption over its transport bar, and takes no height drag until it shows again.
+    /// Nil while something takes the height, and for a form with nothing to take it as it starts,
+    /// which AIMP is not seen to hold.
+    static func collapsedHeight(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGFloat? {
+        guard let form = skin.index.form(formName) else { return nil }
+        let now = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        guard !now.stretchesDown(form),
+              AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).stretchesDown(form) else { return nil }
+        let height = now.size(form).height.rounded(.up)
+        return height >= AIMPSkinPolicy.leastWindowSide ? height : nil
+    }
+
     /// The width `item`'s shown content holds the window to, with the side `AlignmentMargins` of
     /// each level it passes through; nil when none holds it. `holdsWindow`: `item` is the window's
     /// whole layout, the form or an item that only wraps it (AIMP 3.0's form, whose `Main` deck sits
