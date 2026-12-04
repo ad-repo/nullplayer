@@ -551,6 +551,11 @@ class ProjectMView: NSView, VisualizationMenuTarget {
         // - Delete/Backspace clears rating
         // - Number keys 1-5 set stars
         if isPresetRatingOverlayVisible {
+            if let rating = RatingOverlayView.rating(forKeyCode: event.keyCode) {
+                presetRatingOverlay.setRating(rating)
+                submitCurrentPresetRating(rating)
+                return true
+            }
             switch event.keyCode {
             case 53: // Escape
                 hidePresetRatingOverlay()
@@ -558,26 +563,6 @@ class ProjectMView: NSView, VisualizationMenuTarget {
             case 51, 117: // Delete/Backspace or Forward Delete
                 presetRatingOverlay.setRating(0)
                 submitCurrentPresetRating(0)
-                return true
-            case 18: // 1 key (keycode 18)
-                presetRatingOverlay.setRating(2)
-                submitCurrentPresetRating(2)
-                return true
-            case 19: // 2 key (keycode 19)
-                presetRatingOverlay.setRating(4)
-                submitCurrentPresetRating(4)
-                return true
-            case 20: // 3 key (keycode 20)
-                presetRatingOverlay.setRating(6)
-                submitCurrentPresetRating(6)
-                return true
-            case 21: // 4 key (keycode 21)
-                presetRatingOverlay.setRating(8)
-                submitCurrentPresetRating(8)
-                return true
-            case 23: // 5 key (keycode 23, not 22)
-                presetRatingOverlay.setRating(10)
-                submitCurrentPresetRating(10)
                 return true
             default:
                 break

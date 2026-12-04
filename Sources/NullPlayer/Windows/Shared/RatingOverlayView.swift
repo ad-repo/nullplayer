@@ -31,6 +31,12 @@ class RatingOverlayView: NSView {
         layer?.backgroundColor = NSColor(white: 0, alpha: 0.5).cgColor
     }
     
+    /// The 0-10 rating the number key `keyCode` gives (1-5 stars), or nil for any other key. The
+    /// macOS key codes for 1-5 are 18, 19, 20, 21, 23: 22 is the 6 key.
+    static func rating(forKeyCode keyCode: UInt16) -> Int? {
+        [18: 2, 19: 4, 20: 6, 21: 8, 23: 10][keyCode]
+    }
+
     func setRating(_ rating: Int) {
         // rating is on Plex 0-10 scale, convert to 1-5 stars
         selectedRating = rating / 2

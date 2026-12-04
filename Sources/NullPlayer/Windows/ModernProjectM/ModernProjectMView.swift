@@ -557,6 +557,11 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
         // - Delete/Backspace clears rating
         // - Number keys 1-5 set stars
         if isPresetRatingOverlayVisible {
+            if let rating = RatingOverlayView.rating(forKeyCode: event.keyCode) {
+                presetRatingOverlay.setRating(rating)
+                submitCurrentPresetRating(rating)
+                return true
+            }
             switch event.keyCode {
             case 53: // Escape
                 hidePresetRatingOverlay()
@@ -564,12 +569,6 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
             case 51, 117: // Delete/Backspace or Forward Delete
                 presetRatingOverlay.setRating(0)
                 submitCurrentPresetRating(0)
-                return true
-            case 18...22: // 1-5 keys
-                let starRating = Int(event.keyCode - 17)
-                let ratingOnTenScale = starRating * 2
-                presetRatingOverlay.setRating(ratingOnTenScale)
-                submitCurrentPresetRating(ratingOnTenScale)
                 return true
             default:
                 break
