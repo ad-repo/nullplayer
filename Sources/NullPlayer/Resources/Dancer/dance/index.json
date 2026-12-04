@@ -1,7 +1,7 @@
 {
   "schemaVersion": "3.1.0",
   "tuning": "tuning.json",
-  "styles": ["styles/core.json", "styles/house.json", "styles/hiphop.json", "styles/chillout.json", "styles/trance.json", "styles/deephouse.json", "styles/aistpop.json", "styles/aisthouse.json"],
+  "styles": ["styles/core.json", "styles/house.json", "styles/hiphop.json", "styles/chillout.json", "styles/trance.json", "styles/deephouse.json", "styles/aistpop.json", "styles/aisthouse.json", "styles/aistkrump.json", "styles/aistlahiphop.json", "styles/aistpop2.json", "styles/aistwaacking.json", "styles/aistmiddlehiphop.json", "styles/aisthouse2.json"],
   "phrases": [
     "phrases/core/idle.json",
     "phrases/core/warmup.json",
@@ -56,7 +56,25 @@
     "phrases/aistpop/hits-c.json",
     "phrases/aisthouse/grooves-a.json",
     "phrases/aisthouse/grooves-b.json",
-    "phrases/aisthouse/grooves-c.json"
+    "phrases/aisthouse/grooves-c.json",
+    "phrases/aistkrump/moves-a.json",
+    "phrases/aistkrump/moves-b.json",
+    "phrases/aistkrump/moves-c.json",
+    "phrases/aistlahiphop/moves-a.json",
+    "phrases/aistlahiphop/moves-b.json",
+    "phrases/aistlahiphop/moves-c.json",
+    "phrases/aistpop2/moves-a.json",
+    "phrases/aistpop2/moves-b.json",
+    "phrases/aistpop2/moves-c.json",
+    "phrases/aistwaacking/moves-a.json",
+    "phrases/aistwaacking/moves-b.json",
+    "phrases/aistwaacking/moves-c.json",
+    "phrases/aistmiddlehiphop/moves-a.json",
+    "phrases/aistmiddlehiphop/moves-b.json",
+    "phrases/aistmiddlehiphop/moves-c.json",
+    "phrases/aisthouse2/moves-a.json",
+    "phrases/aisthouse2/moves-b.json",
+    "phrases/aisthouse2/moves-c.json"
   ],
   "motions": [
     "motions/core/knee-bounce.json",
@@ -187,7 +205,25 @@
     "motions/aistpop/hit-3.json",
     "motions/aisthouse/groove-1.json",
     "motions/aisthouse/groove-2.json",
-    "motions/aisthouse/groove-3.json"
+    "motions/aisthouse/groove-3.json",
+    "motions/aistkrump/move-1.json",
+    "motions/aistkrump/move-2.json",
+    "motions/aistkrump/move-3.json",
+    "motions/aistlahiphop/move-1.json",
+    "motions/aistlahiphop/move-2.json",
+    "motions/aistlahiphop/move-3.json",
+    "motions/aistpop2/move-1.json",
+    "motions/aistpop2/move-2.json",
+    "motions/aistpop2/move-3.json",
+    "motions/aistwaacking/move-1.json",
+    "motions/aistwaacking/move-2.json",
+    "motions/aistwaacking/move-3.json",
+    "motions/aistmiddlehiphop/move-1.json",
+    "motions/aistmiddlehiphop/move-2.json",
+    "motions/aistmiddlehiphop/move-3.json",
+    "motions/aisthouse2/move-1.json",
+    "motions/aisthouse2/move-2.json",
+    "motions/aisthouse2/move-3.json"
   ],
   "characters": ["characters/dog-head.json"]
 }

@@ -9,6 +9,23 @@ cut them into short segments and retargeted them to its skeleton (sequences
 gPO_sFM_cAll_d10_mPO1_ch02 and gHO_sFM_cAll_d19_mHO5_ch06). No video, image or
 music from the AIST Dance Video Database is used or shipped.
 
+NullPlayer added six more styles from the same dataset, under the same licence,
+converted with MilkDrop 3.0.S's own converter (tools/dance-lab/aistpp_to_content.py):
+
+  AIST Krump           motions/aistkrump         gKR_sFM_cAll_d30_mKR2_ch17
+  AIST LA Hip-Hop      motions/aistlahiphop      gLH_sFM_cAll_d18_mLH4_ch19
+  AIST Middle Hip-Hop  motions/aistmiddlehiphop  gMH_sFM_cAll_d24_mMH3_ch18
+  AIST Waacking        motions/aistwaacking      gWA_sFM_cAll_d27_mWA0_ch15
+  AIST Pop 2           motions/aistpop2          gPO_sFM_cAll_d11_mPO1_ch09
+  AIST House 2         motions/aisthouse2        gHO_sFM_cAll_d21_mHO5_ch20
+
+(each with its phrases/<name> and styles/<name>.json). They contain only joint
+rotations, but the converter fits each dance to MilkDrop 3.0.S's reference
+skeleton model, which its authors license for non-commercial use only
+(MODELS-LICENSE.md in https://github.com/SaarSin/MilkDrop3-SURI). NullPlayer is
+free and open source. Anyone who distributes a paid derivative must remove
+these six styles.
+
   Ruilong Li, Shan Yang, David A. Ross, Angjoo Kanazawa. AI Choreographer:
   Music Conditioned 3D Dance Generation with AIST++. ICCV 2021.
   https://google.github.io/aistplusplus_dataset/

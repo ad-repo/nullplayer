@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aistkrump.moves-b",
+  "lengthCounts": 16,
+  "tags": [
+    "aist",
+    "mocap",
+    "krump"
+  ],
+  "intensity": 0.8,
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "repeat": {
+    "min": 1,
+    "max": 2
+  },
+  "crossfadeCounts": 2,
+  "layers": [
+    {
+      "motion": "aistkrump.move-3",
+      "role": "primary",
+      "start": 0,
+      "end": 8
+    },
+    {
+      "motion": "aistkrump.move-1",
+      "role": "primary",
+      "start": 8,
+      "end": 16
+    }
+  ]
+}

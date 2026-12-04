@@ -16,7 +16,8 @@
   visualization in the Visualizations window and on every face of the Viz Cube, all in step. Turn it
   on from the right-click **Dancer** menu, which also picks the character (a woman, a man or a
   cartoon skeleton built in, more free Rocketbox avatars to download, or your own rigged model via
-  **Add Character…**), the dance **Style** (House, Hip-Hop, Trance, Chillout and more, or Auto), the
+  **Add Character…**), the dance **Style** (House, Hip-Hop, Trance, Chillout, recorded Krump, Waacking,
+  LA and Middle Hip-Hop, Pop and House dances from real dancers, and more, or Auto), the
   **Dance Mode** (Flow, smooth dances recorded from real dancers, or Classic, short moves on the
   beat) and its **Color** (White, Black or the model's own). Press **D** or **⇧D** on the
   visualization to step through the dance styles; the style's name shows for a moment. By default

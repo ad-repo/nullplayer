@@ -31,7 +31,7 @@ Everything is on one menu: **right-click the visualization ▸ Dancer**.
 | **Show Dancer** | Turns it on or off. |
 | **Blend into Visualization** | On (the default): the figure takes its colors and light from the visualization behind it. Off: it's drawn as a solid figure on top. |
 | **Character** | Picks who dances. Built in: the female and male avatars (Rocketbox Female/Male Adult 01) and a cartoon skeleton ("Minion"). **Add Character…** imports your own 3D model. **Rocketbox Characters** downloads more free avatars from Microsoft. |
-| **Style** | The kind of dancing: Auto, House, Deep House, Hip-Hop, Trance, Chillout, AIST House, AIST Pop, Core. |
+| **Style** | The kind of dancing: Auto, House, Deep House, Hip-Hop, Trance, Chillout, Core, and the recorded AIST++ styles (AIST Pop, Pop 2, House, House 2, Krump, LA Hip-Hop, Middle Hip-Hop, Waacking). |
 | **Dance Mode** | **Flow** (the default) plays smooth dances recorded from real dancers. **Classic** builds the dance from short moves (nods, steps, arm waves) that land on the beat. |
 | **Color** | **White** (the default) paints the whole figure white, like a mannequin. **Black** makes a dark silhouette. **Model's Own** shows the character's real skin and clothes. |
 
@@ -162,6 +162,35 @@ These are the terms the SURI author gave, and what the app ships:
 - **SURI's Meshy models (its skeleton and dancer) must never be bundled.** The only `dog-head.json` in
   the content is a joint descriptor with no mesh.
 - Bundled characters: KayKit Skeletons ("Minion", CC0) and Microsoft Rocketbox (MIT).
+- **Six AIST++ styles are NullPlayer's own conversions:** AIST Krump, LA Hip-Hop, Middle Hip-Hop,
+  Waacking, Pop 2 and House 2. They hold only joint rotations, but SURI's converter fits every dance to
+  SURI's reference skeleton, which is licensed for **non-commercial use only**. NullPlayer is free,
+  so that's within the terms. **A paid derivative must remove these six styles.** The notice says so
+  (`AISTpp_NOTICE.txt`).
+
+## Adding AIST++ dances
+
+AIST++ (CC BY 4.0) is the source. Its 411 recordings span 10 genres, but only 28 are "advanced"
+(`sFM`) choreographies; the rest are single-step drills (`sBM`).
+
+**Recording names** are `g<genre>_s<situation>_cAll_d<dancer>_m<genre><slot>_ch<choreography>`. Each
+genre's six songs are 80, 90, 100, 110, 120 and 130 BPM, by slot 0–5 (House: 110 to 135 in steps of 5;
+AIST Dance DB paper, ISMIR 2019). Skip the dataset's `ignore_list.txt`.
+
+**The tool** is SURI's `tools/dance-lab/aistpp_to_content.py`, from a SURI checkout at the pinned
+commit, which has the reference skeleton.
+- Its list of recordings, `SOURCES`, is hard-coded. Set a recording's `bpm` from its slot, and its
+  `bpmRange` and `rates` as the existing styles do (House plays in half time).
+- **Without `--write` it only reports.** It finds the three most energetic 8-count loops and reports
+  the loop closure, repairs and fidelity. Rank candidates by the `post-default` "ALL" mean error. The
+  shipped dances score 19–35°, and those over ~30° loop visibly worse.
+- With `--write` it writes the motions, phrases and style, and appends them to `index.json`. Point
+  `--repo` at a scratch copy whose `content/dance` is the app's `Resources/Dancer/dance`.
+
+**The data is a pickle.** The tool's loader is restricted to numpy arrays. Run it with `python -I`,
+with the data, the tools and the scripts each in their own folder.
+
+**Then credit it:** add it to `AISTpp_NOTICE.txt`, and run `scripts/generate_third_party_notices.sh`.
 - Every notice is in `Resources/ThirdPartyLicenses/` and `scripts/third_party_components.tsv`.
 
 ## Debugging
