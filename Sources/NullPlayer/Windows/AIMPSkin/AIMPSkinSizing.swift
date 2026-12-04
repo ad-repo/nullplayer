@@ -174,7 +174,9 @@ struct AIMPSkinSizing {
         if height != nil, heldHeight == nil { heldHeight = before }
         if height == nil { heldHeight = nil }
         collapsedHeight = height
-        canvas = clamped(CGSize(width: canvas.width, height: height ?? restore ?? canvas.height))
+        // The new hold handed in, not read back: a release build (-O) read `collapsedHeight` here
+        // as it was before this call and left RealPlayer 10 at 452 px, the hole under its caption.
+        canvas = clamped(CGSize(width: canvas.width, height: height ?? restore ?? canvas.height), held: height)
         return true
     }
 
@@ -202,19 +204,25 @@ struct AIMPSkinSizing {
     /// The largest the form grows: the skin's `SizeMaximal` where it gives one (Gilly's `VIS`,
     /// 600×500), else four times the natural size; a side it locks, the natural one; a height it is
     /// held to (`collapse`), that. Never less than the natural size, but for a held height.
-    var maximum: CGSize {
+    var maximum: CGSize { maximum(held: collapsedHeight) }
+
+    /// `maximum` with the held height given.
+    private func maximum(held: CGFloat?) -> CGSize {
         func side(_ least: CGFloat, _ skin: CGFloat?, locked: Bool) -> CGFloat {
             locked ? least : skin.flatMap { $0 > 0 ? max($0, least) : nil } ?? least * 4
         }
         return CGSize(width: side(minimum.width, skinMaximum?.width, locked: locksWidth),
-                      height: collapsedHeight ?? side(minimum.height, skinMaximum?.height, locked: locksHeight))
+                      height: held ?? side(minimum.height, skinMaximum?.height, locked: locksHeight))
     }
 
     /// At least the natural size, at most `maximum`; a held height (`collapse`), that.
-    func clamped(_ size: CGSize) -> CGSize {
-        let most = maximum
+    func clamped(_ size: CGSize) -> CGSize { clamped(size, held: collapsedHeight) }
+
+    /// `clamped` with the held height given.
+    private func clamped(_ size: CGSize, held: CGFloat?) -> CGSize {
+        let most = maximum(held: held)
         return CGSize(width: fixedWidth ?? min(max(size.width, minimum.width), most.width).rounded(),
-                      height: collapsedHeight ?? min(max(size.height, minimum.height), most.height).rounded())
+                      height: held ?? min(max(size.height, minimum.height), most.height).rounded())
     }
 
     /// Whether a drag sizes the form's height: a form the user sizes, whose skin does not lock its

@@ -240,6 +240,25 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(view.sizing.kept(view.sizing.canvas), view.sizing.canvas)
     }
 
+    /// RealPlayer 10's PLAYLIST key, clicked in its window: the window goes to 700x118 and back.
+    @MainActor func testRealPlayer10sPlaylistKeyShrinksItsWindow() throws {
+        let skin = try AIMPCorpusSkin.load("RealPlayer10.acs4")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: size))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        runtime.start()
+        let start = view.sizing.canvas
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: start, host: AIMPSkinHostState(player: .probe), state: runtime.state))
+        let key = try XCTUnwrap(frame.targets.first { $0.name == "Button37" })
+        view.activate(key, at: .zero)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: start.width, height: 118))
+        view.activate(key, at: .zero)
+        XCTAssertEqual(view.sizing.canvas, start)
+    }
+
     /// A form with nothing to take its height as it starts is not held: a stack of bars down from
     /// the top, a bar hidden.
     @MainActor func testAFormWithNoClientAtItsStartIsNotHeld() throws {
