@@ -220,7 +220,8 @@ struct AIMPSkinExpression: Sendable, Equatable {
         /// binding's `not` below the comparisons and arithmetic, not as Pascal's tightest unary
         /// (Antares' play key, `NOT Value = 1`, shows while paused, state 2; `NOT Value - 1` hides
         /// then, `NOT Value DIV 8 MOD 2` shows, `NOT Value AND 0` never does). A `not` after an
-        /// arithmetic or comparison operator (`value * not value2`) is still `unary`'s.
+        /// arithmetic or comparison operator (`value * not value2`) falls to `unary` and binds
+        /// tightest; no corpus skin writes one unbracketed, so how AIMP reads it is not measured.
         mutating func negation() -> Node? {
             guard next(["not"]) != nil else { return comparison() }
             guard nesting < AIMPSkinExpression.nestingLimit else { return nil }

@@ -54,6 +54,9 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("If( NOT Value=2,2,0)", value: 3), 2, "an argument reads it so too")
         XCTAssertEqual(AIMPSkinExpression.evaluate("value * not value", value: 0), 0, "after an operator, still the operand's")
         XCTAssertEqual(AIMPSkinExpression.evaluate("2 * not value", value: 0), 2)
+        // Bracketed, as the corpus writes a `not` inside arithmetic, it binds to its brackets only.
+        XCTAssertEqual(AIMPSkinExpression.evaluate("(not value) = 1", value: 2), 0)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("2 * (not value) + 1", value: 0), 3)
         let deep = Array(repeating: "not", count: AIMPSkinExpression.nestingLimit + 1).joined(separator: " ") + " value"
         XCTAssertNil(AIMPSkinExpression(deep), "a chain of nots past the nesting limit does not compile")
         XCTAssertNotNil(AIMPSkinExpression(Array(repeating: "not", count: 8).joined(separator: " ") + " value = 1"))

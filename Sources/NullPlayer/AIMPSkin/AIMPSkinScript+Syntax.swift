@@ -136,7 +136,7 @@ extension AIMPSkinScript {
 
         /// Pascal's: multiplying operators (`and` among them) bind tighter than adding ones, and
         /// those than comparisons. A binding's expression ranks them otherwise, `and` below the
-        /// comparisons, `not` between them, and `or` below `and`, as AIMP reads it
+        /// comparisons, `not` between `and` and the comparisons, and `or` below `and`, as AIMP reads it
         /// (`AIMPSkinExpression.Parser`).
         var precedence: Int {
             switch numeric {
