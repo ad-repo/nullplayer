@@ -42,6 +42,38 @@ extension LibraryBrowserActions {
         show()
     }
 
+    // MARK: - Artist images
+
+    func chooseArtistImage(_ artist: String) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.image]
+        panel.message = "Select an image for \(artist)"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url), setArtistImage(data, for: artist) else {
+            Self.warn("Couldn't Set Artist Image", "\(url.lastPathComponent) is not an image NullPlayer can read.")
+            return
+        }
+    }
+
+    func findArtistImageOnline(_ artist: String) {
+        Task { [weak self] in
+            guard let data = await LibraryArtwork.webArtistImage(artist: artist) else {
+                Self.warn("No Artist Image Found", "No picture of \(artist) was found online.")
+                return
+            }
+            self?.setArtistImage(data, for: artist)
+        }
+    }
+
+    /// Set or remove an artist's picture and redraw the rows, whose art is keyed by it.
+    @discardableResult
+    func setArtistImage(_ data: Data?, for artist: String) -> Bool {
+        guard LocalArtwork.setArtistImage(data, for: artist) else { return false }
+        model.reloadLocalBrowserAfterMetadataEdit()
+        return true
+    }
+
     // MARK: - Ratings
 
     /// The library rates on 0–10; nil clears.

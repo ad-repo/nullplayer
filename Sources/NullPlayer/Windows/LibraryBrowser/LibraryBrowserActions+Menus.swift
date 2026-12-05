@@ -105,6 +105,12 @@ extension LibraryBrowserActions {
             menu.addItem(.separator())
             menu.addItem(rateItem { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
             menu.addItem(.separator())
+            menu.addItem(menuItem("Set Artist Image...") { [unowned self] in chooseArtistImage(artist.name) })
+            menu.addItem(menuItem("Find Artist Image Online") { [unowned self] in findArtistImageOnline(artist.name) })
+            if LocalArtwork.hasArtistImage(artist.name) {
+                menu.addItem(menuItem("Remove Artist Image") { [unowned self] in setArtistImage(nil, for: artist.name) })
+            }
+            menu.addItem(.separator())
             menu.addItem(menuItem("Remove Artist from Library") { [unowned self] in removeLocalArtists(clicked: artist) })
             menu.addItem(menuItem("Delete Artist from Disk...") { [unowned self] in deleteLocalArtists(clicked: artist) })
 

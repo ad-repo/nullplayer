@@ -157,6 +157,32 @@ enum LibraryArtwork {
         }
     }
 
+    /// An artist's picture from Deezer's public search: the result named exactly `artist`, so an
+    /// obscure name never picks up a different artist's photo. Nil when there is none, including
+    /// Deezer's placeholder for an artist with no picture (an empty image hash, `/artist//`).
+    static func webArtistImage(artist: String) async -> Data? {
+        var components = URLComponents(string: "https://api.deezer.com/search/artist")
+        components?.queryItems = [URLQueryItem(name: "q", value: artist), URLQueryItem(name: "limit", value: "10")]
+        guard let url = components?.url else { return nil }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let results = json["data"] as? [[String: Any]],
+                  let match = results.first(where: {
+                      ($0["name"] as? String)?.compare(artist, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                  }),
+                  let picture = match["picture_xl"] as? String, !picture.contains("/artist//"),
+                  let pictureURL = URL(string: picture) else {
+                return nil
+            }
+            let (imageData, _) = try await URLSession.shared.data(from: pictureURL)
+            return NSImage(data: imageData) == nil ? nil : imageData
+        } catch {
+            NSLog("LibraryArtwork: Failed to load web artist image: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
+            return nil
+        }
+    }
+
     /// A movie poster from TMDb, for a movie with no art of its own.
     static func moviePoster(title: String, year: Int?) async -> NSImage? {
         // Build search query

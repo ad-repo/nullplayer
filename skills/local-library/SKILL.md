@@ -277,8 +277,17 @@ they read.
 - `image(for: url)` — the file's embedded art (common, ID3 and iTunes metadata), else its album's,
   else a `cover` / `folder` / `front` / `album` `.jpg`/`.jpeg`/`.png` in its folder.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
-  beside any of them. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
-  matched "Yes" to "Yesterday".
+  beside any of them. `image(forArtist:)` returns the artist's set picture, else walks
+  `albumsForArtist` — never a text search, which matched "Yes" to "Yesterday".
+- **Artist pictures** — the artist row's **Set Artist Image...** / **Find Artist Image Online** /
+  **Remove Artist Image** (`LibraryBrowserActions+Local.swift`) go through
+  `LocalArtwork.setArtistImage`, one file per artist in `Application Support/NullPlayer/ArtistImages/`
+  named by the SHA-256 of the name (names carry `/`, `:` and case-only twins). The online lookup is
+  `LibraryArtwork.webArtistImage` — Deezer's keyless artist search, taking only a result whose name
+  matches exactly and skipping Deezer's no-picture placeholder (`/artist//`). The browser's cache
+  key comes from `LocalArtwork.artistArtworkKey`, which carries the picture's set time, so the
+  memory and on-disk row-thumbnail caches miss on a change instead of drawing the old picture;
+  neither cache has an invalidation call.
 - `embeddedImage(in:)` / `embeddedImages(in:)` — the file's own pictures only, for the tag editor
   (which must not show a sibling's art as the file's), the Art window's double-click cycling and
   YouTube downloads.

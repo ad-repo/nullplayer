@@ -47,6 +47,9 @@
 - **Resizing the Library Browser in Tiles mode keeps your place.** Changing the width changes how
   many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
   at the top now stay at the top.
+- **Pictures for local artists.** Right-click an artist in your local library for **Set Artist
+  Image...** to use any picture you have, or **Find Artist Image Online** to fetch their photo.
+  **Remove Artist Image** goes back to showing their first album cover, as before.
 
 ### License
 

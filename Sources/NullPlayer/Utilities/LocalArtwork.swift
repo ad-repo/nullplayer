@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import CryptoKit
 
 /// A local file's cover, resolved one way for every view that shows one: the file's embedded art,
 /// else the first embedded art among its album's tracks in the library, else a cover image in its
@@ -47,12 +48,75 @@ enum LocalArtwork {
         }
     }
 
-    /// An artist's cover: the first of the albums they are album artist of that has one.
+    /// An artist's picture: the one the user set, else the first cover among the albums they are
+    /// album artist of.
     static func image(forArtist name: String) async -> NSImage? {
+        if let data = try? Data(contentsOf: artistImageURL(name)), let image = NSImage(data: data) {
+            return image
+        }
         for album in MediaLibraryStore.shared.albumsForArtist(name) {
             if let image = await image(forAlbum: album.id) { return image }
         }
         return nil
+    }
+
+    // MARK: - Artist pictures
+
+    /// The pictures set with Set Artist Image… / Find Artist Image Online, one file per artist,
+    /// named by a hash of the artist's name (names carry `/`, `:` and case-only differences).
+    private static let artistImagesFolder = FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("NullPlayer/ArtistImages", isDirectory: true)
+
+    private static func artistImageURL(_ name: String) -> URL {
+        let digest = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+        return artistImagesFolder.appendingPathComponent(digest)
+    }
+
+    /// Each set picture's modification time by file name: read from disk once, then kept by
+    /// `setArtistImage`.
+    @MainActor private static var artistImageVersions: [String: TimeInterval] = {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: artistImagesFolder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return Dictionary(files.map { url in
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            return (url.lastPathComponent, date?.timeIntervalSince1970 ?? 0)
+        }, uniquingKeysWith: { first, _ in first })
+    }()
+
+    @MainActor static func hasArtistImage(_ name: String) -> Bool {
+        artistImageVersions[artistImageURL(name).lastPathComponent] != nil
+    }
+
+    /// The cache key for an artist's art. It changes whenever their picture is set or removed, so
+    /// the browser's memory and on-disk thumbnail caches miss instead of drawing the old one.
+    @MainActor static func artistArtworkKey(_ name: String) -> String {
+        guard let version = artistImageVersions[artistImageURL(name).lastPathComponent] else {
+            return "local-artist:\(name)"
+        }
+        return "local-artist:\(name)#\(version)"
+    }
+
+    /// Set an artist's picture from image data, or remove it with nil. False when `data` is not an
+    /// image or could not be written.
+    @MainActor @discardableResult
+    static func setArtistImage(_ data: Data?, for name: String) -> Bool {
+        let url = artistImageURL(name)
+        guard let data else {
+            try? FileManager.default.removeItem(at: url)
+            artistImageVersions[url.lastPathComponent] = nil
+            return true
+        }
+        guard NSImage(data: data) != nil else { return false }
+        do {
+            try FileManager.default.createDirectory(at: artistImagesFolder, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSLog("LocalArtwork: Failed to save artist image: %@", error.localizedDescription)
+            return false
+        }
+        artistImageVersions[url.lastPathComponent] = Date().timeIntervalSince1970
+        return true
     }
 
     /// The first picture embedded in a file.

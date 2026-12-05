@@ -98,7 +98,7 @@ final class LibraryBrowserArt: NSObject {
         case .localAlbum(let album):
             return local("local-album:\(album.id)") { await LocalArtwork.image(forAlbum: album.id) }
         case .localArtist(let artist):
-            return local("local-artist:\(artist.name)") { await LocalArtwork.image(forArtist: artist.name) }
+            return local(LocalArtwork.artistArtworkKey(artist.name)) { await LocalArtwork.image(forArtist: artist.name) }
         case .localTrack(let track): return local(track.url)
         case .localMovie(let movie): return local(movie.url)
         case .localEpisode(let episode): return local(episode.url)
