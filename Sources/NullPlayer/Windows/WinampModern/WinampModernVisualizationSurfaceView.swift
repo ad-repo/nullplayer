@@ -304,6 +304,7 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     @discardableResult
     func handleKeyDown(_ event: NSEvent) -> Bool {
         guard !isTornDown else { return false }
+        if DancerSession.shared.handleKey(event, in: self) { return true }
         let hard = event.modifierFlags.contains(.shift)
         // The standard visualization keys (`VisualizationKey`), plain arrows too: a skin's main
         // window takes those first (`WinampModernMainView.keyDown`), so only the skin's visualization

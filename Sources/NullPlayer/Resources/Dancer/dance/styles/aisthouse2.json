@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aisthouse2.style",
+  "name": "AIST House 2",
+  "bpmRange": {
+    "min": 62.5,
+    "max": 70
+  },
+  "countRates": [
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aisthouse2.moves-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aisthouse2.moves-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aisthouse2.moves-c",
+      "weight": 1
+    }
+  ]
+}

@@ -120,7 +120,7 @@ enum VisualizationPreferences {
             "projectMPCMGain",
             "projectMLowPowerMode",
             "projectMBeatSensitivity"
-        ] + VisualizationCycleSettings.preferenceKeys
+        ] + VisualizationCycleSettings.preferenceKeys + DancerSession.preferenceKeys
 
         for type in VisualizationType.allCases {
             keys.append("viz.\(type.rawValue).pcmGain")

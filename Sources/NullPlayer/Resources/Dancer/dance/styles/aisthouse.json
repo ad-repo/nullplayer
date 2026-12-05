@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aisthouse.style",
+  "name": "AIST House",
+  "bpmRange": {
+    "min": 62.5,
+    "max": 70
+  },
+  "countRates": [
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aisthouse.grooves-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aisthouse.grooves-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aisthouse.grooves-c",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "trance.hands-up",
+  "lengthCounts": 8,
+  "intensity": 0.9,
+  "energy": {"target": 0.9, "width": 0.4},
+  "repeat": {"min": 2, "max": 3},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "trance.pulse-bounce", "role": "primary", "regions": ["core", "head", "leftLeg", "rightLeg"]},
+    {"motion": "core.arm-lift", "role": "primary", "regions": ["leftArm", "rightArm"]}
+  ]
+}

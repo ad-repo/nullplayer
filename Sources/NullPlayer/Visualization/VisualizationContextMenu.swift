@@ -73,6 +73,8 @@ enum VisualizationContextMenu {
             if let rated { addProjectMRatings(to: menu, target: target, glView: glView, rated: rated) }
             glView.currentEngine?.addMenuItems(to: menu)
             if menu.numberOfItems > extrasStart { menu.addItem(.separator()) }
+            menu.addItem(DancerSession.shared.menuItem())
+            menu.addItem(.separator())
         }
 
         if options.showsEnginePicker {

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.bounce-eight",
+  "lengthCounts": 8,
+  "intensity": 0.55,
+  "energy": {"target": 0.55, "width": 0.6},
+  "repeat": {"min": 2, "max": 4},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "hiphop.bounce", "role": "primary"},
+    {"motion": "core.head-nod", "role": "accent", "weight": 0.5, "start": 4, "end": 8}
+  ]
+}

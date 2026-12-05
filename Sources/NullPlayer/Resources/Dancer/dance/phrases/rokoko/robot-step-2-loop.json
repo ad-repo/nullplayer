@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "rokoko.robot-step-2-loop",
+  "name": "Do the Robot step 2",
+  "lengthCounts": 8,
+  "tags": [
+    "rokoko",
+    "mocap"
+  ],
+  "intensity": 0.8,
+  "energy": {
+    "target": 0.6,
+    "width": 1
+  },
+  "repeat": {
+    "min": 1,
+    "max": 2
+  },
+  "crossfadeCounts": 2,
+  "layers": [
+    {
+      "motion": "rokoko.robot-step-2",
+      "role": "primary",
+      "start": 0,
+      "end": 8
+    }
+  ]
+}

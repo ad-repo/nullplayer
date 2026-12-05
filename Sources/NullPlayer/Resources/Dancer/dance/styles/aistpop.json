@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aistpop.style",
+  "name": "AIST Pop",
+  "bpmRange": {
+    "min": 80,
+    "max": 100
+  },
+  "countRates": [
+    1,
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aistpop.hits-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aistpop.hits-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aistpop.hits-c",
+      "weight": 1
+    }
+  ]
+}

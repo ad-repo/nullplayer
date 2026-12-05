@@ -576,6 +576,8 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
             }
         }
 
+        if DancerSession.shared.handleKey(event, in: self) { return true }
+
         // Check for modifier keys
         let hasShift = event.modifierFlags.contains(.shift)
 
