@@ -1072,7 +1072,8 @@ final class WasabiSkinInitializer {
                 if let rawFile = node.attribute("file"), !rawFile.isEmpty,
                    // Predefined generated bitmaps (`file="$solid"` / `"$gradient"`) are synthesized
                    // from their `color`/`w`/`h` attributes, not loaded from the VFS. Keep the marker
-                   // in `attributes`; the renderer generates the pixels on demand.
+                   // in `attributes`; the renderer generates a `$solid`'s pixels on demand
+                   // (`WasabiResourceCache.solidImage`). `$gradient` is not generated yet.
                    !rawFile.hasPrefix("$") {
                     do {
                         let resolved = try resolveSkinResource(rawFile, source: node.location).logicalPath

@@ -91,6 +91,11 @@
   a still picture during a radio stream, because the skin only animates a track with a length. A
   radio station now reports a length (the next whole hour) to skin scripts only, so they animate;
   the player's own time readouts still show no length.
+- **D-Reliction's Beat Visualizer modes draw again.** In the D-Reliction Winamp Modern skin, the
+  D-Reliction, Solid, Classical, Rounded, Headphones and other Beat Visualizer modes showed an empty
+  display. Plain-colour images a skin declares now draw, which also gives D-Reliction's notifier its
+  background, CopperdeckII's notifier its header strip and the Nitrous Audio CTI skins their red
+  progress bar.
 
 ## 0.35.4
 

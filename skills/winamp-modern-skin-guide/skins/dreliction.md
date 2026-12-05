@@ -8,7 +8,7 @@
 
 **Known outstanding:**
 
-- 3 bitmap id(s) it references do not resolve, leaving a visible gap: `Layer`, `notifier.bg.inner`, `player.Beat`
+- ~~3 bitmap id(s) do not resolve~~ — fixed by B489 (2026-12-05, #877): `player.Beat Layer` and `notifier.bg.inner` are `$solid` bitmaps, now generated, so the Beat Visualizer modes (01, 06–20) draw and the notifier has its themed background. Confirmed on screen by the user
 - unimplemented MAKI: `isobjectvalid` ×6
 - 30 object(s) a script hooks the mouse on that markup hit-testing rejects — they may not respond to a click
 - 3 error-severity load finding(s)

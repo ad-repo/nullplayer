@@ -368,13 +368,23 @@ final class WasabiResourceCache {
         // NUL cannot appear in an XML attribute, so a thumb key never meets a skin's own identifier.
         let key = (zeroIsWhole ? "\u{0}thumb:" : "") + identifier.lowercased()
         if let hit = cachedBitmap(key) { return hit }
-        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier),
-              let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole)
+        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier)
         else { return nil }
-        let width = cropped.width, height = cropped.height
-        let declaredGroup = definition.attributes["gammagroup"]
-        let image = themed(cropped, transform: themes.transform(
-            group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
+        let image: CGImage
+        if let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole) {
+            let declaredGroup = definition.attributes["gammagroup"]
+            image = themed(cropped, transform: themes.transform(
+                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
+        } else if Self.isSolid(definition), let solid = Self.solidImage(
+            of: definition,
+            // Already themed: `resolvedColor` applies the definition's gammagroup.
+            color: WasabiSceneRenderer.resolvedColor(identifier, resources: loadedSkin.runtime.resources,
+                                                     themes: themes).cgColor) {
+            image = solid
+        } else {
+            return nil
+        }
+        let width = image.width, height = image.height
         let cost = width * height * 4
         let bitmap = WasabiBitmap(image: image, width: width, height: height, cost: cost)
         bitmaps[key] = CachedBitmap(bitmap: bitmap, access: accessCounter)
