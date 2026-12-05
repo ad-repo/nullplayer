@@ -237,7 +237,7 @@ enum VisualizationContextMenu {
         }
     }
 
-    /// ProjectM's own items: its default preset, ratings and favorites.
+    /// ProjectM's own items: its default preset, ratings, favorites and preset folder.
     private static func addProjectMRatings(to menu: NSMenu, target: VisualizationMenuTarget,
                                            glView: VisualizationGLView, rated: RatedPresets) {
         let ratingsStore = ProjectMPresetRatingsStore.shared
@@ -291,5 +291,19 @@ enum VisualizationContextMenu {
         let favoritesMenuItem = NSMenuItem(title: "Favorites", action: nil, keyEquivalent: "")
         favoritesMenuItem.submenu = favoritesMenu
         menu.addItem(favoritesMenuItem)
+
+        // The user's own .milk folder, scanned beside the bundled presets. These items were
+        // dropped from the menus in #223 while their MenuActions stayed.
+        var folderItems: [(String, Selector)] = [("Choose ProjectM Preset Folder…", #selector(MenuActions.addVisualizationsFolder))]
+        if ProjectMWrapper.hasCustomPresetsFolder {
+            folderItems += [("Show ProjectM Preset Folder", #selector(MenuActions.showVisualizationsFolder)),
+                            ("Rescan Presets", #selector(MenuActions.rescanVisualizations)),
+                            ("Use Bundled ProjectM Presets Only", #selector(MenuActions.removeVisualizationsFolder))]
+        }
+        for (title, action) in folderItems {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = MenuActions.shared
+            menu.addItem(item)
+        }
     }
 }

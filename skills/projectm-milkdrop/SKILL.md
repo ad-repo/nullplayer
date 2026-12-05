@@ -24,11 +24,14 @@ existing persisted preferences; use `displayName` for user-facing text.
 
 ## Presets
 
-NullPlayer ships bundled presets. Custom presets go in:
-```
-~/Library/Application Support/NullPlayer/Presets/
-```
-Place `.milk` files there and use "Reload Presets" from the context menu.
+NullPlayer ships 100 bundled presets. The user adds one folder of their own `.milk` files (scanned
+recursively, beside the bundled ones; a `Textures` folder inside it joins the texture path) from
+ProjectM's own items in the shared visualization menu (`VisualizationContextMenu.addProjectMRatings`):
+**Choose ProjectM Preset Folder…**, then, once one is set, **Show ProjectM Preset Folder**, **Rescan
+Presets** and **Use Bundled ProjectM Presets Only**. The actions are `MenuActions.addVisualizationsFolder`
+/ `showVisualizationsFolder` / `rescanVisualizations` / `removeVisualizationsFolder`; the folder is
+`ProjectMWrapper.customPresetsFolder`, a `RememberedFolder`. (#223 dropped these items from the menus
+while the actions stayed, leaving no way to add presets until they were restored here.)
 
 ## Controls
 
@@ -50,6 +53,7 @@ Place `.milk` files there and use "Reload Presets" from the context menu.
 - Manual Only / Auto-Cycle / Auto-Random
 - Cycle Interval (5s/10s/20s/30s/60s/2min)
 - Presets submenu, Audio Sensitivity, Beat Sensitivity, Fullscreen
+- Set Current to Default, Rate Current Preset, Favorites, and the preset-folder items (see Presets)
 
 **Menu bar:** **Visuals → Visualizations → Restore Disabled ProjectM Presets** re-enables any presets that were auto-disabled after a suspected crash (see Crash Detection & Blacklist below). The item shows the disabled count and is disabled when there are none.
 
