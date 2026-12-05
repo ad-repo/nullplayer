@@ -1,6 +1,7 @@
 import AppKit
 
-/// The main window's keyboard shortcuts, shared by the Modern main window and an Audion face: space
+/// The main window's keyboard shortcuts, shared by the Modern main window, an Audion face and a
+/// Sonique skin: space
 /// toggles play, Return stops, the arrows seek 5 s and step the volume, z x c v b are the transport,
 /// s and r toggle shuffle and repeat, and l, e and p toggle the library, equalizer and playlist.
 /// While a video plays, its own player takes play, stop and seek.

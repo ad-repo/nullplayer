@@ -552,29 +552,7 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
 
     @discardableResult
     func handleVisualizationKeyDown(_ event: NSEvent) -> Bool {
-        // Preset rating overlay shortcuts:
-        // - Escape dismisses
-        // - Delete/Backspace clears rating
-        // - Number keys 1-5 set stars
-        if isPresetRatingOverlayVisible {
-            switch event.keyCode {
-            case 53: // Escape
-                hidePresetRatingOverlay()
-                return true
-            case 51, 117: // Delete/Backspace or Forward Delete
-                presetRatingOverlay.setRating(0)
-                submitCurrentPresetRating(0)
-                return true
-            case 18...22: // 1-5 keys
-                let starRating = Int(event.keyCode - 17)
-                let ratingOnTenScale = starRating * 2
-                presetRatingOverlay.setRating(ratingOnTenScale)
-                submitCurrentPresetRating(ratingOnTenScale)
-                return true
-            default:
-                break
-            }
-        }
+        if isPresetRatingOverlayVisible, presetRatingOverlay.handleKey(event.keyCode) { return true }
 
         if DancerSession.shared.handleKey(event, in: self) { return true }
 

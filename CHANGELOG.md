@@ -54,6 +54,11 @@
   the GPL would otherwise forbid (a permission under GPLv3 section 7, in `LICENSE`). Third-party
   components keep their own licenses.
 
+### Fixes
+
+- **The 5 key gives 5 stars in the Art window's and the Original Visualizations window's rating
+  overlay.** It used to do nothing there, and the 6 key gave 5 stars instead.
+
 ## 0.35.4
 
 ### Visualizations
