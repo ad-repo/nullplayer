@@ -49,7 +49,7 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Start Artist Radio") { [unowned self] in
                 startPlexRadio { await PlexManager.shared.createArtistRadio(from: artist, limit: RadioPlaybackOptions.playlistLength) }
             })
-            addArtistPictureItems(for: item, to: menu)
+            addPictureOverrideItems(for: item, to: menu)
 
         case .movie(let movie):
             addCastItem(to: menu) { try await CastManager.shared.castPlexMovie(movie, to: $0) }
@@ -69,7 +69,7 @@ extension LibraryBrowserActions {
         case .season, .plexPlaylist, .subsonicArtist, .subsonicPlaylist, .jellyfinArtist, .jellyfinPlaylist,
              .jellyfinShow, .jellyfinSeason, .embyArtist, .embyPlaylist, .embyShow, .embySeason:
             addExpandItem(for: item, to: menu)
-            addArtistPictureItems(for: item, to: menu)
+            addPictureOverrideItems(for: item, to: menu)
 
         case .localTrack(let track):
             menu.addItem(.separator())
@@ -106,7 +106,7 @@ extension LibraryBrowserActions {
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(rateItem { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
-            addArtistPictureItems(for: item, to: menu)
+            addPictureOverrideItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Remove Artist from Library") { [unowned self] in removeLocalArtists(clicked: artist) })
             menu.addItem(menuItem("Delete Artist from Disk...") { [unowned self] in deleteLocalArtists(clicked: artist) })
@@ -165,6 +165,7 @@ extension LibraryBrowserActions {
             menu.addItem(.separator())
             menu.addItem(submenuItem("Folders", stationFoldersMenu(for: station)))
             menu.addItem(submenuItem("Smart Folders", stationSmartFoldersMenu(for: station)))
+            addPictureOverrideItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Edit Station...") { [unowned self] in editStation(station) })
             menu.addItem(menuItem("Delete Station") { [unowned self] in deleteStation(station) })
@@ -197,6 +198,7 @@ extension LibraryBrowserActions {
                 menu.addItem(menuItem("Refresh") { [unowned self] in model.refreshYouTubeChannel(channel) })
                 menu.addItem(menuItem("Remove Channel") { [unowned self] in model.removeYouTubeChannel(channel) })
             }
+            addPictureOverrideItems(for: item, to: menu)
 
         case .youtubeVideo(let video):
             youtubeVideos.addMenuItems(for: video, to: menu)

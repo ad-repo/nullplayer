@@ -1,16 +1,17 @@
 import AppKit
 import CryptoKit
 
-/// Pictures the user set for artists (Set Artist Image… / Find Artist Image Online), drawn in place
-/// of the art the local library or a server gives them. Nothing is written back to a server.
+/// Pictures the user set for an artist, YouTube channel or radio station (Set … Image… / Find …
+/// Image Online), drawn in place of the art its source gives it. Nothing is written to a source.
 ///
-/// An artist's id is a local artist's name, or `"<source>:<serverId>:<artistId>"` for a server's,
-/// so each server's artist has its own picture. One file per id in Application Support, named by
-/// the id's SHA-256 (names carry `/`, `:` and case-only twins).
-enum ArtistPictures {
+/// An id is a local artist's name, `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"` for a
+/// server's artist (so each server's has its own), `"youtube:<channelId>"` or `"radio:<stationURL>"`
+/// (the key radio ratings use). One file per id in Application Support, named by the id's SHA-256
+/// (names carry `/`, `:` and case-only twins).
+enum PictureOverrides {
     private static let folder = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("NullPlayer/ArtistImages", isDirectory: true)
+        .appendingPathComponent("NullPlayer/PictureOverrides", isDirectory: true)
 
     private static func fileName(_ id: String) -> String {
         SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -38,7 +39,7 @@ enum ArtistPictures {
     /// The cache key for `id`'s picture, nil when none is set. It changes on every set, so the
     /// browser's memory and on-disk thumbnail caches miss instead of drawing the old picture.
     @MainActor static func cacheKey(_ id: String) -> String? {
-        versions[fileName(id)].map { "artist-picture:\(id)#\($0)" }
+        versions[fileName(id)].map { "picture-override:\(id)#\($0)" }
     }
 
     /// Set `id`'s picture from image data, or remove it with nil. False when `data` is not an image
@@ -57,7 +58,7 @@ enum ArtistPictures {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         } catch {
-            NSLog("ArtistPictures: Failed to save artist picture: %@", error.localizedDescription)
+            NSLog("PictureOverrides: Failed to save picture: %@", error.localizedDescription)
             return false
         }
         versions[name] = Date().timeIntervalSince1970

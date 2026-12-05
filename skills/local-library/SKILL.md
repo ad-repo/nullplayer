@@ -279,16 +279,20 @@ they read.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
   beside any of them. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
   matched "Yes" to "Yesterday".
-- **Artist picture overrides** cover local and server artists alike. The row menu's **Set Artist
-  Image...** / **Find Artist Image Online** / **Remove Artist Image Override**
-  (`LibraryBrowserActions+ArtistPictures.swift`) go through `Utilities/ArtistPictures.swift`: one
-  file per artist in `Application Support/NullPlayer/ArtistImages/`, named by the SHA-256 of the
-  artist's id — a local artist's name, or `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`
-  (`ItemType.artistPictureSubject`), so each server's artist has its own and nothing is written
-  back to a server. `LibraryBrowserArt.itemArtwork` checks for one before any source's own art; its
-  cache key (`ArtistPictures.cacheKey`) carries the set time, so the memory and on-disk
-  row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain row
-  redraw (`onChange(.rows)`) loads the new picture.
+- **Picture overrides** cover artists (local and every server's), YouTube channels and radio
+  stations. The row menu's **Set … Image...** / **Find … Image Online** (not for a station: the
+  search is for artists) / **Remove … Image Override** — "…" is Artist, Channel or Station —
+  live in `LibraryBrowserActions+PictureOverrides.swift` and go through
+  `Utilities/PictureOverrides.swift`: one file per row in
+  `Application Support/NullPlayer/PictureOverrides/`, named by the SHA-256 of its id
+  (`ItemType.pictureOverrideSubject`) — a local artist's name;
+  `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`, so each server's artist has its own;
+  `"youtube:<channelId>"`; or `"radio:<stationURL>"`, the key radio ratings use. Nothing is written
+  to a source. `LibraryBrowserArt.pictureOverride` is checked first by all three of its resolvers
+  (`rowThumbnailSource`, `itemArtwork`, `selectionArtwork`), since radio and YouTube rows skip
+  `itemArtwork`. Its cache key (`PictureOverrides.cacheKey`) carries the set time, so the memory and
+  on-disk row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain
+  row redraw (`onChange(.rows)`) loads the new picture.
 - **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
   returning (at most six, most popular first) every result whose name matches with case, accents
   and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star

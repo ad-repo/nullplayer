@@ -49,6 +49,9 @@ final class LibraryBrowserArt: NSObject {
     /// The art for a row's round thumbnail, or nil for rows that never carry art. Cover Flow items
     /// reuse `itemArtwork`'s loaders, keyed within the current server.
     func rowThumbnailSource(for item: LibraryBrowserItem) -> LibraryRowThumbnails.Source? {
+        if let override = pictureOverride(for: item) {
+            return .item(key: override.cacheKey, server: model.currentSource.serverId, owner: self, load: override.load)
+        }
         switch item.type {
         case .localFolder: return nil
         case .youtubeChannel(let channel): return .channel(channel)
@@ -60,6 +63,14 @@ final class LibraryBrowserArt: NSObject {
             let (cacheKey, load) = itemArtwork(for: item)
             return .item(key: cacheKey ?? "item:\(item.id)", server: model.currentSource.serverId, owner: self, load: load)
         }
+    }
+
+    /// The picture the user set for a row (an artist, YouTube channel or radio station), which
+    /// outranks its source's own art in every resolver here; nil when none is set.
+    private func pictureOverride(for item: LibraryBrowserItem) -> (cacheKey: String, load: () async -> NSImage?)? {
+        guard let subject = item.type.pictureOverrideSubject(serverId: model.currentSource.serverId),
+              let key = PictureOverrides.cacheKey(subject.id) else { return nil }
+        return (key, { await LibraryArtwork.cached(key) { PictureOverrides.image(subject.id) } })
     }
 
     /// A row's artwork cache key and async loader.
@@ -80,11 +91,7 @@ final class LibraryBrowserArt: NSObject {
             local("local:\(url.path)") { await LocalArtwork.image(for: url) }
         }
 
-        // A picture the user set for an artist outranks the library's and the server's art.
-        if let subject = item.type.artistPictureSubject(serverId: model.currentSource.serverId),
-           let key = ArtistPictures.cacheKey(subject.id) {
-            return local(key) { ArtistPictures.image(subject.id) }
-        }
+        if let override = pictureOverride(for: item) { return override }
 
         switch item.type {
         case .album(let album): return plex(album.id, album.thumb)
@@ -290,6 +297,7 @@ final class LibraryBrowserArt: NSObject {
     }
 
     private func selectionArtwork(_ item: LibraryBrowserItem) async -> NSImage? {
+        if let override = pictureOverride(for: item) { return await override.load() }
         switch item.type {
         case .localTrack, .localAlbum, .localArtist:
             return await localArtworkOrWeb(item)
