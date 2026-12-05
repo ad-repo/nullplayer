@@ -68,6 +68,9 @@ Current behavior, built once in `LibraryBrowserModel+Plex` for every browser vie
 - Pick the visible representative from the same-name group by highest `albumCount`.
 - When expanding, playing, or queueing a grouped row, fan out across every artist record in the group and then deduplicate albums/tracks by stable metadata keys.
 - Search mode intentionally treats the selected Plex artist as a single record instead of expanding all same-name records.
+- A picture the user sets for an artist row (**Set Artist Image...**) is keyed by the server and the
+  row's `ratingKey` — the representative's. If album counts change which record represents the
+  group, the override stops applying until it is set again. See `local-library` § *Local Artwork*, **Picture overrides**.
 
 Performance requirement: build group indexes once when artist/album counts are rebuilt. `buildArtistAlbumCounts()` should populate `plex.artistGroupsByName`, `plex.albumsByArtistGroupKey`, and `plex.albumCountsByArtistGroupKey` from `plex.artists` and `plex.albums` (`PlexBrowserCache`). Expanding a grouped artist row should first use `plex.albumsByArtistGroupKey[groupKey]` and avoid rescanning the full album cache on the main actor, because large same-name groups can otherwise beachball the UI.
 

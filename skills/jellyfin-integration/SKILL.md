@@ -92,7 +92,8 @@ All requests include header: `Authorization: MediaBrowser Client="NullPlayer", D
   its `AlbumId` — and every track-art consumer fetches that id with no tag (`Track.serverArtworkURL(size:)` resolves a track's cover for every server). Every other
   model — album, artist, playlist, film, show, season, episode — has an `artworkItemId` too: its own id
   when it has a picture, else nil (no request). Both Library Browsers fetch every item's art through
-  that id, untagged, in `itemArtwork(for:)`.
+  that id, untagged, in `itemArtwork(for:)` — after a picture the user set for an artist, keyed
+  `jellyfin:<serverId>:<artistId>` (`local-library` § *Local Artwork*, **Picture overrides**).
 
 ## User Actions
 
