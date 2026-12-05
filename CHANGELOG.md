@@ -89,7 +89,8 @@
 - **The PionNer Winamp Modern skins' animated visualizations move while internet radio plays.** In
   PionNer_AMP2, Pioneer_Stereo_V1 and PioNner3, Cube, Tunnel and the skins' other animations sat on
   a still picture during a radio stream, because the skin only animates a track with a length. A
-  stream now reports a length to skin scripts (the next whole hour), so they animate.
+  radio station now reports a length (the next whole hour) to skin scripts only, so they animate;
+  the player's own time readouts still show no length.
 
 ## 0.35.4
 

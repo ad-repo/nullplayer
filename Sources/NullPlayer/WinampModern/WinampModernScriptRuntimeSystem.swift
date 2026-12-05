@@ -300,18 +300,9 @@ extension WinampModernScriptRuntime {
             runtime.host.seek(to: TimeInterval(call.arguments[0].integerValue) / 1000)
             return .null
         }
-        // A stream has no length, and skins gate their whole animation on one: PionNer's `vis.maki`
-        // parks its VU cube on frame 0 unless `getPlayItemLength() > 0` (#877). So a playing stream
-        // answers an artificial end — the next whole hour past the position, always ahead of it, so
-        // a `getPosition()/getPlayItemLength()` ratio stays under 1. Only scripts see it; the host's
-        // own seek bar and readouts still treat the stream as lengthless.
+        // A stream's artificial length (#877); the policy lives in `scriptDuration`.
         table.add("getplayitemlength", 0) { runtime, call in
-            let host = runtime.host
-            guard host.duration <= 0, host.playbackState != .stopped else {
-                return .integer(WinampModernScriptRuntime.milliseconds(host.duration))
-            }
-            return .integer(WinampModernScriptRuntime.milliseconds(
-                ((max(0, host.currentTime) / 3600).rounded(.down) + 1) * 3600))
+            .integer(WinampModernScriptRuntime.milliseconds(runtime.host.scriptDuration))
         }
         // The number of tracks in the queue, from the same snapshot `PE_Info` is built from, so a
         // skin that shows both cannot disagree with itself. Defix's playlist box reads it directly

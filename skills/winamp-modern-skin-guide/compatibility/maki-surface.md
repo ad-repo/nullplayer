@@ -632,11 +632,14 @@ of them into the same expression, so splitting the unit makes a skin disagree wi
 **A playing stream has an artificial length.** A stream has no duration, but skins gate animation on
 one: PionNer_AMP2, Pioneer_Stereo_V1 and PioNner3 drive their VU animations from an `onTimer` that
 runs `gotoFrame(level)` only `if (getPlayItemLength() > 0)` and parks on frame 0 otherwise (#877).
-So while a lengthless item plays or is paused, `getPlayItemLength()` answers the next whole hour past
+So while an internet radio station (a track started from Radio, `Track.isRadioOrigin`) with no
+duration plays or is paused, `getPlayItemLength()` answers the next whole hour past
 the position (60:00, then 120:00), always ahead of it so a position/length ratio stays under 1.
-Stopped still answers 0. Only scripts see it: the host's seek bar, `songlength` text and the
-`length` metadata key keep the real (zero) duration, so a script that prints the length itself
-shows 60:00 on radio.
+Stopped still answers 0. This is the one exception to the family above: the `length` metadata key
+keeps the real (zero) duration, so a script that divides `getPlayItemLength()` by the parsed
+`length` gets 3600000 and `""` for the same stream. Keeping it that way is deliberate (the
+`songlength` readout would otherwise show 60:00 on radio). The policy is
+`WinampModernHost.scriptDuration`, the only place it is written.
 
 Most of the corpus only ever divides two of them into a ratio and cannot tell seconds from
 milliseconds, so the unit has to be read off the skins that do **absolute** arithmetic. Two
