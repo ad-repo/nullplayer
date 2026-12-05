@@ -54,7 +54,9 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Find \(subject.noun) Image Online") { [unowned self] in findPictureOnline(subject) })
         }
         if PictureOverrides.has(subject.id) {
-            menu.addItem(menuItem("Remove \(subject.noun) Image Override") { [unowned self] in setPicture(nil, for: subject.id) })
+            menu.addItem(menuItem("Remove \(subject.noun) Image Override") { [unowned self] in
+                runPictureOverrideTask { await $0.setPicture(nil, for: subject.id) }
+            })
         }
     }
 
@@ -64,30 +66,45 @@ extension LibraryBrowserActions {
         panel.allowedContentTypes = [.image]
         panel.message = "Select an image for \(subject.name)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = try? Data(contentsOf: url), setPicture(data, for: subject.id) else {
-            Self.warn("Couldn't Set \(subject.noun) Image", "\(url.lastPathComponent) is not an image NullPlayer can read.")
-            return
+        runPictureOverrideTask { actions in
+            let data = await Task.detached { try? Data(contentsOf: url) }.value
+            guard !Task.isCancelled else { return }
+            guard let data, await actions.setPicture(data, for: subject.id) else {
+                Self.warn("Couldn't Set \(subject.noun) Image", "\(url.lastPathComponent) is not an image NullPlayer can read.")
+                return
+            }
         }
     }
 
     private func findPictureOnline(_ subject: PictureOverrideSubject) {
-        Task { [weak self] in
+        runPictureOverrideTask { actions in
             let images = await LibraryArtwork.webArtistImages(artist: subject.name)
+            guard !Task.isCancelled else { return }
             guard !images.isEmpty else {
                 Self.warn("No \(subject.noun) Image Found", "No picture of \(subject.name) was found online.")
                 return
             }
-            guard let data = ArtistImagePicker.choose(from: images, for: subject.name) else { return }
-            self?.setPicture(data, for: subject.id)
+            guard let data = ArtistImagePicker.choose(from: images, for: subject.name, noun: subject.noun) else { return }
+            await actions.setPicture(data, for: subject.id)
+        }
+    }
+
+    /// Run a picture lookup or save as `pictureOverrideTask`, replacing any still running;
+    /// `cancelAll` stops it when the browser closes.
+    private func runPictureOverrideTask(_ work: @escaping @MainActor (LibraryBrowserActions) async -> Void) {
+        pictureOverrideTask?.cancel()
+        pictureOverrideTask = Task { [weak self] in
+            guard let self else { return }
+            await work(self)
         }
     }
 
     /// Set or remove a row's picture and redraw the rows: their art is keyed by it, so the redraw
     /// loads the new picture.
     @discardableResult
-    private func setPicture(_ data: Data?, for id: String) -> Bool {
-        guard PictureOverrides.set(data, for: id) else { return false }
-        model.onChange?(.rows)
+    private func setPicture(_ data: Data?, for id: String) async -> Bool {
+        guard await PictureOverrides.set(data, for: id) else { return false }
+        if !Task.isCancelled { model.onChange?(.rows) }
         return true
     }
 }

@@ -13,12 +13,13 @@ final class ArtistImagePicker: NSObject {
         self.images = images
     }
 
-    /// The picture the user chose for `artist`, or nil when they cancelled.
-    static func choose(from images: [LibraryArtwork.WebArtistImage], for artist: String) -> Data? {
-        ArtistImagePicker(images).run(artist)
+    /// The picture the user chose for `artist`, or nil when they cancelled. `noun` names what the
+    /// picture is for: "Artist" or "Channel".
+    static func choose(from images: [LibraryArtwork.WebArtistImage], for artist: String, noun: String) -> Data? {
+        ArtistImagePicker(images).run(artist, noun: noun.lowercased())
     }
 
-    private func run(_ artist: String) -> Data? {
+    private func run(_ artist: String, noun: String) -> Data? {
         let side: CGFloat = images.count == 1 ? 240 : 128
         let row = NSStackView(views: images.indices.map { tile(at: $0, side: side) })
         row.spacing = 12
@@ -30,10 +31,10 @@ final class ArtistImagePicker: NSObject {
         alert.alertStyle = .informational
         if images.count == 1 {
             alert.messageText = "Use This Picture for \(artist)?"
-            alert.informativeText = "Found online. It replaces the artist's current picture."
+            alert.informativeText = "Found online. It replaces the \(noun)'s current picture."
         } else {
             alert.messageText = "Choose a Picture for \(artist)"
-            alert.informativeText = "\(images.count) artists online are named \(artist). Click the right one; it replaces the artist's current picture."
+            alert.informativeText = "\(images.count) artists online are named \(artist). Click the right one; it replaces the \(noun)'s current picture."
         }
         alert.accessoryView = row
         alert.addButton(withTitle: "Use Image")

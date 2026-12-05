@@ -42,26 +42,29 @@ enum PictureOverrides {
         versions[fileName(id)].map { "picture-override:\(id)#\($0)" }
     }
 
-    /// Set `id`'s picture from image data, or remove it with nil. False when `data` is not an image
-    /// or could not be written.
+    /// Set `id`'s picture from image data, or remove it with nil. The decode and the file work run
+    /// off the main thread. False when `data` is not an image or could not be written.
     @MainActor @discardableResult
-    static func set(_ data: Data?, for id: String) -> Bool {
+    static func set(_ data: Data?, for id: String) async -> Bool {
         let name = fileName(id)
         let url = folder.appendingPathComponent(name)
-        guard let data else {
-            try? FileManager.default.removeItem(at: url)
-            versions[name] = nil
-            return true
-        }
-        guard NSImage(data: data) != nil else { return false }
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            NSLog("PictureOverrides: Failed to save picture: %@", error.localizedDescription)
-            return false
-        }
-        versions[name] = Date().timeIntervalSince1970
+        let saved = await Task.detached { () -> Bool in
+            guard let data else {
+                try? FileManager.default.removeItem(at: url)
+                return true
+            }
+            guard NSImage(data: data) != nil else { return false }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: url, options: .atomic)
+                return true
+            } catch {
+                NSLog("PictureOverrides: Failed to save picture: %@", error.localizedDescription)
+                return false
+            }
+        }.value
+        guard saved else { return false }
+        versions[name] = data == nil ? nil : Date().timeIntervalSince1970
         return true
     }
 }

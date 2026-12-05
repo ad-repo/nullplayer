@@ -293,6 +293,11 @@ they read.
   `itemArtwork`. Its cache key (`PictureOverrides.cacheKey`) carries the set time, so the memory and
   on-disk row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain
   row redraw (`onChange(.rows)`) loads the new picture.
+  Reading, decoding and writing a picture run off the main thread (`PictureOverrides.set` is
+  async; the loader reads in `Task.detached`). The lookup or save is one `pictureOverrideTask` on
+  `LibraryBrowserActions`, replaced by a newer one and cancelled by `cancelAll` when the browser is
+  torn down (a UI reload) — not when its window is merely hidden, which keeps the browser alive,
+  so a hidden browser's lookup still ends in its dialog.
 - **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
   returning (the first six, in Deezer's search order) every result whose name matches with case, accents
   and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star
