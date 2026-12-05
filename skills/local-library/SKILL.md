@@ -277,24 +277,28 @@ they read.
 - `image(for: url)` — the file's embedded art (common, ID3 and iTunes metadata), else its album's,
   else a `cover` / `folder` / `front` / `album` `.jpg`/`.jpeg`/`.png` in its folder.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
-  beside any of them. `image(forArtist:)` returns the artist's set picture, else walks
-  `albumsForArtist` — never a text search, which matched "Yes" to "Yesterday".
-- **Artist pictures** — the artist row's **Set Artist Image...** / **Find Artist Image Online** /
-  **Remove Artist Image** (`LibraryBrowserActions+Local.swift`) go through
-  `LocalArtwork.setArtistImage`, one file per artist in `Application Support/NullPlayer/ArtistImages/`
-  named by the SHA-256 of the name (names carry `/`, `:` and case-only twins). The online lookup is
-  `LibraryArtwork.webArtistImages` — Deezer's keyless artist search, returning (at most six, most
-  popular first) every result whose name matches with case, accents and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is
-  Deezer's "Easy Star All-Stars"). Deezer's image server sends a grey silhouette for an artist with
-  no photo — under the empty hash (`/artist//`) **and under real-looking hashes** ("As The Sun Sets"
-  is `8cf7dde6…`), so a URL check cannot catch it. The download is compared byte for byte with the
-  same-size silhouette (the picture URL with its hash emptied) and rejected; saving it replaced the
-  artist's album cover with a blank figure. Names repeat (Deezer has six "Rush", five "Om"), so
-  `ArtistImagePicker` shows each match as a tile with its album and fan counts; the user picks one
-  and confirms with **Use Image** before anything is saved. The browser's cache
-  key comes from `LocalArtwork.artistArtworkKey`, which carries the picture's set time, so the
-  memory and on-disk row-thumbnail caches miss on a change instead of drawing the old picture;
-  neither cache has an invalidation call.
+  beside any of them. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
+  matched "Yes" to "Yesterday".
+- **Artist picture overrides** cover local and server artists alike. The row menu's **Set Artist
+  Image...** / **Find Artist Image Online** / **Remove Artist Image Override**
+  (`LibraryBrowserActions+ArtistPictures.swift`) go through `Utilities/ArtistPictures.swift`: one
+  file per artist in `Application Support/NullPlayer/ArtistImages/`, named by the SHA-256 of the
+  artist's id — a local artist's name, or `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`
+  (`ItemType.artistPictureSubject`), so each server's artist has its own and nothing is written
+  back to a server. `LibraryBrowserArt.itemArtwork` checks for one before any source's own art; its
+  cache key (`ArtistPictures.cacheKey`) carries the set time, so the memory and on-disk
+  row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain row
+  redraw (`onChange(.rows)`) loads the new picture.
+- **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
+  returning (at most six, most popular first) every result whose name matches with case, accents
+  and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star
+  All-Stars"). Names repeat (Deezer has six "Rush", five "Om"), so `ArtistImagePicker` shows each
+  match as a tile with its album and fan counts, and nothing is saved until **Use Image**. Deezer's
+  image server sends a grey silhouette for an artist with no photo — under the empty hash
+  (`/artist//`) **and under real-looking hashes** ("As The Sun Sets" is `8cf7dde6…`), so a URL check
+  cannot catch it; each download is compared byte for byte with the same-size silhouette (the
+  picture URL with its hash emptied) and dropped. Saving it replaced the album cover with a blank
+  figure.
 - `embeddedImage(in:)` / `embeddedImages(in:)` — the file's own pictures only, for the tag editor
   (which must not show a sibling's art as the file's), the Art window's double-click cycling and
   YouTube downloads.

@@ -80,6 +80,12 @@ final class LibraryBrowserArt: NSObject {
             local("local:\(url.path)") { await LocalArtwork.image(for: url) }
         }
 
+        // A picture the user set for an artist outranks the library's and the server's art.
+        if let subject = item.type.artistPictureSubject(serverId: model.currentSource.serverId),
+           let key = ArtistPictures.cacheKey(subject.id) {
+            return local(key) { ArtistPictures.image(subject.id) }
+        }
+
         switch item.type {
         case .album(let album): return plex(album.id, album.thumb)
         case .show(let show): return plex(show.id, show.thumb)
@@ -98,7 +104,7 @@ final class LibraryBrowserArt: NSObject {
         case .localAlbum(let album):
             return local("local-album:\(album.id)") { await LocalArtwork.image(forAlbum: album.id) }
         case .localArtist(let artist):
-            return local(LocalArtwork.artistArtworkKey(artist.name)) { await LocalArtwork.image(forArtist: artist.name) }
+            return local("local-artist:\(artist.name)") { await LocalArtwork.image(forArtist: artist.name) }
         case .localTrack(let track): return local(track.url)
         case .localMovie(let movie): return local(movie.url)
         case .localEpisode(let episode): return local(episode.url)

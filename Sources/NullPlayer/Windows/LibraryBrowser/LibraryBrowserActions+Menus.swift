@@ -49,6 +49,7 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Start Artist Radio") { [unowned self] in
                 startPlexRadio { await PlexManager.shared.createArtistRadio(from: artist, limit: RadioPlaybackOptions.playlistLength) }
             })
+            addArtistPictureItems(for: item, to: menu)
 
         case .movie(let movie):
             addCastItem(to: menu) { try await CastManager.shared.castPlexMovie(movie, to: $0) }
@@ -68,6 +69,7 @@ extension LibraryBrowserActions {
         case .season, .plexPlaylist, .subsonicArtist, .subsonicPlaylist, .jellyfinArtist, .jellyfinPlaylist,
              .jellyfinShow, .jellyfinSeason, .embyArtist, .embyPlaylist, .embyShow, .embySeason:
             addExpandItem(for: item, to: menu)
+            addArtistPictureItems(for: item, to: menu)
 
         case .localTrack(let track):
             menu.addItem(.separator())
@@ -104,12 +106,7 @@ extension LibraryBrowserActions {
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(rateItem { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
-            menu.addItem(.separator())
-            menu.addItem(menuItem("Set Artist Image...") { [unowned self] in chooseArtistImage(artist.name) })
-            menu.addItem(menuItem("Find Artist Image Online") { [unowned self] in findArtistImageOnline(artist.name) })
-            if LocalArtwork.hasArtistImage(artist.name) {
-                menu.addItem(menuItem("Remove Artist Image") { [unowned self] in setArtistImage(nil, for: artist.name) })
-            }
+            addArtistPictureItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Remove Artist from Library") { [unowned self] in removeLocalArtists(clicked: artist) })
             menu.addItem(menuItem("Delete Artist from Disk...") { [unowned self] in deleteLocalArtists(clicked: artist) })
