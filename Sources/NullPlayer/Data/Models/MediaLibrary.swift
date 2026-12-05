@@ -417,6 +417,12 @@ struct LocalSeason {
     var episodes: [LocalEpisode]
 }
 
+/// A season's identity in the library: its show's title and its number.
+struct LocalSeasonKey: Hashable {
+    let showTitle: String
+    let number: Int
+}
+
 /// A TV show grouping in the local library (derived, not persisted directly)
 struct LocalShow: Identifiable {
     let id: String  // show title used as stable key
@@ -1051,15 +1057,31 @@ class MediaLibrary {
 
     /// Remove episodes by URL
     func removeEpisodes(urls: [URL]) {
-        let pathsToRemove = Set(urls.map(\.path))
-        guard !pathsToRemove.isEmpty else { return }
+        let paths = Set(urls.map(\.path))
+        guard !paths.isEmpty else { return }
+        removeEpisodes(matching: { paths.contains($0.url.path) })
+    }
 
+    /// Remove every episode of the given shows, as they are in the library now (files are not deleted)
+    func removeShows(titles: Set<String>) {
+        removeEpisodes(matching: { titles.contains($0.showTitle) })
+    }
+
+    /// Remove every episode of the given seasons, as they are in the library now (files are not deleted)
+    func removeSeasons(_ seasons: Set<LocalSeasonKey>) {
+        removeEpisodes(matching: { seasons.contains(LocalSeasonKey(showTitle: $0.showTitle, number: $0.seasonNumber)) })
+    }
+
+    private func removeEpisodes(matching shouldRemove: (LocalEpisode) -> Bool) {
+        var pathsToRemove: [String] = []
         dataQueue.sync {
-            episodes.removeAll { pathsToRemove.contains($0.url.path) }
-            for path in pathsToRemove {
-                episodesByPath.removeValue(forKey: path)
-                scanSignaturesByPath.removeValue(forKey: path)
+            let toRemove = episodes.filter(shouldRemove)
+            toRemove.forEach {
+                episodesByPath.removeValue(forKey: $0.url.path)
+                scanSignaturesByPath.removeValue(forKey: $0.url.path)
+                pathsToRemove.append($0.url.path)
             }
+            episodes.removeAll(where: shouldRemove)
         }
         for path in pathsToRemove { store.deleteEpisodeByPath(path) }
         notifyChange()

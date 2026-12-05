@@ -97,8 +97,7 @@ class ClassicLibraryBrowserView: NSView {
             }
         },
         updateHistory: { [unowned self] in updateHistoryHostingVisibility() },
-        visibilityChanged: { [unowned self] in backdrop.reload() },
-        toView: { [unowned self] in convertFromSkinCoordinates($0) }
+        visibilityChanged: { [unowned self] in backdrop.reload() }
     ))
 
     private var historyHostingView: NSHostingView<StatsContentView>?
@@ -430,6 +429,9 @@ class ClassicLibraryBrowserView: NSView {
         // Register for drag and drop (local files)
         registerForDraggedTypes([.fileURL])
 
+        #if DEBUG
+        coordinator.rowTraceToView = { [unowned self] in convertFromSkinCoordinates($0) }
+        #endif
         coordinator.start()
 
         // Load artwork for currently playing track (if any)

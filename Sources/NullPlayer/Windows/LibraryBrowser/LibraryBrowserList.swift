@@ -98,13 +98,18 @@ final class LibraryBrowserList {
         let backdropMenu: () -> NSMenuItem?
     }
 
+    #if DEBUG
+    /// The row trace's view of the layout; the list's own uses stay on `host`.
+    func rowTraceLayout() -> LibraryBrowserListLayout { host.layout() }
+    #endif
+
     static let alphabetLetters = ["#"] + (65...90).map { String(UnicodeScalar($0)) }
 
     private unowned let view: NSView
     let model: LibraryBrowserModel
     private let actions: LibraryBrowserActions
     private let art: LibraryBrowserArt
-    let host: Host
+    private let host: Host
 
     var scrollOffset: CGFloat = 0
     var horizontalScrollOffset: CGFloat = 0

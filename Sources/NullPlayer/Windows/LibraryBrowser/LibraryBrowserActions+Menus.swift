@@ -14,11 +14,9 @@ extension LibraryBrowserActions {
             let playables = selectedPlayables(clicked: item)
             TrackVerb.addMenuItems(to: menu, resolve: resolver(for: playables))
             if let level = playable.eqProfileLevel {
-                // The selected rows keyed at the clicked row's level; ticks only when each has scopes.
+                // The selected rows keyed at the clicked row's level.
                 let peers = playables.filter { $0.eqProfileLevel == level }
-                let scopes = peers.compactMap(\.eqProfileScopes)
-                EQProfileMenu.addAssignItem(to: menu, level: level,
-                                            scopes: scopes.count == peers.count ? scopes.flatMap { $0 } : nil,
+                EQProfileMenu.addAssignItem(to: menu, level: level, rowScopes: peers.map(\.eqProfileScopes),
                                             resolve: resolver(for: peers))
             }
         }

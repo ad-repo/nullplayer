@@ -99,7 +99,7 @@ extension LibraryBrowserActions {
     }
 
     func removeLocalMovies(clicked movie: LocalVideo) {
-        let movies = selection(of: movie, as: { if case .localMovie(let m) = $0.type { return m }; return nil }, id: \.id)
+        let movies = selection(of: movie, as: { if case .localMovie(let m) = $0 { return m }; return nil }, id: \.id)
         if movies.count == 1 {
             MediaLibrary.shared.removeMovie(movie)
         } else {
@@ -108,26 +108,25 @@ extension LibraryBrowserActions {
     }
 
     func removeLocalEpisodes(clicked episode: LocalEpisode) {
-        let episodes = selection(of: episode, as: { if case .localEpisode(let e) = $0.type { return e }; return nil }, id: \.url)
+        let episodes = selection(of: episode, as: { if case .localEpisode(let e) = $0 { return e }; return nil }, id: \.url)
         MediaLibrary.shared.removeEpisodes(urls: episodes.map(\.url))
     }
 
     func removeLocalShows(clicked show: LocalShow) {
-        let shows = selection(of: show, as: { if case .localShow(let s) = $0.type { return s }; return nil }, id: \.id)
-        removeEpisodes(shows.flatMap(\.episodes), named: shows.count == 1 ? "\"\(show.title)\"" : "\(shows.count) Shows")
+        let shows = selection(of: show, as: { if case .localShow(let s) = $0 { return s }; return nil }, id: \.id)
+        let name = shows.count == 1 ? "\"\(show.title)\"" : "\(shows.count) Shows"
+        guard Self.confirmRemove(name, count: shows.reduce(0) { $0 + $1.episodeCount }, noun: "episode") else { return }
+        MediaLibrary.shared.removeShows(titles: Set(shows.map(\.title)))
     }
 
     func removeLocalSeasons(clicked season: LocalSeason, showTitle: String) {
         let seasons = selection(of: (season: season, show: showTitle),
-                                as: { if case .localSeason(let s, let t) = $0.type { return (s, t) }; return nil },
-                                id: { "\($0.show)\u{0}\($0.season.number)" })
-        removeEpisodes(seasons.flatMap(\.season.episodes),
-                       named: seasons.count == 1 ? "Season \(season.number) of \"\(showTitle)\"" : "\(seasons.count) Seasons")
-    }
-
-    private func removeEpisodes(_ episodes: [LocalEpisode], named name: String) {
-        guard Self.confirmRemove(name, count: episodes.count, noun: "episode") else { return }
-        MediaLibrary.shared.removeEpisodes(urls: episodes.map(\.url))
+                                as: { if case .localSeason(let s, let t) = $0 { return (s, t) }; return nil },
+                                id: { LocalSeasonKey(showTitle: $0.show, number: $0.season.number) })
+        let name = seasons.count == 1 ? "Season \(season.number) of \"\(showTitle)\"" : "\(seasons.count) Seasons"
+        guard Self.confirmRemove(name, count: seasons.reduce(0) { $0 + $1.season.episodes.count }, noun: "episode")
+        else { return }
+        MediaLibrary.shared.removeSeasons(Set(seasons.map { LocalSeasonKey(showTitle: $0.show, number: $0.season.number) }))
     }
 
     private static func confirmRemove(_ name: String, count: Int, noun: String) -> Bool {
@@ -190,15 +189,15 @@ extension LibraryBrowserActions {
     // MARK: - Selection
 
     private func selectedLocalTracks(clicked track: LibraryTrack) -> [LibraryTrack] {
-        selection(of: track, as: { if case .localTrack(let t) = $0.type { return t }; return nil }, id: \.url)
+        selection(of: track, as: { if case .localTrack(let t) = $0 { return t }; return nil }, id: \.url)
     }
 
     private func selectedLocalAlbums(clicked album: Album) -> [Album] {
-        selection(of: album, as: { if case .localAlbum(let a) = $0.type { return a }; return nil }, id: \.id)
+        selection(of: album, as: { if case .localAlbum(let a) = $0 { return a }; return nil }, id: \.id)
     }
 
     private func selectedLocalArtists(clicked artist: Artist) -> [Artist] {
-        selection(of: artist, as: { if case .localArtist(let a) = $0.type { return a }; return nil }, id: \.id)
+        selection(of: artist, as: { if case .localArtist(let a) = $0 { return a }; return nil }, id: \.id)
     }
 
     /// Every track of `artists`, once each. A paged artist row is a stub with no albums: its

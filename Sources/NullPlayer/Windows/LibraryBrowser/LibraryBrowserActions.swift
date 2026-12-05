@@ -165,21 +165,29 @@ final class LibraryBrowserActions: NSObject {
     /// The selected rows that play when `clicked` is among them, else `clicked`'s alone — the
     /// play verbs' and Assign EQ Profile's `selection`. Empty when `clicked` does not play.
     func selectedPlayables(clicked: LibraryBrowserItem) -> [LibraryPlayable] {
-        guard let playable = playable(for: clicked) else { return [] }
-        return selection(of: (row: clicked.id, playable), as: { row in self.playable(for: row).map { (row.id, $0) } },
-                         id: \.row).map(\.1)
+        guard playable(for: clicked) != nil else { return [] }
+        return selection(of: clicked, rows: { self.playable(for: $0) == nil ? nil : $0 }, id: \.id)
+            .compactMap(playable(for:))
     }
 
     /// The rows' tracks, in order. A track an earlier row already gave (an expanded album and its
-    /// own track both selected) is not queued twice.
+    /// own track both selected) is not queued twice. The rows resolve concurrently: a server row
+    /// is a network round trip, and N of them should not cost N in turn.
     func resolver(for playables: [LibraryPlayable]) -> @MainActor () async throws -> [Track] {
         let resolvers = playables.map(resolver(for:))
         if resolvers.count == 1 { return resolvers[0] }
         return {
+            let perRow = try await withThrowingTaskGroup(of: (Int, [Track]).self) { group in
+                for (index, resolve) in resolvers.enumerated() {
+                    group.addTask { (index, try await resolve()) }
+                }
+                var perRow = [[Track]](repeating: [], count: resolvers.count)
+                for try await (index, rowTracks) in group { perRow[index] = rowTracks }
+                return perRow
+            }
             var seen = Set<URL>()
             var tracks: [Track] = []
-            for resolve in resolvers {
-                let rowTracks = try await resolve()
+            for rowTracks in perRow {
                 tracks += rowTracks.filter { !seen.contains($0.url) }
                 seen.formUnion(rowTracks.map(\.url))
             }
@@ -294,7 +302,13 @@ final class LibraryBrowserActions: NSObject {
 
     /// The selected rows of one kind when `clicked` is among them, else just `clicked`: a row's
     /// menu acts on the whole selection only when it was opened on part of it.
-    func selection<T, ID: Hashable>(of clicked: T, as extract: (LibraryBrowserItem) -> T?,
+    func selection<T, ID: Hashable>(of clicked: T, as extract: (LibraryBrowserItem.ItemType) -> T?,
+                                    id: (T) -> ID) -> [T] {
+        selection(of: clicked, rows: { extract($0.type) }, id: id)
+    }
+
+    /// `selection(of:as:id:)` over whole rows, for a caller that needs more than the row's kind.
+    func selection<T, ID: Hashable>(of clicked: T, rows extract: (LibraryBrowserItem) -> T?,
                                     id: (T) -> ID) -> [T] {
         let selected = model.selectedItems.compactMap(extract)
         guard selected.count > 1, selected.contains(where: { id($0) == id(clicked) }) else { return [clicked] }

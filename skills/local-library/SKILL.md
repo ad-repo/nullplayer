@@ -453,7 +453,7 @@ its window, source and tab, the selected row indices, its tabs' and Add / Source
 and every row wholly on screen as `index:title@x,y` — top-left screen points, what `winhelper click`
 and `rclick` take (`app-control` § Route C). Every browser prints its own lines (Classic, Original, a
 `.wal` skin's embedded one). `LibraryBrowserRowTrace`, owned by `LibraryBrowserCoordinator`, maps
-through the view's `Host.toView`. A ⌘-click (`winhelper click <x> <y> command`) adds a row to the
+through the coordinator's `rowTraceToView`, which the Classic view sets. A ⌘-click (`winhelper click <x> <y> command`) adds a row to the
 selection; a click on an album also opens or shuts it, which moves the rows under it, so read the
 next line before the next click. The test data is `library-dir`, added through the browser's
 Add ▸ Add Files… (not Add Folder…, which leaves a watch folder behind) and taken out again with

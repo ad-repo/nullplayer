@@ -24,7 +24,9 @@ class ModernPlaylistView: NSView {
     private var selectedIndices: Set<Int> = []
     
     /// The anchor index for shift-selection
-    private var selectionAnchor: Int?
+    private var selectionAnchor: Int? { didSet { selectionFocus = selectionAnchor } }
+    /// The end a shift-extension last reached: the end Shift+arrow moves. The anchor is the other end.
+    private var selectionFocus: Int?
     
     /// A press on a row, which dragging turns into moving the selection.
     private var rowDrag: PlaylistRowDrag?
@@ -887,6 +889,7 @@ class ModernPlaylistView: NSView {
             let start = min(anchor, index)
             let end = max(anchor, index)
             selectedIndices = Set(start...end)
+            selectionFocus = index
         } else if event.modifierFlags.contains(.command) {
             if selectedIndices.contains(index) {
                 selectedIndices.remove(index)
@@ -1044,9 +1047,8 @@ class ModernPlaylistView: NSView {
         
         let currentFocus: Int
         if let anchor = selectionAnchor, selectedIndices.contains(anchor) {
-            // Shift moves the selection's far end and leaves the anchor where it is.
-            let farEnd = anchor == selectedIndices.min() ? selectedIndices.max() : selectedIndices.min()
-            currentFocus = extend ? farEnd ?? anchor : anchor
+            let focus = selectionFocus.flatMap { selectedIndices.contains($0) ? $0 : nil }
+            currentFocus = extend ? focus ?? anchor : anchor
         } else if direction < 0 {
             currentFocus = selectedIndices.min() ?? 0
         } else {
@@ -1071,6 +1073,7 @@ class ModernPlaylistView: NSView {
         let start = min(anchor, targetIndex)
         let end = max(anchor, targetIndex)
         selectedIndices = Set(start...end)
+        selectionFocus = targetIndex
     }
     
     /// The selection `pages` visible pages down (negative: up), as Page Up and Page Down move it.

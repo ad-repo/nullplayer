@@ -15,35 +15,34 @@ final class LibraryBrowserRowTrace {
     private weak var view: NSView?
     private unowned let coordinator: LibraryBrowserCoordinator
     private unowned let list: LibraryBrowserList
-    private let toView: (NSRect) -> NSRect
     private var timer: Timer?
     private var last = ""
 
-    init?(view: NSView, coordinator: LibraryBrowserCoordinator, list: LibraryBrowserList,
-          toView: @escaping (NSRect) -> NSRect) {
+    /// Polls until its view is gone: the timer holds the trace weakly, and `poll` ends the timer once
+    /// the view, or the trace itself, has been released.
+    init?(view: NSView, coordinator: LibraryBrowserCoordinator, list: LibraryBrowserList) {
         guard Self.isEnabled else { return nil }
         self.view = view
         self.coordinator = coordinator
         self.list = list
-        self.toView = toView
-        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            MainActor.assumeIsolated { self.poll() }
         }
     }
 
-    func stop() {
-        timer?.invalidate()
-        timer = nil
-    }
-
     private func poll() {
-        guard let view, let window = view.window, window.isVisible, !view.isHiddenOrHasHiddenAncestor else {
+        guard let view else {
+            timer?.invalidate()
+            return
+        }
+        guard let window = view.window, window.isVisible, !view.isHiddenOrHasHiddenAncestor else {
             last = ""
             return
         }
         /// `rect`'s centre on screen, or nil when any of it is clipped out of the view.
         func centre(_ rect: NSRect) -> String? {
-            let inView = toView(rect)
+            let inView = coordinator.rowTraceToView(rect)
             guard !rect.isEmpty, view.visibleRect.contains(inView) else { return nil }
             let onScreen = window.convertToScreen(view.convert(inView, to: nil))
             let top = NSScreen.screens.first?.frame.maxY ?? 0
@@ -60,7 +59,7 @@ final class LibraryBrowserRowTrace {
         if list.lens.isPresenting {
             line += " lens=art"
         } else {
-            let layout = list.host.layout()
+            let layout = list.rowTraceLayout()
             let items = model.displayItems
             let first = max(0, Int(list.scrollOffset / layout.rowHeight))
             let visible = first..<min(items.count, first + Int(layout.rows.height / layout.rowHeight) + 2)
