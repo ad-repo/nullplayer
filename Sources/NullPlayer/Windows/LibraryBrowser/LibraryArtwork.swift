@@ -157,30 +157,44 @@ enum LibraryArtwork {
         }
     }
 
-    /// An artist's picture from Deezer's public search: the result named exactly `artist`, so an
-    /// obscure name never picks up a different artist's photo. Nil when there is none, including
-    /// Deezer's placeholder for an artist with no picture (an empty image hash, `/artist//`).
+    /// An artist's picture from Deezer's public search: the result whose name matches `artist`
+    /// (ignoring case, accents and punctuation, so "All Stars" finds "All-Stars"), so an obscure
+    /// name never picks up a different artist's photo. Nil when there is none — including
+    /// Deezer's grey silhouette, which its image server sends for an artist without a photo under
+    /// the empty hash and under real-looking hashes alike, so it is caught by its bytes.
     static func webArtistImage(artist: String) async -> Data? {
         var components = URLComponents(string: "https://api.deezer.com/search/artist")
         components?.queryItems = [URLQueryItem(name: "q", value: artist), URLQueryItem(name: "limit", value: "10")]
         guard let url = components?.url else { return nil }
+        let wanted = artistMatchKey(artist)
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let results = json["data"] as? [[String: Any]],
-                  let match = results.first(where: {
-                      ($0["name"] as? String)?.compare(artist, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-                  }),
+                  let match = results.first(where: { ($0["name"] as? String).map(artistMatchKey) == wanted }),
                   let picture = match["picture_xl"] as? String, !picture.contains("/artist//"),
                   let pictureURL = URL(string: picture) else {
                 return nil
             }
             let (imageData, _) = try await URLSession.shared.data(from: pictureURL)
-            return NSImage(data: imageData) == nil ? nil : imageData
+            // The silhouette at the same size: the picture URL with its hash emptied.
+            let hash = pictureURL.deletingLastPathComponent().lastPathComponent
+            guard NSImage(data: imageData) != nil,
+                  let placeholderURL = URL(string: picture.replacingOccurrences(of: "/\(hash)/", with: "//")) else {
+                return nil
+            }
+            let placeholder = try? await URLSession.shared.data(from: placeholderURL).0
+            return imageData == placeholder ? nil : imageData
         } catch {
             NSLog("LibraryArtwork: Failed to load web artist image: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
             return nil
         }
+    }
+
+    /// An artist name folded for matching: lowercased, accents dropped, letters and digits only.
+    static func artistMatchKey(_ name: String) -> String {
+        String(name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
     }
 
     /// A movie poster from TMDb, for a movie with no art of its own.

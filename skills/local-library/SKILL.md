@@ -284,7 +284,12 @@ they read.
   `LocalArtwork.setArtistImage`, one file per artist in `Application Support/NullPlayer/ArtistImages/`
   named by the SHA-256 of the name (names carry `/`, `:` and case-only twins). The online lookup is
   `LibraryArtwork.webArtistImage` — Deezer's keyless artist search, taking only a result whose name
-  matches exactly and skipping Deezer's no-picture placeholder (`/artist//`). The browser's cache
+  matches with case, accents and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is
+  Deezer's "Easy Star All-Stars"). Deezer's image server sends a grey silhouette for an artist with
+  no photo — under the empty hash (`/artist//`) **and under real-looking hashes** ("As The Sun Sets"
+  is `8cf7dde6…`), so a URL check cannot catch it. The download is compared byte for byte with the
+  same-size silhouette (the picture URL with its hash emptied) and rejected; saving it replaced the
+  artist's album cover with a blank figure. The browser's cache
   key comes from `LocalArtwork.artistArtworkKey`, which carries the picture's set time, so the
   memory and on-disk row-thumbnail caches miss on a change instead of drawing the old picture;
   neither cache has an invalidation call.
