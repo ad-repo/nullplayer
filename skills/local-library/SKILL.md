@@ -283,14 +283,15 @@ they read.
   **Remove Artist Image** (`LibraryBrowserActions+Local.swift`) go through
   `LocalArtwork.setArtistImage`, one file per artist in `Application Support/NullPlayer/ArtistImages/`
   named by the SHA-256 of the name (names carry `/`, `:` and case-only twins). The online lookup is
-  `LibraryArtwork.webArtistImage` — Deezer's keyless artist search, taking only a result whose name
-  matches with case, accents and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is
+  `LibraryArtwork.webArtistImages` — Deezer's keyless artist search, returning (at most six, most
+  popular first) every result whose name matches with case, accents and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is
   Deezer's "Easy Star All-Stars"). Deezer's image server sends a grey silhouette for an artist with
   no photo — under the empty hash (`/artist//`) **and under real-looking hashes** ("As The Sun Sets"
   is `8cf7dde6…`), so a URL check cannot catch it. The download is compared byte for byte with the
   same-size silhouette (the picture URL with its hash emptied) and rejected; saving it replaced the
-  artist's album cover with a blank figure. A found picture is shown in a **Use Image / Cancel**
-  alert (`acceptArtistImage`) before anything is saved. The browser's cache
+  artist's album cover with a blank figure. Names repeat (Deezer has six "Rush", five "Om"), so
+  `ArtistImagePicker` shows each match as a tile with its album and fan counts; the user picks one
+  and confirms with **Use Image** before anything is saved. The browser's cache
   key comes from `LocalArtwork.artistArtworkKey`, which carries the picture's set time, so the
   memory and on-disk row-thumbnail caches miss on a change instead of drawing the old picture;
   neither cache has an invalidation call.

@@ -48,7 +48,8 @@
   many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
   at the top now stay at the top.
 - **Pictures for local artists.** Right-click an artist in your local library for **Set Artist
-  Image...** to use any picture you have, or **Find Artist Image Online** to look up their photo, shown for you to accept or cancel before it is used.
+  Image...** to use any picture you have, or **Find Artist Image Online** to look up their photo. Every artist online with that name is shown
+  with their album and fan counts, so you can pick the right one, or cancel.
   **Remove Artist Image** goes back to showing their first album cover, as before.
 
 ### License

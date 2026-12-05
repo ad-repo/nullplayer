@@ -157,37 +157,53 @@ enum LibraryArtwork {
         }
     }
 
-    /// An artist's picture from Deezer's public search: the result whose name matches `artist`
-    /// (ignoring case, accents and punctuation, so "All Stars" finds "All-Stars"), so an obscure
-    /// name never picks up a different artist's photo. Nil when there is none — including
-    /// Deezer's grey silhouette, which its image server sends for an artist without a photo under
-    /// the empty hash and under real-looking hashes alike, so it is caught by its bytes.
-    static func webArtistImage(artist: String) async -> Data? {
+    /// One Deezer artist whose name matches: their picture, and the counts that tell same-named
+    /// artists apart (Deezer has five called "Rush").
+    struct WebArtistImage {
+        let data: Data
+        let albums: Int
+        let fans: Int
+    }
+
+    /// The pictures of every Deezer artist named `artist` (ignoring case, accents and punctuation,
+    /// so "All Stars" finds "All-Stars"), most popular first, at most six. Leaves out an artist with
+    /// no photo: Deezer's image server sends a grey silhouette for one, under the empty hash and
+    /// under real-looking hashes alike, so it is caught by its bytes.
+    static func webArtistImages(artist: String) async -> [WebArtistImage] {
         var components = URLComponents(string: "https://api.deezer.com/search/artist")
-        components?.queryItems = [URLQueryItem(name: "q", value: artist), URLQueryItem(name: "limit", value: "10")]
-        guard let url = components?.url else { return nil }
+        components?.queryItems = [URLQueryItem(name: "q", value: artist), URLQueryItem(name: "limit", value: "25")]
+        guard let url = components?.url else { return [] }
         let wanted = artistMatchKey(artist)
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let results = json["data"] as? [[String: Any]],
-                  let match = results.first(where: { ($0["name"] as? String).map(artistMatchKey) == wanted }),
-                  let picture = match["picture_xl"] as? String, !picture.contains("/artist//"),
-                  let pictureURL = URL(string: picture) else {
-                return nil
+            let results = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+            let matches: [(picture: String, albums: Int, fans: Int)] = results.compactMap { result in
+                guard (result["name"] as? String).map(artistMatchKey) == wanted,
+                      let picture = result["picture_xl"] as? String, !picture.contains("/artist//") else { return nil }
+                return (picture, result["nb_album"] as? Int ?? 0, result["nb_fan"] as? Int ?? 0)
             }
-            let (imageData, _) = try await URLSession.shared.data(from: pictureURL)
-            // The silhouette at the same size: the picture URL with its hash emptied.
-            let hash = pictureURL.deletingLastPathComponent().lastPathComponent
-            guard NSImage(data: imageData) != nil,
-                  let placeholderURL = URL(string: picture.replacingOccurrences(of: "/\(hash)/", with: "//")) else {
-                return nil
+            let candidates = Array(matches.prefix(6))
+            guard let first = candidates.first.flatMap({ URL(string: $0.picture) }) else { return [] }
+            // The silhouette at the same size: a picture URL with its hash emptied.
+            let hash = first.deletingLastPathComponent().lastPathComponent
+            let placeholder = try? await URLSession.shared.data(
+                from: URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first).0
+            let pictures = await withTaskGroup(of: (Int, Data?).self) { group in
+                for (index, candidate) in candidates.enumerated() {
+                    group.addTask {
+                        guard let url = URL(string: candidate.picture) else { return (index, nil) }
+                        return (index, try? await URLSession.shared.data(from: url).0)
+                    }
+                }
+                return await group.reduce(into: [Int: Data]()) { $0[$1.0] = $1.1 }
             }
-            let placeholder = try? await URLSession.shared.data(from: placeholderURL).0
-            return imageData == placeholder ? nil : imageData
+            return candidates.enumerated().compactMap { index, candidate in
+                guard let picture = pictures[index], picture != placeholder, NSImage(data: picture) != nil else { return nil }
+                return WebArtistImage(data: picture, albums: candidate.albums, fans: candidate.fans)
+            }
         } catch {
-            NSLog("LibraryArtwork: Failed to load web artist image: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-            return nil
+            NSLog("LibraryArtwork: Failed to load web artist images: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
+            return []
         }
     }
 
