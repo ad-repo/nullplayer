@@ -99,6 +99,12 @@
 - **The dancer stays on the Viz Cube's ProjectM face while it turns.** It vanished as soon as the cube
   moved and came back when it settled; other engines kept it. Hovering either cube (Viz Cube or
   cPro-Cube) now shows a tooltip: ⌘-drag to move the cube.
+- **You can add your own ProjectM presets again.** Drop `.milk` files (subfolders too) in
+  `~/Library/Application Support/NullPlayer/Presets/`, the way you add skins. ProjectM's right-click
+  menu has Open Presets Folder..., which opens it in Finder, and Rescan Presets. A rescan keeps the
+  preset that is playing, and every ProjectM view (the Visualizations window, skin windows, the Viz
+  Cube) picks up the new list. Scanning presets and reading ratings and favorites no longer stall the
+  app.
 
 ## 0.35.4
 
