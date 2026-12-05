@@ -24,6 +24,9 @@ final class LibraryBrowserCoordinator: NSObject {
         let updateHistory: () -> Void
         /// The window was minimized, restored, covered or uncovered: the Cava backdrop pauses or resumes.
         let visibilityChanged: () -> Void
+        /// A rect in the view's drawing coordinates — `rects`', the list layout's — in its own: the
+        /// classic view draws in skin coordinates, which run top-down.
+        let toView: (NSRect) -> NSRect
     }
 
     /// Where the view last drew each control. Each band resets its own rects as it is drawn, never
@@ -118,7 +121,14 @@ final class LibraryBrowserCoordinator: NSObject {
         model.onChange = { [weak self] in self?.modelDidChange($0) }
         model.reloadData()
         startMarquee()
+        #if DEBUG
+        rowTrace = LibraryBrowserRowTrace(view: view, coordinator: self, list: list, toView: host.toView)
+        #endif
     }
+
+    #if DEBUG
+    private var rowTrace: LibraryBrowserRowTrace?
+    #endif
 
     /// Cancel every in-flight load, action and timer before the view is torn down, so nothing
     /// pins it alive or touches dead UI.
@@ -128,6 +138,9 @@ final class LibraryBrowserCoordinator: NSObject {
         stopSpinner()
         stopMarquee()
         list.teardown()
+        #if DEBUG
+        rowTrace?.stop()
+        #endif
     }
 
     private func modelDidChange(_ change: LibraryBrowserModel.Change) {

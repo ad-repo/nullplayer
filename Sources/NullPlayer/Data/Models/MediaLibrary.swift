@@ -1049,11 +1049,6 @@ class MediaLibrary {
         notifyChange()
     }
 
-    /// Remove an episode from the library (file is not deleted)
-    func removeEpisode(_ episode: LocalEpisode) {
-        removeEpisodes(urls: [episode.url])
-    }
-
     /// Remove episodes by URL
     func removeEpisodes(urls: [URL]) {
         let pathsToRemove = Set(urls.map(\.path))
@@ -1065,38 +1060,6 @@ class MediaLibrary {
                 episodesByPath.removeValue(forKey: path)
                 scanSignaturesByPath.removeValue(forKey: path)
             }
-        }
-        for path in pathsToRemove { store.deleteEpisodeByPath(path) }
-        notifyChange()
-    }
-
-    /// Remove all episodes for a given show title from the library
-    func removeShow(title: String) {
-        var pathsToRemove: [String] = []
-        dataQueue.sync {
-            let toRemove = episodes.filter { $0.showTitle == title }
-            toRemove.forEach {
-                episodesByPath.removeValue(forKey: $0.url.path)
-                scanSignaturesByPath.removeValue(forKey: $0.url.path)
-                pathsToRemove.append($0.url.path)
-            }
-            episodes.removeAll { $0.showTitle == title }
-        }
-        for path in pathsToRemove { store.deleteEpisodeByPath(path) }
-        notifyChange()
-    }
-
-    /// Remove all episodes for a given season of a show from the library
-    func removeSeason(showTitle: String, seasonNumber: Int) {
-        var pathsToRemove: [String] = []
-        dataQueue.sync {
-            let toRemove = episodes.filter { $0.showTitle == showTitle && $0.seasonNumber == seasonNumber }
-            toRemove.forEach {
-                episodesByPath.removeValue(forKey: $0.url.path)
-                scanSignaturesByPath.removeValue(forKey: $0.url.path)
-                pathsToRemove.append($0.url.path)
-            }
-            episodes.removeAll { $0.showTitle == showTitle && $0.seasonNumber == seasonNumber }
         }
         for path in pathsToRemove { store.deleteEpisodeByPath(path) }
         notifyChange()

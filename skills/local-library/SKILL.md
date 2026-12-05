@@ -354,6 +354,16 @@ The browser reads from the SQLite store (`MediaLibraryStore`), not `MediaLibrary
 
 Do not preserve the clicked row's index, and do not rely solely on a server id: Plex search artist IDs can differ from the normal Artists-tab rows, and Plex rows match by title alone (`RevealTarget.Row.id` is nil). Store the display name, switch to Artists, rebuild/load the destination list, apply any active column sort, then select the final visible row by title (falling back to id only after title match). A local reveal also needs to set `localArtistPageOffset` from `MediaLibraryStore.artistOffset(named:sort:)` before loading Artists so paged local artist results land on the page containing the target. Sort is per tab (`currentSort` is read from `LibraryBrowserTabSortStore` by `browseMode`), so assign `browseMode = .artists` **before** computing that offset — otherwise it is computed under the previous tab's sort.
 
+### A row's menu acts on the selection it was opened on
+`LibraryBrowserActions.selection(of:as:id:)` is the one rule: a row's menu acts on every selected
+row of the kind it reads when it was opened on one of them, and on that row alone otherwise. The
+play verbs and Assign EQ Profile read every selected row that plays (`selectedPlayables(clicked:)`;
+EQ keeps those at the clicked row's level), Remove / Delete read their own kind (tracks, albums,
+artists, movies, episodes, seasons, shows). `resolver(for:)` over several rows queues their tracks in
+list order, a track an earlier row gave (an open album and its own track) once. Enter with several
+rows selected, Shift+Enter and Option+Enter go through `runOnSelection`. A new row action that can
+take several rows uses `selection`, never `selectedIndices.first` — a `Set`'s first is arbitrary.
+
 ### Library browser sort is per tab
 `Windows/LibraryBrowser/LibraryBrowserTabSort.swift` owns the Sort-menu enum (`LibraryBrowserSortOption`, also used by `MediaLibraryStore`'s paged queries) and `LibraryBrowserTabSortStore.shared`, the one in-memory copy of every tab's menu sort and column-header sort that all browser instances (classic, modern, embedded `.wal`) read. It saves on every change under `BrowserTabSort` (JSON `[modeRaw: LibraryBrowserTabSort]`); the model keys it by `LibraryBrowseMode`. A tab with no entry uses the `default` entry, seeded from the pre-per-tab global keys (`BrowserSortOption`, `BrowserColumnSortId`, `BrowserColumnSortAscending`) while `BrowserTabSort` is unset; those keys are never written. In `LibraryBrowserModel`, `currentSort` and `columnSortId` are read-only, computed from the store by `browseMode`, so a tab switch needs no restore step. Change the sort only through the store: `setMenuSort(_:for:)` from the Sort menu (the handler then resets local paging offsets and rebuilds), `clickColumn(_:for:)` from a header click (then `applyColumnSort(collapseExpanded: true)`), `dropColumn(_:)` when a column is hidden. Hiding the sorted column does not re-sort the visible rows; the next rebuild uses the menu sort. Paging offsets need no reset on a tab switch because each tab's offsets are only built on that tab, under its own sort.
 
@@ -435,3 +445,17 @@ Manual validation passes:
 3. Changed file (mtime/size) is re-enriched; removed file is pruned.
 4. Drag/drop folder, add-folder, and playlist/main-window import paths produce consistent file sets.
 5. NAS scenario: switching from large WAV to MP3 should keep UI responsive (no sustained beachball).
+
+### Driving the browser live
+
+`LIBRARY_ROW_TRACE=1` (debug builds) prints a `LIBRARY ROWS` line each time a browser changes:
+its window, source and tab, the selected row indices, its tabs' and Add / Source buttons' centres,
+and every row wholly on screen as `index:title@x,y` — top-left screen points, what `winhelper click`
+and `rclick` take (`app-control` § Route C). Every browser prints its own lines (Classic, Original, a
+`.wal` skin's embedded one). `LibraryBrowserRowTrace`, owned by `LibraryBrowserCoordinator`, maps
+through the view's `Host.toView`. A ⌘-click (`winhelper click <x> <y> command`) adds a row to the
+selection; a click on an album also opens or shuts it, which moves the rows under it, so read the
+next line before the next click. The test data is `library-dir`, added through the browser's
+Add ▸ Add Files… (not Add Folder…, which leaves a watch folder behind) and taken out again with
+Remove Album from Library. The debug build shares the user's library and EQ store: an EQ setting
+assigned to the test albums stays in `eq_profiles.db` until it is set back to Inherit.

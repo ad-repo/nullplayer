@@ -82,9 +82,11 @@ extension LibraryBrowserActions {
         }
     }
 
-    func removeLocalAlbum(_ album: Album) {
-        let tracks = LibraryPlayable.libraryTracks(of: album)
-        guard Self.confirmRemove("\"\(album.name)\"", count: tracks.count, noun: "track") else { return }
+    func removeLocalAlbums(clicked album: Album) {
+        let albums = selectedLocalAlbums(clicked: album)
+        let tracks = albums.flatMap(LibraryPlayable.libraryTracks(of:))
+        let name = albums.count == 1 ? "\"\(album.name)\"" : "\(albums.count) Albums"
+        guard Self.confirmRemove(name, count: tracks.count, noun: "track") else { return }
         MediaLibrary.shared.removeTracks(urls: tracks.map(\.url))
     }
 
@@ -97,7 +99,7 @@ extension LibraryBrowserActions {
     }
 
     func removeLocalMovies(clicked movie: LocalVideo) {
-        let movies = selection(of: movie, as: { if case .localMovie(let m) = $0 { return m }; return nil }, id: \.id)
+        let movies = selection(of: movie, as: { if case .localMovie(let m) = $0.type { return m }; return nil }, id: \.id)
         if movies.count == 1 {
             MediaLibrary.shared.removeMovie(movie)
         } else {
@@ -105,19 +107,27 @@ extension LibraryBrowserActions {
         }
     }
 
-    func removeLocalEpisode(_ episode: LocalEpisode) {
-        MediaLibrary.shared.removeEpisode(episode)
+    func removeLocalEpisodes(clicked episode: LocalEpisode) {
+        let episodes = selection(of: episode, as: { if case .localEpisode(let e) = $0.type { return e }; return nil }, id: \.url)
+        MediaLibrary.shared.removeEpisodes(urls: episodes.map(\.url))
     }
 
-    func removeLocalShow(_ show: LocalShow) {
-        guard Self.confirmRemove("\"\(show.title)\"", count: show.episodeCount, noun: "episode") else { return }
-        MediaLibrary.shared.removeShow(title: show.title)
+    func removeLocalShows(clicked show: LocalShow) {
+        let shows = selection(of: show, as: { if case .localShow(let s) = $0.type { return s }; return nil }, id: \.id)
+        removeEpisodes(shows.flatMap(\.episodes), named: shows.count == 1 ? "\"\(show.title)\"" : "\(shows.count) Shows")
     }
 
-    func removeLocalSeason(_ season: LocalSeason, showTitle: String) {
-        guard Self.confirmRemove("Season \(season.number) of \"\(showTitle)\"", count: season.episodes.count,
-                                 noun: "episode") else { return }
-        MediaLibrary.shared.removeSeason(showTitle: showTitle, seasonNumber: season.number)
+    func removeLocalSeasons(clicked season: LocalSeason, showTitle: String) {
+        let seasons = selection(of: (season: season, show: showTitle),
+                                as: { if case .localSeason(let s, let t) = $0.type { return (s, t) }; return nil },
+                                id: { "\($0.show)\u{0}\($0.season.number)" })
+        removeEpisodes(seasons.flatMap(\.season.episodes),
+                       named: seasons.count == 1 ? "Season \(season.number) of \"\(showTitle)\"" : "\(seasons.count) Seasons")
+    }
+
+    private func removeEpisodes(_ episodes: [LocalEpisode], named name: String) {
+        guard Self.confirmRemove(name, count: episodes.count, noun: "episode") else { return }
+        MediaLibrary.shared.removeEpisodes(urls: episodes.map(\.url))
     }
 
     private static func confirmRemove(_ name: String, count: Int, noun: String) -> Bool {
@@ -132,8 +142,8 @@ extension LibraryBrowserActions {
         deleteFromDisk(selectedLocalTracks(clicked: track))
     }
 
-    func deleteLocalAlbum(_ album: Album) {
-        deleteFromDisk(LibraryPlayable.libraryTracks(of: album))
+    func deleteLocalAlbums(clicked album: Album) {
+        deleteFromDisk(selectedLocalAlbums(clicked: album).flatMap(LibraryPlayable.libraryTracks(of:)))
     }
 
     func deleteLocalArtists(clicked artist: Artist) {
@@ -180,11 +190,15 @@ extension LibraryBrowserActions {
     // MARK: - Selection
 
     private func selectedLocalTracks(clicked track: LibraryTrack) -> [LibraryTrack] {
-        selection(of: track, as: { if case .localTrack(let t) = $0 { return t }; return nil }, id: \.url)
+        selection(of: track, as: { if case .localTrack(let t) = $0.type { return t }; return nil }, id: \.url)
+    }
+
+    private func selectedLocalAlbums(clicked album: Album) -> [Album] {
+        selection(of: album, as: { if case .localAlbum(let a) = $0.type { return a }; return nil }, id: \.id)
     }
 
     private func selectedLocalArtists(clicked artist: Artist) -> [Artist] {
-        selection(of: artist, as: { if case .localArtist(let a) = $0 { return a }; return nil }, id: \.id)
+        selection(of: artist, as: { if case .localArtist(let a) = $0.type { return a }; return nil }, id: \.id)
     }
 
     /// Every track of `artists`, once each. A paged artist row is a stub with no albums: its

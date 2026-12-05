@@ -206,7 +206,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `winhelper capture <id> <out.png> [--pid <n>]` | the window's own content (`screencapture -l`), size-checked — see below |
 | `winhelper capture-all <outdir> [--pid <n>] [--size <w>x<h>]` | `capture` for every matching window, one PNG each; non-zero if any is refused |
 | `winhelper capture-region <x> <y> <w> <h> <out.png>` | the **screen** over a rect (`screencapture -R`), top-left points as `windows` — everything on top of it included, so raise the build first. The only way to see a `.wmz`/`.wal` window's drop shadow, which is a separate window; capture the window plus ~40 pt each side |
-| `winhelper click <x> <y>` | `mouseMoved`, then down/up **with `mouseEventClickState = 1`** |
+| `winhelper click <x> <y> [shift\|option\|command\|control …]` | `mouseMoved`, then down/up **with `mouseEventClickState = 1`**, holding the named modifiers (⌘-click and ⇧-click to multi-select rows) |
 | `winhelper dblclick <x> <y>` | two clicks, the second at `clickState = 2` |
 | `winhelper rclick <x> <y>` | a right-button click: opens the view's contextual menu, which stays up for Accessibility to read and pick from (below) |
 | `winhelper clickdiff <x> <y> [--pid <n>] [--size <w>x<h>] [--settle <s>]` | the window-frame check: `before` rows, a `click`, a wait (1 s default), `after` rows, then one `changed`/`gone`/`new` line per window; **exits 2 when nothing changed**. `dblclickdiff` is the same with `dblclick`. `--size` filters only the *before* listing |

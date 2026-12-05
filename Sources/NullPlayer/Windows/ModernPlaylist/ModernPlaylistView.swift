@@ -1004,7 +1004,7 @@ class ModernPlaylistView: NSView {
         case 51: // Delete
             removeSelected(nil)
         case 36: // Enter
-            if let index = selectedIndices.first {
+            if let index = selectedIndices.min() {
                 engine.playTrack(at: index)
             }
         case 126: // Up arrow
@@ -1044,7 +1044,9 @@ class ModernPlaylistView: NSView {
         
         let currentFocus: Int
         if let anchor = selectionAnchor, selectedIndices.contains(anchor) {
-            currentFocus = anchor
+            // Shift moves the selection's far end and leaves the anchor where it is.
+            let farEnd = anchor == selectedIndices.min() ? selectedIndices.max() : selectedIndices.min()
+            currentFocus = extend ? farEnd ?? anchor : anchor
         } else if direction < 0 {
             currentFocus = selectedIndices.min() ?? 0
         } else {
@@ -1195,7 +1197,7 @@ class ModernPlaylistView: NSView {
     }
     
     @objc func showFileInfo(_ sender: Any?) {
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         PlaylistMenuBuilder.showFileInfo(forTrackAt: index)
     }
     
@@ -1241,7 +1243,7 @@ class ModernPlaylistView: NSView {
     }
 
     @objc func playSelected(_ sender: Any?) {
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         WindowManager.shared.audioEngine.playTrack(at: index)
     }
     

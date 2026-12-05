@@ -104,7 +104,7 @@ final class LibraryBrowserList {
     let model: LibraryBrowserModel
     private let actions: LibraryBrowserActions
     private let art: LibraryBrowserArt
-    private let host: Host
+    let host: Host
 
     var scrollOffset: CGFloat = 0
     var horizontalScrollOffset: CGFloat = 0
@@ -471,7 +471,7 @@ final class LibraryBrowserList {
     func keyDown(_ event: NSEvent) -> Bool {
         guard !model.browseMode.isHistoryMode else { return false }
         let items = model.displayItems
-        let selected = model.selectedIndices.first.flatMap { items.indices.contains($0) ? $0 : nil }
+        let selected = model.selectedIndices.min().flatMap { items.indices.contains($0) ? $0 : nil }
 
         switch event.keyCode {
         case 36: // Enter: run a search typed since the last one, else play or open the selected row
@@ -481,6 +481,8 @@ final class LibraryBrowserList {
                 actions.runOnSelection(.playNext)
             } else if event.modifierFlags.contains(.option) {
                 actions.runOnSelection(.addToQueue)
+            } else if model.selectedIndices.count > 1 {
+                actions.runOnSelection(.play)
             } else if let selected {
                 actions.activate(items[selected])
             }

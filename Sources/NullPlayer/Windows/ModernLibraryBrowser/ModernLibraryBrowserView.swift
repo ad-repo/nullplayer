@@ -106,7 +106,8 @@ class ModernLibraryBrowserView: NSView {
             }
         },
         updateHistory: { [unowned self] in updateHistoryHostingVisibility() },
-        visibilityChanged: { [unowned self] in backdrop.reload() }
+        visibilityChanged: { [unowned self] in backdrop.reload() },
+        toView: { $0 }
     ))
 
     /// Cached server bar font and attribute dictionaries — invalidated when skin changes

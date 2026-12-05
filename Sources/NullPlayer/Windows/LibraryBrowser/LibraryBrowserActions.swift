@@ -155,10 +155,36 @@ final class LibraryBrowserActions: NSObject {
         verb.run(resolver(for: playable))
     }
 
-    /// Shift+Enter / Option+Enter: the menu's Play Next / Add to Queue on the selected row.
+    /// Enter (several rows selected) / Shift+Enter / Option+Enter: the menu's verb on the selected
+    /// rows that play.
     func runOnSelection(_ verb: TrackVerb) {
-        guard let index = model.selectedIndices.first, index < model.displayItems.count else { return }
-        run(verb, on: model.displayItems[index])
+        guard let first = model.selectedItems.first(where: { playable(for: $0) != nil }) else { return }
+        verb.run(resolver(for: selectedPlayables(clicked: first)))
+    }
+
+    /// The selected rows that play when `clicked` is among them, else `clicked`'s alone — the
+    /// play verbs' and Assign EQ Profile's `selection`. Empty when `clicked` does not play.
+    func selectedPlayables(clicked: LibraryBrowserItem) -> [LibraryPlayable] {
+        guard let playable = playable(for: clicked) else { return [] }
+        return selection(of: (row: clicked.id, playable), as: { row in self.playable(for: row).map { (row.id, $0) } },
+                         id: \.row).map(\.1)
+    }
+
+    /// The rows' tracks, in order. A track an earlier row already gave (an expanded album and its
+    /// own track both selected) is not queued twice.
+    func resolver(for playables: [LibraryPlayable]) -> @MainActor () async throws -> [Track] {
+        let resolvers = playables.map(resolver(for:))
+        if resolvers.count == 1 { return resolvers[0] }
+        return {
+            var seen = Set<URL>()
+            var tracks: [Track] = []
+            for resolve in resolvers {
+                let rowTracks = try await resolve()
+                tracks += rowTracks.filter { !seen.contains($0.url) }
+                seen.formUnion(rowTracks.map(\.url))
+            }
+            return tracks
+        }
     }
 
     /// The row's tracks for a play verb, from its menu, Enter or double-click. A server playlist is
@@ -268,9 +294,9 @@ final class LibraryBrowserActions: NSObject {
 
     /// The selected rows of one kind when `clicked` is among them, else just `clicked`: a row's
     /// menu acts on the whole selection only when it was opened on part of it.
-    func selection<T, ID: Hashable>(of clicked: T, as extract: (LibraryBrowserItem.ItemType) -> T?,
+    func selection<T, ID: Hashable>(of clicked: T, as extract: (LibraryBrowserItem) -> T?,
                                     id: (T) -> ID) -> [T] {
-        let selected = model.selectedItems.compactMap { extract($0.type) }
+        let selected = model.selectedItems.compactMap(extract)
         guard selected.count > 1, selected.contains(where: { id($0) == id(clicked) }) else { return [clicked] }
         var seen = Set<ID>()
         return selected.filter { seen.insert(id($0)).inserted }

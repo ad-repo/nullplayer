@@ -58,6 +58,15 @@
 
 - **The 5 key gives 5 stars in the Art window's and the Original Visualizations window's rating
   overlay.** It used to do nothing there, and the 6 key gave 5 stars instead.
+- **Adding several selected rows from the library adds all of them, in every skin.** With
+  several albums or tracks selected, right-click ▸ Play, Play and Replace Queue, Play Next and Add to
+  Queue, and Shift+Enter / Option+Enter, used to act on one row only. Enter with several rows
+  selected now plays them all. Assign EQ Profile, Remove Album, Delete Album from Disk, and Remove
+  Show, Season or Episode act on the whole selection too. A row's menu opened outside the selection
+  still acts on that row alone.
+- **Shift+Up and Shift+Down keep extending a selection in the Classic and Original playlists.** They
+  stopped after one row. Enter, Play and File Info with several rows selected use the top one, not
+  an arbitrary one.
 
 ## 0.35.4
 

@@ -1467,7 +1467,7 @@ class PlaylistView: NSView {
 
     @objc func showFileInfo(_ sender: Any?) {
         // Show info for selected track
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         PlaylistMenuBuilder.showFileInfo(forTrackAt: index)
     }
 
@@ -1495,7 +1495,7 @@ class PlaylistView: NSView {
             removeSelected(nil)
 
         case 36: // Enter - play selected
-            if let index = selectedIndices.first {
+            if let index = selectedIndices.min() {
                 engine.playTrack(at: index)
             }
 
@@ -1561,8 +1561,9 @@ class PlaylistView: NSView {
         // Determine the current focus index (where we navigate from)
         let currentFocus: Int
         if let anchor = selectionAnchor, selectedIndices.contains(anchor) {
-            // Use the selection anchor if it's still selected
-            currentFocus = anchor
+            // Shift moves the selection's far end and leaves the anchor where it is.
+            let farEnd = anchor == selectedIndices.min() ? selectedIndices.max() : selectedIndices.min()
+            currentFocus = extend ? farEnd ?? anchor : anchor
         } else if direction < 0 {
             // Moving up: start from the topmost selected item
             currentFocus = selectedIndices.min() ?? 0
@@ -1640,7 +1641,7 @@ class PlaylistView: NSView {
     }
 
     @objc func playSelected(_ sender: Any?) {
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         WindowManager.shared.audioEngine.playTrack(at: index)
     }
 
