@@ -144,7 +144,7 @@ final class LibraryBrowserCoordinator: NSObject {
     private func modelDidChange(_ change: LibraryBrowserModel.Change) {
         list.modelDidChange(change)
         switch change {
-        case .rows, .reveal, .columns:
+        case .rows, .reveal, .columns, .pictureOverride:
             host.redraw(.all)
         case .listState:
             updateSpinner()

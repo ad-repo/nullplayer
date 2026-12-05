@@ -162,6 +162,9 @@ final class LibraryBrowserList {
     func modelDidChange(_ change: LibraryBrowserModel.Change) {
         switch change {
         case .rows: lens.rowsDidChange()
+        case .pictureOverride:
+            lens.rowsDidChange()
+            art.selectionArtworkChanged()
         case .listState: lens.updateVisibility()
         case .rowsReplaced: scrollOffset = 0
         case .rebuilt: horizontalScrollOffset = 0

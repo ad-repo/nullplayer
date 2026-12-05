@@ -32,6 +32,8 @@ final class LibraryBrowserActions: NSObject {
 
     /// A server radio station's tracks loading; a newer station replaces it.
     var radioPlayTask: Task<Void, Never>?
+    /// A picture override being looked up online or saved; a newer one replaces it.
+    var pictureOverrideTask: Task<Void, Never>?
     /// Kept alive while their dialogs are open.
     var radioStationSheet: AddRadioStationSheet?
     var youtubeChannelSheet: AddYouTubeChannelSheet?
@@ -61,6 +63,7 @@ final class LibraryBrowserActions: NSObject {
     /// Drop every in-flight action before the view is torn down.
     func cancelAll() {
         radioPlayTask?.cancel(); radioPlayTask = nil
+        pictureOverrideTask?.cancel(); pictureOverrideTask = nil
         youtubeVideos.cancel()
     }
 

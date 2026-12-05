@@ -92,7 +92,8 @@ The key differences from Jellyfin:
   its `AlbumId` — and every track-art consumer fetches that id with no tag (`Track.serverArtworkURL(size:)` resolves a track's cover for every server). Every other
   model — album, artist, playlist, film, show, season, episode — has an `artworkItemId` too: its own id
   when it has a picture, else nil (no request). Both Library Browsers fetch every item's art through
-  that id, untagged, in `itemArtwork(for:)`.
+  that id, untagged, in `itemArtwork(for:)` — after a picture the user set for an artist, keyed
+  `emby:<serverId>:<artistId>` (`local-library` § *Local Artwork*, **Picture overrides**).
 - **An album with no picture of its own** carries `PrimaryImageItemId`, the track whose picture Emby
   shows for it; `EmbyAlbum.artworkItemId` falls back to it.
 

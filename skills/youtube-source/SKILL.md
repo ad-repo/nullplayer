@@ -71,6 +71,8 @@ struct YouTubeChannel: Codable, Identifiable, Hashable {
     let dateAdded: Date
     var avatarURL: URL?  // square avatar; optional so channels saved before it still decode
 }
+// A channel row's avatar can be replaced by a picture the user sets (Set / Find Channel Image…),
+// keyed `youtube:<id>` — see local-library § Local Artwork, Picture overrides.
 
 struct YouTubeChannelSearchResult: Hashable {   // a search hit, not necessarily subscribed
     let channelId: String       // UC…
