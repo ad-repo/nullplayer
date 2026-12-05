@@ -62,8 +62,18 @@ extension LibraryBrowserActions {
                 Self.warn("No Artist Image Found", "No picture of \(artist) was found online.")
                 return
             }
+            guard Self.acceptArtistImage(data, for: artist) else { return }
             self?.setArtistImage(data, for: artist)
         }
+    }
+
+    /// Show a found picture and ask before using it; true when the user chose Use Image.
+    private static func acceptArtistImage(_ data: Data, for artist: String) -> Bool {
+        let preview = NSImageView(frame: NSRect(x: 0, y: 0, width: 240, height: 240))
+        preview.image = NSImage(data: data)
+        preview.imageScaling = .scaleProportionallyUpOrDown
+        return confirm("Use This Picture for \(artist)?", "Found online. It replaces the artist's current picture.",
+                       confirmTitle: "Use Image", style: .informational, accessory: preview)
     }
 
     /// Set or remove an artist's picture and redraw the rows, whose art is keyed by it.

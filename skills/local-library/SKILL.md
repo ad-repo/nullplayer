@@ -289,7 +289,8 @@ they read.
   no photo — under the empty hash (`/artist//`) **and under real-looking hashes** ("As The Sun Sets"
   is `8cf7dde6…`), so a URL check cannot catch it. The download is compared byte for byte with the
   same-size silhouette (the picture URL with its hash emptied) and rejected; saving it replaced the
-  artist's album cover with a blank figure. The browser's cache
+  artist's album cover with a blank figure. A found picture is shown in a **Use Image / Cancel**
+  alert (`acceptArtistImage`) before anything is saved. The browser's cache
   key comes from `LocalArtwork.artistArtworkKey`, which carries the picture's set time, so the
   memory and on-disk row-thumbnail caches miss on a change instead of drawing the old picture;
   neither cache has an invalidation call.
