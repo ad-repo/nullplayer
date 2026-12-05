@@ -86,6 +86,10 @@
   sources show Plists as before.
 - **Search finds local playlists by name.** The Local source's Search tab lists matching playlists
   under their own heading; double-click one to play it.
+- **The PionNer Winamp Modern skins' animated visualizations move while internet radio plays.** In
+  PionNer_AMP2, Pioneer_Stereo_V1 and PioNner3, Cube, Tunnel and the skins' other animations sat on
+  a still picture during a radio stream, because the skin only animates a track with a length. A
+  stream now reports a length to skin scripts (the next whole hour), so they animate.
 
 ## 0.35.4
 

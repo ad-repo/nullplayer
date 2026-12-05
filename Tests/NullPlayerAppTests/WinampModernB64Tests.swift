@@ -106,6 +106,21 @@ final class WinampModernB64Tests: XCTestCase {
         XCTAssertEqual(position / devby, 127)
     }
 
+    /// A playing stream has no duration, and PionNer's `vis.maki` parks its VU animation on frame 0
+    /// unless `getPlayItemLength() > 0` (#877). A stream answers the next whole hour past the
+    /// position; a stopped player still answers 0.
+    func testAPlayingStreamAnswersAnArtificialEndAheadOfThePosition() throws {
+        let host = TestHost()
+        let (runtime, program) = try makeRuntime(host: host)
+
+        host.currentTime = 0
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 3_600_000)
+        host.currentTime = 5_400
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 7_200_000)
+        host.playbackState = .stopped
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 0)
+    }
+
     // MARK: - Helpers
 
     private func call(_ runtime: WinampModernScriptRuntime, _ program: MakiProgram,
