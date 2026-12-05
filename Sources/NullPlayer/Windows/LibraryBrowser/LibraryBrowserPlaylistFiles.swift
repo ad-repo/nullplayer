@@ -34,11 +34,19 @@ enum PlaylistFileClassifier {
         return result
     }
 
-    /// Whether the playlist text has a line that is neither blank, a `#` comment nor a `[section]` header.
+    /// Whether the playlist text lists at least one entry. A PLS file needs a nonempty `FileN`
+    /// line, since its `NumberOfEntries` and `Version` lines are metadata. Otherwise a line that is
+    /// neither blank, a `#` comment nor a `[section]` header counts as an entry.
     static func hasEntry(_ content: String) -> Bool {
-        content.components(separatedBy: .newlines).contains { line in
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            return !trimmed.isEmpty && !trimmed.hasPrefix("#") && !trimmed.hasPrefix("[")
+        let lines = content.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        if content.lowercased().contains("[playlist]") {
+            return lines.contains { line in
+                guard let equals = line.firstIndex(of: "=") else { return false }
+                let key = line[..<equals].lowercased()
+                let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+                return key.hasPrefix("file") && Int(key.dropFirst(4)) != nil && !value.isEmpty
+            }
         }
+        return lines.contains { !$0.isEmpty && !$0.hasPrefix("#") && !$0.hasPrefix("[") }
     }
 }

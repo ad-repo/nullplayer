@@ -1629,6 +1629,9 @@ class MediaLibrary {
                     videoRescanTasks.append(file)
                 }
 
+                // Checked under dataQueue, so a clear that began after this import is seen here:
+                // clear bumps scanGeneration before its own dataQueue block and store deletion.
+                guard self.scanGeneration == generation else { return }
                 var playlistsToUpsert: [(playlist: LocalPlaylist, sig: FileScanSignature?)] = []
                 for file in discovery.playlistFiles {
                     let signature = self.signature(for: file)

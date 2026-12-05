@@ -34,6 +34,25 @@ final class LibraryBrowserPlaylistFilesTests: XCTestCase {
         XCTAssertEqual(result.localFiles, [local])
     }
 
+    func testClassifierSkipsPlsMetadataWithoutFileEntries() throws {
+        let metadataOnly = try write("none.pls", "[playlist]\nNumberOfEntries=0\nVersion=2\n")
+        let populated = try write("radio.pls", "[playlist]\nFile1=https://example.com/jazz.mp3\nNumberOfEntries=1\nVersion=2\n")
+
+        let result = PlaylistFileClassifier.classify([metadataOnly, populated])
+
+        XCTAssertEqual(result.streams.map(\.url.absoluteString), ["https://example.com/jazz.mp3"])
+        XCTAssertTrue(result.localFiles.isEmpty)
+    }
+
+    func testClassifierSendsALocalPlsToTheLibraryNotRadio() throws {
+        let local = try write("mix.pls", "[playlist]\nFile1=/Music/a.mp3\nTitle1=A\nNumberOfEntries=1\nVersion=2\n")
+
+        let result = PlaylistFileClassifier.classify([local])
+
+        XCTAssertTrue(result.streams.isEmpty)
+        XCTAssertEqual(result.localFiles, [local])
+    }
+
     func testClassifierSkipsAnUnreadableFile() {
         let missing = directory.appendingPathComponent("missing.m3u")
         let result = PlaylistFileClassifier.classify([missing])
