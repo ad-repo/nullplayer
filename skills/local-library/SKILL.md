@@ -294,7 +294,7 @@ they read.
   on-disk row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain
   row redraw (`onChange(.rows)`) loads the new picture.
 - **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
-  returning (at most six, most popular first) every result whose name matches with case, accents
+  returning (the first six, in Deezer's search order) every result whose name matches with case, accents
   and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star
   All-Stars"). Names repeat (Deezer has six "Rush", five "Om"), so `ArtistImagePicker` shows each
   match as a tile with its album and fan counts, and nothing is saved until **Use Image**. Deezer's

@@ -50,8 +50,8 @@
 - **Choose your own artist, channel and station pictures.** Right-click any artist — in your local
   library or on Plex, Jellyfin, Emby or Subsonic — a YouTube channel or a radio station for **Set …
   Image...** to use any picture you have. For an artist or channel, **Find … Image Online** looks up
-  their photo. Every artist online with that name is shown with
-  their album and fan counts, so you can pick the right one, or cancel. Each server keeps its own
+  their photo. Up to six artists online with that name are shown with their album and fan counts,
+  so you can pick the right one, or cancel. Each server keeps its own
   pictures, and the server itself is never changed. **Remove … Image Override** goes back to the
   original picture.
 

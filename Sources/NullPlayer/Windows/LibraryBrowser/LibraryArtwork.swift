@@ -165,9 +165,9 @@ enum LibraryArtwork {
         let fans: Int
     }
 
-    /// The pictures of every Deezer artist named `artist` (ignoring case, accents and punctuation,
-    /// so "All Stars" finds "All-Stars"), most popular first, at most six. Leaves out an artist with
-    /// no photo: Deezer's image server sends a grey silhouette for one, under the empty hash and
+    /// The pictures of the first six Deezer artists named `artist` (ignoring case, accents and
+    /// punctuation, so "All Stars" finds "All-Stars"), in Deezer's search order. Leaves out an artist
+    /// with no photo: Deezer's image server sends a grey silhouette for one, under the empty hash and
     /// under real-looking hashes alike, so it is caught by its bytes.
     static func webArtistImages(artist: String) async -> [WebArtistImage] {
         var components = URLComponents(string: "https://api.deezer.com/search/artist")
@@ -177,6 +177,8 @@ enum LibraryArtwork {
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let results = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+            // The empty-hash silhouette is dropped by its URL here, before `prefix(6)`, so it takes no
+            // slot and costs no download; only the real-hash silhouettes need the byte comparison.
             let matches: [(picture: String, albums: Int, fans: Int)] = results.compactMap { result in
                 guard (result["name"] as? String).map(artistMatchKey) == wanted,
                       let picture = result["picture_xl"] as? String, !picture.contains("/artist//") else { return nil }
@@ -186,8 +188,8 @@ enum LibraryArtwork {
             guard let first = candidates.first.flatMap({ URL(string: $0.picture) }) else { return [] }
             // The silhouette at the same size: a picture URL with its hash emptied.
             let hash = first.deletingLastPathComponent().lastPathComponent
-            let placeholder = try? await URLSession.shared.data(
-                from: URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first).0
+            let silhouetteURL = URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first
+            async let placeholder = try? await URLSession.shared.data(from: silhouetteURL).0
             let pictures = await withTaskGroup(of: (Int, Data?).self) { group in
                 for (index, candidate) in candidates.enumerated() {
                     group.addTask {
@@ -197,8 +199,9 @@ enum LibraryArtwork {
                 }
                 return await group.reduce(into: [Int: Data]()) { $0[$1.0] = $1.1 }
             }
+            let silhouette = await placeholder
             return candidates.enumerated().compactMap { index, candidate in
-                guard let picture = pictures[index], picture != placeholder, NSImage(data: picture) != nil else { return nil }
+                guard let picture = pictures[index], picture != silhouette, NSImage(data: picture) != nil else { return nil }
                 return WebArtistImage(data: picture, albums: candidate.albums, fans: candidate.fans)
             }
         } catch {

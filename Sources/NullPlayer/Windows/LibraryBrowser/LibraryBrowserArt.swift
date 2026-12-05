@@ -70,7 +70,7 @@ final class LibraryBrowserArt: NSObject {
     private func pictureOverride(for item: LibraryBrowserItem) -> (cacheKey: String, load: () async -> NSImage?)? {
         guard let subject = item.type.pictureOverrideSubject(serverId: model.currentSource.serverId),
               let key = PictureOverrides.cacheKey(subject.id) else { return nil }
-        return (key, { await LibraryArtwork.cached(key) { PictureOverrides.image(subject.id) } })
+        return (key, { await LibraryArtwork.cached(key) { await Task.detached { PictureOverrides.image(subject.id) }.value } })
     }
 
     /// A row's artwork cache key and async loader.
