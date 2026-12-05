@@ -96,6 +96,9 @@
   display. Plain-colour images a skin declares now draw, which also gives D-Reliction's notifier its
   background, CopperdeckII's notifier its header strip and the Nitrous Audio CTI skins their red
   progress bar.
+- **The dancer stays on the Viz Cube's ProjectM face while it turns.** It vanished as soon as the cube
+  moved and came back when it settled; other engines kept it. Hovering either cube (Viz Cube or
+  cPro-Cube) now shows a tooltip: ⌘-drag to move the cube.
 
 ## 0.35.4
 

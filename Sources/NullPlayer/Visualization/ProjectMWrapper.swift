@@ -396,7 +396,19 @@ class ProjectMWrapper: VisualizationEngine {
         // If projectm_opengl_render_frame SIGSEGVs/SIGBUSes on ANY frame — the first or the
         // ten-thousandth, including the #328 late null-texture deref — the signal handler
         // writes the sentinel naming this preset, and it is blacklisted on the next launch.
+        // libprojectM 4.1 always presents into framebuffer 0. A host with its own target bound
+        // (an offscreen readback: the Viz Cube mid-turn, a skin's effects box) gets the frame
+        // copied in, so the dancer drawn after it and the readback both see it.
+        var target: GLint = 0
+        glGetIntegerv(GLenum(GL_DRAW_FRAMEBUFFER_BINDING), &target)
         projectm_opengl_render_frame(h)
+        if target != 0 {
+            let (w, h) = (GLint(viewportWidth), GLint(viewportHeight))
+            glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), 0)
+            glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(target))
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GLbitfield(GL_COLOR_BUFFER_BIT), GLenum(GL_NEAREST))
+            glBindFramebuffer(GLenum(GL_FRAMEBUFFER), GLuint(target))
+        }
         #endif
     }
     

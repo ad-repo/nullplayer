@@ -102,6 +102,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         for (face, surface) in faces {
             // Hidden before it is in the window, so a face turned away never starts its engine.
             surface.isHidden = face != turntable.front
+            surface.visualizationGLView?.toolTip = "⌘-drag to move the cube"  // the GL view covers the surface
             cubeView.addSubview(surface)
             surface.switchEngine(to: engines[face.rawValue])
             surface.onEngineChange = { [weak surface] type in
