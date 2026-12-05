@@ -220,8 +220,8 @@ extension LibraryBrowserActions {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [.audio, .mp3, .wav, .aiff]
-            + LocalFileDiscovery.playlistExtensions.compactMap { UTType(filenameExtension: $0) }
+        let playlistTypes = LocalFileDiscovery.playlistExtensions.compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = [.audio, .mp3, .wav, .aiff] + playlistTypes
         panel.message = "Select audio or playlist files to add to your library"
         guard panel.runModal() == .OK else { return }
         _ = addDroppedItems(panel.urls)
@@ -272,8 +272,8 @@ extension LibraryBrowserActions {
     }
 
     /// Files and folders dropped on the browser: folders become watch folders, audio and video
-    /// files join the library, and `.m3u` / `.pls` playlists import as radio stations when they
-    /// hold streams, or join the Plists tab when they don't.
+    /// files join the library, and `.m3u` / `.pls` playlists are classified off-main and routed
+    /// (`importPlaylistFiles`): radio stations when they hold streams, else the Plists tab.
     func addDroppedItems(_ urls: [URL]) -> Bool {
         var audioURLs: [URL] = []
         var videoURLs: [URL] = []
@@ -292,11 +292,7 @@ extension LibraryBrowserActions {
                 videoURLs.append(url)
             }
         }
-        let localPlaylists = importRadioPlaylistFiles(playlistURLs, reportEmpty: false)
-        if !localPlaylists.isEmpty {
-            MediaLibrary.shared.addPlaylistFiles(urls: localPlaylists)
-            model.showLocalPlaylists()
-        }
+        importPlaylistFiles(playlistURLs, reportEmpty: false)
         if !audioURLs.isEmpty {
             MediaLibrary.shared.addTracks(urls: audioURLs)
             showLocalSource()

@@ -72,7 +72,8 @@
   one on the Library Browser, or picking it with **+ADD ▸ Add Files…**, lists it in the Plists tab
   and keeps it there across launches. Before, the file had to sit in a watch folder: a dropped
   playlist was only read for radio streams, and one with none was ignored without a word. A
-  playlist of streams still becomes radio stations.
+  playlist of streams still becomes radio stations, and a local playlist picked with the Radio
+  tab's Import Playlist File… now joins Plists instead of reporting no streams.
 - **Folders and Plists are separate Library Browser tabs.** On the Local source they shared one tab,
   which showed Folders and needed a double-click to reach Plists. Folders is Local-only; other
   sources show Plists as before.

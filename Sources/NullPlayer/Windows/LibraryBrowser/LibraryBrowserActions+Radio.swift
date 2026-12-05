@@ -169,33 +169,35 @@ extension LibraryBrowserActions {
         panel.allowedContentTypes = ["m3u", "m3u8", "pls"].compactMap { .init(filenameExtension: $0) }
         panel.message = "Select playlist files containing radio streams"
         guard panel.runModal() == .OK else { return }
-        importRadioPlaylistFiles(panel.urls, reportEmpty: true)
+        importPlaylistFiles(panel.urls, reportEmpty: true)
     }
 
-    /// Add every stream in the playlist files as a station, then show Internet Radio. Returns the
-    /// readable files that held no stream, which are playlists of local tracks.
-    @discardableResult
-    func importRadioPlaylistFiles(_ urls: [URL], reportEmpty: Bool) -> [URL] {
-        var added = 0
-        var streamless: [URL] = []
-        for url in urls {
-            do {
-                let stations = RadioStation.stations(inPlaylist: try String(contentsOf: url, encoding: .utf8), sourceURL: url)
-                stations.forEach { RadioManager.shared.addStation($0) }
-                added += stations.count
-                if stations.isEmpty { streamless.append(url) }
-            } catch {
-                NSLog("Failed to read playlist file %@: %@", url.path, error.localizedDescription.redactingSensitiveURLQueryItems)
-            }
+    /// Classify the playlist files off the main actor, then route them: streams become radio
+    /// stations, and local playlists join the library's Plists tab.
+    func importPlaylistFiles(_ urls: [URL], reportEmpty: Bool) {
+        guard !urls.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            let result = await Task.detached { PlaylistFileClassifier.classify(urls) }.value
+            self?.routePlaylistFiles(result, fileCount: urls.count, reportEmpty: reportEmpty)
         }
-        guard added > 0 else {
-            if reportEmpty { Self.warn("Playlist Error", "No valid radio streams found in the selected file(s)") }
-            return streamless
+    }
+
+    private func routePlaylistFiles(_ result: PlaylistFileClassifier.Result, fileCount: Int, reportEmpty: Bool) {
+        let added = result.streams.count
+        if added > 0 {
+            result.streams.forEach { RadioManager.shared.addStation($0) }
+            showRadioSource()
         }
-        showRadioSource()
-        Self.warn("Playlist Imported",
-                  "Added \(added) station\(added == 1 ? "" : "s") from the playlist\(urls.count == 1 ? "" : "s").")
-        return streamless
+        if !result.localFiles.isEmpty {
+            MediaLibrary.shared.addPlaylistFiles(urls: result.localFiles)
+            model.showLocalPlaylists()
+        }
+        if added > 0 {
+            Self.warn("Playlist Imported",
+                      "Added \(added) station\(added == 1 ? "" : "s") from the playlist\(fileCount == 1 ? "" : "s").")
+        } else if reportEmpty, result.localFiles.isEmpty {
+            Self.warn("Playlist Error", "No valid radio streams found in the selected file(s)")
+        }
     }
 
     // MARK: - YouTube

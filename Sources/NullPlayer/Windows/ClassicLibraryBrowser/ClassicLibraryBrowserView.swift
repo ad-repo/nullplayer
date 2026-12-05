@@ -323,7 +323,7 @@ class ClassicLibraryBrowserView: NSView {
         let maxLabelWidth = LibraryBrowseMode.slotLabels.map { ClassicLibraryTab.textWidth($0, scale: textScale, style: style) }.max() ?? 0
         let sortWidth = ClassicLibraryTab.textWidth("Sort", scale: textScale, style: style) + 8
         let perTab = maxLabelWidth + 12  // breathing room so labels don't touch
-        let tabsWidth = perTab * CGFloat(LibraryBrowseMode.tabs.count)
+        let tabsWidth = perTab * CGFloat(LibraryBrowseMode.widestTabs.count)
         let insets = tabItemHorizontalEdgePadding + (tabItemHorizontalEdgePadding + rightEdgeItemPaddingBoost)
         return tabsWidth + sortWidth + insets
     }

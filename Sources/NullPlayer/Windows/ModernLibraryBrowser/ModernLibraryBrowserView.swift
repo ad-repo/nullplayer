@@ -689,7 +689,7 @@ class ModernLibraryBrowserView: NSView {
 
         let sortWidth = "Sort".size(withAttributes: attrs).width + 16 * m
         let perTab = maxLabelWidth + 12 * m
-        return perTab * CGFloat(LibraryBrowseMode.tabs.count) + sortWidth
+        return perTab * CGFloat(LibraryBrowseMode.widestTabs.count) + sortWidth
     }
 
     private func topChromeScale(for skin: ModernSkin) -> CGFloat {

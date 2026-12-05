@@ -16,7 +16,7 @@ final class LibraryBrowserSharedRulesTests: XCTestCase {
     func testSlotLabelsIncludeEveryTabAndChannels() {
         XCTAssertTrue(LibraryBrowseMode.slotLabels.contains("Folders"))
         XCTAssertTrue(LibraryBrowseMode.slotLabels.contains("Channels"))
-        XCTAssertEqual(LibraryBrowseMode.slotLabels.count, LibraryBrowseMode.tabs.count + 1)
+        XCTAssertEqual(LibraryBrowseMode.slotLabels.count, LibraryBrowseMode.widestTabs.count + 1)
     }
 
     func testFoldersAndPlistsAreSeparateTabsAndFoldersIsLocalOnly() {

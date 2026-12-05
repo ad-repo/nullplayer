@@ -285,14 +285,10 @@ extension LibraryBrowserModel {
             }
         }
 
-        let matchingPlaylists = MediaLibrary.shared.playlistsSnapshot
-            .filter { $0.title.localizedCaseInsensitiveContains(searchedQuery) }
-            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        let matchingPlaylists = Self.localPlaylistMatches(MediaLibrary.shared.playlistsSnapshot, query: searchedQuery)
         if !matchingPlaylists.isEmpty {
             rows.append(LibraryBrowserItem(id: "header-local-playlists", title: "Playlists (\(matchingPlaylists.count))", info: nil, indentLevel: 0, hasChildren: false, type: .header))
-            rows += matchingPlaylists.map {
-                LibraryBrowserItem(id: $0.url.path, title: $0.title, info: nil, indentLevel: 1, hasChildren: false, type: .localPlaylist($0))
-            }
+            rows += matchingPlaylists.map { localPlaylistItem($0, indentLevel: 1, expandable: false) }
         }
 
         // YouTube channels and downloads (tracks already listed above are left out)
@@ -302,12 +298,25 @@ extension LibraryBrowserModel {
 
     // MARK: - Playlists
 
+    /// The playlists whose title contains `query`. `playlists` is already sorted by title, and a
+    /// filter keeps that order.
+    static func localPlaylistMatches(_ playlists: [LocalPlaylist], query: String) -> [LocalPlaylist] {
+        playlists.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    }
+
+    /// A playlist row. The Plists tab expands it to its tracks; a search row is flat.
+    private func localPlaylistItem(_ playlist: LocalPlaylist, indentLevel: Int, expandable: Bool) -> LibraryBrowserItem {
+        let key = playlist.url.path
+        let info = expandable ? localPlaylistTracks[key].map { "\($0.count) tracks" } : nil
+        return LibraryBrowserItem(id: key, title: playlist.title, info: info, indentLevel: indentLevel,
+                                  hasChildren: expandable, type: .localPlaylist(playlist))
+    }
+
     func buildLocalPlaylistItems() {
         var rows: [LibraryBrowserItem] = []
         for playlist in cachedLocalPlaylists.sorted(by: { $0.title.lowercased() < $1.title.lowercased() }) {
             let key = playlist.url.path
-            let info = localPlaylistTracks[key].map { "\($0.count) tracks" }
-            rows.append(LibraryBrowserItem(id: key, title: playlist.title, info: info, indentLevel: 0, hasChildren: true, type: .localPlaylist(playlist)))
+            rows.append(localPlaylistItem(playlist, indentLevel: 0, expandable: true))
             guard isExpanded(.localPlaylist, key), let tracks = localPlaylistTracks[key] else { continue }
             for track in tracks {
                 rows.append(LibraryBrowserItem(id: "\(key)-\(track.url.absoluteString)", title: track.title,

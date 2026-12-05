@@ -298,12 +298,14 @@ goes through the Library Browser:
 
 - `LibraryBrowserActions.addDroppedItems` handles a drop on either browser view, and `addFiles()`
   (`+ADD ▸ Add Files…`) hands its picks to it too. It routes audio to `MediaLibrary.addTracks(...)`,
-  video to `MediaLibrary.addVideoFiles(...)`, and playlist files to `importRadioPlaylistFiles`,
-  which returns the readable files that held no stream; those go to
-  `MediaLibrary.addPlaylistFiles(...)` (an `importMedia` of the files, so the Plists row is the
-  scan's) and `model.showLocalPlaylists()`. A playlist added outside a watch folder survives
-  rescans, which only clean inside the folders they scan. A file that is not UTF-8 is refused by
-  the radio read and added nowhere (M100). Each view still overrides `draggingEntered`, and both
+  video to `MediaLibrary.addVideoFiles(...)`, and playlist files to `importPlaylistFiles`
+  (`LibraryBrowserActions+Radio.swift`, also behind the Radio tab's Import Playlist File…). That
+  reads each file once off the main actor through `PlaylistFileClassifier`
+  (`LibraryBrowserPlaylistFiles.swift`), then on main adds the streams as stations and hands the
+  files with entries but no stream to `MediaLibrary.addPlaylistFiles(...)` (an `importMedia` of the
+  files, so the Plists row is the scan's) and `model.showLocalPlaylists()`; an empty file is
+  skipped with a log line. A playlist added outside a watch folder survives rescans, which only
+  clean inside the folders they scan. A file that is not UTF-8 is refused and added nowhere (M100). Each view still overrides `draggingEntered`, and both
   must allow video (`includeVideo: true`).
 - After `MediaLibrary.addVideoFiles`, from a drop or from `addVideoFiles()` (the `+ADD` menu),
   call `model.showLocalMovies()` to switch to local → Movies and reload, or the import succeeds
@@ -387,7 +389,7 @@ Built once in `LibraryBrowserModel+Local` (`buildLocalPlaylistItems`), mirroring
 - `LibraryBrowserItem.ItemType` has `localPlaylist(LocalPlaylist)` / `localPlaylistTrack(Track)`; every `switch` over `ItemType` (icons, context menu, double-click, expansion) must handle both. Double-clicking a playlist row plays all its tracks; the disclosure triangle still expands.
 - Folders and Plists are separate tabs (`LibraryBrowseMode.tabs(local:)`, read through `model.tabs`):
   Folders is Local-only, so every tab-strip consumer (both views' drawing, the coordinator's hit
-  test, Tab-key cycling, the row trace) indexes `model.tabs`, never the static `LibraryBrowseMode.tabs`,
+  test, Tab-key cycling, the row trace) indexes `model.tabs`, never the static `LibraryBrowseMode.widestTabs`,
   which is the widest strip and is only for sizing.
 - `buildLocalSearchItems` matches playlist titles from `MediaLibrary.shared.playlistsSnapshot`, not
   `cachedLocalPlaylists`, which only the Plists tab fills. Result rows are flat (no expansion);
