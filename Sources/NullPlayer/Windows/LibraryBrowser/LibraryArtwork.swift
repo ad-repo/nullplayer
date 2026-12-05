@@ -189,7 +189,7 @@ enum LibraryArtwork {
             // The silhouette at the same size: a picture URL with its hash emptied.
             let hash = first.deletingLastPathComponent().lastPathComponent
             let silhouetteURL = URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first
-            async let placeholder = try? await URLSession.shared.data(from: silhouetteURL).0
+            async let placeholder = try? await URLSession.shared.data(from: silhouetteURL)
             let pictures = await withTaskGroup(of: (Int, Data?).self) { group in
                 for (index, candidate) in candidates.enumerated() {
                     group.addTask {
@@ -199,7 +199,9 @@ enum LibraryArtwork {
                 }
                 return await group.reduce(into: [Int: Data]()) { $0[$1.0] = $1.1 }
             }
-            let silhouette = await placeholder
+            // Without a valid silhouette to compare against, no picture can be told apart from one: fail the lookup.
+            guard case let (silhouette, response)? = await placeholder,
+                  (response as? HTTPURLResponse)?.statusCode == 200, NSImage(data: silhouette) != nil else { return [] }
             return candidates.enumerated().compactMap { index, candidate in
                 guard let picture = pictures[index], picture != silhouette, NSImage(data: picture) != nil else { return nil }
                 return WebArtistImage(data: picture, albums: candidate.albums, fans: candidate.fans)

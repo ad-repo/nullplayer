@@ -285,19 +285,24 @@ they read.
   live in `LibraryBrowserActions+PictureOverrides.swift` and go through
   `Utilities/PictureOverrides.swift`: one file per row in
   `Application Support/NullPlayer/PictureOverrides/`, named by the SHA-256 of its id
-  (`ItemType.pictureOverrideSubject`) — a local artist's name;
+  (`ItemType.pictureOverrideSubject`) — `"local:<artist name>"`;
   `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`, so each server's artist has its own;
   `"youtube:<channelId>"`; or `"radio:<stationURL>"`, the key radio ratings use. Nothing is written
   to a source. `LibraryBrowserArt.pictureOverride` is checked first by all three of its resolvers
   (`rowThumbnailSource`, `itemArtwork`, `selectionArtwork`), since radio and YouTube rows skip
   `itemArtwork`. Its cache key (`PictureOverrides.cacheKey`) carries the set time, so the memory and
-  on-disk row-thumbnail caches — neither has an invalidation call — miss on a change, and a plain
-  row redraw (`onChange(.rows)`) loads the new picture.
+  on-disk row-thumbnail caches — neither has an invalidation call — miss on a change. A set or
+  removal emits `Change.pictureOverride`: the list rebuilds Flow / Tiles and `LibraryBrowserArt`
+  reloads the selected artwork (`selectionArtworkChanged`, which clears the background when the
+  row has no art of its own; a plain selection keeps it).
   Reading, decoding and writing a picture run off the main thread (`PictureOverrides.set` is
-  async; the loader reads in `Task.detached`). The lookup or save is one `pictureOverrideTask` on
-  `LibraryBrowserActions`, replaced by a newer one and cancelled by `cancelAll` when the browser is
-  torn down (a UI reload) — not when its window is merely hidden, which keeps the browser alive,
-  so a hidden browser's lookup still ends in its dialog.
+  async; the loader reads in `Task.detached`). Writes to one id are queued in `PictureOverrides`
+  and publish their version in call order, so a superseded save cannot land after a Remove. A
+  removal of an absent file succeeds; any other delete error keeps the version and warns. The
+  lookup or save is one `pictureOverrideTask` on `LibraryBrowserActions`, replaced by a newer one
+  and cancelled by `cancelAll` when the browser is torn down (a UI reload) — not when its window is
+  merely hidden, which keeps the browser alive, so a hidden browser's lookup still ends in its
+  dialog. Every set, online save or removal that fails shows a warning.
 - **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
   returning (the first six, in Deezer's search order) every result whose name matches with case, accents
   and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star
@@ -307,7 +312,8 @@ they read.
   (`/artist//`) **and under real-looking hashes** ("As The Sun Sets" is `8cf7dde6…`), so a URL check
   cannot catch it; each download is compared byte for byte with the same-size silhouette (the
   picture URL with its hash emptied) and dropped. Saving it replaced the album cover with a blank
-  figure.
+  figure. The silhouette itself must come back as an HTTP 200 image; if it does not, the lookup
+  returns nothing rather than offering unfiltered pictures.
 - `embeddedImage(in:)` / `embeddedImages(in:)` — the file's own pictures only, for the tag editor
   (which must not show a sibling's art as the file's), the Art window's double-click cycling and
   YouTube downloads.

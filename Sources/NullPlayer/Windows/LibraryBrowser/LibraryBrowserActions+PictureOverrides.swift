@@ -26,7 +26,7 @@ extension LibraryBrowserItem.ItemType {
             serverId.map { artist("\(source):\($0):\(artistId)", name) }
         }
         switch self {
-        case .localArtist(let a): return artist(a.name, a.name)
+        case .localArtist(let a): return artist("local:\(a.name)", a.name)
         case .artist(let a): return server("plex", a.id, a.title)
         case .subsonicArtist(let a): return server("subsonic", a.id, a.name)
         case .jellyfinArtist(let a): return server("jellyfin", a.id, a.name)
@@ -55,7 +55,12 @@ extension LibraryBrowserActions {
         }
         if PictureOverrides.has(subject.id) {
             menu.addItem(menuItem("Remove \(subject.noun) Image Override") { [unowned self] in
-                runPictureOverrideTask { await $0.setPicture(nil, for: subject.id) }
+                runPictureOverrideTask { actions in
+                    guard await actions.setPicture(nil, for: subject.id) else {
+                        Self.warn("Couldn't Remove \(subject.noun) Image Override", "The override for \(subject.name) could not be deleted.")
+                        return
+                    }
+                }
             })
         }
     }
@@ -70,7 +75,7 @@ extension LibraryBrowserActions {
             let data = await Task.detached { try? Data(contentsOf: url) }.value
             guard !Task.isCancelled else { return }
             guard let data, await actions.setPicture(data, for: subject.id) else {
-                Self.warn("Couldn't Set \(subject.noun) Image", "\(url.lastPathComponent) is not an image NullPlayer can read.")
+                Self.warn("Couldn't Set \(subject.noun) Image", "\(url.lastPathComponent) is not an image NullPlayer can read, or could not be saved.")
                 return
             }
         }
@@ -85,7 +90,10 @@ extension LibraryBrowserActions {
                 return
             }
             guard let data = ArtistImagePicker.choose(from: images, for: subject.name, noun: subject.noun) else { return }
-            await actions.setPicture(data, for: subject.id)
+            guard await actions.setPicture(data, for: subject.id) else {
+                Self.warn("Couldn't Save \(subject.noun) Image", "The picture of \(subject.name) could not be saved.")
+                return
+            }
         }
     }
 
@@ -99,12 +107,12 @@ extension LibraryBrowserActions {
         }
     }
 
-    /// Set or remove a row's picture and redraw the rows: their art is keyed by it, so the redraw
-    /// loads the new picture.
+    /// Set or remove a row's picture and tell the browser: its rows are keyed by it, and the selected
+    /// artwork reloads.
     @discardableResult
     private func setPicture(_ data: Data?, for id: String) async -> Bool {
         guard await PictureOverrides.set(data, for: id) else { return false }
-        if !Task.isCancelled { model.onChange?(.rows) }
+        if !Task.isCancelled { model.onChange?(.pictureOverride) }
         return true
     }
 }

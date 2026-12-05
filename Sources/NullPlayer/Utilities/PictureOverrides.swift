@@ -4,8 +4,8 @@ import CryptoKit
 /// Pictures the user set for an artist, YouTube channel or radio station (Set … Image… / Find …
 /// Image Online), drawn in place of the art its source gives it. Nothing is written to a source.
 ///
-/// An id is a local artist's name, `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"` for a
-/// server's artist (so each server's has its own), `"youtube:<channelId>"` or `"radio:<stationURL>"`
+/// An id is `"local:<artist name>"` for a local artist, `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`
+/// for a server's artist (so each server's has its own), `"youtube:<channelId>"` or `"radio:<stationURL>"`
 /// (the key radio ratings use). One file per id in Application Support, named by the id's SHA-256
 /// (names carry `/`, `:` and case-only twins).
 enum PictureOverrides {
@@ -16,6 +16,10 @@ enum PictureOverrides {
     private static func fileName(_ id: String) -> String {
         SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// The last write queued per id. Each set or removal waits for it, so writes land and publish
+    /// their version in the order they were called, whatever order the disk finishes them in.
+    @MainActor private static var pendingWrites: [String: Task<Bool, Never>] = [:]
 
     /// Each set picture's modification time by file name: read from disk once, then kept by `set`.
     @MainActor private static var versions: [String: TimeInterval] = {
@@ -43,28 +47,43 @@ enum PictureOverrides {
     }
 
     /// Set `id`'s picture from image data, or remove it with nil. The decode and the file work run
-    /// off the main thread. False when `data` is not an image or could not be written.
+    /// off the main thread, after any earlier write to `id` has finished. False when `data` is not
+    /// an image, or when the file could not be written or deleted (an absent file is removed).
+    /// The write is not tied to the caller's task: a cancelled caller still leaves the file as set.
     @MainActor @discardableResult
     static func set(_ data: Data?, for id: String) async -> Bool {
         let name = fileName(id)
         let url = folder.appendingPathComponent(name)
-        let saved = await Task.detached { () -> Bool in
-            guard let data else {
-                try? FileManager.default.removeItem(at: url)
-                return true
-            }
-            guard NSImage(data: data) != nil else { return false }
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try data.write(to: url, options: .atomic)
-                return true
-            } catch {
-                NSLog("PictureOverrides: Failed to save picture: %@", error.localizedDescription)
-                return false
-            }
-        }.value
-        guard saved else { return false }
-        versions[name] = data == nil ? nil : Date().timeIntervalSince1970
-        return true
+        let previous = pendingWrites[id]
+        let write = Task { @MainActor () -> Bool in
+            _ = await previous?.value
+            let saved = await Task.detached { () -> Bool in
+                guard let data else {
+                    do {
+                        try FileManager.default.removeItem(at: url)
+                    } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                        return true
+                    } catch {
+                        NSLog("PictureOverrides: Failed to remove picture: %@", error.localizedDescription)
+                        return false
+                    }
+                    return true
+                }
+                guard NSImage(data: data) != nil else { return false }
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try data.write(to: url, options: .atomic)
+                    return true
+                } catch {
+                    NSLog("PictureOverrides: Failed to save picture: %@", error.localizedDescription)
+                    return false
+                }
+            }.value
+            guard saved else { return false }
+            versions[name] = data == nil ? nil : Date().timeIntervalSince1970
+            return true
+        }
+        pendingWrites[id] = write
+        return await write.value
     }
 }

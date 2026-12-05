@@ -32,6 +32,8 @@ final class LibraryBrowserModel: NSObject {
         case browseMode
         /// A column was shown or hidden, or a group's columns were reset.
         case columns
+        /// A row's picture was set or removed: its row art reloads, and so does the selected artwork.
+        case pictureOverride
     }
 
     var onChange: ((Change) -> Void)?

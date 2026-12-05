@@ -186,11 +186,17 @@ final class LibraryBrowserArt: NSObject {
     }
 
     /// Show the selected row's art, when it has any.
-    func showSelection() {
+    func showSelection() { showSelectedArtwork(keepsNil: false) }
+
+    /// Reload the selected row's art after its picture was set or removed. Unlike a selection, a row
+    /// with no art of its own clears the background, so a removed picture is not left showing.
+    func selectionArtworkChanged() { showSelectedArtwork(keepsNil: true) }
+
+    private func showSelectedArtwork(keepsNil: Bool) {
         guard isBackgroundEnabled(),
               let index = model.selectedIndices.first, index < model.displayItems.count else { return }
         let item = model.displayItems[index]
-        loadBackground(trackId: nil, keepsNil: false) { [weak self] in
+        loadBackground(trackId: nil, keepsNil: keepsNil) { [weak self] in
             await self?.selectionArtwork(item)
         }
     }
