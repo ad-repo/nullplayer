@@ -103,7 +103,9 @@ Persisted: `projectMBeatSensitivity` (UserDefaults)
   only the left of the frame).
 - **libprojectM 4.1 always presents into framebuffer 0.** It has no render-to-FBO call. When a host has its
   own framebuffer bound (`VisualizationGLView.renderOffscreenImage`: the Viz Cube mid-turn, cPro-Cube's
-  engine readback, a `.wmz`/Sonique effects box), `ProjectMWrapper.renderFrame` blits the frame from 0
+  engine readback, a `.wmz`/Sonique effects box), `ProjectMWrapper.present(into:)`
+  (`Visualization/ProjectMWrapper+OffscreenPresent.swift`, called from `renderFrame` with the target read
+  *before* the render, since projectM leaves 0 bound) blits the frame from 0
   into it and leaves it bound, so the dancer drawn after it and the readback both see it. Without the
   copy the readback read framebuffer 0 by accident and the dancer, drawn into the empty target, was lost.
 - **Drag suspend**: ProjectM rendering is suspended for the duration of any window drag (`.windowDragDidBegin` / `.windowDragDidEnd` from `WindowManager`). This prevents WindowServer stalls on Apple Silicon caused by simultaneous OpenGL compositing and window repositioning. If adding window-movement code that runs outside a drag, do NOT rely on ProjectM being suspended — the suspend is drag-scoped only.
