@@ -31,10 +31,24 @@ class RatingOverlayView: NSView {
         layer?.backgroundColor = NSColor(white: 0, alpha: 0.5).cgColor
     }
     
-    /// The 0-10 rating the number key `keyCode` gives (1-5 stars), or nil for any other key. The
-    /// macOS key codes for 1-5 are 18, 19, 20, 21, 23: 22 is the 6 key.
-    static func rating(forKeyCode keyCode: UInt16) -> Int? {
-        [18: 2, 19: 4, 20: 6, 21: 8, 23: 10][keyCode]
+    /// The overlay's keys, for its host to pass on while it shows: 1-5 rate 2-10 (key codes 18, 19,
+    /// 20, 21, 23: 22 is the 6 key), Delete / Forward Delete clear, Esc dismisses. Answers false
+    /// for any other key.
+    func handleKey(_ keyCode: UInt16) -> Bool {
+        switch keyCode {
+        case 53: onDismiss?()
+        case 51, 117: rate(0)
+        default:
+            guard let rating = [18: 2, 19: 4, 20: 6, 21: 8, 23: 10][keyCode] else { return false }
+            rate(rating)
+        }
+        return true
+    }
+
+    /// Shows `rating` (0-10) and reports it, as a click on a star does.
+    private func rate(_ rating: Int) {
+        setRating(rating)
+        onRatingSelected?(rating)
     }
 
     func setRating(_ rating: Int) {
@@ -142,10 +156,7 @@ class RatingOverlayView: NSView {
         let clickedStar = starAtPoint(point)
 
         if clickedStar > 0 {
-            selectedRating = clickedStar
-            needsDisplay = true
-            // Convert 1-5 stars to Plex 0-10 scale (each star = 2 points)
-            onRatingSelected?(clickedStar * 2)
+            rate(clickedStar * 2)  // 1-5 stars on the Plex 0-10 scale
         } else {
             // Clicked outside stars - dismiss
             onDismiss?()

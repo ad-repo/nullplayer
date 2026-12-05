@@ -546,28 +546,7 @@ class ProjectMView: NSView, VisualizationMenuTarget {
 
     @discardableResult
     func handleVisualizationKeyDown(_ event: NSEvent) -> Bool {
-        // Preset rating overlay shortcuts:
-        // - Escape dismisses
-        // - Delete/Backspace clears rating
-        // - Number keys 1-5 set stars
-        if isPresetRatingOverlayVisible {
-            if let rating = RatingOverlayView.rating(forKeyCode: event.keyCode) {
-                presetRatingOverlay.setRating(rating)
-                submitCurrentPresetRating(rating)
-                return true
-            }
-            switch event.keyCode {
-            case 53: // Escape
-                hidePresetRatingOverlay()
-                return true
-            case 51, 117: // Delete/Backspace or Forward Delete
-                presetRatingOverlay.setRating(0)
-                submitCurrentPresetRating(0)
-                return true
-            default:
-                break
-            }
-        }
+        if isPresetRatingOverlayVisible, presetRatingOverlay.handleKey(event.keyCode) { return true }
 
         // Check for modifier keys
         let hasShift = event.modifierFlags.contains(.shift)

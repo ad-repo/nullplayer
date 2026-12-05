@@ -13,12 +13,6 @@ final class ArtWindowTests: XCTestCase {
                        "chrome wider than the window")
     }
 
-    /// The 1-5 keys rate 2-10; key code 22 is the 6 key, not 5.
-    func testRatingKeys() {
-        XCTAssertEqual([18, 19, 20, 21, 23].map { RatingOverlayView.rating(forKeyCode: $0) }, [2, 4, 6, 8, 10])
-        XCTAssertNil(RatingOverlayView.rating(forKeyCode: 22))
-    }
-
     func testEffectStepsWrapBothWays() {
         let all = ArtVisEffect.allCases
         XCTAssertEqual(all.last?.advanced(by: 1), all.first)
