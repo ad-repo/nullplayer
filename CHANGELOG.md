@@ -61,7 +61,8 @@
 - **Adding several selected rows from the library adds all of them, in every skin.** With
   several albums or tracks selected, right-click ▸ Play, Play and Replace Queue, Play Next and Add to
   Queue, and Shift+Enter / Option+Enter, used to act on one row only. Enter with several rows
-  selected now plays them all. Assign EQ Profile, Remove Album, Delete Album from Disk, and Remove
+  selected now plays them all, and with no playable row among them (radio stations) it tunes the top
+  one as before. Assign EQ Profile, Remove Album, Delete Album from Disk, and Remove
   Show, Season or Episode act on the whole selection too. A row's menu opened outside the selection
   still acts on that row alone.
 - **Shift+Up and Shift+Down keep extending a selection in the Classic and Original playlists.** They

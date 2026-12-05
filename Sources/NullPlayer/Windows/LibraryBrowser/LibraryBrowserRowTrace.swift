@@ -61,7 +61,7 @@ final class LibraryBrowserRowTrace {
         } else {
             let layout = list.rowTraceLayout()
             let items = model.displayItems
-            let first = max(0, Int(list.scrollOffset / layout.rowHeight))
+            let first = min(items.count, max(0, Int(list.scrollOffset / layout.rowHeight)))
             let visible = first..<min(items.count, first + Int(layout.rows.height / layout.rowHeight) + 2)
             let rows = visible.compactMap { index -> String? in
                 let rect = layout.rowRect(index, scrollOffset: list.scrollOffset)

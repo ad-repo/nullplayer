@@ -1092,7 +1092,8 @@ class ModernPlaylistView: NSView {
 
     /// Scroll the current selection on screen.
     private func scrollToSelection(_ placement: PlayingRowPlacement = .edge) {
-        guard let focusIndex = selectionAnchor ?? selectedIndices.min() else { return }
+        // The moving end of a Shift-extension, else the anchor (focus resets to the anchor when it changes).
+        guard let focusIndex = selectionFocus.flatMap({ selectedIndices.contains($0) ? $0 : nil }) ?? selectionAnchor ?? selectedIndices.min() else { return }
         let listHeight = calculateListArea().height
         let rowCount = WindowManager.shared.audioEngine.playlist.count
         scrollOffset = placement.offset(itemTop: CGFloat(focusIndex) * itemHeight, itemHeight: itemHeight,

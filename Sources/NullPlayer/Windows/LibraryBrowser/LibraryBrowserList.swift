@@ -130,8 +130,10 @@ final class LibraryBrowserList {
             toggleExpand: { [unowned self] in model.toggleExpand($0) },
             play: { [unowned self] in actions.activate($0) },
             menu: { [unowned self] row, event in
-                // As a right-click on the row in the list: select it, then its menu.
-                if let index = model.displayItems.firstIndex(where: { $0.id == row.id }) { model.selectedIndices = [index] }
+                // As a right-click on the row in the list: select it unless already selected, then its menu.
+                if let index = model.displayItems.firstIndex(where: { $0.id == row.id }), !model.selectedIndices.contains(index) {
+                    model.selectedIndices = [index]
+                }
                 popUp(actions.contextMenu(for: row), with: event)
             },
             albumInfo: { [unowned self] in actions.playable(for: $0).flatMap(LibraryAlbumInfo.init) },
@@ -486,7 +488,7 @@ final class LibraryBrowserList {
                 actions.runOnSelection(.playNext)
             } else if event.modifierFlags.contains(.option) {
                 actions.runOnSelection(.addToQueue)
-            } else if model.selectedIndices.count > 1 {
+            } else if model.selectedIndices.count > 1, model.selectedItems.contains(where: { actions.playable(for: $0) != nil }) {
                 actions.runOnSelection(.play)
             } else if let selected {
                 actions.activate(items[selected])

@@ -361,7 +361,7 @@ play verbs and Assign EQ Profile read every selected row that plays (`selectedPl
 EQ keeps those at the clicked row's level), Remove / Delete read their own kind (tracks, albums,
 artists, movies, episodes, seasons, shows). `resolver(for:)` over several rows queues their tracks in
 list order, a track an earlier row gave (an open album and its own track) once. Enter with several
-rows selected, Shift+Enter and Option+Enter go through `runOnSelection`. A new row action that can
+rows selected plays them through `runOnSelection` when any of them plays; with none playable (radio stations) Enter activates the top selected row, as with one row. Shift+Enter and Option+Enter go through `runOnSelection`. A new row action that can
 take several rows uses `selection`, never `selectedIndices.first` — a `Set`'s first is arbitrary.
 
 ### Library browser sort is per tab
