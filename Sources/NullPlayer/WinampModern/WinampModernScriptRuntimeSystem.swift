@@ -8,6 +8,16 @@ import Foundation
 /// Split out of `WinampModernScriptRuntime.swift`; see
 /// `skills/winamp-modern-skin-guide/reference/compatibility/maki-surface.md`.
 extension WinampModernScriptRuntime {
+    /// The length a script reads from `getPlayItemLength`, in seconds. A playing or paused radio
+    /// stream has no duration, but PionNer's VU animation only runs while that is `> 0` (#877), so
+    /// it answers the next whole hour past the position, always ahead of it, which keeps a
+    /// `getPosition()/getPlayItemLength()` ratio under 1. Stopped still answers 0. Only scripts see
+    /// this: the seek bar and the `length` metadata key keep the real duration.
+    static func scriptDuration(of host: WinampModernHost) -> TimeInterval {
+        guard host.isStream, host.duration <= 0, host.playbackState != .stopped else { return host.duration }
+        return (max(0, host.currentTime) / 3600).rounded(.down) * 3600 + 3600
+    }
+
     /// `newGroup`, `newGroupAsLayout` and `GroupList.instantiate` for a group the skin never defined:
     /// Winamp answers NULL and the script carries on. 19 skins ask for one (machina's frames name a
     /// `component.content.group` it dropped), and a throw aborted the rest of each handler.
@@ -301,7 +311,7 @@ extension WinampModernScriptRuntime {
             return .null
         }
         table.add("getplayitemlength", 0) { runtime, call in
-            .integer(WinampModernScriptRuntime.milliseconds(runtime.host.duration))
+            .integer(WinampModernScriptRuntime.milliseconds(WinampModernScriptRuntime.scriptDuration(of: runtime.host)))
         }
         // The number of tracks in the queue, from the same snapshot `PE_Info` is built from, so a
         // skin that shows both cannot disagree with itself. Defix's playlist box reads it directly

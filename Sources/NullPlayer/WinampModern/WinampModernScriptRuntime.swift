@@ -320,7 +320,9 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
 
     /// A host time in seconds as the milliseconds Winamp's script API reports — the single place the
     /// conversion happens, so `getPosition`, `getPlayItemLength` and the `length` metadata key cannot
-    /// drift apart. Clamped, because a skin's Int is 32-bit and a stream reports no duration at all.
+    /// drift apart in unit. The one deliberate divergence is a stream's artificial length, which
+    /// `getPlayItemLength` alone answers (`scriptDuration`). Clamped, because a skin's Int is 32-bit
+    /// and a stream reports no duration at all.
     static func milliseconds(_ seconds: TimeInterval) -> Int32 {
         guard seconds.isFinite, seconds > 0 else { return 0 }
         return Int32(clamping: Int64((seconds * 1000).rounded()))

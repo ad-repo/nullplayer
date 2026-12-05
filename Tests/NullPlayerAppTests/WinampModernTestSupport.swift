@@ -52,7 +52,7 @@ extension XCTestCase {
     }
 
     /// An opaque white PNG of `width`x`height` pixels, for a fixture bitmap the resource cache has to
-    /// serve: a `$solid` bitmap is a colour, and `WasabiResourceCache.bitmap(identifier:)` has no image for it.
+    /// serve from a file. A `$solid` bitmap needs no file: the cache generates its pixels from its `color`.
     func whitePNG(width: Int, height: Int) throws -> Data {
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
         let image = try pixels.withUnsafeMutableBytes { bytes -> CGImage in
