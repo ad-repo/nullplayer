@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "clip.peak",
+  "kind": "clip",
+  "category": "groove",
+  "tags": ["boom", "high-energy"],
+  "clip": "Boom_Dance",
+  "clipBpm": 120,
+  "intensity": {"min": 0.3, "max": 1.0},
+  "fallback": ["hiphop.bounce"]
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "chillout.style",
+  "name": "Chillout",
+  "bpmRange": {"min": 60, "max": 100},
+  "energy": {"target": 0.3, "width": 0.5},
+  "minConfidence": 0.4,
+  "phrasePool": [
+    {"phrase": "chillout.slow-wave-eight", "weight": 4},
+    {"phrase": "chillout.hand-sway", "weight": 2},
+    {"phrase": "chillout.sway-and-float", "weight": 3},
+    {"phrase": "chillout.shoulder-float", "weight": 2},
+    {"phrase": "rokoko.gentle-sway-full", "weight": 2},
+    {"phrase": "rokoko.gentle-sway-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.gentle-sway-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.gentle-sway-steps", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-full", "weight": 2},
+    {"phrase": "rokoko.with-drink-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-steps", "weight": 2, "menuOnly": true}
+  ]
+}

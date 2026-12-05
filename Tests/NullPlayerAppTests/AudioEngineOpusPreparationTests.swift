@@ -143,8 +143,9 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
         let (engine, restorePreferences) = makeEngine()
         defer { engine.clearPlaylist(); restorePreferences() }
         let old = try TestAudioFile.temporaryWAV(seconds: 5, tone: true)
-        let corrupt = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
-        let secondBad = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
+        let folder = try WMPSkinTestSupport.temporaryDirectory()
+        let corrupt = folder.appendingPathComponent("\(UUID()).m4a")
+        let secondBad = folder.appendingPathComponent("\(UUID()).m4a")
         defer {
             try? FileManager.default.removeItem(at: secondBad)
             try? FileManager.default.removeItem(at: old)
@@ -169,8 +170,9 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
     func testAPlayThatFailsThroughTheLastTrackExhaustsTheQueue() throws {
         let (engine, restorePreferences) = makeEngine()
         defer { engine.clearPlaylist(); restorePreferences() }
-        let corrupt = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
-        let secondBad = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
+        let folder = try WMPSkinTestSupport.temporaryDirectory()
+        let corrupt = folder.appendingPathComponent("\(UUID()).m4a")
+        let secondBad = folder.appendingPathComponent("\(UUID()).m4a")
         defer {
             try? FileManager.default.removeItem(at: corrupt)
             try? FileManager.default.removeItem(at: secondBad)
@@ -187,7 +189,7 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
     func testPlayNowSkipsBadM4AWithinItsBoundAndStartsTheOpusSuccessor() throws {
         let (engine, restorePreferences) = makeEngine()
         defer { engine.clearPlaylist(); restorePreferences() }
-        let corrupt = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
+        let corrupt = try WMPSkinTestSupport.temporaryDirectory().appendingPathComponent("\(UUID()).m4a")
         defer { try? FileManager.default.removeItem(at: corrupt) }
         try Data("not MPEG-4".utf8).write(to: corrupt)
         engine.playNow([Track(url: corrupt), Track(url: opusURL)])
@@ -386,8 +388,9 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
         AudioEngine.isHeadless = true
         defer { engine.clearPlaylist(); restorePreferences(); AudioEngine.isHeadless = oldHeadless }
         let old = try TestAudioFile.temporaryWAV(seconds: 5, tone: true)
-        let corrupt = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
-        let film = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).mp4")
+        let folder = try WMPSkinTestSupport.temporaryDirectory()
+        let corrupt = folder.appendingPathComponent("\(UUID()).m4a")
+        let film = folder.appendingPathComponent("\(UUID()).mp4")
         defer { [old, corrupt, film].forEach { try? FileManager.default.removeItem(at: $0) } }
         try Data("not audio".utf8).write(to: corrupt)
         try Data("not video".utf8).write(to: film)

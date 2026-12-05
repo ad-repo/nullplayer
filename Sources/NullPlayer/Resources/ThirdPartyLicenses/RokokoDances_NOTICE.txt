@@ -1,0 +1,8 @@
+Rokoko recorded dances (in the Dancer's dance content)
+======================================================
+
+The recorded dances of MilkDrop 3.0.S's dance content (motions/rokoko,
+phrases/rokoko, and the flow pieces motions/flow with their join graph
+flow/graph.json) come from six dances of Rokoko's free motion-capture dance
+packs (https://www.rokoko.com/resources), retargeted, cut into loops and pieces
+by MilkDrop 3.0.S. Rokoko's free resources allow commercial use.

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "char.dog-head",
+  "match": {"file": "dog.glb"},
+  "joints": {
+    "Neck": {
+      "bone": "dog_neck_01",
+      "limitsDeg": {"x": [-20, 20], "y": [-30, 30], "z": [-10, 10]}
+    },
+    "Head": {
+      "bone": "dog_head",
+      "limitsDeg": {"x": [-18, 18], "y": [-25, 25], "z": [-12, 12]}
+    }
+  },
+  "capabilities": ["head-isolation"],
+  "fallback": ["core.head-nod"]
+}

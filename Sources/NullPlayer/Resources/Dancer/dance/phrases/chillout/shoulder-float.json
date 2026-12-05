@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "chillout.shoulder-float",
+  "lengthCounts": 16,
+  "intensity": 0.45,
+  "energy": {"target": 0.3, "width": 0.5},
+  "repeat": {"min": 1, "max": 2},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "chillout.slow-wave", "role": "primary", "start": 0, "end": 8, "regions": ["core", "head"]},
+    {"motion": "core.shoulder-roll", "role": "primary", "start": 0, "end": 8, "regions": ["leftArm", "rightArm"]},
+    {"motion": "chillout.slow-wave", "role": "primary", "start": 8, "end": 16, "regions": ["core", "leftArm", "rightArm"]},
+    {"motion": "core.head-isolation", "role": "primary", "start": 8, "end": 16}
+  ]
+}

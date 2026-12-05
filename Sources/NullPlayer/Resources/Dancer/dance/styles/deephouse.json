@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "deephouse.style",
+  "name": "Deep House",
+  "bpmRange": {"min": 110, "max": 125},
+  "countRates": [1, 0.5],
+  "energy": {"target": 0.5, "width": 0.5},
+  "minConfidence": 0.5,
+  "phrasePool": [
+    {"phrase": "deephouse.groove-eight", "weight": 4},
+    {"phrase": "deephouse.roll-and-two-step", "weight": 3},
+    {"phrase": "deephouse.smooth-sway", "weight": 2},
+    {"phrase": "rokoko.dancing-medium-full", "weight": 2},
+    {"phrase": "rokoko.dancing-medium-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.dancing-medium-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.dancing-medium-steps", "weight": 2, "menuOnly": true}
+  ]
+}

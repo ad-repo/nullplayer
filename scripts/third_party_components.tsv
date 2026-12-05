@@ -43,7 +43,7 @@ goom	Goom (Goom2k26)	LGPL-2.1-only	Copyright (c) 2000-2003 Jean-Christophe Hoelt
 goom2k4	Goom 2k4 (goom2k4-0)	LGPL-2.1-or-later	Copyright (c) 2000-2004 Jean-Christophe Hoelt, Guillaume Borios	https://sourceforge.net/projects/goom/	2k4-0 (adapted source)	ThirdPartyLicenses/licenses/LGPL-2.1.txt	-
 corona	Corona (libvisual-plugins)	GPL-2.0-or-later	Copyright (C) 2000, 2001 Richard Ashburn; Jean-Christophe Hoelt, Dennis Smit	https://github.com/Libvisual/libvisual	libvisual-plugins actor_corona, corona.cpp 1.10 (2006); used under GPL-3.0 (adapted source)	ThirdPartyLicenses/licenses/GPL-3.0.txt	-
 eel2	EEL2 (WDL, used by AVS)	Zlib	Copyright (C) 2005 and later Cockos Incorporated; NS-EEL (C) 1999-2003 Nullsoft, Inc.	https://www.cockos.com/wdl/	vendored by vis_avs 1cee1f3 (adapted source)	ThirdPartyLicenses/EEL2_LICENSE.txt	-
-nlohmann-json	JSON for Modern C++ (used by AVS)	MIT	Copyright (c) 2013-2022 Niels Lohmann	https://github.com/nlohmann/json	vendored by vis_avs 1cee1f3	ThirdPartyLicenses/nlohmann_json_LICENSE.txt	-
+nlohmann-json	JSON for Modern C++ (used by AVS and the Dancer)	MIT	Copyright (c) 2013-2022 Niels Lohmann	https://github.com/nlohmann/json	vendored by vis_avs 1cee1f3; 3.11.3 vendored by MilkDrop 3.0.S	ThirdPartyLicenses/nlohmann_json_LICENSE.txt	-
 stb_image	stb_image (used by AVS)	MIT OR Unlicense	Copyright (c) 2017 Sean Barrett	https://github.com/nothings/stb	vendored by vis_avs 1cee1f3	ThirdPartyLicenses/stb_image_LICENSE.txt	-
 pevents	pevents (used by AVS)	MIT	Copyright (C) 2011 - 2022 by NeoSmart Technologies	https://github.com/neosmart/pevents	vendored by vis_avs 1cee1f3	ThirdPartyLicenses/pevents_LICENSE.txt	-
 sse2neon	sse2neon (used by AVS on arm64)	MIT	Copyright (c) 2015-2024 SSE2NEON Contributors	https://github.com/DLTcollab/sse2neon	v1.8.0	ThirdPartyLicenses/sse2neon_LICENSE.txt	-
@@ -51,6 +51,9 @@ flow	Flow	MIT (upstream; clean-room reimplementation)	Copyright (c) 2026 flow co
 cava	Cava	MIT (upstream; clean-room reimplementation)	Copyright (c) 2015 Karl Stavestrand	https://github.com/karlstav/cava	clean-room algorithm reference (no code bundled)	ThirdPartyLicenses/cava_NOTICE.txt	-
 webamp-modern	Webamp Modern	MIT	Copyright (c) 2015 Jordan Eldredge	https://github.com/captbaritone/webamp	5f56a5369c3e2346f4f6e045f214856ef9abaad4 (behavioral reference; no code bundled)	ThirdPartyLicenses/WebampModern_LICENSE.txt	-
 fft-nullsoft	Nullsoft FFT	BSD-3-Clause	Copyright 2005-2013 Nullsoft, Inc.	https://github.com/WACUP/vis_classic	bundled source	ThirdPartyLicenses/FFTNullsoft_LICENSE.txt	-
+milkdrop3-suri	MilkDrop 3.0.S dancing figure (dance engine and dance content)	BSD-3-Clause	Copyright (c) 2026 SaarSin	https://github.com/SaarSin/MilkDrop3-SURI	f629dfb40f9f566e5698893e36f8c1e4c610e345 (adapted source)	ThirdPartyLicenses/MilkDrop3SURI_LICENSE.txt	-
+cgltf	cgltf (used by the Dancer)	MIT	Copyright (c) 2018-2021 Johannes Kuhlmann	https://github.com/jkuhlmann/cgltf	1.14 (vendored by MilkDrop 3.0.S)	ThirdPartyLicenses/cgltf_LICENSE.txt	-
+ufbx	ufbx (the Dancer's FBX character converter)	MIT	Copyright (c) 2020 Samuli Raivio	https://github.com/ufbx/ufbx	0.23.1 (commit 1d097696e33b367bb3152b175aeb2d95193f9b6e)	ThirdPartyLicenses/ufbx_LICENSE.txt	-
 facekit	FaceKit (Panic Audion face viewer)	GPL-3.0-or-later	Copyright 2020-2021 Panic Inc.	https://gitlab.com/panicinc/facekit	5b7c847 (adapted source)	ThirdPartyLicenses/licenses/GPL-3.0.txt	-
 #
 # === Fonts and bundled assets ===
@@ -102,4 +105,8 @@ audion-font-orchis-5	Orchis 5 (Audion face font, original)	LicenseRef-Freeware	s
 audion-font-orchis-6	Orchis 6 (Audion face font, original)	LicenseRef-Freeware	see NOTICE.txt	https://download.panic.com/audion/faces/	bundled	Fonts/AudionFaces/Orchis 6/NOTICE.txt	-
 audion-font-roundstyle-regular	Roundstyle-Regular (Audion face font, original)	LicenseRef-Freeware	see NOTICE.txt	https://download.panic.com/audion/faces/	bundled	Fonts/AudionFaces/Roundstyle-Regular/NOTICE.txt	-
 audion-font-squarodynamic-08	Squarodynamic 08 (Audion face font, original)	LicenseRef-Freeware-NonCommercial	Squarodynamic, ©2000, Font•a•licious Fonts.	https://download.panic.com/audion/faces/	bundled	Fonts/AudionFaces/Squarodynamic 08/NOTICE.txt	-
+aistpp	AIST++ dance motions (Dancer content)	CC-BY-4.0	Copyright Google LLC (AIST++ annotations)	https://google.github.io/aistplusplus_dataset/	retargeted by MilkDrop 3.0.S; six styles converted by NullPlayer with its converter	ThirdPartyLicenses/AISTpp_NOTICE.txt	-
+rokoko-dances	Rokoko free dance recordings (Dancer content)	LicenseRef-Rokoko-Free	Rokoko Electronics ApS	https://www.rokoko.com/resources	retargeted by MilkDrop 3.0.S	ThirdPartyLicenses/RokokoDances_NOTICE.txt	-
+kaykit-skeletons	KayKit Character Pack: Skeletons (the Dancer's Minion character)	CC0-1.0	Copyright waived: Kay Lousberg (www.kaylousberg.com)	https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0	1.0 (Skeleton_Minion, meshes merged, clips trimmed)	Dancer/models/minion/LICENSE.txt	-
+rocketbox	Microsoft Rocketbox Avatar Library (the Dancer's Rocketbox characters)	MIT	Copyright (c) 2020 Microsoft	https://github.com/microsoft/Microsoft-Rocketbox	Male_Adult_01, Female_Adult_01 bundled (converted in-app: one mesh, colour maps atlased); the rest downloaded on demand	Dancer/models/rocketbox-male-adult-01/LICENSE.txt	-
 smear	Smear 1.2 (Sonique visualizer)	LicenseRef-Smear	Copyright (c) 1999, 2000, 2006 Michael Landers and Samuel Graenacher	https://support.xmplay.com/files/11/smear.source.zip?v=791201	Smear 1.2 source and scripts (adapted source)	Smear/LICENSE.TXT	-

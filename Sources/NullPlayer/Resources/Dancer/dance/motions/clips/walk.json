@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "clip.walk",
+  "kind": "clip",
+  "category": "step",
+  "tags": ["walk"],
+  "clip": "Walking",
+  "clipBpm": 100,
+  "intensity": {"min": 0.3, "max": 1.0},
+  "fallback": ["core.knee-bounce"]
+}

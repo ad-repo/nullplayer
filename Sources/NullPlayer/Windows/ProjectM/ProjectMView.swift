@@ -548,6 +548,8 @@ class ProjectMView: NSView, VisualizationMenuTarget {
     func handleVisualizationKeyDown(_ event: NSEvent) -> Bool {
         if isPresetRatingOverlayVisible, presetRatingOverlay.handleKey(event.keyCode) { return true }
 
+        if DancerSession.shared.handleKey(event, in: self) { return true }
+
         // Check for modifier keys
         let hasShift = event.modifierFlags.contains(.shift)
 

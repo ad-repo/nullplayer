@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "house.shuffle",
+  "kind": "tracks",
+  "category": "step",
+  "tags": ["step", "legs"],
+  "durationCounts": 2,
+  "loop": true,
+  "requiredJoints": ["Hips", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"],
+  "optionalJoints": ["Spine", "LeftFoot", "RightFoot", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.step-touch", "core.knee-bounce"],
+  "tracks": [
+    {
+      "joint": "Hips",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [3, 0, 0]},
+        {"count": 0.5, "value": [0, 0, -4]},
+        {"count": 1, "value": [3, 0, 0]},
+        {"count": 1.5, "value": [0, 0, 4]},
+        {"count": 2, "value": [3, 0, 0]}
+      ]
+    },
+    {
+      "joint": "Hips",
+      "property": "translationH",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, -0.023, 0]},
+        {"count": 0.5, "value": [-0.012, -0.004, 0]},
+        {"count": 1, "value": [0, -0.023, 0]},
+        {"count": 1.5, "value": [0.012, -0.004, 0]},
+        {"count": 2, "value": [0, -0.023, 0]}
+      ]
+    },
+    {
+      "joint": "Spine",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [6, 0, 0]},
+        {"count": 0.5, "value": [3, -6, 0]},
+        {"count": 1, "value": [6, 0, 0]},
+        {"count": 1.5, "value": [3, 6, 0]},
+        {"count": 2, "value": [6, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftUpperLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-19, 0, 0]},
+        {"count": 0.5, "value": [-28, 0, 5.4]},
+        {"count": 1, "value": [-19, 0, 0]},
+        {"count": 1.5, "value": [0, 0, -5.4]},
+        {"count": 2, "value": [-19, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftLowerLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [32, 0, 0]},
+        {"count": 0.5, "value": [52, 0, 0]},
+        {"count": 1, "value": [32, 0, 0]},
+        {"count": 1.5, "value": [0, 0, 0]},
+        {"count": 2, "value": [32, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftFoot",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-16, 0, 0]},
+        {"count": 0.5, "value": [-10, 0, 0]},
+        {"count": 1, "value": [-16, 0, 0]},
+        {"count": 1.5, "value": [0, 0, 0]},
+        {"count": 2, "value": [-16, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightUpperLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-19, 0, 0]},
+        {"count": 0.5, "value": [0, 0, 5.4]},
+        {"count": 1, "value": [-19, 0, 0]},
+        {"count": 1.5, "value": [-28, 0, -5.4]},
+        {"count": 2, "value": [-19, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightLowerLeg",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [32, 0, 0]},
+        {"count": 0.5, "value": [0, 0, 0]},
+        {"count": 1, "value": [32, 0, 0]},
+        {"count": 1.5, "value": [52, 0, 0]},
+        {"count": 2, "value": [32, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightFoot",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-16, 0, 0]},
+        {"count": 0.5, "value": [0, 0, 0]},
+        {"count": 1, "value": [-16, 0, 0]},
+        {"count": 1.5, "value": [-10, 0, 0]},
+        {"count": 2, "value": [-16, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftUpperArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 4]},
+        {"count": 0.5, "value": [22, 0, 4]},
+        {"count": 1, "value": [0, 0, 4]},
+        {"count": 1.5, "value": [-22, 0, 4]},
+        {"count": 2, "value": [0, 0, 4]}
+      ]
+    },
+    {
+      "joint": "LeftLowerArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-50, 0, 0]},
+        {"count": 0.5, "value": [-36, 0, 0]},
+        {"count": 1, "value": [-50, 0, 0]},
+        {"count": 1.5, "value": [-64, 0, 0]},
+        {"count": 2, "value": [-50, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightUpperArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, -4]},
+        {"count": 0.5, "value": [-22, 0, -4]},
+        {"count": 1, "value": [0, 0, -4]},
+        {"count": 1.5, "value": [22, 0, -4]},
+        {"count": 2, "value": [0, 0, -4]}
+      ]
+    },
+    {
+      "joint": "RightLowerArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-50, 0, 0]},
+        {"count": 0.5, "value": [-64, 0, 0]},
+        {"count": 1, "value": [-50, 0, 0]},
+        {"count": 1.5, "value": [-36, 0, 0]},
+        {"count": 2, "value": [-50, 0, 0]}
+      ]
+    }
+  ]
+}

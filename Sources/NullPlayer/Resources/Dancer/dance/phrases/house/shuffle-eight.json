@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "house.shuffle-eight",
+  "lengthCounts": 8,
+  "intensity": 0.65,
+  "energy": {"target": 0.65, "width": 0.5},
+  "repeat": {"min": 2, "max": 3},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "house.shuffle", "role": "primary", "start": 0, "end": 4},
+    {"motion": "house.groove-step", "role": "primary", "start": 4, "end": 8},
+    {"motion": "core.head-nod", "role": "accent", "weight": 0.5}
+  ]
+}

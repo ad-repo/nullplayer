@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.style",
+  "name": "Hip-Hop",
+  "bpmRange": {"min": 70, "max": 110},
+  "countRates": [1, 0.5],
+  "energy": {"target": 0.55, "width": 0.6},
+  "minConfidence": 0.5,
+  "phrasePool": [
+    {"phrase": "hiphop.bounce-eight", "weight": 4},
+    {"phrase": "hiphop.groove", "weight": 2},
+    {"phrase": "hiphop.bounce-and-wave", "weight": 2},
+    {"phrase": "hiphop.rock-and-pop", "weight": 2},
+    {"phrase": "hiphop.roll-and-step", "weight": 2},
+    {"phrase": "rokoko.robot-full", "weight": 2},
+    {"phrase": "rokoko.robot-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.robot-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.robot-steps", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-full", "weight": 2},
+    {"phrase": "rokoko.with-drink-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.with-drink-steps", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.twist-full", "weight": 2},
+    {"phrase": "rokoko.twist-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.twist-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.twist-steps", "weight": 2, "menuOnly": true}
+  ]
+}
