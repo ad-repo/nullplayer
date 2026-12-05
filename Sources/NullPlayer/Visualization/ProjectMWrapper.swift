@@ -396,7 +396,9 @@ class ProjectMWrapper: VisualizationEngine {
         // If projectm_opengl_render_frame SIGSEGVs/SIGBUSes on ANY frame — the first or the
         // ten-thousandth, including the #328 late null-texture deref — the signal handler
         // writes the sentinel naming this preset, and it is blacklisted on the next launch.
+        let target = DancerOverlay.currentTarget()  // before the render, which leaves 0 bound
         projectm_opengl_render_frame(h)
+        present(into: target, width: viewportWidth, height: viewportHeight)
         #endif
     }
     

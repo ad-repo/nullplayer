@@ -26,6 +26,9 @@ protocol CubeTurntableHost: AnyObject {
 /// Idle Rotation. Both cubes use it — cPro-Cube (`CubeWindowController`) and the Viz Cube
 /// (`VizCubeWindowController`).
 final class CubeTurntable {
+    /// The hover hint on every face of either cube.
+    static let moveTooltip = "⌘-drag to move the cube"
+
     weak var host: CubeTurntableHost?
     var geometry: CubeGeometry
     /// The face snapped forward. Changes only when a snap settles.
