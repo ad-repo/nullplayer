@@ -12,6 +12,15 @@ enum EQProfileMenu {
         build(into: menu, level: level, current: scopes, resolve: resolve)
     }
 
+    /// The same for several library rows at `level`, each one's scopes as `addAssignItem(scopes:)`
+    /// takes them: ticks show only when every row has scopes.
+    static func addAssignItem(to menu: NSMenu, level: EQProfileLevel, rowScopes: [[[EQProfileScope]]?],
+                              resolve: @escaping @MainActor () async throws -> [Track]) {
+        let known = rowScopes.compactMap { $0 }
+        addAssignItem(to: menu, level: level, scopes: known.count == rowScopes.count ? known.flatMap { $0 } : nil,
+                      resolve: resolve)
+    }
+
     /// Tracks already in hand (a radio station, a downloaded video): what is set at `level` is
     /// ticked — a dash on each setting a mixed selection holds — and a setting inherited from below
     /// is shown on top.

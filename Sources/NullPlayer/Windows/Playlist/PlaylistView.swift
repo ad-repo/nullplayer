@@ -21,7 +21,9 @@ class PlaylistView: NSView {
     var selectedIndices: Set<Int> = []
 
     /// The anchor index for shift-selection (where shift-click range starts from)
-    var selectionAnchor: Int?
+    var selectionAnchor: Int? { didSet { selectionFocus = selectionAnchor } }
+    /// The end a shift-extension last reached: the end Shift+arrow moves. The anchor is the other end.
+    private var selectionFocus: Int?
 
     /// A press on a row, which dragging turns into moving the selection.
     private var rowDrag: PlaylistRowDrag?
@@ -1224,7 +1226,8 @@ class PlaylistView: NSView {
             let start = min(anchor, index)
             let end = max(anchor, index)
             selectedIndices = Set(start...end)
-            // Don't update anchor - shift-click extends from existing anchor
+            // Don't update anchor - shift-click extends from existing anchor; the clicked row is the far end
+            selectionFocus = index
         } else if event.modifierFlags.contains(.command) {
             // Toggle selection
             if selectedIndices.contains(index) {
@@ -1467,7 +1470,7 @@ class PlaylistView: NSView {
 
     @objc func showFileInfo(_ sender: Any?) {
         // Show info for selected track
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         PlaylistMenuBuilder.showFileInfo(forTrackAt: index)
     }
 
@@ -1495,7 +1498,7 @@ class PlaylistView: NSView {
             removeSelected(nil)
 
         case 36: // Enter - play selected
-            if let index = selectedIndices.first {
+            if let index = selectedIndices.min() {
                 engine.playTrack(at: index)
             }
 
@@ -1561,8 +1564,8 @@ class PlaylistView: NSView {
         // Determine the current focus index (where we navigate from)
         let currentFocus: Int
         if let anchor = selectionAnchor, selectedIndices.contains(anchor) {
-            // Use the selection anchor if it's still selected
-            currentFocus = anchor
+            let focus = selectionFocus.flatMap { selectedIndices.contains($0) ? $0 : nil }
+            currentFocus = extend ? focus ?? anchor : anchor
         } else if direction < 0 {
             // Moving up: start from the topmost selected item
             currentFocus = selectedIndices.min() ?? 0
@@ -1591,12 +1594,14 @@ class PlaylistView: NSView {
         let start = min(anchor, targetIndex)
         let end = max(anchor, targetIndex)
         selectedIndices = Set(start...end)
-        // Keep anchor unchanged so user can continue extending
+        // Keep anchor unchanged so user can continue extending; the focus moves to the new end
+        selectionFocus = targetIndex
     }
 
     /// Scroll the current selection on screen.
     func scrollToSelection(_ placement: PlayingRowPlacement = .edge) {
-        guard let focusIndex = selectionAnchor ?? selectedIndices.min() else { return }
+        // The moving end of a Shift-extension, else the anchor (focus resets to the anchor when it changes).
+        guard let focusIndex = selectionFocus.flatMap({ selectedIndices.contains($0) ? $0 : nil }) ?? selectionAnchor ?? selectedIndices.min() else { return }
         let listHeight = effectiveWindowSize.height - Layout.titleBarHeight - Layout.bottomBarHeight
         let rowCount = WindowManager.shared.audioEngine.playlist.count
         scrollOffset = placement.offset(itemTop: CGFloat(focusIndex) * itemHeight, itemHeight: itemHeight,
@@ -1640,7 +1645,7 @@ class PlaylistView: NSView {
     }
 
     @objc func playSelected(_ sender: Any?) {
-        guard let index = selectedIndices.first else { return }
+        guard let index = selectedIndices.min() else { return }
         WindowManager.shared.audioEngine.playTrack(at: index)
     }
 
