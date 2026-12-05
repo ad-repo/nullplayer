@@ -26,18 +26,18 @@ final class ProjectMPresetRatingsStoreTests: XCTestCase {
         store.setFavorite(false, forPresetPath: "/p/c.milk", presetName: "c")
         XCTAssertEqual(store.rating(forPresetPath: "/p/a.milk"), 4)
         XCTAssertEqual(store.rating(forPresetPath: "/p/b.milk"), 5)  // clamped
-        store.waitForPendingWrites()
+        store.flushPendingWrites()
 
         let relaunched = ProjectMPresetRatingsStore(databaseURL: dbURL)
-        relaunched.waitForPendingWrites()  // the load
+        relaunched.flushPendingWrites()  // the load
         XCTAssertEqual(relaunched.ratings(forPresetPaths: ["/p/a.milk", "/p/b.milk", "/p/x.milk"]),
                        ["/p/a.milk": 4, "/p/b.milk": 5])
         XCTAssertEqual(relaunched.favoritePresetPaths(forPresetPaths: ["/p/a.milk", "/p/c.milk"]), ["/p/a.milk"])
 
         relaunched.setRating(0, forPresetPath: "/p/a.milk", presetName: "a")
-        relaunched.waitForPendingWrites()
+        relaunched.flushPendingWrites()
         let again = ProjectMPresetRatingsStore(databaseURL: dbURL)
-        again.waitForPendingWrites()
+        again.flushPendingWrites()
         XCTAssertEqual(again.rating(forPresetPath: "/p/a.milk"), 0)
         XCTAssertTrue(again.isFavorite(forPresetPath: "/p/a.milk"))
     }

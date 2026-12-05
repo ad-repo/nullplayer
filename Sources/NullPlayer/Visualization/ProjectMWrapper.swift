@@ -60,6 +60,10 @@ class ProjectMWrapper: VisualizationEngine {
     /// This engine's `ProjectMPresetLibrary.didChangeNotification` observer.
     private var libraryObserver: NSObjectProtocol?
 
+    /// Called on main after a scan is applied and its preset chosen, so the host can re-read the
+    /// current preset (the seam's `enginePresetDidChange` only fires for changes made through it).
+    var onPresetListApplied: (() -> Void)?
+
     /// Lock for thread-safe PCM updates
     private let pcmLock = NSLock()
     
@@ -499,21 +503,22 @@ class ProjectMWrapper: VisualizationEngine {
     /// - Parameters:
     ///   - index: Preset index
     ///   - smoothTransition: Ignored (always hard-cut for safety); kept for API compatibility
-    func loadPreset(at index: Int, smoothTransition: Bool = true) {
+    ///   - force: Skips the rate limit (a window rebuild's restoration must not be dropped by it)
+    func loadPreset(at index: Int, smoothTransition: Bool = true, force: Bool = false) {
         guard index >= 0 && index < presetFiles.count else {
             NSLog("ProjectMWrapper: Invalid preset index %d (count: %d)", index, presetFiles.count)
             return
         }
-        
+
         #if canImport(CProjectM)
         guard handle != nil else {
             NSLog("ProjectMWrapper: No projectM handle available")
             return
         }
-        
+
         // Rate limiting: ignore preset changes that are too close together
         let timeSinceLastChange = CFAbsoluteTimeGetCurrent() - _lastPresetChangeTime
-        if timeSinceLastChange < minTimeBetweenPresetChanges && _presetLoaded {
+        if !force && timeSinceLastChange < minTimeBetweenPresetChanges && _presetLoaded {
             return
         }
         
@@ -524,7 +529,7 @@ class ProjectMWrapper: VisualizationEngine {
         
         // Double-check rate limiting inside the lock (in case of concurrent calls)
         let timeSinceLastChangeLocked = CFAbsoluteTimeGetCurrent() - _lastPresetChangeTime
-        if timeSinceLastChangeLocked < minTimeBetweenPresetChanges && _presetLoaded {
+        if !force && timeSinceLastChangeLocked < minTimeBetweenPresetChanges && _presetLoaded {
             renderLock.unlock()
             return
         }
@@ -681,14 +686,19 @@ extension ProjectMWrapper {
             if !self.hasPresetList {
                 self.selectionAfterScan = index
             } else if self.presetFiles.indices.contains(index) {
-                self.selectPreset(at: index, hardCut: true)
+                // Forced: a scan's startup load may have just landed, and the limiter would drop this.
+                self.loadPreset(at: index, smoothTransition: false, force: true)
             }
         }
     }
 
-    /// Swaps `scan`'s list in and loads the startup preset (or the one `restoreSelection` asked for).
+    /// Swaps `scan`'s list in. A rescan keeps the preset that is playing when the new list still has
+    /// it; otherwise it loads the startup preset (or the one `restoreSelection` asked for). Then
+    /// `onPresetListApplied` tells the host, whose preset state may have changed.
     private func apply(_ scan: ProjectMPresetScan) {
         dispatchPrecondition(condition: .onQueue(.main))
+        let playingPath = hasPresetList && presetFiles.indices.contains(_currentPresetIndex)
+            ? presetFiles[_currentPresetIndex] : nil
         // The render thread reads `presetFiles` under `renderLock`, so the swap happens under it.
         renderLock.lock()
         presetFiles = scan.presets
@@ -703,10 +713,12 @@ extension ProjectMWrapper {
 
         let restore = selectionAfterScan.flatMap { presetFiles.indices.contains($0) ? $0 : nil }
         selectionAfterScan = nil
-        if let index = restore ?? preferredDefaultPresetIndex() ?? (presetFiles.isEmpty ? nil : 0) {
+        let kept = playingPath.flatMap { scan.presets.firstIndex(of: $0) }
+        if let index = restore ?? kept ?? preferredDefaultPresetIndex() ?? (presetFiles.isEmpty ? nil : 0) {
             _currentPresetIndex = index
             loadPreset(at: index, smoothTransition: false)
         }
+        onPresetListApplied?()
     }
 }
 

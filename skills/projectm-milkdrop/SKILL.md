@@ -59,7 +59,8 @@ overlay, a skin's slot updates its selection.
   main, observes the notification, and applies the cached scan or starts the launch scan
   (`scanIfNeeded`). Applying swaps the list under `renderLock` (the render thread reads it there), hands
   the texture paths to the render thread (`_pendingTexturePaths`, applied in `renderFrame` before the next
-  preset load), and loads the startup preset.
+  preset load), and loads the preset that was playing when the new list still has it (so a rescan keeps
+  it), else the startup preset. Then `onPresetListApplied` tells the host (`enginePresetDidChange`).
 - `restoreSelection(_:)` (a window rebuild carrying the live preset across) waits for the first scan
   when it hasn't landed, through `selectionAfterScan`.
 - `rescan(prepare:completion:)` runs `prepare` on the queue first: **Restore Disabled ProjectM Presets**
@@ -70,7 +71,8 @@ overlay, a skin's slot updates its selection.
   once and SQLite on that queue, in order. A change made before the load lands wins over what was on
   disk (a cleared rating is kept as 0, a removed favorite as false, until relaunch). The library's first
   scan touches `shared` so the load starts beside it, ahead of the first menu. Never add a `queue.sync`
-  read: the menu builds its star titles from it on the main thread.
+  read: the menu builds its star titles from it on the main thread. Quit is the one blocking wait:
+  `applicationWillTerminate` calls `flushPendingWrites()` so a queued write is not lost at exit.
 
 ## Controls
 

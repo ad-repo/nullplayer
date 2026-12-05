@@ -369,6 +369,7 @@ class VisualizationGLView: NSOpenGLView {
             let pm = ProjectMWrapper(width: width, height: height)
             if pm.isAvailable {
                 // The list comes from the shared library, scanned off this thread; it lands on main.
+                pm.onPresetListApplied = { [weak self] in self?.enginePresetDidChange?() }  // before loadPresets: it is read on main
                 pm.loadPresets()
 
                 // Start with idle beat sensitivity (calmer until audio plays)

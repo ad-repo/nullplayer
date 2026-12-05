@@ -35,8 +35,10 @@ final class ProjectMPresetRatingsStore: @unchecked Sendable {  // `lock` guards 
         queue.async { self.openAndLoad(databaseURL) }
     }
 
-    /// Waits until every write so far has reached the database. For tests only: it blocks the caller.
-    func waitForPendingWrites() {
+    /// Waits until every write so far has reached the database. Called at quit (the process exits
+    /// right after, so queued writes would be lost) and by tests. It blocks the caller: never call it
+    /// from a menu or render path.
+    func flushPendingWrites() {
         queue.sync {}
     }
 

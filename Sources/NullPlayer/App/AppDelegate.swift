@@ -332,6 +332,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         MediaLibraryStore.shared.checkpoint()
         MediaLibraryStore.shared.close()
 
+        // Ratings and favorites are written on the store's queue; the process exits next, so wait for them.
+        ProjectMPresetRatingsStore.shared.flushPendingWrites()
+
         // Disarm ProjectM crash detection on a clean quit so a fault during/after teardown is
         // not blamed on the last preset. No file to remove: the sentinel is only written by the
         // crash-signal handler (never on a clean or killed exit). Process exit does not run
