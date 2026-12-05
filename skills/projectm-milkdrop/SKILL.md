@@ -24,49 +24,53 @@ existing persisted preferences; use `displayName` for user-facing text.
 
 ## Presets
 
-NullPlayer ships 100 bundled presets. The user adds one folder of their own `.milk` files (scanned
-recursively, beside the bundled ones; a `Textures` folder inside it joins the texture search path) from
-ProjectM's own items in the shared visualization menu (`VisualizationContextMenu.addProjectMItems`):
-**Choose ProjectM Preset Folder…**, then, once one is remembered (`RememberedFolder.isSet`, the saved
-setting alone, so a folder that has since gone can still be removed), **Show ProjectM Preset Folder**,
-**Rescan Presets** and **Use Bundled ProjectM Presets Only**. The folder is
-`ProjectMWrapper.customPresetsFolder`. (#223 dropped these items from the menus while their actions
-stayed, leaving no way to add presets until they were restored, #912.)
+NullPlayer ships 100 bundled presets. Users add their own the way they add skins: they drop `.milk` files
+in `~/Library/Application Support/NullPlayer/Presets/` (`ProjectMWrapper.userPresetsFolder`; scanned
+recursively, beside the bundled ones; a `Textures` folder inside it joins the texture search path).
+ProjectM's engine-only items in the shared menu (`ProjectMWrapper.addMenuItems`, in
+`Visualization/ProjectMPresetLibrary+Menu.swift`, targeting `ProjectMPresetLibrary`) are **Open Presets
+Folder...**, which makes the folder if needed and opens it in Finder like each skin family's Open Skins
+Folder..., and **Rescan Presets**, which reports the bundled and user counts. There is no folder picker
+and no remembered folder: the earlier `customPresetsFolder` setting (#223 dropped its menu items, #912)
+was replaced by the fixed folder.
 
-All of ProjectM's own items (Set Current to Default, Rate Current Preset, Favorites and the folder) target
-the engine view: their actions are in `Visualization/VisualizationGLView+ProjectMMenu.swift`, so no host
-repeats them. Picking a favorite goes through the preset seam (`selectEnginePreset`), so the host hears
-it through `enginePresetDidChange`: the windows close the rating overlay, a skin's slot updates its
-selection.
+Set Current to Default, Rate Current Preset and Favorites are built in the menu itself
+(`VisualizationContextMenu.addProjectMItems`, beside the star titles they share one ratings read with) and
+target the engine view: their actions are in `Visualization/VisualizationGLView+ProjectMMenu.swift`, so no
+host repeats them. `VisualizationGLView.currentProjectMPreset` is the playing preset as the ratings store
+keys it; the windows' rating overlay uses it too. Picking a favorite goes through the preset seam
+(`selectEnginePreset`), so the host hears it through `enginePresetDidChange`: the windows close the rating
+overlay, a skin's slot updates its selection.
 
-### The preset list is built off the main thread
+### The preset list: one library, scanned off the main thread
 
 **No disk access for presets runs on the main thread.** `ProjectMPresetScan.make()` (in
-`ProjectMWrapper.swift`) is the one place that touches the disk: the crash sentinel
-(`checkAndHandlePreviousCrash`), the bundled folder, the user's folder and its bookmark, the `Textures`
-check and the `.milk` walk (`milkFiles(in:)`, which drops crash-blacklisted presets). Both refuse the
-main queue with `dispatchPrecondition`.
+`ProjectMPresetLibrary.swift`) is the one place that touches the disk: the crash sentinel
+(`checkAndHandlePreviousCrash`), the bundled folder, the user's presets folder, the `Textures` check and the
+`.milk` walk (`milkFiles(in:)`, which drops crash-blacklisted presets). Both refuse the main queue with
+`dispatchPrecondition`.
 
-- `ProjectMWrapper.reloadPresets(completion:)` runs a scan on its serial `presetScanQueue` and applies
-  it on main: the list is swapped under `renderLock` (the render thread reads it there), the texture
-  paths are handed to the render thread (`_pendingTexturePaths`, applied in `renderFrame` before the
-  next preset load), and the startup preset loads. Scans land in the order they ran, so the newest
-  wins. An engine is created with an empty list and fills when its first scan lands.
+- **`ProjectMPresetLibrary.shared` owns the list.** The bundled folder, the user's presets folder and the crash
+  blacklist are app-wide, so one serial queue scans them and publishes the result (`scan`, on main) with
+  `didChangeNotification`. A rescan walks the folders once however many views run ProjectM (the
+  Visualizations window, a `.wal` skin's window, the Viz Cube's faces, a `.wmz`/Sonique slot), and an
+  engine created after the first scan starts from the cached one without walking again.
+- `ProjectMWrapper.loadPresets()` (called where the engine is created, on the render thread) hops to
+  main, observes the notification, and applies the cached scan or starts the launch scan
+  (`scanIfNeeded`). Applying swaps the list under `renderLock` (the render thread reads it there), hands
+  the texture paths to the render thread (`_pendingTexturePaths`, applied in `renderFrame` before the next
+  preset load), and loads the startup preset.
 - `restoreSelection(_:)` (a window rebuild carrying the live preset across) waits for the first scan
   when it hasn't landed, through `selectionAfterScan`.
-- A folder change reaches every view running ProjectM (the Visualizations window, a `.wal` skin's
-  window, the Viz Cube's faces, a `.wmz`/Sonique slot) through
-  `ProjectMWrapper.presetFoldersDidChangeNotification`. Each `VisualizationGLView` observes it and
-  rescans; the posting view (its `object`) rescans itself, with a completion for its alert.
-  **Restore Disabled ProjectM Presets** clears the blacklist off main and posts it with a nil object.
-- Choosing a folder counts it and writes its bookmark on a background queue; Show resolves the
-  bookmark there too. The menu asks only `isSet`.
+- `rescan(prepare:completion:)` runs `prepare` on the queue first: **Restore Disabled ProjectM Presets**
+  clears the blacklist (which deletes the sentinel file) that way. Open Presets Folder... makes the
+  folder on a global queue before opening it.
 - **Ratings and favorites** (`ProjectMPresetRatingsStore`, `projectm_preset_ratings.db`) are read from
   memory: the store opens and loads the database on its own serial queue, and a write updates memory at
   once and SQLite on that queue, in order. A change made before the load lands wins over what was on
-  disk (a cleared rating is kept as 0, a removed favorite as false, until relaunch). `reloadPresets`
-  touches `shared` so the load starts with the engine, ahead of its first menu. Never add a
-  `queue.sync` read: the menu builds its star titles from it on the main thread.
+  disk (a cleared rating is kept as 0, a removed favorite as false, until relaunch). The library's first
+  scan touches `shared` so the load starts beside it, ahead of the first menu. Never add a `queue.sync`
+  read: the menu builds its star titles from it on the main thread.
 
 ## Controls
 
@@ -181,7 +185,7 @@ libprojectM can SIGSEGV/SIGBUS on a buggy preset (bad shader compile, the null-t
 
 **Black screen**: ProjectM requires OpenGL 4.1; check Console.app for projectM init errors; try reloading presets. If the view was added to a window that was still hidden, the display link was never started at all — see **Rendering lifetime** under Technical; in a `.wal` skin's window the DEBUG line `WINAMP-MODERN-VIS: resume … rendering=<0/1>` answers it directly.
 
-**No presets loading**: verify preset files exist in bundle or custom folder; check folder permissions. The custom folder (`ProjectMWrapper.customPresetsFolder`) is a `RememberedFolder`: a security-scoped bookmark under `customPresetsFolder.bookmark`, so the sandboxed App Store build keeps it across a relaunch, with the plain `customPresetsFolder` path as the fallback.
+**No presets loading**: verify preset files exist in the bundle or in `~/Library/Application Support/NullPlayer/Presets/` (`ProjectMWrapper.userPresetsFolder`), and read the `ProjectMPresetLibrary: Scanned N bundled and M user presets` log line.
 
 **Fewer presets than expected / presets missing**: a preset that crashed on load was auto-disabled (see Crash Detection & Blacklist). Restore them via **Visuals → Visualizations → Restore Disabled ProjectM Presets**. If they were disabled by mistake rather than a real crash, they'll stay restored; a genuinely crashing preset disables itself again on next load.
 

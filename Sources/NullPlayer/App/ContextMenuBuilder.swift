@@ -4953,14 +4953,9 @@ class MenuActions: NSObject {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
-        // Clearing deletes the crash sentinel file, so it runs off the main thread; every view
-        // running ProjectM then rescans.
-        DispatchQueue.global(qos: .userInitiated).async {
-            ProjectMWrapper.clearCrashedPresetsBlacklist()
-            DispatchQueue.main.async {
-                NotificationCenter.default.post(name: ProjectMWrapper.presetFoldersDidChangeNotification, object: nil)
-            }
-        }
+        // Clearing deletes the crash sentinel file, so it runs on the library's queue, ahead of the
+        // rescan every view running ProjectM applies.
+        ProjectMPresetLibrary.shared.rescan(prepare: ProjectMWrapper.clearCrashedPresetsBlacklist)
 
         let done = NSAlert()
         done.messageText = "Presets Restored"

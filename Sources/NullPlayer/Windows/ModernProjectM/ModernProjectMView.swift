@@ -380,18 +380,8 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
         return String(repeating: "⭐", count: clamped) + String(repeating: "☆", count: 5 - clamped)
     }
 
-    private func currentPresetIdentity() -> (index: Int, name: String, path: String)? {
-        guard let visView = visualizationGLView, visView.isProjectMAvailable else { return nil }
-        let index = visView.projectMPresetIndex
-        let name = visView.currentPresetName
-        let path = visView.presetPath(at: index)
-        guard !path.isEmpty else { return nil }
-        return (index, name, path)
-    }
-    
-
     private func showPresetRatingOverlay() {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let currentRating = presetRatingsStore.rating(forPresetPath: preset.path)
         presetRatingDismissTask?.cancel()
         presetRatingDismissTask = nil
@@ -411,7 +401,7 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
     }
 
     private func submitCurrentPresetRating(_ ratingOnTenScale: Int) {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let rating = min(5, max(0, ratingOnTenScale / 2))
         presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
 

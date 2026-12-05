@@ -51,15 +51,15 @@ class ProjectMWrapper: VisualizationEngine {
     /// preset load (protected by renderLock).
     private var _pendingTexturePaths: [String]? = nil
 
-    /// The latest preset scan that landed (main thread). Nil until the first one does.
-    private var lastScan: ProjectMPresetScan?
+    /// Whether a library scan has been applied yet (main thread).
+    private var hasPresetList = false
 
     /// A preset index to select once the first scan lands (main thread): `restoreSelection`.
     private var selectionAfterScan: Int?
 
-    /// Where `reloadPresets` scans, one at a time and in order.
-    private let presetScanQueue = DispatchQueue(label: "ProjectMWrapper.presetScan", qos: .userInitiated)
-    
+    /// This engine's `ProjectMPresetLibrary.didChangeNotification` observer.
+    private var libraryObserver: NSObjectProtocol?
+
     /// Lock for thread-safe PCM updates
     private let pcmLock = NSLock()
     
@@ -214,6 +214,7 @@ class ProjectMWrapper: VisualizationEngine {
     }
     
     deinit {
+        if let libraryObserver { NotificationCenter.default.removeObserver(libraryObserver) }
         #if canImport(CProjectM)
         if let h = handle {
             projectm_destroy(h)
@@ -610,7 +611,12 @@ class ProjectMWrapper: VisualizationEngine {
 
 extension ProjectMWrapper {
     
-    static let customPresetsFolder = RememberedFolder(pathKey: "customPresetsFolder")
+    /// Where users drop their own `.milk` presets, like skins: scanned beside the bundled ones, its
+    /// `Textures` folder joining the texture search path. The path only; nothing here touches the disk.
+    static var userPresetsFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NullPlayer/Presets", isDirectory: true)
+    }
     
     /// UserDefaults key for default preset path selected by the user.
     fileprivate static let defaultPresetPathKey = "projectMDefaultPresetPath"
@@ -650,68 +656,21 @@ extension ProjectMWrapper {
     
 }
 
-// MARK: - Preset scan
-
-/// What one scan of the preset folders found. Every disk read behind ProjectM's preset list — the
-/// crash sentinel, the bundled folder, the user's folder and its bookmark, the `Textures` check and
-/// the `.milk` walk — happens in `make()`, which never runs on the main thread: a user's folder can
-/// be huge or on a network volume.
-struct ProjectMPresetScan: Sendable {
-    let presets: [String]       // sorted, crash-blacklisted presets left out
-    let texturePaths: [String]
-    let bundledCount: Int
-    let customCount: Int
-    let customPath: String?
-
-    static func make() -> ProjectMPresetScan {
-        dispatchPrecondition(condition: .notOnQueue(.main))
-        // Before the walk, so a preset that crashed the last run is blacklisted out of it.
-        ProjectMWrapper.checkAndHandlePreviousCrash()
-        let customPath = ProjectMWrapper.customPresetsFolder.path
-        let bundled = ProjectMWrapper.bundledPresetsPath.map(milkFiles) ?? []
-        let custom = customPath.map(milkFiles) ?? []  // a folder that is gone walks to nothing
-        var texturePaths = [ProjectMWrapper.bundledTexturesPath].compactMap { $0 }
-        if let customTextures = customPath.map({ ($0 as NSString).appendingPathComponent("Textures") }),
-           FileManager.default.fileExists(atPath: customTextures) {
-            texturePaths.append(customTextures)
-        }
-        NSLog("ProjectMWrapper: Scanned %d bundled and %d custom presets", bundled.count, custom.count)
-        return ProjectMPresetScan(presets: (bundled + custom).sorted(), texturePaths: texturePaths,
-                                  bundledCount: bundled.count, customCount: custom.count, customPath: customPath)
-    }
-
-    /// The `.milk` files under `path`, recursively, less the crash-blacklisted ones.
-    static func milkFiles(in path: String) -> [String] {
-        dispatchPrecondition(condition: .notOnQueue(.main))
-        guard let enumerator = FileManager.default.enumerator(
-            at: URL(fileURLWithPath: path), includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
-        let blacklist = ProjectMWrapper.crashedPresetPaths
-        var found: [String] = []
-        while let url = enumerator.nextObject() as? URL {
-            guard url.pathExtension.lowercased() == "milk" else { continue }
-            if blacklist.contains(url.path) {
-                NSLog("ProjectMWrapper: Skipping blacklisted preset (crashed on previous render): %@", url.lastPathComponent)
-            } else {
-                found.append(url.path)
-            }
-        }
-        return found
-    }
-}
+// MARK: - Preset list (from ProjectMPresetLibrary)
 
 extension ProjectMWrapper {
-    /// Posted (any thread is fine) when the preset folders change: every view running ProjectM
-    /// rescans. `object` is the view that already rescans itself, or nil.
-    static let presetFoldersDidChangeNotification = Notification.Name("ProjectMPresetFoldersDidChange")
-
-    /// Rescans the preset folders off the main thread, then swaps the new list in on main and loads
-    /// the startup preset (or the one `restoreSelection` asked for). Callable from any thread. Scans
-    /// run in order on one serial queue, so the newest scan is the one that lands last.
-    func reloadPresets(completion: (@MainActor (ProjectMPresetScan) -> Void)? = nil) {
-        _ = ProjectMPresetRatingsStore.shared  // starts its off-main load ahead of the first menu
-        presetScanQueue.async { [weak self] in
-            let scan = ProjectMPresetScan.make()
-            DispatchQueue.main.async { self?.apply(scan, completion: completion) }
+    /// Fills the list from the shared library: its current scan now, or the launch scan once it
+    /// lands, then every rescan. Callable from any thread (engines are created on the render thread).
+    func loadPresets() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let library = ProjectMPresetLibrary.shared
+            libraryObserver = NotificationCenter.default.addObserver(
+                forName: ProjectMPresetLibrary.didChangeNotification, object: library, queue: .main
+            ) { [weak self] _ in
+                if let scan = library.scan { self?.apply(scan) }
+            }
+            if let scan = library.scan { apply(scan) } else { library.scanIfNeeded() }
         }
     }
 
@@ -719,7 +678,7 @@ extension ProjectMWrapper {
     func restoreSelection(_ index: Int) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if self.lastScan == nil {
+            if !self.hasPresetList {
                 self.selectionAfterScan = index
             } else if self.presetFiles.indices.contains(index) {
                 self.selectPreset(at: index, hardCut: true)
@@ -727,7 +686,8 @@ extension ProjectMWrapper {
         }
     }
 
-    private func apply(_ scan: ProjectMPresetScan, completion: (@MainActor (ProjectMPresetScan) -> Void)?) {
+    /// Swaps `scan`'s list in and loads the startup preset (or the one `restoreSelection` asked for).
+    private func apply(_ scan: ProjectMPresetScan) {
         dispatchPrecondition(condition: .onQueue(.main))
         // The render thread reads `presetFiles` under `renderLock`, so the swap happens under it.
         renderLock.lock()
@@ -738,7 +698,7 @@ extension ProjectMWrapper {
         _presetLoaded = false
         _framesAfterLoad = 0
         renderLock.unlock()
-        lastScan = scan
+        hasPresetList = true
         NSLog("ProjectMWrapper: Loaded %d presets total", presetFiles.count)
 
         let restore = selectionAfterScan.flatMap { presetFiles.indices.contains($0) ? $0 : nil }
@@ -747,7 +707,6 @@ extension ProjectMWrapper {
             _currentPresetIndex = index
             loadPreset(at: index, smoothTransition: false)
         }
-        MainActor.assumeIsolated { completion?(scan) }  // apply runs on main (precondition above)
     }
 }
 

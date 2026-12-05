@@ -223,7 +223,6 @@ class VisualizationGLView: NSOpenGLView {
         
         super.init(frame: frameRect, pixelFormat: pixelFormat)
         presetCycler.view = self
-        observeProjectMPresetFolders()
 
         wantsBestResolutionOpenGLSurface = true
 
@@ -251,7 +250,6 @@ class VisualizationGLView: NSOpenGLView {
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         presetCycler.view = self
-        observeProjectMPresetFolders()
 
         // Load saved engine type preference (defaults to ProjectM)
         if let savedType = UserDefaults.standard.string(forKey: "visualizationEngineType"),
@@ -370,8 +368,8 @@ class VisualizationGLView: NSOpenGLView {
         case .projectM:
             let pm = ProjectMWrapper(width: width, height: height)
             if pm.isAvailable {
-                // The preset folders are scanned off this thread; the list lands on main.
-                pm.reloadPresets()
+                // The list comes from the shared library, scanned off this thread; it lands on main.
+                pm.loadPresets()
 
                 // Start with idle beat sensitivity (calmer until audio plays)
                 pm.beatSensitivity = idleBeatSensitivity
@@ -1302,13 +1300,5 @@ class VisualizationGLView: NSOpenGLView {
             guard let pm = engine as? ProjectMWrapper else { return }
             pm.beatSensitivity = newValue
         }
-    }
-
-    // MARK: - Preset Management (Backward Compatibility)
-
-    /// Reload all presets from bundled and custom folders (ProjectM only)
-    func reloadPresets(completion: (@MainActor (ProjectMPresetScan) -> Void)? = nil) {
-        guard let pm = engine as? ProjectMWrapper else { return }
-        pm.reloadPresets(completion: completion)
     }
 }

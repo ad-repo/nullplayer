@@ -3,7 +3,7 @@ import AppKit
 /// What the shared menu needs from whoever owns the engine. Every method is an action a menu item
 /// targets, so the protocol is `@objc`: the builder makes its selectors against *this* type, which is
 /// what lets one menu serve unrelated views. The presets and cycle every engine shares, and ProjectM's
-/// own items, target the engine view itself (`VisualizationGLView+Presets`, `+ProjectMMenu`), so no
+/// ratings items, target the engine view itself (`VisualizationGLView+Presets`, `+ProjectMMenu`), so no
 /// host repeats them.
 @objc(VisualizationMenuTarget) protocol VisualizationMenuTarget: AnyObject {
     /// The engine view the menu reads and acts on; nil while the host shows no engine.
@@ -234,8 +234,9 @@ enum VisualizationContextMenu {
         }
     }
 
-    /// ProjectM's own items: its default preset, ratings, favorites and preset folder. Every one targets
-    /// the engine view (`VisualizationGLView+ProjectMMenu`), so no host repeats them.
+    /// ProjectM's default preset, ratings and favorites, built here beside the star titles they share one
+    /// ratings read with. Every one targets the engine view (`VisualizationGLView+ProjectMMenu`), so no
+    /// host repeats them. Its preset folder is its engine-only items (`ProjectMWrapper.addMenuItems`).
     private static func addProjectMItems(to menu: NSMenu, glView: VisualizationGLView, rated: RatedPresets) {
         let ratingsStore = ProjectMPresetRatingsStore.shared
         let presetCount = rated.paths.count
@@ -288,19 +289,5 @@ enum VisualizationContextMenu {
         let favoritesMenuItem = NSMenuItem(title: "Favorites", action: nil, keyEquivalent: "")
         favoritesMenuItem.submenu = favoritesMenu
         menu.addItem(favoritesMenuItem)
-
-        // The user's own .milk folder, beside the bundled presets. Once a folder is remembered, even
-        // one that has since gone, Show / Rescan / Use Bundled stay reachable.
-        func folderItem(_ title: String, _ action: Selector) {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = glView
-            menu.addItem(item)
-        }
-        folderItem("Choose ProjectM Preset Folder…", #selector(VisualizationGLView.chooseProjectMPresetFolder(_:)))
-        if ProjectMWrapper.customPresetsFolder.isSet {
-            folderItem("Show ProjectM Preset Folder", #selector(VisualizationGLView.showProjectMPresetFolder(_:)))
-            folderItem("Rescan Presets", #selector(VisualizationGLView.rescanProjectMPresets(_:)))
-            folderItem("Use Bundled ProjectM Presets Only", #selector(VisualizationGLView.removeProjectMPresetFolder(_:)))
-        }
     }
 }
