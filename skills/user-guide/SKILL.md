@@ -885,8 +885,9 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 
 ## Additional Documentation
 
-The public version of this guide is at https://nullplayer.fyi/user-guide/ (source:
-`nullplayer-site/user-guide.md`); update both when a key changes.
+The public version of this guide is at https://nullplayer.fyi/user-guide/. Its source is
+`user-guide.md` in the separate site repository, `ad-repo/nullplayer-www`; update both when a key
+changes.
 
 ## Quick Tips
 
