@@ -1319,6 +1319,14 @@ class MediaLibrary {
         }
     }
 
+    /// Adds `.m3u` / `.m3u8` / `.pls` files to the Plists tab. Outside a watch folder they stay
+    /// until removed, since a rescan only cleans paths inside the folders it scans.
+    func addPlaylistFiles(urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        importMedia(urls: urls, recursiveDirectories: false, includeVideo: false,
+                    isLibraryScan: false, cleanMissingFolderPaths: [])
+    }
+
     /// Scan a folder incrementally using discover -> diff -> process.
     func scanFolder(_ url: URL, recursive: Bool = true) {
         let normalized = Self.normalizedWatchFolderURL(url)
@@ -1621,6 +1629,9 @@ class MediaLibrary {
                     videoRescanTasks.append(file)
                 }
 
+                // Checked under dataQueue, so a clear that began after this import is seen here:
+                // clear bumps scanGeneration before its own dataQueue block and store deletion.
+                guard self.scanGeneration == generation else { return }
                 var playlistsToUpsert: [(playlist: LocalPlaylist, sig: FileScanSignature?)] = []
                 for file in discovery.playlistFiles {
                     let signature = self.signature(for: file)

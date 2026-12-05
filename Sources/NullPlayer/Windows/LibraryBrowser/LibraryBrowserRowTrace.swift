@@ -50,7 +50,7 @@ final class LibraryBrowserRowTrace {
         }
         let model = list.model
         let rects = coordinator.rects
-        let tabs = zip(LibraryBrowseMode.tabs, rects.tabs).compactMap { mode, rect in
+        let tabs = zip(model.tabs, rects.tabs).compactMap { mode, rect in
             centre(rect).map { (mode == model.browseMode ? "\(mode.title)*" : mode.title) + $0 }
         }
         let selected = model.selectedIndices.sorted().map(String.init).joined(separator: ",")

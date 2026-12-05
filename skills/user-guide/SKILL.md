@@ -305,7 +305,7 @@ Optionally, **Library → Split .cue Albums on Import** (off by default) makes t
 Switch the Library Browser source to "Local" to manage a persistent media library.
 
 **+ADD menu** (three options):
-- **Add Files...** — file picker filtered to audio formats
+- **Add Files...** — file picker filtered to audio formats and `.m3u` / `.m3u8` / `.pls` playlists. A playlist of local tracks joins the Plists tab and stays there across launches (no watch folder needed); one of stream URLs is imported as radio stations. Dropping files on the browser does the same
 - **Add Video Files...** — file picker filtered to video formats (`.mp4`, `.mkv`, `.mov`, etc.); files are classified as movies or TV episodes automatically (SxxExx naming / iTunes metadata)
 - **Add Folder...** — folder picker; scans immediately for audio and video files, and saves the folder as a "remembered folder"
 
@@ -317,11 +317,11 @@ Switch the Library Browser source to "Local" to manage a persistent media librar
 - Duplicate detection and per-file signatures prevent unnecessary metadata re-parse for unchanged files
 - Progress updates are throttled/coarse during large imports to keep UI responsive
 
-**Tabs:** Artists, Albums, Playlists (`Plists` in the UI), Movies, TV (the TV-shows tab, labeled `Shows` internally), Radio, Search, Data
+**Tabs:** Artists, Albums, Folders (Local source only), Playlists (`Plists` in the UI), Movies, TV (the TV-shows tab, labeled `Shows` internally), Radio, Search, Data. The local Search tab also matches playlists by name, under a **Playlists** heading
 
 **Track Radio (local):** right-click a local track → **Start Track Radio** builds a Genius-style queue seeded from that song, led by the seed. Matching uses tags only (no audio analysis): shared artist, genre overlap, year proximity, BPM (half/double time count), key and grouping, with rating and play count as small nudges. Tracks recently played by local radio are skipped, no artist fills the queue, and tracks below a minimum similarity are left out, so a sparsely tagged seed may return little more than itself. From the CLI: `--source local --radio track --track <name> [--artist <name>] [--album <name>]` (an ambiguous title fails with the candidates; add `--artist`/`--album` to pick one).
 
-**Sorting is per tab:** each tab keeps its own Sort-menu choice and column-header sort, remembered across launches. Setting Albums to "Recently Added" leaves Artists as it was. A tab's sort is the same whichever source is selected, and Folders and Plists sort separately even though they share a slot. Both browsers (classic and modern) share the saved sort. Hiding a column drops it as the header sort on every tab. YouTube channels keep their session-only sort (see `youtube-source`).
+**Sorting is per tab:** each tab keeps its own Sort-menu choice and column-header sort, remembered across launches. Setting Albums to "Recently Added" leaves Artists as it was. A tab's sort is the same whichever source is selected, and Folders and Plists sort separately. Both browsers (classic and modern) share the saved sort. Hiding a column drops it as the header sort on every tab. YouTube channels keep their session-only sort (see `youtube-source`).
 
 The **Data tab** is present in the Library Browser in every skin family. It shows play-history analytics for all sources (see the Data tab description at the top of this section).
 
@@ -867,7 +867,7 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 - **Right-click column headers**: Configure visible columns. Artists shows Artist, Album, and Track sections; Albums shows Album and Track sections. Checkbox clicks keep the menu open; each section has its own reset.
 - **Right Arrow**: Expand item (artists, albums, playlists, shows, seasons); if already expanded, move to first child
 - **Left Arrow**: Collapse expanded item; if not expanded, jump to parent item
-- **Tab / Shift+Tab**: Cycle forward/backward through tabs (Artists → Albums → Playlists (Plists in the UI) → Movies → TV → Radio → Search → Data)
+- **Tab / Shift+Tab**: Cycle forward/backward through tabs (Artists → Albums → Folders (Local source only) → Playlists (Plists in the UI) → Movies → TV → Radio → Search → Data)
 - **Space**: Play/Pause
 - **Type letters**: Jump to first matching item by name (type-ahead, clears after ~1s); Backspace removes last character, Escape clears immediately
 - **Escape**: Clear search (in search tab) or clear type-ahead buffer

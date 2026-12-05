@@ -68,6 +68,17 @@
 - **Shift+Up and Shift+Down keep extending a selection in the Classic and Original playlists.** They
   stopped after one row. Enter, Play and File Info with several rows selected use the top one, not
   an arbitrary one.
+- **A `.m3u` / `.m3u8` / `.pls` of local tracks can be added to the library on its own.** Dropping
+  one on the Library Browser, or picking it with **+ADD ▸ Add Files…**, lists it in the Plists tab
+  and keeps it there across launches. Before, the file had to sit in a watch folder: a dropped
+  playlist was only read for radio streams, and one with none was ignored without a word. A
+  playlist of streams still becomes radio stations, and a local playlist picked with the Radio
+  tab's Import Playlist File… now joins Plists instead of reporting no streams.
+- **Folders and Plists are separate Library Browser tabs.** On the Local source they shared one tab,
+  which showed Folders and needed a double-click to reach Plists. Folders is Local-only; other
+  sources show Plists as before.
+- **Search finds local playlists by name.** The Local source's Search tab lists matching playlists
+  under their own heading; double-click one to play it.
 
 ## 0.35.4
 

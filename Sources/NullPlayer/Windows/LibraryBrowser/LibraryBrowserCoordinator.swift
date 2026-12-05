@@ -39,7 +39,7 @@ final class LibraryBrowserCoordinator: NSObject {
         /// The centred prompt of a server source with nothing configured.
         var prompt = NSRect.zero
         var viewModes: [(mode: LibraryViewMode, rect: NSRect)] = []
-        /// One per `LibraryBrowseMode.tabs` slot.
+        /// One per `model.tabs` slot.
         var tabs: [NSRect] = []
         var sort = NSRect.zero
         /// The search bar's band; it takes clicks only while the Search tab shows.
@@ -175,8 +175,8 @@ final class LibraryBrowserCoordinator: NSObject {
         } else if rects.sort.contains(point) {
             popDown(actions.sortMenu(), from: event)
         } else if let index = rects.tabs.firstIndex(where: { $0.contains(point) }),
-                  LibraryBrowseMode.tabs.indices.contains(index) {
-            model.selectTab(LibraryBrowseMode.tabs[index], doubleClick: event.clickCount == 2)
+                  model.tabs.indices.contains(index) {
+            model.selectTab(model.tabs[index], doubleClick: event.clickCount == 2)
             view.window?.makeFirstResponder(view)
         } else if model.browseMode == .search, rects.searchBar.contains(point) {
             view.window?.makeFirstResponder(view)
