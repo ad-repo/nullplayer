@@ -4733,13 +4733,6 @@ class WindowManager {
             ?? false
     }
 
-    /// Total number of visualization presets
-    var visualizationPresetCount: Int {
-        projectMWindowController?.presetCount
-            ?? hostedProjectMView?.visualizationGLView?.projectMPresetCount
-            ?? 0
-    }
-
     /// Current visualization preset index
     var visualizationPresetIndex: Int? {
         projectMWindowController?.currentPresetIndex
@@ -4791,18 +4784,6 @@ class WindowManager {
         plexBrowserWindowController?.refreshLibraryBackdrop()
     }
     
-    /// Get information about loaded presets (bundled count, custom count, custom path)
-    var visualizationPresetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) {
-        projectMWindowController?.presetsInfo
-            ?? hostedProjectMView?.visualizationGLView?.presetsInfo
-            ?? (0, 0, nil)
-    }
-
-    /// Reload all visualization presets from bundled and custom folders
-    func reloadVisualizationPresets() {
-        projectMWindowController?.reloadPresets()
-        hostedProjectMView?.visualizationGLView?.reloadPresets()
-    }
 
     /// Build the visualization window's full controls menu when the window has been created.
     func buildVisualizationMenu() -> NSMenu? {

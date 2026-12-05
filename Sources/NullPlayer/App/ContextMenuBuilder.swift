@@ -4953,12 +4953,13 @@ class MenuActions: NSObject {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
-        ProjectMWrapper.clearCrashedPresetsBlacklist()
-        WindowManager.shared.reloadVisualizationPresets()
+        // Clearing deletes the crash sentinel file, so it runs on the library's queue, ahead of the
+        // rescan every view running ProjectM applies.
+        ProjectMPresetLibrary.shared.rescan(prepare: ProjectMWrapper.clearCrashedPresetsBlacklist)
 
         let done = NSAlert()
         done.messageText = "Presets Restored"
-        done.informativeText = "\(blacklistedCount) preset\(blacklistedCount == 1 ? " was" : "s were") restored. Presets have been reloaded."
+        done.informativeText = "\(blacklistedCount) preset\(blacklistedCount == 1 ? " was" : "s were") restored. Presets are being reloaded."
         done.alertStyle = .informational
         done.runModal()
 
@@ -6004,112 +6005,6 @@ class MenuActions: NSObject {
                 }
             }
         }
-    }
-
-    // MARK: - Visualizations
-    
-    @objc func addVisualizationsFolder() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.title = "Select Visualizations Folder"
-        panel.message = "Choose a folder containing .milk preset files"
-        panel.prompt = "Add Folder"
-        
-        if panel.runModal() == .OK, let url = panel.url {
-            // Count .milk files in the selected folder
-            let fileManager = FileManager.default
-            var milkCount = 0
-            if let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: nil) {
-                while let fileURL = enumerator.nextObject() as? URL {
-                    if fileURL.pathExtension.lowercased() == "milk" {
-                        milkCount += 1
-                    }
-                }
-            }
-            
-            if milkCount == 0 {
-                let alert = NSAlert()
-                alert.messageText = "No Presets Found"
-                alert.informativeText = "The selected folder doesn't contain any .milk preset files. Please choose a folder with projectM presets."
-                alert.alertStyle = .warning
-                alert.runModal()
-                return
-            }
-            
-            // Save the custom folder path
-            ProjectMWrapper.customPresetsFolder.set(url)
-            
-            // Reload presets
-            WindowManager.shared.reloadVisualizationPresets()
-            
-            let alert = NSAlert()
-            alert.messageText = "Presets Added"
-            alert.informativeText = "Found \(milkCount) preset files in the selected folder. Presets have been reloaded."
-            alert.alertStyle = .informational
-            alert.runModal()
-            
-            NSLog("MenuActions: Added custom visualizations folder: %@", url.path)
-        }
-    }
-    
-    @objc func showVisualizationsFolder() {
-        guard let customPath = ProjectMWrapper.customPresetsFolder.path else { return }
-        
-        let url = URL(fileURLWithPath: customPath)
-        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
-    }
-    
-    @objc func removeVisualizationsFolder() {
-        guard ProjectMWrapper.customPresetsFolder.path != nil else { return }
-        
-        let alert = NSAlert()
-        alert.messageText = "Remove Custom Presets Folder?"
-        alert.informativeText = "This will remove the custom presets folder from NullPlayer. The folder and its files will not be deleted from disk.\n\nOnly bundled presets will be available after this."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Remove")
-        alert.addButton(withTitle: "Cancel")
-        
-        if alert.runModal() == .alertFirstButtonReturn {
-            ProjectMWrapper.customPresetsFolder.set(nil)
-            WindowManager.shared.reloadVisualizationPresets()
-            
-            NSLog("MenuActions: Removed custom visualizations folder")
-        }
-    }
-    
-    @objc func rescanVisualizations() {
-        WindowManager.shared.reloadVisualizationPresets()
-        
-        let info = WindowManager.shared.visualizationPresetsInfo
-        let total = WindowManager.shared.visualizationPresetCount
-        
-        let alert = NSAlert()
-        alert.messageText = "Presets Rescanned"
-        if info.customPath != nil {
-            alert.informativeText = "Found \(total) presets (\(info.bundledCount) bundled, \(info.customCount) custom)"
-        } else {
-            alert.informativeText = "Found \(total) bundled presets"
-        }
-        alert.alertStyle = .informational
-        alert.runModal()
-        
-        NSLog("MenuActions: Rescanned visualizations - %d total presets", total)
-    }
-    
-    @objc func showBundledPresets() {
-        guard let bundledPath = ProjectMWrapper.bundledPresetsPath else {
-            let alert = NSAlert()
-            alert.messageText = "Bundled Presets Not Found"
-            alert.informativeText = "The bundled presets directory could not be located."
-            alert.alertStyle = .warning
-            alert.runModal()
-            return
-        }
-        
-        let url = URL(fileURLWithPath: bundledPath)
-        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
     }
 
     // MARK: - YouTube Actions

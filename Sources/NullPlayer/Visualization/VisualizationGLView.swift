@@ -368,17 +368,13 @@ class VisualizationGLView: NSOpenGLView {
         case .projectM:
             let pm = ProjectMWrapper(width: width, height: height)
             if pm.isAvailable {
-                // Load bundled presets
-                pm.loadBundledPresets()
+                // The list comes from the shared library, scanned off this thread; it lands on main.
+                pm.onPresetListApplied = { [weak self] in self?.enginePresetDidChange?() }  // before loadPresets: it is read on main
+                pm.loadPresets()
 
                 // Start with idle beat sensitivity (calmer until audio plays)
                 pm.beatSensitivity = idleBeatSensitivity
-
-                if pm.presetCount > 0 {
-                    NSLog("VisualizationGLView: ProjectM initialized with %d presets, idle beat sensitivity = %.2f", pm.presetCount, idleBeatSensitivity)
-                } else {
-                    NSLog("VisualizationGLView: ProjectM available but no presets found")
-                }
+                NSLog("VisualizationGLView: ProjectM initialized, idle beat sensitivity = %.2f", idleBeatSensitivity)
                 return pm
             } else {
                 NSLog("VisualizationGLView: ProjectM not available")
@@ -468,9 +464,7 @@ class VisualizationGLView: NSOpenGLView {
         // Override the saved startup default with a live selection carried across a window rebuild.
         if let idx = pendingRestorePresetIndex {
             pendingRestorePresetIndex = nil
-            if let pm = engine as? ProjectMWrapper, idx >= 0, idx < pm.presetCount {
-                pm.selectPreset(at: idx, hardCut: true)
-            }
+            (engine as? ProjectMWrapper)?.restoreSelection(idx)
         }
 
         if engine != nil {
@@ -1234,8 +1228,8 @@ class VisualizationGLView: NSOpenGLView {
         guard index >= 0 else { return }
         engineLock.lock()
         defer { engineLock.unlock() }
-        if !engineNeedsSetup, let pm = engine as? ProjectMWrapper, index < pm.presetCount {
-            pm.selectPreset(at: index, hardCut: true)
+        if !engineNeedsSetup, let pm = engine as? ProjectMWrapper {
+            pm.restoreSelection(index)  // waits for the preset scan when it hasn't landed
         } else {
             pendingRestorePresetIndex = index
         }
@@ -1307,19 +1301,5 @@ class VisualizationGLView: NSOpenGLView {
             guard let pm = engine as? ProjectMWrapper else { return }
             pm.beatSensitivity = newValue
         }
-    }
-
-    // MARK: - Preset Management (Backward Compatibility)
-
-    /// Reload all presets from bundled and custom folders (ProjectM only)
-    func reloadPresets() {
-        guard let pm = engine as? ProjectMWrapper else { return }
-        pm.reloadAllPresets()
-    }
-
-    /// Get information about loaded presets (ProjectM only)
-    var presetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) {
-        guard let pm = engine as? ProjectMWrapper else { return (0, 0, nil) }
-        return pm.presetsInfo
     }
 }

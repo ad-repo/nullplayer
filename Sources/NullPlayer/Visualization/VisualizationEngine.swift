@@ -97,7 +97,8 @@ protocol VisualizationEngine: AnyObject {
 
     /// The engine's own items in the shared menu (`VisualizationContextMenu`): only what no other
     /// engine has, targeting the engine itself so no host repeats them. Default: none. ProjectM's
-    /// ratings stay in the menu itself, beside the star titles they share one ratings read with.
+    /// ratings items stay in the menu itself, beside the star titles they share one ratings read with;
+    /// its preset folder items are here, targeting `ProjectMPresetLibrary`, which owns the folder.
     func addMenuItems(to menu: NSMenu)
 }
 

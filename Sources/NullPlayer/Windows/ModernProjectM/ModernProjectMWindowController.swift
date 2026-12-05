@@ -242,14 +242,6 @@ class ModernProjectMWindowController: NSWindowController, ProjectMWindowProvidin
         return projectMView.visualizationGLView?.projectMPresetCount ?? 0
     }
     
-    func reloadPresets() {
-        projectMView.visualizationGLView?.reloadPresets()
-    }
-    
-    var presetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) {
-        return projectMView.visualizationGLView?.presetsInfo ?? (0, 0, nil)
-    }
-
     func buildVisualizationMenu() -> NSMenu {
         projectMView.buildVisualizationMenu()
     }
