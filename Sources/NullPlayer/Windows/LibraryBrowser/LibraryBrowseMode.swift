@@ -43,16 +43,20 @@ enum LibraryBrowseMode: Int {
         self == .history
     }
 
-    /// The tab strip, in order. `.folders` is excluded: it occupies the same tab slot as
-    /// `.plists` and is reached only by toggling that slot (local source only).
-    static let tabs: [LibraryBrowseMode] = [.artists, .albums, .plists, .movies, .shows, .radio, .search, .history]
+    /// The widest tab strip, in order: the Local source's. Layout sizes for it.
+    static let tabs: [LibraryBrowseMode] = [.artists, .albums, .folders, .plists, .movies, .shows, .radio, .search, .history]
+
+    /// The tab strip a source shows: Folders is Local-only.
+    static func tabs(local: Bool) -> [LibraryBrowseMode] {
+        local ? tabs : tabs.filter { $0 != .folders }
+    }
 
     /// The Radio slot's label while it lists YouTube channels.
     static let channelsLabel = "Channels"
 
-    /// Every label a tab slot can show — each tab's own, and what a two-way slot switches to — so a
-    /// strip sized for the widest never clips one.
-    static let slotLabels = tabs.map(\.title) + [folders.title, channelsLabel]
+    /// Every label a tab slot can show — each tab's own, and what the two-way Radio slot switches
+    /// to — so a strip sized for the widest never clips one.
+    static let slotLabels = tabs.map(\.title) + [channelsLabel]
 
     /// Tab widths across `total`: each tab its label's `natural` width, then the leftover shared
     /// equally; when even the labels overflow, every tab shrinks in proportion.

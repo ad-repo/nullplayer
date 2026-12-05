@@ -172,25 +172,30 @@ extension LibraryBrowserActions {
         importRadioPlaylistFiles(panel.urls, reportEmpty: true)
     }
 
-    /// Add every stream in the playlist files as a station, then show Internet Radio.
-    func importRadioPlaylistFiles(_ urls: [URL], reportEmpty: Bool) {
+    /// Add every stream in the playlist files as a station, then show Internet Radio. Returns the
+    /// readable files that held no stream, which are playlists of local tracks.
+    @discardableResult
+    func importRadioPlaylistFiles(_ urls: [URL], reportEmpty: Bool) -> [URL] {
         var added = 0
+        var streamless: [URL] = []
         for url in urls {
             do {
                 let stations = RadioStation.stations(inPlaylist: try String(contentsOf: url, encoding: .utf8), sourceURL: url)
                 stations.forEach { RadioManager.shared.addStation($0) }
                 added += stations.count
+                if stations.isEmpty { streamless.append(url) }
             } catch {
                 NSLog("Failed to read playlist file %@: %@", url.path, error.localizedDescription.redactingSensitiveURLQueryItems)
             }
         }
         guard added > 0 else {
             if reportEmpty { Self.warn("Playlist Error", "No valid radio streams found in the selected file(s)") }
-            return
+            return streamless
         }
         showRadioSource()
         Self.warn("Playlist Imported",
                   "Added \(added) station\(added == 1 ? "" : "s") from the playlist\(urls.count == 1 ? "" : "s").")
+        return streamless
     }
 
     // MARK: - YouTube

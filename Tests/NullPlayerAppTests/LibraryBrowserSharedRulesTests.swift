@@ -13,10 +13,17 @@ final class LibraryBrowserSharedRulesTests: XCTestCase {
         XCTAssertEqual(LibraryBrowseMode.fitTabWidths([20, 60], into: 40), [10, 30])
     }
 
-    func testSlotLabelsIncludeWhatATwoWaySlotSwitchesTo() {
+    func testSlotLabelsIncludeEveryTabAndChannels() {
         XCTAssertTrue(LibraryBrowseMode.slotLabels.contains("Folders"))
         XCTAssertTrue(LibraryBrowseMode.slotLabels.contains("Channels"))
-        XCTAssertEqual(LibraryBrowseMode.slotLabels.count, LibraryBrowseMode.tabs.count + 2)
+        XCTAssertEqual(LibraryBrowseMode.slotLabels.count, LibraryBrowseMode.tabs.count + 1)
+    }
+
+    func testFoldersAndPlistsAreSeparateTabsAndFoldersIsLocalOnly() {
+        XCTAssertEqual(LibraryBrowseMode.tabs(local: true),
+                       [.artists, .albums, .folders, .plists, .movies, .shows, .radio, .search, .history])
+        XCTAssertEqual(LibraryBrowseMode.tabs(local: false),
+                       [.artists, .albums, .plists, .movies, .shows, .radio, .search, .history])
     }
 
     func testSortLetterIgnoresALeadingArticleAndFilesDigitsUnderHash() {

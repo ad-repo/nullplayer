@@ -1319,6 +1319,14 @@ class MediaLibrary {
         }
     }
 
+    /// Adds `.m3u` / `.m3u8` / `.pls` files to the Plists tab. Outside a watch folder they stay
+    /// until removed, since a rescan only cleans paths inside the folders it scans.
+    func addPlaylistFiles(urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        importMedia(urls: urls, recursiveDirectories: false, includeVideo: false,
+                    isLibraryScan: false, cleanMissingFolderPaths: [])
+    }
+
     /// Scan a folder incrementally using discover -> diff -> process.
     func scanFolder(_ url: URL, recursive: Bool = true) {
         let normalized = Self.normalizedWatchFolderURL(url)

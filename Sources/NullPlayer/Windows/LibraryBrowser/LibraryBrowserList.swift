@@ -512,9 +512,9 @@ final class LibraryBrowserList {
                       }) {
                 select(parent)
             }
-        case 48: // Tab / Shift-Tab: the next or previous tab (Folders shares the Plists slot)
-            let tabs = LibraryBrowseMode.tabs
-            guard let current = tabs.firstIndex(of: model.activeTabSlot) else { break }
+        case 48: // Tab / Shift-Tab: the next or previous tab
+            let tabs = model.tabs
+            guard let current = tabs.firstIndex(of: model.browseMode) else { break }
             let step = event.modifierFlags.contains(.shift) ? tabs.count - 1 : 1
             model.selectTab(tabs[(current + step) % tabs.count], doubleClick: false)
         case 49 where model.browseMode != .search: // Space: play / pause

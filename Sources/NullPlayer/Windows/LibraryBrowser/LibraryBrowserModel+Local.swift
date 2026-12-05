@@ -99,6 +99,12 @@ extension LibraryBrowserModel {
         loadDataForCurrentMode()
     }
 
+    func showLocalPlaylists() {
+        if !currentSource.isLocal { currentSource = .local }
+        browseMode = .plists
+        loadDataForCurrentMode()
+    }
+
     // MARK: - Artists and Albums (paged)
 
     func buildLocalArtistItems() {
@@ -276,6 +282,16 @@ extension LibraryBrowserModel {
             rows.append(LibraryBrowserItem(id: "header-local-tracks", title: "Tracks (\(matchingTracks.count))", info: nil, indentLevel: 0, hasChildren: false, type: .header))
             rows += matchingTracks.map {
                 LibraryBrowserItem(id: $0.id.uuidString, title: $0.title, info: $0.formattedDuration, indentLevel: 1, hasChildren: false, type: .localTrack($0))
+            }
+        }
+
+        let matchingPlaylists = MediaLibrary.shared.playlistsSnapshot
+            .filter { $0.title.localizedCaseInsensitiveContains(searchedQuery) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        if !matchingPlaylists.isEmpty {
+            rows.append(LibraryBrowserItem(id: "header-local-playlists", title: "Playlists (\(matchingPlaylists.count))", info: nil, indentLevel: 0, hasChildren: false, type: .header))
+            rows += matchingPlaylists.map {
+                LibraryBrowserItem(id: $0.url.path, title: $0.title, info: nil, indentLevel: 1, hasChildren: false, type: .localPlaylist($0))
             }
         }
 
