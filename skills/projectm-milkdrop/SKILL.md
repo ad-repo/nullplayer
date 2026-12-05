@@ -25,13 +25,42 @@ existing persisted preferences; use `displayName` for user-facing text.
 ## Presets
 
 NullPlayer ships 100 bundled presets. The user adds one folder of their own `.milk` files (scanned
-recursively, beside the bundled ones; a `Textures` folder inside it joins the texture path) from
-ProjectM's own items in the shared visualization menu (`VisualizationContextMenu.addProjectMRatings`):
-**Choose ProjectM Preset Folder…**, then, once one is set, **Show ProjectM Preset Folder**, **Rescan
-Presets** and **Use Bundled ProjectM Presets Only**. The actions are `MenuActions.addVisualizationsFolder`
-/ `showVisualizationsFolder` / `rescanVisualizations` / `removeVisualizationsFolder`; the folder is
-`ProjectMWrapper.customPresetsFolder`, a `RememberedFolder`. (#223 dropped these items from the menus
-while the actions stayed, leaving no way to add presets until they were restored here.)
+recursively, beside the bundled ones; a `Textures` folder inside it joins the texture search path) from
+ProjectM's own items in the shared visualization menu (`VisualizationContextMenu.addProjectMItems`):
+**Choose ProjectM Preset Folder…**, then, once one is remembered (`RememberedFolder.isSet`, the saved
+setting alone, so a folder that has since gone can still be removed), **Show ProjectM Preset Folder**,
+**Rescan Presets** and **Use Bundled ProjectM Presets Only**. The folder is
+`ProjectMWrapper.customPresetsFolder`. (#223 dropped these items from the menus while their actions
+stayed, leaving no way to add presets until they were restored, #912.)
+
+All of ProjectM's own items (Set Current to Default, Rate Current Preset, Favorites and the folder) target
+the engine view: their actions are in `Visualization/VisualizationGLView+ProjectMMenu.swift`, so no host
+repeats them. Picking a favorite goes through the preset seam (`selectEnginePreset`), so the host hears
+it through `enginePresetDidChange`: the windows close the rating overlay, a skin's slot updates its
+selection.
+
+### The preset list is built off the main thread
+
+**No disk access for presets runs on the main thread.** `ProjectMPresetScan.make()` (in
+`ProjectMWrapper.swift`) is the one place that touches the disk: the crash sentinel
+(`checkAndHandlePreviousCrash`), the bundled folder, the user's folder and its bookmark, the `Textures`
+check and the `.milk` walk (`milkFiles(in:)`, which drops crash-blacklisted presets). Both refuse the
+main queue with `dispatchPrecondition`.
+
+- `ProjectMWrapper.reloadPresets(completion:)` runs a scan on its serial `presetScanQueue` and applies
+  it on main: the list is swapped under `renderLock` (the render thread reads it there), the texture
+  paths are handed to the render thread (`_pendingTexturePaths`, applied in `renderFrame` before the
+  next preset load), and the startup preset loads. Scans land in the order they ran, so the newest
+  wins. An engine is created with an empty list and fills when its first scan lands.
+- `restoreSelection(_:)` (a window rebuild carrying the live preset across) waits for the first scan
+  when it hasn't landed, through `selectionAfterScan`.
+- A folder change reaches every view running ProjectM (the Visualizations window, a `.wal` skin's
+  window, the Viz Cube's faces, a `.wmz`/Sonique slot) through
+  `ProjectMWrapper.presetFoldersDidChangeNotification`. Each `VisualizationGLView` observes it and
+  rescans; the posting view (its `object`) rescans itself, with a completion for its alert.
+  **Restore Disabled ProjectM Presets** clears the blacklist off main and posts it with a nil object.
+- Choosing a folder counts it and writes its bookmark on a background queue; Show resolves the
+  bookmark there too. The menu asks only `isSet`.
 
 ## Controls
 
@@ -121,7 +150,7 @@ libprojectM can SIGSEGV/SIGBUS on a buggy preset (bad shader compile, the null-t
 **How it works (`ProjectMWrapper.swift`, `// MARK: - Crash Detection`):**
 - The **crash sentinel** file (`~/Library/Application Support/NullPlayer/projectm_crash_sentinel.txt`) is written **only from a fatal-signal handler** (`_pmCrashSignalHandler`), never eagerly. On first preset load, `installCrashHandlersIfNeeded()` installs process-wide **SIGSEGV/SIGBUS** handlers (only those two — SIGABRT/SIGILL are left alone so Swift runtime traps aren't misread as preset crashes).
 - `armCrashSentinel(presetPath:)` copies the current preset path into a signal-handler-readable C buffer and stays armed for the preset's **entire** display lifetime. If libprojectM faults at any point — load, first frame, or minutes into steady state (the #328 null-texture deref referencing a freed texture) — the handler writes the armed path to the sentinel, restores the prior disposition, and re-raises so the crash still surfaces normally.
-- On the next launch, `checkAndHandlePreviousCrash()` (once per process) reads any sentinel file → the named preset crashed → it's added to the persistent blacklist (`projectMCrashedPresets` in UserDefaults) and excluded by `addPresetPath`.
+- On the next launch, `checkAndHandlePreviousCrash()` (once per process) reads any sentinel file → the named preset crashed → it's added to the persistent blacklist (`projectMCrashedPresets` in UserDefaults) and left out by `ProjectMPresetScan.milkFiles`.
 - `disarmCrashSentinel()` (called from `deinit` / `applicationWillTerminate`) clears the armed flag so a fault during/after teardown isn't blamed on the last preset.
 
 **Why signal-driven, not time-based:** the sentinel is written *only* when a fatal signal actually fires. A clean quit, a force quit, or a dev build script's **SIGKILL** raises no catchable signal, so no sentinel is written and no healthy preset is blacklisted. An earlier fix eagerly wrote the sentinel on load and relied on a clean-teardown clear; any non-render termination left it behind and blacklisted the innocent on-screen preset (over many launches this disabled healthy presets — for some users, all of them). A settle-window variant would have fixed the false positives but missed exactly the late steady-state texture crashes the blacklist exists for; the signal handler catches those at any point in the preset's life. **Async-signal-safety:** the handler only reads file-scope globals and calls `open`/`write`/`close`/`sigaction`/`raise`; all state it touches is initialized in normal context before handlers are installed.

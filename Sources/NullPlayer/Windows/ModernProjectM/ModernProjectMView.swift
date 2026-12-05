@@ -389,19 +389,6 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
         return (index, name, path)
     }
     
-    private func presetIndex(forPath path: String) -> Int? {
-        guard let visView = visualizationGLView else { return nil }
-        let normalizedTarget = (path as NSString).standardizingPath
-        guard !normalizedTarget.isEmpty else { return nil }
-        
-        for index in 0..<visView.projectMPresetCount {
-            let candidate = (visView.presetPath(at: index) as NSString).standardizingPath
-            if candidate == normalizedTarget {
-                return index
-            }
-        }
-        return nil
-    }
 
     private func showPresetRatingOverlay() {
         guard let preset = currentPresetIdentity() else { return }
@@ -619,29 +606,6 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
     }
     
     // MARK: - Menu Actions
-    
-    @objc func setCurrentPresetAsDefault(_ sender: NSMenuItem?) {
-        visualizationGLView?.setCurrentPresetAsDefault()
-    }
-
-    @objc func setCurrentPresetRatingFromMenu(_ sender: NSMenuItem) {
-        guard let preset = currentPresetIdentity() else { return }
-        let rating = min(5, max(0, sender.tag))
-        presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func toggleCurrentPresetFavorite(_ sender: NSMenuItem?) {
-        guard let preset = currentPresetIdentity() else { return }
-        let isFavorite = presetRatingsStore.isFavorite(forPresetPath: preset.path)
-        presetRatingsStore.setFavorite(!isFavorite, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func selectFavoritePresetFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String,
-              let index = presetIndex(forPath: path) else { return }
-        hidePresetRatingOverlay()
-        visualizationGLView?.selectProjectMPreset(at: index, hardCut: false)
-    }
     
     @objc func toggleFullscreenAction(_ sender: NSMenuItem?) {
         if let hostedContext { hostedContext.requestFullscreen() }

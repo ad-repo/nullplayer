@@ -333,11 +333,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         MediaLibraryStore.shared.close()
 
         // Disarm ProjectM crash detection on a clean quit so a fault during/after teardown is
-        // not blamed on the last preset. The sentinel file is only written by the crash-signal
-        // handler (never on a clean or killed exit), so there is normally nothing on disk;
-        // clearCrashSentinel is defensive. Process exit does not run ProjectMWrapper.deinit.
+        // not blamed on the last preset. No file to remove: the sentinel is only written by the
+        // crash-signal handler (never on a clean or killed exit). Process exit does not run
+        // ProjectMWrapper.deinit.
         ProjectMWrapper.disarmCrashSentinel()
-        ProjectMWrapper.clearCrashSentinel()
     }
     
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

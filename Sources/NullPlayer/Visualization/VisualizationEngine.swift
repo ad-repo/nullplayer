@@ -96,8 +96,10 @@ protocol VisualizationEngine: AnyObject {
     func randomPreset(hardCut: Bool)
 
     /// The engine's own items in the shared menu (`VisualizationContextMenu`): only what no other
-    /// engine has, targeting the engine itself so no host repeats them. Default: none. ProjectM's
-    /// ratings stay in the menu itself, beside the star titles they share one ratings read with.
+    /// engine has, targeting the engine itself so no host repeats them. Default: none. ProjectM's own
+    /// items (default preset, ratings, favorites, preset folder) are built in the menu itself, beside
+    /// the star titles they share one ratings read with, and target the engine view
+    /// (`VisualizationGLView+ProjectMMenu`).
     func addMenuItems(to menu: NSMenu)
 }
 
