@@ -708,6 +708,7 @@ extension ProjectMWrapper {
     /// the startup preset (or the one `restoreSelection` asked for). Callable from any thread. Scans
     /// run in order on one serial queue, so the newest scan is the one that lands last.
     func reloadPresets(completion: (@MainActor (ProjectMPresetScan) -> Void)? = nil) {
+        _ = ProjectMPresetRatingsStore.shared  // starts its off-main load ahead of the first menu
         presetScanQueue.async { [weak self] in
             let scan = ProjectMPresetScan.make()
             DispatchQueue.main.async { self?.apply(scan, completion: completion) }

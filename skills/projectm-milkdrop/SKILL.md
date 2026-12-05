@@ -61,6 +61,12 @@ main queue with `dispatchPrecondition`.
   **Restore Disabled ProjectM Presets** clears the blacklist off main and posts it with a nil object.
 - Choosing a folder counts it and writes its bookmark on a background queue; Show resolves the
   bookmark there too. The menu asks only `isSet`.
+- **Ratings and favorites** (`ProjectMPresetRatingsStore`, `projectm_preset_ratings.db`) are read from
+  memory: the store opens and loads the database on its own serial queue, and a write updates memory at
+  once and SQLite on that queue, in order. A change made before the load lands wins over what was on
+  disk (a cleared rating is kept as 0, a removed favorite as false, until relaunch). `reloadPresets`
+  touches `shared` so the load starts with the engine, ahead of its first menu. Never add a
+  `queue.sync` read: the menu builds its star titles from it on the main thread.
 
 ## Controls
 
