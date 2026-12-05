@@ -137,7 +137,7 @@ protocol WinampModernHost: AnyObject {
     /// its in-player video pane on it; answered false, a film never reached that box.
     var isVideo: Bool { get }
     /// Whether the playing item is an internet radio stream, which has no length. Read only by
-    /// `scriptDuration`, the one place a stream's artificial length is decided.
+    /// `WinampModernScriptRuntime.scriptDuration`, the one place a stream's artificial length is decided.
     var isStream: Bool { get }
 
     /// Whether a claimed seeker holder is on screen, on the same terms as `setWaveformNeeded`: the
@@ -190,15 +190,6 @@ extension WinampModernHost {
     var albumArtwork: CGImage? { nil }
     var isVideo: Bool { false }
     var isStream: Bool { false }
-    /// The length a script reads from `getPlayItemLength`, in seconds. A playing or paused radio
-    /// stream has no duration, but PionNer's VU animation only runs while that is `> 0` (#877), so
-    /// it answers the next whole hour past the position, always ahead of it, which keeps a
-    /// `getPosition()/getPlayItemLength()` ratio under 1. Stopped still answers 0. Only scripts see
-    /// this: the seek bar and the `length` metadata key keep the real duration.
-    var scriptDuration: TimeInterval {
-        guard isStream, duration <= 0, playbackState != .stopped else { return duration }
-        return (max(0, currentTime) / 3600).rounded(.down) * 3600 + 3600
-    }
     // A host with no mixer to pan (the render harness, a test double) reads centred and swallows the
     // write, the same way `vuLevels` reads silence — a `PAN` slider still draws, at its centre.
     var balance: Double {
@@ -291,7 +282,7 @@ extension WinampModernHost {
         // `integerToTime(stringToInteger(...))`, and `integerToTime` takes the same milliseconds
         // `System.getPosition()` and `System.getPlayItemLength()` answer in. The playlist-side
         // `getMetaData("length")` answers in the same unit. The one exception is a stream's
-        // artificial length (`scriptDuration`), which `getPlayItemLength` alone reads.
+        // artificial length (`WinampModernScriptRuntime.scriptDuration`), which `getPlayItemLength` alone reads.
         case "length": return duration > 0 ? String(WinampModernScriptRuntime.milliseconds(duration)) : ""
         case "bitrate": return bitrateKbps > 0 ? String(bitrateKbps) : ""
         case "srate", "samplerate": return sampleRateHz > 0 ? String(sampleRateHz) : ""

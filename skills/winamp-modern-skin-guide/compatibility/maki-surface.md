@@ -639,7 +639,7 @@ Stopped still answers 0. This is the one exception to the family above: the `len
 keeps the real (zero) duration, so a script that divides `getPlayItemLength()` by the parsed
 `length` gets 3600000 and `""` for the same stream. Keeping it that way is deliberate (the
 `songlength` readout would otherwise show 60:00 on radio). The policy is
-`WinampModernHost.scriptDuration`, the only place it is written.
+`WinampModernScriptRuntime.scriptDuration(of:)`, the only place it is written.
 
 Most of the corpus only ever divides two of them into a ratio and cannot tell seconds from
 milliseconds, so the unit has to be read off the skins that do **absolute** arithmetic. Two

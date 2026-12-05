@@ -30,6 +30,40 @@ final class WinampModernB489Tests: XCTestCase {
         XCTAssertEqual(try pixel(of: bitmap.image)[3], 0)
     }
 
+    /// A slider thumb reads a declared `w="0" h="0"` as the whole file. A solid has no file, so the
+    /// same zero stays a 1px solid, as an unsized one is.
+    func testAZeroSizedSolidThumbIsOnePixel() throws {
+        let renderer = try makeRenderer(#"<bitmap id="fill" file="$solid" color="255,0,0" w="0" h="0"/>"#)
+        let thumb = try XCTUnwrap(renderer.resources.thumbBitmap(identifier: "fill"))
+        XCTAssertEqual(thumb.width, 1)
+        XCTAssertEqual(thumb.height, 1)
+    }
+
+    /// A solid under a gammagroup takes its colour once, from `resolvedColor`: its pixel is that
+    /// colour, not a second tint of it.
+    func testASolidUnderAGammagroupIsThemedOnce() throws {
+        let loaded = try makeWinampModernSkin(xml: """
+        <WasabiXML>
+          <elements>
+            <gammaset id="tint"><gammagroup id="Test" value="2048,0,0"/></gammaset>
+            <bitmap id="fill" file="$solid" color="128,128,128" gammagroup="Test" w="1" h="1"/>
+          </elements>
+          <container id="main"><layout id="normal" w="16" h="16"/></container>
+        </WasabiXML>
+        """)
+        let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: WinampModernStubHost())
+        addTeardownBlock { renderer.teardown() }
+        let bitmap = try XCTUnwrap(renderer.resources.bitmap(identifier: "fill"))
+        let expected = try XCTUnwrap(renderer.resolvedColor("fill").usingColorSpace(.deviceRGB))
+        let channels = [expected.redComponent, expected.greenComponent, expected.blueComponent]
+            .map { Int(($0 * 255).rounded()) }
+        let actual = try pixel(of: bitmap.image)
+        XCTAssertNotEqual(channels[0], 128, "The gammagroup must actually tint the colour for this test to mean anything.")
+        for index in 0..<3 {
+            XCTAssertLessThanOrEqual(abs(Int(actual[index]) - channels[index]), 1)
+        }
+    }
+
     // MARK: - Fixtures
 
     private func makeRenderer(_ bitmap: String) throws -> WasabiSceneRenderer {

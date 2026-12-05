@@ -22,6 +22,12 @@ extension WasabiResourceCache {
         definition.kind == "bitmap" && definition.attributes["file"]?.lowercased() == "$solid"
     }
 
+    /// Whether a generated or padded image of `width`x`height` pixels answers to the production pixel budget,
+    /// the one every decoded file does. The product is safe in Int: callers clamp each side to 2²⁴.
+    static func fitsImageLimit(width: Int, height: Int) -> Bool {
+        width * height <= WasabiResourceLimits.production.maximumImagePixels
+    }
+
     /// A `$solid` bitmap's pixels: `color` at its `alpha` (0…255, default opaque), at its declared
     /// `w`/`h` or 1x1 without one, which a layer stretches to its rect. D-Reliction's beat visualizers
     /// cut a region out of one every frame (`player.Beat Layer`, #877). `alpha="0"` is a skin's
@@ -30,7 +36,7 @@ extension WasabiResourceCache {
         let width = max(1, pixels(definition.attributes["w"]) ?? 1)
         let height = max(1, pixels(definition.attributes["h"]) ?? 1)
         let alpha = CGFloat(min(255, max(0, pixels(definition.attributes["alpha"]) ?? 255))) / 255
-        guard width * height <= WasabiResourceLimits.production.maximumImagePixels,
+        guard fitsImageLimit(width: width, height: height),
               let color = color.copy(alpha: alpha),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
@@ -87,7 +93,7 @@ extension WasabiResourceCache {
         // `y="-20000"` must not allocate what no image in it could.
         // `pixels` bounds both offsets to 2²⁴, so the product cannot overflow.
         guard left > 0 || top > 0,
-              (image.width + left) * (image.height + top) <= WasabiResourceLimits.production.maximumImagePixels,
+              fitsImageLimit(width: image.width + left, height: image.height + top),
               let context = CGContext(data: nil, width: image.width + left, height: image.height + top,
                                       bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(),

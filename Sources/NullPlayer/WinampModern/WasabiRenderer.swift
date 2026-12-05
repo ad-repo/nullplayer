@@ -368,22 +368,9 @@ final class WasabiResourceCache {
         // NUL cannot appear in an XML attribute, so a thumb key never meets a skin's own identifier.
         let key = (zeroIsWhole ? "\u{0}thumb:" : "") + identifier.lowercased()
         if let hit = cachedBitmap(key) { return hit }
-        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier)
+        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier),
+              let image = decodedImage(identifier: identifier, definition: definition, zeroIsWhole: zeroIsWhole)
         else { return nil }
-        let image: CGImage
-        if let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole) {
-            let declaredGroup = definition.attributes["gammagroup"]
-            image = themed(cropped, transform: themes.transform(
-                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
-        } else if Self.isSolid(definition), let solid = Self.solidImage(
-            of: definition,
-            // Already themed: `resolvedColor` applies the definition's gammagroup.
-            color: WasabiSceneRenderer.resolvedColor(identifier, resources: loadedSkin.runtime.resources,
-                                                     themes: themes).cgColor) {
-            image = solid
-        } else {
-            return nil
-        }
         let width = image.width, height = image.height
         let cost = width * height * 4
         let bitmap = WasabiBitmap(image: image, width: width, height: height, cost: cost)
@@ -391,6 +378,23 @@ final class WasabiResourceCache {
         currentCost += cost
         evictIfNeeded(protecting: key)
         return bitmap
+    }
+
+    /// The pixels a cache entry holds for `definition`, and the one place a bitmap's theming is decided.
+    /// A file is cut to its rect and themed by its gammagroup here. A `$solid` is generated in its
+    /// resolved colour, and that colour is *already* themed: `resolvedColor` applies the same
+    /// gammagroup, so the solid path does not run `themed` and tints nothing twice. Nil when neither applies.
+    private func decodedImage(identifier: String, definition: WalResourceDefinition,
+                              zeroIsWhole: Bool) -> CGImage? {
+        if let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole) {
+            let declaredGroup = definition.attributes["gammagroup"]
+            return themed(cropped, transform: themes.transform(
+                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
+        }
+        guard Self.isSolid(definition) else { return nil }
+        let color = WasabiSceneRenderer.resolvedColor(identifier, resources: loadedSkin.runtime.resources,
+                                                      themes: themes).cgColor
+        return Self.solidImage(of: definition, color: color)
     }
 
     /// The bitmap cached under `key`, marked as just used, in one hash. Keys are lowercased rather
