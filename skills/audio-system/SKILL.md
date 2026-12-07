@@ -81,7 +81,9 @@ notification handlers; each other concern is an extension in its own file (M106)
 
 | File | Holds |
 |------|-------|
-| `AudioEngine+Graph.swift` | graph setup, reference tuning, playback speed, audio-configuration changes, the local tap's FFT/PCM publishing |
+| `AudioEngine+Graph.swift` | graph setup, reference tuning, playback speed |
+| `AudioEngine+GraphRecovery.swift` | audio-configuration changes, graph rebuild and replacement |
+| `AudioEngine+SpectrumTap.swift` | the local tap: FFT, PCM, stereo and waveform publishing |
 | `AudioEngine+PlaybackControl.swift` | play, pause, stop, previous/next, seek |
 | `AudioEngine+TimeUpdates.swift` | the time-update timer, cue boundaries, cast transport, radio sessions |
 | `AudioEngine+QueueLoading.swift` | load/append/insert, Play Now, placeholder resolution, `replaceTrack(id:with:)` |
@@ -680,7 +682,7 @@ Real-time BPM detection using **aubio** library (`libaubio.5.dylib`):
 
 **Key Files:**
 - `Audio/BPMDetector.swift`
-- `Audio/AudioEngine+Graph.swift`
+- `Audio/AudioEngine+SpectrumTap.swift`
 - `Audio/StreamingAudioPlayer.swift`
 
 ## ProjectM Visualization
@@ -787,7 +789,7 @@ For detailed information, see:
 |------|-------|
 | Core | `Audio/AudioEngine.swift` and `Audio/AudioEngine+*.swift`, `Audio/AudioGraphRecoveryCoordinator.swift`, `Audio/StreamingAudioPlayer.swift` |
 | EQ | EQ node configuration in AudioEngine, StreamingAudioPlayer |
-| Spectrum | `Audio/AudioEngine+Graph.swift` (FFT processing) |
+| Spectrum | `Audio/AudioEngine+SpectrumTap.swift` (FFT processing) |
 | BPM | `Audio/BPMDetector.swift` |
 | Output devices | `Audio/AudioOutputManager.swift` |
 | Track URL resolution | `Audio/StreamingTrackResolver.swift` |

@@ -1,11 +1,6 @@
 import AVFoundation
-import AppKit
-import Accelerate
-import CoreAudio
-import AudioToolbox
-import AudioStreaming
 import NullPlayerCore
-import ObjCExceptionCatcher
+import Foundation
 
 extension AudioEngine {
     /// Routes a selection once. Local success/failure publication shares one completion seam;

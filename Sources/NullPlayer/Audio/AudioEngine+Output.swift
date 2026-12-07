@@ -1,11 +1,8 @@
 import AVFoundation
-import AppKit
-import Accelerate
 import CoreAudio
 import AudioToolbox
-import AudioStreaming
 import NullPlayerCore
-import ObjCExceptionCatcher
+import Foundation
 
 extension AudioEngine {
     // MARK: - Volume Normalization
