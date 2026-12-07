@@ -250,6 +250,18 @@ pending preparation. Handoff verifies the row still holds that track. Queue edit
 already scheduled old successors and prepare the new boundary; a scheduled one is unscheduled by
 re-seeking the current track, because `AVAudioPlayerNode` cannot drop a single segment.
 
+**Every queued or incoming track is held by `Track.id`, never by row (M74, M75).** A stream's gapless
+successor (`streamingGaplessSuccessorID`) cannot be taken back out of AudioStreaming's queue, so a
+queue edit leaves it queued and the handoff in `trackDidFinish` looks its row up (`playlistRow(of:)`);
+a successor removed meanwhile falls through to the normal advance, which loads the next row over it.
+Sweet Fades does the same at the last ramp step (`finishCrossfade`, from `crossfadeTargetID`); a
+target removed mid-fade cancels the fade and ends the outgoing track through `trackDidFinish`. Resolved
+tracks go in through `replaceTrack(id:with:)`, which returns the row the ID holds now or nil: the
+restore pass, a played placeholder (`placeholderResolutionTasks` is keyed by ID) and the stale-URL
+retry all use it. No queue edit has to remap any of these. Measured 2026-12-06 in the debug build: a
+Reverse with a Plex successor queued, mid-fade on Plex and on local files, and during a 10,000-row
+restore pass each left the playing track marked.
+
 Fallback needs temporary space (~23 MB/minute at 48 kHz stereo) and a full decode before first
 playback. Packet-only Opus CAF was tested but rejected: full reads/duration were correct, while
 native random seeks failed exact PCM alignment on the tested macOS. Do not replace this without
