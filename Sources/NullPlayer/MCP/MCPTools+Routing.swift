@@ -6,10 +6,18 @@ import NullPlayerCore
 extension MCPTools {
     static var routing: [MCPTool] { [devices, route] }
 
+    /// A device or output as `devices` lists it: its bare name (what `route {to:}` matches), the
+    /// label shown with its type and ✓, and what it is.
+    struct DeviceRow {
+        let name: String
+        let label: String
+        let target: MCPRefTarget
+    }
+
     /// Every target, this Mac first, the current one marked. Waits up to 3 s for discovery the
     /// first time, since cast devices answer a moment after `startDiscovery`.
     @MainActor
-    static func targets() async -> [(label: String, target: MCPRefTarget)] {
+    static func targets() async -> [DeviceRow] {
         let cast = CastManager.shared
         cast.startDiscovery()
         for _ in 0..<30 where cast.discoveredDevices.isEmpty {
@@ -17,12 +25,12 @@ extension MCPTools {
         }
         let casting = cast.activeSession?.device.id
         let output = engine.currentOutputDeviceID
-        var rows: [(label: String, target: MCPRefTarget)] = [("This Mac\(casting == nil ? " ✓" : "")", .thisMac)]
+        var rows = [DeviceRow(name: "This Mac", label: "This Mac\(casting == nil ? " ✓" : "")", target: .thisMac)]
         rows += AudioOutputManager.shared.outputDevices.map {
-            ("output · \($0.name)\(casting == nil && $0.id == output ? " ✓" : "")", .output($0))
+            DeviceRow(name: $0.name, label: "output · \($0.name)\(casting == nil && $0.id == output ? " ✓" : "")", target: .output($0))
         }
         rows += cast.discoveredDevices.map {
-            ("\($0.type.rawValue) · \($0.name)\($0.id == casting ? " ✓" : "")", .cast($0))
+            DeviceRow(name: $0.name, label: "\($0.type.rawValue) · \($0.name)\($0.id == casting ? " ✓" : "")", target: .cast($0))
         }
         return rows
     }
@@ -37,13 +45,12 @@ extension MCPTools {
             return ("This Mac", .thisMac)
         }
         let all = await targets()
-        // Match the bare name, not the "type · name ✓" label.
-        let names = all.map { $0.label.components(separatedBy: " · ").last!.replacingOccurrences(of: " ✓", with: "") }
+        let names = all.map(\.name)
         guard let index = MCPMatch.best(to, in: names) else {
             let near = MCPMatch.suggestions(to, in: names)
             throw MCPToolError("No device \"\(to)\"." + (near.isEmpty ? " Call devices {} to list them." : " Did you mean: \(near.joined(separator: ", "))?"))
         }
-        return all[index]
+        return (all[index].label, all[index].target)
     }
 
     static let devices = MCPTool(
@@ -51,7 +58,7 @@ extension MCPTools {
         description: "Speakers, TVs and audio outputs to play on; ✓ marks the current one. Then route {to:...}. Example: devices {}",
         readOnly: true
     ) { args in
-        try MCPText.page(await targets(), args: args, empty: "No outputs found.")
+        try MCPRefs.list(await targets().map { ($0.label, $0.target) }, args: args, empty: "No outputs found.")
     }
 
     static let route = MCPTool(
@@ -67,11 +74,11 @@ extension MCPTools {
         let cast = CastManager.shared
         var notes: [String] = []
         switch picked.target {
-        case .thisMac:
+        case .thisMac, .output:
             if cast.activeSession != nil { await cast.stopCasting() }
-        case .output(let device):
-            if cast.activeSession != nil { await cast.stopCasting() }
-            guard engine.setOutputDevice(device.id) else { throw MCPToolError("\(device.name) would not open.") }
+            if case .output(let device) = picked.target {
+                guard engine.setOutputDevice(device.id) else { throw MCPToolError("\(device.name) would not open.") }
+            }
         case .cast(let device):
             guard engine.currentTrack != nil else {
                 throw MCPToolError("Nothing is playing. Start something with play, then route to \(device.name).")

@@ -513,7 +513,6 @@ final class JellyfinManager {
         return try await client.fetchAllAlbums(libraryId: currentMusicLibrary?.id)
     }
     
-    /// Fetch playlists (uses cache if available)
     /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw JellyfinClientError.serverOffline }
@@ -521,6 +520,7 @@ final class JellyfinManager {
         cachedPlaylists = try await client.fetchPlaylists()
     }
 
+    /// Fetch playlists (uses cache if available)
     func fetchPlaylists() async throws -> [JellyfinPlaylist] {
         if isContentPreloaded && !cachedPlaylists.isEmpty {
             return cachedPlaylists

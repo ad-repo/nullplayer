@@ -89,20 +89,18 @@ enum SourceQueries {
             throw SourceQueryError.unsupported(source: source)
         }
         guard let artist else { throw SourceQueryError.artistRequired(source: source) }
-        func notFound() -> SourceQueryError { .artistNotFound(artist, server: serverName(source)) }
-        func named(_ name: String) -> Bool { name.caseInsensitiveCompare(artist) == .orderedSame }
         switch source {
         case "plex":
-            guard let a = try await PlexManager.shared.fetchArtists().first(where: { named($0.title) }) else { throw notFound() }
+            let a = try findArtist(try await PlexManager.shared.fetchArtists(), named: artist, \.title, source: source)
             return try await PlexManager.shared.fetchAlbums(forArtist: a).map { $0.title }
         case "subsonic":
-            guard let a = try await SubsonicManager.shared.fetchArtists().first(where: { named($0.name) }) else { throw notFound() }
+            let a = try findArtist(try await SubsonicManager.shared.fetchArtists(), named: artist, \.name, source: source)
             return try await SubsonicManager.shared.fetchAlbums(forArtist: a).map { $0.name }
         case "jellyfin":
-            guard let a = try await JellyfinManager.shared.fetchArtists().first(where: { named($0.name) }) else { throw notFound() }
+            let a = try findArtist(try await JellyfinManager.shared.fetchArtists(), named: artist, \.name, source: source)
             return try await JellyfinManager.shared.fetchAlbums(forArtist: a).map { $0.name }
         default:
-            guard let a = try await EmbyManager.shared.fetchArtists().first(where: { named($0.name) }) else { throw notFound() }
+            let a = try findArtist(try await EmbyManager.shared.fetchArtists(), named: artist, \.name, source: source)
             return try await EmbyManager.shared.fetchAlbums(forArtist: a).map { $0.name }
         }
     }
@@ -118,26 +116,37 @@ enum SourceQueries {
         case "plex":
             guard let artist else { throw SourceQueryError.artistRequired(source: source) }
             let mgr = PlexManager.shared
-            guard let a = try await mgr.fetchArtists().first(where: { $0.title.caseInsensitiveCompare(artist) == .orderedSame }) else {
-                throw SourceQueryError.artistNotFound(artist, server: serverName(source))
-            }
+            let a = try findArtist(try await mgr.fetchArtists(), named: artist, \.title, source: source)
             let albums = try await mgr.fetchAlbums(forArtist: a)
             let targetAlbums = album.map { name in albums.filter { $0.title.caseInsensitiveCompare(name) == .orderedSame } } ?? albums
-            var allTracks: [Track] = []
-            for alb in targetAlbums {
-                allTracks.append(contentsOf: mgr.convertToTracks(try await mgr.fetchTracks(forAlbum: alb)))
+            // One request per album, up to 8 in flight so a big discography cannot flood the
+            // server; the album order is kept.
+            let perAlbum = try await withThrowingTaskGroup(of: (Int, [Track]).self) { group in
+                var byIndex = [[Track]](repeating: [], count: targetAlbums.count)
+                for (index, alb) in targetAlbums.enumerated() {
+                    if index >= 8, let (done, tracks) = try await group.next() { byIndex[done] = tracks }
+                    group.addTask { (index, mgr.convertToTracks(try await mgr.fetchTracks(forAlbum: alb))) }
+                }
+                for try await (index, tracks) in group { byIndex[index] = tracks }
+                return byIndex
             }
-            return allTracks
+            return perAlbum.flatMap { $0 }
         case "subsonic", "jellyfin", "emby":
             guard let artist else { throw SourceQueryError.artistRequired(source: source) }
-            var opts = CLIOptions()
-            opts.source = source
-            opts.artist = artist
-            opts.album = album
+            let opts = CLIOptions(source: source, artist: artist, album: album)
             return try await CLISourceResolver.resolveContent(source: source, opts: opts)
         default:
             throw SourceQueryError.unsupported(source: source)
         }
+    }
+
+    /// The server's artist under the name typed, ignoring case, or the not-found error.
+    private static func findArtist<T>(_ artists: [T], named artist: String, _ name: KeyPath<T, String>,
+                                      source: String) throws -> T {
+        guard let found = artists.first(where: { $0[keyPath: name].caseInsensitiveCompare(artist) == .orderedSame }) else {
+            throw SourceQueryError.artistNotFound(artist, server: serverName(source))
+        }
+        return found
     }
 
     static func genres() -> [String] {

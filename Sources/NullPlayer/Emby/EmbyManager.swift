@@ -537,7 +537,6 @@ final class EmbyManager {
         return try await client.fetchAllAlbums(libraryId: currentMusicLibrary?.id)
     }
 
-    /// Fetch playlists (uses cache if available)
     /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw EmbyClientError.serverOffline }
@@ -545,6 +544,7 @@ final class EmbyManager {
         cachedPlaylists = try await client.fetchPlaylists()
     }
 
+    /// Fetch playlists (uses cache if available)
     func fetchPlaylists() async throws -> [EmbyPlaylist] {
         if isContentPreloaded && !cachedPlaylists.isEmpty {
             return cachedPlaylists

@@ -30,89 +30,115 @@ extension MCPTools {
         let score: Double
     }
 
+    /// What a search asks for: the words, an optional kind, and an optional artist the rows must be by.
+    struct Scope {
+        let query: String
+        let kind: String?
+        let artist: String?
+
+        func wants(_ kind: String) -> Bool { self.kind == nil || self.kind == kind }
+
+        /// Whether a row's artist is the one asked for (or no artist was asked for).
+        func by(_ name: String?) -> Bool { artist.map { MCPMatch.score($0, name ?? "") >= 0.75 } ?? true }
+    }
+
+    static let perKind = 25
+
     /// Ranked hits for a query over one source, or every connected one. A source that fails is
-    /// skipped and named in `notes` rather than failing the search.
+    /// skipped and named in `notes` rather than failing the search. The sources are independent, so
+    /// they search at once; their rows are merged in source order before ranking.
     @MainActor
     static func hits(_ query: String, source: String?, kind: String?,
                      artist: String? = nil) async -> (hits: [Hit], notes: [String]) {
-        var searched = source.map { [$0] } ?? []
-        if source == nil { searched = await SourceQueries.sourceStatuses().filter(\.connected).map(\.name) }
-        func wants(_ k: String) -> Bool { kind == nil || kind == k }
-        func by(_ name: String?) -> Bool { artist.map { MCPMatch.score($0, name ?? "") >= 0.75 } ?? true }
-        var hits: [Hit] = []
-        var notes: [String] = []
-        let perKind = 25
-        for src in searched {
-            if src == "radio" {
-                guard wants("station") else { continue }
-                hits += RadioManager.shared.searchStations(query: query).prefix(perKind).map {
-                    Hit(label: "station · \($0.name)", target: .station($0), score: MCPMatch.score(query, $0.name))
-                }
-                continue
+        let searched: [String]
+        if let source { searched = [source] } else { searched = await SourceQueries.sourceStatuses().filter(\.connected).map(\.name) }
+        let scope = Scope(query: query, kind: kind, artist: artist)
+        let results = await withTaskGroup(of: (Int, (hits: [Hit], note: String?)).self) { group in
+            for (index, src) in searched.enumerated() {
+                group.addTask { @MainActor in (index, await sourceHits(src, scope)) }
             }
-            do {
-                try await CLISourceResolver.checkConnectivity(source: src)
-                try CLISourceResolver.ensureMusicLibrarySelected(source: src)
-                if wants("artist"), artist == nil {
-                    hits += try await SourceQueries.artists(source: src)
-                        .map { ($0, MCPMatch.score(query, $0)) }.filter { $0.1 >= 0.6 }
-                        .sorted { $0.1 > $1.1 }.prefix(perKind)
-                        .map { Hit(label: "artist · \($0.0) (\(src))", target: .resolve(options(src, artist: $0.0)), score: $0.1) }
-                }
-                if wants("album") {
-                    hits += try await SourceQueries.searchAlbums(source: src, query: query).prefix(perKind)
-                        // A server finds an album through its artist; some hub rows carry no title.
-                        .filter { !$0.title.isEmpty && (src == "local" || $0.artist != nil) && by($0.artist) }
-                        .map { album in
-                            let by = album.artist.map { " – \($0)" } ?? ""
-                            let year = album.year.map { " \($0)" } ?? ""
-                            let score = max(MCPMatch.score(query, album.title), MCPMatch.score(query, "\(album.artist ?? "") \(album.title)"))
-                            return Hit(label: "album · \(album.title)\(by)\(year) (\(src))",
-                                       target: .resolve(options(src, artist: album.artist, album: album.title)), score: score)
-                        }
-                }
-                if wants("track") {
-                    var found = try await SourceQueries.searchTracks(source: src, query: query).filter { by($0.artist) }
-                    if let artist {
-                        // A server's search hub caps and trims its rows, so add the artist's own
-                        // tracks; the hub still finds tracks filed under another album artist.
-                        // The server's own id: `Track.id` is new on every fetch, a Subsonic URL salted.
-                        func key(_ t: Track) -> String { t.plexRatingKey ?? t.subsonicId ?? t.jellyfinId ?? t.embyId ?? t.url.absoluteString }
-                        let seen = Set(found.map(key))
-                        found += try await SourceQueries.tracks(source: src, artist: knownArtist(artist, source: src), album: nil)
-                            .filter { !seen.contains(key($0))
-                                && ($0.title.localizedCaseInsensitiveContains(query) || MCPMatch.score(query, $0.title) >= 0.75) }
-                    } else {
-                        found = Array(found.prefix(perKind))
-                    }
-                    hits += found.map { track in
-                        let score = max(MCPMatch.score(query, track.title), MCPMatch.score(query, "\(track.artist ?? "") \(track.title)"))
-                        return Hit(label: "track · \(MCPText.trackRow(track)) (\(src))", target: .tracks([track]), score: score - 0.01)
-                    }
-                }
-                if wants("playlist"), artist == nil, src != "local" {
-                    hits += try await SourceQueries.playlists(source: src)
-                        .map { ($0, MCPMatch.score(query, $0)) }.filter { $0.1 >= 0.6 }
-                        .map { Hit(label: "playlist · \($0.0) (\(src))", target: .resolve(options(src, playlist: $0.0)), score: $0.1) }
-                }
-            } catch {
-                notes.append("\(src): \(error.localizedDescription.redactingSensitiveURLQueryItems)")
-            }
+            var byIndex = [(hits: [Hit], note: String?)](repeating: ([], nil), count: searched.count)
+            for await (index, result) in group { byIndex[index] = result }
+            return byIndex
         }
         // Stable on ties, so an artist outranks its own album and tracks at the same score.
-        let ranked = hits.enumerated().sorted { ($0.element.score, -$0.offset) > ($1.element.score, -$1.offset) }.map(\.element)
-        return (ranked, notes)
+        let merged = results.flatMap(\.hits)
+        let ranked = merged.enumerated().sorted { ($0.element.score, -$0.offset) > ($1.element.score, -$1.offset) }.map(\.element)
+        return (ranked, results.compactMap(\.note))
     }
 
-    static func options(_ source: String, artist: String? = nil, album: String? = nil,
-                        playlist: String? = nil, genre: String? = nil) -> CLIOptions {
-        var opts = CLIOptions()
-        opts.source = source
-        opts.artist = artist
-        opts.album = album
-        opts.playlist = playlist
-        opts.genre = genre
-        return opts
+    /// One source's rows for a search. Rows found before a failure are kept; the failure is the note.
+    @MainActor
+    static func sourceHits(_ src: String, _ scope: Scope) async -> (hits: [Hit], note: String?) {
+        if src == "radio" {
+            guard scope.wants("station") else { return ([], nil) }
+            let stations = RadioManager.shared.searchStations(query: scope.query).prefix(perKind).map {
+                Hit(label: "station · \($0.name)", target: .station($0), score: MCPMatch.score(scope.query, $0.name))
+            }
+            return (stations, nil)
+        }
+        var found: [Hit] = []
+        do {
+            try await CLISourceResolver.checkConnectivity(source: src)
+            try CLISourceResolver.ensureMusicLibrarySelected(source: src)
+            if scope.wants("artist"), scope.artist == nil { found += try await artistHits(src, scope) }
+            if scope.wants("album") { found += try await albumHits(src, scope) }
+            if scope.wants("track") { found += try await trackHits(src, scope) }
+            if scope.wants("playlist"), scope.artist == nil, src != "local" { found += try await playlistHits(src, scope) }
+        } catch {
+            return (found, "\(src): \(error.localizedDescription.redactingSensitiveURLQueryItems)")
+        }
+        return (found, nil)
+    }
+
+    @MainActor
+    private static func artistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
+        try await SourceQueries.artists(source: src)
+            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
+            .sorted { $0.1 > $1.1 }.prefix(perKind)
+            .map { Hit(label: "artist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.0)), score: $0.1) }
+    }
+
+    @MainActor
+    private static func albumHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
+        try await SourceQueries.searchAlbums(source: src, query: scope.query).prefix(perKind)
+            // A server finds an album through its artist; some hub rows carry no title.
+            .filter { !$0.title.isEmpty && (src == "local" || $0.artist != nil) && scope.by($0.artist) }
+            .map { album in
+                let by = album.artist.map { " – \($0)" } ?? ""
+                let year = album.year.map { " \($0)" } ?? ""
+                let score = max(MCPMatch.score(scope.query, album.title), MCPMatch.score(scope.query, "\(album.artist ?? "") \(album.title)"))
+                return Hit(label: "album · \(album.title)\(by)\(year) (\(src))",
+                           target: .resolve(CLIOptions(source: src, artist: album.artist, album: album.title)), score: score)
+            }
+    }
+
+    @MainActor
+    private static func trackHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
+        var found = try await SourceQueries.searchTracks(source: src, query: scope.query).filter { scope.by($0.artist) }
+        if let artist = scope.artist {
+            // A server's search hub caps and trims its rows, so add the artist's own
+            // tracks; the hub still finds tracks filed under another album artist.
+            // The server's own id: `Track.id` is new on every fetch, a Subsonic URL salted.
+            func key(_ t: Track) -> String { t.plexRatingKey ?? t.subsonicId ?? t.jellyfinId ?? t.embyId ?? t.url.absoluteString }
+            let seen = Set(found.map(key))
+            found += try await SourceQueries.tracks(source: src, artist: knownArtist(artist, source: src), album: nil)
+                .filter { !seen.contains(key($0))
+                    && ($0.title.localizedCaseInsensitiveContains(scope.query) || MCPMatch.score(scope.query, $0.title) >= 0.75) }
+        } else {
+            found = Array(found.prefix(perKind))
+        }
+        return found.map { track in
+            let score = max(MCPMatch.score(scope.query, track.title), MCPMatch.score(scope.query, "\(track.artist ?? "") \(track.title)"))
+            return Hit(label: "track · \(MCPText.trackRow(track)) (\(src))", target: .tracks([track]), score: score - 0.01)
+        }
+    }
+
+    @MainActor
+    private static func playlistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
+        try await SourceQueries.playlists(source: src)
+            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
+            .map { Hit(label: "playlist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.0)), score: $0.1) }
     }
 
     // MARK: - Tools
@@ -133,7 +159,7 @@ extension MCPTools {
         let query = try args.required("query", hint: "the words to look for")
         let kind = try args.choice("kind", kinds, synonyms: ["song": "track", "songs": "track", "band": "artist", "record": "album"])
         let (found, notes) = await hits(query, source: try sourceArg(args), kind: kind, artist: args.string("artist"))
-        let list = try MCPText.page(found.map { ($0.label, $0.target) }, args: args, empty: "Nothing found for \"\(query)\".")
+        let list = try MCPRefs.list(found.map { ($0.label, $0.target) }, args: args, empty: "Nothing found for \"\(query)\".")
         return ([list] + notes.map { "(skipped \($0))" }).joined(separator: "\n")
     }
 
@@ -183,7 +209,7 @@ extension MCPTools {
         case "stations":
             rows = RadioManager.shared.stations(inFolder: .allStations).map { ($0.name, .station($0)) }
         case "genres":
-            rows = SourceQueries.genres().map { ($0, .resolve(options("local", genre: $0))) }
+            rows = SourceQueries.genres().map { ($0, .resolve(CLIOptions(source: "local", genre: $0))) }
         default:
             try await CLISourceResolver.checkConnectivity(source: src)
             if let name = args.string("library") {
@@ -195,20 +221,20 @@ extension MCPTools {
             case "libraries":
                 rows = try SourceQueries.libraries(source: src).map { ("\($0.name)\($0.current ? " ✓" : "")", .info) }
             case "playlists":
-                rows = try await SourceQueries.playlists(source: src).map { ($0, .resolve(options(src, playlist: $0))) }
+                rows = try await SourceQueries.playlists(source: src).map { ($0, .resolve(CLIOptions(source: src, playlist: $0))) }
             case "artists":
-                rows = try await SourceQueries.artists(source: src).map { ($0, .resolve(options(src, artist: $0))) }
+                rows = try await SourceQueries.artists(source: src).map { ($0, .resolve(CLIOptions(source: src, artist: $0))) }
             case "albums":
                 let artist = try await knownArtist(args.string("artist"), source: src)
                 rows = try await SourceQueries.albums(source: src, artist: artist)
-                    .map { ($0, .resolve(options(src, artist: artist, album: $0))) }
+                    .map { ($0, .resolve(CLIOptions(source: src, artist: artist, album: $0))) }
             default:
                 let artist = try await knownArtist(args.string("artist"), source: src)
                 rows = try await SourceQueries.tracks(source: src, artist: artist, album: args.string("album"))
                     .map { (MCPText.trackRow($0), .tracks([$0])) }
             }
         }
-        return try MCPText.page(rows, args: args, empty: "No \(kind) in \(src).")
+        return try MCPRefs.list(rows, args: args, empty: "No \(kind) in \(src).")
     }
 
     /// The source's own spelling of an artist the model typed loosely, or an error with near names.
@@ -245,31 +271,42 @@ extension MCPTools {
         let kind = try args.choice("kind", kinds + videoKinds,
                                    synonyms: ["song": "track", "band": "artist", "record": "album", "film": "movie", "tv": "episode"])
         if let kind, videoKinds.contains(kind) { return try await playVideo(args, kind: kind) }
-        if args.raw["ref"] == nil, let query = args.string("query"), let url = link(query) {
-            return try await routed(args, try await playLink(url, args: args, verb: verb))
-        }
-        // A model that sends [1,2,3] despite the schema means "1,2,3".
-        let refs = (args.raw["ref"] as? [Any]).map { $0.map { "\($0)" }.joined(separator: ",") } ?? args.string("ref")
         let picked: (label: String, target: MCPRefTarget)
-        if let refs {
-            let rows = try MCPRefs.targets(refs)
-            if try args.bool("shuffle") == true { engine.shuffleEnabled = true }
-            guard rows.count > 1 else { return try await routed(args, try await perform(rows[0].target, label: rows[0].label, verb: verb)) }
-            var tracks: [Track] = []
-            for row in rows { tracks += try await MCPTools.tracks(of: row.target, label: row.label) }
-            return try await routed(args, try await perform(.tracks(tracks), label: "\(rows.count) rows", verb: verb))
-        } else {
-            let query = try args.required("query", hint: "what to play, e.g. an artist or album name. Or pass ref from search.")
-            let (found, notes) = await hits(query, source: try sourceArg(args), kind: kind)
-            guard let top = found.first, top.score >= 0.6 else {
-                let near = found.filter { $0.score >= 0.4 }.prefix(5).map(\.label)
-                throw MCPToolError("Nothing close to \"\(query)\"." + (near.isEmpty ? "" : " Closest: \(near.joined(separator: "; ")).")
-                                   + notes.map { " (skipped \($0))" }.joined())
+        if args.raw["ref"] == nil, let query = args.string("query"), let url = link(query) {
+            if url.isFileURL, LocalFileDiscovery.isSupportedVideoFile(url), let to = args.string("to") {
+                // A local movie for a TV is cast as it is: there is no queue for `to` to route.
+                try requireFile(url)
+                return try await castVideo(.localFile(url, title: url.deletingPathExtension().lastPathComponent), to: to)
             }
-            picked = (top.label, top.target)
+            picked = try linkTarget(url)
+        } else {
+            picked = try await resolvePlay(args, kind: kind)
         }
         if try args.bool("shuffle") == true { engine.shuffleEnabled = true }
         return try await routed(args, try await perform(picked.target, label: picked.label, verb: verb))
+    }
+
+    /// What `play` starts when the query is not a link: the rows of the last list, or the best
+    /// match for a name.
+    @MainActor
+    static func resolvePlay(_ args: MCPArgs, kind: String?) async throws -> (label: String, target: MCPRefTarget) {
+        // A model that sends [1,2,3] despite the schema means "1,2,3".
+        let refs = (args.raw["ref"] as? [Any]).map { $0.map { "\($0)" }.joined(separator: ",") } ?? args.string("ref")
+        if let refs {
+            let rows = try MCPRefs.targets(refs)
+            guard rows.count > 1 else { return rows[0] }
+            var tracks: [Track] = []
+            for row in rows { tracks += try await MCPTools.tracks(of: row.target, label: row.label) }
+            return ("\(rows.count) rows", .tracks(tracks))
+        }
+        let query = try args.required("query", hint: "what to play, e.g. an artist or album name. Or pass ref from search.")
+        let (found, notes) = await hits(query, source: try sourceArg(args), kind: kind)
+        guard let top = found.first, top.score >= 0.6 else {
+            let near = found.filter { $0.score >= 0.4 }.prefix(5).map(\.label)
+            throw MCPToolError("Nothing close to \"\(query)\"." + (near.isEmpty ? "" : " Closest: \(near.joined(separator: "; ")).")
+                               + notes.map { " (skipped \($0))" }.joined())
+        }
+        return (top.label, top.target)
     }
 
     static let videoKinds = ["movie", "episode"]
@@ -289,24 +326,24 @@ extension MCPTools {
         return ["http", "https"].contains(scheme) && url.host != nil ? url : nil
     }
 
-    /// A file (audio, video, playlist, cue sheet: what a Finder open takes) or a stream URL.
+    /// What a URL or file plays: a stream, or the tracks of a file or playlist.
     @MainActor
-    static func playLink(_ url: URL, args: MCPArgs, verb: TrackVerb) async throws -> String {
+    static func linkTarget(_ url: URL) throws -> (label: String, target: MCPRefTarget) {
         let label = url.isFileURL ? url.lastPathComponent : (url.host ?? "") + url.path
         if let host = url.host?.lowercased(), host.hasSuffix("youtube.com") || host == "youtu.be" {
             throw MCPToolError("A YouTube link is not streamed: download it in the Library's YouTube section, then play it by name.")
         }
         guard url.isFileURL else {
-            let track = Track(url: url, title: label, contentType: detectContentType(for: url).contentType)
-            return try await perform(.tracks([track]), label: label, verb: verb)
+            return (label, .tracks([Track(url: url, title: label, contentType: detectContentType(for: url).contentType)]))
         }
-        guard FileManager.default.fileExists(atPath: url.path) else { throw MCPToolError("No file at \(url.path).") }
-        if LocalFileDiscovery.isSupportedVideoFile(url), args.string("to") != nil {
-            return try await castVideo(.localFile(url, title: url.deletingPathExtension().lastPathComponent), to: args.string("to")!)
-        }
+        try requireFile(url)
         let tracks = PlaylistDrop.openedTracks([url])
         guard !tracks.isEmpty else { throw MCPToolError("\(label) is not something NullPlayer plays.") }
-        return try await perform(.tracks(tracks), label: label, verb: verb)
+        return (label, .tracks(tracks))
+    }
+
+    static func requireFile(_ url: URL) throws {
+        guard FileManager.default.fileExists(atPath: url.path) else { throw MCPToolError("No file at \(url.path).") }
     }
 
     /// A movie or episode from the first connected source that has it, cast to `to`.
@@ -320,17 +357,9 @@ extension MCPTools {
         if searched.isEmpty {
             searched = await SourceQueries.sourceStatuses().filter(\.connected).map(\.name).filter(videoSources.contains)
         }
-        // Plex keeps one current library and the lookup selects a video one; give the user theirs
-        // back, or every music search after it fails (Jellyfin and Emby keep a slot per kind).
-        let plexLibrary = PlexManager.shared.currentLibrary
-        defer {
-            if let plexLibrary, PlexManager.shared.currentLibrary?.id != plexLibrary.id {
-                PlexManager.shared.selectLibrary(plexLibrary)
-            }
-        }
         var notes: [String] = []
         for source in searched {
-            var opts = options(source)
+            var opts = CLIOptions(source: source)
             if kind == "movie" { opts.movie = title } else { opts.episode = title; opts.show = show }
             let item: CLIVideoItem
             do {
@@ -411,7 +440,7 @@ extension MCPTools {
             throw MCPToolError("Pass mode: \(radioModes.joined(separator: ", ")).")
         }
         let source = try sourceArg(args) ?? "local"
-        var opts = options(source)
+        var opts = CLIOptions(source: source)
         opts.radio = mode
         let seed = args.string("seed")
         func needSeed(_ what: String) throws -> String {

@@ -6,31 +6,31 @@ import AppKit
 extension MCPTools {
     static var menus: [MCPTool] { [window, skin, visualization, option] }
 
-    /// Each menu tool's menu, so a filter in one can point at matches in the others.
-    @MainActor static let menuSources: [(tool: String, menu: @MainActor () -> NSMenu)] = [
-        ("window", { ContextMenuBuilder.buildMenuBarWindowsMenu() }),
-        ("skin", { ContextMenuBuilder.buildMenuBarUIMenu() }),
-        ("visualization", { ContextMenuBuilder.buildMenuBarVisualsMenu() }),
-        ("option", { ContextMenuBuilder.buildOptionsMenu() }),
-    ]
+    /// Each menu tool's menu, so a filter in one can point at matches in the others. The tool's
+    /// name is set once, here.
+    static let windowMenu = MCPMenu.Source(tool: "window") { ContextMenuBuilder.buildMenuBarWindowsMenu() }
+    static let skinMenu = MCPMenu.Source(tool: "skin") { ContextMenuBuilder.buildMenuBarUIMenu() }
+    static let visualizationMenu = MCPMenu.Source(tool: "visualization") { ContextMenuBuilder.buildMenuBarVisualsMenu() }
+    static let optionMenu = MCPMenu.Source(tool: "option") { ContextMenuBuilder.buildOptionsMenu() }
+    static let menuSources = [windowMenu, skinMenu, visualizationMenu, optionMenu]
 
     static let window = MCPMenu.tool(
-        name: "window",
+        menu: windowMenu,
         description: "Show or hide a window (playlist, equalizer, library, visualizations...). No arguments lists them, ✓ = shown. Example: window {name:\"playlist\", show:true}",
         noun: "window", toggle: "show")
 
     static let skin = MCPMenu.tool(
-        name: "skin",
+        menu: skinMenu,
         description: "Skins and families: Classic, Modern, Original, Media Player, Audion, Sonique, cPro-Cube (a skin per face). filter finds. Example: skin {name:\"cpro cube\"}",
         noun: "skin", toggle: nil)
 
     static let visualization = MCPMenu.tool(
-        name: "visualization",
+        menu: visualizationMenu,
         description: "Pick a visualization, engine or preset for any window. No arguments lists choices, ✓ = current. Example: visualization {name:\"Milkdrop\"}",
         noun: "visualization choice", toggle: nil)
 
     static let option = MCPMenu.tool(
-        name: "option",
+        menu: optionMenu,
         description: "Playback options: gapless, crossfade, normalization and more. No arguments lists them, ✓ = on. Example: option {name:\"gapless\", on:true}",
         noun: "option", toggle: "on")
 }
@@ -102,9 +102,17 @@ enum MCPMenu {
         entry.item.state == .on ? "✓ \(entry.path)" : entry.path
     }
 
+    /// One menu a tool can read: the tool's name and how to build the menu afresh.
+    struct Source {
+        let tool: String
+        let menu: @MainActor () -> NSMenu
+    }
+
     /// A tool over one menu. No `name` lists it. A `name` or `ref` fires the closest item; with
     /// `toggle` (a boolean parameter) it fires only when the item's ✓ differs from what was asked.
-    static func tool(name: String, description: String, noun: String, toggle: String?) -> MCPTool {
+    static func tool(menu source: Source, description: String, noun: String, toggle: String?) -> MCPTool {
+        let name = source.tool
+        let menu = source.menu
         var params: [MCPTool.Param] = [
             .init(name: "name", kind: .string, description: "The \(noun), loosely spelled, a ref, or \"random\" (one of filter's rows)"),
             .init(name: "filter", kind: .string, description: "List only rows containing this, or \"current\" for the ✓ ones; changes nothing"),
@@ -115,11 +123,10 @@ enum MCPMenu {
             params.insert(.init(name: toggle, kind: .boolean, description: "true or false; omit to flip"), at: 1)
         }
         return MCPTool(name: name, description: description, params: params) { args in
-            let menu = MCPTools.menuSources.first { $0.tool == name }!.menu
             let all = entries(menu())
             let rows = filtered(all, by: args.string("filter"))
             guard let typed = args.string("name") ?? args.string("ref") else {
-                let list = try MCPText.page(rows.map { (label($0), MCPRefTarget.menuItem($0.path)) }, args: args,
+                let list = try MCPRefs.list(rows.map { (label($0), MCPRefTarget.menuItem($0.path)) }, args: args,
                                             empty: "No \(noun) choices\(args.string("filter").map { " matching \"\($0)\"" } ?? " right now").")
                 return list + elsewhere(args.string("filter"), besides: name)
             }

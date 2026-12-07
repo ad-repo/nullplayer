@@ -36,6 +36,15 @@ extension MCPTools {
             .filter { $0.displayName != "Unknown" && !lately.contains($0.displayName) }
     }
 
+    /// The distinct artist – title pairs of `events`, most recent first, up to `count`.
+    static func justPlayed(_ events: [RecentEventRow], count: Int) -> String {
+        var seen = Set<String>()
+        return events.filter { $0.artist != "Unknown" }
+            .map { "\($0.artist) – \($0.title)" }
+            .filter { seen.insert($0).inserted }
+            .prefix(count).joined(separator: ", ")
+    }
+
     /// The whole taste in five short lines, so a recommendation costs one call and ~150 tokens.
     @MainActor
     static func tasteSummary() throws -> String {
@@ -49,8 +58,7 @@ extension MCPTools {
             ("All time", names(try store.fetchTopArtists(filter: StatsFilterState(timeRange: .allTime)))),
             ("Not played in 90 days", names(try forgotten(store))),
             ("Top genres", names(try store.fetchGenreBreakdown(filter: StatsFilterState(timeRange: .last365Days)), 6)),
-            ("Just played", NSOrderedSet(array: recent.filter { $0.artist != "Unknown" }.map { "\($0.artist) – \($0.title)" }).array.prefix(4)
-                .map { "\($0)" }.joined(separator: ", ")),
+            ("Just played", justPlayed(recent, count: 4)),
         ].filter { !$0.1.isEmpty }
         guard !lines.isEmpty else { return "No play history yet." }
         return lines.map { "\($0.0): \($0.1)" }.joined(separator: "\n")

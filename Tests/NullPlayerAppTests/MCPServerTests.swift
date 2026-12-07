@@ -130,7 +130,7 @@ final class MCPServerTests: XCTestCase {
 
     func testPagesNumberRowsGloballyAndPointAtTheNextPage() throws {
         let rows = (1...25).map { (label: "row \($0)", target: MCPRefTarget.info) }
-        let page = try MCPText.page(rows, args: MCPArgs(["offset": 10, "limit": 5]), empty: "")
+        let page = try MCPRefs.list(rows, args: MCPArgs(["offset": 10, "limit": 5]), empty: "")
         XCTAssertTrue(page.hasPrefix("#11 row 11"))
         XCTAssertTrue(page.hasSuffix("… 10 more of 25 (offset=15, or limit up to 50)"))
         XCTAssertEqual(try MCPRefs.target(25).label, "row 25")
@@ -138,7 +138,7 @@ final class MCPServerTests: XCTestCase {
     }
 
     func testSeveralRefsAtOnce() throws {
-        MCPRefs.store((1...8).map { (label: "row \($0)", target: MCPRefTarget.info) })
+        _ = try MCPRefs.list((1...8).map { (label: "row \($0)", target: MCPRefTarget.info) }, args: MCPArgs([:]), empty: "")
         XCTAssertEqual(try MCPRefs.targets("2-4").map(\.label), ["row 2", "row 3", "row 4"])
         XCTAssertEqual(try MCPRefs.targets("#1, 7").map(\.label), ["row 1", "row 7"])
         XCTAssertEqual(try MCPRefs.targets("all").count, 8)

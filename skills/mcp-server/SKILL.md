@@ -102,7 +102,7 @@ only with a measured reason.
 | `transport` | play, pause, toggle, stop, next, previous | `AudioEngine` (which forwards to a cast itself) |
 | `set_playback` | volume (0-100 or ±n), shuffle, repeat, speed, position (`90`, `1:30`, `+30`), `rating` 0-5 stars (0 clears), `sleep` (`30`, `1h`, `1:30`, `track`, `queue`, `off`) | engine properties, `seek`/`seekBy`, `TrackRatingService.setRating`, `SleepTimerManager` |
 | `queue` | list, jump, remove, move, clear, shuffle, reverse (1-based rows); `save` a named playlist of the queue or of `ref` rows | engine queue API, `PlaylistSaver` |
-| `eq` | preset (fuzzy), enabled, preamp; no arguments lists presets | `EQPreset.apply(to:)` |
+| `eq` | preset (fuzzy), enabled, preamp; no arguments lists presets | `EQPreset.apply(to:)`, the engine's EQ setters |
 | `search` | ranked artist, album, track, playlist and station hits over every connected source; `artist` narrows albums and tracks | `SourceQueries`, `RadioManager.searchStations` |
 | `browse` | sources, artists, albums, tracks, playlists, genres, stations, libraries; `taste`, `top`, `recent`, `forgotten` (play history, `period`) | `SourceQueries`; `PlayHistoryStore` (`MCPTools+History.swift`) |
 | `play` | by `query` (best hit, or a URL or path) or `ref` (one row, a range, a list or `all`); mode now, next, queue or replace; shuffle; `to` sends it to a device; `kind` movie/episode (with `show`) casts to the TV in `to` | `CLISourceResolver.resolve` and `TrackVerb.perform` |
@@ -157,8 +157,10 @@ the artist, local first.
 - `queue {action:"save"}` goes through `PlaylistSaver` (`App/PlaylistSaver.swift`): a playlist is
   created on the server the tracks came from (Plex `POST /playlists`, Subsonic `createPlaylist`,
   Jellyfin/Emby `POST /Playlists`), or written as `~/Music/NullPlayer Playlists/<name>.m3u` and
-  added to the library when they are files. Mixed sources and radio streams are refused. Saving to
-  a server is a real write: test refusals in `MCPServerTests`, never against a live server.
+  added to the library when they are files. Mixed sources and radio streams are refused, and so is a
+  server save where no track carries that server's id (nothing is posted). The reply counts the
+  tracks actually saved. Saving to a server is a real write: test refusals in `MCPServerTests`, never
+  against a live server.
 - A `SourceQueryError` is worded per surface: `CLIQueryHandler.report` names flags, and
   `MCPTools.describe` names tool parameters.
 
@@ -212,8 +214,12 @@ Follow `live-ui-testing`. For this subsystem:
 
 ## Known limits
 
-- An open Equalizer window follows `eq` because the tool posts `.eqChangedOutsideEqualizer`; a new
-  caller that changes the EQ outside the window must post it too.
+- A cold first search, right after launch while the servers preload, takes ~18 s for an artist
+  search across five sources (Rush, 741 Plex tracks). The HTTP listener allows 120 s, matching the
+  stdio bridge; FlyingFox's 15 s default dropped it with an empty reply.
+- An open Equalizer window follows `eq` because the engine's whole-EQ setters (preamp, on/off, a
+  classic curve) post `.eqChangedOutsideEqualizer`; single-band drags do not post. Any new whole-EQ
+  setter must post it too.
 - One global ref list. Two clients talking at once overwrite each other's `#N`.
 - A menu action that fails may raise its own modal alert (casting from a menu does), which holds the
   reply until the user dismisses it. `route` calls `CastManager` directly to avoid that.
@@ -222,5 +228,8 @@ Follow `live-ui-testing`. For this subsystem:
 - A YouTube link is refused: the app plays YouTube only after `yt-dlp` downloads it
   (`youtube-source`). A stream URL or a file path (audio, video, playlist, `.cue`) plays.
 - `play {kind:"movie"}` resolves through `CLISourceResolver`, which selects a Plex *video* library.
-  Plex keeps one current library (and saves it), so `playVideo` puts the user's back afterwards;
-  without that every later music search failed ("multiple music libraries"), even after a relaunch.
+  Plex keeps one current library (and saves it), so `CLISourceResolver.resolve` puts the user's back
+  after a video lookup, for the CLI as well; without that every later music search failed ("multiple
+  music libraries"), even after a relaunch.
+- A local video file with `to` is cast as it is; it is not routed afterwards (a route would find no
+  playing track and fail after the cast had started).

@@ -112,6 +112,14 @@ struct CLISourceResolver {
             if source == "local" {
                 return try await resolveVideo(source: source, opts: opts)
             }
+            // Plex keeps one current library and a video lookup selects a video one: give the
+            // music library back afterwards, or every music query that follows fails.
+            let musicLibrary = PlexManager.shared.currentLibrary
+            defer {
+                if let musicLibrary, PlexManager.shared.currentLibrary?.id != musicLibrary.id {
+                    PlexManager.shared.selectLibrary(musicLibrary)
+                }
+            }
             if let libraryName = opts.library {
                 try await applyVideoLibrary(source: source, name: libraryName, wantsShows: opts.episode != nil)
             } else {

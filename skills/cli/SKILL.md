@@ -187,7 +187,7 @@ Use `--list-libraries --source <name>` to see available libraries. The current s
 
 ### Implicit music-library selection (Plex, Jellyfin, Emby)
 
-The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose non-music sections and carry over the GUI's last-selected library, which may be one of them (a Plex Movies/TV section, or a Jellyfin/Emby `Playlists`/`Video`/`Movies`/`TV shows` view). A music query against a non-music library returns `[]`, surfacing as "artist not found" / "0 artist(s)". Video flags (`--movie`, `--episode`) use the corresponding movie/TV library selection instead.
+The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose non-music sections and carry over the GUI's last-selected library, which may be one of them (a Plex Movies/TV section, or a Jellyfin/Emby `Playlists`/`Video`/`Movies`/`TV shows` view). A music query against a non-music library returns `[]`, surfacing as "artist not found" / "0 artist(s)". Video flags (`--movie`, `--episode`) use the corresponding movie/TV library selection instead, and on Plex `CLISourceResolver.resolve` puts the music library back once the lookup is done.
 
 `CLISourceResolver.ensureMusicLibrarySelected(source:)` runs before music-only operations (`--list-artists/albums/tracks`, and artist/album/search playback — **not** playlists, which are server-level, and **not** Subsonic, see below):
 

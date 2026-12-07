@@ -9,6 +9,7 @@ extension AudioEngine {
         let clamped = bands.map { max(-12, min(12, $0)) }
         let remapped = EQBandRemapper.remap(gains: clamped, from: .classic10, to: eqConfiguration)
         for (band, gain) in remapped.enumerated() { setEQBand(band, gain: gain) }
+        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
     }
 }
 
@@ -23,7 +24,8 @@ extension EQPreset {
 }
 
 extension Notification.Name {
-    /// Posted by code that changes the EQ from outside the Equalizer windows (the MCP `eq` tool),
-    /// so an open Equalizer window reloads its sliders from the engine (M106).
+    /// Posted by the engine's whole-EQ setters (preamp, on/off, a classic curve, so presets, skin
+    /// scripts and the MCP `eq` tool), so an open Equalizer window reloads its sliders from the
+    /// engine (M106). Single-band drags do not post: the slider being dragged already shows them.
     static let eqChangedOutsideEqualizer = Notification.Name("EQChangedOutsideEqualizer")
 }

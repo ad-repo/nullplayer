@@ -11,7 +11,7 @@ struct CLIQueryHandler {
         if opts.listLibraries {
             let source = opts.source ?? "local"
             try await CLISourceResolver.checkConnectivity(source: source)
-            listLibraries(source: source, json: opts.json)
+            try listLibraries(source: source, json: opts.json)
             return
         }
         if opts.listEQ {
@@ -96,12 +96,10 @@ struct CLIQueryHandler {
         }
     }
 
-    private static func listLibraries(source: String, json: Bool) {
+    private static func listLibraries(source: String, json: Bool) throws {
         let libs: [(name: String, current: Bool)]
-        do { libs = try SourceQueries.libraries(source: source) } catch {
-            try? report(error, flag: "--list-libraries")  // only ever a SourceQueryError
-            return
-        }
+        do { libs = try SourceQueries.libraries(source: source) }
+        catch { try report(error, flag: "--list-libraries"); return }
         if json {
             CLIDisplay.printJSON(libs.map { ["name": $0.name, "current": $0.current ? "true" : "false"] })
         } else {
@@ -186,6 +184,11 @@ struct CLIQueryHandler {
             stations = RadioManager.shared.stations(inFolder: folderKind)
         }
 
+        printStations(stations, json: json)
+    }
+
+    /// Stations as JSON, or a table of name and URL.
+    private static func printStations(_ stations: [RadioStation], json: Bool) {
         if json {
             CLIDisplay.printJSON(stations.map { ["name": $0.name, "url": $0.url.absoluteString] })
         } else {
@@ -265,15 +268,7 @@ struct CLIQueryHandler {
 
     private static func searchAndPrint(source: String, query: String, json: Bool) async throws {
         if source == "radio" {
-            let stations = RadioManager.shared.searchStations(query: query)
-            if json {
-                CLIDisplay.printJSON(stations.map { ["name": $0.name, "url": $0.url.absoluteString] })
-            } else {
-                CLIDisplay.printTable(
-                    headers: ["Station", "URL"],
-                    rows: stations.map { [$0.name, $0.url.absoluteString] }
-                )
-            }
+            printStations(RadioManager.shared.searchStations(query: query), json: json)
             return
         }
         do {

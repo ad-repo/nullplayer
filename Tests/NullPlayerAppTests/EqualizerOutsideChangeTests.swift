@@ -1,8 +1,9 @@
 import XCTest
 @testable import NullPlayer
 
-/// An open Equalizer window follows an EQ change made outside it (the MCP `eq` tool), in Classic
-/// and Original (M106). The windows keep slider copies; `.eqChangedOutsideEqualizer` reloads them.
+/// An open Equalizer window follows an EQ change made outside it (the MCP `eq` tool, a skin's preset),
+/// in Classic and Original (M106). The windows keep slider copies; the engine's EQ setters post
+/// `.eqChangedOutsideEqualizer`, and each window reloads from the engine.
 @MainActor
 final class EqualizerOutsideChangeTests: XCTestCase {
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
@@ -22,8 +23,6 @@ final class EqualizerOutsideChangeTests: XCTestCase {
         let view = EQView(frame: NSRect(x: 0, y: 0, width: 275, height: 116))
         try applyRockOutside()
         let engineBands = (0..<10).map { engine.getEQBand($0) }
-        XCTAssertNotEqual(view.bands, engineBands, "precondition: the view still shows Flat")
-        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
         XCTAssertEqual(view.bands, engineBands)
     }
 
@@ -32,8 +31,6 @@ final class EqualizerOutsideChangeTests: XCTestCase {
         let view = ModernEQView(frame: NSRect(x: 0, y: 0, width: 275, height: 116))
         try applyRockOutside()
         let engineBands = (0..<view.bands.count).map { engine.getEQBand($0) }
-        XCTAssertNotEqual(view.bands, engineBands, "precondition: the view still shows Flat")
-        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
         XCTAssertEqual(view.bands, engineBands)
     }
 }

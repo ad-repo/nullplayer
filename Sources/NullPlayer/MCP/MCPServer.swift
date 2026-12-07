@@ -48,7 +48,10 @@ final class MCPServer {
         let port = Self.port
         serverTask = Task {
             do {
-                let server = HTTPServer(address: try sockaddr_in.inet(ip4: "127.0.0.1", port: port))
+                let server = HTTPServer(address: try sockaddr_in.inet(ip4: "127.0.0.1", port: port),
+                                        // A cold search across every server can pass FlyingFox's 15 s
+                                        // default; the stdio bridge waits 120 s, so match it.
+                                        timeout: 120)
                 await server.appendRoute("POST /mcp") { request in await Self.handle(request) }
                 await server.appendRoute("/mcp") { _ in HTTPResponse(statusCode: .methodNotAllowed) }
                 NSLog("MCPServer: listening on 127.0.0.1:%d", Int(port))

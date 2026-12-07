@@ -14,9 +14,10 @@ enum PlaylistSaver {
             .appendingPathComponent("Music/NullPlayer Playlists", isDirectory: true)
     }
 
-    /// Saves `tracks` as `name` and says where.
+    /// Saves `tracks` as `name`: says where, and how many went in. A track without the server's id
+    /// cannot go on a server playlist, so it is left out; if none has one, nothing is saved.
     @MainActor
-    static func save(_ tracks: [Track], name: String) async throws -> String {
+    static func save(_ tracks: [Track], name: String) async throws -> (place: String, count: Int) {
         guard !tracks.isEmpty else { throw Refusal("There is nothing to save.") }
         // A YouTube download is a file like any other.
         let sources = Set(tracks.map { $0.playHistorySource == .youtube ? .local : $0.playHistorySource })
@@ -26,18 +27,24 @@ enum PlaylistSaver {
         switch source {
         case .plex:
             guard let client = PlexManager.shared.serverClient else { throw Refusal("Plex is not connected.") }
-            try await client.createAudioPlaylist(title: name, ratingKeys: tracks.compactMap(\.plexRatingKey))
-            return "Plex playlist \"\(name)\""
+            let keys = try serverIds(tracks.compactMap(\.plexRatingKey), source)
+            try await client.createAudioPlaylist(title: name, ratingKeys: keys)
+            return ("Plex playlist \"\(name)\"", keys.count)
         case .subsonic:
             guard SubsonicManager.shared.serverClient != nil else { throw Refusal("Subsonic is not connected.") }
-            try await SubsonicManager.shared.createPlaylist(name: name, songIds: tracks.compactMap(\.subsonicId))
-            return "Subsonic playlist \"\(name)\""
+            let ids = try serverIds(tracks.compactMap(\.subsonicId), source)
+            try await SubsonicManager.shared.createPlaylist(name: name, songIds: ids)
+            return ("Subsonic playlist \"\(name)\"", ids.count)
         case .jellyfin:
-            try await JellyfinManager.shared.createPlaylist(name: name, itemIds: tracks.compactMap(\.jellyfinId))
-            return "Jellyfin playlist \"\(name)\""
+            guard JellyfinManager.shared.serverClient != nil else { throw Refusal("Jellyfin is not connected.") }
+            let ids = try serverIds(tracks.compactMap(\.jellyfinId), source)
+            try await JellyfinManager.shared.createPlaylist(name: name, itemIds: ids)
+            return ("Jellyfin playlist \"\(name)\"", ids.count)
         case .emby:
-            try await EmbyManager.shared.createPlaylist(name: name, itemIds: tracks.compactMap(\.embyId))
-            return "Emby playlist \"\(name)\""
+            guard EmbyManager.shared.serverClient != nil else { throw Refusal("Emby is not connected.") }
+            let ids = try serverIds(tracks.compactMap(\.embyId), source)
+            try await EmbyManager.shared.createPlaylist(name: name, itemIds: ids)
+            return ("Emby playlist \"\(name)\"", ids.count)
         case .local:
             let folder = localFolder
             let file = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-")
@@ -48,9 +55,16 @@ enum PlaylistSaver {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Playlist.m3u(for: tracks).write(to: file, atomically: true, encoding: .utf8)
             MediaLibrary.shared.addPlaylistFiles(urls: [file])
-            return file.path
+            return (file.path, tracks.count)
         default:
             throw Refusal("Radio streams cannot be saved as a playlist.")
         }
+    }
+
+    private static func serverIds(_ ids: [String], _ source: PlayHistorySource) throws -> [String] {
+        guard !ids.isEmpty else {
+            throw Refusal("None of these tracks has a \(source.displayName) id, so there is nothing to put in a \(source.displayName) playlist.")
+        }
+        return ids
     }
 }

@@ -965,16 +965,6 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
-    static let mcpServerItemTitle = "MCP Server"
-
-    /// The MCP Server switch, ticked while it runs; in the Options menu and the app menu.
-    static func mcpServerItem() -> NSMenuItem {
-        let item = NSMenuItem(title: mcpServerItemTitle, action: #selector(MenuActions.toggleMCPServer), keyEquivalent: "")
-        item.target = MenuActions.shared
-        item.state = MainActor.assumeIsolated { MCPServer.shared.isRunning } ? .on : .off
-        return item
-    }
-
     /// Internal, not private: the MCP `option` tool lists and fires this menu.
     static func buildOptionsMenu() -> NSMenu {
         let optionsMenu = NSMenu()
@@ -4202,14 +4192,6 @@ class MenuActions: NSObject {
     
     @objc func toggleVolumeNormalization() {
         WindowManager.shared.audioEngine.volumeNormalizationEnabled.toggle()
-    }
-
-    @objc func toggleMCPServer() {
-        MainActor.assumeIsolated {
-            let server = MCPServer.shared
-            MCPServer.isEnabledPreference = !server.isRunning
-            server.isRunning ? server.stop() : server.start()
-        }
     }
 
     // MARK: - SRS

@@ -88,24 +88,54 @@ struct CLIOptions {
             && file == nil && movie == nil && episode == nil
     }
 
-    /// Every flag that takes a value. `parse` uses it to tell a value flag missing its value from
-    /// an unknown flag; `CLIOptionsTests` checks each one parses.
-    static let valueFlags: Set<String> = [
-        "--source", "--library", "--artist", "--album", "--track", "--genre", "--decade", "--playlist",
-        "--search", "--search-albums", "--radio", "--station", "--file", "--movie", "--show", "--episode",
-        "--season", "--number", "--folder", "--channel", "--region", "--volume", "--cast", "--cast-type",
-        "--sonos-rooms", "--eq", "--output", "--tuning", "--tuning-source", "--tuning-offset-cents",
+    /// Every value flag, with the code that stores its value. One table, so a value flag cannot be
+    /// listed without being parsed; `CLIOptionsTests` checks each one.
+    typealias ValueSetter = (inout CLIOptions, String) throws -> Void
+
+    static let valueSetters: [String: ValueSetter] = [
+        "--source": text(\.source), "--library": text(\.library), "--artist": text(\.artist),
+        "--album": text(\.album), "--track": text(\.track), "--genre": text(\.genre),
+        "--decade": integer("--decade", \.decade, hint: "an integer value (e.g. 1970)"),
+        "--playlist": text(\.playlist), "--search": text(\.search), "--search-albums": text(\.searchAlbums),
+        "--radio": text(\.radio), "--station": text(\.station), "--file": text(\.file),
+        "--movie": text(\.movie), "--show": text(\.show), "--episode": text(\.episode),
+        "--season": integer("--season", \.season, hint: "an integer value"),
+        "--number": integer("--number", \.number, hint: "an integer value"),
+        "--folder": text(\.folder), "--channel": text(\.channel), "--region": text(\.region),
+        "--volume": integer("--volume", \.volume, hint: "an integer value (0-100)"),
+        "--cast": text(\.cast), "--cast-type": text(\.castType), "--sonos-rooms": text(\.sonosRooms),
+        "--eq": text(\.eq), "--output": text(\.output),
+        "--tuning": text(\.tuning), "--tuning-source": text(\.tuningSource),
+        "--tuning-offset-cents": number("--tuning-offset-cents", \.tuningOffsetCents),
     ]
+
+    /// Every flag that takes a value. `parse` uses it to tell a value flag missing its value from
+    /// an unknown flag.
+    static var valueFlags: Set<String> { Set(valueSetters.keys) }
+
+    private static func text(_ path: WritableKeyPath<CLIOptions, String?>) -> ValueSetter {
+        { opts, value in opts[keyPath: path] = value }
+    }
+
+    private static func integer(_ flag: String, _ path: WritableKeyPath<CLIOptions, Int?>, hint: String) -> ValueSetter {
+        { opts, value in
+            guard let number = Int(value) else { throw CLIOptionsError.invalidValue("\(flag) requires \(hint)") }
+            opts[keyPath: path] = number
+        }
+    }
+
+    private static func number(_ flag: String, _ path: WritableKeyPath<CLIOptions, Double?>) -> ValueSetter {
+        { opts, value in
+            guard let number = Double(value) else { throw CLIOptionsError.invalidValue("\(flag) requires a number") }
+            opts[keyPath: path] = number
+        }
+    }
 
     /// Parses the CLI's arguments, index 0 being the executable. Throws on the first bad one, so
     /// the caller decides how to report it and tests can check it.
     static func parse(_ args: [String]) throws -> CLIOptions {
         var opts = CLIOptions()
         var i = 1
-        func integer(_ flag: String, _ value: String, _ hint: String) throws -> Int {
-            guard let number = Int(value) else { throw CLIOptionsError.invalidValue("\(flag) requires \(hint)") }
-            return number
-        }
         while i < args.count {
             let arg = args[i]
             switch arg {
@@ -141,53 +171,26 @@ struct CLIOptions {
                     }
                     throw CLIOptionsError.unexpectedArgument(arg)
                 }
-                guard valueFlags.contains(arg) else { throw CLIOptionsError.unknownFlag(arg) }
+                guard let setter = valueSetters[arg] else { throw CLIOptionsError.unknownFlag(arg) }
                 guard i + 1 < args.count, !args[i + 1].hasPrefix("--") else { throw CLIOptionsError.missingValue(arg) }
-                let value = args[i + 1]
-                switch arg {
-                case "--source": opts.source = value
-                case "--library": opts.library = value
-                case "--artist": opts.artist = value
-                case "--album": opts.album = value
-                case "--track": opts.track = value
-                case "--genre": opts.genre = value
-                case "--decade": opts.decade = try integer(arg, value, "an integer value (e.g. 1970)")
-                case "--playlist": opts.playlist = value
-                case "--search": opts.search = value
-                case "--search-albums": opts.searchAlbums = value
-                case "--radio": opts.radio = value
-                case "--station": opts.station = value
-                case "--file": opts.file = value
-                case "--movie": opts.movie = value
-                case "--show": opts.show = value
-                case "--episode": opts.episode = value
-                case "--season": opts.season = try integer(arg, value, "an integer value")
-                case "--number": opts.number = try integer(arg, value, "an integer value")
-                case "--folder": opts.folder = value
-                case "--channel": opts.channel = value
-                case "--region": opts.region = value
-                case "--volume": opts.volume = try integer(arg, value, "an integer value (0-100)")
-                case "--cast": opts.cast = value
-                case "--cast-type": opts.castType = value
-                case "--sonos-rooms": opts.sonosRooms = value
-                case "--eq": opts.eq = value
-                case "--output": opts.output = value
-                case "--tuning": opts.tuning = value
-                case "--tuning-source": opts.tuningSource = value
-                case "--tuning-offset-cents":
-                    guard let cents = Double(value) else {
-                        throw CLIOptionsError.invalidValue("--tuning-offset-cents requires a number")
-                    }
-                    opts.tuningOffsetCents = cents
-                default:
-                    // In valueFlags but not handled above: a flag added to one list and not the other.
-                    throw CLIOptionsError.unknownFlag(arg)
-                }
+                try setter(&opts, args[i + 1])
                 i += 1 // skip value
             }
             i += 1
         }
         return opts
+    }
+}
+
+extension CLIOptions {
+    /// Options naming a source and the content within it; every other field keeps its default.
+    init(source: String, artist: String? = nil, album: String? = nil, playlist: String? = nil, genre: String? = nil) {
+        self.init()
+        self.source = source
+        self.artist = artist
+        self.album = album
+        self.playlist = playlist
+        self.genre = genre
     }
 }
 

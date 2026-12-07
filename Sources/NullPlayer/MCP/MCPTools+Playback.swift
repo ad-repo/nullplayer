@@ -221,15 +221,15 @@ extension MCPTools {
                 tracks = []
                 for row in try MCPRefs.targets(refs) { tracks += try await MCPTools.tracks(of: row.target, label: row.label) }
             }
-            let place = try await PlaylistSaver.save(tracks, name: name)
-            return "Saved \(tracks.count) tracks as \(place)\n" + statusLine()
+            let saved = try await PlaylistSaver.save(tracks, name: name)
+            return "Saved \(saved.count) tracks as \(saved.place)\n" + statusLine()
         default:
             let rows = e.playlist.enumerated().map { index, track in
                 (label: (index == e.currentIndex ? "▶ " : "") + MCPText.trackLine(track)
                     + (track.duration.map { "  \(MCPText.clock($0))" } ?? ""),
                  target: MCPRefTarget.tracks([track]))
             }
-            return try MCPText.page(rows, args: args, empty: "The queue is empty.") + "\n" + statusLine()
+            return try MCPRefs.list(rows, args: args, empty: "The queue is empty.") + "\n" + statusLine()
         }
         return statusLine()
     }
@@ -262,7 +262,6 @@ extension MCPTools {
         if let preamp = try args.double("preamp") { e.setPreamp(Float(preamp)) }
         let state = String(format: "EQ %@ · preamp %+.1f dB", e.isEQEnabled() ? "on" : "off", e.getPreamp())
         guard args.raw.isEmpty else {
-            NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
             return ([state] + done).joined(separator: " · ")
         }
         return state + "\nPresets: " + presets.enumerated().map { "#\($0.offset + 1) \($0.element.name)" }.joined(separator: ", ")
