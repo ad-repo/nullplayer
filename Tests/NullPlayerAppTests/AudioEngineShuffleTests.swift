@@ -214,6 +214,23 @@ final class AudioEngineShuffleTests: XCTestCase {
         XCTAssertEqual(single.selection, [4], "no move onto its own row")
     }
 
+    /// The streaming successor is handed off by ID. Removed from the queue, it is not taken, and the
+    /// ID is spent either way; moved by a Reverse, its row follows the track.
+    func testStreamingSuccessorIsTakenByIDAndSpentWhenRemoved() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 3))
+        let ids = engine.playlist.map(\.id)
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[2])
+        engine.removeTrack(at: 2)
+        XCTAssertNil(engine.takeStreamingGaplessSuccessorRow())
+        XCTAssertNil(engine.takeStreamingGaplessSuccessorRow(), "the ID is spent once taken")
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[1])
+        engine.reversePlaylist()
+        XCTAssertEqual(engine.takeStreamingGaplessSuccessorRow(), 0)
+    }
+
     /// Next onto a restored placeholder makes it current, so `play()` resolves it. Skipped, the
     /// outgoing track stayed current and Next resumed it while the highlight moved on (#583).
     func testNextMakesAPlaceholderCurrent() {

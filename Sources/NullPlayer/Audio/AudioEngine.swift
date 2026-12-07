@@ -91,6 +91,7 @@ extension AudioEngine {
     var scheduledGaplessTrackIDForTesting: UUID? { localGaplessSuccessor?.trackID }
     var scheduledGaplessSourceForTesting: URL? { localGaplessSuccessor.map { LocalAudioFile.sourceURL(of: $0.file) } }
     var pendingGaplessTrackIDForTesting: UUID? { gaplessPreparation.payload }
+    func debugQueueStreamingSuccessorForTesting(_ id: UUID?) { streamingGaplessSuccessorID = id }
 
     var isLocalGraphPlayingForTesting: Bool {
         engine.isRunning && playerNode.isPlaying
@@ -643,9 +644,17 @@ class AudioEngine {
         streamingGaplessSuccessorID = nil
     }
 
+    /// The row of the queued streaming successor, or nil once it has left the queue. Either way the
+    /// ID is spent: a nil row sends the advance down the normal path, which loads the next row.
+    func takeStreamingGaplessSuccessorRow() -> Int? {
+        let row = playlistRow(of: streamingGaplessSuccessorID)
+        streamingGaplessSuccessorID = nil
+        return row
+    }
+
     /// The row a queued successor or fade target holds now, or nil once it has left the queue.
     private func playlistRow(of id: UUID?) -> Int? {
-        id.flatMap { id in playlist.firstIndex { $0.id == id } }
+        id.flatMap { uuid in playlist.firstIndex { $0.id == uuid } }
     }
     
     /// Generation counter to track which completion handler is valid
@@ -4354,7 +4363,7 @@ class AudioEngine {
     /// meanwhile moves the row, so a row-keyed replace overwrote whatever track had moved in (M75).
     @discardableResult
     func replaceTrack(id: UUID, with track: Track) -> Int? {
-        guard let index = playlist.firstIndex(where: { $0.id == id }) else { return nil }
+        guard let index = playlistRow(of: id) else { return nil }
         clearCrossfadeDeclineLatch()
         playlist[index] = track
         playlistDidChange()
@@ -4397,8 +4406,9 @@ class AudioEngine {
 
             await MainActor.run {
                 self.placeholderResolutionTasks[placeholder.id] = nil
-                // Still queued: the edits since may have moved its row, which `replaceTrack` finds.
-                guard self.playlist.contains(where: { $0.id == placeholder.id }) else { return }
+                // Still a placeholder in the queue: a resolve gets a fresh track ID, so a row still
+                // holding this ID is the placeholder. Edits since may have moved its row; `replaceTrack` finds it.
+                guard self.playlist.first(where: { $0.id == placeholder.id })?.isStreamingPlaceholder == true else { return }
 
                 guard let resolvedTrack else {
                     let message = "Cannot refresh streaming URL for \(placeholder.title)"
@@ -5381,7 +5391,7 @@ class AudioEngine {
         // A successor removed from the queue since is not marked: the normal advance below loads
         // the next row over it.
         if gaplessPlaybackEnabled && isStreamingPlayback && streamingPlayer?.hasQueuedTrack == true,
-           let successorRow = playlistRow(of: streamingGaplessSuccessorID) {
+           let successorRow = takeStreamingGaplessSuccessorRow() {
             // Streaming gapless transition - the player already started the queued track
             currentIndex = successorRow
             commitShufflePlaybackAdvance(to: currentIndex)
@@ -5389,7 +5399,6 @@ class AudioEngine {
             _currentTime = 0
             lastReportedTime = 0
 
-            streamingGaplessSuccessorID = nil
             streamingPlayer?.clearQueue()  // Reset queue state (track already playing)
             
             // Notify delegate of track change
@@ -5787,7 +5796,13 @@ class AudioEngine {
             outgoingVolume: { v in outgoingPlayer.volume = v },
             incomingVolume: { v in incomingPlayer.volume = v },
             completion: { [weak self] in
-                self?.finishCrossfade { self?.completeCrossfade(nextFile: nextFile, nextIndex: $0) }
+                guard let self else { return }
+                // The target's row as it is now: a drag mid-fade moves it.
+                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                    self.abandonCrossfadeTarget()
+                    return
+                }
+                self.completeCrossfade(nextFile: nextFile, nextIndex: row)
             }
         )
     }
@@ -5837,22 +5852,23 @@ class AudioEngine {
                 self.crossfadeStreamingPlayer?.volume = masterVolume * v
             },
             completion: { [weak self] in
-                self?.finishCrossfade { self?.completeStreamingCrossfade(nextIndex: $0) }
+                guard let self else { return }
+                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                    self.abandonCrossfadeTarget()
+                    return
+                }
+                self.completeStreamingCrossfade(nextIndex: row)
             }
         )
     }
 
-    /// The fade's last ramp step: complete it on the target's row as it is now. A target removed
-    /// mid-fade is dropped, and the outgoing track ends as if no fade had run, so the queue
-    /// advances from its row.
-    private func finishCrossfade(_ complete: (Int) -> Void) {
-        guard let row = playlistRow(of: crossfadeTargetID) else {
-            NSLog("Sweet Fades: incoming track left the queue mid-fade; advancing from the outgoing one")
-            cancelCrossfade()
-            trackDidFinish()
-            return
-        }
-        complete(row)
+    /// The incoming track left the queue mid-fade: drop the fade and end the outgoing track as if no
+    /// fade had run, so the queue advances from its row. `trackDidFinish` is safe here because
+    /// `cancelCrossfade` has cleared `isCrossfading`, and the ramp completes from a main-run-loop timer.
+    private func abandonCrossfadeTarget() {
+        NSLog("Sweet Fades: incoming track left the queue mid-fade; advancing from the outgoing one")
+        cancelCrossfade()
+        trackDidFinish()
     }
     
     /// Perform volume ramping during crossfade
