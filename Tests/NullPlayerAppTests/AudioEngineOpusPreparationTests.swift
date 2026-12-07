@@ -342,6 +342,31 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
         XCTAssertEqual(engine.currentIndex, 1)
     }
 
+    /// M105: a drag that moves the successor's row but keeps it next leaves it scheduled. Clearing
+    /// it would re-seek the playing track and prepare the same file again.
+    func testDragThatKeepsTheSuccessorNextLeavesItScheduled() throws {
+        let (engine, restorePreferences) = makeEngine()
+        defer { engine.clearPlaylist(); restorePreferences() }
+        let first = try TestAudioFile.temporaryWAV(seconds: 3, tone: true)
+        defer { try? FileManager.default.removeItem(at: first) }
+        let aac = opusURL.deletingLastPathComponent().appendingPathComponent("aac-in-m4a.m4a")
+        let next = Track(url: aac)
+        engine.gaplessPlaybackEnabled = true
+        engine.playNow([Track(url: first), next, Track(url: opusURL)])
+        let scheduled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.scheduledGaplessTrackIDForTesting == next.id
+        }, object: nil)
+        wait(for: [scheduled], timeout: 2)
+        engine.moveTrack(from: 2, to: 0)
+        XCTAssertEqual(engine.scheduledGaplessTrackIDForTesting, next.id)
+        XCTAssertNil(engine.pendingGaplessTrackIDForTesting)
+        let changed = expectation(forNotification: .audioTrackDidChange, object: engine) { _ in
+            engine.currentTrack?.id == next.id
+        }
+        wait(for: [changed], timeout: 6)
+        XCTAssertEqual(engine.currentIndex, 2)
+    }
+
     func testQueueEditSupersedesAnInFlightGaplessSuccessor() throws {
         guard let path = ProcessInfo.processInfo.environment["NULLPLAYER_LONG_OPUS_FILE"] else {
             throw XCTSkip("Set NULLPLAYER_LONG_OPUS_FILE to a generated long Opus M4A")

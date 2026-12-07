@@ -30,6 +30,9 @@ const uint32_t *GoomCore_update(GoomCore *core, const int16_t *pcm);
 /// choosing its own effects afterwards, as upstream's forced switch does. 2k4 hands the frame to
 /// a Goom 2k4 core, made then and freed when another effect is forced.
 void GoomCore_forceEffect(GoomCore *core, int index);
+/// Reseeds Goom's own random choices (scene and effect changes), which upstream seeds from the
+/// pixel buffer's address, so a run can be repeated exactly. For tests.
+void GoomCore_seed(GoomCore *core, int seed);
 /// Holding stops Goom changing the effect itself; a forced effect still lands. Everything else
 /// (speed, centre, scope, colours) keeps following the music. The exception is 2k4: its core
 /// picks its own zoom effects and ignores the hold.

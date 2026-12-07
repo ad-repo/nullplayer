@@ -632,8 +632,9 @@ class AudioEngine {
 
     private let localCrossfadePreparation = LocalCrossfadePreparation()
 
-    /// The local file pre-scheduled behind the current one for gapless playback, and its row.
-    private var localGaplessSuccessor: (file: AVAudioFile, index: Int, trackID: UUID)?
+    /// The local file pre-scheduled behind the current one for gapless playback. Held by track ID,
+    /// as the streaming successor is: a drag that only moves its row keeps it scheduled (M105).
+    private var localGaplessSuccessor: (file: AVAudioFile, trackID: UUID)?
     /// The streaming track queued for gapless playback. AudioStreaming cannot take a queued URL
     /// back, so a queue edit leaves it queued; the handoff looks its row up by ID (M74).
     private var streamingGaplessSuccessorID: UUID?
@@ -5243,6 +5244,10 @@ class AudioEngine {
             EmbyPlaybackReporter.shared.trackStarted(trackId: embyId, serverId: serverId, duration: trackDuration)
         }
 
+        // Queue the successor now, as a local load does (M103). AudioStreaming's play(url:) has
+        // already replaced its queue synchronously, so the successor lands behind this track.
+        scheduleNextTrackForGapless()
+
         NSLog("  Created StreamingAudioPlayer, starting playback with EQ")
     }
     
@@ -5341,9 +5346,9 @@ class AudioEngine {
 
         // Check if we have a gaplessly pre-scheduled next track (local files)
         if gaplessPlaybackEnabled, let successor = localGaplessSuccessor,
-           playlist.indices.contains(successor.index), playlist[successor.index].id == successor.trackID {
+           let successorRow = playlistRow(of: successor.trackID) {
             // Gapless transition - the next file is already scheduled
-            currentIndex = successor.index
+            currentIndex = successorRow
             commitShufflePlaybackAdvance(to: currentIndex)
             audioFile = successor.file
             currentTrack = playlist[currentIndex]
@@ -5618,7 +5623,7 @@ class AudioEngine {
                 case .success(let nextFile):
                     let active = self.crossfadePlayerIsActive ? self.crossfadePlayerNode : self.playerNode
                     active.scheduleFile(nextFile, at: nil, completionHandler: nil)
-                    self.localGaplessSuccessor = (nextFile, successorIndex, nextTrack.id)
+                    self.localGaplessSuccessor = (nextFile, nextTrack.id)
                     NSLog("Gapless: Pre-scheduled next track: %@", nextTrack.title)
                 case .failure(let error):
                     NSLog("Gapless: Failed to pre-schedule next track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
@@ -5636,7 +5641,7 @@ class AudioEngine {
               currentIndexInQueue == currentIndex, audioFile != nil else { return }
         let nextIndex = calculateNextTrackIndex()
         let nextID = playlist.indices.contains(nextIndex) ? playlist[nextIndex].id : nil
-        if let successor = localGaplessSuccessor, successor.trackID == nextID, successor.index == nextIndex { return }
+        if let successor = localGaplessSuccessor, successor.trackID == nextID { return }
         if let pendingID = gaplessPreparation.payload, pendingID == nextID { return }
         let successorWasScheduled = localGaplessSuccessor != nil
         clearGaplessSuccessor()
