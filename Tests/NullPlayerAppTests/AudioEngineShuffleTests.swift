@@ -150,6 +150,23 @@ final class AudioEngineShuffleTests: XCTestCase {
         XCTAssertEqual(engine.moveTracks([0], by: -1), [0], "already at the top")
     }
 
+    /// A resolved placeholder lands on the row its placeholder holds after a queue edit, never on
+    /// the row it held when the resolve started (M75), and is dropped once it has left the queue.
+    func testReplaceTrackFollowsTheTrackThroughAQueueEdit() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 4))
+        let ids = engine.playlist.map(\.id)
+        let resolved = makePlaceholderTracks(count: 1)[0]
+
+        engine.reversePlaylist()
+        XCTAssertEqual(engine.replaceTrack(id: ids[1], with: resolved), 2)
+        XCTAssertEqual(engine.playlist.map(\.id), [ids[3], ids[2], resolved.id, ids[0]])
+
+        engine.removeTrack(at: 0)
+        XCTAssertNil(engine.replaceTrack(id: ids[3], with: resolved))
+        XCTAssertEqual(engine.playlist.map(\.id), [ids[2], resolved.id, ids[0]])
+    }
+
     /// A drag crosses many rows, one `moveTracks` each; the upcoming shuffle order must follow the
     /// tracks through every step, not be drawn again at each one.
     func testMoveTracksCarriesTheShuffleOrderThroughTheMove() {
