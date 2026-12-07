@@ -85,15 +85,26 @@ enum AIMPSkinAlignment {
         aggregate(item, children: children) { $0.layout.slot(sizeOf($0)) }
     }
 
-    /// The order AIMP docks `items` in: each `Alignment`'s items by `AlignmentLevel`, level 0 first,
-    /// so against its edge (Denon Classic Style's amplifier under its equalizer under its deck; a
-    /// playlist's tool bar under its captions); which alignment goes first stays in document order.
-    static func levelOrder(_ items: [AIMPSkinItem.Layout]) -> [Int] {
-        let docks = items.map(\.dock)
-        let levels = items.map(\.level)
-        var queues = Dictionary(grouping: items.indices, by: { docks[$0] })
-            .mapValues { $0.sorted { (levels[$0], $0) < (levels[$1], $1) }[...] }
-        return items.indices.map { queues[docks[$0]]!.popFirst()! }
+    /// The order AIMP 5.40 docks `items` in: top bars and items with no `Alignment` (one queue) and bottom
+    /// bars, then left and right panels, whatever the document order or `AlignmentLevel`, so
+    /// top and bottom bars span the item and the panels stand between them (BLACK ONIX's title row,
+    /// no `Alignment`, first in its screen, over the two side panels: ad-repo/nullplayer#896). Each
+    /// queue by `AlignmentLevel`, level 0 first, so against its edge (Denon Classic Style's amplifier
+    /// under its equalizer under its deck; a playlist's tool bar under its captions), then in document
+    /// order. Tops go before bottoms and left and right panels take turns in document order, each in its
+    /// own queue: neither measured, and only telling where bars overflow. Clients and `laNone` items,
+    /// laid out of what is left, come last.
+    static func dockOrder(_ items: [AIMPSkinItem.Layout]) -> [Int] {
+        func ofDocks(_ docks: [AIMPSkinDock?]) -> [Int] { items.indices.filter { docks.contains(items[$0].dock) } }
+        // Each alignment's items by level, the alignments' turns where their items stand.
+        func byLevel(_ indices: [Int]) -> [Int] {
+            var queues = Dictionary(grouping: indices, by: { items[$0].dock })
+                .mapValues { $0.sorted { (items[$0].level, $0) < (items[$1].level, $1) }[...] }
+            return indices.map { queues[items[$0].dock]!.popFirst()! }
+        }
+        let tops = ofDocks([.top, nil]).sorted { (items[$0].level, $0) < (items[$1].level, $1) }
+        return tops + byLevel(ofDocks([.bottom])) + byLevel(ofDocks([.left, .right]))
+            + byLevel(ofDocks([.client, AIMPSkinDock.none]))
     }
 
     /// Several `laClient` items share `rect`, side by side (one above another when `vertical`), in
