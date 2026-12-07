@@ -74,14 +74,19 @@ struct AIMPSkin: Sendable {
         /// stands `margins.t` below the master's top (Vilma M-212C's right speaker, -626: level with
         /// the deck's bottom); one above or below is centred on it, `margins.b` or `margins.t` clear
         /// of it (K-2's open glass lid and Sharp GF-777's handle stand on the deck).
+        /// `PreventExceedScreenEdges="0"` lets it open past the screen's edge: AIMP 5.40 opens Sharp
+        /// GF-777's 2132-px antenna flush on its deck wherever the deck stands.
         struct DeclaredPlacement: Equatable, Sendable {
             let side: Placement
             /// Down from the master's top, for a window beside it; the gap to it, above or below.
             let offset: CGFloat
+            /// Whether it is moved wholly onto the screen as it opens (the attribute's default).
+            let keepsOnScreen: Bool
 
-            init(side: Placement, offset: CGFloat) {
+            init(side: Placement, offset: CGFloat, keepsOnScreen: Bool = true) {
                 self.side = side
                 self.offset = offset
+                self.keepsOnScreen = keepsOnScreen
             }
 
             init?(_ node: AIMPNode?) {
@@ -90,6 +95,7 @@ struct AIMPSkin: Sendable {
                 guard sides.indices.contains(value) else { return nil }
                 let margins = AIMPNode.numbers(node["margins"] ?? "")
                 side = sides[value]
+                keepsOnScreen = node["PreventExceedScreenEdges"] != "0"
                 guard margins.count == 4 else { offset = 0; return }
                 switch side {
                 case .left, .right: offset = CGFloat(margins[1])

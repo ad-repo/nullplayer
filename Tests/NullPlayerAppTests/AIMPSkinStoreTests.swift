@@ -47,6 +47,6 @@ final class AIMPSkinStoreTests: XCTestCase {
         defaults.set(["4:deck|speaker": [900, 900]], forKey: "aimpViewOrigins")
         AIMPSkinStore(defaults: defaults).skin("Deck").setOffset(CGPoint(x: 1, y: -2), window: "Speaker")
         XCTAssertEqual(AIMPSkinStore(defaults: defaults).skin("Deck").offset(window: "Speaker"), CGPoint(x: 1, y: -2))
-        XCTAssertEqual(defaults.dictionary(forKey: "aimpViewOffsets") as? [String: [Double]], ["4:deck|speaker": [1, -2]])
+        XCTAssertEqual(defaults.dictionary(forKey: "aimpFormCanvasOffsets") as? [String: [Double]], ["4:deck|speaker": [1, -2]])
     }
 }
