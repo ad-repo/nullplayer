@@ -16,7 +16,7 @@ video casting (`--movie`, `--episode`, `--file` with a video) is in `cli`.
 | File | Role |
 |---|---|
 | `Data/Models/Track.swift` | `mediaType` is `.video` when the asset has a video track **or** the extension is a video one (`AudioFileValidator.isVideoFile`). AVFoundation cannot parse `.mkv`/`.avi`/`.webm`/`.flv`/`.ts` (the reason playback uses VLCKit), so the probe comes back empty for them and the extension keeps them off the audio engine. Audio extensions are never in the video set |
-| `Audio/AudioEngine.swift` | `loadTrack(at:)` routes a `.video` track to `WindowManager.playVideoTrack` and stops audio; `playTrack(at:)` and the natural end-of-track advance (`advanceToLocalTrackAsync`) take that path |
+| `Audio/AudioEngine+TrackLoading.swift`, `Audio/AudioEngine+TrackEnd.swift` | `loadTrack(at:)` routes a `.video` track to `WindowManager.playVideoTrack` and stops audio; `playTrack(at:)` and the natural end-of-track advance (`advanceToLocalTrackAsync`) take that path |
 | `App/WindowManager.swift` | the entry points (below); each creates `VideoPlayerWindowController` lazily |
 | `Windows/VideoPlayer/VideoPlayerWindowController.swift` | the window: what is loaded (Plex / Jellyfin / Emby movie or episode, local URL), cast state, server progress reporting, end-of-media |
 | `Windows/VideoPlayer/VideoPlayerView.swift` | the VLCKit player, controls, track selection; `play(url:title:)` is the **only** place a `VLCMediaPlayer` is created |

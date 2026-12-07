@@ -10,7 +10,7 @@ Reference for local media library: scanning, persistence, NAS responsiveness, an
 | Library model + scan | `Data/Models/MediaLibrary.swift` |
 | Track model | `Data/Models/Track.swift` |
 | File discovery | `Utilities/LocalFileDiscovery.swift` |
-| Audio engine (NAS paths) | `Audio/AudioEngine.swift` |
+| Audio engine (NAS paths) | `Audio/AudioEngine+TrackLoading.swift`, `Audio/AudioEngine+TrackEnd.swift` |
 | Waveform (cue-sheet) | `Waveform/BaseWaveformView.swift` |
 | Play history (Data tab) | `Windows/ModernStats/PlayHistoryStore.swift`, `Windows/ModernStats/PlayHistoryAgent.swift`, `Windows/ModernStats/StatsContentView.swift` |
 

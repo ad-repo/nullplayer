@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "goom.h"
+#include "goom_tools.h"
 #include "goom_filters.h"
 #include "inkblot.h"
 #include "Goom2k4Core.h"
@@ -67,6 +68,11 @@ void GoomCore_forceEffect(GoomCore *core, int index) {
     if (core->classic) return;
     Goom2k4Core_destroy(core->goom2k4);
     core->goom2k4 = NULL;
+}
+
+void GoomCore_seed(GoomCore *core, int seed) {
+    goom_random_free(core->info->gRandom);
+    core->info->gRandom = goom_random_init(seed);
 }
 
 void GoomCore_setHold(GoomCore *core, int hold) {
