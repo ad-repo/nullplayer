@@ -1224,21 +1224,22 @@ class AppStateManager {
         // Fetch streaming tracks asynchronously and replace placeholders
         if !placeholderIndicesToResolve.isEmpty {
             Task {
-                var replacements: [(Track, Int)] = []  // (realTrack, playlistIndex)
+                var replacements: [(UUID, Track)] = []  // (placeholder ID, realTrack)
                 for playlistIndex in placeholderIndicesToResolve {
                     let placeholderTrack = allTracks[playlistIndex]
                     if let resolvedTrack = await StreamingTrackResolver.resolve(placeholderTrack) {
-                        replacements.append((resolvedTrack, playlistIndex))
+                        replacements.append((placeholderTrack.id, resolvedTrack))
                     } else {
                         NSLog("AppStateManager: Failed to resolve placeholder track '%@'", placeholderTrack.title)
                     }
                 }
                 let resolvedReplacements = replacements
 
-                // Replace placeholder tracks with real ones on the main thread
+                // Replace placeholder tracks with real ones on the main thread, wherever the
+                // queue edits made during the pass have moved them
                 await MainActor.run {
-                    for (realTrack, playlistIndex) in resolvedReplacements {
-                        engine.replaceTrack(at: playlistIndex, with: realTrack)
+                    for (placeholderID, realTrack) in resolvedReplacements {
+                        engine.replaceTrack(id: placeholderID, with: realTrack)
                     }
                     NSLog("AppStateManager: Replaced %d streaming track placeholders", resolvedReplacements.count)
                 }

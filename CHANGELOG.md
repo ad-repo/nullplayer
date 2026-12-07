@@ -133,6 +133,16 @@
   preset that is playing, and every ProjectM view (the Visualizations window, skin windows, the Viz
   Cube) picks up the new list. Scanning presets and reading ratings and favorites no longer stall the
   app.
+- **Editing the playlist near the end of a track no longer highlights the wrong one.** With gapless
+  playback or Sweet Fades on, a Sort, Reverse, Randomize, Remove or Play Next made while the next track
+  was already queued or fading in left the highlight (and what was reported to Plex, Jellyfin, Emby or
+  Subsonic) on another row. Removing the track that is fading in now moves on to the next one.
+- **A restored server playlist keeps your edits while it loads.** Server tracks in a saved playlist
+  are fetched one by one after launch; sorting, reversing or dragging the playlist meanwhile used to
+  put the fetched tracks back in their old rows, undoing the edit or overwriting tracks you had added.
+- **Gapless playback from a media server no longer leaves a gap after the first track.** With
+  Gapless Playback on, the next Plex, Jellyfin, Emby or Subsonic track was only lined up after a
+  handoff, so the first track you started always ended with a pause before the second.
 
 ## 0.35.4
 

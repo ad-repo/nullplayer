@@ -136,6 +136,9 @@ final class GoomCoreSmokeTests: XCTestCase {
     private func effectChanges(holding: Bool) throws -> Int {
         let core = try XCTUnwrap(GoomCore_create(160, 120))
         defer { GoomCore_destroy(core) }
+        // Upstream seeds from the pixel buffer's address, and an unlucky seed went 1,500 cycles
+        // without a switch (M104).
+        GoomCore_seed(core, 1)
         GoomCore_forceEffect(core, Self.crystalBallEffect)
         GoomCore_setHold(core, holding ? 1 : 0)
         var changes = 0

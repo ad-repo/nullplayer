@@ -1,4 +1,3 @@
-import Foundation
 import NullPlayerCore
 
 extension AudioEngine {

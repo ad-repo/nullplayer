@@ -77,7 +77,7 @@ Sources/NullPlayer/
 
 - App: `App/WindowManager.swift`, `App/AppStateManager.swift`, `App/ContextMenuBuilder.swift` (context menus), `App/AppDelegate.swift` (main menu)
 - Classic skin: `Skin/SkinElements.swift`, `Skin/SkinRenderer.swift`, `Skin/SkinLoader.swift`
-- Audio: `Audio/AudioEngine.swift`, `Audio/StreamingAudioPlayer.swift`
+- Audio: `Audio/AudioEngine.swift` (plus its `AudioEngine+*.swift` extensions), `Audio/StreamingAudioPlayer.swift`
 - Windows: `Windows/MainWindow/`, `Windows/ModernMainWindow/`, and sibling feature-window roots
 - Models/local library: `Data/Models/Track.swift`, `Data/Models/Playlist.swift`, `Data/Models/MediaLibrary.swift`, `Utilities/LocalFileDiscovery.swift`
 
