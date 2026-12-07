@@ -126,20 +126,25 @@ extension AIMPSkinRenderer {
         let children = (item.isTabbedGroup
             ? item.items.filter { $0.name.flatMap { index.tabOf[$0]?.index } == docking.flow.activePage(item.name ?? "") }
             : item.items).filter { docking.flow.isShown($0) }
-        // Beside side panels the page is the middle of the window, not its width (Web Player's face
-        // between its volume and menu panels): any shown, a script's showing one saved hidden too.
-        if children.contains(where: { $0.layout.room == .across }) { return nil }
+        // Side panels shown: any, a script's showing one saved hidden too.
+        let besidePanels = children.contains { $0.layout.room == .across }
         // A top item that spans the window and says `AllowResizeByWidth` False holds it to its width:
         // AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is dragged, and
         // Aurorae's 396-px deck under AIMP 3.0's wrapper, where NullPlayer stretched them. In a row
         // a client shares the width; a top or bottom item still spans it, as does one with no
         // `Alignment`, which runs down from the top whatever the direction (Dark v1.7's `Main` deck
-        // over its `laClient` playlist site).
+        // over its `laClient` playlist site). Bars dock before side panels and span them, so a
+        // fixed bar holds the window beside them too: AIMP 5.40 keeps Olimp 004's playlist at its
+        // 398-px top deck, over its side bars, however its edge is dragged (Электроника МП-204's
+        // at 487); a client between the panels is only the middle.
         if holdsWindow, !item.isTabbedGroup, let deck = children.first(where: {
-            $0.layout.fixedWidth && (!item.layout.isRow || $0.layout.room == .down)
+            $0.layout.fixedWidth && ($0.layout.room == .down || (!besidePanels && !item.layout.isRow))
         }), let width = measured(deck) {
             return item.layout.slotWidth(width)
         }
+        // Beside side panels the page is the middle of the window, not its width (Web Player's face
+        // between its volume and menu panels).
+        if besidePanels { return nil }
         // Down an item that only wraps the rest, the window still; a tabbed group's page is one view.
         func wraps(_ child: AIMPSkinItem) -> Bool {
             holdsWindow && !item.isTabbedGroup && children.count == 1 && child.texture == nil
