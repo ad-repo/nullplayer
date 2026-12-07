@@ -104,6 +104,11 @@ final class AIMPSkinMainView: NSView {
 
     /// What the window shows, in skin pixels.
     var displaySize: CGSize { contentRect.size }
+    /// A form window the user cannot size shows its whole canvas, as AIMP's window is the canvas:
+    /// what it draws changes inside a window that holds still (Sharp GF-777's antenna, 2132×148
+    /// above the deck, whose rods fold from upright to a faint row at its foot). The deck and the
+    /// sizable forms show the part drawn (`contentRect`).
+    var showsWholeCanvas: Bool { formName != nil && sizing.edge == nil }
     /// Whether the form draws anything, found when its layout is measured (a skin, page or panel
     /// change), not at each frame: the companion windows ask on every state change.
     private(set) var hasContent = false
@@ -309,7 +314,8 @@ final class AIMPSkinMainView: NSView {
         if latest, output.measured != nil || output.frame == nil { contentDirty = false }
         guard let measured = output.measured, latest || measured.size == sizing.canvas else { return }
         // The size first: a form's window opened on the content change is fitted and placed at it.
-        let rect = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
+        let whole = CGRect(origin: .zero, size: measured.size)
+        let rect = showsWholeCanvas ? whole : measured.bounds ?? whole
         if rect != contentRect {
             let crop = contentRect, viewBounds = bounds
             // The window refits from its docking frame before the crop, to its visible edges after:

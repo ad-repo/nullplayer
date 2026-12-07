@@ -130,13 +130,13 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertFalse(playlist.frame.intersects(library.frame), "\(playlist.frame) apart from \(library.frame)")
     }
 
-    /// A form whose drawn part moves inside its canvas keeps what it draws where it is: the window is
-    /// the canvas, as AIMP's is (ad-repo/nullplayer#923, Sharp GF-777's antenna rods above its deck:
-    /// held by its top-left, the window grew down over the deck as the rods rose). The place kept for
-    /// it is the canvas's, so it reopens there whatever it draws then.
-    func testAFormsCropMovingInsideItsCanvasLeavesItsDrawingInPlace() throws {
+    /// A sizable form's window shows the part of its canvas it draws; when that part moves inside the
+    /// canvas, what it draws stays where it is, as AIMP's window is the canvas (held by its top-left,
+    /// the window grew down over the deck as its top part showed). The place kept for it is the
+    /// canvas's, so it reopens there whatever it draws then.
+    func testASizableFormsCropMovingInsideItsCanvasLeavesItsDrawingInPlace() throws {
         let store = store()
-        var (materializer, runtime) = try make(store, antenna: true)
+        var (materializer, runtime) = try make(store, antenna: .sizable)
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
@@ -160,7 +160,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         materializer.teardown()
 
         // Reopened drawing the base alone, it stands where its canvas was left.
-        (materializer, runtime) = try make(store, antenna: true)
+        (materializer, runtime) = try make(store, antenna: .sizable)
         defer { materializer.teardown() }
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
@@ -171,12 +171,35 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(window.frame.minY, base)
     }
 
+    /// A form window the user cannot size is its whole canvas, as AIMP's is, and holds still whatever
+    /// it draws (ad-repo/nullplayer#923: Sharp GF-777's 2132x148 antenna above its deck, cropped to its
+    /// rods, was refitted at every frame as they folded, and grew down over the deck).
+    func testAFixedFormsWindowIsItsWholeCanvas() throws {
+        let (materializer, runtime) = try make(store(), antenna: .fixed)
+        defer { materializer.teardown() }
+        runtime.state.script["Rod"].visible = false
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Antenna"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Antenna"))
+        let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
+        let frame = window.frame
+        XCTAssertEqual(frame.height, 30 * view.uiScale, "the whole canvas, the rod's clear room too")
+        XCTAssertEqual(frame.minY, deck.frame.maxY, "its foot, where the base is drawn, on the deck")
+
+        runtime.state.script["Rod"].visible = true
+        view.renderNow()
+        try waitUntil { !view.contentDirty }
+        materializer.fitWindow(of: view)
+        XCTAssertEqual(window.frame, frame, "the rod shown inside a window that holds still")
+    }
+
     /// `PreventExceedScreenEdges="0"`: the form opens where the skin puts it, past the screen's edge
     /// (AIMP 5.40 opens Sharp GF-777's 2132-px antenna flush on its deck, a 1920-px screen or not).
     func testAFormAllowedPastTheScreensEdgeOpensWhereTheSkinPutsIt() throws {
         let screen = try XCTUnwrap(NSScreen.main?.visibleFrame)
         deck.setFrameOrigin(NSPoint(x: screen.maxX - 70, y: screen.midY))
-        let (materializer, runtime) = try make(store(), antenna: true)
+        let (materializer, runtime) = try make(store(), antenna: .fixed)
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
@@ -223,7 +246,9 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         AIMPSkinStore(defaults: scopedDefaults()).skin("Test")
     }
 
-    private func make(_ store: AIMPSkinStore.Skin, docked: Bool = false, below: [String] = [], antenna: Bool = false)
+    private enum Antenna { case none, fixed, sizable }
+
+    private func make(_ store: AIMPSkinStore.Skin, docked: Bool = false, below: [String] = [], antenna: Antenna = .none)
         throws -> (AIMPSkinFormWindowMaterializer, AIMPSkinRuntime) {
         let skin = try Self.skin(docked: docked, below: below, antenna: antenna)
         let runtime = AIMPSkinRuntime(skin: skin, player: .probe, records: store)
@@ -253,8 +278,9 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// A deck and a 40x30 speaker form, closed at first, left of the deck; `docked` puts it in a
     /// dock site on the deck instead. `below` adds 120x60 forms of those names the skin opens below
     /// the deck. `antenna` adds a 60x30 form above the deck, allowed past the screen's edge, of a
-    /// 10-px rod at its top and a 10-px base at its foot, clear between them.
-    private static func skin(docked: Bool, below: [String] = [], antenna: Bool = false) throws -> AIMPSkin {
+    /// 10-px rod at its top and a 10-px base at its foot, clear between them: one the user cannot
+    /// size, or can.
+    private static func skin(docked: Bool, below: [String] = [], antenna: Antenna = .none) throws -> AIMPSkin {
         let site = docked ? #"<item class="LayoutDockSite" name="SpeakerSite"><properties><property name="Alignment" value="laRight"/><property name="ControlName" value="Speaker"/><property name="SizeMinimal" value="40,30"/></properties></item>"# : ""
         let main = """
         <layout><items>\(site)<item name="Deck"><properties><property name="Size" value="100,40"/>
@@ -268,12 +294,12 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         <schema><forms><form name="Speaker" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/>
           <property name="DisplayName" value="Speaker"/><property name="Placement" value="0" margins="0,0,0,0"/></properties></form>
           \(below.map { #"<form name="\#($0)" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/><property name="Placement" value="3" margins="0,0,0,0"/></properties></form>"# }.joined())
-          \(antenna ? #"<form name="Antenna" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/><property name="Placement" value="1" margins="0,0,0,0" PreventExceedScreenEdges="0"/></properties></form>"# : "")
+          \(antenna == .none ? "" : #"<form name="Antenna" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/><property name="Placement" value="1" margins="0,0,0,0" PreventExceedScreenEdges="0"/>\#(antenna == .sizable ? #"<property name="SizingHitTestAreaWidth" value="5"/>"# : "")</properties></form>"#)
         </forms></schema>
         """
         let rods = """
-        <layout><items><item name="Body"><properties><property name="Size" value="60,30"/>
-          <property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/></properties>
+        <layout><items><item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="60,30"/>
+          \(antenna == .sizable ? #"<property name="SizeMaximal" value="200,200"/>"# : #"<property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/>"#)</properties>
           <items><item name="Rod"><properties><property name="Alignment" value="laTop"/><property name="Size" value="60,10"/><property name="Color" value="-1"/></properties></item>
           <item name="Base"><properties><property name="Alignment" value="laBottom"/><property name="Size" value="60,10"/><property name="Color" value="-1"/></properties></item></items>
         </item></items></layout>
@@ -283,7 +309,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
           <property name="Color" value="-1"/></properties></item></items></layout>
         """
         return try AIMPSkinLoader.load(data: project([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("Speaker.xml", speaker)]
-                                                     + below.map { ("\($0).xml", unit) } + (antenna ? [("Antenna.xml", rods)] : [])))
+                                                     + below.map { ("\($0).xml", unit) } + (antenna == .none ? [] : [("Antenna.xml", rods)])))
     }
 
     /// A project file (`ACSJ`) of `entries`.

@@ -286,8 +286,12 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             }
             origin = WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
         }
-        window.setFrameOrigin(origin)
-        if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        // A programmatic move: `windowDidMove` would otherwise snap the place just worked out (the
+        // antenna Sharp GF-777 stands flush on its deck, pulled aside to line up with another edge).
+        manager.withProgrammaticWindowFrameChange {
+            window.setFrameOrigin(origin)
+            if let rescued = manager.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        }
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
     }
