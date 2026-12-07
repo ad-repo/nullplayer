@@ -689,7 +689,7 @@ class ModernLibraryBrowserView: NSView {
 
         let sortWidth = "Sort".size(withAttributes: attrs).width + 16 * m
         let perTab = maxLabelWidth + 12 * m
-        return perTab * CGFloat(LibraryBrowseMode.tabs.count) + sortWidth
+        return perTab * CGFloat(LibraryBrowseMode.widestTabs.count) + sortWidth
     }
 
     private func topChromeScale(for skin: ModernSkin) -> CGFloat {
@@ -737,7 +737,7 @@ class ModernLibraryBrowserView: NSView {
         var tabX = tabBarRect.minX
         coordinator.rects.tabs.removeAll(keepingCapacity: true)
 
-        for (index, mode) in LibraryBrowseMode.tabs.enumerated() {
+        for (index, mode) in model.tabs.enumerated() {
             let tabWidth = widths[index]
             let tabRect = NSRect(x: tabX, y: tabBarY,
                                  width: tabWidth, height: Layout.tabBarHeight)
@@ -745,7 +745,7 @@ class ModernLibraryBrowserView: NSView {
 
             let label = labels[index]
             let tabInset = 2 * ModernSkinElements.sizeMultiplier * chromeScale
-            ModernLibraryTab.draw(label, isActive: mode == model.activeTabSlot,
+            ModernLibraryTab.draw(label, isActive: mode == model.browseMode,
                           rect: tabRect.insetBy(dx: tabInset,
                                                dy: 2 * ModernSkinElements.sizeMultiplier),
                           font: font, skin: skin, context: context)

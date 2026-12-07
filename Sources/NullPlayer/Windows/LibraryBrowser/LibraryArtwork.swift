@@ -157,6 +157,67 @@ enum LibraryArtwork {
         }
     }
 
+    /// One Deezer artist whose name matches: their picture, and the counts that tell same-named
+    /// artists apart (Deezer has five called "Rush").
+    struct WebArtistImage {
+        let data: Data
+        let albums: Int
+        let fans: Int
+    }
+
+    /// The pictures of the first six Deezer artists named `artist` (ignoring case, accents and
+    /// punctuation, so "All Stars" finds "All-Stars"), in Deezer's search order. Leaves out an artist
+    /// with no photo: Deezer's image server sends a grey silhouette for one, under the empty hash and
+    /// under real-looking hashes alike, so it is caught by its bytes.
+    static func webArtistImages(artist: String) async -> [WebArtistImage] {
+        var components = URLComponents(string: "https://api.deezer.com/search/artist")
+        components?.queryItems = [URLQueryItem(name: "q", value: artist), URLQueryItem(name: "limit", value: "25")]
+        guard let url = components?.url else { return [] }
+        let wanted = artistMatchKey(artist)
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let results = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+            // The empty-hash silhouette is dropped by its URL here, before `prefix(6)`, so it takes no
+            // slot and costs no download; only the real-hash silhouettes need the byte comparison.
+            let matches: [(picture: String, albums: Int, fans: Int)] = results.compactMap { result in
+                guard (result["name"] as? String).map(artistMatchKey) == wanted,
+                      let picture = result["picture_xl"] as? String, !picture.contains("/artist//") else { return nil }
+                return (picture, result["nb_album"] as? Int ?? 0, result["nb_fan"] as? Int ?? 0)
+            }
+            let candidates = Array(matches.prefix(6))
+            guard let first = candidates.first.flatMap({ URL(string: $0.picture) }) else { return [] }
+            // The silhouette at the same size: a picture URL with its hash emptied.
+            let hash = first.deletingLastPathComponent().lastPathComponent
+            let silhouetteURL = URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first
+            async let placeholder = try? await URLSession.shared.data(from: silhouetteURL)
+            let pictures = await withTaskGroup(of: (Int, Data?).self) { group in
+                for (index, candidate) in candidates.enumerated() {
+                    group.addTask {
+                        guard let url = URL(string: candidate.picture) else { return (index, nil) }
+                        return (index, try? await URLSession.shared.data(from: url).0)
+                    }
+                }
+                return await group.reduce(into: [Int: Data]()) { $0[$1.0] = $1.1 }
+            }
+            // Without a valid silhouette to compare against, no picture can be told apart from one: fail the lookup.
+            guard case let (silhouette, response)? = await placeholder,
+                  (response as? HTTPURLResponse)?.statusCode == 200, NSImage(data: silhouette) != nil else { return [] }
+            return candidates.enumerated().compactMap { index, candidate in
+                guard let picture = pictures[index], picture != silhouette, NSImage(data: picture) != nil else { return nil }
+                return WebArtistImage(data: picture, albums: candidate.albums, fans: candidate.fans)
+            }
+        } catch {
+            NSLog("LibraryArtwork: Failed to load web artist images: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
+            return []
+        }
+    }
+
+    /// An artist name folded for matching: lowercased, accents dropped, letters and digits only.
+    static func artistMatchKey(_ name: String) -> String {
+        String(name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
+    }
+
     /// A movie poster from TMDb, for a movie with no art of its own.
     static func moviePoster(title: String, year: Int?) async -> NSImage? {
         // Build search query

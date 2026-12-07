@@ -114,6 +114,9 @@ leaves it open.
   since the front surface would take ⌘-arrow as its own preset key), every other key goes to the front
   surface's `handleKeyDown` (plain ↑/↓ engine, ←/→ preset, R, C, P). Right-click is the front
   surface's own visualization menu (its engine changes that face only), then a Viz Cube ▸ submenu.
+- **Tooltip.** Both cubes' faces carry `CubeTurntable.moveTooltip` ("⌘-drag to move the cube"): on the Viz Cube it is set on each
+  face's `VisualizationGLView` (it covers the surface, and a covered view's tooltip never shows), on
+  cPro-Cube on each face's `WinampModernMainView` in `install`.
 - **Size.** The saved edge is kept as picked; the cube's faces are cut to the screen it opens on or is
   sized on (`CubeGeometry.fittedEdge`: the visible frame less the 24-point margin), so Extra Large on a
   720-point screen shows a smaller cube. It is not re-fitted when the window moves to another screen.

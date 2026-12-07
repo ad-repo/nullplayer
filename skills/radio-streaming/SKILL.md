@@ -73,6 +73,10 @@ struct RadioStation: Identifiable, Codable {
 }
 ```
 
+A station's row picture (its `iconURL` logo) can be replaced by one the user sets — **Set Station
+Image...** / **Remove Station Image Override** in its menu, keyed `radio:<url>` like the ratings, so
+editing the name keeps it. The override is a Library Browser row picture only. See `local-library` § *Local Artwork*, **Picture overrides**.
+
 ### Connection States
 
 ```swift

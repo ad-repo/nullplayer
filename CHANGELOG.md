@@ -1,20 +1,9 @@
 # Changelog
 
-## 0.35.4
+## 0.36.0
 
 ### Visualizations
 
-- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
-  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
-  zooms and colours, all changing with the music on their own. Pick it like any other Goom
-  effect; the rest of Goom stays Goom2k26.
-- **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
-  only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
-  and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
-  music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
-  fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
-  colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
-  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
 - **New: the Viz Cube.** Windows ▸ Viz Cube, in every skin mode, puts six visualizations on the
   faces of a cube you can turn: ProjectM, Tripex, AVS, Goom, Corona and NullPlayer-Fractal to start
   with. Drag or flick to turn it, or press ⌘-arrow for a quarter turn; the faces keep playing as it
@@ -23,17 +12,18 @@
   engine (hovering a face turns the cube to it), the size, Idle Rotation and Center on Screen. It
   takes the Visualizations window's place, so opening either closes the other, and it reopens at
   launch if it was open at quit.
-
-### Winamp Modern (`.wal`) skins
-
-- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
-  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
-  and each resize used to lay out every window of the skin and repaint the whole player. Now a
-  script's change lays out only what it touched and repaints only the pixels that moved, and a
-  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
-  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
-  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
-  of 20–40.
+- **New: the Dancer.** A 3D figure that dances to the beat of whatever is playing, over any
+  visualization in the Visualizations window and on every face of the Viz Cube, all in step. Turn it
+  on from the right-click **Dancer** menu, which also picks the character (a woman, a man or a
+  cartoon skeleton built in, more free Rocketbox avatars to download, or your own rigged model via
+  **Add Character…**), the dance **Style** (House, Hip-Hop, Trance, Chillout, recorded Krump, Waacking,
+  LA and Middle Hip-Hop, Pop and House dances from real dancers, and more, or Auto), the
+  **Dance Mode** (Flow, smooth dances recorded from real dancers, or Classic, short moves on the
+  beat) and its **Color** (White, Black or the model's own). Press **D** or **⇧D** on the
+  visualization to step through the dance styles; the style's name shows for a moment. By default
+  the figure is white and lit by the visualization behind it; turn off **Blend into
+  Visualization** to draw it solid. A port of
+  MilkDrop 3.0.S's dancing figure, with its author's permission.
 
 ### cPro-Cube
 
@@ -57,21 +47,98 @@
 - **Resizing the Library Browser in Tiles mode keeps your place.** Changing the width changes how
   many tiles fit on a row, and the grid used to jump to a different part of the library; the tiles
   at the top now stay at the top.
+- **Choose your own artist, channel and station pictures.** Right-click any artist — in your local
+  library or on Plex, Jellyfin, Emby or Subsonic — a YouTube channel or a radio station for **Set …
+  Image...** to use any picture you have. For an artist or channel, **Find … Image Online** looks up
+  their photo. Up to six artists online with that name are shown with their album and fan counts,
+  so you can pick the right one, or cancel. Each server keeps its own
+  pictures, and the server itself is never changed. **Remove … Image Override** goes back to the
+  original picture.
+
+### License
+
+- **NullPlayer's own code may now be distributed through app stores** whose terms add restrictions
+  the GPL would otherwise forbid (a permission under GPLv3 section 7, in `LICENSE`). Third-party
+  components keep their own licenses.
 
 ### Fixes
 
-- **cPro-Cube's visualizer keeps playing when you hold a turn still.** Stopping partway through a
-  drag used to freeze the visualization box on every face until the cube moved again.
-- **Changing Zen Mode's visualizer no longer changes the Visualizations window's.** Zen Mode's engine
-  is its own, but picking one there used to become the app's choice too.
-- **The Viz Cube fits its screen.** Extra Large on a short screen no longer hangs off the top; the size
-  you picked is kept for a larger screen.
-- **Only one Geiss face on the Viz Cube.** A second Geiss face goes back to its engine with a beep, and a
-  saved duplicate restores as its face's default, so the second face no longer draws black.
-- **The Viz Cube reopens at launch only when no visualization window is up**, and a restore that fails to
-  open is kept for the next launch.
-- **Viz Cube turns respond cleanly:** a ⌘-arrow during a snap starts the next quarter turn instead of
-  being ignored, and a drag that pauses before its release no longer spins on its old speed.
+- **The 5 key gives 5 stars in the Art window's and the Original Visualizations window's rating
+  overlay.** It used to do nothing there, and the 6 key gave 5 stars instead.
+- **Adding several selected rows from the library adds all of them, in every skin.** With
+  several albums or tracks selected, right-click ▸ Play, Play and Replace Queue, Play Next and Add to
+  Queue, and Shift+Enter / Option+Enter, used to act on one row only. Enter with several rows
+  selected now plays them all, and with no playable row among them (radio stations) it tunes the top
+  one as before. Assign EQ Profile, Remove Album, Delete Album from Disk, and Remove
+  Show, Season or Episode act on the whole selection too. A row's menu opened outside the selection
+  still acts on that row alone.
+- **Shift+Up and Shift+Down keep extending a selection in the Classic and Original playlists.** They
+  stopped after one row. Enter, Play and File Info with several rows selected use the top one, not
+  an arbitrary one.
+- **A `.m3u` / `.m3u8` / `.pls` of local tracks can be added to the library on its own.** Dropping
+  one on the Library Browser, or picking it with **+ADD ▸ Add Files…**, lists it in the Plists tab
+  and keeps it there across launches. Before, the file had to sit in a watch folder: a dropped
+  playlist was only read for radio streams, and one with none was ignored without a word. A
+  playlist of streams still becomes radio stations, and a local playlist picked with the Radio
+  tab's Import Playlist File… now joins Plists instead of reporting no streams.
+- **Folders and Plists are separate Library Browser tabs.** On the Local source they shared one tab,
+  which showed Folders and needed a double-click to reach Plists. Folders is Local-only; other
+  sources show Plists as before.
+- **Search finds local playlists by name.** The Local source's Search tab lists matching playlists
+  under their own heading; double-click one to play it.
+- **The PionNer Winamp Modern skins' animated visualizations move while internet radio plays.** In
+  PionNer_AMP2, Pioneer_Stereo_V1 and PioNner3, Cube, Tunnel and the skins' other animations sat on
+  a still picture during a radio stream, because the skin only animates a track with a length. A
+  radio station now reports a length (the next whole hour) to skin scripts only, so they animate;
+  the player's own time readouts still show no length.
+- **D-Reliction's Beat Visualizer modes draw again.** In the D-Reliction Winamp Modern skin, the
+  D-Reliction, Solid, Classical, Rounded, Headphones and other Beat Visualizer modes showed an empty
+  display. Plain-colour images a skin declares now draw, which also gives D-Reliction's notifier its
+  background, CopperdeckII's notifier its header strip and the Nitrous Audio CTI skins their red
+  progress bar.
+- **The dancer stays on the Viz Cube's ProjectM face while it turns.** It vanished as soon as the cube
+  moved and came back when it settled; other engines kept it. Hovering either cube (Viz Cube or
+  cPro-Cube) now shows a tooltip: ⌘-drag to move the cube.
+- **You can add your own ProjectM presets again.** Drop `.milk` files (subfolders too) in
+  `~/Library/Application Support/NullPlayer/Presets/`, the way you add skins. ProjectM's right-click
+  menu has Open Presets Folder..., which opens it in Finder, and Rescan Presets. A rescan keeps the
+  preset that is playing, and every ProjectM view (the Visualizations window, skin windows, the Viz
+  Cube) picks up the new list. Scanning presets and reading ratings and favorites no longer stall the
+  app.
+- **Editing the playlist near the end of a track no longer highlights the wrong one.** With gapless
+  playback or Sweet Fades on, a Sort, Reverse, Randomize, Remove or Play Next made while the next track
+  was already queued or fading in left the highlight (and what was reported to Plex, Jellyfin, Emby or
+  Subsonic) on another row. Removing the track that is fading in now moves on to the next one.
+- **A restored server playlist keeps your edits while it loads.** Server tracks in a saved playlist
+  are fetched one by one after launch; sorting, reversing or dragging the playlist meanwhile used to
+  put the fetched tracks back in their old rows, undoing the edit or overwriting tracks you had added.
+
+## 0.35.4
+
+### Visualizations
+
+- **Goom has an eighteenth effect, 2k4**: the original 2004 Goom, as it ran in XMMS, with its
+  classic 3D tentacles, its fireworks, rain and fountains of stars, its fractals and its own
+  zooms and colours, all changing with the music on their own. Pick it like any other Goom
+  effect; the rest of Goom stays Goom2k26.
+- **Goom has a seventeenth effect, Inkblot**: a psychedelic Rorschach test in black and white
+  only. Ink blots spread across the page on every beat, the waveform roams over it as a stroke
+  and tendrils wander across it; a flowing current stirs it all into eddies, faster with the
+  music. Everything is mirrored across a line that slowly turns and lurches on the beat, and
+  fading ink becomes contour lines, like marbled paper, that ripple outward. It comes in seven
+  colour schemes from real inks and papers (black and white, Sepia, Rorschach Red, Cyanotype,
+  Indigo, Oxblood and Iron Gall), picked from the right-click **Inkblot Colors** menu while Inkblot shows.
+
+### Winamp Modern (`.wal`) skins
+
+- **ClassicPro (cPro) `.wal` skins no longer hold the CPU near 150% while music plays** (125% → 24%
+  on cPro Winamp Classic, release build). Their beat meter resizes two bars about 87 times a second,
+  and each resize used to lay out every window of the skin and repaint the whole player. Now a
+  script's change lays out only what it touched and repaints only the pixels that moved, and a
+  `.wal` window draws at most 60 frames a second however many of its clocks ask. Song titles that
+  fit, time readouts and seek bars repaint only when what they show changes, and a closed window's
+  animated effects stop running. Menus and Accessibility answer in about 4–5 seconds again instead
+  of 20–40.
 
 ## 0.35.3
 

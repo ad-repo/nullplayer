@@ -718,6 +718,10 @@ This project is open source. Because it bundles GPL-licensed components
 distributed under the terms of the **GNU GPL v3.0 only**. (The video engine
 is VLCKit/libVLC, which is LGPL — see below.)
 
+NullPlayer's own code also carries an additional permission under GPLv3 section 7 that allows
+distribution through app stores such as the Mac App Store. It does not cover the third-party
+components, which keep their own licenses. See [LICENSE](LICENSE).
+
 The **NullPlayer** name, logo, icon, and other brand identifiers are not licensed
 for use by modified distributions. Forks, derivative works, and redistributed
 builds must use a different application name and replace or remove NullPlayer

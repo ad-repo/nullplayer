@@ -417,6 +417,12 @@ struct LocalSeason {
     var episodes: [LocalEpisode]
 }
 
+/// A season's identity in the library: its show's title and its number.
+struct LocalSeasonKey: Hashable {
+    let showTitle: String
+    let number: Int
+}
+
 /// A TV show grouping in the local library (derived, not persisted directly)
 struct LocalShow: Identifiable {
     let id: String  // show title used as stable key
@@ -1049,54 +1055,33 @@ class MediaLibrary {
         notifyChange()
     }
 
-    /// Remove an episode from the library (file is not deleted)
-    func removeEpisode(_ episode: LocalEpisode) {
-        removeEpisodes(urls: [episode.url])
-    }
-
     /// Remove episodes by URL
     func removeEpisodes(urls: [URL]) {
-        let pathsToRemove = Set(urls.map(\.path))
-        guard !pathsToRemove.isEmpty else { return }
-
-        dataQueue.sync {
-            episodes.removeAll { pathsToRemove.contains($0.url.path) }
-            for path in pathsToRemove {
-                episodesByPath.removeValue(forKey: path)
-                scanSignaturesByPath.removeValue(forKey: path)
-            }
-        }
-        for path in pathsToRemove { store.deleteEpisodeByPath(path) }
-        notifyChange()
+        let paths = Set(urls.map(\.path))
+        guard !paths.isEmpty else { return }
+        removeEpisodes(matching: { paths.contains($0.url.path) })
     }
 
-    /// Remove all episodes for a given show title from the library
-    func removeShow(title: String) {
+    /// Remove every episode of the given shows, as they are in the library now (files are not deleted)
+    func removeShows(titles: Set<String>) {
+        removeEpisodes(matching: { titles.contains($0.showTitle) })
+    }
+
+    /// Remove every episode of the given seasons, as they are in the library now (files are not deleted)
+    func removeSeasons(_ seasons: Set<LocalSeasonKey>) {
+        removeEpisodes(matching: { seasons.contains(LocalSeasonKey(showTitle: $0.showTitle, number: $0.seasonNumber)) })
+    }
+
+    private func removeEpisodes(matching shouldRemove: (LocalEpisode) -> Bool) {
         var pathsToRemove: [String] = []
         dataQueue.sync {
-            let toRemove = episodes.filter { $0.showTitle == title }
+            let toRemove = episodes.filter(shouldRemove)
             toRemove.forEach {
                 episodesByPath.removeValue(forKey: $0.url.path)
                 scanSignaturesByPath.removeValue(forKey: $0.url.path)
                 pathsToRemove.append($0.url.path)
             }
-            episodes.removeAll { $0.showTitle == title }
-        }
-        for path in pathsToRemove { store.deleteEpisodeByPath(path) }
-        notifyChange()
-    }
-
-    /// Remove all episodes for a given season of a show from the library
-    func removeSeason(showTitle: String, seasonNumber: Int) {
-        var pathsToRemove: [String] = []
-        dataQueue.sync {
-            let toRemove = episodes.filter { $0.showTitle == showTitle && $0.seasonNumber == seasonNumber }
-            toRemove.forEach {
-                episodesByPath.removeValue(forKey: $0.url.path)
-                scanSignaturesByPath.removeValue(forKey: $0.url.path)
-                pathsToRemove.append($0.url.path)
-            }
-            episodes.removeAll { $0.showTitle == showTitle && $0.seasonNumber == seasonNumber }
+            episodes.removeAll(where: shouldRemove)
         }
         for path in pathsToRemove { store.deleteEpisodeByPath(path) }
         notifyChange()
@@ -1332,6 +1317,14 @@ class MediaLibrary {
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: Self.libraryDidChangeNotification, object: nil)
         }
+    }
+
+    /// Adds `.m3u` / `.m3u8` / `.pls` files to the Plists tab. Outside a watch folder they stay
+    /// until removed, since a rescan only cleans paths inside the folders it scans.
+    func addPlaylistFiles(urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        importMedia(urls: urls, recursiveDirectories: false, includeVideo: false,
+                    isLibraryScan: false, cleanMissingFolderPaths: [])
     }
 
     /// Scan a folder incrementally using discover -> diff -> process.
@@ -1636,6 +1629,9 @@ class MediaLibrary {
                     videoRescanTasks.append(file)
                 }
 
+                // Checked under dataQueue, so a clear that began after this import is seen here:
+                // clear bumps scanGeneration before its own dataQueue block and store deletion.
+                guard self.scanGeneration == generation else { return }
                 var playlistsToUpsert: [(playlist: LocalPlaylist, sig: FileScanSignature?)] = []
                 for file in discovery.playlistFiles {
                     let signature = self.signature(for: file)

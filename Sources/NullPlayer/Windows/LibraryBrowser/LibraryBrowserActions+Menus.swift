@@ -11,10 +11,13 @@ extension LibraryBrowserActions {
     func contextMenu(for item: LibraryBrowserItem) -> NSMenu? {
         let menu = NSMenu()
         if let playable = playable(for: item) {
-            TrackVerb.addMenuItems(to: menu, resolve: resolver(for: playable))
+            let playables = selectedPlayables(clicked: item)
+            TrackVerb.addMenuItems(to: menu, resolve: resolver(for: playables))
             if let level = playable.eqProfileLevel {
-                EQProfileMenu.addAssignItem(to: menu, level: level, scopes: playable.eqProfileScopes,
-                                            resolve: resolver(for: playable))
+                // The selected rows keyed at the clicked row's level.
+                let peers = playables.filter { $0.eqProfileLevel == level }
+                EQProfileMenu.addAssignItem(to: menu, level: level, rowScopes: peers.map(\.eqProfileScopes),
+                                            resolve: resolver(for: peers))
             }
         }
         if let target = model.revealTarget(of: item) {
@@ -46,6 +49,7 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Start Artist Radio") { [unowned self] in
                 startPlexRadio { await PlexManager.shared.createArtistRadio(from: artist, limit: RadioPlaybackOptions.playlistLength) }
             })
+            addPictureOverrideItems(for: item, to: menu)
 
         case .movie(let movie):
             addCastItem(to: menu) { try await CastManager.shared.castPlexMovie(movie, to: $0) }
@@ -65,6 +69,7 @@ extension LibraryBrowserActions {
         case .season, .plexPlaylist, .subsonicArtist, .subsonicPlaylist, .jellyfinArtist, .jellyfinPlaylist,
              .jellyfinShow, .jellyfinSeason, .embyArtist, .embyPlaylist, .embyShow, .embySeason:
             addExpandItem(for: item, to: menu)
+            addPictureOverrideItems(for: item, to: menu)
 
         case .localTrack(let track):
             menu.addItem(.separator())
@@ -94,13 +99,14 @@ extension LibraryBrowserActions {
             menu.addItem(rateItem { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
             menu.addItem(menuItem("Edit Album Tags") { [unowned self] in editAlbumTags(album) })
             menu.addItem(.separator())
-            menu.addItem(menuItem("Remove Album from Library") { [unowned self] in removeLocalAlbum(album) })
-            menu.addItem(menuItem("Delete Album from Disk...") { [unowned self] in deleteLocalAlbum(album) })
+            menu.addItem(menuItem("Remove Album from Library") { [unowned self] in removeLocalAlbums(clicked: album) })
+            menu.addItem(menuItem("Delete Album from Disk...") { [unowned self] in deleteLocalAlbums(clicked: album) })
 
         case .localArtist(let artist):
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(rateItem { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
+            addPictureOverrideItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Remove Artist from Library") { [unowned self] in removeLocalArtists(clicked: artist) })
             menu.addItem(menuItem("Delete Artist from Disk...") { [unowned self] in deleteLocalArtists(clicked: artist) })
@@ -116,12 +122,12 @@ extension LibraryBrowserActions {
         case .localShow(let show):
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
-            menu.addItem(menuItem("Remove Show from Library") { [unowned self] in removeLocalShow(show) })
+            menu.addItem(menuItem("Remove Show from Library") { [unowned self] in removeLocalShows(clicked: show) })
 
         case .localSeason(let season, let showTitle):
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
-            menu.addItem(menuItem("Remove Season from Library") { [unowned self] in removeLocalSeason(season, showTitle: showTitle) })
+            menu.addItem(menuItem("Remove Season from Library") { [unowned self] in removeLocalSeasons(clicked: season, showTitle: showTitle) })
 
         case .localEpisode(let episode):
             addCastItem(to: menu) { try await CastManager.shared.castLocalVideo(episode.url, title: episode.title, to: $0) }
@@ -129,7 +135,7 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Show in Finder") { [unowned self] in showInFinder(episode.url) })
             menu.addItem(.separator())
             menu.addItem(menuItem("Edit Tags") { [unowned self] in editVideoTags(.episode(episode)) })
-            menu.addItem(menuItem("Remove from Library") { [unowned self] in removeLocalEpisode(episode) })
+            menu.addItem(menuItem("Remove from Library") { [unowned self] in removeLocalEpisodes(clicked: episode) })
 
         case .subsonicTrack(let song):
             menu.addItem(.separator())
@@ -159,6 +165,7 @@ extension LibraryBrowserActions {
             menu.addItem(.separator())
             menu.addItem(submenuItem("Folders", stationFoldersMenu(for: station)))
             menu.addItem(submenuItem("Smart Folders", stationSmartFoldersMenu(for: station)))
+            addPictureOverrideItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Edit Station...") { [unowned self] in editStation(station) })
             menu.addItem(menuItem("Delete Station") { [unowned self] in deleteStation(station) })
@@ -191,6 +198,7 @@ extension LibraryBrowserActions {
                 menu.addItem(menuItem("Refresh") { [unowned self] in model.refreshYouTubeChannel(channel) })
                 menu.addItem(menuItem("Remove Channel") { [unowned self] in model.removeYouTubeChannel(channel) })
             }
+            addPictureOverrideItems(for: item, to: menu)
 
         case .youtubeVideo(let video):
             youtubeVideos.addMenuItems(for: video, to: menu)

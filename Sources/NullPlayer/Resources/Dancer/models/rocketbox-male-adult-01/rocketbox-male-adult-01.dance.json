@@ -1,0 +1,83 @@
+{
+  "fallback": [
+    "core.sway",
+    "core.head-nod"
+  ],
+  "id": "char.user-rocketbox-male-adult-01",
+  "joints": {
+    "Chest": {
+      "bone": "Bip01 Spine2"
+    },
+    "Head": {
+      "bone": "Bip01 Head"
+    },
+    "Hips": {
+      "bone": "Bip01 Pelvis"
+    },
+    "LeftFoot": {
+      "bone": "Bip01 L Foot"
+    },
+    "LeftHand": {
+      "bone": "Bip01 L Hand"
+    },
+    "LeftLowerArm": {
+      "bone": "Bip01 L Forearm"
+    },
+    "LeftLowerLeg": {
+      "bone": "Bip01 L Calf"
+    },
+    "LeftShoulder": {
+      "bone": "Bip01 L Clavicle"
+    },
+    "LeftUpperArm": {
+      "bone": "Bip01 L UpperArm"
+    },
+    "LeftUpperLeg": {
+      "bone": "Bip01 L Thigh"
+    },
+    "RightFoot": {
+      "bone": "Bip01 R Foot"
+    },
+    "RightHand": {
+      "bone": "Bip01 R Hand"
+    },
+    "RightLowerArm": {
+      "bone": "Bip01 R Forearm"
+    },
+    "RightLowerLeg": {
+      "bone": "Bip01 R Calf"
+    },
+    "RightShoulder": {
+      "bone": "Bip01 R Clavicle"
+    },
+    "RightUpperArm": {
+      "bone": "Bip01 R UpperArm"
+    },
+    "RightUpperLeg": {
+      "bone": "Bip01 R Thigh"
+    },
+    "Spine": {
+      "bone": "Bip01 Spine"
+    }
+  },
+  "neutral": {
+    "offsets": {
+      "Head": [
+        15,
+        0,
+        0
+      ],
+      "LeftUpperArm": [
+        0,
+        0,
+        -34.0
+      ],
+      "RightUpperArm": [
+        0,
+        0,
+        34.0
+      ]
+    }
+  },
+  "schemaVersion": "3.1.0"
+}

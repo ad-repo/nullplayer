@@ -334,7 +334,7 @@ class ClassicLibraryBrowserView: NSView {
         let maxLabelWidth = LibraryBrowseMode.slotLabels.map { ClassicLibraryTab.textWidth($0, scale: textScale, style: style) }.max() ?? 0
         let sortWidth = ClassicLibraryTab.textWidth("Sort", scale: textScale, style: style) + 8
         let perTab = maxLabelWidth + 12  // breathing room so labels don't touch
-        let tabsWidth = perTab * CGFloat(LibraryBrowseMode.tabs.count)
+        let tabsWidth = perTab * CGFloat(LibraryBrowseMode.widestTabs.count)
         let insets = tabItemHorizontalEdgePadding + (tabItemHorizontalEdgePadding + rightEdgeItemPaddingBoost)
         return tabsWidth + sortWidth + insets
     }
@@ -440,6 +440,9 @@ class ClassicLibraryBrowserView: NSView {
         // Register for drag and drop (local files)
         registerForDraggedTypes([.fileURL])
 
+        #if DEBUG
+        coordinator.rowTraceToView = { [unowned self] in convertFromSkinCoordinates($0) }
+        #endif
         coordinator.start()
 
         // Load artwork for currently playing track (if any)
@@ -1139,14 +1142,14 @@ class ClassicLibraryBrowserView: NSView {
 
         var tabX = tabsStartX
         coordinator.rects.tabs.removeAll(keepingCapacity: true)
-        for (index, mode) in LibraryBrowseMode.tabs.enumerated() {
+        for (index, mode) in model.tabs.enumerated() {
             let tabWidth = tabWidths[index]
             let tabRect = NSRect(x: tabX, y: tabBarY,
                                 width: tabWidth, height: Layout.tabBarHeight)
             tabX += tabWidth
 
             // Boxed toggle outline around each tab, mirroring the modern library tabs.
-            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.activeTabSlot, in: tabRect, boxInsetX: 3 * chromeScale,
+            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.browseMode, in: tabRect, boxInsetX: 3 * chromeScale,
                                    textScale: textScale, colors: colors, renderer: renderer,
                                    style: winampModernStyle, context: context)
             coordinator.rects.tabs.append(tabRect)

@@ -91,6 +91,7 @@ extension AudioEngine {
     var scheduledGaplessTrackIDForTesting: UUID? { localGaplessSuccessor?.trackID }
     var scheduledGaplessSourceForTesting: URL? { localGaplessSuccessor.map { LocalAudioFile.sourceURL(of: $0.file) } }
     var pendingGaplessTrackIDForTesting: UUID? { gaplessPreparation.payload }
+    func debugQueueStreamingSuccessorForTesting(_ id: UUID?) { streamingGaplessSuccessorID = id }
 
     var isLocalGraphPlayingForTesting: Bool {
         engine.isRunning && playerNode.isPlaying
@@ -378,8 +379,9 @@ class AudioEngine {
     /// Tracks whether the local playback clock was intentionally frozen for a sleep cycle.
     private var suspendedLocalPlaybackClockForSleep = false
 
-    /// In-flight placeholder resolution tasks keyed by playlist index.
-    private var placeholderResolutionTasks: [Int: Task<Void, Never>] = [:]
+    /// In-flight placeholder resolution tasks keyed by the placeholder's track ID, which a queue
+    /// edit cannot move.
+    private var placeholderResolutionTasks: [UUID: Task<Void, Never>] = [:]
 
     /// One-shot stale URL refresh guard for the current playback attempt.
     private var staleStreamingRefreshRetriedServiceIdentity: String?
@@ -614,8 +616,9 @@ class AudioEngine {
     /// Secondary streaming player for crossfade
     private var crossfadeStreamingPlayer: StreamingAudioPlayer?
     
-    /// Track index of the incoming crossfade track
-    private var crossfadeTargetIndex: Int = -1
+    /// The incoming crossfade track. Its row is looked up when the fade completes, so any queue
+    /// edit meanwhile (drag, Sort, Reverse, Remove, an insert) still marks the track that plays.
+    private var crossfadeTargetID: UUID?
     
     /// Track whether primary or crossfade player is currently "active" for local playback
     /// When a crossfade completes, the crossfade player becomes the primary
@@ -631,13 +634,27 @@ class AudioEngine {
 
     /// The local file pre-scheduled behind the current one for gapless playback, and its row.
     private var localGaplessSuccessor: (file: AVAudioFile, index: Int, trackID: UUID)?
-    /// Playlist row of the streaming track queued for gapless playback, or -1.
-    private var nextScheduledTrackIndex: Int = -1
+    /// The streaming track queued for gapless playback. AudioStreaming cannot take a queued URL
+    /// back, so a queue edit leaves it queued; the handoff looks its row up by ID (M74).
+    private var streamingGaplessSuccessorID: UUID?
 
     private func clearGaplessSuccessor() {
         gaplessPreparation.reset()
         localGaplessSuccessor = nil
-        nextScheduledTrackIndex = -1
+        streamingGaplessSuccessorID = nil
+    }
+
+    /// The row of the queued streaming successor, or nil once it has left the queue. Either way the
+    /// ID is spent: a nil row sends the advance down the normal path, which loads the next row.
+    func takeStreamingGaplessSuccessorRow() -> Int? {
+        let row = playlistRow(of: streamingGaplessSuccessorID)
+        streamingGaplessSuccessorID = nil
+        return row
+    }
+
+    /// The row a queued successor or fade target holds now, or nil once it has left the queue.
+    private func playlistRow(of id: UUID?) -> Int? {
+        id.flatMap { uuid in playlist.firstIndex { $0.id == uuid } }
     }
     
     /// Generation counter to track which completion handler is valid
@@ -1869,7 +1886,7 @@ class AudioEngine {
             crossfadeTimer = nil
             isCrossfading = false
             localCrossfadePreparation.reset()
-            crossfadeTargetIndex = -1
+            crossfadeTargetID = nil
             crossfadePlayerNode.volume = 0
             crossfadeAudioFile = nil
             crossfadePlayerIsActive = false
@@ -4340,14 +4357,21 @@ class AudioEngine {
         delegate?.audioEngineDidChangeTrack(currentTrack)
     }
 
-    /// Replace a track at a specific index without affecting playback.
-    /// Used to swap placeholder tracks with fully-resolved streaming tracks
-    /// during state restoration.
-    func replaceTrack(at index: Int, with track: Track) {
-        guard index >= 0 && index < playlist.count else { return }
+    /// Replace the track with `id` by `track`, at whatever row it holds now, without affecting
+    /// playback. Returns that row, or nil when the track has left the queue. By ID, never by row:
+    /// a resolve takes seconds (minutes for a restored queue's pass), and a drag, Sort or Play Next
+    /// meanwhile moves the row, so a row-keyed replace overwrote whatever track had moved in (M75).
+    @discardableResult
+    func replaceTrack(id: UUID, with track: Track) -> Int? {
+        guard let index = playlistRow(of: id) else { return nil }
         clearCrossfadeDeclineLatch()
         playlist[index] = track
+        // A resolve or refresh gives the track a fresh ID; a queued successor or fade target that
+        // held the old one follows the replacement, so its handoff still finds the row.
+        if streamingGaplessSuccessorID == id { streamingGaplessSuccessorID = track.id }
+        if crossfadeTargetID == id { crossfadeTargetID = track.id }
         playlistDidChange()
+        return index
     }
 
     private func resolvePlaceholderTrackAndOptionallyPlay(at index: Int, autoPlayOnSuccess: Bool) {
@@ -4374,8 +4398,8 @@ class AudioEngine {
             return
         }
 
-        if placeholderResolutionTasks[index] != nil {
-            NSLog("AudioEngine: placeholder resolve already in progress for index %d", index)
+        if placeholderResolutionTasks[placeholder.id] != nil {
+            NSLog("AudioEngine: placeholder resolve already in progress for '%@'", placeholder.title)
             return
         }
 
@@ -4385,16 +4409,15 @@ class AudioEngine {
             let resolvedTrack = await StreamingTrackResolver.resolve(placeholder)
 
             await MainActor.run {
-                self.placeholderResolutionTasks[index] = nil
-                guard index >= 0 && index < self.playlist.count else { return }
-
-                // Only replace if the same placeholder is still at this index.
-                guard self.playlist[index].id == placeholder.id,
-                      self.playlist[index].isStreamingPlaceholder else {
-                    return
-                }
+                self.placeholderResolutionTasks[placeholder.id] = nil
+                // Still a placeholder in the queue: a resolve gets a fresh track ID, so a row still
+                // holding this ID is the placeholder. Edits since may have moved its row; `replaceTrack` finds it.
+                guard self.playlist.first(where: { $0.id == placeholder.id })?.isStreamingPlaceholder == true else { return }
 
                 guard let resolvedTrack else {
+                    // The failure is shown in the readout of the track on screen; a placeholder a queue
+                    // edit has moved behind the current track must not put its error there.
+                    guard self.currentTrack?.id == placeholder.id else { return }
                     let message = "Cannot refresh streaming URL for \(placeholder.title)"
                     let error = NSError(
                         domain: "AudioEngine",
@@ -4405,9 +4428,8 @@ class AudioEngine {
                     return
                 }
 
-                self.replaceTrack(at: index, with: resolvedTrack)
-                if self.currentIndex == index {
-                    self.loadTrack(at: index)
+                if let row = self.replaceTrack(id: placeholder.id, with: resolvedTrack), self.currentIndex == row {
+                    self.loadTrack(at: row)
                     if autoPlayOnSuccess && self.state != .playing {
                         self.play()
                     }
@@ -4415,7 +4437,7 @@ class AudioEngine {
             }
         }
 
-        placeholderResolutionTasks[index] = task
+        placeholderResolutionTasks[placeholder.id] = task
     }
     
     /// Insert tracks immediately after the current position.
@@ -5373,16 +5395,17 @@ class AudioEngine {
         
         // Check if we have a gaplessly pre-scheduled streaming track
         // AudioStreaming library automatically plays the queued track, we just need to update metadata
-        if gaplessPlaybackEnabled && isStreamingPlayback && streamingPlayer?.hasQueuedTrack == true && nextScheduledTrackIndex >= 0 {
+        // A successor removed from the queue since is not marked: the normal advance below loads
+        // the next row over it.
+        if gaplessPlaybackEnabled && isStreamingPlayback && streamingPlayer?.hasQueuedTrack == true,
+           let successorRow = takeStreamingGaplessSuccessorRow() {
             // Streaming gapless transition - the player already started the queued track
-            currentIndex = nextScheduledTrackIndex
+            currentIndex = successorRow
             commitShufflePlaybackAdvance(to: currentIndex)
             currentTrack = playlist[currentIndex]
             _currentTime = 0
             lastReportedTime = 0
-            
-            // Clear the pre-scheduled track index
-            nextScheduledTrackIndex = -1
+
             streamingPlayer?.clearQueue()  // Reset queue state (track already playing)
             
             // Notify delegate of track change
@@ -5570,7 +5593,7 @@ class AudioEngine {
 
         if isStreamingPlayback {
             streamingPlayer?.queue(url: nextTrack.url)
-            nextScheduledTrackIndex = nextIndex
+            streamingGaplessSuccessorID = nextTrack.id
             NSLog("Gapless: Queued streaming track: %@", nextTrack.title)
         } else {
             // Clear the currently prepared local file while we asynchronously prepare the next one.
@@ -5692,7 +5715,7 @@ class AudioEngine {
         
         clearCrossfadeDeclineLatch()
         isCrossfading = true
-        crossfadeTargetIndex = nextIndex
+        crossfadeTargetID = nextTrack.id
         NSLog("Sweet Fades: Starting crossfade to '%@'", nextTrack.title)
         
         if isStreamingPlayback {
@@ -5732,7 +5755,7 @@ class AudioEngine {
             do {
                 guard let nextFile = try result.get() else {
                     self.isCrossfading = false
-                    self.crossfadeTargetIndex = -1
+                    self.crossfadeTargetID = nil
                     self.markCrossfadeDeclinedForCurrentBoundary()
                     NSLog("Sweet Fades: Opus preparation not ready; keeping outgoing audio through EOF")
                     return
@@ -5740,7 +5763,7 @@ class AudioEngine {
                 self.beginLocalCrossfade(nextFile: nextFile, nextIndex: nextIndex)
             } catch {
                 self.isCrossfading = false
-                self.crossfadeTargetIndex = -1
+                self.crossfadeTargetID = nil
                 self.crossfadeIncomingStartDate = nil
                 NSLog("Sweet Fades: Cannot open next track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
             }
@@ -5779,10 +5802,14 @@ class AudioEngine {
         self.startCrossfadeVolumeRamp(
             outgoingVolume: { v in outgoingPlayer.volume = v },
             incomingVolume: { v in incomingPlayer.volume = v },
-            // The target's row as it is now: `moveTracks` carries it through a drag mid-fade.
             completion: { [weak self] in
                 guard let self else { return }
-                self.completeCrossfade(nextFile: nextFile, nextIndex: self.crossfadeTargetIndex)
+                // The target's row as it is now: a drag mid-fade moves it.
+                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                    self.abandonCrossfadeTarget()
+                    return
+                }
+                self.completeCrossfade(nextFile: nextFile, nextIndex: row)
             }
         )
     }
@@ -5831,12 +5858,24 @@ class AudioEngine {
                 guard let self, self.isCrossfading else { return }
                 self.crossfadeStreamingPlayer?.volume = masterVolume * v
             },
-            // The target's row as it is now: `moveTracks` carries it through a drag mid-fade.
             completion: { [weak self] in
                 guard let self else { return }
-                self.completeStreamingCrossfade(nextIndex: self.crossfadeTargetIndex)
+                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                    self.abandonCrossfadeTarget()
+                    return
+                }
+                self.completeStreamingCrossfade(nextIndex: row)
             }
         )
+    }
+
+    /// The incoming track left the queue mid-fade: drop the fade and end the outgoing track as if no
+    /// fade had run, so the queue advances from its row. `trackDidFinish` is safe here because
+    /// `cancelCrossfade` has cleared `isCrossfading`, and the ramp completes from a main-run-loop timer.
+    private func abandonCrossfadeTarget() {
+        NSLog("Sweet Fades: incoming track left the queue mid-fade; advancing from the outgoing one")
+        cancelCrossfade()
+        trackDidFinish()
     }
     
     /// Perform volume ramping during crossfade
@@ -5957,7 +5996,7 @@ class AudioEngine {
 
         // Reset crossfade state
         isCrossfading = false
-        crossfadeTargetIndex = -1
+        crossfadeTargetID = nil
         crossfadeIncomingStartDate = nil
         clearCrossfadeDeclineLatch()
 
@@ -6083,7 +6122,7 @@ class AudioEngine {
 
         // Reset crossfade state
         isCrossfading = false
-        crossfadeTargetIndex = -1
+        crossfadeTargetID = nil
         clearCrossfadeDeclineLatch()
 
         // Notify delegate
@@ -6147,7 +6186,7 @@ class AudioEngine {
         
         isCrossfading = false
         localCrossfadePreparation.reset()  // cancel any in-flight local preparation
-        crossfadeTargetIndex = -1
+        crossfadeTargetID = nil
         crossfadeIncomingStartDate = nil
         crossfadeAudioFile = nil
         clearCrossfadeDeclineLatch()
@@ -6176,7 +6215,7 @@ class AudioEngine {
         crossfadeTimer = nil
         isCrossfading = false
         localCrossfadePreparation.reset()  // cancel any in-flight local preparation
-        crossfadeTargetIndex = -1
+        crossfadeTargetID = nil
         crossfadeIncomingStartDate = nil
         clearCrossfadeDeclineLatch()
 
@@ -6750,10 +6789,6 @@ class AudioEngine {
 
         playlist = order.map { playlist[$0] }
         currentIndex = remap(currentIndex)
-        // A stream's gapless successor and a crossfade's incoming track are already playing or
-        // queued; their rows follow the tracks, so the handoff marks the track that actually plays.
-        nextScheduledTrackIndex = remap(nextScheduledTrackIndex)
-        crossfadeTargetIndex = remap(crossfadeTargetIndex)
         if isValidShuffleOrder(shufflePlaybackOrder, count: playlist.count) {
             shufflePlaybackOrder = shufflePlaybackOrder.map(remap)
             pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { $0.map(remap) }
@@ -7031,7 +7066,6 @@ extension AudioEngine: StreamingAudioPlayerDelegate {
            let retryIdentity = failingTrack.streamingServiceIdentity,
            currentIndex >= 0 {
             staleStreamingRefreshRetriedServiceIdentity = retryIdentity
-            let retryIndex = currentIndex
             NSLog("AudioEngine: attempting one-time stream URL refresh for '%@'", failingTrack.title)
 
             Task { [weak self] in
@@ -7039,12 +7073,8 @@ extension AudioEngine: StreamingAudioPlayerDelegate {
                 if let refreshedTrack = await StreamingTrackResolver.resolve(failingTrack),
                    refreshedTrack.url.path != failingTrack.url.path {
                     await MainActor.run {
-                        guard retryIndex >= 0 && retryIndex < self.playlist.count else { return }
-                        // Ensure we're still looking at the same logical service track.
-                        guard self.playlist[retryIndex].streamingServiceIdentity == retryIdentity else { return }
-                        self.replaceTrack(at: retryIndex, with: refreshedTrack)
-                        if self.currentIndex == retryIndex {
-                            self.loadTrack(at: retryIndex)
+                        if let row = self.replaceTrack(id: failingTrack.id, with: refreshedTrack), self.currentIndex == row {
+                            self.loadTrack(at: row)
                         }
                     }
                 } else {

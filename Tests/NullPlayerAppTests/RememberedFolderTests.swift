@@ -27,6 +27,17 @@ final class RememberedFolderTests: XCTestCase {
         XCTAssertNil(relaunched.url)
     }
 
+    /// `isSet` reads only the saved setting, so a folder that has since gone still counts: the menu
+    /// keeps offering the item that forgets it.
+    func testIsSetFollowsTheSavedSettingEvenForAFolderThatIsGone() {
+        let folder = RememberedFolder(pathKey: key)
+        XCTAssertFalse(folder.isSet)
+        UserDefaults.standard.set("/nonexistent/\(UUID().uuidString)", forKey: key)
+        XCTAssertTrue(folder.isSet)
+        folder.set(nil)
+        XCTAssertFalse(folder.isSet)
+    }
+
     func testFallsBackToAPathSavedBeforeBookmarks() {
         UserDefaults.standard.set("/tmp/legacy-presets", forKey: key)
         XCTAssertEqual(RememberedFolder(pathKey: key).path, "/tmp/legacy-presets")

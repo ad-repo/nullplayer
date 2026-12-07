@@ -76,8 +76,11 @@ extension RadioStation {
                 if key.hasPrefix("file"), let n = Int(key.dropFirst(4)) { files[n] = value }
                 if key.hasPrefix("title"), let n = Int(key.dropFirst(5)) { titles[n] = value }
             }
+            // Streams only, as in the M3U branch: a local path parses as a URL too.
             return files.sorted { $0.key < $1.key }.compactMap { n, urlString in
-                URL(string: urlString).map { RadioStation(name: titles[n] ?? $0.lastPathComponent, url: $0) }
+                guard isStream(urlString.trimmingCharacters(in: .whitespaces)) else { return nil }
+                return URL(string: urlString.trimmingCharacters(in: .whitespaces))
+                    .map { RadioStation(name: titles[n] ?? $0.lastPathComponent, url: $0) }
             }
         }
 

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.step-and-roll",
+  "lengthCounts": 16,
+  "intensity": 0.6,
+  "energy": {"target": 0.6, "width": 0.5},
+  "repeat": {"min": 1, "max": 2},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "core.step-touch", "role": "primary", "start": 0, "end": 8},
+    {"motion": "core.shoulder-roll", "role": "primary", "start": 0, "end": 8, "regions": ["leftArm", "rightArm"]},
+    {"motion": "core.two-step", "role": "primary", "start": 8, "end": 16, "regions": ["core", "leftLeg", "rightLeg"]},
+    {"motion": "core.arm-lift", "role": "primary", "start": 8, "end": 16, "regions": ["leftArm", "rightArm"]}
+  ]
+}

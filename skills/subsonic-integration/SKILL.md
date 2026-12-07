@@ -80,6 +80,8 @@ The "Lib:" zone in the status bar shows the current folder name ("All" when nil)
 
 - **Stream**: `GET /rest/stream?id={songId}` — omit `f=json`; Navidrome returns binary
 - **Cover art**: `GET /rest/getCoverArt?id={coverArtId}&size={px}` — omit `f=json`
+- An artist row's cover art gives way to a picture the user set for it, keyed
+  `subsonic:<serverId>:<artistId>` (`local-library` § *Local Artwork*, **Picture overrides**).
 
 ### User Actions
 

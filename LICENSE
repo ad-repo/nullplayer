@@ -23,6 +23,19 @@ NullPlayer application.
 This trademark and branding term does not limit the GPL rights to copy,
 modify, or distribute the covered source code.
 
+Additional permission under GPLv3 section 7 (app store distribution):
+
+As the copyright holder of NullPlayer, I grant you permission to distribute
+this program, and modified versions of it, through app stores and similar
+distribution services (such as the Mac App Store), even when the terms of
+that service impose restrictions on use, copying, or redistribution that
+the GPL would otherwise forbid, provided that the Corresponding Source of
+what you distribute is made available as the GPL requires. This permission
+covers only NullPlayer's own code. It does not extend to third-party
+components under their own licenses, which keep their original terms. If you modify this
+program, you may extend this permission to your version, but you are not
+obliged to; if you do not, delete this paragraph from your version.
+
 Audion faces support is adapted from FaceKit, Panic's Audion face viewer
 (https://gitlab.com/panicinc/facekit, commit 5b7c847), Copyright 2020-2021
 Panic Inc., licensed under the GNU General Public License version 3 or (at

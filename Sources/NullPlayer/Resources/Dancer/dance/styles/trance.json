@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "trance.style",
+  "name": "Trance",
+  "bpmRange": {"min": 125, "max": 145},
+  "countRates": [1, 0.5],
+  "energy": {"target": 0.75, "width": 0.5},
+  "minConfidence": 0.5,
+  "phrasePool": [
+    {"phrase": "trance.pulse-eight", "weight": 4},
+    {"phrase": "trance.reach-and-pulse", "weight": 3},
+    {"phrase": "trance.hands-up", "weight": 2}
+  ]
+}

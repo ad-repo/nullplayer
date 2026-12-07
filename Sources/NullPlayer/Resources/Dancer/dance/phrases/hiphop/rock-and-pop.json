@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.rock-and-pop",
+  "lengthCounts": 8,
+  "intensity": 0.55,
+  "energy": {"target": 0.55, "width": 0.6},
+  "repeat": {"min": 2, "max": 3},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "hiphop.rock", "role": "primary", "start": 0, "end": 4},
+    {"motion": "hiphop.bounce", "role": "primary", "start": 4, "end": 8},
+    {"motion": "hiphop.chest-pop", "role": "accent", "weight": 0.5, "start": 4, "end": 8}
+  ]
+}

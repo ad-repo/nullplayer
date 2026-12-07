@@ -32,6 +32,8 @@ final class LibraryBrowserModel: NSObject {
         case browseMode
         /// A column was shown or hidden, or a group's columns were reset.
         case columns
+        /// A row's picture was set or removed: its row art reloads, and so does the selected artwork.
+        case pictureOverride
     }
 
     var onChange: ((Change) -> Void)?
@@ -340,19 +342,12 @@ final class LibraryBrowserModel: NSObject {
 
     // MARK: - Tab slots
 
-    /// The Plists tab slot toggles between Plists and Folders (Local source only).
-    var localPlistsSlotShowsFolders: Bool {
-        get { UserDefaults.standard.object(forKey: keyPrefix + "LocalPlistsSlotShowsFolders") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: keyPrefix + "LocalPlistsSlotShowsFolders") }
-    }
-
-    var effectivePlistsSlotMode: LibraryBrowseMode {
-        currentSource.isLocal && localPlistsSlotShowsFolders ? .folders : .plists
-    }
+    /// This source's tab strip.
+    var tabs: [LibraryBrowseMode] { LibraryBrowseMode.tabs(local: currentSource.isLocal) }
 
     /// The Radio tab slot toggles between Internet Radio stations and YouTube
-    /// channels (YouTube source only), mirroring the Plists/Folders toggle.
-    /// Defaults to showing channels so the YouTube source opens on "Channels".
+    /// channels (YouTube source only). Defaults to showing channels so the
+    /// YouTube source opens on "Channels".
     var radioSlotShowsChannels: Bool {
         get { UserDefaults.standard.object(forKey: keyPrefix + "RadioSlotShowsChannels") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: keyPrefix + "RadioSlotShowsChannels") }
@@ -372,19 +367,9 @@ final class LibraryBrowserModel: NSObject {
         return searchQuery != searchedQuery || errorMessage != nil
     }
 
-    /// The label of each tab slot, in `LibraryBrowseMode.tabs` order: a two-way slot shows what
-    /// it is switched to.
+    /// The label of each tab, in `tabs` order: the Radio slot shows what it is switched to.
     var tabLabels: [String] {
-        LibraryBrowseMode.tabs.map { mode in
-            if mode == .plists, currentSource.isLocal, localPlistsSlotShowsFolders { return LibraryBrowseMode.folders.title }
-            if mode == .radio, radioSlotShowingChannels { return LibraryBrowseMode.channelsLabel }
-            return mode.title
-        }
-    }
-
-    /// The tab slot showing `browseMode`: Folders shares the Plists slot.
-    var activeTabSlot: LibraryBrowseMode {
-        browseMode == .folders ? .plists : browseMode
+        tabs.map { $0 == .radio && radioSlotShowingChannels ? LibraryBrowseMode.channelsLabel : $0.title }
     }
 
     /// A source-bar name with the item count appended: "FLAC_LIB (988 items)". The local Artists
@@ -414,15 +399,12 @@ final class LibraryBrowserModel: NSObject {
         return "\(name) (\(count) items)"
     }
 
-    /// A tab-bar click on `slot`. A double-click flips what a two-way slot shows: Plists and
-    /// Folders for the Local source, Internet Radio and Channels for YouTube.
-    func selectTab(_ slot: LibraryBrowseMode, doubleClick: Bool) {
-        if doubleClick, slot == .plists, currentSource.isLocal {
-            localPlistsSlotShowsFolders.toggle()
-        } else if doubleClick, slot == .radio, currentSource.isYouTube {
+    /// A tab-bar click on `mode`. A double-click on the YouTube source's Radio slot flips it
+    /// between Internet Radio and Channels.
+    func selectTab(_ mode: LibraryBrowseMode, doubleClick: Bool) {
+        if doubleClick, mode == .radio, currentSource.isYouTube {
             radioSlotShowsChannels.toggle()
         }
-        let mode = slot == .plists ? effectivePlistsSlotMode : slot
         // Clicking the Data tab again re-reads the play history.
         if mode == browseMode, mode.isHistoryMode { history.scheduleRefresh() }
         browseMode = mode

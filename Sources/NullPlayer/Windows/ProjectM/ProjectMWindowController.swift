@@ -251,16 +251,6 @@ class ProjectMWindowController: NSWindowController, ProjectMWindowProviding {
         return projectMView.visualizationGLView?.projectMPresetCount ?? 0
     }
     
-    /// Reload all presets from bundled and custom folders
-    func reloadPresets() {
-        projectMView.visualizationGLView?.reloadPresets()
-    }
-    
-    /// Get information about loaded presets
-    var presetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) {
-        return projectMView.visualizationGLView?.presetsInfo ?? (0, 0, nil)
-    }
-
     func buildVisualizationMenu() -> NSMenu {
         projectMView.buildVisualizationMenu()
     }

@@ -159,6 +159,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         faceViews[face]?.removeFromSuperview()
         faceViews[face] = view
         view.isHidden = isTurning || face != front
+        view.toolTip = CubeTurntable.moveTooltip
         view.onFramePresented = { [weak self] picture in self?.cubeView.scene.setMirror(picture, of: face) }
         cubeView.addSubview(view)
     }

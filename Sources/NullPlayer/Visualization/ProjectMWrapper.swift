@@ -46,7 +46,24 @@ class ProjectMWrapper: VisualizationEngine {
     /// Preset loading requires an active OpenGL context, so it must happen on the
     /// CVDisplayLink render thread where the context is always current.
     private var _pendingPresetIndex: Int? = nil
-    
+
+    /// Texture search paths from the latest scan, applied on the render thread before the next
+    /// preset load (protected by renderLock).
+    private var _pendingTexturePaths: [String]? = nil
+
+    /// Whether a library scan has been applied yet (main thread).
+    private var hasPresetList = false
+
+    /// A preset index to select once the first scan lands (main thread): `restoreSelection`.
+    private var selectionAfterScan: Int?
+
+    /// This engine's `ProjectMPresetLibrary.didChangeNotification` observer.
+    private var libraryObserver: NSObjectProtocol?
+
+    /// Called on main after a scan is applied and its preset chosen, so the host can re-read the
+    /// current preset (the seam's `enginePresetDidChange` only fires for changes made through it).
+    var onPresetListApplied: (() -> Void)?
+
     /// Lock for thread-safe PCM updates
     private let pcmLock = NSLock()
     
@@ -201,17 +218,17 @@ class ProjectMWrapper: VisualizationEngine {
     }
     
     deinit {
+        if let libraryObserver { NotificationCenter.default.removeObserver(libraryObserver) }
         #if canImport(CProjectM)
         if let h = handle {
             projectm_destroy(h)
         }
         #endif
         // Disarm crash detection on clean teardown (engine switch / window close): no preset
-        // is on screen anymore, so a fault elsewhere must not be attributed to one. The
-        // sentinel file is only ever written by the signal handler, so there is normally
-        // nothing on disk to remove; clearCrashSentinel is a defensive belt-and-suspenders.
+        // is on screen anymore, so a fault elsewhere must not be attributed to one. No file to
+        // remove: the sentinel is only written by the signal handler, which then ends the
+        // process, and the next launch's scan (`checkAndHandlePreviousCrash`) removes it off main.
         Self.disarmCrashSentinel()
-        Self.clearCrashSentinel()
     }
     
     // MARK: - Viewport
@@ -333,6 +350,10 @@ class ProjectMWrapper: VisualizationEngine {
         // Execute any pending preset load now that we're on the render thread with
         // the OpenGL context current. libprojectM creates shaders and loads textures
         // during preset loading, so the GL context MUST be active on this thread.
+        if let texturePaths = _pendingTexturePaths {
+            _pendingTexturePaths = nil
+            setTexturePaths(texturePaths)
+        }
         if let pendingIndex = _pendingPresetIndex {
             _pendingPresetIndex = nil
             
@@ -396,45 +417,13 @@ class ProjectMWrapper: VisualizationEngine {
         // If projectm_opengl_render_frame SIGSEGVs/SIGBUSes on ANY frame — the first or the
         // ten-thousandth, including the #328 late null-texture deref — the signal handler
         // writes the sentinel naming this preset, and it is blacklisted on the next launch.
+        let target = DancerOverlay.currentTarget()  // before the render, which leaves 0 bound
         projectm_opengl_render_frame(h)
+        present(into: target, width: viewportWidth, height: viewportHeight)
         #endif
     }
     
     // MARK: - Preset Management
-    
-    /// Scans a directory for .milk preset files
-    /// - Parameters:
-    ///   - path: Path to the preset directory
-    ///   - recursive: Whether to search subdirectories
-    func addPresetPath(_ path: String, recursive: Bool = true) {
-        let fileManager = FileManager.default
-        
-        guard let enumerator = fileManager.enumerator(
-            at: URL(fileURLWithPath: path),
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: recursive ? [] : [.skipsSubdirectoryDescendants]
-        ) else {
-            NSLog("ProjectMWrapper: Failed to enumerate directory: %@", path)
-            return
-        }
-        
-        var newPresets: [String] = []
-        let blacklist = Self.crashedPresetPaths
-        
-        while let fileURL = enumerator.nextObject() as? URL {
-            if fileURL.pathExtension.lowercased() == "milk" {
-                let filePath = fileURL.path
-                if blacklist.contains(filePath) {
-                    NSLog("ProjectMWrapper: Skipping blacklisted preset (crashed on previous render): %@", fileURL.lastPathComponent)
-                } else {
-                    newPresets.append(filePath)
-                }
-            }
-        }
-        
-        presetFiles.append(contentsOf: newPresets)
-        NSLog("ProjectMWrapper: Found %d presets in %@", newPresets.count, path)
-    }
     
     /// Sets the texture search paths
     /// - Parameter paths: Array of directory paths containing textures
@@ -454,21 +443,6 @@ class ProjectMWrapper: VisualizationEngine {
             projectm_set_texture_search_paths(h, ptrs, paths.count)
         }
         #endif
-    }
-    
-    /// Loads all presets from added paths
-    func loadPresets() {
-        // Sort presets alphabetically
-        presetFiles.sort()
-        
-        NSLog("ProjectMWrapper: Loaded %d presets total", presetFiles.count)
-        
-        // Load preferred startup preset if configured; otherwise fall back to first preset.
-        if !presetFiles.isEmpty {
-            let startupIndex = preferredDefaultPresetIndex() ?? 0
-            _currentPresetIndex = startupIndex
-            loadPreset(at: startupIndex, smoothTransition: false)
-        }
     }
     
     /// Gets the name of a preset at the given index (filename without extension)
@@ -529,21 +503,22 @@ class ProjectMWrapper: VisualizationEngine {
     /// - Parameters:
     ///   - index: Preset index
     ///   - smoothTransition: Ignored (always hard-cut for safety); kept for API compatibility
-    func loadPreset(at index: Int, smoothTransition: Bool = true) {
+    ///   - force: Skips the rate limit (a window rebuild's restoration must not be dropped by it)
+    func loadPreset(at index: Int, smoothTransition: Bool = true, force: Bool = false) {
         guard index >= 0 && index < presetFiles.count else {
             NSLog("ProjectMWrapper: Invalid preset index %d (count: %d)", index, presetFiles.count)
             return
         }
-        
+
         #if canImport(CProjectM)
         guard handle != nil else {
             NSLog("ProjectMWrapper: No projectM handle available")
             return
         }
-        
+
         // Rate limiting: ignore preset changes that are too close together
         let timeSinceLastChange = CFAbsoluteTimeGetCurrent() - _lastPresetChangeTime
-        if timeSinceLastChange < minTimeBetweenPresetChanges && _presetLoaded {
+        if !force && timeSinceLastChange < minTimeBetweenPresetChanges && _presetLoaded {
             return
         }
         
@@ -554,7 +529,7 @@ class ProjectMWrapper: VisualizationEngine {
         
         // Double-check rate limiting inside the lock (in case of concurrent calls)
         let timeSinceLastChangeLocked = CFAbsoluteTimeGetCurrent() - _lastPresetChangeTime
-        if timeSinceLastChangeLocked < minTimeBetweenPresetChanges && _presetLoaded {
+        if !force && timeSinceLastChangeLocked < minTimeBetweenPresetChanges && _presetLoaded {
             renderLock.unlock()
             return
         }
@@ -641,7 +616,12 @@ class ProjectMWrapper: VisualizationEngine {
 
 extension ProjectMWrapper {
     
-    static let customPresetsFolder = RememberedFolder(pathKey: "customPresetsFolder")
+    /// Where users drop their own `.milk` presets, like skins: scanned beside the bundled ones, its
+    /// `Textures` folder joining the texture search path. The path only; nothing here touches the disk.
+    static var userPresetsFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NullPlayer/Presets", isDirectory: true)
+    }
     
     /// UserDefaults key for default preset path selected by the user.
     fileprivate static let defaultPresetPathKey = "projectMDefaultPresetPath"
@@ -679,113 +659,66 @@ extension ProjectMWrapper {
         }
     }
     
-    /// Whether a custom presets folder is configured
-    static var hasCustomPresetsFolder: Bool {
-        if let folder = customPresetsFolder.path {
-            return FileManager.default.fileExists(atPath: folder)
+}
+
+// MARK: - Preset list (from ProjectMPresetLibrary)
+
+extension ProjectMWrapper {
+    /// Fills the list from the shared library: its current scan now, or the launch scan once it
+    /// lands, then every rescan. Callable from any thread (engines are created on the render thread).
+    func loadPresets() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let library = ProjectMPresetLibrary.shared
+            libraryObserver = NotificationCenter.default.addObserver(
+                forName: ProjectMPresetLibrary.didChangeNotification, object: library, queue: .main
+            ) { [weak self] _ in
+                if let scan = library.scan { self?.apply(scan) }
+            }
+            if let scan = library.scan { apply(scan) } else { library.scanIfNeeded() }
         }
-        return false
     }
-    
-    /// Gets preset counts without needing an instance (for menu display)
-    /// Returns (bundledCount, customCount)
-    static var staticPresetCounts: (bundled: Int, custom: Int) {
-        var bundledCount = 0
-        var customCount = 0
-        
-        // Count bundled presets
-        if let bundledPath = bundledPresetsPath {
-            bundledCount = countMilkFiles(in: bundledPath)
-        }
-        
-        // Count custom presets
-        if let customPath = customPresetsFolder.path,
-           FileManager.default.fileExists(atPath: customPath) {
-            customCount = countMilkFiles(in: customPath)
-        }
-        
-        return (bundledCount, customCount)
-    }
-    
-    /// Counts .milk files in a directory recursively
-    private static func countMilkFiles(in path: String) -> Int {
-        let fm = FileManager.default
-        guard let enumerator = fm.enumerator(atPath: path) else { return 0 }
-        
-        var count = 0
-        while let file = enumerator.nextObject() as? String {
-            if file.lowercased().hasSuffix(".milk") {
-                count += 1
+
+    /// Selects `index` once a scan has landed, or now if one already has. Callable from any thread.
+    func restoreSelection(_ index: Int) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if !self.hasPresetList {
+                self.selectionAfterScan = index
+            } else if self.presetFiles.indices.contains(index) {
+                // Forced: a scan's startup load may have just landed, and the limiter would drop this.
+                self.loadPreset(at: index, smoothTransition: false, force: true)
             }
         }
-        return count
     }
-    
-    /// Adds presets from a custom folder
-    /// - Parameter path: Path to the folder containing .milk files
-    /// - Returns: Number of presets found
-    @discardableResult
-    func addCustomPresetPath(_ path: String) -> Int {
-        let countBefore = presetFiles.count
-        addPresetPath(path, recursive: true)
-        let countAfter = presetFiles.count
-        let added = countAfter - countBefore
-        NSLog("ProjectMWrapper: Added %d custom presets from %@", added, path)
-        return added
-    }
-    
-    /// Clears all presets and reloads from configured paths
-    func reloadAllPresets() {
-        // Check for a previous crash sentinel before rebuilding the list
-        Self.checkAndHandlePreviousCrash()
-        
-        // Clear existing presets
-        presetFiles.removeAll()
+
+    /// Swaps `scan`'s list in. A rescan keeps the preset that is playing when the new list still has
+    /// it; otherwise it loads the startup preset (or the one `restoreSelection` asked for). Then
+    /// `onPresetListApplied` tells the host, whose preset state may have changed.
+    private func apply(_ scan: ProjectMPresetScan) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        let playingPath = hasPresetList && presetFiles.indices.contains(_currentPresetIndex)
+            ? presetFiles[_currentPresetIndex] : nil
+        // The render thread reads `presetFiles` under `renderLock`, so the swap happens under it.
+        renderLock.lock()
+        presetFiles = scan.presets
+        _pendingPresetIndex = nil
+        _pendingTexturePaths = scan.texturePaths
         _currentPresetIndex = 0
         _presetLoaded = false
         _framesAfterLoad = 0
-        
-        // Reload bundled presets
-        if let bundledPath = Self.bundledPresetsPath {
-            addPresetPath(bundledPath, recursive: true)
+        renderLock.unlock()
+        hasPresetList = true
+        NSLog("ProjectMWrapper: Loaded %d presets total", presetFiles.count)
+
+        let restore = selectionAfterScan.flatMap { presetFiles.indices.contains($0) ? $0 : nil }
+        selectionAfterScan = nil
+        let kept = playingPath.flatMap { scan.presets.firstIndex(of: $0) }
+        if let index = restore ?? kept ?? preferredDefaultPresetIndex() ?? (presetFiles.isEmpty ? nil : 0) {
+            _currentPresetIndex = index
+            loadPreset(at: index, smoothTransition: false)
         }
-        
-        // Add custom presets folder if configured
-        if let customPath = Self.customPresetsFolder.path,
-           FileManager.default.fileExists(atPath: customPath) {
-            addPresetPath(customPath, recursive: true)
-        }
-        
-        // Load presets (sorts and loads first preset)
-        loadPresets()
-        
-        NSLog("ProjectMWrapper: Reloaded %d total presets", presetCount)
-    }
-    
-    /// Gets information about the current presets configuration
-    var presetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) {
-        var bundledCount = 0
-        var customCount = 0
-        
-        // Count bundled presets
-        if let bundledPath = Self.bundledPresetsPath {
-            for file in presetFiles {
-                if file.hasPrefix(bundledPath) {
-                    bundledCount += 1
-                }
-            }
-        }
-        
-        // Count custom presets
-        if let customPath = Self.customPresetsFolder.path {
-            for file in presetFiles {
-                if file.hasPrefix(customPath) {
-                    customCount += 1
-                }
-            }
-        }
-        
-        return (bundledCount, customCount, Self.customPresetsFolder.path)
+        onPresetListApplied?()
     }
 }
 
@@ -869,63 +802,6 @@ extension ProjectMWrapper {
         #endif
         
         return nil
-    }
-    
-    /// Configures the wrapper with bundled presets and textures
-    func loadBundledPresets() {
-        // Check if a previous run crashed during preset rendering and blacklist that preset.
-        // Must happen before addPresetPath so the blacklist is applied when scanning files.
-        Self.checkAndHandlePreviousCrash()
-        
-        // Add texture path first (presets may reference textures)
-        var texturePaths: [String] = []
-        if let texturesPath = Self.bundledTexturesPath {
-            texturePaths.append(texturesPath)
-            NSLog("ProjectMWrapper: Added bundled texture path: %@", texturesPath)
-        }
-        
-        // Add custom textures path if custom presets folder is configured
-        if let customPath = Self.customPresetsFolder.path {
-            let customTexturesPath = (customPath as NSString).appendingPathComponent("Textures")
-            if FileManager.default.fileExists(atPath: customTexturesPath) {
-                texturePaths.append(customTexturesPath)
-                NSLog("ProjectMWrapper: Added custom texture path: %@", customTexturesPath)
-            }
-        }
-        
-        if !texturePaths.isEmpty {
-            setTexturePaths(texturePaths)
-        }
-        
-        // Add bundled preset path
-        if let presetsPath = Self.bundledPresetsPath {
-            addPresetPath(presetsPath, recursive: true)
-            NSLog("ProjectMWrapper: Added bundled preset path: %@", presetsPath)
-        } else {
-            NSLog("ProjectMWrapper: WARNING - No bundled presets directory found!")
-        }
-        
-        // Add custom presets folder if configured
-        if let customPath = Self.customPresetsFolder.path,
-           FileManager.default.fileExists(atPath: customPath) {
-            addPresetPath(customPath, recursive: true)
-            NSLog("ProjectMWrapper: Added custom preset path: %@", customPath)
-        }
-        
-        // Load the presets (this will load the first preset)
-        loadPresets()
-        
-        NSLog("ProjectMWrapper: Loaded %d presets total", presetCount)
-        
-        if presetCount == 0 {
-            NSLog("ProjectMWrapper: No presets available - visualization will show idle screen")
-        }
-        // Note: We no longer immediately call randomPreset() here.
-        // The first preset loaded by loadPresets() will be used initially.
-        // This avoids a race condition where rapid preset switching during
-        // initialization could leave projectM in an inconsistent state.
-        // Users can switch presets manually or auto-switching will happen
-        // based on the preset duration setting.
     }
 }
 

@@ -22,9 +22,20 @@ struct WMPTestArchiveEntry {
 }
 
 enum WMPSkinTestSupport {
-    static func temporaryDirectory() throws -> URL {
+    // ponytail: `atexit` does not run on a signal kill, crash or harness timeout, so those runs
+    // leave their session folder behind. Upgrade: sweep stale `WMPSkinTests-*` folders at launch.
+    private static let sessionRoot: URL = {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("WMPSkinTests-\(UUID().uuidString)", isDirectory: true)
+        atexit { try? FileManager.default.removeItem(at: WMPSkinTestSupport.sessionRoot) }
+        return url
+    }()
+
+    /// A fresh folder in this test process's session root under `$TMPDIR`, removed at process exit
+    /// with everything in it. Many callers never clean up, and leaked folders made every listing of
+    /// `$TMPDIR` take seconds.
+    static func temporaryDirectory() throws -> URL {
+        let url = sessionRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

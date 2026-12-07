@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.idle",
+  "lengthCounts": 8,
+  "tags": ["idle"],
+  "intensity": 0.2,
+  "repeat": {"min": 1, "max": 2},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "clip.idle", "role": "primary"}
+  ]
+}

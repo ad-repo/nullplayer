@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aistlahiphop.style",
+  "name": "AIST LA Hip-Hop",
+  "bpmRange": {
+    "min": 110,
+    "max": 130
+  },
+  "countRates": [
+    1,
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aistlahiphop.moves-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aistlahiphop.moves-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aistlahiphop.moves-c",
+      "weight": 1
+    }
+  ]
+}
