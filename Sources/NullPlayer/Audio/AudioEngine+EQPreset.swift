@@ -21,3 +21,9 @@ extension EQPreset {
         engine.setClassicEQ(bands: bands)
     }
 }
+
+extension Notification.Name {
+    /// Posted by code that changes the EQ from outside the Equalizer windows (the MCP `eq` tool),
+    /// so an open Equalizer window reloads its sliders from the engine (M106).
+    static let eqChangedOutsideEqualizer = Notification.Name("EQChangedOutsideEqualizer")
+}

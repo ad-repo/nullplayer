@@ -56,6 +56,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Initialize Now Playing integration for Discord Music Presence and media controls
         NowPlayingManager.shared.setup()
+        // The MCP endpoint, when its switch is on (by default in a debug build) or the bridge launched us.
+        MCPServer.shared.startIfWanted()
         
         // Set up audio engine delegate
         windowManager.audioEngine.delegate = self
@@ -423,17 +425,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupMainMenu()
     }
 
-    private func setupMainMenu() {
-        dynamicMenuBuilders.removeAll(keepingCapacity: true)
-        let mainMenu = NSMenu()
-        
-        // Application menu (NullPlayer menu)
-        let appMenuItem = NSMenuItem()
-        mainMenu.addItem(appMenuItem)
-        
+    private func buildAppMenu() -> NSMenu {
         let appMenu = NSMenu()
-        appMenuItem.submenu = appMenu
-        
         appMenu.addItem(
             withTitle: "About nullPlayer",
             action: #selector(showAbout),
@@ -444,7 +437,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         }
         appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(ContextMenuBuilder.mcpServerItem())
+        appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit nullPlayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return appMenu
+    }
+
+    private func setupMainMenu() {
+        dynamicMenuBuilders.removeAll(keepingCapacity: true)
+        let mainMenu = NSMenu()
+        
+        // Application menu (NullPlayer menu)
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        
+        // Rebuilt on open, so the MCP Server tick is current.
+        let appMenu = buildAppMenu()
+        appMenu.delegate = self
+        dynamicMenuBuilders[ObjectIdentifier(appMenu)] = { [unowned self] in self.buildAppMenu() }
+        appMenuItem.submenu = appMenu
 
         // The standard Edit menu: text fields receive ⌘X/C/V/A/Z only through these items. With no
         // text field focused they are disabled and the keystroke reaches the window as before.

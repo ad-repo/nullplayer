@@ -1,0 +1,173 @@
+import AppKit
+
+/// window, skin, visualization, option: each lists and fires one of the app's own menus, so the
+/// tools follow every skin family's rules (what a family hides, disables or routes elsewhere)
+/// without restating them, and a new menu item reaches the model with no change here.
+extension MCPTools {
+    static var menus: [MCPTool] { [window, skin, visualization, option] }
+
+    /// Each menu tool's menu, so a filter in one can point at matches in the others.
+    @MainActor static let menuSources: [(tool: String, menu: @MainActor () -> NSMenu)] = [
+        ("window", { ContextMenuBuilder.buildMenuBarWindowsMenu() }),
+        ("skin", { ContextMenuBuilder.buildMenuBarUIMenu() }),
+        ("visualization", { ContextMenuBuilder.buildMenuBarVisualsMenu() }),
+        ("option", { ContextMenuBuilder.buildOptionsMenu() }),
+    ]
+
+    static let window = MCPMenu.tool(
+        name: "window",
+        description: "Show or hide a window (playlist, equalizer, library, visualizations...). No arguments lists them, ✓ = shown. Example: window {name:\"playlist\", show:true}",
+        noun: "window", toggle: "show")
+
+    static let skin = MCPMenu.tool(
+        name: "skin",
+        description: "Skins and families: Classic, Modern, Original, Media Player, Audion, Sonique, cPro-Cube (a skin per face). filter finds. Example: skin {name:\"cpro cube\"}",
+        noun: "skin", toggle: nil)
+
+    static let visualization = MCPMenu.tool(
+        name: "visualization",
+        description: "Pick a visualization, engine or preset for any window. No arguments lists choices, ✓ = current. Example: visualization {name:\"Milkdrop\"}",
+        noun: "visualization choice", toggle: nil)
+
+    static let option = MCPMenu.tool(
+        name: "option",
+        description: "Playback options: gapless, crossfade, normalization and more. No arguments lists them, ✓ = on. Example: option {name:\"gapless\", on:true}",
+        noun: "option", toggle: "on")
+}
+
+/// Reads and fires an app menu for a tool.
+enum MCPMenu {
+    struct Entry {
+        let path: String
+        let item: NSMenuItem
+        /// Ticked and on the live branch: under the ticked submenu wherever siblings have one (the
+        /// Skins menu ticks the family on screen; each family also ticks its own remembered skin).
+        let isCurrent: Bool
+    }
+
+    /// Items a model can never reach: its own server switch.
+    static let excludedTitles: Set<String> = [ContextMenuBuilder.mcpServerItemTitle]
+
+    /// The items that do something when chosen: titled, enabled, with an action and no custom
+    /// view. Items ending in "..." open a dialog for a person and are left out.
+    @MainActor
+    static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true) -> [Entry] {
+        menu.delegate?.menuNeedsUpdate?(menu)
+        // Only a menu's top level picks a branch (the Skins menu's family on screen); deeper, a
+        // ticked submenu means something else (the cube's face in front), and every face is live.
+        let picksABranch = prefix.isEmpty && menu.items.contains { $0.submenu != nil && $0.state == .on }
+        var result: [Entry] = []
+        for item in menu.items where !item.isSeparatorItem && !item.isHidden {
+            let title = item.title.trimmingCharacters(in: .whitespaces)
+            guard !title.isEmpty else { continue }
+            if let submenu = item.submenu {
+                result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on))
+                continue
+            }
+            guard item.isEnabled, item.action != nil, item.view == nil,
+                  !title.hasSuffix("..."), !title.hasSuffix("…"), !excludedTitles.contains(title) else { continue }
+            result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
+                                isCurrent: live && item.state == .on))
+        }
+        return result
+    }
+
+    /// "Also: skin {filter:"cube"} has 526 rows." for the other menu tools whose rows contain
+    /// `text`, so a model looking in the wrong menu is sent to the right one.
+    @MainActor
+    static func elsewhere(_ text: String?, besides tool: String) -> String {
+        guard let text, case let wanted = MCPMatch.normalize(text), !wanted.isEmpty,
+              !["current", "checked", "selected", "active", "on"].contains(wanted) else { return "" }
+        let hits = MCPTools.menuSources.filter { $0.tool != tool }.compactMap { other -> String? in
+            let count = entries(other.menu()).filter { MCPMatch.normalize($0.path).contains(wanted) }.count
+            return count == 0 ? nil : "\(other.tool) {filter:\"\(text)\"} has \(count) rows"
+        }
+        return hits.isEmpty ? "" : "\nAlso: " + hits.joined(separator: "; ") + "."
+    }
+
+    /// The entry a loosely typed name means: the best score against either the whole path or the
+    /// item's own title, so "playlist" and "Windows › Playlist Editor" both land.
+    @MainActor
+    static func match(_ name: String, in entries: [Entry]) -> Entry? {
+        let scored = entries.map { entry -> (Entry, Double) in
+            let leaf = entry.path.components(separatedBy: " › ").last ?? entry.path
+            return (entry, max(MCPMatch.score(name, entry.path), MCPMatch.score(name, leaf)))
+        }
+        guard let top = scored.max(by: { $0.1 < $1.1 }), top.1 >= 0.75 else { return nil }
+        return top.0
+    }
+
+    @MainActor
+    static func label(_ entry: Entry) -> String {
+        entry.item.state == .on ? "✓ \(entry.path)" : entry.path
+    }
+
+    /// A tool over one menu. No `name` lists it. A `name` or `ref` fires the closest item; with
+    /// `toggle` (a boolean parameter) it fires only when the item's ✓ differs from what was asked.
+    static func tool(name: String, description: String, noun: String, toggle: String?) -> MCPTool {
+        var params: [MCPTool.Param] = [
+            .init(name: "name", kind: .string, description: "The \(noun), loosely spelled, a ref, or \"random\" (one of filter's rows)"),
+            .init(name: "filter", kind: .string, description: "List only rows containing this, or \"current\" for the ✓ ones; changes nothing"),
+            .init(name: "offset", kind: .number, description: "First row to list"),
+            .init(name: "limit", kind: .number, description: "Rows to list, default 10"),
+        ]
+        if let toggle {
+            params.insert(.init(name: toggle, kind: .boolean, description: "true or false; omit to flip"), at: 1)
+        }
+        return MCPTool(name: name, description: description, params: params) { args in
+            let menu = MCPTools.menuSources.first { $0.tool == name }!.menu
+            let all = entries(menu())
+            let rows = filtered(all, by: args.string("filter"))
+            guard let typed = args.string("name") ?? args.string("ref") else {
+                let list = try MCPText.page(rows.map { (label($0), MCPRefTarget.menuItem($0.path)) }, args: args,
+                                            empty: "No \(noun) choices\(args.string("filter").map { " matching \"\($0)\"" } ?? " right now").")
+                return list + elsewhere(args.string("filter"), besides: name)
+            }
+            if ["random", "any", "surprise me", "shuffle"].contains(MCPMatch.normalize(typed)) {
+                // A list of choices (a letter's skins, a face's skins, an engine's presets), never a
+                // short setting group such as cPro-Cube › Size.
+                let groups = Dictionary(grouping: rows) { $0.path.components(separatedBy: " › ").dropLast().joined(separator: " › ") }
+                guard let entry = groups.values.filter({ $0.count >= 8 }).joined().filter({ $0.item.state != .on }).randomElement() else {
+                    throw MCPToolError("Nothing to pick at random\(args.string("filter").map { " among rows matching \"\($0)\"" } ?? ""). Pass a filter such as \"Face 2\".")
+                }
+                return try await fire(entry, menu: menu)
+            }
+            var wanted = typed
+            if let ref = Int(typed.trimmingCharacters(in: CharacterSet(charactersIn: "# "))) {
+                guard case .menuItem(let path) = try MCPRefs.target(ref).target else {
+                    throw MCPToolError("#\(ref) is not a \(noun). Call \(name) {} to list them.")
+                }
+                wanted = path
+            }
+            guard let entry = all.first(where: { $0.path == wanted }) ?? match(wanted, in: all) else {
+                let near = MCPMatch.suggestions(wanted, in: all.map(\.path))
+                throw MCPToolError("No \(noun) \"\(typed)\"." + (near.isEmpty ? " Call \(name) {} to list them." : " Did you mean: \(near.joined(separator: "; "))?")
+                                   + elsewhere(typed, besides: name))
+            }
+            if let toggle, let want = try args.bool(toggle), (entry.item.state == .on) == want {
+                return "\(entry.path) is already \(want ? "on" : "off")."
+            }
+            return try await fire(entry, menu: menu)
+        }
+    }
+
+    /// The rows whose path contains `filter`; "current" (or ✓) for the live ticked ones.
+    @MainActor
+    static func filtered(_ all: [Entry], by filter: String?) -> [Entry] {
+        guard let filter else { return all }
+        let wanted = MCPMatch.normalize(filter)
+        if filter.contains("✓") || ["current", "checked", "selected", "active", "on"].contains(wanted) {
+            return all.filter(\.isCurrent)
+        }
+        return wanted.isEmpty ? all : all.filter { MCPMatch.normalize($0.path).contains(wanted) }
+    }
+
+    @MainActor
+    static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu) async throws -> String {
+        NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
+        // Skin and window changes land on the next turns of the main loop.
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let after = entries(menu()).first { $0.path == entry.path }
+        return "Done: \(entry.path)" + (after.map { $0.item.state == .on ? " ✓" : "" } ?? "")
+    }
+}

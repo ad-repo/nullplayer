@@ -639,6 +639,17 @@ class EmbyServerClient {
 
     // MARK: - Playlists
 
+    /// A new audio playlist holding `itemIds`, in order.
+    func createPlaylist(name: String, itemIds: [String]) async throws {
+        guard let request = buildRequest(path: "/Playlists", params: [
+            URLQueryItem(name: "Name", value: name), URLQueryItem(name: "Ids", value: itemIds.joined(separator: ",")),
+            URLQueryItem(name: "UserId", value: server.userId), URLQueryItem(name: "MediaType", value: "Audio"),
+        ], method: "POST") else {
+            throw EmbyClientError.invalidURL
+        }
+        try await performVoidRequest(request)
+    }
+
     /// Fetch all playlists
     func fetchPlaylists() async throws -> [EmbyPlaylist] {
         let params = [

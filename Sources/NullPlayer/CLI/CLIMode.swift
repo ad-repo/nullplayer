@@ -88,9 +88,24 @@ struct CLIOptions {
             && file == nil && movie == nil && episode == nil
     }
 
-    static func parse(_ args: [String]) -> CLIOptions {
+    /// Every flag that takes a value. `parse` uses it to tell a value flag missing its value from
+    /// an unknown flag; `CLIOptionsTests` checks each one parses.
+    static let valueFlags: Set<String> = [
+        "--source", "--library", "--artist", "--album", "--track", "--genre", "--decade", "--playlist",
+        "--search", "--search-albums", "--radio", "--station", "--file", "--movie", "--show", "--episode",
+        "--season", "--number", "--folder", "--channel", "--region", "--volume", "--cast", "--cast-type",
+        "--sonos-rooms", "--eq", "--output", "--tuning", "--tuning-source", "--tuning-offset-cents",
+    ]
+
+    /// Parses the CLI's arguments, index 0 being the executable. Throws on the first bad one, so
+    /// the caller decides how to report it and tests can check it.
+    static func parse(_ args: [String]) throws -> CLIOptions {
         var opts = CLIOptions()
-        var i = 1 // skip executable path
+        var i = 1
+        func integer(_ flag: String, _ value: String, _ hint: String) throws -> Int {
+            guard let number = Int(value) else { throw CLIOptionsError.invalidValue("\(flag) requires \(hint)") }
+            return number
+        }
         while i < args.count {
             let arg = args[i]
             switch arg {
@@ -118,77 +133,78 @@ struct CLIOptions {
             case "--list-eq": opts.listEQ = true
             case "--cli": break // already handled in main.swift
             default:
-                if arg.hasPrefix("--"), i + 1 < args.count, !args[i + 1].hasPrefix("--") {
-                    let value = args[i + 1]
-                    switch arg {
-                    case "--source": opts.source = value
-                    case "--library": opts.library = value
-                    case "--artist": opts.artist = value
-                    case "--album": opts.album = value
-                    case "--track": opts.track = value
-                    case "--genre": opts.genre = value
-                    case "--decade":
-                        guard let intVal = Int(value) else {
-                            fputs("Error: --decade requires an integer value (e.g. 1970)\n", cliStderr)
-                            CLIPlayer.exitAndRestoreTerminal(code: 1)
-                        }
-                        opts.decade = intVal
-                    case "--playlist": opts.playlist = value
-                    case "--search": opts.search = value
-                    case "--search-albums": opts.searchAlbums = value
-                    case "--radio": opts.radio = value
-                    case "--station": opts.station = value
-                    case "--file": opts.file = value
-                    case "--movie": opts.movie = value
-                    case "--show": opts.show = value
-                    case "--episode": opts.episode = value
-                    case "--season":
-                        guard let intVal = Int(value) else {
-                            fputs("Error: --season requires an integer value\n", cliStderr)
-                            CLIPlayer.exitAndRestoreTerminal(code: 1)
-                        }
-                        opts.season = intVal
-                    case "--number":
-                        guard let intVal = Int(value) else {
-                            fputs("Error: --number requires an integer value\n", cliStderr)
-                            CLIPlayer.exitAndRestoreTerminal(code: 1)
-                        }
-                        opts.number = intVal
-                    case "--folder": opts.folder = value
-                    case "--channel": opts.channel = value
-                    case "--region": opts.region = value
-                    case "--volume":
-                        guard let intVal = Int(value) else {
-                            fputs("Error: --volume requires an integer value (0-100)\n", cliStderr)
-                            CLIPlayer.exitAndRestoreTerminal(code: 1)
-                        }
-                        opts.volume = intVal
-                    case "--cast": opts.cast = value
-                    case "--cast-type": opts.castType = value
-                    case "--sonos-rooms": opts.sonosRooms = value
-                    case "--eq": opts.eq = value
-                    case "--output": opts.output = value
-                    case "--tuning": opts.tuning = value
-                    case "--tuning-source": opts.tuningSource = value
-                    case "--tuning-offset-cents":
-                        guard let d = Double(value) else {
-                            fputs("Error: --tuning-offset-cents requires a number\n", cliStderr)
-                            CLIPlayer.exitAndRestoreTerminal(code: 1)
-                        }
-                        opts.tuningOffsetCents = d
-                    default:
-                        fputs("Error: Unknown flag '\(arg)'\n", cliStderr)
-                        CLIPlayer.exitAndRestoreTerminal(code: 1)
+                guard arg.hasPrefix("--") else {
+                    // `-key value` is AppKit's defaults argument domain (Xcode, launchers): skip both.
+                    if arg.hasPrefix("-") {
+                        if i + 1 < args.count, !args[i + 1].hasPrefix("-") { i += 1 }
+                        break
                     }
-                    i += 1 // skip value
-                } else if arg.hasPrefix("--") {
-                    fputs("Error: Flag '\(arg)' requires a value\n", cliStderr)
-                    CLIPlayer.exitAndRestoreTerminal(code: 1)
+                    throw CLIOptionsError.unexpectedArgument(arg)
                 }
+                guard valueFlags.contains(arg) else { throw CLIOptionsError.unknownFlag(arg) }
+                guard i + 1 < args.count, !args[i + 1].hasPrefix("--") else { throw CLIOptionsError.missingValue(arg) }
+                let value = args[i + 1]
+                switch arg {
+                case "--source": opts.source = value
+                case "--library": opts.library = value
+                case "--artist": opts.artist = value
+                case "--album": opts.album = value
+                case "--track": opts.track = value
+                case "--genre": opts.genre = value
+                case "--decade": opts.decade = try integer(arg, value, "an integer value (e.g. 1970)")
+                case "--playlist": opts.playlist = value
+                case "--search": opts.search = value
+                case "--search-albums": opts.searchAlbums = value
+                case "--radio": opts.radio = value
+                case "--station": opts.station = value
+                case "--file": opts.file = value
+                case "--movie": opts.movie = value
+                case "--show": opts.show = value
+                case "--episode": opts.episode = value
+                case "--season": opts.season = try integer(arg, value, "an integer value")
+                case "--number": opts.number = try integer(arg, value, "an integer value")
+                case "--folder": opts.folder = value
+                case "--channel": opts.channel = value
+                case "--region": opts.region = value
+                case "--volume": opts.volume = try integer(arg, value, "an integer value (0-100)")
+                case "--cast": opts.cast = value
+                case "--cast-type": opts.castType = value
+                case "--sonos-rooms": opts.sonosRooms = value
+                case "--eq": opts.eq = value
+                case "--output": opts.output = value
+                case "--tuning": opts.tuning = value
+                case "--tuning-source": opts.tuningSource = value
+                case "--tuning-offset-cents":
+                    guard let cents = Double(value) else {
+                        throw CLIOptionsError.invalidValue("--tuning-offset-cents requires a number")
+                    }
+                    opts.tuningOffsetCents = cents
+                default:
+                    // In valueFlags but not handled above: a flag added to one list and not the other.
+                    throw CLIOptionsError.unknownFlag(arg)
+                }
+                i += 1 // skip value
             }
             i += 1
         }
         return opts
+    }
+}
+
+/// A command line `CLIOptions.parse` refuses; `errorDescription` is printed after "Error: ".
+enum CLIOptionsError: LocalizedError, Equatable {
+    case invalidValue(String)
+    case unknownFlag(String)
+    case missingValue(String)
+    case unexpectedArgument(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidValue(let message): return message
+        case .unknownFlag(let flag): return "Unknown flag '\(flag)'"
+        case .missingValue(let flag): return "Flag '\(flag)' requires a value"
+        case .unexpectedArgument(let arg): return "Unexpected argument '\(arg)' (every option starts with --; quote values with spaces)"
+        }
     }
 }
 
@@ -201,7 +217,13 @@ class CLIMode: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AudioEngine.isHeadless = true
 
-        let opts = CLIOptions.parse(CommandLine.arguments)
+        let opts: CLIOptions
+        do {
+            opts = try CLIOptions.parse(CommandLine.arguments)
+        } catch {
+            fputs("Error: \(error.localizedDescription)\n", cliStderr)
+            CLIPlayer.exitAndRestoreTerminal(code: 1)
+        }
 
         // Signal handlers (must use DispatchSourceSignal — signal() requires C function pointers)
         sigintSource = installQuitSignal(SIGINT, code: 130)

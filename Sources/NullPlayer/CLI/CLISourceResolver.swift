@@ -68,6 +68,21 @@ enum CLIVideoItem {
                 .joined(separator: " - ")
         }
     }
+
+    /// Hands the video to a cast device; the CLI and the MCP `play` tool both start a cast here.
+    @MainActor
+    func cast(to device: CastDevice) async throws {
+        let cast = CastManager.shared
+        switch self {
+        case .localFile(let url, let title): try await cast.castLocalVideo(url, title: title, to: device)
+        case .plexMovie(let movie): try await cast.castPlexMovie(movie, to: device)
+        case .plexEpisode(let episode): try await cast.castPlexEpisode(episode, to: device)
+        case .jellyfinMovie(let movie): try await cast.castJellyfinMovie(movie, to: device)
+        case .jellyfinEpisode(let episode): try await cast.castJellyfinEpisode(episode, to: device)
+        case .embyMovie(let movie): try await cast.castEmbyMovie(movie, to: device)
+        case .embyEpisode(let episode): try await cast.castEmbyEpisode(episode, to: device)
+        }
+    }
 }
 
 struct CLISourceResolver {

@@ -85,40 +85,7 @@ struct CLIQueryHandler {
     // MARK: - Source-Independent Queries
 
     private static func listSources(json: Bool) async throws {
-        struct SourceStatus: Encodable {
-            let name: String
-            let connected: Bool
-            let detail: String
-        }
-
-        var sources: [SourceStatus] = []
-
-        // Wait for the background connect/refresh tasks so status reflects the configured
-        // servers instead of racing startup and reporting them all "Not configured".
-        await PlexManager.shared.serverRefreshTask?.value
-        await SubsonicManager.shared.serverConnectTask?.value
-        await JellyfinManager.shared.serverConnectTask?.value
-        await EmbyManager.shared.serverConnectTask?.value
-
-        sources.append(SourceStatus(name: "local", connected: true, detail: "Local Library"))
-        sources.append(SourceStatus(name: "plex", connected: PlexManager.shared.isLinked, detail: "Plex"))
-        if case .connected = SubsonicManager.shared.connectionState {
-            sources.append(SourceStatus(name: "subsonic", connected: true, detail: "Subsonic/Navidrome"))
-        } else {
-            sources.append(SourceStatus(name: "subsonic", connected: false, detail: "Subsonic/Navidrome"))
-        }
-        if case .connected = JellyfinManager.shared.connectionState {
-            sources.append(SourceStatus(name: "jellyfin", connected: true, detail: "Jellyfin"))
-        } else {
-            sources.append(SourceStatus(name: "jellyfin", connected: false, detail: "Jellyfin"))
-        }
-        if case .connected = EmbyManager.shared.connectionState {
-            sources.append(SourceStatus(name: "emby", connected: true, detail: "Emby"))
-        } else {
-            sources.append(SourceStatus(name: "emby", connected: false, detail: "Emby"))
-        }
-        sources.append(SourceStatus(name: "radio", connected: true, detail: "Internet Radio"))
-
+        let sources = await SourceQueries.sourceStatuses()
         if json {
             CLIDisplay.printJSON(sources)
         } else {
@@ -130,53 +97,18 @@ struct CLIQueryHandler {
     }
 
     private static func listLibraries(source: String, json: Bool) {
-        switch source {
-        case "plex":
-            let libs = PlexManager.shared.availableLibraries
-            let current = PlexManager.shared.currentLibrary?.id
-            if json {
-                CLIDisplay.printJSON(libs.map { ["name": $0.title, "current": $0.id == current ? "true" : "false"] })
-            } else {
-                CLIDisplay.printTable(
-                    headers: ["Library", "Current"],
-                    rows: libs.map { [$0.title, $0.id == current ? "*" : ""] }
-                )
-            }
-        case "subsonic":
-            let folders = SubsonicManager.shared.musicFolders
-            let currentId = SubsonicManager.shared.currentMusicFolder?.id
-            if json {
-                CLIDisplay.printJSON(folders.map { ["name": $0.name, "current": $0.id == currentId ? "true" : "false"] })
-            } else {
-                CLIDisplay.printTable(
-                    headers: ["Folder", "Current"],
-                    rows: folders.map { [$0.name, $0.id == currentId ? "*" : ""] }
-                )
-            }
-        case "jellyfin":
-            let libs = JellyfinManager.shared.musicLibraries
-            let currentId = JellyfinManager.shared.currentMusicLibrary?.id
-            if json {
-                CLIDisplay.printJSON(libs.map { ["name": $0.name, "current": $0.id == currentId ? "true" : "false"] })
-            } else {
-                CLIDisplay.printTable(
-                    headers: ["Library", "Current"],
-                    rows: libs.map { [$0.name, $0.id == currentId ? "*" : ""] }
-                )
-            }
-        case "emby":
-            let libs = EmbyManager.shared.musicLibraries
-            let currentId = EmbyManager.shared.currentMusicLibrary?.id
-            if json {
-                CLIDisplay.printJSON(libs.map { ["name": $0.name, "current": $0.id == currentId ? "true" : "false"] })
-            } else {
-                CLIDisplay.printTable(
-                    headers: ["Library", "Current"],
-                    rows: libs.map { [$0.name, $0.id == currentId ? "*" : ""] }
-                )
-            }
-        default:
-            fputs("Error: --list-libraries not supported for source '\(source)'\n", cliStderr)
+        let libs: [(name: String, current: Bool)]
+        do { libs = try SourceQueries.libraries(source: source) } catch {
+            try? report(error, flag: "--list-libraries")  // only ever a SourceQueryError
+            return
+        }
+        if json {
+            CLIDisplay.printJSON(libs.map { ["name": $0.name, "current": $0.current ? "true" : "false"] })
+        } else {
+            CLIDisplay.printTable(
+                headers: [source == "subsonic" ? "Folder" : "Library", "Current"],
+                rows: libs.map { [$0.name, $0.current ? "*" : ""] }
+            )
         }
     }
 
@@ -292,136 +224,13 @@ struct CLIQueryHandler {
     // MARK: - Source-Dependent Queries
 
     private static func listArtists(source: String, json: Bool) async throws {
-        switch source {
-        case "local":
-            let artists = MediaLibrary.shared.allArtists()
-            let names = artists.map { $0.name }
-            if json {
-                CLIDisplay.printJSON(names)
-            } else {
-                for name in names { print(name) }
-                print("\n\(names.count) artist(s)")
-            }
-        case "plex":
-            let artists = try await PlexManager.shared.fetchArtists()
-            let names = artists.map { $0.title }  // PlexArtist uses .title
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) artist(s)")
-            }
-        case "subsonic":
-            let artists = try await SubsonicManager.shared.fetchArtists()
-            let names = artists.map { $0.name }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) artist(s)")
-            }
-        case "jellyfin":
-            let artists = try await JellyfinManager.shared.fetchArtists()
-            let names = artists.map { $0.name }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) artist(s)")
-            }
-        case "emby":
-            let artists = try await EmbyManager.shared.fetchArtists()
-            let names = artists.map { $0.name }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) artist(s)")
-            }
-        default:
-            fputs("Error: --list-artists not supported for source '\(source)'\n", cliStderr)
-        }
+        do { printNames(try await SourceQueries.artists(source: source), noun: "artist", json: json) }
+        catch { try report(error, flag: "--list-artists") }
     }
 
     private static func listAlbums(source: String, artist: String?, json: Bool) async throws {
-        switch source {
-        case "local":
-            var filter = LibraryFilter()
-            if let artistName = artist { filter.artists = [artistName] }
-            let tracks = MediaLibrary.shared.filteredTracks(filter: filter, sortBy: .album)
-            let albums = Array(Set(tracks.compactMap { $0.album })).sorted()
-            if json { CLIDisplay.printJSON(albums) }
-            else {
-                for album in albums { print(album) }
-                print("\n\(albums.count) album(s)")
-            }
-        case "plex":
-            guard let artistName = artist else {
-                fputs("Error: --list-albums for plex requires --artist <name>\n", cliStderr)
-                return
-            }
-            let artists = try await PlexManager.shared.fetchArtists()
-            guard let plexArtist = artists.first(where: { $0.title.caseInsensitiveCompare(artistName) == .orderedSame }) else {
-                fputs("Error: Artist '\(artistName)' not found on Plex\n", cliStderr)
-                return
-            }
-            let albums = try await PlexManager.shared.fetchAlbums(forArtist: plexArtist)
-            let names = albums.map { $0.title }  // PlexAlbum uses .title
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) album(s)")
-            }
-        case "subsonic":
-            guard let artistName = artist else {
-                fputs("Error: --list-albums for subsonic requires --artist <name>\n", cliStderr)
-                return
-            }
-            let artists = try await SubsonicManager.shared.fetchArtists()
-            guard let a = artists.first(where: { $0.name.caseInsensitiveCompare(artistName) == .orderedSame }) else {
-                fputs("Error: Artist '\(artistName)' not found on Subsonic\n", cliStderr)
-                return
-            }
-            let albums = try await SubsonicManager.shared.fetchAlbums(forArtist: a)
-            let names = albums.map { $0.name }  // SubsonicAlbum uses .name
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) album(s)")
-            }
-        case "jellyfin":
-            guard let artistName = artist else {
-                fputs("Error: --list-albums for jellyfin requires --artist <name>\n", cliStderr)
-                return
-            }
-            let artists = try await JellyfinManager.shared.fetchArtists()
-            guard let a = artists.first(where: { $0.name.caseInsensitiveCompare(artistName) == .orderedSame }) else {
-                fputs("Error: Artist '\(artistName)' not found on Jellyfin\n", cliStderr)
-                return
-            }
-            let albums = try await JellyfinManager.shared.fetchAlbums(forArtist: a)
-            let names = albums.map { $0.name }  // JellyfinAlbum uses .name
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) album(s)")
-            }
-        case "emby":
-            guard let artistName = artist else {
-                fputs("Error: --list-albums for emby requires --artist <name>\n", cliStderr)
-                return
-            }
-            let artists = try await EmbyManager.shared.fetchArtists()
-            guard let a = artists.first(where: { $0.name.caseInsensitiveCompare(artistName) == .orderedSame }) else {
-                fputs("Error: Artist '\(artistName)' not found on Emby\n", cliStderr)
-                return
-            }
-            let albums = try await EmbyManager.shared.fetchAlbums(forArtist: a)
-            let names = albums.map { $0.name }  // EmbyAlbum uses .name
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) album(s)")
-            }
-        default:
-            fputs("Error: --list-albums not supported for source '\(source)'\n", cliStderr)
-        }
+        do { printNames(try await SourceQueries.albums(source: source, artist: artist), noun: "album", json: json) }
+        catch { try report(error, flag: "--list-albums") }
     }
 
     /// Resolves `--radio` exactly as playback would and prints the queue instead of playing it.
@@ -444,97 +253,18 @@ struct CLIQueryHandler {
     }
 
     private static func listTracks(source: String, artist: String?, album: String?, json: Bool) async throws {
-        switch source {
-        case "local":
-            var filter = LibraryFilter()
-            if let a = artist { filter.artists = [a] }
-            if let a = album { filter.albums = [a] }
-            let tracks = MediaLibrary.shared.filteredTracks(filter: filter, sortBy: .title)
-            let names = tracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) track(s)")
-            }
-        case "plex":
-            guard let artistName = artist else {
-                fputs("Error: --list-tracks for plex requires --artist <name>\n", cliStderr)
-                return
-            }
-            let mgr = PlexManager.shared
-            let artists = try await mgr.fetchArtists()
-            guard let a = artists.first(where: { $0.title.caseInsensitiveCompare(artistName) == .orderedSame }) else {
-                fputs("Error: Artist '\(artistName)' not found on Plex\n", cliStderr)
-                return
-            }
-            let albums = try await mgr.fetchAlbums(forArtist: a)
-            let targetAlbums = album.map { albName in albums.filter { $0.title.caseInsensitiveCompare(albName) == .orderedSame } } ?? albums
-            var allTracks: [Track] = []
-            for alb in targetAlbums {
-                let plexTracks = try await mgr.fetchTracks(forAlbum: alb)
-                allTracks.append(contentsOf: mgr.convertToTracks(plexTracks))
-            }
-            let names = allTracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) track(s)")
-            }
-        case "subsonic", "jellyfin", "emby":
-            guard let artistName = artist else {
-                fputs("Error: --list-tracks for \(source) requires --artist <name>\n", cliStderr)
-                return
-            }
-            var opts = CLIOptions()
-            opts.source = source
-            opts.artist = artistName
-            opts.album = album
-            let tracks = try await CLISourceResolver.resolveContent(source: source, opts: opts)
-            let names = tracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }
-            if json { CLIDisplay.printJSON(names) }
-            else {
-                for name in names { print(name) }
-                print("\n\(names.count) track(s)")
-            }
-        default:
-            fputs("Error: --list-tracks not supported for source '\(source)'\n", cliStderr)
-        }
+        do {
+            let tracks = try await SourceQueries.tracks(source: source, artist: artist, album: album)
+            printNames(tracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }, noun: "track", json: json)
+        } catch { try report(error, flag: "--list-tracks") }
     }
 
     private static func listGenres(json: Bool) {
-        let tracks = MediaLibrary.shared.filteredTracks(filter: LibraryFilter(), sortBy: .title)
-        let genres = Array(Set(tracks.compactMap { $0.genre })).sorted()
-        if json { CLIDisplay.printJSON(genres) }
-        else {
-            for genre in genres { print(genre) }
-            print("\n\(genres.count) genre(s)")
-        }
+        printNames(SourceQueries.genres(), noun: "genre", json: json)
     }
 
     private static func searchAndPrint(source: String, query: String, json: Bool) async throws {
-        var tracks: [Track] = []
-        switch source {
-        case "local":
-            tracks = MediaLibrary.shared.search(query: query).map { $0.toTrack() }
-        case "plex":
-            let results = try await PlexManager.shared.search(query: query)
-            tracks = PlexManager.shared.convertToTracks(results.tracks)
-        case "subsonic":
-            let results = try await SubsonicManager.shared.search(query: query)
-            tracks = SubsonicManager.shared.convertToTracks(results.songs)
-        case "jellyfin":
-            let results = try await JellyfinManager.shared.search(
-                query: query,
-                parentId: JellyfinManager.shared.currentMusicLibrary?.id
-            )
-            tracks = JellyfinManager.shared.convertToTracks(results.songs)
-        case "emby":
-            let results = try await EmbyManager.shared.search(
-                query: query,
-                parentId: EmbyManager.shared.currentMusicLibrary?.id
-            )
-            tracks = EmbyManager.shared.convertToTracks(results.songs)
-        case "radio":
+        if source == "radio" {
             let stations = RadioManager.shared.searchStations(query: query)
             if json {
                 CLIDisplay.printJSON(stations.map { ["name": $0.name, "url": $0.url.absoluteString] })
@@ -545,79 +275,48 @@ struct CLIQueryHandler {
                 )
             }
             return
-        default:
-            fputs("Error: --search not supported for source '\(source)'\n", cliStderr)
-            return
         }
-
-        let names = tracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }
-        if json { CLIDisplay.printJSON(names) }
-        else {
-            for name in names { print(name) }
-            print("\n\(names.count) result(s)")
-        }
+        do {
+            let tracks = try await SourceQueries.searchTracks(source: source, query: query)
+            printNames(tracks.map { "\($0.artist ?? "Unknown") - \($0.title)" }, noun: "result", json: json)
+        } catch { try report(error, flag: "--search") }
     }
 
-    /// The album hits of a search, from the same calls the Library Browser's Search tab makes.
     private static func searchAlbumsAndPrint(source: String, query: String, json: Bool) async throws {
-        let albums: [(artist: String?, title: String, year: Int?)]
-        switch source {
-        case "local":
-            albums = MediaLibraryStore.shared.searchAlbumSummaries(query: query).map { ($0.artist, $0.name, $0.year) }
-        case "plex":
-            albums = try await PlexManager.shared.searchWithArtistAlbums(query: query).albums
-                .map { ($0.parentTitle, $0.title, $0.year) }
-        case "subsonic":
-            albums = try await SubsonicManager.shared.searchWithArtistAlbums(query: query).albums
-                .map { ($0.artist, $0.name, $0.year) }
-        case "jellyfin":
-            let manager = JellyfinManager.shared
-            albums = try await manager.searchWithArtistAlbums(query: query, parentId: manager.currentMusicLibrary?.id).albums
-                .map { ($0.artist, $0.name, $0.year) }
-        case "emby":
-            let manager = EmbyManager.shared
-            albums = try await manager.searchWithArtistAlbums(query: query, parentId: manager.currentMusicLibrary?.id).albums
-                .map { ($0.artist, $0.name, $0.year) }
-        default:
-            fputs("Error: --search-albums not supported for source '\(source)'\n", cliStderr)
-            return
-        }
-
-        let names = albums.map { album in
-            "\(album.artist ?? "Unknown") - \(album.title)" + (album.year.map { " (\($0))" } ?? "")
-        }
-        if json { CLIDisplay.printJSON(names) }
-        else {
-            for name in names { print(name) }
-            print("\n\(names.count) album(s)")
-        }
+        do {
+            let albums = try await SourceQueries.searchAlbums(source: source, query: query)
+            printNames(albums.map { album in
+                "\(album.artist ?? "Unknown") - \(album.title)" + (album.year.map { " (\($0))" } ?? "")
+            }, noun: "album", json: json)
+        } catch { try report(error, flag: "--search-albums") }
     }
 
     private static func listPlaylists(source: String, json: Bool) async throws {
-        var names: [String] = []
+        do { printNames(try await SourceQueries.playlists(source: source), noun: "playlist", json: json) }
+        catch { try report(error, flag: "--list-playlists") }
+    }
 
-        switch source {
-        case "plex":
-            let playlists = try await PlexManager.shared.fetchAudioPlaylists()
-            names = playlists.map { $0.title }
-        case "subsonic":
-            let playlists = try await SubsonicManager.shared.fetchPlaylists()
-            names = playlists.map { $0.name }
-        case "jellyfin":
-            let playlists = try await JellyfinManager.shared.fetchPlaylists()
-            names = playlists.map { $0.name }
-        case "emby":
-            let playlists = try await EmbyManager.shared.fetchPlaylists()
-            names = playlists.map { $0.name }
-        default:
-            fputs("Error: --list-playlists not supported for source '\(source)'\n", cliStderr)
-            return
-        }
+    // MARK: - Output
 
+    /// One name per line and a count, or a JSON array.
+    private static func printNames(_ names: [String], noun: String, json: Bool) {
         if json { CLIDisplay.printJSON(names) }
         else {
             for name in names { print(name) }
-            print("\n\(names.count) playlist(s)")
+            print("\n\(names.count) \(noun)(s)")
         }
+    }
+
+    /// Prints a `SourceQueryError` in the CLI's words (the query then ends with nothing printed);
+    /// rethrows anything else.
+    private static func report(_ error: Error, flag: String) throws {
+        guard let error = error as? SourceQueryError else { throw error }
+        let message: String
+        switch error {
+        case .unsupported(let source): message = "\(flag) not supported for source '\(source)'"
+        case .artistRequired(let source): message = "\(flag) for \(source) requires --artist <name>"
+        case .artistNotFound(let artist, let server): message = "Artist '\(artist)' not found on \(server)"
+        }
+        fputs("Error: \(message)\n", cliStderr)
     }
 }

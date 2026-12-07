@@ -376,6 +376,48 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
 
+## Command Line (CLI)
+
+`nullplayer --cli` is a scriptable media control command: it connects sources (local files and
+library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio) to targets (this Mac's outputs,
+Sonos, Chromecast, UPnP/DLNA; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
+remote-control protocol; for an AI client driving the running app, see *AI Control* below.
+
+- **Query commands** (`--list-sources`, `--list-devices`, `--list-playlists`, `--search`, …) print
+  and exit; add `--json` when the output feeds another step.
+- **Playback commands** resolve media, start it locally (`--output <device>`) or on a network target
+  (`--cast <device> --cast-type sonos|chromecast|dlna`, `--sonos-rooms` to group), and stay attached
+  for keyboard control.
+
+```bash
+nullplayer --cli --list-devices --json
+nullplayer --cli --source plex --playlist "Dinner"
+nullplayer --cli --source radio --station "KEXP" --cast "Living Room" --cast-type sonos
+nullplayer --cli --source local --album "Kid A" --cast "Office TV" --cast-type dlna
+nullplayer --cli --file ~/Movies/sample.mkv --cast "Living Room TV" --cast-type chromecast
+nullplayer --cli --source jellyfin --show "The Office" --episode "Dinner Party" --cast "Bedroom TV" --cast-type dlna
+```
+
+Describe it as a "headless playback and casting command" or an "automation-friendly CLI for
+multi-source media routing", not a "CLI browser". Every flag: the `cli` skill.
+
+## AI Control (MCP Server)
+
+**nullPlayer ▸ MCP Server** in the app menu, or **Options ▸ MCP Server** (also in the menu-bar
+Playback menu; off by default) lets an AI client
+drive the running player: Claude, Claude Code, or any Model Context Protocol host, including small
+local models. Clients connect to `http://127.0.0.1:8766/mcp`, or run
+`/Applications/NullPlayer.app/Contents/MacOS/NullPlayer --mcp-stdio`, which opens NullPlayer in the
+background if needed. Only this Mac can connect. Setup for Claude Code, Claude Desktop, OpenCode, Cursor, VS Code, Codex,
+Gemini CLI, Zed and LM Studio: `../mcp-server/reference/clients.md`.
+
+The client can play anything by name from every source, start radio mixes, manage the queue and save it (or search results) as a named playlist on its
+server or as an `.m3u` in `~/Music/NullPlayer Playlists`, set
+volume, shuffle, repeat, speed and EQ, send audio to an output or a Sonos, Chromecast or DLNA device,
+and switch skins, windows, visualizations and playback options. Ask it for recommendations ("what
+should I listen to tonight?"): it reads your top, recent and long-unplayed artists from the play
+history and checks its picks against your library. Details: `../mcp-server/SKILL.md`.
+
 ## Audio Features
 
 ### Equalizer

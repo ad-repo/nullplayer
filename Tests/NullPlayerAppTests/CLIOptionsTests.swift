@@ -10,7 +10,21 @@ final class CLIOptionsTests: XCTestCase {
 
     /// The parser treats index 0 as the executable path, matching `CommandLine.arguments`.
     private func parse(_ argsAfterExecutable: String...) -> CLIOptions {
-        CLIOptions.parse(["nullplayer"] + argsAfterExecutable)
+        do {
+            return try CLIOptions.parse(["nullplayer"] + argsAfterExecutable)
+        } catch {
+            XCTFail("parse threw \(error) for \(argsAfterExecutable)")
+            return CLIOptions()
+        }
+    }
+
+    private func parseError(_ argsAfterExecutable: String...) -> CLIOptionsError? {
+        do {
+            _ = try CLIOptions.parse(["nullplayer"] + argsAfterExecutable)
+            return nil
+        } catch {
+            return error as? CLIOptionsError
+        }
     }
 
     // MARK: - Defaults
@@ -31,7 +45,7 @@ final class CLIOptionsTests: XCTestCase {
         // Index 0 is the executable path and must be ignored: the leading "--source"
         // here is NOT parsed (so it never tries to consume the next token as a value),
         // while "--list-artists" at index 1 is parsed normally.
-        let opts = CLIOptions.parse(["--source", "--list-artists"])
+        let opts = try! CLIOptions.parse(["--source", "--list-artists"])
         XCTAssertNil(opts.source, "leading --source is the executable-path slot, not a flag")
         XCTAssertTrue(opts.listArtists, "index 1 onward is parsed normally")
     }
@@ -189,5 +203,39 @@ final class CLIOptionsTests: XCTestCase {
         let audio = detectContentType(for: URL(fileURLWithPath: "/tmp/sample.flac"))
         XCTAssertEqual(audio.mediaType, .audio)
         XCTAssertEqual(audio.contentType, "audio/flac")
+    }
+
+    // MARK: - Refused input (M105)
+
+    func testAnUnknownFlagIsNamedEvenWithoutAValue() {
+        XCTAssertEqual(parseError("--bogus"), .unknownFlag("--bogus"))
+        XCTAssertEqual(parseError("--bogus", "--json"), .unknownFlag("--bogus"))
+        XCTAssertEqual(parseError("--bogus", "value"), .unknownFlag("--bogus"))
+    }
+
+    func testAValueFlagWithoutItsValueSaysSo() {
+        XCTAssertEqual(parseError("--artist"), .missingValue("--artist"))
+        XCTAssertEqual(parseError("--artist", "--json"), .missingValue("--artist"))
+    }
+
+    func testAStrayWordIsRefused() {
+        XCTAssertEqual(parseError("--source", "local", "kid", "a"), .unexpectedArgument("kid"))
+    }
+
+    func testDefaultsDomainArgumentsAreSkipped() {
+        // `-key value` pairs belong to AppKit's argument domain, not to the CLI.
+        let opts = parse("-NSDocumentRevisionsDebugMode", "YES", "--list-sources")
+        XCTAssertTrue(opts.listSources)
+    }
+
+    func testABadNumberNamesTheFlag() {
+        XCTAssertEqual(parseError("--decade", "seventies"), .invalidValue("--decade requires an integer value (e.g. 1970)"))
+        XCTAssertEqual(parseError("--volume", "loud")?.errorDescription, "--volume requires an integer value (0-100)")
+    }
+
+    func testEveryValueFlagParses() {
+        for flag in CLIOptions.valueFlags {
+            XCTAssertNil(parseError(flag, "1"), "\(flag) is in valueFlags but not parsed")
+        }
     }
 }

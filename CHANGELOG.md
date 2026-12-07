@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### AI control
+
+- **New: an MCP server.** **nullPlayer ▸ MCP Server** (or Options ▸ MCP Server) lets Claude or any MCP client drive the running
+  player: play anything by name across your local library, Plex, Subsonic/Navidrome, Jellyfin, Emby
+  and internet radio, start radio mixes, manage the queue, set volume, shuffle, EQ and speed, send
+  audio to Sonos, Chromecast, DLNA or another output, and change skins, windows, visualizations and
+  options. Designed for small, cheap models: 15 simple tools that forgive typos and loose values and
+  answer in one short line. Connect over `http://127.0.0.1:8766/mcp`, or have the client run
+  `NullPlayer --mcp-stdio`, which starts the app in the background if it is not open. Local
+  connections only; off by default.
+- Ask an AI client for recommendations: it can read your most played, recently played and
+  long-unplayed artists from the play history, then suggest and play music you have.
+- An AI client can save the queue, or a search's results, as a named playlist: on the Plex,
+  Subsonic/Navidrome, Jellyfin or Emby server the tracks come from, or as an `.m3u` in
+  `~/Music/NullPlayer Playlists` for local files.
+- It can also rate the playing track, set the sleep timer, play a stream URL or file path, put a
+  movie or episode on a TV, report the album, format and quality of what is playing, and say which
+  skin, visualization or window is on without scrolling the whole list.
+
+### Fixes
+
+- An open Equalizer window now follows an EQ change made from an AI client.
+- The command line's `--eq` maps a preset onto EQ layouts with more or fewer than ten bands.
+- The command line names an unknown flag as unknown, rather than saying it needs a value, and
+  refuses a stray word instead of ignoring it.
+
 ## 0.36.0
 
 ### Visualizations

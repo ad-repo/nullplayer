@@ -35,7 +35,7 @@ class ModernEQView: NSView {
     private var preamp: Float = 0
     
     /// Band values (-12 to +12)
-    private var bands: [Float] = Array(repeating: 0, count: EQConfiguration.modern21.bandCount)
+    private(set) var bands: [Float] = Array(repeating: 0, count: EQConfiguration.modern21.bandCount)
     
     /// Currently dragging control index (-1 = preamp control, 0... = band faders)
     private var draggingSlider: Int?
@@ -212,6 +212,8 @@ class ModernEQView: NSView {
                                                 name: .audioTrackDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(connectedWindowHighlightDidChange(_:)),
                                                 name: .connectedWindowHighlightDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
+                                                name: .eqChangedOutsideEqualizer, object: nil)
 
         // Set accessibility
         setAccessibilityIdentifier("modernEqualizerView")
@@ -226,26 +228,32 @@ class ModernEQView: NSView {
     
     // MARK: - EQ State
     
-    private func loadCurrentEQState() {
+    @objc private func eqChangedOutsideEqualizer() {
+        reloadSlidersFromEngine()
+        needsDisplay = true
+    }
+
+    /// The on/off state, preamp and bands as the engine has them.
+    private func reloadSlidersFromEngine() {
         let engine = WindowManager.shared.audioEngine
-        
-        // Load EQ enabled state from engine
         isEnabled = engine.isEQEnabled()
-        
-        // Load Auto EQ state from UserDefaults only if "Remember State" is enabled
-        if AppStateManager.shared.isEnabled {
-            isAuto = UserDefaults.standard.bool(forKey: "EQAutoEnabled")
-        } else {
-            isAuto = false
-        }
-        
-        // Load preamp and band values
         preamp = engine.getPreamp()
         if bands.count != eqConfiguration.bandCount {
             bands = Array(repeating: 0, count: eqConfiguration.bandCount)
         }
         for i in 0..<eqConfiguration.bandCount {
             bands[i] = engine.getEQBand(i)
+        }
+    }
+
+    private func loadCurrentEQState() {
+        reloadSlidersFromEngine()
+
+        // Load Auto EQ state from UserDefaults only if "Remember State" is enabled
+        if AppStateManager.shared.isEnabled {
+            isAuto = UserDefaults.standard.bool(forKey: "EQAutoEnabled")
+        } else {
+            isAuto = false
         }
         
         // If Auto EQ is enabled and a track is already playing, apply the genre preset
