@@ -224,7 +224,13 @@ extension AIMPControlClass {
         case "Animator": self = .animator(Animator(interval: number("AnimationInterval"), reversed: props["AnimationReversed"]?.reference == "True"))
         case "TimeDisplay": self = .time(digits)
         case "DigitsDisplay": self = .digits(digits)
-        case "EqualizerDisplay": self = .equalizer(preamp: AIMPSkinColor.visible(props["ColorPreamp"]), curve: AIMPSkinColor.visible(props["ColorCurve"]))
+        case "EqualizerDisplay":
+            // `.acs3` writes its lines' colours as Delphi colours, opaque (`AIMPSkinDialect.delphiColors`):
+            // read as ARGB, Sento Dark Elegance's gold curve, `8305618`, had no alpha and drew nothing.
+            func line(_ name: String) -> UInt32? {
+                dialect.delphiColors ? AIMPSkinColor.visible(argb: AIMPSkinColor.delphi(props[name])) : AIMPSkinColor.visible(props[name])
+            }
+            self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":
             self = .coverArt(Cover(coverFrame: coverFrame, blur: number("BlurLevel")))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
