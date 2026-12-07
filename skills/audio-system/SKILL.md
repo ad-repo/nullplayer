@@ -96,6 +96,13 @@ notification handlers; each other concern is an extension in its own file (M106)
 
 Swift's `private` stops at the file, so a member another of these files uses is internal; one used
 only in its own file stays `private`. New engine code goes in the file that owns its concern.
+`AudioEngineBoundaryTests` draws the boundary the compiler cannot: code outside these files may use
+only the members in its `api` list, and may read but never write the ones in `readOnlyState`
+(`state`, `playlist`, `currentIndex`, `currentTrack` and the rest), because the engine's own writes
+also notify the UI, report to the servers and reset gapless and fade state. A new engine helper is
+engine-only without any list change. Add a member to `api` only when it is meant to be called from
+outside. The test recognises the engine by its variable's name (`engine`, `audioEngine`,
+`resolvedAudioEngine`, `AudioEngine.`).
 
 
 Main audio controller managing:
