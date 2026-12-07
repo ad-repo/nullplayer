@@ -227,10 +227,8 @@ extension AIMPControlClass {
         case "EqualizerDisplay":
             // `.acs3` writes its lines' colours as Delphi colours, opaque (`AIMPSkinDialect.delphiColors`):
             // read as ARGB, Sento Dark Elegance's gold curve, `8305618`, had no alpha and drew nothing.
-            // `clNone` and `clDefault` draw no line (one catalogue skin's `ColorPreamp` is `clNone`).
             func line(_ name: String) -> UInt32? {
-                guard dialect.delphiColors else { return AIMPSkinColor.visible(props[name]) }
-                return AIMPSkinColor.delphi(props[name]).flatMap { [0x1FFF_FFFF, 0x2000_0000].contains($0) ? nil : AIMPSkinColor.visible(argb: $0) }
+                dialect.delphiColors ? AIMPSkinColor.visible(argb: AIMPSkinColor.delphi(props[name])) : AIMPSkinColor.visible(props[name])
             }
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":

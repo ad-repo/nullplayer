@@ -34,10 +34,16 @@ extension AIMPNode {
 }
 
 extension AIMPSkinColor {
+    /// Delphi's `clNone` and `clDefault`: no colour.
+    static let delphiNone: UInt32 = 0x1FFF_FFFF
+    static let delphiDefault: UInt32 = 0x2000_0000
+
     /// A Delphi `TColor` ($00BBGGRR) as ARGB; one with the top byte set is ARGB already, except the
-    /// system colours ($FF0000xx: the window text's, 8, is black).
+    /// system colours ($FF0000xx: the window text's, 8, is black) and `clNone`/`clDefault`, which are
+    /// clear (an `.acs3` equalizer display's `ColorPreamp` `clNone` draws no line).
     static func argb(delphi value: Int64) -> UInt32 {
         let raw = UInt32(truncatingIfNeeded: value)
+        if raw == delphiNone || raw == delphiDefault { return 0 }
         if raw & 0xFF00_0000 != 0 {
             // A system colour is `0xFF0000NN`; any other alpha byte keeps the value (`0x01000020` is a
             // nearly clear colour, not black).

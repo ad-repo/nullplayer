@@ -16,7 +16,7 @@ final class AIMPSkinEqualizerPanelTests: XCTestCase {
                                     dialect: delphi ? .init(delphiColors: true) : .modern)
         guard case .equalizer(let preamp, let curve) = kind else {
             XCTFail("not an equalizer display: \(kind)")
-            throw CocoaError(.featureUnsupported)
+            return (nil, nil)
         }
         return (preamp, curve)
     }
