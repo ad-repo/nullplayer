@@ -226,6 +226,30 @@ let package = Package(
             // -O2 in debug too: a software renderer, like CGoomCore.
             cSettings: [.headerSearchPath("upstream"), .unsafeFlags(["-O2"])]
         ),
+        // MilkDrop 3.0.S's dancing figure (SaarSin, BSD-3): its dance engine, beat tracker, glTF figure
+        // model and CPU skinning, with cgltf and nlohmann/json (MIT); skills/dancer.
+        .target(
+            name: "CDancerCore",
+            dependencies: [],
+            path: "Sources/CDancerCore",
+            exclude: [
+                "upstream/LICENSE.txt",
+                "upstream/third_party/cgltf/LICENSE",
+                "upstream/third_party/nlohmann/LICENSE.MIT",
+                "ufbx/LICENSE",
+            ],
+            publicHeadersPath: "include",
+            // ufbx (the FBX reader of the character converter, DancerConvert.cpp)
+            cSettings: [.unsafeFlags(["-O2", "-w"])],
+            // -O2 in debug too: CPU skinning of ~5k vertices runs every frame.
+            cxxSettings: [
+                .headerSearchPath("upstream"),
+                .headerSearchPath("upstream/third_party"),
+                .unsafeFlags(["-O2", "-w"]),
+            ],
+            // ImageIO and CoreGraphics: the converter's texture atlas
+            linkerSettings: [.linkedFramework("ImageIO"), .linkedFramework("CoreGraphics")]
+        ),
         // Lightweight core library containing model types
         // Unit tests depend only on this target for fast compilation
         .target(
@@ -276,6 +300,7 @@ let package = Package(
                 "CGoomCore",
                 "CCoronaCore",
                 "CSmearCore",
+                "CDancerCore",
                 "ZIPFoundation",
                 .product(name: "SQLite", package: "SQLite.swift"),
                 "AudioStreaming",

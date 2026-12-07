@@ -17,7 +17,7 @@ extension AvsEngine {
         beatsItem.submenu = beats
         menu.addItem(beatsItem)
         menu.addItem(item("Choose AVS Preset Folder…", #selector(choosePresetFolderAction)))
-        if AvsPresets.customFolder.url != nil {
+        if AvsPresets.customFolder.isSet {  // the saved setting: no bookmark resolved on main
             menu.addItem(item("Use Bundled AVS Presets Only", #selector(clearPresetFolderAction)))
         }
     }

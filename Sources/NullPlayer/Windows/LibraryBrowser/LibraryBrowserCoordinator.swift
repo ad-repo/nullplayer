@@ -39,7 +39,7 @@ final class LibraryBrowserCoordinator: NSObject {
         /// The centred prompt of a server source with nothing configured.
         var prompt = NSRect.zero
         var viewModes: [(mode: LibraryViewMode, rect: NSRect)] = []
-        /// One per `LibraryBrowseMode.tabs` slot.
+        /// One per `model.tabs` slot.
         var tabs: [NSRect] = []
         var sort = NSRect.zero
         /// The search bar's band; it takes clicks only while the Search tab shows.
@@ -118,7 +118,18 @@ final class LibraryBrowserCoordinator: NSObject {
         model.onChange = { [weak self] in self?.modelDidChange($0) }
         model.reloadData()
         startMarquee()
+        #if DEBUG
+        rowTrace = LibraryBrowserRowTrace(view: view, coordinator: self, list: list)
+        #endif
     }
+
+    #if DEBUG
+    /// The row trace's rect conversion, from the view's drawing coordinates to its own: the classic
+    /// view draws in skin coordinates, which run top-down. Set by the view before `start()`.
+    var rowTraceToView: (NSRect) -> NSRect = { $0 }
+    /// Stops itself once its view is gone, so nothing tears it down.
+    private var rowTrace: LibraryBrowserRowTrace?
+    #endif
 
     /// Cancel every in-flight load, action and timer before the view is torn down, so nothing
     /// pins it alive or touches dead UI.
@@ -133,7 +144,7 @@ final class LibraryBrowserCoordinator: NSObject {
     private func modelDidChange(_ change: LibraryBrowserModel.Change) {
         list.modelDidChange(change)
         switch change {
-        case .rows, .reveal, .columns:
+        case .rows, .reveal, .columns, .pictureOverride:
             host.redraw(.all)
         case .listState:
             updateSpinner()
@@ -164,8 +175,8 @@ final class LibraryBrowserCoordinator: NSObject {
         } else if rects.sort.contains(point) {
             popDown(actions.sortMenu(), from: event)
         } else if let index = rects.tabs.firstIndex(where: { $0.contains(point) }),
-                  LibraryBrowseMode.tabs.indices.contains(index) {
-            model.selectTab(LibraryBrowseMode.tabs[index], doubleClick: event.clickCount == 2)
+                  model.tabs.indices.contains(index) {
+            model.selectTab(model.tabs[index], doubleClick: event.clickCount == 2)
             view.window?.makeFirstResponder(view)
         } else if model.browseMode == .search, rects.searchBar.contains(point) {
             view.window?.makeFirstResponder(view)

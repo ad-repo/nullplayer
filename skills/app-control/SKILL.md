@@ -206,7 +206,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `winhelper capture <id> <out.png> [--pid <n>]` | the window's own content (`screencapture -l`), size-checked — see below |
 | `winhelper capture-all <outdir> [--pid <n>] [--size <w>x<h>]` | `capture` for every matching window, one PNG each; non-zero if any is refused |
 | `winhelper capture-region <x> <y> <w> <h> <out.png>` | the **screen** over a rect (`screencapture -R`), top-left points as `windows` — everything on top of it included, so raise the build first. The only way to see a `.wmz`/`.wal` window's drop shadow, which is a separate window; capture the window plus ~40 pt each side |
-| `winhelper click <x> <y>` | `mouseMoved`, then down/up **with `mouseEventClickState = 1`** |
+| `winhelper click <x> <y> [shift\|option\|command\|control …]` | `mouseMoved`, then down/up **with `mouseEventClickState = 1`**, holding the named modifiers (⌘-click and ⇧-click to multi-select rows) |
 | `winhelper dblclick <x> <y>` | two clicks, the second at `clickState = 2` |
 | `winhelper rclick <x> <y>` | a right-button click: opens the view's contextual menu, which stays up for Accessibility to read and pick from (below) |
 | `winhelper clickdiff <x> <y> [--pid <n>] [--size <w>x<h>] [--settle <s>]` | the window-frame check: `before` rows, a `click`, a wait (1 s default), `after` rows, then one `changed`/`gone`/`new` line per window; **exits 2 when nothing changed**. `dblclickdiff` is the same with `dblclick`. `--size` filters only the *before* listing |
@@ -249,6 +249,12 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
   up, held it in menu tracking, and every later toggle silently did nothing; a verb that errors
   half-way closes its menus too. A NullPlayer row at a layer other than 0 in `winhelper windows`
   is an open menu — nothing driven while one is up can be trusted.
+- **A System Events `keystroke` goes to the frontmost app, never to a pid.** Answering an
+  `NSOpenPanel` means typing (⌘⇧G, the path, Return to go there, Return to open), and on 2026-12-05
+  the user had switched to their browser between steps: every click was refused (`on Zen`) but the
+  keystrokes landed in the browser and in the agent's own terminal prompt, which sent the typed path
+  as a message. Run `winhelper raise <pid>` in the same command right before typing and stop on
+  its non-zero exit — and don't drive the GUI at all while the user is using the machine.
 - **`menu.applescript` requires a pid** and resolves `first process whose unix id is <pid>`. There
   is no name fallback: `process "NullPlayer"` is ambiguous whenever the installed build is also
   running, which is how it gets driven by accident.

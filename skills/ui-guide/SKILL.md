@@ -1245,7 +1245,8 @@ triangle — is decided there once; never add a row-drawing rule to one view. In
 about the band's own centre, so every y in it reads as if y ran up. Classic's non-Retina fills and
 point-snapping are `Style` fields (`rowFill`, `listFill`, `snapsRowsToPoints`), and the modern
 skins' full-alpha text is `textIgnoresContentAlpha`. The tab bars share
-`LibraryBrowseMode.fitTabWidths` and `slotLabels`, and the active tab is `model.activeTabSlot`.
+`LibraryBrowseMode.fitTabWidths` and `slotLabels`. The active tab is `model.browseMode`, and the
+strip a source shows is `model.tabs` (`LibraryBrowseMode.tabs(local:)`); `widestTabs` is only for sizing.
 
 **One header, every row under it (M19).** The list has one column header, Finder-style:
 - `currentColumnGroup()` → `LibraryColumnVisibility.headerGroup`: the most detailed music group

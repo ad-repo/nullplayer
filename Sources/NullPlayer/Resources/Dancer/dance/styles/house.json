@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "house.style",
+  "name": "House",
+  "bpmRange": {"min": 115, "max": 130},
+  "countRates": [1, 0.5],
+  "energy": {"target": 0.6, "width": 0.5},
+  "minConfidence": 0.5,
+  "phrasePool": [
+    {"phrase": "house.basic-eight", "weight": 4},
+    {"phrase": "house.hand-sway", "weight": 2},
+    {"phrase": "house.jack-and-wave", "weight": 2},
+    {"phrase": "house.shuffle-eight", "weight": 2},
+    {"phrase": "house.step-and-jack", "weight": 2},
+    {"phrase": "rokoko.party-full", "weight": 2},
+    {"phrase": "rokoko.party-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.party-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.party-steps", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.dancing-medium-full", "weight": 2},
+    {"phrase": "rokoko.dancing-medium-step-1-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.dancing-medium-step-2-loop", "weight": 2, "menuOnly": true},
+    {"phrase": "rokoko.dancing-medium-steps", "weight": 2, "menuOnly": true}
+  ]
+}

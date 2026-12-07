@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "clip.idle",
+  "kind": "clip",
+  "category": "idle",
+  "tags": ["rest", "calm"],
+  "clip": "Idle_02",
+  "clipBpm": 0,
+  "intensity": {"min": 0.3, "max": 1.0}
+}

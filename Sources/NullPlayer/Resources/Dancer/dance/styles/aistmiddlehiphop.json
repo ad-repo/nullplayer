@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aistmiddlehiphop.style",
+  "name": "AIST Middle Hip-Hop",
+  "bpmRange": {
+    "min": 100,
+    "max": 120
+  },
+  "countRates": [
+    1,
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aistmiddlehiphop.moves-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aistmiddlehiphop.moves-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aistmiddlehiphop.moves-c",
+      "weight": 1
+    }
+  ]
+}

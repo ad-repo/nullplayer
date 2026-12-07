@@ -380,31 +380,8 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
         return String(repeating: "⭐", count: clamped) + String(repeating: "☆", count: 5 - clamped)
     }
 
-    private func currentPresetIdentity() -> (index: Int, name: String, path: String)? {
-        guard let visView = visualizationGLView, visView.isProjectMAvailable else { return nil }
-        let index = visView.projectMPresetIndex
-        let name = visView.currentPresetName
-        let path = visView.presetPath(at: index)
-        guard !path.isEmpty else { return nil }
-        return (index, name, path)
-    }
-    
-    private func presetIndex(forPath path: String) -> Int? {
-        guard let visView = visualizationGLView else { return nil }
-        let normalizedTarget = (path as NSString).standardizingPath
-        guard !normalizedTarget.isEmpty else { return nil }
-        
-        for index in 0..<visView.projectMPresetCount {
-            let candidate = (visView.presetPath(at: index) as NSString).standardizingPath
-            if candidate == normalizedTarget {
-                return index
-            }
-        }
-        return nil
-    }
-
     private func showPresetRatingOverlay() {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let currentRating = presetRatingsStore.rating(forPresetPath: preset.path)
         presetRatingDismissTask?.cancel()
         presetRatingDismissTask = nil
@@ -424,7 +401,7 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
     }
 
     private func submitCurrentPresetRating(_ ratingOnTenScale: Int) {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let rating = min(5, max(0, ratingOnTenScale / 2))
         presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
 
@@ -552,29 +529,9 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
 
     @discardableResult
     func handleVisualizationKeyDown(_ event: NSEvent) -> Bool {
-        // Preset rating overlay shortcuts:
-        // - Escape dismisses
-        // - Delete/Backspace clears rating
-        // - Number keys 1-5 set stars
-        if isPresetRatingOverlayVisible {
-            switch event.keyCode {
-            case 53: // Escape
-                hidePresetRatingOverlay()
-                return true
-            case 51, 117: // Delete/Backspace or Forward Delete
-                presetRatingOverlay.setRating(0)
-                submitCurrentPresetRating(0)
-                return true
-            case 18...22: // 1-5 keys
-                let starRating = Int(event.keyCode - 17)
-                let ratingOnTenScale = starRating * 2
-                presetRatingOverlay.setRating(ratingOnTenScale)
-                submitCurrentPresetRating(ratingOnTenScale)
-                return true
-            default:
-                break
-            }
-        }
+        if isPresetRatingOverlayVisible, presetRatingOverlay.handleKey(event.keyCode) { return true }
+
+        if DancerSession.shared.handleKey(event, in: self) { return true }
 
         // Check for modifier keys
         let hasShift = event.modifierFlags.contains(.shift)
@@ -639,29 +596,6 @@ class ModernProjectMView: NSView, VisualizationMenuTarget {
     }
     
     // MARK: - Menu Actions
-    
-    @objc func setCurrentPresetAsDefault(_ sender: NSMenuItem?) {
-        visualizationGLView?.setCurrentPresetAsDefault()
-    }
-
-    @objc func setCurrentPresetRatingFromMenu(_ sender: NSMenuItem) {
-        guard let preset = currentPresetIdentity() else { return }
-        let rating = min(5, max(0, sender.tag))
-        presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func toggleCurrentPresetFavorite(_ sender: NSMenuItem?) {
-        guard let preset = currentPresetIdentity() else { return }
-        let isFavorite = presetRatingsStore.isFavorite(forPresetPath: preset.path)
-        presetRatingsStore.setFavorite(!isFavorite, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func selectFavoritePresetFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String,
-              let index = presetIndex(forPath: path) else { return }
-        hidePresetRatingOverlay()
-        visualizationGLView?.selectProjectMPreset(at: index, hardCut: false)
-    }
     
     @objc func toggleFullscreenAction(_ sender: NSMenuItem?) {
         if let hostedContext { hostedContext.requestFullscreen() }

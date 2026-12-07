@@ -353,18 +353,7 @@ final class ArtView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if !ratingOverlay.isHidden {
-            switch event.keyCode {
-            case 53: hideRatingOverlay(); return
-            case 51, 117: ratingOverlay.setRating(0); submitRating(0); return
-            case 18...22:
-                let rating = Int(event.keyCode - 17) * 2
-                ratingOverlay.setRating(rating)
-                submitRating(rating)
-                return
-            default: break
-            }
-        }
+        if !ratingOverlay.isHidden, ratingOverlay.handleKey(event.keyCode) { return }
         // The standard visualization keys (`VisualizationKey`), ⌘ optional: ↓/↑ the effect group,
         // →/← the effect. Intensity is the menu's.
         if isVisualizing, let key = VisualizationKey(event, plainArrows: true) {

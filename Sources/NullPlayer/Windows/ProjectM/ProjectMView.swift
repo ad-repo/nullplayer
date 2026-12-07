@@ -367,31 +367,8 @@ class ProjectMView: NSView, VisualizationMenuTarget {
         return String(repeating: "⭐", count: clamped) + String(repeating: "☆", count: 5 - clamped)
     }
 
-    private func currentPresetIdentity() -> (index: Int, name: String, path: String)? {
-        guard let visView = visualizationGLView, visView.isProjectMAvailable else { return nil }
-        let index = visView.projectMPresetIndex
-        let name = visView.currentPresetName
-        let path = visView.presetPath(at: index)
-        guard !path.isEmpty else { return nil }
-        return (index, name, path)
-    }
-    
-    private func presetIndex(forPath path: String) -> Int? {
-        guard let visView = visualizationGLView else { return nil }
-        let normalizedTarget = (path as NSString).standardizingPath
-        guard !normalizedTarget.isEmpty else { return nil }
-        
-        for index in 0..<visView.projectMPresetCount {
-            let candidate = (visView.presetPath(at: index) as NSString).standardizingPath
-            if candidate == normalizedTarget {
-                return index
-            }
-        }
-        return nil
-    }
-
     private func showPresetRatingOverlay() {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let currentRating = presetRatingsStore.rating(forPresetPath: preset.path)
         presetRatingDismissTask?.cancel()
         presetRatingDismissTask = nil
@@ -411,7 +388,7 @@ class ProjectMView: NSView, VisualizationMenuTarget {
     }
 
     private func submitCurrentPresetRating(_ ratingOnTenScale: Int) {
-        guard let preset = currentPresetIdentity() else { return }
+        guard let preset = visualizationGLView?.currentProjectMPreset else { return }
         let rating = min(5, max(0, ratingOnTenScale / 2))
         presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
 
@@ -546,43 +523,9 @@ class ProjectMView: NSView, VisualizationMenuTarget {
 
     @discardableResult
     func handleVisualizationKeyDown(_ event: NSEvent) -> Bool {
-        // Preset rating overlay shortcuts:
-        // - Escape dismisses
-        // - Delete/Backspace clears rating
-        // - Number keys 1-5 set stars
-        if isPresetRatingOverlayVisible {
-            switch event.keyCode {
-            case 53: // Escape
-                hidePresetRatingOverlay()
-                return true
-            case 51, 117: // Delete/Backspace or Forward Delete
-                presetRatingOverlay.setRating(0)
-                submitCurrentPresetRating(0)
-                return true
-            case 18: // 1 key (keycode 18)
-                presetRatingOverlay.setRating(2)
-                submitCurrentPresetRating(2)
-                return true
-            case 19: // 2 key (keycode 19)
-                presetRatingOverlay.setRating(4)
-                submitCurrentPresetRating(4)
-                return true
-            case 20: // 3 key (keycode 20)
-                presetRatingOverlay.setRating(6)
-                submitCurrentPresetRating(6)
-                return true
-            case 21: // 4 key (keycode 21)
-                presetRatingOverlay.setRating(8)
-                submitCurrentPresetRating(8)
-                return true
-            case 23: // 5 key (keycode 23, not 22)
-                presetRatingOverlay.setRating(10)
-                submitCurrentPresetRating(10)
-                return true
-            default:
-                break
-            }
-        }
+        if isPresetRatingOverlayVisible, presetRatingOverlay.handleKey(event.keyCode) { return true }
+
+        if DancerSession.shared.handleKey(event, in: self) { return true }
 
         // Check for modifier keys
         let hasShift = event.modifierFlags.contains(.shift)
@@ -642,29 +585,6 @@ class ProjectMView: NSView, VisualizationMenuTarget {
     /// embedded AVS surface, with a shorter one that immediately read as truncated beside it.
     func buildVisualizationMenu() -> NSMenu {
         VisualizationContextMenu.build(target: self, options: .init(showsCast: true))
-    }
-    
-    @objc func setCurrentPresetAsDefault(_ sender: NSMenuItem?) {
-        visualizationGLView?.setCurrentPresetAsDefault()
-    }
-
-    @objc func setCurrentPresetRatingFromMenu(_ sender: NSMenuItem) {
-        guard let preset = currentPresetIdentity() else { return }
-        let rating = min(5, max(0, sender.tag))
-        presetRatingsStore.setRating(rating, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func toggleCurrentPresetFavorite(_ sender: NSMenuItem?) {
-        guard let preset = currentPresetIdentity() else { return }
-        let isFavorite = presetRatingsStore.isFavorite(forPresetPath: preset.path)
-        presetRatingsStore.setFavorite(!isFavorite, forPresetPath: preset.path, presetName: preset.name)
-    }
-    
-    @objc func selectFavoritePresetFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String,
-              let index = presetIndex(forPath: path) else { return }
-        hidePresetRatingOverlay()
-        visualizationGLView?.selectProjectMPreset(at: index, hardCut: false)
     }
     
     @objc func toggleFullscreenAction(_ sender: NSMenuItem?) {

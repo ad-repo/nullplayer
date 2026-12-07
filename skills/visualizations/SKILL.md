@@ -40,7 +40,7 @@ Only / Auto-Cycle (C) / Auto-Random / Cycle Interval, then **that engine's own i
 Visualization Engine, Audio Sensitivity, Quality, Fullscreen, Close. A host with its own engine
 picker leaves Visualization Engine out (`Options.showsEnginePicker`): the `.wmz` / Sonique slot,
 whose Effect menu lists the engines among its own effects, once showed both. An engine's own items are only
-what no other engine has: ProjectM's default / rating / favorites (its preset titles carry stars),
+what no other engine has: ProjectM's default / rating / favorites (its preset titles carry stars; they target the engine view, `VisualizationGLView+ProjectMMenu.swift`) and Open Presets Folder... / Rescan Presets for the user's presets folder (`ProjectMPresetLibrary+Menu.swift`),
 Geiss's config and Tripex's settings (`GeissEngine+Menu.swift`, `TripexEngine+Menu.swift`), AVS's editor and
 folder (`AvsEngine.addMenuItems`), Corona's Blaze (`CoronaEngine.addMenuItems`), Fractal's Render Scale (`FractalEngine.addMenuItems`), Goom's Inkblot Colors (`GoomEngine.addMenuItems`), nothing for Smear. A new engine needs no menu code for the shared
 block.

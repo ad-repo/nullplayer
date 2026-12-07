@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "char.kaykit-minion",
+  "joints": {
+    "Hips": {"bone": "hips"},
+    "Spine": {"bone": "spine"},
+    "Chest": {"bone": "chest"},
+    "Head": {"bone": "head"},
+    "LeftUpperArm": {"bone": "upperarm.l"},
+    "LeftLowerArm": {"bone": "lowerarm.l"},
+    "LeftHand": {"bone": "wrist.l"},
+    "RightUpperArm": {"bone": "upperarm.r"},
+    "RightLowerArm": {"bone": "lowerarm.r"},
+    "RightHand": {"bone": "wrist.r"},
+    "LeftUpperLeg": {"bone": "upperleg.l"},
+    "LeftLowerLeg": {"bone": "lowerleg.l"},
+    "LeftFoot": {"bone": "foot.l"},
+    "RightUpperLeg": {"bone": "upperleg.r"},
+    "RightLowerLeg": {"bone": "lowerleg.r"},
+    "RightFoot": {"bone": "foot.r"}
+  },
+  "neutral": {
+    "offsets": {
+      "LeftUpperArm": [0, 0, -75],
+      "RightUpperArm": [0, 0, 75]
+    }
+  },
+  "fallback": ["core.sway", "core.head-nod"]
+}

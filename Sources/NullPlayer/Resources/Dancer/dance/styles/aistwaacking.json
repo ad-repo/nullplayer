@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "aistwaacking.style",
+  "name": "AIST Waacking",
+  "bpmRange": {
+    "min": 70,
+    "max": 90
+  },
+  "countRates": [
+    1,
+    0.5
+  ],
+  "energy": {
+    "target": 0.7,
+    "width": 1
+  },
+  "phrasePool": [
+    {
+      "phrase": "aistwaacking.moves-a",
+      "weight": 1
+    },
+    {
+      "phrase": "aistwaacking.moves-b",
+      "weight": 1
+    },
+    {
+      "phrase": "aistwaacking.moves-c",
+      "weight": 1
+    }
+  ]
+}

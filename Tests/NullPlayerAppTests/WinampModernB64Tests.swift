@@ -106,6 +106,37 @@ final class WinampModernB64Tests: XCTestCase {
         XCTAssertEqual(position / devby, 127)
     }
 
+    /// A playing or paused stream has no duration, and PionNer's `vis.maki` parks its VU animation on
+    /// frame 0 unless `getPlayItemLength() > 0` (#877). A stream answers the next whole hour past the
+    /// position; a stopped player still answers 0.
+    func testAPlayingStreamAnswersAnArtificialEndAheadOfThePosition() throws {
+        let host = TestHost()
+        host.isStream = true
+        let (runtime, program) = try makeRuntime(host: host)
+
+        host.currentTime = 0
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 3_600_000)
+        host.currentTime = 5_400
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 7_200_000)
+        host.playbackState = .paused
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 7_200_000)
+        host.playbackState = .stopped
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 0)
+    }
+
+    /// Only a stream gets the artificial end: a local file answers its real length, and so does a
+    /// non-stream whose duration has not resolved yet (a load window, a video with no duration).
+    func testANonStreamKeepsItsOwnLength() throws {
+        let host = TestHost()
+        let (runtime, program) = try makeRuntime(host: host)
+
+        host.duration = 215
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 215_000)
+        host.duration = 0
+        host.currentTime = 5_400
+        XCTAssertEqual(try call(runtime, program, "getPlayItemLength").integerValue, 0)
+    }
+
     // MARK: - Helpers
 
     private func call(_ runtime: WinampModernScriptRuntime, _ program: MakiProgram,
@@ -201,6 +232,7 @@ final class WinampModernB64Tests: XCTestCase {
         var playbackState: PlaybackState = .playing
         var currentTime: TimeInterval = 0
         var duration: TimeInterval = 0
+        var isStream = false
         var volume: Double = 0.5
         var shuffleEnabled = false
         var repeatEnabled = false

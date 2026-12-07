@@ -65,12 +65,6 @@ protocol ProjectMWindowProviding: ModeDependentWindow {
     
     /// Total number of presets
     var presetCount: Int { get }
-    
-    /// Reload all presets from bundled and custom folders
-    func reloadPresets()
-    
-    /// Get information about loaded presets
-    var presetsInfo: (bundledCount: Int, customCount: Int, customPath: String?) { get }
 
     /// Build the visualization window's full controls menu for use outside the view context menu.
     func buildVisualizationMenu() -> NSMenu

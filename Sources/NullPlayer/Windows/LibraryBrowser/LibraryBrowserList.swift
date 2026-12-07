@@ -98,6 +98,11 @@ final class LibraryBrowserList {
         let backdropMenu: () -> NSMenuItem?
     }
 
+    #if DEBUG
+    /// The row trace's view of the layout; the list's own uses stay on `host`.
+    func rowTraceLayout() -> LibraryBrowserListLayout { host.layout() }
+    #endif
+
     static let alphabetLetters = ["#"] + (65...90).map { String(UnicodeScalar($0)) }
 
     private unowned let view: NSView
@@ -125,8 +130,10 @@ final class LibraryBrowserList {
             toggleExpand: { [unowned self] in model.toggleExpand($0) },
             play: { [unowned self] in actions.activate($0) },
             menu: { [unowned self] row, event in
-                // As a right-click on the row in the list: select it, then its menu.
-                if let index = model.displayItems.firstIndex(where: { $0.id == row.id }) { model.selectedIndices = [index] }
+                // As a right-click on the row in the list: select it unless already selected, then its menu.
+                if let index = model.displayItems.firstIndex(where: { $0.id == row.id }), !model.selectedIndices.contains(index) {
+                    model.selectedIndices = [index]
+                }
                 popUp(actions.contextMenu(for: row), with: event)
             },
             albumInfo: { [unowned self] in actions.playable(for: $0).flatMap(LibraryAlbumInfo.init) },
@@ -155,6 +162,9 @@ final class LibraryBrowserList {
     func modelDidChange(_ change: LibraryBrowserModel.Change) {
         switch change {
         case .rows: lens.rowsDidChange()
+        case .pictureOverride:
+            lens.rowsDidChange()
+            art.selectionArtworkChanged()
         case .listState: lens.updateVisibility()
         case .rowsReplaced: scrollOffset = 0
         case .rebuilt: horizontalScrollOffset = 0
@@ -477,7 +487,7 @@ final class LibraryBrowserList {
     func keyDown(_ event: NSEvent) -> Bool {
         guard !model.browseMode.isHistoryMode else { return false }
         let items = model.displayItems
-        let selected = model.selectedIndices.first.flatMap { items.indices.contains($0) ? $0 : nil }
+        let selected = model.selectedIndices.min().flatMap { items.indices.contains($0) ? $0 : nil }
 
         switch event.keyCode {
         case 36: // Enter: run a search typed since the last one, else play or open the selected row
@@ -487,6 +497,8 @@ final class LibraryBrowserList {
                 actions.runOnSelection(.playNext)
             } else if event.modifierFlags.contains(.option) {
                 actions.runOnSelection(.addToQueue)
+            } else if model.selectedIndices.count > 1, model.selectedItems.contains(where: { actions.playable(for: $0) != nil }) {
+                actions.runOnSelection(.play)
             } else if let selected {
                 actions.activate(items[selected])
             }
@@ -509,9 +521,9 @@ final class LibraryBrowserList {
                       }) {
                 select(parent)
             }
-        case 48: // Tab / Shift-Tab: the next or previous tab (Folders shares the Plists slot)
-            let tabs = LibraryBrowseMode.tabs
-            guard let current = tabs.firstIndex(of: model.activeTabSlot) else { break }
+        case 48: // Tab / Shift-Tab: the next or previous tab
+            let tabs = model.tabs
+            guard let current = tabs.firstIndex(of: model.browseMode) else { break }
             let step = event.modifierFlags.contains(.shift) ? tabs.count - 1 : 1
             model.selectTab(tabs[(current + step) % tabs.count], doubleClick: false)
         case 49 where model.browseMode != .search: // Space: play / pause

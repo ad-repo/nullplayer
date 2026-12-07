@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.style",
+  "name": "Core",
+  "role": "core",
+  "bpmRange": {"min": 40, "max": 220},
+  "phrasePool": [
+    {"phrase": "core.idle", "weight": 1},
+    {"phrase": "core.warmup", "weight": 1},
+    {"phrase": "core.peak", "weight": 1}
+  ]
+}

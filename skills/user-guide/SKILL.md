@@ -102,7 +102,7 @@ turns. See `skills/cube-mode`.
 | **PeppyMeter** | Skinnable analog VU meter — needle/bar meters that track left/right levels; right-click to pick a meter or enable Random | Context menu or Window menu |
 | **Art** | The playing track's cover — click to rate, double-click to step through a file's embedded pictures, **V** for 30 audio-reactive effects, **F** for fullscreen; right-click for the effect, intensity and rating menus. Opens under the player, shaped to the cover | AR button (Original), Windows menu |
 | **Flow** | Live network throughput meter — download/upload views with interface selection | Context menu or Window menu |
-| **Library Browser** | Browse Plex/Jellyfin/Subsonic/Emby and local media. The source bar shows the item count after the library name, e.g. *Music (1110 items)*. Three icons before refresh (**F5**; a refresh icon in Original) switch between **List**, **Flow** (Cover Flow) and **Tiles** (art grid; click selects, double-click or Return plays or opens, **‹ Back** returns, right-click gives the row's menu); the choice is remembered. Opening an album in Flow or Tiles shows its screen: cover, details, review, **▶ Play** and its tracks over the artist's picture | Logo button or context menu |
+| **Library Browser** | Browse Plex/Jellyfin/Subsonic/Emby and local media. The source bar shows the item count after the library name, e.g. *Music (1110 items)*. Three icons before refresh (**F5**; a refresh icon in Original) switch between **List**, **Flow** (Cover Flow) and **Tiles** (art grid; click selects, double-click or Return plays or opens, **‹ Back** returns, right-click gives the row's menu); the choice is remembered. Opening an album in Flow or Tiles shows its screen: cover, details, review, **▶ Play** and its tracks over the artist's picture. Any artist's picture — local, Plex, Jellyfin, Emby or Subsonic — and any YouTube channel's or radio station's can be overridden: right-click it for **Set Artist / Channel / Station Image...** (any image file) or, for artists and channels, **Find … Image Online** (Deezer — it shows every artist online with that name, each photo with its album and fan counts; click the right one, then **Use Image**, or **Cancel** to change nothing). Each server's artist has its own override, kept in NullPlayer and never written to the server; **Remove … Image Override** goes back to the source's own picture, or a local artist's first album cover | Logo button or context menu |
 | **Visualizations** | Visualization engine host for ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear and NullPlayer-Fractal (consistently labeled "Visualizations" in menus and window chrome) | VZ button, Windows menu, or context menu |
 
 In every UI mode — Classic, Original, Original-Metal, and Winamp Modern — **Windows > Play History** opens the **Data** tab inside the Library Browser instead of a separate window. The Data tab shows:
@@ -305,7 +305,7 @@ Optionally, **Library → Split .cue Albums on Import** (off by default) makes t
 Switch the Library Browser source to "Local" to manage a persistent media library.
 
 **+ADD menu** (three options):
-- **Add Files...** — file picker filtered to audio formats
+- **Add Files...** — file picker filtered to audio formats and `.m3u` / `.m3u8` / `.pls` playlists. A playlist of local tracks joins the Plists tab and stays there across launches (no watch folder needed); one of stream URLs is imported as radio stations. Dropping files on the browser does the same
 - **Add Video Files...** — file picker filtered to video formats (`.mp4`, `.mkv`, `.mov`, etc.); files are classified as movies or TV episodes automatically (SxxExx naming / iTunes metadata)
 - **Add Folder...** — folder picker; scans immediately for audio and video files, and saves the folder as a "remembered folder"
 
@@ -317,11 +317,11 @@ Switch the Library Browser source to "Local" to manage a persistent media librar
 - Duplicate detection and per-file signatures prevent unnecessary metadata re-parse for unchanged files
 - Progress updates are throttled/coarse during large imports to keep UI responsive
 
-**Tabs:** Artists, Albums, Playlists (`Plists` in the UI), Movies, TV (the TV-shows tab, labeled `Shows` internally), Radio, Search, Data
+**Tabs:** Artists, Albums, Folders (Local source only), Playlists (`Plists` in the UI), Movies, TV (the TV-shows tab, labeled `Shows` internally), Radio, Search, Data. The local Search tab also matches playlists by name, under a **Playlists** heading
 
 **Track Radio (local):** right-click a local track → **Start Track Radio** builds a Genius-style queue seeded from that song, led by the seed. Matching uses tags only (no audio analysis): shared artist, genre overlap, year proximity, BPM (half/double time count), key and grouping, with rating and play count as small nudges. Tracks recently played by local radio are skipped, no artist fills the queue, and tracks below a minimum similarity are left out, so a sparsely tagged seed may return little more than itself. From the CLI: `--source local --radio track --track <name> [--artist <name>] [--album <name>]` (an ambiguous title fails with the candidates; add `--artist`/`--album` to pick one).
 
-**Sorting is per tab:** each tab keeps its own Sort-menu choice and column-header sort, remembered across launches. Setting Albums to "Recently Added" leaves Artists as it was. A tab's sort is the same whichever source is selected, and Folders and Plists sort separately even though they share a slot. Both browsers (classic and modern) share the saved sort. Hiding a column drops it as the header sort on every tab. YouTube channels keep their session-only sort (see `youtube-source`).
+**Sorting is per tab:** each tab keeps its own Sort-menu choice and column-header sort, remembered across launches. Setting Albums to "Recently Added" leaves Artists as it was. A tab's sort is the same whichever source is selected, and Folders and Plists sort separately. Both browsers (classic and modern) share the saved sort. Hiding a column drops it as the header sort on every tab. YouTube channels keep their session-only sort (see `youtube-source`).
 
 The **Data tab** is present in the Library Browser in every skin family. It shows play-history analytics for all sources (see the Data tab description at the top of this section).
 
@@ -743,16 +743,18 @@ visual mode.
 
 ## Keyboard Shortcuts
 
-### Playback
+### Playback (main window)
 - **Space**: Play/Pause
-- **V**: Stop
-- **B**: Next track
-- **Z**: Previous track
+- **X / C / V**: Play / Pause / Stop
+- **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
-- The same on the main window of every skin family — Classic, Original, Winamp Modern `.wal`,
-  Windows Media Player `.wmz`, Audion and Sonique. A skin's own key handler still wins where it
-  binds an arrow, and a focused slider in a `.wmz` skin takes them.
+- **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
+  stop, **S** shuffle, **R** repeat, and **L / E / P** show/hide Library / Equalizer / Playlist.
+  Classic has only the keys above (`MainWindowView.keyDown`).
+- **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
+  (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
+  arrows.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine
@@ -770,6 +772,9 @@ visual mode.
 - **F** (or the right-click menu's Fullscreen) takes any of those windows fullscreen, including in a
   `.wal` skin; **Esc** or **F** comes back (in a `.wal` skin's own visualization window, a
   double-click too).
+- **P** (Visualizations window): Quality, Optimized 30fps ↔ Full 60fps (also in the right-click menu)
+- **ProjectM**: click the lower part of the Visualizations window to rate the preset — **1–5**
+  stars, **Delete** clears, **Esc** closes
 
 ### vis_classic Profiles
 - **Main window**: **, / .** previous/next profile
@@ -836,12 +841,13 @@ visual mode.
 - These are the Visualizations window's keys. In a `.wmz` / Sonique effects area only
   **⌘→ / ⌘←** pick the scene ([Visualization Keys](#visualization-keys-every-window-that-shows-one)).
 
-### Windows
-- **Cmd+L**: Show/hide Playlist
-- **Cmd+G**: Show/hide Equalizer
-- **Cmd+S**: Show/hide Spectrum Analyzer (Original/Original-Metal UI) or Library Browser (Classic UI)
-- **Cmd+K**: Show/hide ProjectM
-- **Cmd+J**: Jump to current track in playlist
+### Art window
+- **V**: Effects on/off; **R** / **C** toggle random / cycle while effects are on
+- **F**: Fullscreen; **Esc** leaves fullscreen, else turns effects off
+- Click the cover for the rating overlay: **1–5** stars, **Delete** clears, **Esc** closes
+
+### Video Player
+- **Space**: Play/Pause; **←/→** skip 10s; **F** fullscreen; **Esc** leave fullscreen or close
 
 ### Skins
 - **Cmd+] / Cmd+[**: Next / Previous skin in the on-screen family's list, wrapping (Skins menu; never changes family)
@@ -850,6 +856,7 @@ visual mode.
 - **Enter**: Play selected track
 - **Delete**: Remove selected tracks
 - **Cmd+A**: Select all
+- **↑/↓**: Move selection (Shift extends); **Home / End** first / last; **Page Up / Down** a page
 
 The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (Ctrl → Cmd, Alt → Option): **Z X C V B** previous / play / pause / stop / next; **L**, **Shift+L**, **Cmd+L** add files / folder / URL; **Cmd+I** invert selection; **Cmd+Delete** crop, **Cmd+Shift+Delete** clear; **Cmd+Shift+1 / 2** sort by title / filename; **Cmd+R** reverse, **Cmd+Shift+R** randomize; **Option+3** file info; **Cmd+N / O / S** new / load / save playlist; **Option+Up / Down** move the selection. Sort by Path has no key (Cmd+Shift+3 is the macOS screenshot); it is in MISC.
 
@@ -860,10 +867,9 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 - **Right-click column headers**: Configure visible columns. Artists shows Artist, Album, and Track sections; Albums shows Album and Track sections. Checkbox clicks keep the menu open; each section has its own reset.
 - **Right Arrow**: Expand item (artists, albums, playlists, shows, seasons); if already expanded, move to first child
 - **Left Arrow**: Collapse expanded item; if not expanded, jump to parent item
-- **Tab / Shift+Tab**: Cycle forward/backward through tabs (Artists → Albums → Playlists (Plists in the UI) → Movies → TV → Radio → Search → Data)
+- **Tab / Shift+Tab**: Cycle forward/backward through tabs (Artists → Albums → Folders (Local source only) → Playlists (Plists in the UI) → Movies → TV → Radio → Search → Data)
 - **Space**: Play/Pause
 - **Type letters**: Jump to first matching item by name (type-ahead, clears after ~1s); Backspace removes last character, Escape clears immediately
-- **Cmd+F**: Focus search field
 - **Escape**: Clear search (in search tab) or clear type-ahead buffer
 
 ## Data Storage
@@ -879,15 +885,14 @@ The Classic playlist's **Winamp Classic** style adds Winamp's playlist hotkeys (
 
 ## Additional Documentation
 
-For comprehensive documentation, see:
-- [features-reference.md](features-reference.md) - Detailed window/feature documentation
-- [keyboard-shortcuts.md](keyboard-shortcuts.md) - Complete keyboard shortcut reference
+The public version of this guide is at https://nullplayer.fyi/user-guide/. Its source is
+`user-guide.md` in the separate site repository, `ad-repo/nullplayer-www`; update both when a key
+changes.
 
 ## Quick Tips
 
 - **Drag & drop** files/folders onto the player to add them
 - **Right-click** anywhere for the context menu
 - **Shift+Click** for multi-select in playlist/browser
-- **Cmd+J** to jump to currently playing track
 - Windows **dock automatically** when dragged near each other
 - **UI Size** offers 50%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart)

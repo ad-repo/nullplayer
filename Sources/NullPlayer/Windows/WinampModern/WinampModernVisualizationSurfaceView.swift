@@ -183,28 +183,6 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     // the engine API is where the behaviour lives, and both views were already thin wrappers over it.
     // The presets and auto-cycle every engine shares target the engine view itself.
 
-    @objc func setCurrentPresetAsDefault(_ sender: NSMenuItem?) { engineView.setCurrentPresetAsDefault() }
-
-    @objc func setCurrentPresetRatingFromMenu(_ sender: NSMenuItem) {
-        guard let preset = currentPresetIdentity() else { return }
-        ProjectMPresetRatingsStore.shared.setRating(min(5, max(0, sender.tag)),
-                                                    forPresetPath: preset.path,
-                                                    presetName: preset.name)
-    }
-
-    @objc func toggleCurrentPresetFavorite(_ sender: NSMenuItem?) {
-        guard let preset = currentPresetIdentity() else { return }
-        let store = ProjectMPresetRatingsStore.shared
-        store.setFavorite(!store.isFavorite(forPresetPath: preset.path),
-                          forPresetPath: preset.path, presetName: preset.name)
-    }
-
-    @objc func selectFavoritePresetFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String,
-              let index = presetIndex(forPath: path) else { return }
-        engineView.selectProjectMPreset(at: index, hardCut: false)
-    }
-
     @objc func switchVisualizationEngine(_ sender: NSMenuItem) {
         guard let type = sender.representedObject as? VisualizationType else { return }
         chooseEngine(type)
@@ -232,23 +210,6 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     /// Closing means putting the skin's own AVS window away, which routes through the surface catalog
     /// so every menu stays in agreement about what is open.
     @objc func closeWindow(_ sender: NSMenuItem?) { WindowManager.shared.toggleProjectM() }
-
-    // MARK: - ProjectM ratings
-
-    private func currentPresetIdentity() -> (name: String, path: String)? {
-        guard engineView.isProjectMAvailable else { return nil }
-        let path = engineView.presetPath(at: engineView.projectMPresetIndex)
-        guard !path.isEmpty else { return nil }
-        return (engineView.currentPresetName, path)
-    }
-
-    private func presetIndex(forPath path: String) -> Int? {
-        let wanted = (path as NSString).standardizingPath
-        guard !wanted.isEmpty else { return nil }
-        return (0..<engineView.projectMPresetCount).first {
-            (engineView.presetPath(at: $0) as NSString).standardizingPath == wanted
-        }
-    }
 
     /// Start (or re-pin) the engine now that its window is on screen.
     ///
@@ -304,6 +265,7 @@ final class WinampModernVisualizationSurfaceView: NSView, WinampModernVisualizat
     @discardableResult
     func handleKeyDown(_ event: NSEvent) -> Bool {
         guard !isTornDown else { return false }
+        if DancerSession.shared.handleKey(event, in: self) { return true }
         let hard = event.modifierFlags.contains(.shift)
         // The standard visualization keys (`VisualizationKey`), plain arrows too: a skin's main
         // window takes those first (`WinampModernMainView.keyDown`), so only the skin's visualization

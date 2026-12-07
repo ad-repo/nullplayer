@@ -150,6 +150,23 @@ final class AudioEngineShuffleTests: XCTestCase {
         XCTAssertEqual(engine.moveTracks([0], by: -1), [0], "already at the top")
     }
 
+    /// A resolved placeholder lands on the row its placeholder holds after a queue edit, never on
+    /// the row it held when the resolve started (M75), and is dropped once it has left the queue.
+    func testReplaceTrackFollowsTheTrackThroughAQueueEdit() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 4))
+        let ids = engine.playlist.map(\.id)
+        let resolved = makePlaceholderTracks(count: 1)[0]
+
+        engine.reversePlaylist()
+        XCTAssertEqual(engine.replaceTrack(id: ids[1], with: resolved), 2)
+        XCTAssertEqual(engine.playlist.map(\.id), [ids[3], ids[2], resolved.id, ids[0]])
+
+        engine.removeTrack(at: 0)
+        XCTAssertNil(engine.replaceTrack(id: ids[3], with: resolved))
+        XCTAssertEqual(engine.playlist.map(\.id), [ids[2], resolved.id, ids[0]])
+    }
+
     /// A drag crosses many rows, one `moveTracks` each; the upcoming shuffle order must follow the
     /// tracks through every step, not be drawn again at each one.
     func testMoveTracksCarriesTheShuffleOrderThroughTheMove() {
@@ -195,6 +212,36 @@ final class AudioEngineShuffleTests: XCTestCase {
 
         single.drag(to: 4, move: move)
         XCTAssertEqual(single.selection, [4], "no move onto its own row")
+    }
+
+    /// The streaming successor is handed off by ID. Removed from the queue, it is not taken, and the
+    /// ID is spent either way; moved by a Reverse, its row follows the track.
+    func testStreamingSuccessorIsTakenByIDAndSpentWhenRemoved() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 3))
+        let ids = engine.playlist.map(\.id)
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[2])
+        engine.removeTrack(at: 2)
+        XCTAssertNil(engine.takeStreamingGaplessSuccessorRow())
+        XCTAssertNil(engine.takeStreamingGaplessSuccessorRow(), "the ID is spent once taken")
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[1])
+        engine.reversePlaylist()
+        XCTAssertEqual(engine.takeStreamingGaplessSuccessorRow(), 0)
+    }
+
+    /// A stale-URL refresh replaces the queued successor with a track under a fresh ID. The handoff
+    /// must still find its row, not fall through to the next one.
+    func testStreamingSuccessorFollowsARefreshedReplacement() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 3))
+        let ids = engine.playlist.map(\.id)
+        let refreshed = makePlaceholderTracks(count: 1)[0]
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[2])
+        XCTAssertEqual(engine.replaceTrack(id: ids[2], with: refreshed), 2)
+        XCTAssertEqual(engine.takeStreamingGaplessSuccessorRow(), 2)
     }
 
     /// Next onto a restored placeholder makes it current, so `play()` resolves it. Skipped, the

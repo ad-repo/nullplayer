@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.body-wave",
+  "kind": "tracks",
+  "category": "wave",
+  "tags": ["wave", "upper-body"],
+  "durationCounts": 4,
+  "loop": true,
+  "requiredJoints": ["Spine", "Chest"],
+  "optionalJoints": ["Neck"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.sway"],
+  "tracks": [
+    {
+      "joint": "Spine",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [10, 0, 0]},
+        {"count": 2, "value": [0, 0, 0]},
+        {"count": 3, "value": [-10, 0, 0]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "Chest",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-7, 0, 0]},
+        {"count": 0.5, "value": [0, 0, 0]},
+        {"count": 1.5, "value": [10, 0, 0]},
+        {"count": 2.5, "value": [0, 0, 0]},
+        {"count": 3.5, "value": [-10, 0, 0]},
+        {"count": 4, "value": [-7, 0, 0]}
+      ]
+    },
+    {
+      "joint": "Neck",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [-7, 0, 0]},
+        {"count": 1, "value": [0, 0, 0]},
+        {"count": 2, "value": [7, 0, 0]},
+        {"count": 3, "value": [0, 0, 0]},
+        {"count": 4, "value": [-7, 0, 0]}
+      ]
+    }
+  ]
+}

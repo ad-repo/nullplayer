@@ -276,7 +276,11 @@ func captureSettled(id: Int, pid: Int?, to path: String) -> Bool {
 /// `clickState` is not optional decoration: an event posted without it arrives as
 /// `clickCount == 0`, and any handler that gates on `clickCount == 1` ignores it while the
 /// window still highlights — a click that looks like it landed and did nothing.
-func click(_ x: Double, _ y: Double, clickState: Int64 = 1, button: CGMouseButton = .left) {
+/// The modifier names `click` and `key` take.
+let modifierFlags: [String: CGEventFlags] = ["shift": .maskShift, "option": .maskAlternate,
+                                             "command": .maskCommand, "control": .maskControl]
+
+func click(_ x: Double, _ y: Double, clickState: Int64 = 1, button: CGMouseButton = .left, flags: CGEventFlags = []) {
     let p = CGPoint(x: x, y: y)
     let (downType, upType): (CGEventType, CGEventType) =
         button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
@@ -285,10 +289,12 @@ func click(_ x: Double, _ y: Double, clickState: Int64 = 1, button: CGMouseButto
     usleep(120_000)
     let down = CGEvent(mouseEventSource: nil, mouseType: downType, mouseCursorPosition: p, mouseButton: button)
     down?.setIntegerValueField(.mouseEventClickState, value: clickState)
+    down?.flags = flags
     down?.post(tap: .cghidEventTap)
     usleep(80_000)
     let up = CGEvent(mouseEventSource: nil, mouseType: upType, mouseCursorPosition: p, mouseButton: button)
     up?.setIntegerValueField(.mouseEventClickState, value: clickState)
+    up?.flags = flags
     up?.post(tap: .cghidEventTap)
 }
 
@@ -461,11 +467,15 @@ case "clickdiff", "dblclickdiff":
     requireNullPlayer(at: CGPoint(x: x, y: y), verb: args[1])
     clickdiff(x, y, pid: f.pid, size: f.size, settle: settle, double: args[1] == "dblclickdiff")
 case "click":
-    guard args.count == 4, let x = Double(args[2]), let y = Double(args[3]) else {
-        FileHandle.standardError.write("usage: winhelper click <x> <y>\n".data(using: .utf8)!); exit(1)
+    let usage = "usage: winhelper click <x> <y> [shift|option|command|control …]"
+    guard args.count >= 4, let x = Double(args[2]), let y = Double(args[3]) else { fail(usage) }
+    var flags = CGEventFlags()
+    for name in args.dropFirst(4) {
+        guard let flag = modifierFlags[name] else { fail(usage) }
+        flags.insert(flag)
     }
     requireNullPlayer(at: CGPoint(x: x, y: y), verb: "click")
-    click(x, y)
+    click(x, y, flags: flags)
 case "dblclick":
     guard args.count == 4, let x = Double(args[2]), let y = Double(args[3]) else {
         FileHandle.standardError.write("usage: winhelper dblclick <x> <y>\n".data(using: .utf8)!); exit(1)
@@ -490,13 +500,11 @@ case "scroll":
     scroll(x, y, count: count, delta: delta, precise: args.count > 6 && args[6] == "precise",
            horizontal: args.count > 7 && args[7] == "h")
 case "key":
-    let modifiers: [String: CGEventFlags] = ["shift": .maskShift, "option": .maskAlternate,
-                                            "command": .maskCommand, "control": .maskControl]
     let usage = "usage: winhelper key <pid> <keycode> [shift|option|command|control …]"
     guard args.count >= 4, let pid = Int(args[2]), let code = CGKeyCode(args[3]) else { fail(usage) }
     var flags = CGEventFlags()
     for name in args.dropFirst(4) {
-        guard let flag = modifiers[name] else { fail(usage) }
+        guard let flag = modifierFlags[name] else { fail(usage) }
         flags.insert(flag)
     }
     key(pid: pid, code: code, flags: flags)

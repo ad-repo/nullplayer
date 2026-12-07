@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "clip.run",
+  "kind": "clip",
+  "category": "step",
+  "tags": ["run"],
+  "clip": "Running",
+  "clipBpm": 160,
+  "intensity": {"min": 0.3, "max": 1.0},
+  "fallback": ["clip.walk"]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.roll-and-step",
+  "lengthCounts": 16,
+  "intensity": 0.5,
+  "energy": {"target": 0.5, "width": 0.6},
+  "repeat": {"min": 1, "max": 2},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "hiphop.body-roll", "role": "primary", "start": 0, "end": 8},
+    {"motion": "core.two-step", "role": "primary", "start": 8, "end": 16},
+    {"motion": "core.head-isolation", "role": "primary", "start": 8, "end": 16}
+  ]
+}

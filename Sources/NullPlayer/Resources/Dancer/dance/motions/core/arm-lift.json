@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "core.arm-lift",
+  "kind": "tracks",
+  "category": "wave",
+  "tags": ["arms", "hands-up"],
+  "durationCounts": 4,
+  "loop": true,
+  "requiredJoints": ["LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm"],
+  "optionalJoints": ["Chest", "LeftShoulder", "RightShoulder"],
+  "intensity": {"min": 0.6, "max": 1.0},
+  "fallback": ["core.arm-wave"],
+  "tracks": [
+    {
+      "joint": "Chest",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [-4, 0, 0]},
+        {"count": 2, "value": [-8, 0, 0]},
+        {"count": 2.5, "value": [-5, 0, 0]},
+        {"count": 3, "value": [-8, 0, 0]},
+        {"count": 3.5, "value": [-4, 0, 0]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftShoulder",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, 12]},
+        {"count": 2, "value": [0, 0, 30]},
+        {"count": 2.5, "value": [0, 0, 22]},
+        {"count": 3, "value": [0, 0, 30]},
+        {"count": 3.5, "value": [0, 0, 14]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftUpperArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, 60]},
+        {"count": 2, "value": [0, 0, 90]},
+        {"count": 2.5, "value": [0, 0, 80]},
+        {"count": 3, "value": [0, 0, 90]},
+        {"count": 3.5, "value": [0, 0, 45]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "LeftLowerArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [10, 0, 15]},
+        {"count": 2, "value": [20, 0, 30]},
+        {"count": 2.5, "value": [25, 0, 40]},
+        {"count": 3, "value": [20, 0, 30]},
+        {"count": 3.5, "value": [10, 0, 15]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightShoulder",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, -12]},
+        {"count": 2, "value": [0, 0, -30]},
+        {"count": 2.5, "value": [0, 0, -22]},
+        {"count": 3, "value": [0, 0, -30]},
+        {"count": 3.5, "value": [0, 0, -14]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightUpperArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [0, 0, -60]},
+        {"count": 2, "value": [0, 0, -90]},
+        {"count": 2.5, "value": [0, 0, -80]},
+        {"count": 3, "value": [0, 0, -90]},
+        {"count": 3.5, "value": [0, 0, -45]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    },
+    {
+      "joint": "RightLowerArm",
+      "property": "rotationDeg",
+      "interpolation": "cubic",
+      "keyframes": [
+        {"count": 0, "value": [0, 0, 0]},
+        {"count": 1, "value": [10, 0, -15]},
+        {"count": 2, "value": [20, 0, -30]},
+        {"count": 2.5, "value": [25, 0, -40]},
+        {"count": 3, "value": [20, 0, -30]},
+        {"count": 3.5, "value": [10, 0, -15]},
+        {"count": 4, "value": [0, 0, 0]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "hiphop.bounce-and-wave",
+  "lengthCounts": 8,
+  "intensity": 0.5,
+  "energy": {"target": 0.5, "width": 0.6},
+  "repeat": {"min": 2, "max": 3},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "hiphop.bounce", "role": "primary"},
+    {"motion": "core.arm-wave", "role": "primary"}
+  ]
+}

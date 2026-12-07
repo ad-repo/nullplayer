@@ -279,6 +279,41 @@ they read.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
   beside any of them. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
   matched "Yes" to "Yesterday".
+- **Picture overrides** cover artists (local and every server's), YouTube channels and radio
+  stations. The row menu's **Set … Image...** / **Find … Image Online** (not for a station: the
+  search is for artists) / **Remove … Image Override** — "…" is Artist, Channel or Station —
+  live in `LibraryBrowserActions+PictureOverrides.swift` and go through
+  `Utilities/PictureOverrides.swift`: one file per row in
+  `Application Support/NullPlayer/PictureOverrides/`, named by the SHA-256 of its id
+  (`ItemType.pictureOverrideSubject`) — `"local:<artist name>"`;
+  `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`, so each server's artist has its own;
+  `"youtube:<channelId>"`; or `"radio:<stationURL>"`, the key radio ratings use. Nothing is written
+  to a source. `LibraryBrowserArt.pictureOverride` is checked first by all three of its resolvers
+  (`rowThumbnailSource`, `itemArtwork`, `selectionArtwork`), since radio and YouTube rows skip
+  `itemArtwork`. Its cache key (`PictureOverrides.cacheKey`) carries the set time, so the memory and
+  on-disk row-thumbnail caches — neither has an invalidation call — miss on a change. A set or
+  removal emits `Change.pictureOverride`: the list rebuilds Flow / Tiles and `LibraryBrowserArt`
+  reloads the selected artwork (`selectionArtworkChanged`, which clears the background when the
+  row has no art of its own; a plain selection keeps it).
+  Reading, decoding and writing a picture run off the main thread (`PictureOverrides.set` is
+  async; the loader reads in `Task.detached`). Writes to one id are queued in `PictureOverrides`
+  and publish their version in call order, so a superseded save cannot land after a Remove. A
+  removal of an absent file succeeds; any other delete error keeps the version and warns. The
+  lookup or save is one `pictureOverrideTask` on `LibraryBrowserActions`, replaced by a newer one
+  and cancelled by `cancelAll` when the browser is torn down (a UI reload) — not when its window is
+  merely hidden, which keeps the browser alive, so a hidden browser's lookup still ends in its
+  dialog. Every set, online save or removal that fails shows a warning.
+- **The online lookup** is `LibraryArtwork.webArtistImages` — Deezer's keyless artist search,
+  returning (the first six, in Deezer's search order) every result whose name matches with case, accents
+  and punctuation folded (`artistMatchKey`: "Easy Star All Stars" is Deezer's "Easy Star
+  All-Stars"). Names repeat (Deezer has six "Rush", five "Om"), so `ArtistImagePicker` shows each
+  match as a tile with its album and fan counts, and nothing is saved until **Use Image**. Deezer's
+  image server sends a grey silhouette for an artist with no photo — under the empty hash
+  (`/artist//`) **and under real-looking hashes** ("As The Sun Sets" is `8cf7dde6…`), so a URL check
+  cannot catch it; each download is compared byte for byte with the same-size silhouette (the
+  picture URL with its hash emptied) and dropped. Saving it replaced the album cover with a blank
+  figure. The silhouette itself must come back as an HTTP 200 image; if it does not, the lookup
+  returns nothing rather than offering unfiltered pictures.
 - `embeddedImage(in:)` / `embeddedImages(in:)` — the file's own pictures only, for the tag editor
   (which must not show a sibling's art as the file's), the Art window's double-click cycling and
   YouTube downloads.
@@ -296,9 +331,17 @@ Dropping a video on the main window or playlist plays it (`video-playback` § *E
 does `Track`'s media-type detection (`video-playback` § *Key files*). Importing one into the library
 goes through the Library Browser:
 
-- `LibraryBrowserActions.addDroppedItems` handles a drop on either browser view. It routes audio to
-  `MediaLibrary.addTracks(...)` and video to `MediaLibrary.addVideoFiles(...)`. Each view still
-  overrides `draggingEntered`, and both must allow video (`includeVideo: true`).
+- `LibraryBrowserActions.addDroppedItems` handles a drop on either browser view, and `addFiles()`
+  (`+ADD ▸ Add Files…`) hands its picks to it too. It routes audio to `MediaLibrary.addTracks(...)`,
+  video to `MediaLibrary.addVideoFiles(...)`, and playlist files to `importPlaylistFiles`
+  (`LibraryBrowserActions+Radio.swift`, also behind the Radio tab's Import Playlist File…). That
+  reads each file once off the main actor through `PlaylistFileClassifier`
+  (`LibraryBrowserPlaylistFiles.swift`), then on main adds the streams as stations and hands the
+  files with entries but no stream to `MediaLibrary.addPlaylistFiles(...)` (an `importMedia` of the
+  files, so the Plists row is the scan's) and `model.showLocalPlaylists()`; an empty file is
+  skipped with a log line. A playlist added outside a watch folder survives rescans, which only
+  clean inside the folders they scan. A file that is not UTF-8 is refused and added nowhere (M100). Each view still overrides `draggingEntered`, and both
+  must allow video (`includeVideo: true`).
 - After `MediaLibrary.addVideoFiles`, from a drop or from `addVideoFiles()` (the `+ADD` menu),
   call `model.showLocalMovies()` to switch to local → Movies and reload, or the import succeeds
   but stays hidden on whatever tab is showing. The `NSOpenPanel` allowed types are
@@ -354,6 +397,16 @@ The browser reads from the SQLite store (`MediaLibraryStore`), not `MediaLibrary
 
 Do not preserve the clicked row's index, and do not rely solely on a server id: Plex search artist IDs can differ from the normal Artists-tab rows, and Plex rows match by title alone (`RevealTarget.Row.id` is nil). Store the display name, switch to Artists, rebuild/load the destination list, apply any active column sort, then select the final visible row by title (falling back to id only after title match). A local reveal also needs to set `localArtistPageOffset` from `MediaLibraryStore.artistOffset(named:sort:)` before loading Artists so paged local artist results land on the page containing the target. Sort is per tab (`currentSort` is read from `LibraryBrowserTabSortStore` by `browseMode`), so assign `browseMode = .artists` **before** computing that offset — otherwise it is computed under the previous tab's sort.
 
+### A row's menu acts on the selection it was opened on
+`LibraryBrowserActions.selection(of:as:id:)` is the one rule: a row's menu acts on every selected
+row of the kind it reads when it was opened on one of them, and on that row alone otherwise. The
+play verbs and Assign EQ Profile read every selected row that plays (`selectedPlayables(clicked:)`;
+EQ keeps those at the clicked row's level), Remove / Delete read their own kind (tracks, albums,
+artists, movies, episodes, seasons, shows). `resolver(for:)` over several rows queues their tracks in
+list order, a track an earlier row gave (an open album and its own track) once. Enter with several
+rows selected plays them through `runOnSelection` when any of them plays; with none playable (radio stations) Enter activates the top selected row, as with one row. Shift+Enter and Option+Enter go through `runOnSelection`. A new row action that can
+take several rows uses `selection`, never `selectedIndices.first` — a `Set`'s first is arbitrary.
+
 ### Library browser sort is per tab
 `Windows/LibraryBrowser/LibraryBrowserTabSort.swift` owns the Sort-menu enum (`LibraryBrowserSortOption`, also used by `MediaLibraryStore`'s paged queries) and `LibraryBrowserTabSortStore.shared`, the one in-memory copy of every tab's menu sort and column-header sort that all browser instances (classic, modern, embedded `.wal`) read. It saves on every change under `BrowserTabSort` (JSON `[modeRaw: LibraryBrowserTabSort]`); the model keys it by `LibraryBrowseMode`. A tab with no entry uses the `default` entry, seeded from the pre-per-tab global keys (`BrowserSortOption`, `BrowserColumnSortId`, `BrowserColumnSortAscending`) while `BrowserTabSort` is unset; those keys are never written. In `LibraryBrowserModel`, `currentSort` and `columnSortId` are read-only, computed from the store by `browseMode`, so a tab switch needs no restore step. Change the sort only through the store: `setMenuSort(_:for:)` from the Sort menu (the handler then resets local paging offsets and rebuilds), `clickColumn(_:for:)` from a header click (then `applyColumnSort(collapseExpanded: true)`), `dropColumn(_:)` when a column is hidden. Hiding the sorted column does not re-sort the visible rows; the next rebuild uses the menu sort. Paging offsets need no reset on a tab switch because each tab's offsets are only built on that tab, under its own sort.
 
@@ -369,6 +422,13 @@ Built once in `LibraryBrowserModel+Local` (`buildLocalPlaylistItems`), mirroring
 - **Key the expansion and track cache by `p.url.path`** (the stable identity), never `id.uuidString`; the `.localPlaylist` expansion key and `localPlaylistTracks` must use the same key.
 - Lazy parse on expand (`LibraryBrowserModel+Expand`) uses `Task.detached` (NOT plain `Task {}` — cancellation inheritance gotcha) and hops back with `MainActor.run`. `LibraryPlayable.tracks(inPlaylistFile:)` does the sync file I/O off-main and resolves each entry against the library (matched ⇒ the library track, unmatched ⇒ `Track(lightweightURL:)`).
 - `LibraryBrowserItem.ItemType` has `localPlaylist(LocalPlaylist)` / `localPlaylistTrack(Track)`; every `switch` over `ItemType` (icons, context menu, double-click, expansion) must handle both. Double-clicking a playlist row plays all its tracks; the disclosure triangle still expands.
+- Folders and Plists are separate tabs (`LibraryBrowseMode.tabs(local:)`, read through `model.tabs`):
+  Folders is Local-only, so every tab-strip consumer (both views' drawing, the coordinator's hit
+  test, Tab-key cycling, the row trace) indexes `model.tabs`, never the static `LibraryBrowseMode.widestTabs`,
+  which is the widest strip and is only for sizing.
+- `buildLocalSearchItems` matches playlist titles from `MediaLibrary.shared.playlistsSnapshot`, not
+  `cachedLocalPlaylists`, which only the Plists tab fills. Result rows are flat (no expansion);
+  double-click plays.
 
 ### Folders tab — one walk
 `Windows/LibraryBrowser/LocalFolderTree.rows(expanded:)` is the Folders tab's tree, built by
@@ -435,3 +495,17 @@ Manual validation passes:
 3. Changed file (mtime/size) is re-enriched; removed file is pruned.
 4. Drag/drop folder, add-folder, and playlist/main-window import paths produce consistent file sets.
 5. NAS scenario: switching from large WAV to MP3 should keep UI responsive (no sustained beachball).
+
+### Driving the browser live
+
+`LIBRARY_ROW_TRACE=1` (debug builds) prints a `LIBRARY ROWS` line each time a browser changes:
+its window, source and tab, the selected row indices, its tabs' and Add / Source buttons' centres,
+and every row wholly on screen as `index:title@x,y` — top-left screen points, what `winhelper click`
+and `rclick` take (`app-control` § Route C). Every browser prints its own lines (Classic, Original, a
+`.wal` skin's embedded one). `LibraryBrowserRowTrace`, owned by `LibraryBrowserCoordinator`, maps
+through the coordinator's `rowTraceToView`, which the Classic view sets. A ⌘-click (`winhelper click <x> <y> command`) adds a row to the
+selection; a click on an album also opens or shuts it, which moves the rows under it, so read the
+next line before the next click. The test data is `library-dir`, added through the browser's
+Add ▸ Add Files… (not Add Folder…, which leaves a watch folder behind) and taken out again with
+Remove Album from Library. The debug build shares the user's library and EQ store: an EQ setting
+assigned to the test albums stays in `eq_profiles.db` until it is set back to Inherit.

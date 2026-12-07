@@ -38,6 +38,10 @@ final class RememberedFolder: @unchecked Sendable {  // `lock` guards the opened
 
     var path: String? { url?.path }
 
+    /// Whether a folder is remembered, from the saved setting alone: no bookmark is resolved and no
+    /// disk is touched, so a menu can ask on the main thread. A folder that has since gone counts.
+    var isSet: Bool { UserDefaults.standard.string(forKey: pathKey) != nil }
+
     /// Remembers `url`, a folder the user just chose, or forgets the folder when nil.
     func set(_ url: URL?) {
         let defaults = UserDefaults.standard

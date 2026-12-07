@@ -37,6 +37,17 @@ different signature:
    so a skin's own `<color id="black">` wins. No other name is mapped: `white` already lands on the
    white fallback (BLAKK, Nebular), and no other bare name appears in gold+silver.
 
+**A `$solid` bitmap drawn as an image is generated (B489, #877).** `WasabiResourceCache.bitmap`
+makes its pixels when `cutImage` finds no file: the colour from `resolvedColor` (gammagroup already
+applied, so it is not themed again) at its `alpha` (0…255, default opaque), at the declared `w`/`h` or
+1x1, which a non-tiled layer stretches. Until then any `$solid` used as `image=`, a ProgressGrid
+`middle=` or a slider thumb drew nothing. `alpha="0"` is a common **invisible placeholder** and must
+stay clear: cPro_MMD/cPro_FR19's `player.led.off` declares no colour at all, and without the alpha it
+drew the white fallback as two slabs over the LED sockets. The gold+silver sweep's whole reach: D-Reliction's beat visualizers
+(a region cut from `player.Beat Layer` every 50 ms) and themed notifier background, CopperdeckII's
+notifier header strip, and the Nitrous_Audio_CTI family's red ProgressGrid fill. `$gradient` and
+`$polygon` are still not generated.
+
 `WINAMP_MODERN_RENDER_PALETTE=1` prints every role, every link of its chain, and why each link
 answered or did not. **Use it before changing a colour path**: it distinguishes "the skin never
 declared it" from "a colour theme crushed it" from "the chain skipped a bitmap", which look identical

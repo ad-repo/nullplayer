@@ -728,28 +728,6 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
 
     // MARK: - VisualizationMenuTarget
 
-    @objc func setCurrentPresetAsDefault(_ sender: NSMenuItem?) { engineView?.setCurrentPresetAsDefault() }
-
-    @objc func setCurrentPresetRatingFromMenu(_ sender: NSMenuItem) {
-        guard let preset = currentPresetIdentity() else { return }
-        ProjectMPresetRatingsStore.shared.setRating(min(5, max(0, sender.tag)),
-                                                    forPresetPath: preset.path,
-                                                    presetName: preset.name)
-    }
-
-    @objc func toggleCurrentPresetFavorite(_ sender: NSMenuItem?) {
-        guard let preset = currentPresetIdentity() else { return }
-        let store = ProjectMPresetRatingsStore.shared
-        store.setFavorite(!store.isFavorite(forPresetPath: preset.path),
-                          forPresetPath: preset.path, presetName: preset.name)
-    }
-
-    @objc func selectFavoritePresetFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String,
-              let index = presetIndex(forPath: path) else { return }
-        engineView?.selectProjectMPreset(at: index, hardCut: false)
-    }
-
     /// Never sent: this surface's menu leaves out Visualization Engine ▸ (`showsEnginePicker`),
     /// because its Effect menu picks the engine, through the skin's own selection.
     @objc func switchVisualizationEngine(_ sender: NSMenuItem) {}
@@ -767,22 +745,4 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     /// Neither item is offered by `buildMenu()`; the protocol still requires them.
     @objc func toggleFullscreenAction(_ sender: NSMenuItem?) {}
     @objc func closeWindow(_ sender: NSMenuItem?) {}
-
-    // MARK: - ProjectM ratings
-
-    private func currentPresetIdentity() -> (name: String, path: String)? {
-        guard let engineView, engineView.isProjectMAvailable else { return nil }
-        let path = engineView.presetPath(at: engineView.projectMPresetIndex)
-        guard !path.isEmpty else { return nil }
-        return (engineView.currentPresetName, path)
-    }
-
-    private func presetIndex(forPath path: String) -> Int? {
-        guard let engineView else { return nil }
-        let wanted = (path as NSString).standardizingPath
-        guard !wanted.isEmpty else { return nil }
-        return (0..<engineView.projectMPresetCount).first {
-            (engineView.presetPath(at: $0) as NSString).standardizingPath == wanted
-        }
-    }
 }

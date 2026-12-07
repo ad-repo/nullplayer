@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "3.1.0",
+  "id": "house.hand-sway",
+  "lengthCounts": 16,
+  "intensity": 0.6,
+  "energy": {"target": 0.65, "width": 0.5},
+  "repeat": {"min": 1, "max": 2},
+  "crossfadeCounts": 2,
+  "layers": [
+    {"motion": "clip.house", "role": "primary"}
+  ]
+}

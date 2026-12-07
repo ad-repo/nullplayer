@@ -1,0 +1,94 @@
+MilkDrop 3.0.S (SURI build)
+===========================
+
+This program is derived from MilkDrop 2 (Nullsoft) and MilkDrop3 / BeatDrop
+(Maxim Volskiy and contributors), as published at
+https://github.com/milkdrop2077/MilkDrop3 (commit 6b39088). Both are released
+under BSD-style licenses, reproduced below as they require. The changes made in
+this build (see CHANGES.md) are released under the same BSD 3-Clause terms,
+Copyright (c) 2026 SaarSin.
+
+Third-party files that are not covered by the licenses below:
+
+* Presets and textures (content/, and plugins\Milkdrop2\presets and
+  \textures in the package) come from the public projectM community packs.
+  Their sources and projectM's notice about them are in content/PROVENANCE.md.
+
+* 3D character models and their animation clips (content/models/ and
+  plugins\Milkdrop2\models\) are for non-commercial use only and are not
+  covered by the licenses below. They were made with Meshy AI (paid plan);
+  see content/MODELS-LICENSE.md.
+
+* D3DX9_43.dll and D3DCompiler_43.dll are Microsoft runtime files from the
+  Microsoft.DXSDK.D3DX NuGet package. They are redistributed unmodified, as
+  that package's license allows, and remain under Microsoft's terms, included
+  in the package as D3DX9-LICENSE.txt.
+
+* cgltf 1.14 and nlohmann/json 3.11.3 (third_party/) are MIT-licensed
+  single-header libraries, redistributed unmodified with their licence
+  files. Sources and checksums are in third_party/README.md.
+
+-------------------------------------------------------------------------------
+MilkDrop 2
+-------------------------------------------------------------------------------
+
+LICENSE
+  -------
+Copyright 2005-2013 Nullsoft, Inc.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+
+  * Neither the name of Nullsoft nor the names of its contributors may be used to
+    endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+MilkDrop3 / BeatDrop
+-------------------------------------------------------------------------------
+
+BSD 3-Clause License
+
+Copyright (c) 2018 Maxim Volskiy and individual contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
