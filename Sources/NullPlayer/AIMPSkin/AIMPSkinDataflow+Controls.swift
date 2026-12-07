@@ -154,20 +154,22 @@ extension AIMPSkinDataflow {
 
     /// An animator's frame: its `AnimationFrameIndex` binding when it has one; otherwise, while it
     /// runs (its `Accessibility` binding is non-zero, or with none, while playing), one frame per
-    /// `AnimationInterval` ms of the clock, backwards while `AnimationReversed` is. `own`: a frame
-    /// it keeps itself counts (`AIMPSkinScript.Engine.stepAnimators`); a leader followed does not.
-    func animatorFrame(_ control: AIMPSkinControl, own: Bool = true, frames: Int, depth: Int = 0) -> Int {
+    /// `AnimationInterval` ms of the clock, backwards while `AnimationReversed` is. A frame it keeps
+    /// itself (`AIMPSkinScript.Engine.stepAnimators`) comes first, a leader's too: a follower draws
+    /// the frame its leader draws (Sharp GF-777's left antenna rod mirrors its right one; read off
+    /// the clock instead, it wound round three times while the right one folded once).
+    func animatorFrame(_ control: AIMPSkinControl, frames: Int, depth: Int = 0) -> Int {
         let link = control.bindings["AnimationFrameIndex"]
         // On a counter's position: the counter holds its steps too (`AIMPSkinScript.Engine.stepAnimators`).
         if let link, link.expression == nil, let source = link.source, skin.index.counterModule(source) != nil {
             return min(max(AIMPSkinFormat.integer(value(source, "Position")), 0), frames - 1)
         }
-        if own, let name = control.name, let frame = state.animation[name].frame { return min(max(frame, 0), frames - 1) }
+        if let name = control.name, let frame = state.animation[name].frame { return min(max(frame, 0), frames - 1) }
         // Another animator's frame (Technics SL-1200's blurred disc turns with its hidden plain one).
         if let link, link.pin == "AnimationFrameIndex", let source = link.source,
            let leader = skin.index.animators[source], depth < DepthLimit.animatorLeaders {
             let leaderFrames = max(1, image(leader.picture)?.frameCount ?? 1)
-            let frame = Double(animatorFrame(leader, own: false, frames: leaderFrames, depth: depth + 1))
+            let frame = Double(animatorFrame(leader, frames: leaderFrames, depth: depth + 1))
             return min(max(AIMPSkinFormat.integer(link.shaped(frame)), 0), frames - 1)
         }
         if let index = boundValue(control, "AnimationFrameIndex") { return min(max(AIMPSkinFormat.integer(index), 0), frames - 1) }

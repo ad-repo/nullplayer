@@ -39,4 +39,40 @@ final class AIMPSkinAnimatorTests: XCTestCase {
         let back = #"<link Source="Given" SourcePin="Value" TargetPin="AnimationReversed" Expression="1"/>"#
         XCTAssertEqual(try stepped(properties: #"<property name="AnimationInterval" value="20"/>"#, bindings: back), 0)
     }
+
+    /// A follower (`AnimationFrameIndex` bound to another animator's) draws the frame its leader
+    /// draws: the one the leader keeps when it keeps one, else the clock's. Sharp GF-777's left
+    /// antenna rod follows its right one, which a script sets to frame 25 and which folds one frame
+    /// at a time while its own frame gates it on; read off the clock, the left rod wound round three
+    /// times while the right one folded once.
+    func testAFollowerDrawsTheFrameItsLeaderDraws() throws {
+        let gate = #"<link Source="Rod" SourcePin="AnimationFrameIndex" TargetPin="Accessibility" Expression="value&gt;0 and value&lt;26"/>"#
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls>
+            <control class="Animator" name="Rod"><properties><property name="Bindings">\(gate)</property>
+              <property name="AnimationInterval" value="20"/><property name="AnimationReversed" value="True"/>
+              <property name="Skin" value="Rod"/><property name="PlaceInfo" margins="0,0,0,0" Size="10,10"/></properties></control>
+            <control class="Animator" name="Mirror"><properties><property name="Bindings">
+              <link Source="Rod" SourcePin="AnimationFrameIndex" TargetPin="Accessibility" Expression="0"/>
+              <link Source="Rod" SourcePin="AnimationFrameIndex" TargetPin="AnimationFrameIndex"/></property>
+              <property name="AnimationInterval" value="100"/><property name="AnimationReversed" value="True"/>
+              <property name="Skin" value="Rod"/><property name="PlaceInfo" margins="20,0,0,0" Size="10,10"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, files: [("Rod.img", AIMPTestProject.picture(10, 270, frames: 27))])
+        let rod = try XCTUnwrap(skin.index.animators["Rod"])
+        let mirror = try XCTUnwrap(skin.index.animators["Mirror"])
+        var host = AIMPSkinHostState()
+        // Where the clock alone would put the rod somewhere else than the frame it keeps.
+        host.feedback.clock = 1234.567
+        for kept in [25, 17, 1, 0] {
+            var state = AIMPSkinState()
+            state.animation["Rod"].frame = kept
+            let flow = AIMPSkinDataflow(skin: skin, host: host, state: state)
+            XCTAssertEqual(flow.animatorFrame(rod, frames: 27), kept)
+            XCTAssertEqual(flow.animatorFrame(mirror, frames: 27), kept, "the mirror on the rod's frame \(kept)")
+        }
+    }
 }
