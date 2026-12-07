@@ -92,20 +92,6 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
 
-    func testEachEdgeDocksItsItemsByLevel() throws {
-        let form = try AIMPTestProject.node("""
-        <layout><items>
-          <item name="Boxes"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="2"/></properties></item>
-          <item name="Caption"><properties><property name="Alignment" value="laTop"/></properties></item>
-          <item name="Deck"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="1"/></properties></item>
-          <item name="Amplifier"><properties><property name="Alignment" value="laBottom"/></properties></item>
-        </items></layout>
-        """)
-        let items = form.child("items")?.children("item") ?? []
-        XCTAssertEqual(AIMPSkinAlignment.levelOrder(items.map(AIMPSkinItem.Layout.init)).map { items[$0]["name"] }, ["Amplifier", "Caption", "Deck", "Boxes"],
-                       "level 0 docks first, against the edge; the top bar keeps its place between them")
-    }
-
     func testClientsHoldWhatTheyNeed() throws {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.
@@ -221,7 +207,8 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// own size, and the run moves on by the slot: hm Touch's 30-px title-bar fill, 227 px above its
     /// display, stood 424 px tall over the display instead. Seen in AIMP 5.40 on `laTop` and with no
     /// `Alignment`; the other edges follow the same rule. What is left once docked items overrun
-    /// their holder is still read standardised, as before: a client there keeps its margins' room.
+    /// their holder is no room: a client there has none, under the deck at its margins, not the
+    /// overrun read flipped (ad-repo/nullplayer#896).
     @MainActor func testAnItemPulledBackByItsMarginsKeepsItsSize() throws {
         func rects(_ children: String) throws -> [String: CGRect] {
             let skin = try AIMPSkinScriptTests.skin(form: """
@@ -250,7 +237,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try rects(item("Loose", nil, margins: "10,-50,10,0"))["Loose"], CGRect(x: 10, y: -50, width: 180, height: 30),
                        "an item with no `Alignment` alike")
         let over = try rects(item("Deck", "laTop", margins: "0,0,0,0", size: "200,130") + item("Fill", "laClient", margins: "5,5,5,5"))
-        XCTAssertEqual(over["Fill"], CGRect(x: 5, y: 105, width: 190, height: 20), "the 30 px the deck overran, less the margins")
+        XCTAssertEqual(over["Fill"], CGRect(x: 5, y: 135, width: 190, height: 0), "no room: under the 130-px deck, at its margins")
     }
 
     /// A main form gives the form docked in it at least its site's `SizeMinimal`: the deck docked

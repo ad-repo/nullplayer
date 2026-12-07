@@ -85,15 +85,25 @@ enum AIMPSkinAlignment {
         aggregate(item, children: children) { $0.layout.slot(sizeOf($0)) }
     }
 
-    /// The order AIMP docks `items` in: each `Alignment`'s items by `AlignmentLevel`, level 0 first,
-    /// so against its edge (Denon Classic Style's amplifier under its equalizer under its deck; a
-    /// playlist's tool bar under its captions); which alignment goes first stays in document order.
-    static func levelOrder(_ items: [AIMPSkinItem.Layout]) -> [Int] {
-        let docks = items.map(\.dock)
-        let levels = items.map(\.level)
-        var queues = Dictionary(grouping: items.indices, by: { docks[$0] })
-            .mapValues { $0.sorted { (levels[$0], $0) < (levels[$1], $1) }[...] }
-        return items.indices.map { queues[docks[$0]]!.popFirst()! }
+    /// The order AIMP 5.40 docks `items` in: top bars and items with no `Alignment` (one queue), then
+    /// bottom bars, then left and right panels, whatever the document order or `AlignmentLevel`, so
+    /// top and bottom bars span the item and the panels stand between them (BLACK ONIX's title row,
+    /// no `Alignment`, first in its screen, over the two side panels: ad-repo/nullplayer#896). Each
+    /// by `AlignmentLevel`, level 0 first, so against its edge (Denon Classic Style's amplifier under
+    /// its equalizer under its deck; a playlist's tool bar under its captions), then in document
+    /// order. Tops before bottoms and left with right in one queue are unmeasured: they tell only
+    /// where bars overflow. Clients and `laNone` items, laid in what is left, come last.
+    static func dockOrder(_ items: [AIMPSkinItem.Layout]) -> [Int] {
+        func phase(_ dock: AIMPSkinDock?) -> Int {
+            switch dock {
+            case .top?, nil: return 0
+            case .bottom?: return 1
+            case .left?, .right?: return 2
+            case .client?, .none?: return 3
+            }
+        }
+        func key(_ i: Int) -> (Int, Int, Int) { (phase(items[i].dock), items[i].level, i) }
+        return items.indices.sorted { key($0) < key($1) }
     }
 
     /// Several `laClient` items share `rect`, side by side (one above another when `vertical`), in

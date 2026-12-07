@@ -183,8 +183,8 @@ extension AIMPSkinAIMP3 {
             }
             let dock = AIMPSkinDock(["top": "laTop", "bottom": "laBottom", "left": "laLeft", "right": "laRight", "client": "laClient"][
                 source.align ?? "top"] ?? "laTop")
-            // Its level among its docked siblings, as AIMP's conversion writes it: the layout orders by
-            // it, also where a form's or frame's own items come in another order.
+            // Its level among its docked siblings, as AIMP's conversion writes it: the layout orders each
+            // edge's items by it, also where a form's or frame's own items come in another order.
             let level = Int(source.level ?? "") ?? 0
             // The playlist frame's top dock is its caption while it floats: AIMP 5.40 shows it only
             // undocked (its conversion binds it `not PlaylistFrame.Docked`), and NullPlayer docks the
