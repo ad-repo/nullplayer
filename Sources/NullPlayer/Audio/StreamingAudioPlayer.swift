@@ -436,7 +436,16 @@ class StreamingAudioPlayer {
     
     /// Track whether we have a queued track for gapless playback
     private var _hasQueuedTrack: Bool = false
-    
+
+    /// The action waiting for AudioStreaming to report this URL started (see `runWhenStarted`).
+    private var startAction: (url: String, run: () -> Void)?
+
+    /// Runs `action` once AudioStreaming reports `url` started. Queueing has to wait for that
+    /// start: its startup clears the library's queue, so a successor queued earlier is dropped.
+    func runWhenStarted(_ url: URL, _ action: @escaping () -> Void) {
+        startAction = (url.absoluteString, action)
+    }
+
     /// Whether there's a track queued for gapless playback
     var hasQueuedTrack: Bool {
         return _hasQueuedTrack
@@ -965,6 +974,10 @@ extension StreamingAudioPlayer: AudioPlayerDelegate {
     func audioPlayerDidStartPlaying(player: AudioPlayer, with entryId: AudioEntryId) {
         NSLog("StreamingAudioPlayer: Started playing entry: %@", entryId.id.redactingSensitiveURLQueryItems)
         hasReportedFormat = false  // Reset for new track (including gapless queue transitions)
+        if let pending = startAction, pending.url == entryId.id {
+            startAction = nil
+            pending.run()
+        }
         delegate?.streamingPlayerDidChangeState(.playing)
     }
     

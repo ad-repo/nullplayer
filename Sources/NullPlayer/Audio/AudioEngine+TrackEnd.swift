@@ -313,7 +313,10 @@ extension AudioEngine {
             NSLog("Gapless: Skipping - casting is active")
             return
         }
-        
+
+        // A station's end is a disconnect to RadioManager, so nothing queues behind one.
+        guard currentTrack?.isRadioOrigin != true else { return }
+
         guard !repeatEnabled || shuffleEnabled else {
             // For repeat single track, we'll handle it in trackDidFinish
             return
@@ -388,6 +391,13 @@ extension AudioEngine {
         if gaplessPlaybackEnabled && !sweetFadeEnabled { scheduleNextTrackForGapless() }
     }
 
+    /// Repeat One replays the current track, so a successor already scheduled behind it has to come
+    /// off the node. Re-seeking the current track unschedules it, as a queue edit does.
+    func dropLocalSuccessorForRepeatOne() {
+        guard repeatEnabled, !shuffleEnabled, localGaplessSuccessor != nil else { return }
+        seek(to: currentTime)
+    }
+
     /// Calculate the index of the next track based on shuffle/repeat settings
     func calculateNextTrackIndex() -> Int {
         guard !playlist.isEmpty else { return -1 }
@@ -402,9 +412,10 @@ extension AudioEngine {
 
     /// Whether `track` can be fed straight into the pipeline now playing, as gapless and Sweet
     /// Fades do. Both bypass `loadTrack`, so anything it would route elsewhere (a video, a
-    /// placeholder, the other pipeline) is left to the end-of-track advance.
+    /// placeholder, the other pipeline, a station, which `loadTrack` activates in RadioManager)
+    /// is left to the end-of-track advance.
     static func canHandOff(to track: Track, fromStreaming isStreamingPlayback: Bool) -> Bool {
-        track.playbackRoute == (isStreamingPlayback ? .streaming : .local)
+        track.playbackRoute == (isStreamingPlayback ? .streaming : .local) && !track.isRadioOrigin
     }
 
     func clearCrossfadeDeclineLatch() {

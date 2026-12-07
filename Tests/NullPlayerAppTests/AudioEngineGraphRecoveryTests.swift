@@ -174,6 +174,39 @@ final class AudioEngineGraphRecoveryTests: XCTestCase {
         }
     }
 
+    /// A Play held for graph recovery plays the track the user picked, even when a drag moves its
+    /// row before the retry runs.
+    func testPlayTrackHeldForGraphRecoveryFollowsTheTrackThroughADrag() throws {
+        let urls = try (0..<3).map { _ in try TestAudioFile.temporaryWAV(seconds: 10) }
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        let recovery = AudioGraphRecoveryCoordinator()
+        let engine = AudioEngine(audioGraphRecovery: recovery)
+        defer {
+            recovery.cancelScheduledWork()
+            engine.stop()
+        }
+        let tracks = urls.enumerated().map { Track(url: $0.element, title: "Track \($0.offset)") }
+        engine.playNow(tracks)
+        XCTAssertEqual(engine.currentTrack?.id, tracks[0].id)
+
+        holdGraphRebuild(of: engine, recovery: recovery)
+        engine.playTrack(at: 1)
+        guard case .playTrack(let heldID) = recovery.pendingIntent else {
+            return XCTFail("Play was held as \(String(describing: recovery.pendingIntent)), not as Play Track")
+        }
+        XCTAssertEqual(heldID, tracks[1].id)
+
+        // Moves the held track from row 1 to row 2 and the other one up into row 1.
+        engine.moveTrack(from: 2, to: 1)
+        XCTAssertEqual(engine.playlist[2].id, tracks[1].id)
+
+        recovery.setFaultInjectorForTesting(nil)
+        waitUntil("the held track plays after recovery") {
+            engine.currentTrack?.id == tracks[1].id && engine.state == .playing
+        }
+    }
+
     /// A held Play Now keeps Play Now's rules when it replays: an unreadable file is not skipped
     /// into the queue the user already had, and the inserted track is taken back out.
     func testHeldPlayNowOfAnUnreadableFileTakesItBackOutAfterRecovery() throws {

@@ -31,7 +31,8 @@ const uint32_t *GoomCore_update(GoomCore *core, const int16_t *pcm);
 /// a Goom 2k4 core, made then and freed when another effect is forced.
 void GoomCore_forceEffect(GoomCore *core, int index);
 /// Reseeds Goom's own random choices (scene and effect changes), which upstream seeds from the
-/// pixel buffer's address, so a run can be repeated exactly. For tests.
+/// pixel buffer's address, so a run can be repeated exactly. For tests. 2k4 is not covered: its
+/// core seeds itself from its pixel address when it is first updated, so this seed does not repeat it.
 void GoomCore_seed(GoomCore *core, int seed);
 /// Holding stops Goom changing the effect itself; a forced effect still lands. Everything else
 /// (speed, centre, scope, colours) keeps following the music. The exception is 2k4: its core

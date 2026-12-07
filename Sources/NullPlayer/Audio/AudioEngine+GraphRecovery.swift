@@ -29,16 +29,20 @@ extension AudioEngine {
                 // deferred state early opens a window where playback paths see a ready
                 // gate and schedule onto a graph that has not been rebuilt yet.
                 self.audioGraphRecovery.startNewRecoveryCycle()
-
-                guard CastManager.shared.activeSession == nil, !self.isAnyCastingActive else {
-                    self.audioGraphRecovery.deferRebuild()
-                    NSLog("AudioEngine: Deferring graph rebuild while cast routing is active")
-                    return
-                }
-
-                self.rebuildAudioGraph()
+                self.rebuildAudioGraphUnlessCastActive()
             }
         }
+    }
+
+    /// Rebuilds the local graph, or defers the rebuild while cast routing is active. Every
+    /// scheduled rebuild goes through here, so none of them can touch the graph under a cast.
+    private func rebuildAudioGraphUnlessCastActive() {
+        guard CastManager.shared.activeSession == nil, !isAnyCastingActive else {
+            audioGraphRecovery.deferRebuild()
+            NSLog("AudioEngine: Deferring graph rebuild while cast routing is active")
+            return
+        }
+        rebuildAudioGraph()
     }
 
     /// Whether playing this track renders through the local AVAudioEngine graph.
@@ -98,7 +102,10 @@ extension AudioEngine {
         switch intent {
         case .play:
             play()
-        case .playTrack(let index):
+        case .playTrack(let trackID):
+            // By ID: a drag while the request was held moves the row, not the track. A track
+            // removed meanwhile has nothing to play.
+            guard let index = playlist.firstIndex(where: { $0.id == trackID }) else { return }
             playTrack(at: index)
         case .playNow(let request):
             if request.isInPlace(in: playlist) {
@@ -176,8 +183,10 @@ extension AudioEngine {
         return true
     }
 
-    /// Replace every local node; none of the failed graph's audio units are reused.
-    private func replaceFailedAudioGraph() -> Bool {
+    /// Replace the local nodes of the failed graph. The WMP WOW node is the one kept: it is
+    /// re-attached, as `testReplacementCarriesTheSRSNodeIntoTheNewGraph` pins. Returns the format
+    /// the new graph was connected with, or nil when it could not be built.
+    private func replaceFailedAudioGraph() -> AVAudioFormat? {
         audioGraphNeedsReplacement = true
         audioGraphRecovery.deferRebuild()
         NSLog("AudioEngine: Replacing failed local audio graph")
@@ -219,7 +228,7 @@ extension AudioEngine {
         let attached = NPObjCExceptionCatch({
             self.attachLocalGraph()
         }, &exceptionError)
-        guard attached else { return false }
+        guard attached else { return nil }
         playerNode.volume = 1
         crossfadePlayerNode.volume = 0
         playerNode.pan = balance
@@ -227,7 +236,7 @@ extension AudioEngine {
         var volumeError: NSError?
         guard NPObjCExceptionCatch({
             self.engine.mainMixerNode.outputVolume = outputVolume
-        }, &volumeError) else { return false }
+        }, &volumeError) else { return nil }
 
         // Restore routing without changing the user's persisted device preference. A device
         // that went away is the most common cause of the failure being recovered from here,
@@ -248,9 +257,9 @@ extension AudioEngine {
         }
         let format = engine.outputNode.inputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0,
-              reconnectAudioGraph(format: format) else { return false }
+              reconnectAudioGraph(format: format) else { return nil }
         audioGraphNeedsReplacement = false
-        return true
+        return format
     }
 
     /// A configuration change delivered while `rebuildAudioGraph()` is mutating the graph is
@@ -269,13 +278,13 @@ extension AudioEngine {
         NSLog("AudioEngine: Output format changed during rebuild (%@ -> %@); rebuilding again",
               connectedFormat.description, current.description)
         audioGraphRecovery.scheduleConfigurationChange { [weak self] in
-            self?.rebuildAudioGraph()
+            self?.rebuildAudioGraphUnlessCastActive()
         }
     }
 
     /// Rebuild the audio graph with the new output format
     /// Called after a device change that affects the audio format
-    func rebuildAudioGraph() {
+    private func rebuildAudioGraph() {
         audioGraphRecovery.beginRebuild()
         isRebuildingAudioGraph = true
         var connectedFormat: AVAudioFormat?
@@ -293,9 +302,10 @@ extension AudioEngine {
         let shouldRescheduleLocalTrack = !isStreamingPlayback && audioFile != nil
         let resumePosition: TimeInterval = (wasPlaying || wasPaused) ? currentPosition : 0
 
-        // Get new format from the updated output device
+        // Get new format from the updated output device. A graph awaiting replacement is judged
+        // by the fresh engine's format in replaceFailedAudioGraph(), never by the failed one's.
         let mixerFormat = engine.mainMixerNode.outputFormat(forBus: 0)
-        guard mixerFormat.sampleRate > 0, mixerFormat.channelCount > 0 else {
+        guard audioGraphNeedsReplacement || (mixerFormat.sampleRate > 0 && mixerFormat.channelCount > 0) else {
             // beginRebuild() cancelled any pending retry, so this path has to re-arm one or
             // a device that is still settling never gets rebuilt. The graph has not been
             // mutated yet and playback state is untouched, so no intent is recorded here —
@@ -333,7 +343,7 @@ extension AudioEngine {
         // A caught exception can leave the graph partially disconnected. Retrying
         // mutations on that same graph indefinitely cannot repair its audio units.
         if audioGraphNeedsReplacement || !disconnectAudioGraphForRebuild() || !reconnectAudioGraph(format: mixerFormat) {
-            guard replaceFailedAudioGraph() else {
+            guard let replacementFormat = replaceFailedAudioGraph() else {
                 if wasPlaying && !isStreamingPlayback {
                     audioGraphRecovery.addPendingIntentIfAbsent(.play)
                 }
@@ -346,9 +356,13 @@ extension AudioEngine {
                 scheduleDeferredAudioGraphRebuildRetry()
                 return
             }
+            connectedFormat = replacementFormat
+        } else {
+            // The format read once above, which is the one the graph was connected with. A
+            // second read here could already report a device change that landed mid-rebuild.
+            connectedFormat = mixerFormat
         }
         audioGraphRecovery.finishRebuild()
-        connectedFormat = engine.mainMixerNode.outputFormat(forBus: 0)
 
         if tapWasInstalled {
             installSpectrumTap(format: nil)
@@ -409,5 +423,12 @@ extension AudioEngine {
         }
 
     }
-    
+
+#if DEBUG
+    /// Recovery tests drive a real graph rebuild through this hook. Production code reaches the
+    /// rebuild only through the recovery entry points above.
+    func rebuildAudioGraphForTesting() {
+        rebuildAudioGraph()
+    }
+#endif
 }

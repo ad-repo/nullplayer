@@ -3,7 +3,7 @@ import Foundation
 /// A requested playback action held until the local AVAudioEngine graph is usable.
 enum AudioGraphRecoveryIntent {
     case play
-    case playTrack(index: Int)
+    case playTrack(trackID: UUID)
     case playNow(PlayNowRequest)
     case loadTrack(index: Int, intent: PlaybackState = .stopped, transport: TrackLoadTransport = .init())
     case loadLocalImmediate(index: Int)

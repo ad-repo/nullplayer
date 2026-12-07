@@ -68,10 +68,6 @@ extension Notification.Name {
 // Kept out of release builds: recovery tests need to drive a real AVAudioEngine
 // graph without making test controls part of AudioEngine's production surface.
 extension AudioEngine {
-    func rebuildAudioGraphForTesting() {
-        rebuildAudioGraph()
-    }
-
     func setAudioGraphFileForTesting(_ file: AVAudioFile, state: PlaybackState, position: TimeInterval) {
         audioFile = file
         self.state = state
@@ -489,6 +485,7 @@ class AudioEngine {
     var repeatEnabled: Bool = false {
         didSet {
             clearCrossfadeDeclineLatch()
+            dropLocalSuccessorForRepeatOne()
             notifyPlaybackOptionsChanged()
         }
     }

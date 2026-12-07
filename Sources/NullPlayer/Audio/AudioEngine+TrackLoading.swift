@@ -556,9 +556,9 @@ extension AudioEngine {
             EmbyPlaybackReporter.shared.trackStarted(trackId: embyId, serverId: serverId, duration: trackDuration)
         }
 
-        // Queue the successor now, as a local load does (M103). AudioStreaming's play(url:) has
-        // already replaced its queue synchronously, so the successor lands behind this track.
-        scheduleNextTrackForGapless()
+        // Queue the successor once AudioStreaming reports this track started (M103). Its startup
+        // clears the library's queue, so a successor queued before that start was dropped.
+        streamingPlayer?.runWhenStarted(track.url) { [weak self] in self?.scheduleNextTrackForGapless() }
 
         NSLog("  Created StreamingAudioPlayer, starting playback with EQ")
     }

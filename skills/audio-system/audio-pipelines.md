@@ -17,7 +17,7 @@ When enabled via **Playback Options → Gapless Playback**, the engine pre-sched
 Local playback completion must use `scheduleFile(_:at:completionCallbackType:completionHandler:)` with `.dataPlayedBack`. Do not use the deprecated three-parameter form; its completion handler fires before audio finishes playing.
 
 **Streaming (Plex/Subsonic/Jellyfin/Emby):**
-1. Uses the AudioStreaming library's `queue(url:)` method to pre-buffer the next streaming track, from the moment a stream loads (`loadStreamingTrack`, after `play(url:)` has replaced the library's queue) and again after each handoff. Before M103 only the handoff queued one, so the first stream of a run always ended with a gap
+1. Uses the AudioStreaming library's `queue(url:)` method to pre-buffer the next streaming track, once AudioStreaming reports the stream started (`StreamingAudioPlayer.runWhenStarted`, set by `loadStreamingTrack`) and again after each handoff. The start is the wait: AudioStreaming's startup clears its queue, so a successor queued straight after `play(url:)` was dropped. Before M103 only the handoff queued one, so the first stream of a run always ended with a gap. A station (`isRadioOrigin`) neither queues nor is queued behind
 2. The queued track plays immediately when the current track finishes
 3. Only works when both current and next tracks are streaming (can't cross pipelines)
 

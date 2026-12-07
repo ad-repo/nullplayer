@@ -357,7 +357,9 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
             engine.scheduledGaplessTrackIDForTesting == next.id
         }, object: nil)
         wait(for: [scheduled], timeout: 2)
+        let generation = engine.playbackGeneration
         engine.moveTrack(from: 2, to: 0)
+        XCTAssertEqual(engine.playbackGeneration, generation, "a row-only move must not re-seek the playing track")
         XCTAssertEqual(engine.scheduledGaplessTrackIDForTesting, next.id)
         XCTAssertNil(engine.pendingGaplessTrackIDForTesting)
         let changed = expectation(forNotification: .audioTrackDidChange, object: engine) { _ in

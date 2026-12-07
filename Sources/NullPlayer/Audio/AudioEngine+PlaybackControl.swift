@@ -729,11 +729,14 @@ extension AudioEngine {
             // Increment generation to invalidate old completion handlers
             playbackGeneration += 1
 
-            // Stop current playback
+            // Stop current playback. That unschedules any gapless successor, so its record goes and
+            // the one after the current track is queued again below.
             playerNode.stop()
+            clearGaplessSuccessor()
 
             // Schedule from the new position with a new completion handler
             guard scheduleLocalFile(file, fromTrackPosition: seekTime, generation: playbackGeneration) else { return }
+            scheduleNextTrackForGapless()
 
             // Resume if was playing
             if wasPlaying {
