@@ -159,5 +159,7 @@ final class AIMPSkinResourceTests: XCTestCase {
         XCTAssertEqual(AIMPSkinColor.argb(delphi: 0x0033_66CC), 0xFFCC_6633, "$00BBGGRR, opaque")
         XCTAssertEqual(AIMPSkinColor.argb(delphi: 0x80FF_0000), 0x80FF_0000, "the top byte set: ARGB already")
         XCTAssertEqual(AIMPSkinColor.argb(delphi: 0xFF00_0005), 0xFFFF_FFFF, "a system colour (the window's)")
+        XCTAssertEqual(AIMPSkinColor.argb(delphi: 0x1FFF_FFFF), 0, "clNone: clear")
+        XCTAssertEqual(AIMPSkinColor.argb(delphi: 0x2000_0000), 0, "clDefault: clear")
     }
 }

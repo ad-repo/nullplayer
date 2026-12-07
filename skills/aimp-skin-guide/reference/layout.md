@@ -96,7 +96,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 5. An item paints its `Color`, then its `Texture` as the picture fills (`format.md` § ACLIMG32:
    nine-sliced, tiled or centred). A colour is a number (the property's `value`, LX-tix; a nested `Value`, Unsquareable) or a
    `TACLResourceColor` by `ID`, which may name another (`Skin.Color.Content.Background` →
-   `….Dark`: the themes scripts switch by repointing).
+   `….Dark`: the themes scripts switch by repointing). An item of any class bound to a `State`
+   shows the frame of its texture that the binding reads, as AIMP 5.40 does: X-Metal's `MainDock`
+   (`LayoutTexture`), Sento Dark Elegance's equalizer panel (its "EQ DISABLED" frame while the
+   equalizer is off), FLAT DARK's and Tascam Fireone's window borders (frame 1 while the window is
+   active). An `.acs3` colour is a Delphi one, `$00BBGGRR` and opaque (`AIMPSkinDialect.delphiColors`).
 6. A sizable main form opens at its `Schema.xml` `InitialSize` (Pandemic's 920×640); one with no
    picture to size it (flat fills only) at the least its docked parts' `SizeMinimal`s allow; a docked item
    whose `AutoSize` is False keeps its own size whatever it holds. A tabbed group whose active page
@@ -139,6 +143,7 @@ keep the margins' proportion. Margins on an unanchored side are stale from the e
 | `SpectrumDisplay` | `ColumnsCount` bars `ColumnsIndent` apart, heights from the spectrum, in `Color` |
 | `VisualDisplay` (AIMP 2: `MultiDisplay`) | the visualization screen, in the mode `AIMPVisualMode` holds: NullPlayer's spectrum (the default), a scope, analog VU meters (PeppyMeter's `vintage` face), or off, which leaves the skin's picture behind it (Hameleon's logo) showing. `acVisualNext` / `acVisualPrev` (AIMP 2's VisNext and VisPrev keys) step it; the choice is kept per skin (`AIMPSkinStore`); `AIMP_RENDER_VISUAL=<mode>` renders one |
 | `CoverArtDisplay` | the playing track's artwork filling its rect inside its mask frame, blurred by `BlurLevel` (Soot's backdrop) |
+| `EqualizerDisplay` | its `Skin`, the preamp level as a line in `ColorPreamp` and the bands as a smooth curve in `ColorCurve`, ±12 dB over its height; a clear colour, or `.acs3`'s `clNone`, draws no line |
 | `BlurredGlass` | what is drawn under it so far, blurred by `BlurLevel` (0–100), inside its skin's `MaskFrame` (on the control's `Skin` or its resource), tinted by its `Color` |
 | `SpectrogramDisplay` | the spectrum over the last seconds (`AIMPSkinSpectrogram`): newest at the right edge (`FlipHorizontally`: left), 33.5 px a second; frequency up from the bottom (`FlipVertically`: down) on AIMP's scale (100 Hz 1.8% up, 1 kHz 17.4%, 10 kHz 75.5%, the top near 22 kHz); `ColorBackground` blended toward `ColorContent` by level, over its `Skin`. Its link makes no difference (Dark's `LevelL` panels show the same). The runtime keeps 30 s of the 75-band spectrum, only for a skin with one |
 | `PageSelector` | a cell a frame wide for each page of the group its `Action` link's `Pages` names, from its top left; the shown page's in frame 1, the rest frame 0; a click on a cell shows its page (M5, Red Bias, A4, Soot) |

@@ -10,7 +10,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     func testTwoFrameMainDockReadsItsPlaylistSite() throws {
         let skin = try Self.skin()
         guard case .item(let dock)? = skin.index.byName["MainDock"] else { return XCTFail("no MainDock") }
-        XCTAssertEqual(dock.className, "LayoutTexture", "the painter picks the frame a LayoutTexture's State reads")
+        XCTAssertEqual(dock.className, "LayoutTexture", "named as AIMP's conversion writes it; its State picks the frame")
         XCTAssertEqual(dock.bindings["State"]?.source, "PlaylistFrame")
         XCTAssertEqual(dock.bindings["State"]?.pin, "Visibility")
     }
