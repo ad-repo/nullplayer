@@ -227,6 +227,30 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(inset, state: AIMPSkinState()), inset.naturalSize(form: nil)?.width)
     }
 
+    /// A fixed bar spans the side panels, which dock after it, so it holds the window to its width
+    /// beside them too: AIMP 5.40 keeps Olimp 004's playlist at its 398-px top deck, between its
+    /// side bars, however its edge is dragged. A fixed client between the panels is only the middle.
+    func testAFixedBarHoldsTheWidthBesideSidePanels() throws {
+        func skin(_ alignment: String?) throws -> AIMPSkin {
+            let align = alignment.map { #"<property name="Alignment" value="\#($0)"/>"# } ?? ""
+            let form = """
+            <layout><items>
+              <item name="Left"><properties><property name="Alignment" value="laLeft"/><property name="Size" value="20,50"/></properties></item>
+              <item class="LayoutContainer" name="Deck"><properties><property name="SizeMinimal" value="398,60"/>
+                <property name="AllowResizeByWidth" value="False"/>\(align)</properties></item>
+              <item name="Right"><properties><property name="Alignment" value="laRight"/><property name="Size" value="20,50"/></properties></item>
+            </items></layout>
+            """
+            return try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
+        }
+        let unaligned = try skin(nil)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(unaligned, state: AIMPSkinState()), 398, "no Alignment, as Olimp's deck")
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(unaligned, state: AIMPSkinState()), unaligned.naturalSize(form: nil)?.width)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(try skin("laTop"), state: AIMPSkinState()), 398)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(try skin("laBottom"), state: AIMPSkinState()), 398)
+        XCTAssertNil(AIMPSkinRenderer.fixedWidth(try skin("laClient"), state: AIMPSkinState()), "a client: the middle")
+    }
+
     func testDeclaredPlacementReadsSideAndOffset() throws {
         func placement(_ value: String, _ margins: String) throws -> AIMPSkin.Companion.DeclaredPlacement? {
             .init(try AIMPTestProject.node("<property name=\"Placement\" value=\"\(value)\" margins=\"\(margins)\"/>"))
