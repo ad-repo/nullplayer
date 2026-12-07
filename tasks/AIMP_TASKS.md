@@ -417,3 +417,15 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     `drawKey`, the hit rect and the mask all read the placed rect. **Done when** each class is checked
     against AIMP 5.40, those AIMP draws whole are drawn so through one layout rule, and no
     capture-matched window is further from AIMP.
+61. **A library window's group pane and search box show the window's border texture** (Sento EQ
+    fix, 2026-12-07). In the probe's render of FLAT DARK v2.1.2's `LibraryFrame`, nothing fills the
+    group-tree pane or its search box, so the window texture shows through: black before, accent
+    blue since an item's `State` picks its texture's frame (the border's active frame is solid
+    blue, centre included). AIMP 5.40 fills both grey (51,51,51) and shows the blue only as a 1-px
+    border (`out/review-896/fam/act3` captures, active and inactive). The live app hosts
+    NullPlayer's browser there (round-4 item 1), which may cover it. **Done when** the live
+    FLAT DARK library shows no texture through the pane, as AIMP's capture does.
+62. **AIMP draws an equalizer display's curve dotted while the equalizer is off** (Sento EQ fix,
+    2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance (EQ off, flat) show
+    the curve as a dotted line; NullPlayer draws it solid. **Done when** an `EqualizerDisplay`
+    draws as AIMP 5.40 does in both states, checked on a skin captured with the equalizer on.

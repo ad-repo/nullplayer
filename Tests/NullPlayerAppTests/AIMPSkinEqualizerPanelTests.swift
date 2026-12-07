@@ -14,7 +14,10 @@ final class AIMPSkinEqualizerPanelTests: XCTestCase {
             """)
         let kind = AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:],
                                     dialect: delphi ? .init(delphiColors: true) : .modern)
-        guard case .equalizer(let preamp, let curve) = kind else { throw XCTSkip("not an equalizer display: \(kind)") }
+        guard case .equalizer(let preamp, let curve) = kind else {
+            XCTFail("not an equalizer display: \(kind)")
+            throw CocoaError(.featureUnsupported)
+        }
         return (preamp, curve)
     }
 
@@ -25,6 +28,9 @@ final class AIMPSkinEqualizerPanelTests: XCTestCase {
         XCTAssertEqual(lines.curve, 0xFFD2_BB7E)
         XCTAssertEqual(lines.preamp, 0xFF44_4444)
         XCTAssertEqual(try display(curve: "0", preamp: "0", delphi: true).curve, 0xFF00_0000, "clBlack, not clear")
+        let none = try display(curve: "536870912", preamp: "536870911", delphi: true)
+        XCTAssertNil(none.preamp, "clNone draws no line")
+        XCTAssertNil(none.curve, "clDefault draws no line")
     }
 
     /// `.acs4` on: ARGB, where a colour with no alpha is clear and draws nothing.
