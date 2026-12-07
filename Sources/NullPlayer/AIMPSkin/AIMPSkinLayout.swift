@@ -322,7 +322,14 @@ final class AIMPSkinLayout {
             if let name = item.name { autoHidden.insert(name) }
             return false
         }
-        var free = rect
+        // What the docked items leave, as its four edges, not a `CGRect`: once bars overflow the item
+        // its height goes negative, which a `CGRect` reads flipped (its `minY` above its origin), so
+        // later bars were placed from the wrong edge and a client stood over the bars. Gilly AIO's
+        // playlist, laid out in a 94-px window while its size was searched (190 px of bars on top),
+        // read 190 px tall and stopped the search there. What is left is never less than none.
+        var top = rect.minY, bottom = rect.maxY, left = rect.minX, right = rect.maxX
+        func across() -> CGFloat { max(0, right - left) }
+        func down() -> CGFloat { max(0, bottom - top) }
         // Docked and run items, placed in their slots; clients' shares of what is left, inset below.
         var placed: [Int: CGRect] = [:]
         var shared: [Int: CGRect] = [:]
@@ -347,8 +354,8 @@ final class AIMPSkinLayout {
             let (w, h) = slot(child)
             switch child.layout.dock {
             case .top?:
-                placed[i] = inSlot(child, x: free.minX, y: free.minY, width: free.width, height: h)
-                free = CGRect(x: free.minX, y: free.minY + h, width: free.width, height: free.height - h)
+                placed[i] = inSlot(child, x: left, y: top, width: across(), height: h)
+                top += h
             case nil:
                 // Items with no `Alignment` run down from the top with the top bars, in their turn, whatever
                 // the parent's `LayoutDirection` (Soot's 50-px caption bar over its three transport keys, laid
@@ -356,7 +363,8 @@ final class AIMPSkinLayout {
                 // what remains once every edge has docked. Where negative margins pull one back over the run
                 // (TEAC CD-RW890's NEXT key: 20 px tall with -20 above, beside PREV, 20 tall with -84 above),
                 // its slot is 0 or less: it is placed all the same, sits at its margins (`inSlot`), and the run
-                // moves on by the slot.
+                // moves on by the slot. A `laTop` bar, in the same queue, keeps its own height: the growth
+                // below and the fill are seen only on items with no `Alignment`.
                 let ih = size(child).height
                 // Once a page down it has been turned, at least as tall as what it then holds needs:
                 // Kantaris-Teyp's 37-px `Ana2` holds its cassette page, and the track-info and wave
@@ -367,27 +375,23 @@ final class AIMPSkinLayout {
                     if least > ih { run += least - ih }
                 }
                 if run > 0 || ih > 0 {
-                    placed[i] = inSlot(child, x: free.minX, y: free.minY, width: free.width, height: run)
-                    free = CGRect(x: free.minX, y: free.minY + run, width: free.width, height: free.height - run)
+                    placed[i] = inSlot(child, x: left, y: top, width: across(), height: run)
+                    top += run
                 }
             case .bottom?:
-                placed[i] = inSlot(child, x: free.minX, y: free.maxY - h, width: free.width, height: h)
-                free.size.height -= h
+                placed[i] = inSlot(child, x: left, y: bottom - h, width: across(), height: h)
+                bottom -= h
             case .left?:
-                placed[i] = inSlot(child, x: free.minX, y: free.minY, width: w, height: free.height)
-                free = CGRect(x: free.minX + w, y: free.minY, width: free.width - w, height: free.height)
+                placed[i] = inSlot(child, x: left, y: top, width: w, height: down())
+                left += w
             case .right?:
-                placed[i] = inSlot(child, x: free.maxX - w, y: free.minY, width: w, height: free.height)
-                free.size.width -= w
+                placed[i] = inSlot(child, x: right - w, y: top, width: w, height: down())
+                right -= w
             default:
                 break
             }
         }
-        // What the docked items leave, none where they overflow the item: a `CGRect` with a negative
-        // height reads flipped (its `minY` above its origin), and a client given one stood over the
-        // bars instead of having no room. Gilly AIO's playlist, laid out in a 94-px window while its
-        // size was searched (tops first, 190 px of bars), read 190 px tall and stopped the search there.
-        free = CGRect(x: free.origin.x, y: free.origin.y, width: max(0, free.size.width), height: max(0, free.size.height))
+        let free = CGRect(x: left, y: top, width: across(), height: down())
         var clients = items.indices.filter { placed[$0] == nil && items[$0].layout.room == .shares }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
@@ -416,7 +420,8 @@ final class AIMPSkinLayout {
         }
         return items.enumerated().map { i, item in
             if let rect = placed[i] { return (item, rect) }
-            // Inset by its margins in less room than they take, none either, not a flipped rect.
+            // An item laid in what is left, inset by more margin than that has, has no room either,
+            // not a flipped rect.
             let rect = item.layout.inset(shared[i] ?? free)
             return (item, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
         }

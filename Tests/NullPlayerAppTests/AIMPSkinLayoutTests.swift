@@ -92,20 +92,6 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
 
-    func testEachEdgeDocksItsItemsByLevel() throws {
-        let form = try AIMPTestProject.node("""
-        <layout><items>
-          <item name="Boxes"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="2"/></properties></item>
-          <item name="Caption"><properties><property name="Alignment" value="laTop"/></properties></item>
-          <item name="Deck"><properties><property name="Alignment" value="laBottom"/><property name="AlignmentLevel" value="1"/></properties></item>
-          <item name="Amplifier"><properties><property name="Alignment" value="laBottom"/></properties></item>
-        </items></layout>
-        """)
-        let items = form.child("items")?.children("item") ?? []
-        XCTAssertEqual(AIMPSkinAlignment.dockOrder(items.map(AIMPSkinItem.Layout.init)).map { items[$0]["name"] }, ["Caption", "Amplifier", "Deck", "Boxes"],
-                       "level 0 docks first, against the edge; tops before bottoms (unmeasured: it tells only on overflow)")
-    }
-
     func testClientsHoldWhatTheyNeed() throws {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.

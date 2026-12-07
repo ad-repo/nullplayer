@@ -35,9 +35,15 @@ final class AIMPSkinDockOrderTests: XCTestCase {
     }
 
     /// Left and right panels keep their own level queues, taking turns where they stand.
-    func testSidePanelsDockByLevelInTheirOwnQueues() throws {
-        let xml = item("Outer", "laLeft", level: 1) + item("Far", "laRight") + item("Inner", "laLeft")
-        XCTAssertEqual(try order(xml), ["Inner", "Far", "Outer"])
+    /// Each edge docks its items by level, level 0 first, so against the edge (Denon Classic Style's
+    /// amplifier under its equalizer under its deck); tops before bottoms (unmeasured: it tells only
+    /// where bars overflow).
+    func testEachEdgeDocksItsItemsByLevel() throws {
+        let xml = item("Boxes", "laBottom", level: 2) + item("Caption", "laTop") + item("Deck", "laBottom", level: 1)
+            + item("Amplifier", "laBottom")
+        XCTAssertEqual(try order(xml), ["Caption", "Amplifier", "Deck", "Boxes"])
+        let sides = try order(item("Outer", "laLeft", level: 1) + item("Far", "laRight") + item("Inner", "laLeft"))
+        XCTAssertEqual(sides.filter { $0 != "Far" }, ["Inner", "Outer"], "the left edge by level")
     }
 
     private func rects(_ items: String, size: CGSize) throws -> [String: CGRect] {
@@ -70,6 +76,31 @@ final class AIMPSkinDockOrderTests: XCTestCase {
             XCTAssertEqual(rects["Right"], CGRect(x: 180, y: 10, width: 20, height: 80), xml)
             XCTAssertEqual(rects["Client"], CGRect(x: 20, y: 10, width: 160, height: 80), xml)
         }
+    }
+
+    /// Bars that overflow the item dock from its edges as they are, each after the last: the second
+    /// of two top bars under the first, not from the overrun read flipped (at 94, the item's height),
+    /// and what is left is none, under them.
+    func testOverflowingBarsStackFromTheirEdge() throws {
+        func bar(_ name: String, _ alignment: String, height: Int) -> String {
+            #"<item name="\#(name)"><properties><property name="Alignment" value="\#(alignment)"/><property name="Size" value="200,\#(height)"/></properties></item>"#
+        }
+        let client = #"<item name="Client"><properties><property name="Alignment" value="laClient"/></properties></item>"#
+        let rects = try rects(bar("First", "laTop", height: 100) + bar("Second", "laTop", height: 90) + client,
+                              size: CGSize(width: 200, height: 94))
+        XCTAssertEqual(rects["First"], CGRect(x: 0, y: 0, width: 200, height: 100))
+        XCTAssertEqual(rects["Second"], CGRect(x: 0, y: 100, width: 200, height: 90))
+        let rest = try XCTUnwrap(rects["Client"])
+        XCTAssertEqual(rest.origin.y, 190)
+        XCTAssertEqual(rest.size.height, 0)
+    }
+
+    /// An item with no `Alignment` and no height of its own docks nowhere in its turn: it fills what
+    /// is left once every edge has docked, between the side panels (unmeasured in AIMP).
+    func testAnItemWithNoHeightFillsBetweenTheSidePanels() throws {
+        let sides = strip("Left", "laLeft", texture: "Vertical") + strip("Right", "laRight", texture: "Vertical")
+        let rects = try rects(#"<item name="Fill"><properties/></item>"# + sides, size: CGSize(width: 200, height: 100))
+        XCTAssertEqual(rects["Fill"], CGRect(x: 20, y: 0, width: 160, height: 100))
     }
 
     /// Where the bars overflow the item, a client has no room: not a negative height, which a

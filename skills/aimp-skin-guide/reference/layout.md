@@ -56,10 +56,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 2. Items with no `Alignment` run down from the top with the `laTop` bars, one queue, whatever the
    `LayoutDirection` (Soot's caption bar over its transport keys), so over the side panels too
    (BLACK ONIX's title row); a zero height falls through to step 3.
-3. `laClient` items get what remains, none where the bars overflow the item (not the overrun read as
-   a flipped `CGRect`: Gilly AIO's playlist read 190 px tall in a 94-px window while its size was
-   searched); one inset by more margin than its room has none either. Several share it along the parent's `LayoutDirection`
-   (`ldHorizontal` by default: 398 corpus rows of clients constrained in width without one, 54 in
+3. `laClient` items get what remains, none where the bars overflow the item (the layout keeps what
+   is left as four edges, not a `CGRect`, which reads a negative height flipped: Gilly AIO's
+   playlist read 190 px tall in a 94-px window while its size was searched, and bars after an
+   overflowing one were placed from the wrong edge); one inset by more margin than its room has
+   none either. Several share it along the parent's `LayoutDirection` (`ldHorizontal` by default: 398 corpus rows of clients constrained in width without one, 54 in
    height), in `AlignmentLevel` order: each takes its `Size`, else the larger of its `SizeMinimal`
    and what it holds needs (LX-tix's cover beside its info panel), and those whose `SizeMaximal`
    allows split the rest evenly (`AIMPSkinAlignment.share`: Office 2016's ribbon groups, Red Bias's
