@@ -275,7 +275,10 @@ formats retain their off-main, just-in-time fade-boundary open. If an Opus handl
 keep outgoing audio through EOF rather than starting a full decode or a late fade. Stop/source
 changes cancel the owner's slot. The local gapless successor is one value
 (`localGaplessSuccessor`: file and track ID), and `clearGaplessSuccessor()` drops it with any
-pending preparation. Handoff looks the track's row up by ID. Queue edits that change the next track discard pending or
+pending preparation; Stop drops it too, since stopping the node discards what was scheduled.
+Turning Repeat One on takes a scheduled or opening successor off; changing Repeat or Shuffle
+otherwise re-prepares the successor the new order names (`reconcileLocalSuccessorWithPlaybackOrder`).
+Handoff looks the track's row up by ID. Queue edits that change the next track discard pending or
 already scheduled old successors and prepare the new boundary; a scheduled one is unscheduled by
 re-seeking the current track, because `AVAudioPlayerNode` cannot drop a single segment.
 
@@ -287,7 +290,9 @@ Sweet Fades does the same at the last ramp step (each completion looks up `cross
 target removed mid-fade cancels the fade and ends the outgoing track through `trackDidFinish`
 (`abandonCrossfadeTarget`). The local successor (`localGaplessSuccessor`) is held by ID too, so a
 drag that only moves its row leaves it scheduled; an edit that changes which track is next drops it
-(M105). Resolved
+(M105). A library track added twice keeps one ID, so `playlistRow(of:preferring:)` takes the row the
+queue expects (the next row at a handoff, the clicked row for a Play held for graph recovery) while
+it still holds that ID; only a copy that was also dragged can resolve to its twin. Resolved
 tracks go in through `replaceTrack(id:with:)`, which returns the row the ID holds now or nil: the
 restore pass, a played placeholder (`placeholderResolutionTasks` is keyed by ID) and the stale-URL
 retry all use it. No queue edit has to remap any of these. Measured 2026-12-06 in the debug build: a

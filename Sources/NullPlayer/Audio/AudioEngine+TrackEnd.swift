@@ -83,7 +83,7 @@ extension AudioEngine {
 
         // Check if we have a gaplessly pre-scheduled next track (local files)
         if gaplessPlaybackEnabled, let successor = localGaplessSuccessor,
-           let successorRow = playlistRow(of: successor.trackID) {
+           let successorRow = playlistRow(of: successor.trackID, preferring: calculateNextTrackIndex()) {
             // Gapless transition - the next file is already scheduled
             currentIndex = successorRow
             commitShufflePlaybackAdvance(to: currentIndex)
@@ -391,11 +391,13 @@ extension AudioEngine {
         if gaplessPlaybackEnabled && !sweetFadeEnabled { scheduleNextTrackForGapless() }
     }
 
-    /// Repeat One replays the current track, so a successor already scheduled behind it has to come
-    /// off the node. Re-seeking the current track unschedules it, as a queue edit does.
-    func dropLocalSuccessorForRepeatOne() {
-        guard repeatEnabled, !shuffleEnabled, localGaplessSuccessor != nil else { return }
-        seek(to: currentTime)
+    /// Repeat or Shuffle changed what follows the current track. Under Repeat One nothing may be
+    /// scheduled or still opening behind it: re-seeking the current track unschedules a successor,
+    /// as a queue edit does. Any other mode needs the successor the new order names.
+    func reconcileLocalSuccessorWithPlaybackOrder() {
+        guard repeatEnabled, !shuffleEnabled else { return refreshLocalGaplessSuccessor() }
+        gaplessPreparation.reset()
+        if localGaplessSuccessor != nil { seek(to: currentTime) }
     }
 
     /// Calculate the index of the next track based on shuffle/repeat settings

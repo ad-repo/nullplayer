@@ -362,10 +362,11 @@ extension AudioEngine {
     /// A streaming stop needs no guard: `AudioPlayer.stop()` records `.userAction` before its finish
     /// callback, and `StreamingAudioPlayer` forwards only `.eof` / `.none` as an end of stream.
     private func haltAudioOutput() {
-        gaplessPreparation.reset()
         playbackGeneration += 1
         streamingPlayer?.stop()
         playerNode.stop()
+        // The stop discarded any successor scheduled behind the track, so its record goes too.
+        clearGaplessSuccessor()
         resetLocalCrossfadeStateForDirectPlayback()
     }
 

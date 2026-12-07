@@ -192,7 +192,7 @@ final class AudioEngineGraphRecoveryTests: XCTestCase {
 
         holdGraphRebuild(of: engine, recovery: recovery)
         engine.playTrack(at: 1)
-        guard case .playTrack(let heldID) = recovery.pendingIntent else {
+        guard case .playTrack(let heldID, _) = recovery.pendingIntent else {
             return XCTFail("Play was held as \(String(describing: recovery.pendingIntent)), not as Play Track")
         }
         XCTAssertEqual(heldID, tracks[1].id)
@@ -204,6 +204,30 @@ final class AudioEngineGraphRecoveryTests: XCTestCase {
         recovery.setFaultInjectorForTesting(nil)
         waitUntil("the held track plays after recovery") {
             engine.currentTrack?.id == tracks[1].id && engine.state == .playing
+        }
+    }
+
+    /// A library track added twice keeps one ID, so a held Play of the second copy replays that
+    /// copy, not the first row holding the ID.
+    func testPlayTrackHeldForGraphRecoveryKeepsTheCopyOfARepeatedTrack() throws {
+        let urls = try (0..<3).map { _ in try TestAudioFile.temporaryWAV(seconds: 10) }
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        let recovery = AudioGraphRecoveryCoordinator()
+        let engine = AudioEngine(audioGraphRecovery: recovery)
+        defer {
+            recovery.cancelScheduledWork()
+            engine.stop()
+        }
+        let repeated = Track(url: urls[0], title: "Repeated")
+        engine.playNow([repeated, Track(url: urls[1]), repeated, Track(url: urls[2])])
+        XCTAssertEqual(engine.playlist.filter { $0.id == repeated.id }.count, 2)
+
+        holdGraphRebuild(of: engine, recovery: recovery)
+        engine.playTrack(at: 2)
+        recovery.setFaultInjectorForTesting(nil)
+        waitUntil("the second copy plays after recovery") {
+            engine.currentIndex == 2 && engine.state == .playing
         }
     }
 

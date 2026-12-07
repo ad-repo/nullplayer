@@ -477,6 +477,7 @@ class AudioEngine {
             } else {
                 clearShufflePlaybackState()
             }
+            reconcileLocalSuccessorWithPlaybackOrder()
             notifyPlaybackOptionsChanged()
         }
     }
@@ -485,7 +486,7 @@ class AudioEngine {
     var repeatEnabled: Bool = false {
         didSet {
             clearCrossfadeDeclineLatch()
-            dropLocalSuccessorForRepeatOne()
+            reconcileLocalSuccessorWithPlaybackOrder()
             notifyPlaybackOptionsChanged()
         }
     }
@@ -644,14 +645,18 @@ class AudioEngine {
     /// The row of the queued streaming successor, or nil once it has left the queue. Either way the
     /// ID is spent: a nil row sends the advance down the normal path, which loads the next row.
     func takeStreamingGaplessSuccessorRow() -> Int? {
-        let row = playlistRow(of: streamingGaplessSuccessorID)
+        let row = playlistRow(of: streamingGaplessSuccessorID, preferring: calculateNextTrackIndex())
         streamingGaplessSuccessorID = nil
         return row
     }
 
-    /// The row a queued successor or fade target holds now, or nil once it has left the queue.
-    func playlistRow(of id: UUID?) -> Int? {
-        id.flatMap { uuid in playlist.firstIndex { $0.id == uuid } }
+    /// The row a queued successor or fade target holds now, or nil once it has left the queue. A
+    /// library track added twice keeps one ID, so `expected` wins while it still holds that track.
+    // ponytail: a duplicate that is also dragged can still resolve to its twin; per-row IDs fix it.
+    func playlistRow(of id: UUID?, preferring expected: Int? = nil) -> Int? {
+        guard let id else { return nil }
+        if let expected, playlist.indices.contains(expected), playlist[expected].id == id { return expected }
+        return playlist.firstIndex { $0.id == id }
     }
     
     /// Generation counter to track which completion handler is valid

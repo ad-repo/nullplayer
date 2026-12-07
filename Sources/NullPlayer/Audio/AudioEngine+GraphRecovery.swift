@@ -102,10 +102,10 @@ extension AudioEngine {
         switch intent {
         case .play:
             play()
-        case .playTrack(let trackID):
+        case .playTrack(let trackID, let row):
             // By ID: a drag while the request was held moves the row, not the track. A track
             // removed meanwhile has nothing to play.
-            guard let index = playlist.firstIndex(where: { $0.id == trackID }) else { return }
+            guard let index = playlistRow(of: trackID, preferring: row) else { return }
             playTrack(at: index)
         case .playNow(let request):
             if request.isInPlace(in: playlist) {

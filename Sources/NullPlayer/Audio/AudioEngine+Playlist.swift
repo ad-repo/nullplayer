@@ -132,7 +132,7 @@ extension AudioEngine {
 
         if !wasCasting, AudioEngine.playbackUsesLocalAudioGraph(playlist[index]) {
             guard rebuildAudioGraphIfDeferredAfterCast() else {
-                deferPlaybackIntentUntilAudioGraphReady(.playTrack(trackID: playlist[index].id))
+                deferPlaybackIntentUntilAudioGraphReady(.playTrack(trackID: playlist[index].id, row: index))
                 return
             }
         }

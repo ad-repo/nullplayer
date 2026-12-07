@@ -360,7 +360,7 @@ class StreamingAudioPlayer {
     func play(url: URL) {
         NSLog("StreamingAudioPlayer: Playing URL: %@", url.redacted)
         hasReportedFormat = false  // Reset for new track
-        _hasQueuedTrack = false     // Clear any previous queue state
+        queuedURL = nil             // Clear any previous queue state
         bpmDetector.reset()         // Reset BPM for new track
         pausedSeekTime = nil
         routeOutput()
@@ -410,7 +410,8 @@ class StreamingAudioPlayer {
         pausedSeekTime = nil
         cancelConnectWatchdog()
         player.stop()
-        _hasQueuedTrack = false  // Queue is cleared on stop
+        queuedURL = nil  // Queue is cleared on stop
+        startAction = nil  // A start reported after Stop must not queue a successor
         clearSpectrum()
     }
     
@@ -434,8 +435,8 @@ class StreamingAudioPlayer {
     
     // MARK: - Gapless Queue
     
-    /// Track whether we have a queued track for gapless playback
-    private var _hasQueuedTrack: Bool = false
+    /// The URL queued for gapless playback, until it starts or AudioStreaming drops it.
+    private var queuedURL: URL?
 
     /// The action waiting for AudioStreaming to report this URL started (see `runWhenStarted`).
     private var startAction: (url: String, run: () -> Void)?
@@ -448,15 +449,18 @@ class StreamingAudioPlayer {
 
     /// Whether there's a track queued for gapless playback
     var hasQueuedTrack: Bool {
-        return _hasQueuedTrack
+        return queuedURL != nil
     }
     
     /// Queue a URL for gapless playback after current track
     /// Uses AudioStreaming's built-in queue API
+    /// AudioStreaming appends every call, so a URL already queued is not queued again: the track
+    /// would play twice.
     func queue(url: URL) {
+        guard queuedURL != url else { return }
         NSLog("StreamingAudioPlayer: Queueing URL for gapless: %@", url.redacted)
         player.queue(url: url)
-        _hasQueuedTrack = true
+        queuedURL = url
     }
     
     /// Clear all queued tracks (e.g., when playlist changes or Sweet Fades takes over)
@@ -464,7 +468,7 @@ class StreamingAudioPlayer {
         NSLog("StreamingAudioPlayer: Clearing queue")
         // AudioStreaming clears queue on stop, but we may be playing
         // The queue is cleared when the current track finishes naturally
-        _hasQueuedTrack = false
+        queuedURL = nil
     }
     
     /// Check if player is in a recoverable state
@@ -1014,6 +1018,8 @@ extension StreamingAudioPlayer: AudioPlayerDelegate {
     
     func audioPlayerDidCancel(player: AudioPlayer, queuedItems: [AudioEntryId]) {
         NSLog("StreamingAudioPlayer: Cancelled with %d queued items", queuedItems.count)
+        // The library dropped its queue (a new track's startup clears it), so nothing is queued.
+        if queuedItems.contains(where: { $0.id == queuedURL?.absoluteString }) { queuedURL = nil }
     }
     
     func audioPlayerDidReadMetadata(player: AudioPlayer, metadata: [String: String]) {
