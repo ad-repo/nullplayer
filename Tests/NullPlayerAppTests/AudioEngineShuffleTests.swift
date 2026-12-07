@@ -231,6 +231,19 @@ final class AudioEngineShuffleTests: XCTestCase {
         XCTAssertEqual(engine.takeStreamingGaplessSuccessorRow(), 0)
     }
 
+    /// A stale-URL refresh replaces the queued successor with a track under a fresh ID. The handoff
+    /// must still find its row, not fall through to the next one.
+    func testStreamingSuccessorFollowsARefreshedReplacement() {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(makePlaceholderTracks(count: 3))
+        let ids = engine.playlist.map(\.id)
+        let refreshed = makePlaceholderTracks(count: 1)[0]
+
+        engine.debugQueueStreamingSuccessorForTesting(ids[2])
+        XCTAssertEqual(engine.replaceTrack(id: ids[2], with: refreshed), 2)
+        XCTAssertEqual(engine.takeStreamingGaplessSuccessorRow(), 2)
+    }
+
     /// Next onto a restored placeholder makes it current, so `play()` resolves it. Skipped, the
     /// outgoing track stayed current and Next resumed it while the highlight moved on (#583).
     func testNextMakesAPlaceholderCurrent() {

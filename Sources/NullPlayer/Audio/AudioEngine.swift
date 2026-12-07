@@ -4366,6 +4366,10 @@ class AudioEngine {
         guard let index = playlistRow(of: id) else { return nil }
         clearCrossfadeDeclineLatch()
         playlist[index] = track
+        // A resolve or refresh gives the track a fresh ID; a queued successor or fade target that
+        // held the old one follows the replacement, so its handoff still finds the row.
+        if streamingGaplessSuccessorID == id { streamingGaplessSuccessorID = track.id }
+        if crossfadeTargetID == id { crossfadeTargetID = track.id }
         playlistDidChange()
         return index
     }
@@ -4411,6 +4415,9 @@ class AudioEngine {
                 guard self.playlist.first(where: { $0.id == placeholder.id })?.isStreamingPlaceholder == true else { return }
 
                 guard let resolvedTrack else {
+                    // The failure is shown in the readout of the track on screen; a placeholder a queue
+                    // edit has moved behind the current track must not put its error there.
+                    guard self.currentTrack?.id == placeholder.id else { return }
                     let message = "Cannot refresh streaming URL for \(placeholder.title)"
                     let error = NSError(
                         domain: "AudioEngine",
