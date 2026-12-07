@@ -291,8 +291,10 @@ target removed mid-fade cancels the fade and ends the outgoing track through `tr
 (`abandonCrossfadeTarget`). The local successor (`localGaplessSuccessor`) is held by ID too, so a
 drag that only moves its row leaves it scheduled; an edit that changes which track is next drops it
 (M105). A library track added twice keeps one ID, so `playlistRow(of:preferring:)` takes the row the
-queue expects (the next row at a handoff, the clicked row for a Play held for graph recovery) while
-it still holds that ID; only a copy that was also dragged can resolve to its twin. Resolved
+queue expects (the next row at a gapless handoff or a Sweet Fade's completion, the clicked row for a
+Play held for graph recovery) while it still holds that ID; only a copy that was also dragged can
+resolve to its twin. The local gapless handoff restarts `playbackStartDate` with `_currentTime`:
+`currentTime` is `_currentTime` plus the time since that date, and a re-seek reads it. Resolved
 tracks go in through `replaceTrack(id:with:)`, which returns the row the ID holds now or nil: the
 restore pass, a played placeholder (`placeholderResolutionTasks` is keyed by ID) and the stale-URL
 retry all use it. No queue edit has to remap any of these. Measured 2026-12-06 in the debug build: a

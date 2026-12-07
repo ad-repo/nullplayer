@@ -135,7 +135,7 @@ extension AudioEngine {
             completion: { [weak self] in
                 guard let self else { return }
                 // The target's row as it is now: a drag mid-fade moves it.
-                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                guard let row = self.playlistRow(of: self.crossfadeTargetID, preferring: self.calculateNextTrackIndex()) else {
                     self.abandonCrossfadeTarget()
                     return
                 }
@@ -190,7 +190,7 @@ extension AudioEngine {
             },
             completion: { [weak self] in
                 guard let self else { return }
-                guard let row = self.playlistRow(of: self.crossfadeTargetID) else {
+                guard let row = self.playlistRow(of: self.crossfadeTargetID, preferring: self.calculateNextTrackIndex()) else {
                     self.abandonCrossfadeTarget()
                     return
                 }

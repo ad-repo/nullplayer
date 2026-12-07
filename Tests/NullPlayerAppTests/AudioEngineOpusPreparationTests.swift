@@ -367,6 +367,7 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
         }
         wait(for: [changed], timeout: 6)
         XCTAssertEqual(engine.currentIndex, 2)
+        XCTAssertLessThan(engine.currentTime, 1, "the clock restarts at the handoff, not at the previous track's start")
     }
 
     /// Repeat One takes the successor off the node; leaving it queues the successor again.

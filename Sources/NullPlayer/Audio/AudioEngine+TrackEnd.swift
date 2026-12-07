@@ -91,6 +91,7 @@ extension AudioEngine {
             currentTrack = playlist[currentIndex]
             _currentTime = 0
             lastReportedTime = 0
+            playbackStartDate = Date()  // The local clock counts from here, not the previous track's start
             localGaplessSuccessor = nil
 
             // Notify delegate of track change
