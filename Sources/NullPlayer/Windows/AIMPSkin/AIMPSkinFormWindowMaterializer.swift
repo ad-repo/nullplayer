@@ -203,7 +203,20 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             topLeft.y -= (crop.minY - fitted.minY) * view.uiScale
         }
         windows[name]?.crop = crop
-        Self.fit(form.window, to: view, topLeft: topLeft)
+        // A programmatic move: `windowDidMove` would otherwise snap the window, moving what it draws
+        // and keeping the snapped place as the user's.
+        WindowManager.shared.withProgrammaticWindowFrameChange { Self.fit(form.window, to: view, topLeft: topLeft) }
+    }
+
+    /// The deck's whole canvas on screen (y up), though its window shows only what it draws: nil
+    /// before its skin has laid it out, or while its window is not fitted to what it draws.
+    private static func canvas(of deck: NSWindow) -> CGRect? {
+        guard let view = deck.contentView as? AIMPSkinMainView ?? (deck.contentView as? AIMPSkinWindowContent)?.skin else { return nil }
+        let crop = view.contentRect, size = view.sizing.canvas, scale = view.uiScale
+        guard size.width > 0, size.height > 0, CGRect(origin: .zero, size: size).contains(crop),
+              abs(deck.frame.width - crop.width * scale) < 1, abs(deck.frame.height - crop.height * scale) < 1 else { return nil }
+        let top = deck.frame.maxY + crop.minY * scale
+        return CGRect(x: deck.frame.minX - crop.minX * scale, y: top - size.height * scale, width: size.width * scale, height: size.height * scale)
     }
 
     /// From the window's top-left to its form canvas's, in points (y up): the crop's place in the canvas.
@@ -279,7 +292,14 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         } else {
             let deckFrame = manager.dockingFrame(of: deck)
             var frame = manager.dockingFrame(of: window)
-            frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
+            if let canvas = Self.canvas(of: deck), let view = views[form.name],
+               let topLeft = form.canvasTopLeft(beside: canvas, width: view.sizing.canvas.width * scale, scale: scale) {
+                // Canvas on canvas, as AIMP places it; then to its visible edges, for `clearOf`.
+                let inset = canvasInset(form.name), insets = manager.dockingInsets(of: window)
+                frame.origin = NSPoint(x: topLeft.x - inset.x + insets.left, y: topLeft.y - inset.y - window.frame.height + insets.bottom)
+            } else {
+                frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
+            }
             if form.declaredPlacement?.keepsOnScreen != false, let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
                 let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(manager.dockingFrame(of:))
                 frame = Self.clearOf(others, frame, on: screen, deck: deckFrame)
