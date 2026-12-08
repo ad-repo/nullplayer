@@ -379,6 +379,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         skinView.uiScale = scale
         fitWindow(fromDockingFrame: docking)
         forms.apply(scale: scale, keeping: places, by: ratio, beside: window)
+        forms.recordPlaces()
     }
 
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? {
@@ -565,7 +566,12 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
 
     /// The deck's window, or the form's, refits.
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
-        if view === skinView { fitWindow(fromDockingFrame: oldDocking) } else { forms.fitWindow(of: view, showing: oldShown) }
+        if view === skinView {
+            fitWindow(fromDockingFrame: oldDocking)
+            forms.recordPlaces()
+        } else {
+            forms.fitWindow(of: view, showing: oldShown)
+        }
     }
 
     /// A form that starts or stops drawing anything shows or hides its window.

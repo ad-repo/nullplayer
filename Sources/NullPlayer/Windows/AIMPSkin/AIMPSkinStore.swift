@@ -17,8 +17,8 @@ struct AIMPSkinStore {
 
         private var windows: SkinWindowStore { SkinWindowStore(defaults: defaults, keys: .aimp) }
 
-        /// Where the user last left the form window: its top-left's offset from the deck's top-left
-        /// (screen points, y up). Kept beside the deck, not on the screen: the deck stays where it is
+        /// Where the user last left the form window: its canvas's top-left from the deck canvas's, in
+        /// skin pixels (y up), as AIMP's windows are canvases (`AIMPSkinMainView.canvasTopLeft`). Kept beside the deck, not on the screen: the deck stays where it is
         /// across a skin switch, so a place on the screen put Kantaris's speakers on another monitor
         /// from the deck they were left docked to.
         func offset(window: String) -> CGPoint? { windows.origin(skin: name, window: window) }
@@ -72,10 +72,10 @@ struct AIMPSkinStore {
 }
 
 extension SkinWindowStore.Keys {
-    /// AIMP's form-window offsets from the deck, each form's canvas from the deck's canvas
-    /// (`AIMPSkinMainView.canvasTopLeft`), as AIMP's windows are canvases: a new key, as the offsets
-    /// of the windows' drawn parts kept before would be read as the canvases', and not `.wmz`'s
+    /// AIMP's form-window offsets from the deck, each form's canvas from the deck's canvas in skin
+    /// pixels (`AIMPSkinStore.Skin.offset(window:)`): a new key, as the screen-point offsets of the
+    /// windows' drawn parts kept before would be read as the canvases', and not `.wmz`'s
     /// screen origins either, which read as offsets would scatter the windows. Which forms show is
     /// `AIMPSkinStore`'s visibility record, so the open-windows key is never written.
-    static let aimp = Self(origins: "aimpFormCanvasOffsets", openWindows: "aimpOpenViews")
+    static let aimp = Self(origins: "aimpFormCanvasPlaces", openWindows: "aimpOpenViews")
 }

@@ -8,6 +8,8 @@ import XCTest
 final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     private var deck: SkinnedBorderlessWindow!
     private var deckView: AIMPSkinMainView!
+    /// The form views' delegate, refitting their windows as the controller does.
+    private var forms: FormsDelegate!
 
     override func setUp() async throws {
         deck = SkinnedBorderlessWindow(contentRect: NSRect(x: 800, y: 400, width: 100, height: 40),
@@ -23,6 +25,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         deck.orderOut(nil)
         deck = nil
         deckView = nil
+        forms = nil
     }
 
     func testAFormGetsAWindowOnlyOnceItIsWanted() throws {
@@ -149,12 +152,10 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(window.frame.minY, deck.frame.maxY, "standing on the deck")
         let base = window.frame.minY, left = window.frame.minX
 
-        let shown = view.shownRect
         runtime.state.script["Rod"].visible = true
         view.renderNow()
-        try waitUntil { view.contentRect.height == 30 }
-        // As the controller does when a form's view changes size (`skinViewDidChangeDisplaySize`).
-        materializer.fitWindow(of: view, showing: shown)
+        // Refitted through the view's delegate, as the controller refits it.
+        try waitUntil { view.contentRect.height == 30 && window.frame.height == 30 * scale }
         XCTAssertEqual(window.frame.height, 30 * scale)
         XCTAssertEqual(window.frame.minY, base, "grown up from the deck, not down over it")
         XCTAssertEqual(window.frame.minX, left)
@@ -193,11 +194,9 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertLessThan(left - screen.minX, 15, "within snapping reach of the screen's edge")
         XCTAssertGreaterThan(left - screen.minX, 0)
 
-        let shown = view.shownRect
         runtime.state.script["Rod"].visible = true
         view.renderNow()
-        try waitUntil { view.contentRect.height == 30 }
-        materializer.fitWindow(of: view, showing: shown)
+        try waitUntil { view.contentRect.height == 30 && window.frame.height == 30 * view.uiScale }
         XCTAssertEqual(window.frame.minX, left, "held where the canvas stands, not snapped to the screen's edge")
         XCTAssertEqual(window.frame.minY, deck.frame.maxY)
     }
@@ -245,8 +244,75 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         view.renderNow()
         try waitUntil { !view.contentDirty }
         XCTAssertEqual(view.shownRect, shown, "the whole canvas shown either way")
-        materializer.fitWindow(of: view, showing: shown)
         XCTAssertEqual(window.frame, frame, "the rod shown inside a window that holds still")
+    }
+
+    /// At UI scale 2, beside a deck whose window shows its canvas from 20 px down: the panel's canvas
+    /// stands 2 x (100 - 50) = 100 pt right of the deck canvas's left edge, 2 x 11 = 22 pt below its
+    /// top, which is 2 x 20 = 40 pt above the deck window's.
+    func testAFormBesideTheDeckOpensCanvasOnCanvasAtScaleAndCrop() throws {
+        deckView.uiScale = 2
+        let (materializer, runtime) = try make(store(), panel: true, band: true)
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        try waitUntil { self.deckView.shownRect == CGRect(x: 0, y: 20, width: 100, height: 40) }
+        AIMPSkinFormWindowMaterializer.fit(deck, to: deckView)
+        XCTAssertEqual(deck.frame.height, 80, "the deck's window shows its drawn 40 px, at scale 2")
+        runtime.state.script["Panel"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Panel"))
+        XCTAssertEqual(window.frame.width, 220)
+        XCTAssertEqual(window.frame.minX, deck.frame.minX + 100)
+        XCTAssertEqual(window.frame.maxY, deck.frame.maxY + 40 - 22)
+    }
+
+    /// The user's place is kept in skin pixels, canvas from canvas: left at scale 2, it reopens at
+    /// scale 1 as far from the deck in skin pixels, half as far on screen; and the deck's canvas
+    /// moving under a form that stood still keeps its place again from where it stands.
+    func testTheUsersPlaceIsKeptInSkinPixels() throws {
+        let store = store()
+        deckView.uiScale = 2
+        var (materializer, runtime) = try make(store)
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        var window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        // Moved by the user, well clear of anything it would snap to.
+        window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
+        XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -150, y: -60))
+        // The deck moves; the form stands still: kept again from where it stands.
+        deck.setFrameOrigin(NSPoint(x: deck.frame.minX + 20, y: deck.frame.minY))
+        materializer.recordPlaces()
+        XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -160, y: -60))
+        materializer.teardown()
+
+        deckView.uiScale = 1
+        (materializer, runtime) = try make(store)
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 160, y: deck.frame.maxY - 60))
+    }
+
+    /// A UI scale change holds each form's canvas where it stood: a window showing its canvas from
+    /// 20 px down moves its corner with the scale, so the canvas does not (taken after the scale
+    /// changed, the window's corner read back to a canvas 20 px off).
+    func testAScaleChangeHoldsEachFormsCanvas() throws {
+        let (materializer, runtime) = try make(store(), antenna: .sizable)
+        defer { materializer.teardown() }
+        runtime.state.script["Rod"].visible = false
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Antenna"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Antenna"))
+        let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
+        XCTAssertEqual(view.shownRect.minY, 20, "the base alone shown")
+        let canvas = NSPoint(x: window.frame.minX, y: window.frame.maxY + 20)
+        materializer.apply(scale: 2)
+        XCTAssertEqual(window.frame.height, 20)
+        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY + 40), canvas)
     }
 
     /// `PreventExceedScreenEdges="0"`: the form opens where the skin puts it, past the screen's edge
@@ -303,14 +369,15 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
 
     private enum Antenna { case none, fixed, sizable }
 
-    private func make(_ store: AIMPSkinStore.Skin, docked: Bool = false, below: [String] = [], antenna: Antenna = .none, panel: Bool = false)
-        throws -> (AIMPSkinFormWindowMaterializer, AIMPSkinRuntime) {
-        let skin = try Self.skin(docked: docked, below: below, antenna: antenna, panel: panel)
+    private func make(_ store: AIMPSkinStore.Skin, docked: Bool = false, below: [String] = [], antenna: Antenna = .none, panel: Bool = false,
+                      band: Bool = false) throws -> (AIMPSkinFormWindowMaterializer, AIMPSkinRuntime) {
+        let skin = try Self.skin(docked: docked, below: below, antenna: antenna, panel: panel, band: band)
         let runtime = AIMPSkinRuntime(skin: skin, player: .probe, records: store)
         runtime.scripts.timing = .inline
         deckView.runtime = runtime
         let materializer = AIMPSkinFormWindowMaterializer()
-        materializer.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: nil)
+        forms = FormsDelegate(materializer)
+        materializer.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: forms)
         return (materializer, runtime)
     }
 
@@ -335,10 +402,16 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// the deck. `antenna` adds a 60x30 form above the deck, allowed past the screen's edge, of a
     /// 10-px rod at its top and a 10-px base at its foot, clear between them: one the user cannot
     /// size, or can. `panel` adds a 110x30 form right of the deck, margins 50,11,50,0, that the user
-    /// cannot size, drawn in its right 60 px: 50 clear px on the deck's side.
-    private static func skin(docked: Bool, below: [String] = [], antenna: Antenna = .none, panel: Bool = false) throws -> AIMPSkin {
+    /// cannot size, drawn in its right 60 px: 50 clear px on the deck's side. `band` stands the deck
+    /// on a 100x60 canvas, drawn in its lower 40 px: its window shows the canvas from 20 px down.
+    private static func skin(docked: Bool, below: [String] = [], antenna: Antenna = .none, panel: Bool = false, band: Bool = false) throws -> AIMPSkin {
         let site = docked ? #"<item class="LayoutDockSite" name="SpeakerSite"><properties><property name="Alignment" value="laRight"/><property name="ControlName" value="Speaker"/><property name="SizeMinimal" value="40,30"/></properties></item>"# : ""
-        let main = """
+        let main = band ? """
+        <layout><items><item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,60"/>
+          <property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/></properties>
+          <items><item name="Deck"><properties><property name="Alignment" value="laBottom"/><property name="Size" value="100,40"/><property name="Color" value="-1"/></properties></item></items>
+        </item></items></layout>
+        """ : """
         <layout><items>\(site)<item name="Deck"><properties><property name="Size" value="100,40"/>
           <property name="Color" value="-1"/></properties></item></items></layout>
         """
@@ -373,6 +446,22 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         """
         return try AIMPSkinLoader.load(data: project([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("Speaker.xml", speaker)]
                                                      + below.map { ("\($0).xml", unit) } + (antenna == .none ? [] : [("Antenna.xml", rods)]) + (panel ? [("Panel.xml", face)] : [])))
+    }
+
+    /// Refits a form's window when its view's display size changes, as `AIMPSkinMainWindowController`
+    /// does; asks nothing else.
+    private final class FormsDelegate: AIMPSkinMainViewDelegate {
+        weak var materializer: AIMPSkinFormWindowMaterializer?
+        let playlistCommands = AIMPSkinPlaylistMenuTarget()
+        init(_ materializer: AIMPSkinFormWindowMaterializer) { self.materializer = materializer }
+
+        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
+        func companionMenuItems() -> [NSMenuItem] { [] }
+        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
+            materializer?.fitWindow(of: view, showing: oldShown)
+        }
+        func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
     }
 
     /// A project file (`ACSJ`) of `entries`.
