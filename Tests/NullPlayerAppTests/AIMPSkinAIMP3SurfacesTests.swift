@@ -38,7 +38,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertEqual(natural.height, 24 + 30, "the deck's 20 + 4, then the playlist's 30")
         var state = AIMPSkinState()
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: state), natural)
-        state.override(visible: false, of: "PlaylistFrame", gateFrom: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        state.override(.visible, of: "PlaylistFrame", to: false, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: state), CGSize(width: natural.width, height: 24))
     }
 

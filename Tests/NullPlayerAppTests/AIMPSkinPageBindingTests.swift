@@ -3,7 +3,7 @@ import XCTest
 
 /// A tabbed group whose `ActivePage` is bound, turned by a click or a script: the binding sets the
 /// page as its source changes, and a turn holds until it next does (`AIMPSkinState.turn`,
-/// `AIMPSkinScript.Engine.pushPages`). Sharp GF-777's function switch (ad-repo/nullplayer#939).
+/// `AIMPSkinState.handBack`). Sharp GF-777's function switch (ad-repo/nullplayer#939).
 @MainActor
 final class AIMPSkinPageBindingTests: XCTestCase {
     /// A turn holds over the counter the page follows, the script bound to the page runs on it and
@@ -15,7 +15,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         engine.loaded()
         XCTAssertEqual(engine.flow.activePage("Function"), 0)
         var state = engine.state
-        state.turn("Function", to: 1, gateFrom: engine.flow)
+        state.turn("Function", to: 1, mirroring: true, flow: engine.flow)
         let clicked = Self.engine(on: skin, state: state)
         clicked.settle()
         XCTAssertEqual(clicked.flow.activePage("Function"), 1, "the click's page")
@@ -34,7 +34,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let engine = Self.engine(on: skin)
         engine.loaded()
         var state = engine.state
-        state.turn("Function", to: 2, gateFrom: engine.flow)
+        state.turn("Function", to: 2, mirroring: true, flow: engine.flow)
         let clicked = Self.engine(on: skin, state: state)
         clicked.settle()
         XCTAssertEqual(clicked.flow.activePage("Function"), 2, "held, the counter unmoved")
@@ -97,10 +97,10 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let skin = try Self.skin(follow: false, expression: "if(value, value, \(huge) * \(huge))")
         let engine = Self.engine(on: skin)
         engine.loaded()
-        XCTAssertNil(engine.flow.pageGate("Function"), "infinity is no page")
+        XCTAssertNil(engine.flow.boundPage("Function"), "infinity is no page")
         engine.setCounter("State", to: 1)
         engine.settle()
-        engine.state.turn("Function", to: 2, gateFrom: engine.flow)
+        engine.state.turn("Function", to: 2, mirroring: true, flow: engine.flow)
         engine.setCounter("State", to: 0)
         engine.settle()
         XCTAssertEqual(engine.flow.activePage("Function"), 2, "held over a binding that reads nothing")

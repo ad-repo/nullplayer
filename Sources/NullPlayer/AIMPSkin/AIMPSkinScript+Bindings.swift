@@ -158,9 +158,9 @@ extension AIMPSkinScript.Run {
             // Wrapping, as a click turns it (`AIMPSkinRuntime.turnPage`): `Value - 1` on page 0 is the last.
             let page = AIMPSkinDataflow.wrappedPage(AIMPSkinFormat.integer(flow.value(of: link)), count: pages.count)
             // A mirrored page's group turns with it, as on a click.
-            engine.state.turn(source, to: page, withMirrorIn: index, gateFrom: flow)
+            engine.state.turn(source, to: page, mirroring: true, flow: flow)
         } else if pin == "Visible" || pin == "Visibility" {
-            engine.state.override(visible: flow.value(source, pin) == 0, of: source, gateFrom: flow)
+            engine.state.override(.visible, of: source, to: flow.value(source, pin) == 0, flow: flow)
         } else if pin == "Position", skin.index.providers[source]?.kind.isCounter == true {
             // As a script's own move: a counter stopped by a limit passes it on, so this run is
             // undone with it and both run again, rather than the move being lost.

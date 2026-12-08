@@ -488,7 +488,7 @@ final class AIMPSkinRuntime {
     func showPage(_ group: String, _ page: Int) {
         let flow = self.flow
         var state = self.state
-        state.turn(group, to: page, withMirrorIn: skin.index, gateFrom: flow)
+        state.turn(group, to: page, mirroring: true, flow: flow)
         self.state = state
     }
 
@@ -506,7 +506,7 @@ final class AIMPSkinRuntime {
         guard !changes.isEmpty else { return }
         let flow = self.flow
         var state = self.state
-        for change in changes { state.override(visible: change.visible, of: change.name, gateFrom: flow) }
+        for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
         self.state = state
     }
 }

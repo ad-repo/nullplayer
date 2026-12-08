@@ -255,7 +255,7 @@ extension AIMPSkinScript.Run {
         guard isKnown(object) else { return }
         switch (object.kind, AIMPSkinScript.Property(path)) {
         case (_, .activePage):
-            engine.state.turn(name, to: AIMPSkinFormat.integer(value.number), gateFrom: engine.flow)
+            engine.state.turn(name, to: AIMPSkinFormat.integer(value.number), mirroring: false, flow: flow)
         case (.player(let provider), .position):
             setPlayer(provider, value.number)
         // Effects NullPlayer lacks only move their knobs.
@@ -288,12 +288,9 @@ extension AIMPSkinScript.Run {
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
-            // Taking the control over afresh, the script's value holds until its `Visibility`
-            // bindings next change from where they stand now (`AIMPSkinState.handBack`), not from the
-            // value last seen under an earlier override: Vega MP-120 swaps its stop key on every
-            // stop, and a gate value stale from the first swap would undo the second at once. The
-            // gate is taken as it stands now, so one that moves before the next frame still ends it.
-            engine.state.override(visible: value.number != 0, of: name, gateFrom: flow)
+            // Holds until its `Visibility` bindings next change from where they stand now
+            // (`AIMPSkinState+Overrides`).
+            engine.state.override(.visible, of: name, to: value.number != 0, flow: flow)
         case (_, .enabled):
             engine.state.script[name].timerEnabled = value.number != 0
             // As `Visible`'s: the timer's `Accessibility` gate as it stands now, so only a later

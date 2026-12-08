@@ -86,7 +86,7 @@ struct AIMPSkinDataflow {
 
     /// The page a group shows: what a key or script turned it to, else what its `ActivePage`
     /// binding reads, else the first. A turn holds until the binding's page changes
-    /// (`AIMPSkinState.turn`).
+    /// (`AIMPSkinState.handBack`).
     func activePage(_ group: String, depth: Int = 0) -> Int {
         memo.cached(\.pages, group, depth: depth) { readPage(group, depth: depth) }
     }
@@ -94,7 +94,7 @@ struct AIMPSkinDataflow {
     private func readPage(_ group: String, depth: Int) -> Int {
         let count = skin.index.groups[group]?.count ?? 0
         guard count > 0 else { return 0 }
-        let page = state.script[group].activePage ?? pageGate(group, depth: depth) ?? shownPage(group, depth: depth)
+        let page = state.script[group].activePage ?? boundPage(group, depth: depth) ?? shownPage(group, depth: depth)
             ?? skin.index.initialPages[group] ?? 0
         return min(max(page, 0), count - 1)
     }
