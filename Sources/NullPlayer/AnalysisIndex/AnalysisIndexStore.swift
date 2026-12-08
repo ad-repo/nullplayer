@@ -41,6 +41,10 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
     static let shared = AnalysisIndexStore()
 
     private(set) var db: Connection?
+    /// A read-only connection for the small main-thread reads (menu, sync start). `db`'s serial
+    /// queue holds for a whole bulk-write transaction, so reads on it would wait for the sync.
+    private var reader: Connection?
+    private var historyURL: URL?
     /// Whether `library.db` is attached as `hist`, so the play history can be joined.
     private(set) var hasHistory = false
     /// Serializes the queries, which rebuild shared temp tables (`AnalysisIndexQuery.swift`).
@@ -83,13 +87,25 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
             connection.createFunction("npkey", argumentCount: 1, deterministic: true) { args in
                 Self.key(args[0] as? String)
             }
-            if let historyDB, FileManager.default.fileExists(atPath: historyDB.path) {
-                try connection.attach(.uri(historyDB.path, parameters: [.mode(.readOnly)]), as: "hist")
-                hasHistory = true
-            }
+            historyURL = historyDB
+            attachHistoryIfNeeded()
+            reader = try Connection(url.path, readonly: true)
+            reader?.busyTimeout = 5
             db = connection
         } catch {
             NSLog("AnalysisIndexStore: Failed to open %@: %@", url.path, error.localizedDescription)
+        }
+    }
+
+    /// Attaches `library.db` as `hist` once it exists. Called at open, and again before each query
+    /// (under `queryLock`), since the index can open before the library does on a fresh install.
+    func attachHistoryIfNeeded() {
+        guard let db, !hasHistory, let historyURL, FileManager.default.fileExists(atPath: historyURL.path) else { return }
+        do {
+            try db.attach(.uri(historyURL.path, parameters: [.mode(.readOnly)]), as: "hist")
+            hasHistory = true
+        } catch {
+            NSLog("AnalysisIndexStore: Failed to attach %@: %@", historyURL.path, error.localizedDescription)
         }
     }
 
@@ -108,11 +124,16 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
         return (try db.scalar("SELECT enabled FROM libraries WHERE ref = ?", library.ref) as? Int64) == 1
     }
 
-    /// Replaces everything indexed for `ref` with `items`.
+    /// Replaces everything indexed for `ref` with `items`. Returns false, writing nothing, when the
+    /// library was switched off meanwhile (checked inside the transaction, so a row drop that has
+    /// already run is not undone by a late sync).
     // ponytail: full replace per sync; switch to updated-since cursors if sync time hurts.
-    func replaceItems(ref: String, with items: [AnalysisItem]) throws {
-        guard let db else { return }
+    @discardableResult
+    func replaceItems(ref: String, with items: [AnalysisItem]) throws -> Bool {
+        guard let db else { return false }
+        var wrote = false
         try db.transaction {
+            guard (try db.scalar("SELECT enabled FROM libraries WHERE ref = ?", ref) as? Int64) == 1 else { return }
             try db.run("DELETE FROM items WHERE library_ref = ?", ref)
             let insert = try db.prepare("""
                 INSERT OR REPLACE INTO items (library_ref, item_id, kind, title, artist, album_artist, album,
@@ -122,15 +143,18 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
                 """)
             for item in items {
                 let artistKey = Self.key(item.artist ?? item.albumArtist)
+                // An empty album artist (a server's "") falls back to the track artist, as a missing one does.
+                let albumArtistKey = Self.key(item.albumArtist).isEmpty ? artistKey : Self.key(item.albumArtist)
                 try insert.run(ref, item.id, item.kind, item.title, item.artist, item.albumArtist, item.album,
                                item.genre, item.year, item.trackNumber, item.discNumber, item.duration,
                                item.addedAt?.timeIntervalSince1970, item.rating, item.playCount,
-                               Self.key(item.title), artistKey,
-                               item.albumArtist.map { Self.key($0) } ?? artistKey, Self.key(item.album))
+                               Self.key(item.title), artistKey, albumArtistKey, Self.key(item.album))
             }
             try db.run("UPDATE libraries SET item_count = ?, last_synced_at = ? WHERE ref = ?",
                        items.count, Date().timeIntervalSince1970, ref)
+            wrote = true
         }
+        return wrote
     }
 
     /// Drops the libraries of `reachedServers` that are not in `keeping`, and returns their refs.
@@ -162,8 +186,8 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
     /// When the least recently synced enabled library was synced; nil when one never was, or
     /// none is known yet.
     func lastSynced() -> Date? {
-        guard let db,
-              let row = try? db.prepare("""
+        guard let reader,
+              let row = try? reader.prepare("""
                   SELECT count(*), count(last_synced_at), min(last_synced_at) FROM libraries WHERE enabled = 1
                   """).failableNext(),
               let known = row[0] as? Int64, known > 0, row[1] as? Int64 == known,
@@ -181,7 +205,7 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
     }
 
     func libraries() -> [LibraryRow] {
-        guard let db, let rows = try? db.prepare("""
+        guard let reader, let rows = try? reader.prepare("""
             SELECT ref, source, server_name, library_name, owned, enabled, item_count, last_synced_at
             FROM libraries ORDER BY source, server_name, library_name
             """) else { return [] }

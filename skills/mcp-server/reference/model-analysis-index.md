@@ -54,9 +54,16 @@ Queries reach the same function as the SQL function `npkey()`, registered on the
 over the enabled libraries. It comes back as **one row however many libraries hold it**, with a
 `sources` list, so a NAS served by four servers reads as one collection.
 
+**An album belongs to every artist on its tracks.** Its track artists are kept as an
+`album_artists` relation (one row per album and track-artist key), so a "Various Artists" compilation
+is owned by each of its artists, and `ownedArtists`, the `artist` filter and history matching all use
+that whole set. **Tracks are counted by disc and track number** (a track without a number by its
+title key), so two tracks whose titles share a normalised key are still two tracks, and copies on two
+servers count once.
+
 **An album counts as played** when either of these is true:
 
-- `play_events` has a music row with its album key and its album-artist or track-artist key;
+- `play_events` has a music row with its album key and one of its track-artist keys;
 - any of its tracks has a server play count above zero.
 
 ## Sync (`AnalysisIndexSync.swift`)
@@ -80,13 +87,21 @@ run is queued and starts when the run ends, so a ticked library is never silentl
   - Plex: the server's `owned` flag. A friend's shared server is **off until ticked**.
   - Subsonic, Jellyfin and Emby: the user's own login, so their libraries start **on**.
 - **Keeps the user's choice** once a library is ticked or unticked.
-- **Replaces each library in full** (`replaceItems`).
+- **Replaces each library in full** (`replaceItems`). The write checks the library is still enabled
+  inside its transaction, so a library unticked during its fetch is not refilled.
+- **Lists the servers afresh each sync** for Plex, Subsonic, Jellyfin and Emby, so a library added or
+  removed since connecting is picked up. A server counts as reached once its listing succeeds, even
+  when it lists no supported library, so libraries it dropped are pruned; a failed listing keeps them.
 - **Never does bulk work on the main thread.** The sync is `@MainActor` only for the managers'
   state. Fetching, mapping, keying and writing run in one detached task, because the `fetch`
   closure is `@Sendable` and so not main-actor bound. Dropping a vanished library (`prune`) and
   dropping an unticked library's rows (`AnalysisIndexSync.drop`) are detached too. A probe proved
   it: every mapped row logged `Thread.isMainThread` false. Any new bulk read, map or write keeps to
-  this rule.
+  this rule. The small main-thread reads (`libraries()`, `lastSynced()`) use a second, read-only
+  connection: SQLite.swift holds a connection's serial queue for a whole transaction, so reading on
+  the writer would wait out a bulk write.
+- **History attaches when `library.db` appears.** On a fresh install the index can open before the
+  library does; `hist` is attached before the next query, not only at open.
 - **Unticking a library** switches it off at once, so the queries stop seeing it. Its rows are
   then deleted off the main thread, and a sync started afterwards waits for that delete.
 - **Drops a library its server no longer lists** (`prune`). A server that could not be reached

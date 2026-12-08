@@ -218,11 +218,15 @@ extension MCPTools {
             return try await missingText(args)
         case "unplayed":
             rows = try await unplayedRows(args)
-            if rows.isEmpty { return "No unplayed albums match. Drop genre, decade or artist." }
+            if rows.isEmpty {
+                return try MCPRefs.list(rows, args: args, empty: "No unplayed albums match. Drop genre, decade or artist.")
+            }
         case _ where historyKinds.contains(kind):
             let period = try args.choice("period", Array(periods.keys), synonyms: ["7d": "week", "30d": "month", "ever": "all", "all-time": "all"]) ?? "month"
             rows = try historyRows(kind, period: period)
-            if rows.isEmpty { return "No plays in that period. Try period:\"all\"." }
+            if rows.isEmpty {
+                return try MCPRefs.list(rows, args: args, empty: "No plays in that period. Try period:\"all\".")
+            }
         case "sources":
             rows = await SourceQueries.sourceStatuses().map { ("\($0.name) · \($0.detail)\($0.connected ? "" : " (not set up)")", .info) }
         case "stations":

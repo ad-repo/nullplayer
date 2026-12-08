@@ -115,13 +115,15 @@ enum AnalysisIndexSync {
             if let only = onlyLibraries, !only.contains(library.ref) { return }
             // Fetching, mapping, keying and writing all run off the main thread: a big library is
             // hundreds of thousands of rows. `fetch` is `@Sendable`, so it is not main-actor bound.
-            let count = try await Task.detached(priority: .utility) {
+            // nil when the library was switched off during the fetch, so nothing was written.
+            let count = try await Task.detached(priority: .utility) { () async throws -> Int? in
                 let items = try await fetch()
-                try store.replaceItems(ref: library.ref, with: items)
-                return items.count
+                return try store.replaceItems(ref: library.ref, with: items) ? items.count : nil
             }.value
-            tally.synced += 1
-            tally.items += count
+            if let count {
+                tally.synced += 1
+                tally.items += count
+            }
         } catch {
             tally.failed += 1
             log("failed \(label): \(firstLine(error))")
@@ -175,17 +177,19 @@ enum AnalysisIndexSync {
             let sections: [PlexLibrary]
             do {
                 if server.id == manager.currentServer?.id, let current = manager.serverClient {
-                    (client, sections) = (current, manager.availableLibraries)
+                    client = current
                 } else {
                     client = try await manager.workingClient(for: server)
-                    sections = try await client.fetchLibraries()
                 }
+                // A fresh listing each sync: libraries added or removed since connecting show up.
+                sections = try await client.fetchLibraries()
             } catch {
                 // Unreachable: its libraries stay as last synced.
                 tally.failed += 1
                 log("failed plex / \(server.name): \(firstLine(error))")
                 continue
             }
+            reachedServers.insert("plex:\(server.id)")
             await syncPlexServer(server, client, sections, store, log)
         }
     }
@@ -227,8 +231,17 @@ enum AnalysisIndexSync {
         await manager.serverConnectTask?.value
         guard case .connected = manager.connectionState,
               let client = manager.serverClient, let server = manager.currentServer else { return }
+        let listed: [SubsonicMusicFolder]
+        do {
+            listed = try await client.fetchMusicFolders()
+        } catch {
+            tally.failed += 1
+            log("failed subsonic / \(server.name): \(firstLine(error))")
+            return
+        }
+        reachedServers.insert("subsonic:\(server.id)")
         // No folders means the server exposes one library: everything.
-        let folders: [SubsonicMusicFolder?] = manager.musicFolders.isEmpty ? [nil] : manager.musicFolders
+        let folders: [SubsonicMusicFolder?] = listed.isEmpty ? [nil] : listed
         for folder in folders {
             let library = AnalysisLibrary(source: "subsonic", serverID: server.id, serverName: server.name,
                                           libraryID: folder?.id ?? "all", libraryName: folder?.name ?? "Music",
@@ -253,7 +266,16 @@ enum AnalysisIndexSync {
         await manager.serverConnectTask?.value
         guard case .connected = manager.connectionState,
               let client = manager.serverClient, let server = manager.currentServer else { return }
-        for section in manager.musicLibraries where isMusic(section.collectionType) {
+        let music: [JellyfinMusicLibrary], videos: [JellyfinMusicLibrary]
+        do {
+            (music, videos) = try await (client.fetchMusicLibraries(), client.fetchVideoLibraries())
+        } catch {
+            tally.failed += 1
+            log("failed jellyfin / \(server.name): \(firstLine(error))")
+            return
+        }
+        reachedServers.insert("jellyfin:\(server.id)")
+        for section in music where isMusic(section.collectionType) {
             let library = AnalysisLibrary(source: "jellyfin", serverID: server.id, serverName: server.name,
                                           libraryID: section.id, libraryName: section.name, kind: "music", owned: true)
             await sync(library, store, log) {
@@ -268,7 +290,7 @@ enum AnalysisIndexSync {
                 }
             }
         }
-        for section in manager.videoLibraries {
+        for section in videos {
             let library = AnalysisLibrary(source: "jellyfin", serverID: server.id, serverName: server.name,
                                           libraryID: section.id, libraryName: section.name, kind: "video", owned: true)
             await sync(library, store, log) {
@@ -291,7 +313,16 @@ enum AnalysisIndexSync {
         await manager.serverConnectTask?.value
         guard case .connected = manager.connectionState,
               let client = manager.serverClient, let server = manager.currentServer else { return }
-        for section in manager.musicLibraries where isMusic(section.collectionType) {
+        let music: [EmbyMusicLibrary], videos: [EmbyMusicLibrary]
+        do {
+            (music, videos) = try await (client.fetchMusicLibraries(), client.fetchVideoLibraries())
+        } catch {
+            tally.failed += 1
+            log("failed emby / \(server.name): \(firstLine(error))")
+            return
+        }
+        reachedServers.insert("emby:\(server.id)")
+        for section in music where isMusic(section.collectionType) {
             let library = AnalysisLibrary(source: "emby", serverID: server.id, serverName: server.name,
                                           libraryID: section.id, libraryName: section.name, kind: "music", owned: true)
             await sync(library, store, log) {
@@ -306,7 +337,7 @@ enum AnalysisIndexSync {
                 }
             }
         }
-        for section in manager.videoLibraries {
+        for section in videos {
             let library = AnalysisLibrary(source: "emby", serverID: server.id, serverName: server.name,
                                           libraryID: section.id, libraryName: section.name, kind: "video", owned: true)
             await sync(library, store, log) {

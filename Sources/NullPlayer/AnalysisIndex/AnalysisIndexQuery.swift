@@ -83,7 +83,10 @@ extension AnalysisIndexStore {
         var params: [Binding?] = []
         if let genre = filter.genre { conditions.append("genre LIKE ?"); params.append("%\(genre)%") }
         if let decade = filter.decade { conditions.append("year BETWEEN ? AND ?"); params += [decade, decade + 9] }
-        if let artist = filter.artist { conditions.append("? IN (aak, tak)"); params.append(Self.key(artist)) }
+        if let artist = filter.artist {
+            conditions.append("EXISTS (SELECT 1 FROM temp.album_artists x WHERE x.aak = albums.aak AND x.ak = albums.ak AND x.ark = ?)")
+            params.append(Self.key(artist))
+        }
         params.append(limit)
         return try withAlbums { db in
             try db.prepare("""
@@ -109,10 +112,13 @@ extension AnalysisIndexStore {
     /// Williams Lifetime"), the one with most albums winning.
     func ownedArtists(_ names: [String]) throws -> [(asked: String, owned: OwnedArtist?)] {
         try withAlbums { db in
+            // An album matches by its album artist, or by any of its tracks' artists.
             let lookup = try db.prepare("""
-                SELECT artist, count(*), sum(1 - played) FROM temp.albums
-                WHERE aak = ?1 OR tak = ?1 OR aak LIKE ?1 || ' %' OR tak LIKE ?1 || ' %'
-                GROUP BY aak ORDER BY (aak = ?1 OR tak = ?1) DESC, count(*) DESC LIMIT 1
+                SELECT a.artist, count(*), sum(1 - a.played) FROM temp.albums a
+                WHERE a.aak = ?1 OR a.aak LIKE ?1 || ' %' OR EXISTS (
+                    SELECT 1 FROM temp.album_artists x WHERE x.aak = a.aak AND x.ak = a.ak
+                    AND (x.ark = ?1 OR x.ark LIKE ?1 || ' %'))
+                GROUP BY a.aak ORDER BY (a.aak = ?1) DESC, count(*) DESC LIMIT 1
                 """)
             return try names.map { name in
                 let key = Self.key(name)
@@ -130,7 +136,13 @@ extension AnalysisIndexStore {
         guard let db else { return nil }
         queryLock.lock()
         defer { queryLock.unlock() }
-        let libraries = try db.prepare("SELECT count(*), max(last_synced_at), total(enabled * rowid) FROM libraries").failableNext() ?? []
+        attachHistoryIfNeeded()
+        // The enabled set by its refs, not a rowid sum: {4,5} and {3,6} must not share a signature.
+        let libraries = try db.prepare("""
+            SELECT count(*), max(last_synced_at),
+                (SELECT group_concat(ref, char(10)) FROM (SELECT ref FROM libraries WHERE enabled = 1 ORDER BY ref))
+            FROM libraries
+            """).failableNext() ?? []
         let lastPlay = hasHistory ? try db.scalar("SELECT max(id) FROM hist.play_events") : nil
         let signature = "\(libraries.map { "\($0 ?? "")" })|\(lastPlay ?? "")"
         if signature == albumsSignature { return try body(db) }
@@ -142,19 +154,29 @@ extension AnalysisIndexStore {
             DROP TABLE IF EXISTS temp.heard;
             CREATE TEMP TABLE heard AS \(history);
             CREATE INDEX temp.idx_heard ON heard(album_key, artist_key);
+            DROP TABLE IF EXISTS temp.album_artists;
+            CREATE TEMP TABLE album_artists AS
+            SELECT DISTINCT i.album_artist_key AS aak, i.album_key AS ak, i.artist_key AS ark
+            FROM items i JOIN libraries l ON l.ref = i.library_ref AND l.enabled = 1
+            WHERE i.kind = 'track' AND i.album_key <> '' AND i.artist_key <> '';
+            CREATE INDEX temp.idx_album_artists ON album_artists(aak, ak, ark);
             DROP TABLE IF EXISTS temp.albums;
             CREATE TEMP TABLE albums AS
             WITH g AS (
-                SELECT i.album_artist_key AS aak, i.album_key AS ak, min(i.artist_key) AS tak,
+                SELECT i.album_artist_key AS aak, i.album_key AS ak,
                        coalesce(min(i.album_artist), min(i.artist)) AS artist, min(i.album) AS album,
-                       max(i.year) AS year, max(i.genre) AS genre, count(DISTINCT i.title_key) AS tracks,
+                       max(i.year) AS year, max(i.genre) AS genre,
+                       -- A track is its disc and track number; one without a track number is its title.
+                       count(DISTINCT CASE WHEN i.track_no IS NULL THEN 't:' || i.title_key
+                                           ELSE coalesce(i.disc_no, 1) || ':' || i.track_no END) AS tracks,
                        sum(coalesce(i.play_count, 0)) AS server_plays, max(i.added_at) AS added,
                        group_concat(DISTINCT l.source) AS sources
                 FROM items i JOIN libraries l ON l.ref = i.library_ref AND l.enabled = 1
                 WHERE i.kind = 'track' AND i.album_key <> ''
                 GROUP BY i.album_artist_key, i.album_key)
             SELECT g.*, (g.server_plays > 0 OR EXISTS (
-                SELECT 1 FROM temp.heard h WHERE h.album_key = g.ak AND h.artist_key IN (g.aak, g.tak))) AS played
+                SELECT 1 FROM temp.heard h WHERE h.album_key = g.ak
+                AND h.artist_key IN (SELECT x.ark FROM temp.album_artists x WHERE x.aak = g.aak AND x.ak = g.ak))) AS played
             FROM g;
             """)
         albumsSignature = signature

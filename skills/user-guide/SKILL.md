@@ -421,7 +421,7 @@ history and checks its picks against your library. Details: `../mcp-server/SKILL
 **Model Analysis Index** (under MCP Server in the same menus) lets the client answer questions
 about everything you own: "what's my collection like?", "which of my albums have I never played?",
 "what artists am I missing that I'd like?". While the MCP server is on, NullPlayer keeps an index of
-every library on every source, refreshed in the background once a day. The menu shows its status
+every library on every source, refreshed in the background when MCP starts if the index is more than a day old. The menu shows its status
 and has **Sync Now** and one checkbox per library. Your own libraries start ticked. A friend's
 shared Plex library starts unticked; tick it to include it. The index stays on this Mac, in
 `~/Library/Application Support/NullPlayer/analysis_index.db`. Details:
