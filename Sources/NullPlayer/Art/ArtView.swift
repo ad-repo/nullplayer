@@ -53,6 +53,7 @@ final class ArtView: NSView {
 
     private var artwork: NSImage? {
         if let opened = Self.openedArtwork, opened.trackId == currentTrack?.id { return opened.image }
+        Self.openedArtwork = nil // the track changed: let the image go
         return embeddedArtwork.isEmpty ? nowPlayingArtwork : embeddedArtwork[embeddedIndex]
     }
 

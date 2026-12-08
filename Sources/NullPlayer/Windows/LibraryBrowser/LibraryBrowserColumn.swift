@@ -388,7 +388,7 @@ extension LibraryBrowserItem {
 
     /// A rating out of 10 as five stars.
     private static func formatRating(_ rating: Double?) -> String {
-        formatStarRating(rating.map { Int($0 / 2.0) } ?? 0)
+        formatStarRating(TrackRatingService.stars(fromRating: Int(rating ?? 0)))
     }
 
     private static func formatStarRating(_ rating: Int) -> String {
