@@ -142,9 +142,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             switch pin {
             case "Maximize": return .value(0)
             // Nor kept on top: NullPlayer keeps no companion window on top of the others, and AIMP
-            // starts with none (Euphoria Lux Compact's and W8 Vanilla Two's on-top keys lit as
-            // the window's `Visibility`). The main form's is the player's setting.
-            case "StayOnTop": return source == AIMPFormRole.mainForm ? .player(.stayOnTop) : .value(0)
+            // starts with none (Euphoria Lux Compact's and W8 Vanilla Two's on-top keys, ZiX's
+            // equalizer close key, lit as the window's `Visibility`). The main form, not among
+            // these, reads the player's setting below.
+            case "StayOnTop": return .value(0)
             case "Docked": return .docked(source)
             default: return .item(source)
             }

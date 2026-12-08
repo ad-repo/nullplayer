@@ -91,14 +91,17 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// `MaskMode` 1 makes the mask frame only shape the art (Web Player's CD case is gone once a
     /// cover shows); without it frame 0 is drawn over the art (SL-1200's label ring).
     @MainActor func testMaskModeOneMarksTheCoverMaskOnly() throws {
-        func cover(_ skinAttributes: String) throws -> AIMPControlClass.Cover? {
+        func cover(_ skinAttributes: String, resource: String = "") throws -> AIMPControlClass.Cover? {
             let skin = try AIMPSkinScriptTests.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="CoverArtDisplay" name="Cover"><properties>
                 <property name="Skin" \(skinAttributes) value="CoverSkin"/><property name="PlaceInfo" margins="0,0,0,0" Size="50,50"/></properties></control></controls>
             </item></items></layout>
-            """, files: [("CoverSkin.img", AIMPTestProject.picture(100, 50, frames: 2))])
+            """, files: [("CoverSkin.img", AIMPTestProject.picture(100, 50, frames: 2))], schema: resource.isEmpty ? "" : """
+            <properties><resources><item><property name="ID" value="CoverSkin"/>
+              <property name="Resource" \(resource)/></item></resources></properties>
+            """)
             let control = skin.index.form(nil)?.items.first?.controls.first
             guard case .coverArt(let cover)? = control?.kind else { return nil }
             return cover
@@ -106,6 +109,10 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="1""#)?.maskOnly, true)
         XCTAssertEqual(try cover(#"MaskFrame="1""#)?.maskOnly, false)
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="0""#)?.maskOnly, false)
+        XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="tmmApplyToContent""#)?.maskOnly, true, "by name")
+        // Given by the texture's resource, as `MaskFrame` may be (`AIMPSkinResource.Entry.maskMode`).
+        XCTAssertEqual(try cover(#"MaskFrame="1""#, resource: #"MaskMode="1""#)?.maskOnly, true, "from its resource")
+        XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="0""#, resource: #"MaskMode="1""#)?.maskOnly, false, "its own first")
     }
 
     // MARK: - The skin itself
