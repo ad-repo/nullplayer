@@ -111,7 +111,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         deckWindow = deck
         // Not before the deck has measured what it shows: a form is placed from the deck's canvas,
         // which its window's corner gives only then.
-        let deckReady = Self.skinView(of: deck)?.hasContent ?? true
+        let deckReady = Self.skinView(of: deck)?.hasMeasured ?? true
         for (name, view) in views {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
@@ -226,12 +226,16 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     /// The deck's canvas moved under the forms, which stood still: the deck refitted holding its
     /// window's corner as the part it shows moved (a stacked skin's unit shown or hidden), or the UI
-    /// scale changed. Each shown form's place is kept again from where it stands, or it would reopen
-    /// off by as much. A hidden one, which the scale change did not move with the deck, is placed
-    /// again from its kept place when it next shows.
-    func recordPlaces() {
+    /// scale changed. Each placed form's place is kept again from where it stands, or it would reopen
+    /// off by as much. After a scale change, one hidden (not minimized), which the change did not
+    /// move with the deck (`placesFromDeck`), is placed again from its kept place when it next shows.
+    func recordPlaces(scaleChanged: Bool = false) {
         for (name, form) in windows where form.hasBeenPlaced {
-            if form.window.isVisible { recordPlace(of: name) } else { windows[name]?.hasBeenPlaced = false }
+            if !scaleChanged || form.window.isVisible || form.window.isMiniaturized {
+                recordPlace(of: name)
+            } else {
+                windows[name]?.hasBeenPlaced = false
+            }
         }
     }
 
@@ -241,13 +245,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         NSRect(x: deck.minX + place.x * ratio, y: deck.maxY + place.y * ratio - size.height, width: size.width, height: size.height)
     }
 
-    /// Where each shown form window stands from `deck`: its visible top-left corner from the deck's
+    /// Where each shown (or minimized) form window stands from `deck`: its visible top-left corner from the deck's
     /// (`WindowManager.dockingFrame(of:)`), taken before the UI scale changes.
     func placesFromDeck(_ deck: NSWindow) -> [String: CGPoint] {
         let manager = WindowManager.shared
         let deckFrame = manager.dockingFrame(of: deck)
         var places: [String: CGPoint] = [:]
-        for (name, form) in windows where form.window.isVisible {
+        for (name, form) in windows where form.window.isVisible || form.window.isMiniaturized {
             let frame = manager.dockingFrame(of: form.window)
             places[name] = CGPoint(x: frame.minX - deckFrame.minX, y: frame.maxY - deckFrame.maxY)
         }

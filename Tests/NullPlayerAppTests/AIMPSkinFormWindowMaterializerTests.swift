@@ -314,11 +314,36 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
 
         deckView.uiScale = 2
         materializer.apply(scale: 2)
-        materializer.recordPlaces()
+        materializer.recordPlaces(scaleChanged: true)
         XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -300, y: -120), "the user's place, untouched")
         runtime.state.script["Speaker"].visible = true
         materializer.update(runtime.flow, deck: deck)
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 600, y: deck.frame.maxY - 240))
+    }
+
+    /// The deck's canvas moving under a hidden form (a stacked skin's unit shown or hidden, the deck
+    /// holding its window's corner) keeps the form where it stands, as the shown ones stand: its
+    /// place is kept again from there, and it reopens there (placed again from the place kept
+    /// before, it reopened off by as much as the deck's canvas moved).
+    func testAFormHiddenAsTheDecksCanvasMovesReopensWhereItStood() throws {
+        let store = store()
+        let (materializer, runtime) = try make(store)
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
+        let stood = NSPoint(x: window.frame.minX, y: window.frame.maxY)
+        runtime.state.script["Speaker"].visible = false
+        materializer.update(runtime.flow, deck: deck)
+
+        deck.setFrameOrigin(NSPoint(x: deck.frame.minX + 20, y: deck.frame.minY))
+        materializer.recordPlaces()
+        XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -320, y: -120))
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), stood)
     }
 
     /// A UI scale change holds each form's canvas where it stood: a window showing its canvas from
@@ -411,7 +436,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let measured = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated {
                 materializer.menuItems(runtime.flow) { _, _ in }.count == runtime.skin.companions.count
-                    && self.deckView.hasContent
+                    && self.deckView.hasMeasured
             }
         }, object: nil)
         wait(for: [measured], timeout: 10)

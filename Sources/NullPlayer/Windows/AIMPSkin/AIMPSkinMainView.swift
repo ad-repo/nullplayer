@@ -38,6 +38,7 @@ final class AIMPSkinMainView: NSView {
         // The new runtime hears its playlist's rows from the first frame, even as many as before.
         playlistRowsShown = nil
         hasContent = false
+        hasMeasured = false
         search.end()
         sizing.load(runtime?.skin, form: formName, saved: runtime?.records?.size(form: formName))
         // A fixed form opens grown for what the skin shows at once; off the main thread, its first
@@ -121,6 +122,9 @@ final class AIMPSkinMainView: NSView {
     /// Whether the form draws anything, found when its layout is measured (a skin, page or panel
     /// change), not at each frame: the companion windows ask on every state change.
     private(set) var hasContent = false
+    /// Whether what the skin shows has been measured since it loaded: its window's corner gives its
+    /// canvas only then (`shownRect`). Once on, it stays on until the next skin, whatever it draws.
+    private(set) var hasMeasured = false
     /// Set when the skin, its state or the form's size changes, so frames measure the content again
     /// until a measured one of the latest content shows.
     private(set) var contentDirty = true
@@ -343,10 +347,15 @@ final class AIMPSkinMainView: NSView {
             // Drawn anew inside a window that holds still (a fixed form's whole canvas): it docks by
             // what it draws now, which the windows docked to it hear as a layout change.
             contentRect = drawn
+            let edges = visibleEdgeInsets
             refreshVisibleEdges()
-            if window != nil { WindowManager.shared.postWindowLayoutDidChange() }
+            if window?.isVisible == true, !NSEdgeInsetsEqual(edges, visibleEdgeInsets) {
+                WindowManager.shared.postWindowLayoutDidChange()
+            }
         }
-        if hasContent != (measured.bounds != nil) {
+        let firstMeasure = !hasMeasured
+        hasMeasured = true
+        if hasContent != (measured.bounds != nil) || firstMeasure {
             hasContent = measured.bounds != nil
             // A form's window opened on this change is placed by its visible edges (`dockingInsets`).
             refreshVisibleEdges()
