@@ -300,6 +300,8 @@ struct AIMPSkinCanvas {
     /// What a line too long for its room does: the clip cuts it, it scrolls leftward at 30 px a
     /// second with the next pass a gap behind (a running line), or it ends in "..." and fits, as
     /// AIMP 5.40 draws a display's text (Dark v1.7's track count of 15315 in 34 px: "1...").
+    /// A running line scrolls whether it fits or not, its next pass a box's width behind where it
+    /// does: AIMP 5.40 loops Web Player's 630-px line through its 1017-px box, 387 px apart.
     enum Overflow { case clip, scroll, ellipsize }
 
     /// One line, vertically centred on `at.y`; `Segoe UI` and other Windows faces fall back to the
@@ -326,8 +328,7 @@ struct AIMPSkinCanvas {
         if let clip { context.clip(to: clip) }
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         var passes = [x]
-        if overflow == .scroll, let clip, width > clip.maxX - x {
-            let lap = width + 40
+        if overflow == .scroll, let clip, let lap = Self.lap(width: width, room: clip.width) {
             x -= CGFloat((clock * 30).truncatingRemainder(dividingBy: Double(lap)))
             passes = [x, x + lap]
         }
@@ -336,6 +337,13 @@ struct AIMPSkinCanvas {
             CTLineDraw(line, context)
         }
         context.restoreGState()
+    }
+
+    /// How far a running line's passes are apart: its width and a gap where it does not fit its
+    /// room, else the room; nil where there is nothing to scroll.
+    static func lap(width: CGFloat, room: CGFloat) -> CGFloat? {
+        guard width > 0, room > 0 else { return nil }
+        return width > room ? width + 40 : room
     }
 
     /// Where a line `width` wide starts and the room it has before it runs out of its box:

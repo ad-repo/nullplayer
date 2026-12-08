@@ -476,11 +476,14 @@ extension AIMPSkinLayout {
         var frame = key.fixedFrame
         // Off, in its disabled frame (the fourth of four), and not clicked.
         if key.isKey, scrollsFittingTabs(control), let count = image?.frameCount, count >= 4 { return (look(3), []) }
-        guard let press = input.press else { return (look(frame), []) }
+        // A key no click works still shows its `State` (below): Web Player's REPEAT, SHUFFLE and
+        // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
+        // keys turn those on, and take no click.
+        let press = input.press
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under
         // the pointer.
-        if key.isKey {
+        if key.isKey, press != nil {
             frame = interaction.pressed == control.id ? 2 : interaction.hovered == control.id ? 1 : 0
         }
         // A switch, or a button with a strip per state (SL-1200's shuffle and repeat keys, GX-R60's
@@ -514,13 +517,18 @@ extension AIMPSkinLayout {
         // Six: three (normal, hot, pressed) off, then on (Bento's shuffle and repeat, their glyphs
         // lit blue).
         if perStateFrames == 0, isButton, state != nil, image?.frameCount == 6 { perStateFrames = 3 }
-        if state == nil, case .action(let action) = press { state = flow.host.pin(action.name, "State") }
+        if state == nil, case .action(let action)? = press { state = flow.host.pin(action.name, "State") }
         // A script's `State` may be any number: held to a million, so the run it names cannot overflow.
         let stateIndex = min(max(0, AIMPSkinFormat.integer(state ?? 0)), 1_000_000)
         // The first frame of the run its `State` shows (0 where it shows none).
+        // A key no click works shows a run only where its picture has it: past its last frame it
+        // would land on its hit mask (a lamp bound to a value above 1).
         let stateFrame = perStateFrames > 0 && stateIndex > 0
-            && (key.role == .switch || (image?.frameCount ?? 0) >= (stateIndex + 1) * perStateFrames) ? stateIndex * perStateFrames : 0
+            && ((key.role == .switch && press != nil) || (image?.frameCount ?? 0) >= (stateIndex + 1) * perStateFrames)
+            ? stateIndex * perStateFrames : 0
         frame += stateFrame
+        // One with a fixed `Frame` keeps it, as it did.
+        guard let press else { return (look(key.fixedFrame != 0 ? key.fixedFrame : frame), []) }
         // A frame left over after whole runs of state frames is the hit mask: `FramesPerState`
         // per state (4 by default: normal, hot, pressed, disabled), plus one. Pioneer CT-F1000's
         // REW and FF share one rect, each opaque only on its half of the mask.
