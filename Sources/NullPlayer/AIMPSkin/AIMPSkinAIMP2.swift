@@ -25,7 +25,7 @@ import Foundation
 ///   `[SKIN_FONTS]` and `[SKIN_TEXTALIGNS]`. Unused objects have empty bounds.
 /// - **Pictures** are `<Object>.bmp` (version 2: `<Object>_skin.bmp`), states side by side:
 ///   `SkinFrames` of them, else as many as fit the object's width (a digit strip's: its
-///   `Digits`' width). A slider's lit track is `<Object>_sel`, its thumb `<Object>_thumb`. A
+///   `Digits`' width; a status strip's columns left over are not drawn). A slider's lit track is `<Object>_sel`, its thumb `<Object>_thumb`. A
 ///   panel's `TLC` and `TRC` (version 2: `[SKIN_RECTS]` `<Panel>_TLC`) are the columns that
 ///   stretch, as `x1,0,x2,0`.
 struct AIMPSkinAIMP2 {

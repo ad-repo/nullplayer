@@ -71,7 +71,10 @@ extension AIMPSkinAIMP2 {
             if object.custom?.hasPrefix("ClassNumLabel") == true {
                 frames = Self.digitGlyphs
             } else if frames <= 0 || image.width % frames != 0 {
-                frames = width > 0 && image.width % width == 0 ? image.width / width : 1
+                // A status strip may leave columns over too (Eternity's 152-px PlayerMode in a
+                // 50-px box): AIMP 5.40 shows one box-wide state of it.
+                let fits = object.custom?.hasPrefix("ClassStatusLabel") == true || image.width % max(1, width) == 0
+                frames = width > 0 && fits ? max(1, image.width / width) : 1
             }
             images[key + ".img"] = image.laidOut(AIMPSkinImage.Layout(frames: frames))
             if let lit = images[key + "_sel.img"], frames == 1, let track = AIMPSkinImage.stacking([image, lit]) {
