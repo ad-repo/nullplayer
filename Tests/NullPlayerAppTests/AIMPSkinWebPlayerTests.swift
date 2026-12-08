@@ -110,6 +110,8 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertEqual(try cover(#"MaskFrame="1""#)?.maskOnly, false)
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="0""#)?.maskOnly, false)
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="tmmApplyToContent""#)?.maskOnly, true, "by name")
+        XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="TMMAPPLYTOCONTENT""#)?.maskOnly, true, "a name in any case")
+        XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="tmmApplyToAll""#)?.maskOnly, false)
         // Given by the texture's resource, as `MaskFrame` may be (`AIMPSkinResource.Entry.maskMode`).
         XCTAssertEqual(try cover(#"MaskFrame="1""#, resource: #"MaskMode="1""#)?.maskOnly, true, "from its resource")
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="0""#, resource: #"MaskMode="1""#)?.maskOnly, false, "its own first")

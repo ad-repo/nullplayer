@@ -314,7 +314,7 @@ extension AIMPSkinRenderer {
             let wraps = { (child: AIMPSkinItem) in
                 top && !item.isTabbedGroup && children.count == 1 && child.items.count > 0
                     && (child.layout.dock == nil || child.layout.dock == .client)
-                    && !(skin.image(child.texture).map(AIMPSkinPolicy.isPicture) ?? false)
+                // (One with a picture of its own is sized by it, above, whatever `top` says.)
             }
             var sideBySide: [Found] = []
             if children.count > 1, children.allSatisfy({ $0.layout.room == .across || $0.layout.room == .shares }) {
