@@ -69,7 +69,8 @@ over the enabled libraries. It comes back as **one row however many libraries ho
 - When a library is ticked in that menu. The sync then fetches only that library, through
   `start(force:only:)`.
 
-One sync runs at a time (`AnalysisIndexSync.running`).
+One sync runs at a time (`AnalysisIndexSync.running`). A Sync Now or a tick that arrives during a
+run is queued and starts when the run ends, so a ticked library is never silently skipped.
 
 **What it does:**
 
@@ -79,8 +80,15 @@ One sync runs at a time (`AnalysisIndexSync.running`).
   - Plex: the server's `owned` flag. A friend's shared server is **off until ticked**.
   - Subsonic, Jellyfin and Emby: the user's own login, so their libraries start **on**.
 - **Keeps the user's choice** once a library is ticked or unticked.
-- **Replaces each library in full** (`replaceItems`). The keying and writing run off the main
-  thread. Unticking a library deletes its rows.
+- **Replaces each library in full** (`replaceItems`).
+- **Never does bulk work on the main thread.** The sync is `@MainActor` only for the managers'
+  state. Fetching, mapping, keying and writing run in one detached task, because the `fetch`
+  closure is `@Sendable` and so not main-actor bound. Dropping a vanished library (`prune`) and
+  dropping an unticked library's rows (`AnalysisIndexSync.drop`) are detached too. A probe proved
+  it: every mapped row logged `Thread.isMainThread` false. Any new bulk read, map or write keeps to
+  this rule.
+- **Unticking a library** switches it off at once, so the queries stop seeing it. Its rows are
+  then deleted off the main thread, and a sync started afterwards waits for that delete.
 - **Drops a library its server no longer lists** (`prune`). A server that could not be reached
   keeps its libraries as last synced.
 

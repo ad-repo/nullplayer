@@ -211,7 +211,7 @@ extension MCPTools {
         var rows: [(label: String, target: MCPRefTarget)] = []
         switch kind {
         case "taste":
-            return try tasteSummary(collection: await collectionLine())
+            return try await tasteSummary()
         case "collection":
             return try await collectionText()
         case "missing":

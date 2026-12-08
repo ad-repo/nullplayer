@@ -65,8 +65,9 @@ extension MCPTools {
         let checked = try await index { try $0.ownedArtists(names) }
         let missing = checked.filter { $0.owned == nil }.map(\.asked)
         if missing.count == checked.count, try await index({ try $0.summary() }) == nil { throw MCPToolError(notBuilt) }
-        let owned = checked.compactMap(\.owned).map { artist in
-            let name = MCPMatch.score(artist.asked, artist.artist) >= 0.9 ? artist.artist : "\(artist.asked) as \(artist.artist)"
+        let owned = checked.compactMap { asked, artist -> String? in
+            guard let artist else { return nil }
+            let name = MCPMatch.score(asked, artist.artist) >= 0.9 ? artist.artist : "\(asked) as \(artist.artist)"
             return "\(name) (\(artist.albums) albums, \(artist.unplayed) never played)"
         }
         return [missing.isEmpty ? "Missing: none, every one is in the library." : "Missing: " + missing.joined(separator: ", "),

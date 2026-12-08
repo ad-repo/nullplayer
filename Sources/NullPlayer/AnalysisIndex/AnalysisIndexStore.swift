@@ -146,14 +146,17 @@ final class AnalysisIndexStore: @unchecked Sendable {  // SQLite.swift connectio
         return gone
     }
 
-    /// Switches a library on or off; switching it off also drops what was indexed for it.
-    /// Returns false when no library matches.
-    func setEnabled(_ enabled: Bool, ref: String) throws -> Bool {
-        guard let db else { return false }
+    /// Switches a library on or off. Switching it off does not drop its rows: `dropItems` does,
+    /// off the main thread, since a big library is hundreds of thousands of rows.
+    func setEnabled(_ enabled: Bool, ref: String) throws {
+        guard let db else { return }
         try db.run("UPDATE libraries SET enabled = ? WHERE ref = ?", enabled ? 1 : 0, ref)
-        guard db.changes > 0 else { return false }
-        if !enabled { try db.run("DELETE FROM items WHERE library_ref = ?", ref) }
-        return true
+    }
+
+    /// Drops what was indexed for `ref`.
+    func dropItems(ref: String) throws {
+        guard let db else { return }
+        try db.run("DELETE FROM items WHERE library_ref = ?", ref)
     }
 
     /// When the least recently synced enabled library was synced; nil when one never was, or

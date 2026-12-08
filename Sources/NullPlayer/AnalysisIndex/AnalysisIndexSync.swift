@@ -18,13 +18,48 @@ enum AnalysisIndexSync {
     /// library is still listed. Started when the MCP server starts, by Model Analysis Index ▸
     /// Sync Now, and by ticking a library.
     static func start(force: Bool, only: Set<String>? = nil) {
-        guard running == nil else { return }
+        guard running == nil else {
+            // A forced request during a run is kept and started when the run ends.
+            if force {
+                if let only { queuedOnly.formUnion(only) } else { queuedAll = true }
+            }
+            return
+        }
         let store = AnalysisIndexStore.shared
         store.open()
         if !force, let synced = store.lastSynced(), Date().timeIntervalSince(synced) < staleAfter { return }
+        let dropped = dropping
         running = Task {
+            await dropped?.value
             await run(store: store, only: only) { NSLog("AnalysisIndex: %@", $0) }
             running = nil
+            startQueued()
+        }
+    }
+
+    /// Forced requests that arrived during a run: a full sync if one was asked for, else the
+    /// libraries ticked meanwhile.
+    private static var queuedAll = false
+    private static var queuedOnly: Set<String> = []
+
+    private static func startQueued() {
+        guard queuedAll || !queuedOnly.isEmpty else { return }
+        let only: Set<String>? = queuedAll ? nil : queuedOnly
+        queuedAll = false
+        queuedOnly = []
+        start(force: true, only: only)
+    }
+
+    /// The row drop of a library switched off, run off the main thread; a sync started after it
+    /// waits, so the drop cannot delete rows that sync just wrote.
+    private static var dropping: Task<Void, Never>?
+
+    static func drop(ref: String) {
+        let store = AnalysisIndexStore.shared
+        let previous = dropping
+        dropping = Task.detached(priority: .utility) {
+            await previous?.value
+            do { try store.dropItems(ref: ref) } catch { NSLog("AnalysisIndex: failed to drop %@: %@", ref, error.localizedDescription) }
         }
     }
 
@@ -49,7 +84,12 @@ enum AnalysisIndexSync {
         await syncJellyfin(store, log)
         await syncEmby(store, log)
         do {
-            for gone in try store.prune(reachedServers: reachedServers, keeping: listedLibraries) {
+            // Off the main thread: a vanished library can be hundreds of thousands of rows.
+            let (reached, listed) = (reachedServers, listedLibraries)
+            let gone = try await Task.detached(priority: .utility) {
+                try store.prune(reachedServers: reached, keeping: listed)
+            }.value
+            for gone in gone {
                 log("dropped \(gone): its server no longer lists it")
             }
         } catch {
@@ -63,7 +103,7 @@ enum AnalysisIndexSync {
     // MARK: - One library
 
     private static func sync(_ library: AnalysisLibrary, _ store: AnalysisIndexStore, _ log: (String) -> Void,
-                             fetch: () async throws -> [AnalysisItem]) async {
+                             fetch: @escaping @Sendable () async throws -> [AnalysisItem]) async {
         let label = "\(library.source) / \(library.serverName) / \(library.libraryName)"
         reachedServers.insert(library.serverRef)
         listedLibraries.insert(library.ref)
@@ -73,11 +113,15 @@ enum AnalysisIndexSync {
                 return
             }
             if let only = onlyLibraries, !only.contains(library.ref) { return }
-            let items = try await fetch()
-            // Off the main thread: keying and writing a big library takes seconds.
-            try await Task.detached(priority: .utility) { try store.replaceItems(ref: library.ref, with: items) }.value
+            // Fetching, mapping, keying and writing all run off the main thread: a big library is
+            // hundreds of thousands of rows. `fetch` is `@Sendable`, so it is not main-actor bound.
+            let count = try await Task.detached(priority: .utility) {
+                let items = try await fetch()
+                try store.replaceItems(ref: library.ref, with: items)
+                return items.count
+            }.value
             tally.synced += 1
-            tally.items += items.count
+            tally.items += count
         } catch {
             tally.failed += 1
             log("failed \(label): \(firstLine(error))")
@@ -85,7 +129,7 @@ enum AnalysisIndexSync {
     }
 
     /// Pages through a listing; shared libraries are fetched gently, a pause between pages.
-    private static func allPages<Item>(owned: Bool, pageSize: Int = 500,
+    nonisolated private static func allPages<Item>(owned: Bool, pageSize: Int = 500,
                                        _ page: (_ offset: Int, _ limit: Int) async throws -> [Item]) async throws -> [Item] {
         try await PlexServerClient.fetchAllPages(pageSize: pageSize) { offset, limit in
             if !owned && offset > 0 { try await Task.sleep(nanoseconds: 500_000_000) }
@@ -294,7 +338,7 @@ enum AnalysisIndexSync {
     }
 
     /// Jellyfin and Emby rate 0-100; a favourite with no rating counts as a 10.
-    private static func favoriteRating(_ rating: Int?, _ favorite: Bool) -> Double? {
+    nonisolated private static func favoriteRating(_ rating: Int?, _ favorite: Bool) -> Double? {
         rating.map { Double($0) / 10 } ?? (favorite ? 10 : nil)
     }
 }

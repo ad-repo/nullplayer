@@ -41,10 +41,10 @@ extension AnalysisIndexStore {
 
     /// The collection at a glance; nil when nothing is indexed yet.
     func summary() throws -> Summary? {
-        try withAlbums { db in
-            guard let totals = try db.prepare("SELECT count(*), coalesce(sum(1 - played), 0), count(DISTINCT aak), coalesce(sum(tracks), 0) FROM temp.albums")
-                    .failableNext(),
-                  let albums = totals[0] as? Int64 else { return nil }
+        guard let s = try withAlbums({ db -> Summary in
+            let totals = try db.prepare("SELECT count(*), coalesce(sum(1 - played), 0), count(DISTINCT aak), coalesce(sum(tracks), 0) FROM temp.albums")
+                .failableNext() ?? []
+            let albums = totals[0] as? Int64 ?? 0
             func tallies(_ sql: String) throws -> [Tally] {
                 try db.prepare(sql).map {
                     Tally(name: "\($0[0].map { "\($0)" } ?? "")", albums: Int($0[1] as? Int64 ?? 0), unplayed: Int($0[2] as? Int64 ?? 0))
@@ -59,7 +59,6 @@ extension AnalysisIndexStore {
                 video[row[0] as? String ?? ""] = Int(row[1] as? Int64 ?? 0)
             }
             let libraries = try db.scalar("SELECT count(*) FROM libraries WHERE enabled = 1 AND item_count > 0") as? Int64 ?? 0
-            guard albums > 0 || !video.isEmpty else { return nil }
             return Summary(
                 libraries: Int(libraries), artists: Int(totals[2] as? Int64 ?? 0), albums: Int(albums),
                 unplayed: Int(totals[1] as? Int64 ?? 0), tracks: Int(totals[3] as? Int64 ?? 0),
@@ -73,7 +72,9 @@ extension AnalysisIndexStore {
                     WHERE year BETWEEN 1000 AND CAST(strftime('%Y', 'now') AS INTEGER) + 1
                     GROUP BY year / 10 ORDER BY year / 10
                     """))
-        } ?? nil
+        }) else { return nil }
+        // Nothing indexed: no albums and no movies or shows (each kind has a row per title when present).
+        return s.albums > 0 || s.movies + s.shows > 0 ? s : nil
     }
 
     /// Albums never played, newest additions first, up to `limit`.
@@ -98,7 +99,6 @@ extension AnalysisIndexStore {
     }
 
     struct OwnedArtist: Sendable {
-        let asked: String
         let artist: String
         let albums: Int
         let unplayed: Int
@@ -117,7 +117,7 @@ extension AnalysisIndexStore {
             return try names.map { name in
                 let key = Self.key(name)
                 guard !key.isEmpty, let row = try lookup.bind(key).failableNext() else { return (name, nil) }
-                return (name, OwnedArtist(asked: name, artist: row[0] as? String ?? name,
+                return (name, OwnedArtist(artist: row[0] as? String ?? name,
                                           albums: Int(row[1] as? Int64 ?? 0), unplayed: Int(row[2] as? Int64 ?? 0)))
             }
         } ?? names.map { ($0, nil) }

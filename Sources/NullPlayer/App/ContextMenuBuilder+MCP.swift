@@ -57,12 +57,13 @@ extension MenuActions {
         MainActor.assumeIsolated { AnalysisIndexSync.start(force: true) }
     }
 
-    /// Ticking a library syncs it; unticking drops its rows.
+    /// Ticking a library syncs it; unticking drops its rows, off the main thread.
     @objc func toggleAnalysisLibrary(_ sender: NSMenuItem) {
         guard let ref = sender.representedObject as? String else { return }
         MainActor.assumeIsolated {
-            _ = try? AnalysisIndexStore.shared.setEnabled(sender.state != .on, ref: ref)
-            if sender.state != .on { AnalysisIndexSync.start(force: true, only: [ref]) }
+            let enable = sender.state != .on
+            try? AnalysisIndexStore.shared.setEnabled(enable, ref: ref)
+            if enable { AnalysisIndexSync.start(force: true, only: [ref]) } else { AnalysisIndexSync.drop(ref: ref) }
         }
     }
 

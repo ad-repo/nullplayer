@@ -887,13 +887,20 @@ class JellyfinServerClient {
 
     /// One page of every song in a library, with the user's play counts, for the catalog index.
     func fetchSongsPage(libraryId: String, startIndex: Int, limit: Int) async throws -> [JellyfinSong] {
-        // Without MediaSources and Path: they are most of each row, and the index needs neither.
-        var params = baseRadioAudioParams(limit: limit, libraryId: libraryId).filter { !["EnableUserData", "Fields"].contains($0.name) }
-        params += [
+        // Stated in full rather than as the radio params with keys swapped. No MediaSources or Path:
+        // they are most of each row, and the index needs neither.
+        let params = [
+            URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
+            URLQueryItem(name: "MediaTypes", value: "Audio"),
+            URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "EnableImages", value: "false"),
+            URLQueryItem(name: "EnableTotalRecordCount", value: "false"),
             URLQueryItem(name: "EnableUserData", value: "true"),
             URLQueryItem(name: "Fields", value: "Genres,DateCreated"),
             URLQueryItem(name: "SortBy", value: "SortName"),
-            URLQueryItem(name: "StartIndex", value: String(startIndex))
+            URLQueryItem(name: "StartIndex", value: String(startIndex)),
+            URLQueryItem(name: "Limit", value: String(limit)),
+            URLQueryItem(name: "parentId", value: libraryId)
         ]
         guard let request = buildRequest(path: "/Users/\(server.userId)/Items", params: params) else {
             throw JellyfinClientError.invalidURL
