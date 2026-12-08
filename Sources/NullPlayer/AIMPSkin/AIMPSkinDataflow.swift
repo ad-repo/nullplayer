@@ -84,25 +84,19 @@ struct AIMPSkinDataflow {
     /// `page` of a group of `count` pages, wrapping both ways, as a click or a script turns it.
     static func wrappedPage(_ page: Int, count: Int) -> Int { ((page % count) + count) % count }
 
-    /// The page a group shows: what its `ActivePage` binding reads, else what a key or script
-    /// turned it to, else the first.
+    /// The page a group shows: what a key or script turned it to, else what its `ActivePage`
+    /// binding reads, else the first. A turn holds until the binding's page changes
+    /// (`AIMPSkinState.turn`).
     func activePage(_ group: String, depth: Int = 0) -> Int {
         memo.cached(\.pages, group, depth: depth) { readPage(group, depth: depth) }
     }
 
     private func readPage(_ group: String, depth: Int) -> Int {
         let count = skin.index.groups[group]?.count ?? 0
-        // Two groups that each take the other's page keep each other in step; neither is the
-        // other's source, so each turns by its pages' own bindings: Kantaris-Teyp's left and right
-        // speakers (`GroupLSp`, `GroupRSp`), each page shown with its style's page of `QFI`, read
-        // as page 0 whatever the style.
-        let link = skin.index.pageLinks[group].flatMap { link -> AIMPSkinLink? in
-            if case .page(let other) = link.read, case .page(group)? = skin.index.pageLinks[other]?.read { return nil }
-            return link
-        }
-        // A reading no `Int` holds (an expression's infinity) binds nothing.
-        let bound = link.flatMap { Int(exactly: value(of: $0, depth: depth + 1).rounded()) }
-        return count == 0 ? 0 : min(max(bound ?? state.script[group].activePage ?? shownPage(group, depth: depth) ?? skin.index.initialPages[group] ?? 0, 0), count - 1)
+        guard count > 0 else { return 0 }
+        let page = state.script[group].activePage ?? pageGate(group, depth: depth) ?? shownPage(group, depth: depth)
+            ?? skin.index.initialPages[group] ?? 0
+        return min(max(page, 0), count - 1)
     }
 
     /// The first of a group's pages whose own `Visibility` bindings are all on, when some are off:

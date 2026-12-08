@@ -157,11 +157,8 @@ extension AIMPSkinScript.Run {
         } else if pin == "ActivePage", let pages = index.groups[source], !pages.isEmpty {
             // Wrapping, as a click turns it (`AIMPSkinRuntime.turnPage`): `Value - 1` on page 0 is the last.
             let page = AIMPSkinDataflow.wrappedPage(AIMPSkinFormat.integer(flow.value(of: link)), count: pages.count)
-            engine.state.script[source].activePage = page
             // A mirrored page's group turns with it, as on a click.
-            if let mirror = index.mirrors[pages[page]], let other = index.tabOf[mirror] {
-                engine.state.script[other.group].activePage = other.index
-            }
+            engine.state.turn(source, to: page, withMirrorIn: index, gateFrom: flow)
         } else if pin == "Visible" || pin == "Visibility" {
             engine.state.override(visible: flow.value(source, pin) == 0, of: source, gateFrom: flow)
         } else if pin == "Position", skin.index.providers[source]?.kind.isCounter == true {

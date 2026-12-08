@@ -56,8 +56,11 @@ struct AIMPSkinState: Equatable, Sendable {
 
     /// What keys, bindings and scripts set on one object. Nil (empty) is what the skin wrote.
     struct Object: AIMPSkinStateRecord {
-        /// The page a tabbed group shows (Vega MP-120's tape-type keys step it).
+        /// The page a tabbed group shows (Vega MP-120's tape-type keys step it), and its `ActivePage`
+        /// binding's page as last seen while it was set: a change hands the group back to the binding
+        /// (`AIMPSkinState.turn`, `handBack`).
         var activePage: Int?
+        var pageGate: Int?
         /// A counter's position.
         var counter: Int?
         /// Shown or hidden (`FindObject(name).Set('Visible', …)`, a key bound to `Visible`).
@@ -81,7 +84,7 @@ struct AIMPSkinState: Equatable, Sendable {
         var timerInterval: Double?
         var timerGate: Double?
         /// Its `Visibility` bindings' value as last seen while a script had set it shown or hidden: a
-        /// change hands it back to the bindings (`AIMPSkinScript.Engine.settle`).
+        /// change hands it back to the bindings (`AIMPSkinState.override(visible:of:gateFrom:)`, `handBack`).
         var visibleGate: Double?
         /// Margins it was moved to (`PlaceInfo.Margins.Left`…: 0 left, 1 top, 2 right, 3 bottom), and
         /// text a display was given (`Template`): the reel decks' position preview follows the pointer.

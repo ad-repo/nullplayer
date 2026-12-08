@@ -26,9 +26,10 @@ final class AIMPSkinStateChangesTests: XCTestCase {
         object.timerInterval = 250
         object.timerGate = 1
         object.visibleGate = 0
+        object.pageGate = 1
         object.margins = [1: 4]
         object.text = "Text"
-        XCTAssertEqual(Mirror(reflecting: object).children.count, 15, "a part added to Object needs setting here, and a field in Changes")
+        XCTAssertEqual(Mirror(reflecting: object).children.count, 16, "a part added to Object needs setting here, and a field in Changes")
 
         var after = AIMPSkinState()
         after.script["Knob"] = object
@@ -50,6 +51,7 @@ final class AIMPSkinStateChangesTests: XCTestCase {
         changed.timerInterval = 500
         changed.timerGate = 0
         changed.visibleGate = 1
+        changed.pageGate = 0
         changed.margins = [1: 8]
         changed.text = "Changed"
         var updated = AIMPSkinState()
