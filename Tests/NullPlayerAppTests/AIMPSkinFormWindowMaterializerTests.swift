@@ -14,7 +14,8 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
                                        styleMask: [.borderless], backing: .buffered, defer: false)
         deck.isReleasedWhenClosed = false
         deckView = AIMPSkinMainView()
-        deck.contentView = deckView
+        // As the controller hosts it: the form windows find the deck's view only there.
+        deck.contentView = AIMPSkinWindowContent(skin: deckView)
         deck.orderFront(nil)
     }
 
@@ -148,11 +149,12 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(window.frame.minY, deck.frame.maxY, "standing on the deck")
         let base = window.frame.minY, left = window.frame.minX
 
+        let shown = view.shownRect
         runtime.state.script["Rod"].visible = true
         view.renderNow()
         try waitUntil { view.contentRect.height == 30 }
         // As the controller does when a form's view changes size (`skinViewDidChangeDisplaySize`).
-        materializer.fitWindow(of: view)
+        materializer.fitWindow(of: view, showing: shown)
         XCTAssertEqual(window.frame.height, 30 * scale)
         XCTAssertEqual(window.frame.minY, base, "grown up from the deck, not down over it")
         XCTAssertEqual(window.frame.minX, left)
@@ -191,10 +193,11 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertLessThan(left - screen.minX, 15, "within snapping reach of the screen's edge")
         XCTAssertGreaterThan(left - screen.minX, 0)
 
+        let shown = view.shownRect
         runtime.state.script["Rod"].visible = true
         view.renderNow()
         try waitUntil { view.contentRect.height == 30 }
-        materializer.fitWindow(of: view)
+        materializer.fitWindow(of: view, showing: shown)
         XCTAssertEqual(window.frame.minX, left, "held where the canvas stands, not snapped to the screen's edge")
         XCTAssertEqual(window.frame.minY, deck.frame.maxY)
     }
@@ -215,7 +218,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let scale = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin).uiScale
         XCTAssertEqual(window.frame.width, 110 * scale, "the whole canvas")
         // The deck's canvas, of which its window shows the part it draws.
-        let crop = deckView.contentRect, deckScale = deckView.uiScale
+        let crop = deckView.shownRect, deckScale = deckView.uiScale
         let deckCanvasRight = deck.frame.minX + (deckView.sizing.canvas.width - crop.minX) * deckScale
         XCTAssertEqual(window.frame.minX, deckCanvasRight - 50 * scale, "50 px over the deck's canvas: its drawing meets its edge")
         XCTAssertEqual(window.frame.maxY, deck.frame.maxY + crop.minY * deckScale - 11 * scale, "11 px below the deck canvas's top")
@@ -237,10 +240,12 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(frame.height, 30 * view.uiScale, "the whole canvas, the rod's clear room too")
         XCTAssertEqual(frame.minY, deck.frame.maxY, "its foot, where the base is drawn, on the deck")
 
+        let shown = view.shownRect
         runtime.state.script["Rod"].visible = true
         view.renderNow()
         try waitUntil { !view.contentDirty }
-        materializer.fitWindow(of: view)
+        XCTAssertEqual(view.shownRect, shown, "the whole canvas shown either way")
+        materializer.fitWindow(of: view, showing: shown)
         XCTAssertEqual(window.frame, frame, "the rod shown inside a window that holds still")
     }
 

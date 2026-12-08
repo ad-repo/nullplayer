@@ -564,8 +564,8 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     var playlistCommands: AIMPSkinPlaylistMenuTarget { playlistMenu }
 
     /// The deck's window, or the form's, refits.
-    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?) {
-        if view === skinView { fitWindow(fromDockingFrame: oldDocking) } else { forms.fitWindow(of: view) }
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
+        if view === skinView { fitWindow(fromDockingFrame: oldDocking) } else { forms.fitWindow(of: view, showing: oldShown) }
     }
 
     /// A form that starts or stops drawing anything shows or hides its window.

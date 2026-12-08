@@ -213,7 +213,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
         func companionMenuItems() -> [NSMenuItem] { [] }
         func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?) {}
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) { insetsWhenContentChanged = view.dockingInsets }
     }
 
@@ -267,7 +267,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         // The knob drawn 100 skin pixels on, the crop 100 on with it: the same place in the window.
         frame.mouseHandlers = [.init(name: "Knob", rect: CGRect(x: 100, y: 0, width: 40, height: 40), enter: nil, move: nil, leave: nil)]
         view.drawnFrame = frame
-        view.repointAfterCropMove(from: view.contentRect.offsetBy(dx: -100, dy: 0), bounds: view.bounds)
+        view.repointAfterCropMove(from: view.shownRect.offsetBy(dx: -100, dy: 0), bounds: view.bounds)
         guard case .at(let point) = view.pointer else { return XCTFail("the pointer is still in the window") }
         XCTAssertEqual(point.x, 110, accuracy: 0.001)
         XCTAssertEqual(point.y, 5, accuracy: 0.001)

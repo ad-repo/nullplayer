@@ -38,7 +38,7 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
     /// Types into `list`'s search over the box at `rect`, in skin pixels.
     func begin(_ list: AIMPSkinList, in rect: CGRect) {
         self.list = list
-        let bounds = view.bounds, content = view.contentRect
+        let bounds = view.bounds, content = view.shownRect
         let scaleX = bounds.width / max(1, content.width), scaleY = bounds.height / max(1, content.height)
         let box = NSRect(x: (rect.minX - content.minX) * scaleX + 2, y: (rect.minY - content.minY) * scaleY,
                          width: rect.width * scaleX - 4, height: rect.height * scaleY)

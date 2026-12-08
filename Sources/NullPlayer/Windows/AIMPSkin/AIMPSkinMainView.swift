@@ -53,6 +53,7 @@ final class AIMPSkinMainView: NSView {
             reportLibraryArea()
         }
         contentRect = CGRect(origin: .zero, size: sizing.canvas)
+        shownRect = contentRect
         invalidateContent()
         renderNow()
         runtime?.updateClock()
@@ -91,10 +92,11 @@ final class AIMPSkinMainView: NSView {
         /// A frame was asked for while it was: drawn once it lands.
         var renderWaits = false
     }
-    /// The part of the canvas anything is drawn in, in skin pixels: the window shows only this.
-    /// A stacked skin hides units until asked for (Denon Classic Style shows its deck alone at the
-    /// bottom of a 1745-pixel frame), and AIMP's window fits what is shown.
+    /// The part of the canvas anything is drawn in, in skin pixels.
     private(set) var contentRect = CGRect(origin: .zero, size: AIMPSkinMainView.unskinnedSize)
+    /// The part of the canvas the window shows, in skin pixels (`AIMPSkinSizing.shownRect`): the part
+    /// drawn, or a fixed form's whole canvas.
+    private(set) var shownRect = CGRect(origin: .zero, size: AIMPSkinMainView.unskinnedSize)
     /// Device pixels per skin pixel the frame is drawn at: the UI size times the screen's backing
     /// scale, so text and what NullPlayer draws (the VU meters) are sharp. Capped at 2: a frame's
     /// cost grows with its area, about 3× at 2 and 11× at 4 over the installed skins (A4 3.2, the
@@ -103,12 +105,19 @@ final class AIMPSkinMainView: NSView {
     static let maximumRenderScale: CGFloat = 2
 
     /// What the window shows, in skin pixels.
-    var displaySize: CGSize { contentRect.size }
-    /// A form window the user cannot size shows its whole canvas, as AIMP's window is the canvas:
-    /// what it draws changes inside a window that holds still (Sharp GF-777's antenna, 2132×148
-    /// above the deck, whose rods fold from upright to a faint row at its foot). The deck and the
-    /// sizable forms show the part drawn (`contentRect`).
-    var showsWholeCanvas: Bool { formName != nil && sizing.edge == nil }
+    var displaySize: CGSize { shownRect.size }
+
+    /// Where the canvas's top-left corner stands on screen (y up) for a window whose top-left is at
+    /// `windowTopLeft` showing `shown` of it (by default what it shows now): every place kept or
+    /// worked out from the skin's windows is their canvases', as AIMP's windows are canvases.
+    func canvasTopLeft(forWindowTopLeft windowTopLeft: NSPoint, showing shown: CGRect? = nil) -> NSPoint {
+        let shown = shown ?? shownRect
+        return NSPoint(x: windowTopLeft.x - shown.minX * uiScale, y: windowTopLeft.y + shown.minY * uiScale)
+    }
+    /// Where the window's top-left corner goes for the canvas's to stand at `canvasTopLeft`.
+    func windowTopLeft(forCanvasTopLeft canvasTopLeft: NSPoint) -> NSPoint {
+        NSPoint(x: canvasTopLeft.x + shownRect.minX * uiScale, y: canvasTopLeft.y - shownRect.minY * uiScale)
+    }
     /// Whether the form draws anything, found when its layout is measured (a skin, page or panel
     /// change), not at each frame: the companion windows ask on every state change.
     private(set) var hasContent = false
@@ -223,7 +232,7 @@ final class AIMPSkinMainView: NSView {
         guard let window else { return windowShadow.detach() }
         windowShadow.attach(to: window, name: formName.map { "aimp-\($0)" } ?? "aimp") { [weak self] in
             guard let self, let frame = self.drawnFrame else { return [] }
-            return [frame.image.cropping(to: frame.imageRect(self.contentRect)) ?? frame.image]
+            return [frame.image.cropping(to: frame.imageRect(self.shownRect)) ?? frame.image]
         }
     }
 
@@ -314,21 +323,27 @@ final class AIMPSkinMainView: NSView {
         if latest, output.measured != nil || output.frame == nil { contentDirty = false }
         guard let measured = output.measured, latest || measured.size == sizing.canvas else { return }
         // The size first: a form's window opened on the content change is fitted and placed at it.
-        let whole = CGRect(origin: .zero, size: measured.size)
-        let rect = showsWholeCanvas ? whole : measured.bounds ?? whole
-        if rect != contentRect {
-            let crop = contentRect, viewBounds = bounds
+        let drawn = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
+        let shown = sizing.shownRect(drawn: measured.bounds, size: measured.size, form: formName != nil)
+        if shown != shownRect {
+            let crop = shownRect, viewBounds = bounds
             // The window refits from its docking frame before the crop, to its visible edges after:
             // a window docked below moves by both the frame's change and its inset's.
             let oldDocking = window.map(WindowManager.shared.dockingFrame(of:))
-            contentRect = rect
+            shownRect = shown
+            contentRect = drawn
             refreshVisibleEdges()
-            delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking)
+            delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking, shown: crop)
             // The pointer, still where it was in the window, is over another skin pixel now.
             repointAfterCropMove(from: crop, bounds: viewBounds)
             // The library browser follows the crop: a crop moved at the same size refits nothing
             // (`setFrameSize`), and lists that did not move are not reported by `show`.
             if libraryArea != nil { reportLibraryArea() }
+        } else if drawn != contentRect {
+            // Drawn anew inside a window that holds still (a fixed form's whole canvas): it docks by
+            // what it draws now.
+            contentRect = drawn
+            refreshVisibleEdges()
         }
         if hasContent != (measured.bounds != nil) {
             hasContent = measured.bounds != nil
@@ -372,11 +387,11 @@ final class AIMPSkinMainView: NSView {
     /// Tells the delegate where the library lists are in this view's points now.
     func reportLibraryArea() {
         guard let delegate else { return }
-        guard let area = libraryArea, contentRect.width > 0, contentRect.height > 0 else {
+        guard let area = libraryArea, shownRect.width > 0, shownRect.height > 0 else {
             return delegate.skinView(self, didMoveLibraryArea: nil, colours: nil)
         }
-        let x = bounds.width / contentRect.width, y = bounds.height / contentRect.height
-        let rect = NSRect(x: (area.rect.minX - contentRect.minX) * x, y: (area.rect.minY - contentRect.minY) * y,
+        let x = bounds.width / shownRect.width, y = bounds.height / shownRect.height
+        let rect = NSRect(x: (area.rect.minX - shownRect.minX) * x, y: (area.rect.minY - shownRect.minY) * y,
                           width: area.rect.width * x, height: area.rect.height * y).intersection(bounds)
         delegate.skinView(self, didMoveLibraryArea: rect.isEmpty ? nil : rect, colours: area.colours)
     }
@@ -396,7 +411,7 @@ final class AIMPSkinMainView: NSView {
         // A frame drawn at the screen's resolution fits as it is; one drawn smaller is scaled up.
         let exact = frame.scale == renderScale && frame.scale > 1
         context.interpolationQuality = exact || uiScale == uiScale.rounded() ? .none : .high
-        context.draw(image.cropping(to: frame.imageRect(contentRect)) ?? image, in: bounds)
+        context.draw(image.cropping(to: frame.imageRect(shownRect)) ?? image, in: bounds)
         context.restoreGState()
     }
 
@@ -423,8 +438,8 @@ final class AIMPSkinMainView: NSView {
 
     func canvasPoint(_ point: NSPoint) -> CGPoint {
         guard bounds.width > 0, bounds.height > 0 else { return .zero }
-        return CGPoint(x: contentRect.minX + point.x * contentRect.width / bounds.width,
-                       y: contentRect.minY + point.y * contentRect.height / bounds.height)
+        return CGPoint(x: shownRect.minX + point.x * shownRect.width / bounds.width,
+                       y: shownRect.minY + point.y * shownRect.height / bounds.height)
     }
 
     /// How far in from the right and bottom edges the skin's visible pixels start, looked for along
@@ -453,9 +468,14 @@ final class AIMPSkinMainView: NSView {
     }
 
     /// Measured in skin pixels from the frame, not the view's bounds: a form's view measures its
-    /// first frames before its window exists, and the window is placed beside the deck by them.
+    /// first frames before its window exists, and the window is placed beside the deck by them. A
+    /// window showing more than it draws (a fixed form's whole canvas) docks by its drawing, as one
+    /// cropped to it would: the clear canvas around it is inset too, however wide.
     private func refreshVisibleEdges() {
-        visibleEdgeInsets = drawnFrame?.visibleEdgeInsets(of: contentRect, farthest: 40) ?? NSEdgeInsets()
+        guard let drawnFrame else { return visibleEdgeInsets = NSEdgeInsets() }
+        let edge = drawnFrame.visibleEdgeInsets(of: contentRect, farthest: 40)
+        visibleEdgeInsets = NSEdgeInsets(top: contentRect.minY - shownRect.minY + edge.top, left: contentRect.minX - shownRect.minX + edge.left,
+                                         bottom: shownRect.maxY - contentRect.maxY + edge.bottom, right: shownRect.maxX - contentRect.maxX + edge.right)
     }
 
     /// Whether the skin shows a mostly opaque pixel at `point` (view points): where its visible edge is.
@@ -504,9 +524,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
-    /// What `view` shows changed size: its window refits, carrying what docked against
-    /// `oldDocking` (the window's docking frame before the change).
-    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?)
+    /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the
+    /// window's docking frame before the change), its canvas where it stood showing `oldShown`.
+    func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect)
     /// Whether `view`'s form draws anything changed (measured with its frame, off the main thread).
     func skinViewDidChangeContent(_ view: AIMPSkinMainView)
 }

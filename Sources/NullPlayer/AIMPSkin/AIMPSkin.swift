@@ -66,19 +66,20 @@ struct AIMPSkin: Sendable {
             return origin
         }
 
-        /// Where AIMP puts the top-left of its canvas (`width` wide) beside the deck's canvas (`deck`),
-        /// in screen coordinates (y up), for a form declared left or right of it with margins: canvas
-        /// on canvas, overlapping the deck by the margin on the deck's side (`l` right of it, `r` left
-        /// of it), `t` below its top. AIMP 5.40 opens 155 of the 174 right-hand forms captured with
-        /// their sizes so, to the pixel: an AIMP 3 skin's equalizer, `[EquaForm] Extends` 14,11,14,0,
-        /// 14 px over the deck, its drawn edge on the deck's. Nil for a form above or below, or with
-        /// no margins, which stand by their visible edges (`origin(size:beside:scale:)`).
-        func canvasTopLeft(beside deck: CGRect, width: CGFloat, scale: CGFloat) -> CGPoint? {
+        /// Where AIMP puts the top-left of its canvas (`width` wide) beside the deck's canvas, whose
+        /// top-left is at `deck` and which is `deckWidth` wide, in screen coordinates (y up), for a form
+        /// declared left or right of it with margins: canvas on canvas, overlapping the deck's by the
+        /// margin on the deck's side (`l` right of it, `r` left of it), `t` below its top. AIMP 5.40
+        /// opens 155 of the 174 right-hand forms captured with their sizes so, to the pixel: an AIMP 3
+        /// skin's equalizer, `[EquaForm] Extends` 14,11,14,0, 14 px over the deck, its drawn edge on
+        /// the deck's. Nil for a form above or below, or with no margins, which stand by their visible
+        /// edges (`origin(size:beside:scale:)`).
+        func canvasTopLeft(besideCanvasAt deck: CGPoint, deckWidth: CGFloat, width: CGFloat, scale: CGFloat) -> CGPoint? {
             guard let declared = declaredPlacement, declared.margins.count == 4 else { return nil }
             let margins = declared.margins.map { $0 * scale }
             switch declared.side {
-            case .right: return CGPoint(x: deck.maxX - margins[0], y: deck.maxY - margins[1])
-            case .left: return CGPoint(x: deck.minX - width + margins[2], y: deck.maxY - margins[1])
+            case .right: return CGPoint(x: deck.x + deckWidth - margins[0], y: deck.y - margins[1])
+            case .left: return CGPoint(x: deck.x - width + margins[2], y: deck.y - margins[1])
             case .above, .below: return nil
             }
         }

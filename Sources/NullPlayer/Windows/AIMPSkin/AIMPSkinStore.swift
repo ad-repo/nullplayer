@@ -72,10 +72,10 @@ struct AIMPSkinStore {
 }
 
 extension SkinWindowStore.Keys {
-    /// AIMP's form-window offsets from the deck, of each form's canvas rather than of the part it
-    /// draws (`AIMPSkinFormWindowMaterializer.canvasInset`): a new key, as the drawn part's offsets
-    /// kept before would be read as the canvas's, and not `.wmz`'s screen origins either, which read
-    /// as offsets would scatter the windows. Which forms show is `AIMPSkinStore`'s visibility record,
-    /// so the open-windows key is never written.
+    /// AIMP's form-window offsets from the deck, each form's canvas from the deck's canvas
+    /// (`AIMPSkinMainView.canvasTopLeft`), as AIMP's windows are canvases: a new key, as the offsets
+    /// of the windows' drawn parts kept before would be read as the canvases', and not `.wmz`'s
+    /// screen origins either, which read as offsets would scatter the windows. Which forms show is
+    /// `AIMPSkinStore`'s visibility record, so the open-windows key is never written.
     static let aimp = Self(origins: "aimpFormCanvasOffsets", openWindows: "aimpOpenViews")
 }
