@@ -241,12 +241,22 @@ final class AIMPSkinRuntime {
     private var ticking = false
     private var tickScheduled = false
 
+    /// Whether any of the skin's windows has a running line.
+    private lazy var hasRunningLine: Bool = {
+        func holds(_ item: AIMPSkinItem) -> Bool {
+            item.controls.contains { $0.kind.key?.role == .runningLine } || item.items.contains(where: holds)
+        }
+        return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
+    }()
+
     /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
     /// or covered by other windows draws nothing, runs no scripts and measures no levels.
     func updateClock() {
         // The clock is for a window; the probe's windowless views tick on their own.
         let seen = views.contains { $0.window != nil && $0.isSeen }
-        let wanted = player.playState == .playing && seen
+        // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
+        // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
+        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
         guard wanted != (clock != nil) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.

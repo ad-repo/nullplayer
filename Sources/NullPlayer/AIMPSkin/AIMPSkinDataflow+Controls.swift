@@ -122,9 +122,13 @@ extension AIMPSkinDataflow {
         }
     }
 
-    /// A `RunningLine` scrolls the playing track when nothing else is bound to it.
+    /// A `RunningLine` scrolls the playing track when nothing else is bound to it; AIMP's own
+    /// template shows nothing while stopped (AIMP 5.40: Web Player's title line empty when stopped,
+    /// a track loaded or none).
     func runningText(_ control: AIMPSkinControl) -> String {
-        control.text.running.map { AIMPSkinTemplate.format($0, host: host) } ?? displayText(control)
+        guard let running = control.text.running else { return displayText(control) }
+        if running == AIMPSkinControl.Text.defaultRunning, host.player.playState == .stopped { return "" }
+        return AIMPSkinTemplate.format(running, host: host)
     }
 
     /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes

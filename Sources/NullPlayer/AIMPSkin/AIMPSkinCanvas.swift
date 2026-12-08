@@ -328,7 +328,7 @@ struct AIMPSkinCanvas {
         if let clip { context.clip(to: clip) }
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         var passes = [x]
-        if overflow == .scroll, let clip, let lap = Self.lap(width: width, room: clip.maxX - x) {
+        if overflow == .scroll, let clip, let lap = Self.lap(width: width, room: clip.width) {
             x -= CGFloat((clock * 30).truncatingRemainder(dividingBy: Double(lap)))
             passes = [x, x + lap]
         }

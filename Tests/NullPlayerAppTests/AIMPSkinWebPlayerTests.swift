@@ -147,10 +147,34 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// A running line's passes are a box apart where it fits (AIMP loops Web Player's line through
     /// its box), its width and a gap apart where it does not.
     func testARunningLineLoopsWhetherItFitsOrNot() {
-        XCTAssertEqual(AIMPSkinCanvas.lap(width: 630, room: 1_013), 1_013)
-        XCTAssertEqual(AIMPSkinCanvas.lap(width: 1_200, room: 1_013), 1_240)
-        XCTAssertNil(AIMPSkinCanvas.lap(width: 0, room: 1_013), "nothing to scroll")
+        XCTAssertEqual(AIMPSkinCanvas.lap(width: 630, room: 1_017), 1_017)
+        XCTAssertEqual(AIMPSkinCanvas.lap(width: 1_200, room: 1_017), 1_240)
+        XCTAssertNil(AIMPSkinCanvas.lap(width: 0, room: 1_017), "nothing to scroll")
         XCTAssertNil(AIMPSkinCanvas.lap(width: 630, room: 0))
+    }
+
+    /// AIMP's own template shows nothing while stopped, a track loaded or not, and runs on while
+    /// paused (AIMP 5.40, Web Player's title line); one given its own `Template` keeps it.
+    @MainActor func testAIMPsRunningLineIsEmptyWhileStopped() throws {
+        func line(_ template: String?, _ state: AIMPSkinPlayerSnapshot.PlayState) throws -> String {
+            let given = template.map { #"<property name="Template" value="\#($0)"/>"# } ?? ""
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="300,30"/></properties>
+              <controls><control class="RunningLine" name="Line"><properties>\(given)
+                <property name="PlaceInfo" margins="0,0,0,0" Size="300,30"/></properties></control></controls>
+            </item></items></layout>
+            """)
+            var host = AIMPSkinHostState()
+            host.player.title = "Song"
+            host.player.artist = "Band"
+            host.player.playState = state
+            let control = try XCTUnwrap(skin.index.form(nil)?.items.first?.controls.first)
+            return AIMPSkinDataflow(skin: skin, host: host, state: .init()).runningText(control)
+        }
+        XCTAssertEqual(try line(nil, .stopped), "")
+        XCTAssertEqual(try line(nil, .paused), ".::  :: Band - Song ::  :: , ,  ::.")
+        XCTAssertEqual(try line("%T", .stopped), "Song", "its own template")
     }
 
     @MainActor func testWebPlayersTitleLineIsAIMPsRunningLine() throws {
