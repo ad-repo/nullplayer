@@ -74,5 +74,8 @@ final class AIMPSkinAnimatorTests: XCTestCase {
             XCTAssertEqual(flow.animatorFrame(rod, frames: 27), kept)
             XCTAssertEqual(flow.animatorFrame(mirror, frames: 27), kept, "the mirror on the rod's frame \(kept)")
         }
+        // Keeping none, the rod runs off the clock, and the mirror with it.
+        let flow = AIMPSkinDataflow(skin: skin, host: host, state: AIMPSkinState())
+        XCTAssertEqual(flow.animatorFrame(mirror, frames: 27), flow.animatorFrame(rod, frames: 27), "the rod's clock frame")
     }
 }

@@ -47,7 +47,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         let equalizer = try XCTUnwrap(skin.companions.first { $0.name == "EqualizerFrame" })
         XCTAssertTrue(equalizer.standsForEqualizer)
         XCTAssertFalse(equalizer.initiallyVisible)
-        XCTAssertEqual(equalizer.declaredPlacement, .init(side: .right, offset: 11, margins: [14, 11, 14, 0]), "`[EquaForm] Extends` 14,11,14,0")
+        XCTAssertEqual(equalizer.declaredPlacement, .init(side: .right, margins: .init(left: 14, top: 11, right: 14, bottom: 0)), "`[EquaForm] Extends` 14,11,14,0")
         XCTAssertEqual(AIMPSkinSurfaceSource(.equalizer, of: skin).forms.map(\.name), ["EqualizerFrame"])
         guard case .control(let key)? = skin.index.byName["EQBtn"] else { return XCTFail("no EQBtn") }
         XCTAssertEqual(key.bindings["Action"]?.source, "EqualizerFrame")

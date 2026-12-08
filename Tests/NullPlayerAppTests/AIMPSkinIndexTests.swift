@@ -282,6 +282,29 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(k2.origin(size: CGSize(width: 200, height: 40), beside: deck, scale: 2), CGPoint(x: 200, y: 714),
                        "declared above: centred, its offset scaled")
     }
+
+    /// Beside the deck with margins, canvas on canvas, overlapping the deck's canvas by the margin on
+    /// its side, as AIMP 5.40 opens them: right of it by `l` (an AIMP 3 equalizer, 14,11,14,0), left
+    /// of it by `r` (Phantom DJ 1000's 236-px platter, 3,0,3,0, 233 px left of the deck). Above or
+    /// below, or with no margins written, by visible edges instead.
+    func testFormsBesideTheDeckWithMarginsOpenCanvasOnCanvas() throws {
+        func companion(_ value: String, _ margins: String?) throws -> AIMPSkin.Companion {
+            var form = AIMPSkin.Companion(name: "Form", title: "Form", initiallyVisible: true, role: .other)
+            let written = margins.map { #" margins="\#($0)""# } ?? ""
+            form.declaredPlacement = .init(try AIMPTestProject.node(#"<property name="Placement" value="\#(value)"\#(written)/>"#))
+            return form
+        }
+        let deck = CGPoint(x: 100, y: 900)
+        func corner(_ form: AIMPSkin.Companion) -> CGPoint? {
+            form.canvasTopLeft(besideCanvasAt: deck, deckWidth: 800, width: 472, scale: 2)
+        }
+        XCTAssertEqual(corner(try companion("2", "14,11,14,0")), CGPoint(x: 872, y: 878), "right: over the deck by l, t down")
+        XCTAssertEqual(corner(try companion("0", "3,0,3,0")), CGPoint(x: -366, y: 900), "left: over the deck by r")
+        XCTAssertEqual(corner(try companion("2", "0,0,0,0")), CGPoint(x: 900, y: 900), "zero margins: canvas edge on canvas edge")
+        XCTAssertNil(corner(try companion("2", nil)), "no margins written")
+        XCTAssertNil(corner(try companion("1", "0,0,0,7")), "above")
+        XCTAssertNil(corner(try companion("3", "0,7,0,0")), "below")
+    }
 }
 
 private extension AIMPSkinSizing {
