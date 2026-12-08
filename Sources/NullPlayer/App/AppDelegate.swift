@@ -56,6 +56,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Initialize Now Playing integration for Discord Music Presence and media controls
         NowPlayingManager.shared.setup()
+        // The MCP endpoint, when its switch is on (by default in a debug build) or the bridge launched us.
+        MCPServer.shared.startIfWanted()
         
         // Set up audio engine delegate
         windowManager.audioEngine.delegate = self
@@ -105,11 +107,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Create the main window, but only reveal it when we are NOT launching straight into
         // Compact Mode / Compact Window — otherwise the regular window flashes onscreen before
         // the compact surface hides it (~0.1s later, after async restore completes).
+        // Started by the MCP stdio bridge (`--mcp-server`): the whole app starts hidden (the
+        // standard app hide, so the Dock icon brings every window back) and never activates.
+        let backgroundLaunch = CommandLine.arguments.contains(MCPServer.launchArgument)
+        if backgroundLaunch { NSApp.hide(nil) }
         windowManager.showMainWindow(reveal: !shouldRestoreCompactMode && !shouldRestoreCompactWindow)
 
         // Bring app to foreground after windows are created (skip when starting in Compact
         // Mode/Window, where the main window stays hidden until the compact surface is ready).
-        if !shouldRestoreCompactMode && !shouldRestoreCompactWindow {
+        if !shouldRestoreCompactMode && !shouldRestoreCompactWindow && !backgroundLaunch {
             NSApp.activate(ignoringOtherApps: true)
             windowManager.mainWindowController?.window?.makeKeyAndOrderFront(nil)
         }
@@ -131,13 +137,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // open. This is the first moment a `.wal` arrangement can be computed — see
             // `WinampModernMainWindowController.arrangeWindows`.
             self?.windowManager.arrangeWinampModernWindows()
+            // Restored windows were ordered in after the launch hide; hide again once all are up.
+            if backgroundLaunch { NSApp.hide(nil) }
             if shouldRestoreCompactMode {
                 // The main window was created but never revealed, so force its snapshot to
                 // "visible" — exiting Compact Mode must restore it onscreen.
-                self?.windowManager.enterCompactMode(revealWindow: false, treatMainAsVisible: true)
+                self?.windowManager.enterCompactMode(revealWindow: false, treatMainAsVisible: true,
+                                                     activate: !backgroundLaunch)
             } else if shouldRestoreCompactWindow {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
-                NSApp.activate(ignoringOtherApps: true)
+                if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
         }
         
@@ -423,17 +432,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupMainMenu()
     }
 
-    private func setupMainMenu() {
-        dynamicMenuBuilders.removeAll(keepingCapacity: true)
-        let mainMenu = NSMenu()
-        
-        // Application menu (NullPlayer menu)
-        let appMenuItem = NSMenuItem()
-        mainMenu.addItem(appMenuItem)
-        
+    private func buildAppMenu() -> NSMenu {
         let appMenu = NSMenu()
-        appMenuItem.submenu = appMenu
-        
         appMenu.addItem(
             withTitle: "About nullPlayer",
             action: #selector(showAbout),
@@ -444,7 +444,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         }
         appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(ContextMenuBuilder.mcpServerItem())
+        appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit nullPlayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return appMenu
+    }
+
+    private func setupMainMenu() {
+        dynamicMenuBuilders.removeAll(keepingCapacity: true)
+        let mainMenu = NSMenu()
+        
+        // Application menu (NullPlayer menu)
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        
+        // Rebuilt on open, so the MCP Server tick is current.
+        let appMenu = buildAppMenu()
+        appMenu.delegate = self
+        dynamicMenuBuilders[ObjectIdentifier(appMenu)] = { [unowned self] in self.buildAppMenu() }
+        appMenuItem.submenu = appMenu
 
         // The standard Edit menu: text fields receive ⌘X/C/V/A/Z only through these items. With no
         // text field focused they are disabled and the keystroke reaches the window as before.

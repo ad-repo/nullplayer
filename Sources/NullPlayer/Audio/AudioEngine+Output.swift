@@ -202,6 +202,7 @@ extension AudioEngine {
         eqNode.globalGain = clampedGain
         // Sync to streaming player
         streamingPlayer?.setPreamp(clampedGain)
+        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
     }
     
     /// Get preamp gain
@@ -214,6 +215,7 @@ extension AudioEngine {
         eqNode.bypass = !enabled
         // Sync to streaming player
         streamingPlayer?.setEQEnabled(enabled)
+        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
     }
     
     /// Check if equalizer is enabled

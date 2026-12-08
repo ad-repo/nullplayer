@@ -106,6 +106,8 @@ final class JellyfinManager {
     
     /// Cached playlists
     private(set) var cachedPlaylists: [JellyfinPlaylist] = []
+    /// Bumped by each playlist created, so a preload that began earlier does not publish over it.
+    private var playlistRevision = 0
     
     /// Cached movies
     private(set) var cachedMovies: [JellyfinMovie] = []
@@ -437,6 +439,7 @@ final class JellyfinManager {
         }
         
         let libraryId = currentMusicLibrary?.id
+        let revision = playlistRevision
         
         NSLog("JellyfinManager: Starting library content preload (library: %@)", libraryId ?? "all")
         
@@ -449,9 +452,17 @@ final class JellyfinManager {
             let (artists, albums, playlists) = try await (artistsTask, albumsTask, playlistsTask)
 
             await MainActor.run {
+                // The server changed while this was fetching: these lists are the old server's.
+                // Drop them and load the current server's instead.
+                guard self.serverClient === client else {
+                    self.isPreloading = false
+                    Task { await self.preloadLibraryContent() }
+                    return
+                }
                 self.cachedArtists = artists.countingAlbums(albums)
                 self.cachedAlbums = albums
-                self.cachedPlaylists = playlists
+                // A playlist saved while this preload was fetching is newer than the list it fetched.
+                if revision == self.playlistRevision { self.cachedPlaylists = playlists }
                 self.isContentPreloaded = true
                 self.isPreloading = false
 
@@ -513,6 +524,21 @@ final class JellyfinManager {
         return try await client.fetchAllAlbums(libraryId: currentMusicLibrary?.id)
     }
     
+    /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
+    func createPlaylist(name: String, itemIds: [String]) async throws {
+        guard let client = serverClient else { throw JellyfinClientError.serverOffline }
+        try await client.createPlaylist(name: name, itemIds: itemIds)
+        // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
+        // An empty cache sends the next browse to the server. A refresh that lands after the server
+        // changed is dropped, so one server's list never shows under another.
+        await MainActor.run { self.playlistRevision += 1 }
+        let fresh = try? await client.fetchPlaylists()
+        await MainActor.run {
+            guard self.serverClient === client else { return }
+            self.cachedPlaylists = fresh ?? []
+        }
+    }
+
     /// Fetch playlists (uses cache if available)
     func fetchPlaylists() async throws -> [JellyfinPlaylist] {
         if isContentPreloaded && !cachedPlaylists.isEmpty {

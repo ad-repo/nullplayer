@@ -2837,7 +2837,8 @@ class WindowManager {
     ///   exiting Compact Mode later restores it onscreen. The main window is always part of the
     ///   regular layout, so this matches the live-toggle behavior. Defaults to `false` so the
     ///   live menu toggle keeps recording the main window's actual visibility.
-    func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false) {
+    /// - Parameter activate: When `false` (background launch) the app is not brought forward.
+    func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false, activate: Bool = true) {
         guard !uiMode.controllerFamily.bringsOwnRuntime else { return }
         let compactWindowMainWasVisible = compactWindowEnabled && mainWasVisibleBeforeCompactWindow
         if compactWindowEnabled {
@@ -2868,7 +2869,7 @@ class WindowManager {
         // Space (and the .moveToActiveSpace compact window follows). Immediately re-activate so
         // NullPlayer stays frontmost on the *current* Space — the compact window is already ordered
         // front here. Mirrors the NSApp.activate the exit path uses to reclaim focus.
-        NSApp.activate(ignoringOtherApps: true)
+        if activate { NSApp.activate(ignoringOtherApps: true) }
         createCompactStatusItem()
 
         DispatchQueue.main.async { [weak self] in

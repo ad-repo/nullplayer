@@ -24,7 +24,7 @@ class EQView: NSView {
     private var preamp: Float = 0
     
     /// Band values (-12 to +12)
-    private var bands: [Float] = Array(repeating: 0, count: 10)
+    private(set) var bands: [Float] = Array(repeating: 0, count: 10)
     
     /// Currently dragging slider index (-1 = preamp, 0-9 = bands)
     private var draggingSlider: Int?
@@ -104,6 +104,13 @@ class EQView: NSView {
         // (Phase 16); the style is re-derived on each draw, so a repaint is the whole job.
         NotificationCenter.default.addObserver(self, selector: #selector(skinDidChange),
                                                name: .hostedSurfaceStyleDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
+                                               name: .eqChangedOutsideEqualizer, object: nil)
+    }
+
+    @objc private func eqChangedOutsideEqualizer() {
+        reloadSlidersFromEngine()
+        needsDisplay = true
     }
     
     /// Handle track change for Auto EQ
@@ -121,15 +128,16 @@ class EQView: NSView {
     }
     
     /// Apply an EQ preset (updates UI and audio engine)
-    private func applyPreset(_ preset: EQPreset) {
+    func applyPreset(_ preset: EQPreset) {
         preamp = preset.preamp
         bands = preset.bands
         
-        // Apply to audio engine
-        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
+        // Apply to audio engine. The bands go first: setPreamp posts a change that makes this window
+        // reload its sliders from the engine, which must already hold the new curve.
         for (index, gain) in preset.bands.enumerated() {
             WindowManager.shared.audioEngine.setEQBand(index, gain: gain)
         }
+        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
         
         needsDisplay = true
     }
@@ -143,24 +151,25 @@ class EQView: NSView {
         setAccessibilityLabel("Equalizer")
     }
     
-    private func loadCurrentEQState() {
+    /// The on/off state, preamp and bands as the engine has them.
+    private func reloadSlidersFromEngine() {
         let engine = WindowManager.shared.audioEngine
-        
-        // Load EQ enabled state from engine
         isEnabled = engine.isEQEnabled()
-        
+        preamp = engine.getPreamp()
+        for i in 0..<10 {
+            bands[i] = engine.getEQBand(i)
+        }
+    }
+
+    private func loadCurrentEQState() {
+        reloadSlidersFromEngine()
+
         // Load Auto EQ state from UserDefaults only if "Remember State" is enabled
         // Otherwise default to off (Auto EQ doesn't persist across restarts)
         if AppStateManager.shared.isEnabled {
             isAuto = UserDefaults.standard.bool(forKey: "EQAutoEnabled")
         } else {
             isAuto = false
-        }
-        
-        // Load preamp and band values
-        preamp = engine.getPreamp()
-        for i in 0..<10 {
-            bands[i] = engine.getEQBand(i)
         }
         
         // If Auto EQ is enabled and a track is already playing, apply the genre preset

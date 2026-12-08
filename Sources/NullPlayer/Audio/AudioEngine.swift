@@ -662,7 +662,11 @@ class AudioEngine {
     /// Generation counter to track which completion handler is valid
     /// Incremented on each seek/load to invalidate old completion handlers
     var playbackGeneration: Int = 0
-    
+
+    /// Counts `stop()` calls. Unlike `playbackGeneration`, a cast teardown does not move it, so a
+    /// handoff that waits on a teardown can tell that a newer Stop arrived.
+    var stopCount: Int = 0
+
     /// Debounce work item for streaming seeks to prevent rapid seek overload
     var streamingSeekWorkItem: DispatchWorkItem?
     

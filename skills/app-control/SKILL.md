@@ -168,6 +168,30 @@ Launch rules that still apply to anything `launch.sh` does not cover:
 - **The domain is `NullPlayer`.** Never `com.nullplayer.app`.
 - Servers / radio / casting: don't launch the GUI — `"$BIN" --cli …` (Route A).
 
+### Change state in a running session: the MCP server
+
+To change what a launched session shows or plays without relaunching and without clicking — another
+skin or family, a window opened or closed, a visualization, an option, a queue, a cast target —
+call the MCP server's tools (`mcp-server`). A debug build serves it by default:
+
+```bash
+skills/app-control/scripts/launch.sh aquamp
+C=skills/mcp-server/scripts/mcp-call.sh
+$C skin '{"name":"corona"}'                    # any family; the reply names what is ticked
+$C window '{"name":"equalizer","show":true}'   # show is a target state, not a toggle
+$C play '{"query":"kid a"}'; $C now_playing
+```
+
+- It fires the app's own menu items (`ContextMenuBuilder` → `NSApp.sendAction`), so the action is
+  the one a pick runs, with no Accessibility, no frontmost app and no keystroke that can land in
+  the user's browser. Prefer it to `menu.applescript` for setup.
+- It does **not** test the menu or the click. A defect in opening, drawing or hit-testing a menu,
+  or anything a gesture causes, is still Route C; and items that open a dialog (titles ending in
+  "…": *Load … Skin...*) are not exposed, so `menu.applescript load` stays the way to answer one.
+- Replies are the player's own state, not a measurement: confirm what is drawn with Route E.
+- It listens on 127.0.0.1:8766. If the user switched it off in the debug build (`mcpServerEnabled`
+  false), pass `-- --mcp-server` to serve that launch only; never write the default back.
+
 ## Route C — drive it yourself
 
 Applies when the defect needs a click, drag, hover or a view switch. Build the tools once:
@@ -214,7 +238,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `winhelper key <pid> <keycode> [shift\|option\|command\|control …]` | a key down/up posted to that process (`CGEvent.postToPid`), delivered to its key window. System Events `key code` from an agent shell was dropped with no error (2026-10-08). Check which window is key first: a keystroke to the wrong one reads like a dead shortcut |
 | `winhelper move <x> <y> …` | `mouseMoved` through the path, 250 ms apart |
 | `winhelper drag <x> <y> …` | press, `leftMouseDragged` through the path, release at the last point |
-| `osascript menu.applescript mode\|skin\|load\|list\|current\|family\|closeaux <pid> …` | the Skins / Windows menu verbs. `skin` picks a skin (switching family if needed), `mode` presses "Switch to …", `load <sub> <path>` answers "Load … Skin..."'s open panel (types into it, so the build is raised first), `family` names the ticked family |
+| `osascript menu.applescript mode\|skin\|load\|list\|current\|family\|closeaux <pid> …` | the Skins / Windows menu verbs, for when the menu itself is under test; for setup use the MCP tools (Route B). `skin` picks a skin (switching family if needed), `mode` presses "Switch to …", `load <sub> <path>` answers "Load … Skin..."'s open panel (types into it, so the build is raised first), `family` names the ticked family |
 | `bento_tabs.sh [--skin <name\|path>] [--no-launch] [--keep] [click:<tab> \| rclick:<tab> \| menu:<item> \| reset \| relaunch …]` | any ClassicPro skin's SUI tabs, either engine (cPro-Bento by default) — driven from the strip and the Windows menu, one row per step and a `VIOLATION` line per rule still broken after five reads a second apart (tick = tab in the strip, clicks change nothing but the selection, the tab menu offers no Auto Close Tab, a relaunch keeps the strip). The tabs come from the app's `TABS` trace, never a per-skin table, and no steps runs a sequence built from them; exits 1 on a violation, 3 (SKIP) on a skin with no strip (B350) |
 | `bento_tabs.sh --no-launch <step …>` in cube mode | drives the front face: launch with `WINAMP_MODERN_TAB_TRACE=1 skills/app-control/scripts/launch.sh cube --log <log>`, then pass `BENTO_TABS_LOG=<log>` and explicit steps (`click:<tab>` …) — the default suite relaunches, which needs the script to own the launch. Only the face on screen prints `TABS` lines, and the tabs are placed from the window's centre (the face sits centred at scale 1). Turn with `winhelper key <pid> 123–126 command` (⌘-arrows) between runs |
 | `bento_tabs.sh --all [--from <n>] [--count <n>]` / `--list` | the same over every corpus (gold, silver, bronze) and installed skin that loads the ClassicPro engine — about 100, ~2 min each, a skin's own MAKI timers can make it far slower on a debug build — one `PASS`/`FAIL`/`SKIP` line each, the distinct violations under a `FAIL`; `BENTO_TABS_SKIN_LIMIT` (default 600 s) stops one that hangs. `--list` prints the skins |

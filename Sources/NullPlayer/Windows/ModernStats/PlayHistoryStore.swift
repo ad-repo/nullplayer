@@ -169,10 +169,10 @@ final class PlayHistoryStore: Sendable {
         """
     }
 
-    func fetchTopArtists(filter: StatsFilterState) throws -> [TopDimensionRow] {
+    func fetchTopArtists(filter: StatsFilterState, limit: Int = 250) throws -> [TopDimensionRow] {
         var (whereStr, params) = whereClause(for: filter)
         addCondition("COALESCE(pe.content_type, 'music') = 'music'", to: &whereStr)
-        return try fetchTopRows(expression: resolvedArtistExpression, whereStr: whereStr, params: params, limit: 250)
+        return try fetchTopRows(expression: resolvedArtistExpression, whereStr: whereStr, params: params, limit: limit)
     }
 
     func fetchGenreArtists(filter: StatsFilterState) throws -> [TopDimensionRow] {

@@ -965,7 +965,8 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
-    private static func buildOptionsMenu() -> NSMenu {
+    /// Internal, not private: the MCP `option` tool lists and fires this menu.
+    static func buildOptionsMenu() -> NSMenu {
         let optionsMenu = NSMenu()
         optionsMenu.autoenablesItems = false
         
@@ -1234,6 +1235,9 @@ class ContextMenuBuilder {
         normalizeItem.target = MenuActions.shared
         normalizeItem.state = engine.volumeNormalizationEnabled ? .on : .off
         optionsMenu.addItem(normalizeItem)
+
+        // Lets an AI client drive the player (`skills/mcp-server`). Off by default.
+        optionsMenu.addItem(mcpServerItem())
 
         // Reference Tuning submenu
         let tuningRoot = NSMenuItem(title: "Reference Tuning", action: nil, keyEquivalent: "")

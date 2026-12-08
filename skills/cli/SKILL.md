@@ -7,20 +7,14 @@ description: Headless CLI mode for NullPlayer. Use when working on CLI features,
 
 NullPlayer supports a `--cli` flag that launches a headless mode for browsing, searching, playing, and routing media from all configured sources via the terminal. Treat this as a first-class command surface, not a debug-only mode. The process stays alive during playback with interactive keyboard controls. Query commands (`--list-*`, `--search`) print results and exit immediately.
 
-## Positioning
+It connects sources (local, Plex, Subsonic/Navidrome, Jellyfin, Emby, radio) to targets (local
+outputs, Sonos, Chromecast, UPnP/DLNA; video to Chromecast and DLNA TVs only): a command you invoke
+to query, resolve, start playback and optionally cast, not a daemon or control server. How to
+present it to users, with examples, is `user-guide` § *Command Line (CLI)*.
 
-The right mental model is:
-
-- `nullplayer` is a scriptable media control command
-- it connects multiple media sources to multiple playback targets
-- it works well inside shell scripts, launchers, shortcuts, and automation pipelines
-
-Be explicit about both sides of the pipeline:
-
-- Sources in: local files/library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio
-- Targets out: local audio outputs, Sonos, Chromecast, UPnP/DLNA. Video casting is limited to Chromecast and DLNA TV targets.
-
-Do not describe it as a daemon, background control server, or remote-control protocol unless that is separately implemented. It is a command you invoke to query, resolve, start playback, and optionally cast.
+The control server is separate: `mcp-server` lets an AI client drive the *running app*. It reads
+the same rows as the query commands through `SourceQueries` (`CLI/SourceQueries.swift`, the data
+half of `CLIQueryHandler`) and resolves playback through `CLISourceResolver`.
 
 ## Launching
 
@@ -54,72 +48,31 @@ If the launcher is not installed, the underlying executable is still:
 NullPlayer.app/Contents/MacOS/NullPlayer --cli [OPTIONS]
 ```
 
-## Automation Use Cases
-
-This CLI is strong when you need one command to:
-
-- query available sources, libraries, outputs, and cast devices
-- resolve media from different backends with one consistent UX
-- start playback on the Mac itself or send it to a network playback target
-- emit machine-friendly query output via `--json`
-
-Typical examples:
-
-```bash
-# Query sources and devices for downstream scripting
-nullplayer --cli --list-sources --json
-nullplayer --cli --list-devices --json
-nullplayer --cli --list-outputs --json
-
-# Start playback from different backends with one command shape
-nullplayer --cli --source local --artist "Aphex Twin"
-nullplayer --cli --source plex --playlist "Dinner"
-nullplayer --cli --source jellyfin --album "Moon Safari"
-
-# Use NullPlayer as a media-routing command
-nullplayer --cli --source radio --station "KEXP" --cast "Living Room" --cast-type sonos
-nullplayer --cli --source local --album "Kid A" --cast "Office TV" --cast-type dlna
-nullplayer --cli --source subsonic --artist "Massive Attack" --cast "Kitchen Speaker" --cast-type chromecast
-nullplayer --cli --file ~/Movies/sample.mkv --cast "Living Room TV" --cast-type chromecast
-nullplayer --cli --source jellyfin --show "The Office" --episode "Dinner Party" --cast "Bedroom TV" --cast-type dlna
-```
-
-When documenting or selling the feature, good phrasing is:
-
-- "scriptable media control command"
-- "headless playback and casting command"
-- "automation-friendly CLI for multi-source media routing"
-
-Avoid vague phrasing like "CLI browser" when the real value is orchestration across sources and outputs.
-
----
-
 ## Architecture
 
-### New Files (`Sources/NullPlayer/CLI/`)
+### Files (`Sources/NullPlayer/CLI/`)
 
 | File | Purpose |
 |------|---------|
-| `CLIMode.swift` | `NSApplicationDelegate` for CLI mode; `CLIOptions` struct with arg parsing; signal handling |
+| `CLIMode.swift` | `NSApplicationDelegate` for CLI mode; `CLIOptions` and its throwing `parse` (`CLIOptionsError`); signal handling |
 | `CLIPlayer.swift` | Headless playback controller; owns `AudioEngine`; implements `AudioEngineDelegate` |
 | `CLIKeyboard.swift` | Raw terminal input via `tcsetattr`; ANSI escape sequence handling on background queue |
 | `CLIDisplay.swift` | Terminal output: progress bar, status lines, album art, `--json` formatting; terminal color detection |
 | `CLIArtwork.swift` | Artwork loading from local/Plex/Subsonic/Jellyfin/Emby |
 | `CLISourceResolver.swift` | Resolves all flags to audio tracks, `.radioStation`, or `.video(CLIVideoItem)`; `CLISourceError` enum |
-| `CLIQueryHandler.swift` | Handles `--list-*` and `--search` queries; prints results then calls `exit()` |
+| `SourceQueries.swift` | The rows behind `--list-*`/`--search` (`SourceQueryError`); shared with `mcp-server` |
+| `CLIQueryHandler.swift` | Prints `SourceQueries` rows as a table or `--json`, then calls `exit()` |
 | `CLIStderr.swift` | `cliStderr` handle + `suppressFrameworkLoggingForCLI(verbose:)` — silences `NSLog` noise while keeping CLI messages visible |
 
-### Modified Files
+### Seams in shared code
 
-| File | Change |
-|------|--------|
-| `App/main.swift` | Branch on `--cli` flag; `--cli`+`--ui-testing` mutual exclusion; calls `suppressFrameworkLoggingForCLI(verbose:)` before `app.run()` |
-| `Audio/AudioEngine.swift` | `static var isHeadless = false`; guards on all 10 `WindowManager.shared` video references |
-| `Radio/RadioManager.swift` | `static weak var cliAudioEngine`; `resolvedAudioEngine`; `currentMetadataTitle`; 4 `play(station:)` replacements |
-| `Casting/CastManager.swift` | `static weak var cliAudioEngine`; `resolvedAudioEngine`; replacements in `castCurrentTrack`, `castNewTrack`, `pauseLocalPlayback`, Chromecast status handler |
-| `Subsonic/SubsonicManager.swift` | Added `fetchPlaylistSongs(id:)` |
-| `Jellyfin/JellyfinManager.swift` | Added `fetchPlaylistSongs(id:)` |
-| `Emby/EmbyManager.swift` | Added `fetchPlaylistSongs(id:)` |
+- `App/main.swift` branches on `--cli` (exclusive with `--ui-testing`) and calls
+  `suppressFrameworkLoggingForCLI(verbose:)` before `app.run()`.
+- `AudioEngine.isHeadless` keeps the CLI off `WindowManager` (see *`AudioEngine.isHeadless` Pattern*).
+- `RadioManager` and `CastManager` route to the CLI's engine (see *`resolvedAudioEngine` Pattern*).
+- `CastManager.groupSonosRooms(_:onto:)` (`Casting/CastManager+SonosGrouping.swift`) groups
+  `--cast`/`--sonos-rooms` rooms; `mcp-server`'s `route` uses it too.
+- Subsonic, Jellyfin and Emby managers gained `fetchPlaylistSongs(id:)` (see its section).
 
 ---
 
@@ -154,6 +107,7 @@ Art rendering and log suppression each have their own section below.
 | `--list-artists` | Yes |
 | `--list-albums` | Yes (optional `--artist` filter) |
 | `--list-tracks` | Yes (optional `--artist`/`--album` filter) |
+| `--search <query>` | Yes; a query only without playback flags (below) |
 | `--search-albums <query>` | Yes (`local`, `plex`, `subsonic`, `jellyfin`, `emby`) |
 | `--list-genres` | No (local library only) |
 | `--list-queue` | Yes, with `--radio <mode>`: prints the queue that radio mode would play (`--json` for an array) and exits |
@@ -209,46 +163,12 @@ makes, so this measures search without the GUI:
 | `--tuning-source <Hz>` | string | Source reference frequency in Hz (default `440`). Used with `--tuning <Hz>`. |
 | `--tuning-offset-cents <n>` | float | Direct cents offset (±2400). Wins over `--tuning`/`--tuning-source`. Session-only. |
 
-## Multi-Source / Multi-Output Framing
+## Query vs Playback
 
-When explaining this subsystem, always make the two-sided model clear:
-
-1. Source selection
-2. Playback routing
-
-Source selection is handled by `--source`, library filters, search filters, playlists, radio modes, and station selection.
-
-Playback routing is handled by:
-
-- default local playback if no routing flag is supplied
-- `--output <device>` for local audio device selection
-- `--cast <device>` with optional `--cast-type` for network playback targets
-- `--sonos-rooms <rooms>` when targeting grouped Sonos playback
-- video files/movies/episodes require `--cast` and route only to Chromecast or DLNA TV targets
-
-That is why "media control command" is more accurate than "terminal player". The command is not limited to local playback; it also chooses where playback goes.
-
-## Query vs Control Behavior
-
-There are two main command shapes:
-
-- Query commands: print results and exit
-- Playback commands: resolve media, start playback, then remain attached for interactive control
-
-This distinction matters for automation guidance:
-
-- Use query commands plus `--json` when NullPlayer is feeding another step in the pipeline
-- Use playback commands when NullPlayer is the execution step that actually starts playback or casting
-
-Good examples:
-
-```bash
-# Query step
-nullplayer --cli --list-playlists --source plex --json
-
-# Execution step
-nullplayer --cli --source plex --playlist "Focus" --cast "Bedroom" --cast-type sonos
-```
+Routing is local by default; `--output` picks a local device, `--cast` (with `--cast-type`) a
+network target, and `--sonos-rooms` groups Sonos rooms; video needs `--cast`. A query command
+prints and exits (pair it with `--json` to feed a script); a playback command resolves media,
+starts it and stays attached for keyboard control.
 
 ---
 
@@ -267,7 +187,7 @@ Use `--list-libraries --source <name>` to see available libraries. The current s
 
 ### Implicit music-library selection (Plex, Jellyfin, Emby)
 
-The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose non-music sections and carry over the GUI's last-selected library, which may be one of them (a Plex Movies/TV section, or a Jellyfin/Emby `Playlists`/`Video`/`Movies`/`TV shows` view). A music query against a non-music library returns `[]`, surfacing as "artist not found" / "0 artist(s)". Video flags (`--movie`, `--episode`) use the corresponding movie/TV library selection instead.
+The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose non-music sections and carry over the GUI's last-selected library, which may be one of them (a Plex Movies/TV section, or a Jellyfin/Emby `Playlists`/`Video`/`Movies`/`TV shows` view). A music query against a non-music library returns `[]`, surfacing as "artist not found" / "0 artist(s)". Video flags (`--movie`, `--episode`) use the corresponding movie/TV library selection instead, and on Plex `CLISourceResolver.resolve` puts the music library back once the lookup is done.
 
 `CLISourceResolver.ensureMusicLibrarySelected(source:)` runs before music-only operations (`--list-artists/albums/tracks`, and artist/album/search playback — **not** playlists, which are server-level, and **not** Subsonic, see below):
 
@@ -363,7 +283,7 @@ Local video files are served through `LocalMediaServer` on port `8765` before be
 
 ## Thread Safety
 
-- `CLIKeyboard` reads stdin on background queue — all `AudioEngine` calls dispatched to `DispatchQueue.main.async`
+- `CLIKeyboard`: see *Keyboard Controls*
 - `AudioEngineDelegate` callbacks arrive on main thread — safe to update `CLIDisplay`
 - Signal handlers use `DispatchSourceSignal` on `.main` — safe for terminal restore
 - `CLIMode.applicationDidFinishLaunching` spawns `Task { @MainActor in ... }` for all async resolution
@@ -489,7 +409,10 @@ stop from a `Task` the exit cuts off, leaving a Sonos playing. A second quit whi
 
 ## `AudioEngine.isHeadless` Pattern
 
-Set to `true` by `CLIMode.applicationDidFinishLaunching` before anything else runs. Guards all video-related `WindowManager.shared` accesses inside `AudioEngine`:
+Set to `true` by `CLIMode.applicationDidFinishLaunching` before anything else runs. It guards the
+video-related `WindowManager.shared` accesses inside `AudioEngine` (seven sites:
+`grep -n isHeadless Sources/NullPlayer/Audio/AudioEngine.swift`), `CastManager`'s window calls, and
+`ActivityCenter.show`, whose spinner panel has no window to sit on in the CLI:
 
 ```swift
 // Property guards
@@ -570,7 +493,7 @@ Available `LibrarySortOption` cases: `.title`, `.artist`, `.album`, `.dateAdded`
 
 | File | Target | Tests | Covers |
 |------|--------|-------|--------|
-| `Tests/NullPlayerAppTests/CLIOptionsTests.swift` | `NullPlayerAppTests` | 12 unit | `CLIOptions.parse`, `isQueryMode`, `isSearchQuery` |
+| `Tests/NullPlayerAppTests/CLIOptionsTests.swift` | `NullPlayerAppTests` | 20 unit | `CLIOptions.parse` and its refusals, `isQueryMode`, `isSearchQuery` |
 
 Run them:
 ```bash
@@ -609,7 +532,9 @@ NULLPLAYER_CLI_QUEUE="$(printf '%s\n' /abs/a.m4a /abs/bad.mp3 http://127.0.0.1:8
 `CLIOptionsTests` uses `@testable import NullPlayer` and calls `CLIOptions.parse([String])`
 directly (index 0 is the executable path, skipped by the parser). It covers the pure,
 deterministic surface: default values, every boolean/`--list-*` flag, `--cli` being a
-no-op, all string/int/double value flags, and the query-vs-playback classification
+no-op, all string/int/double value flags (`CLIOptions.valueFlags`, each checked to parse), the
+`CLIOptionsError` cases (unknown flag, missing value, stray word, bad number; `-key value` pairs
+from AppKit's argument domain are skipped), and the query-vs-playback classification
 (`isQueryMode`, and `isSearchQuery` flipping to playback when `--search` is combined with
 `--artist`/`--album`/`--playlist`/`--radio`/`--station`). The original Plex bug command
 shape (`--source plex --list-albums --artist …`) is pinned as a regression guard.
@@ -628,11 +553,8 @@ the CLI exits on when nothing opens (`testAPlayThatFailsThroughTheLastTrackExhau
 
 ### Testability limitations (known quality gaps)
 
-- **`CLIOptions.parse` calls `exit(1)` on invalid input** (bad `--decade`/`--volume`/
-  `--tuning-offset-cents`, unknown flags, or a flag missing its value). That terminates the
-  process, so error paths can't be unit-tested without spawning a subprocess. Parsing and
-  validation should be separated (return an error instead of exiting) before those cases can
-  be covered in-process — keep test inputs valid until then.
+- `CLIOptions.parse` throws a `CLIOptionsError`; `CLIMode` prints it after *Error:* and calls
+  `CLIPlayer.exitAndRestoreTerminal(code: 1)`, so every refusal is unit-tested in-process.
 - A string flag whose value begins with `--` is treated as "missing value" (the parser
   guards `!args[i+1].hasPrefix("--")`), so values like `--search "--foo"` are rejected.
 

@@ -29,7 +29,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "setPlaybackSpeed", "setPlaylistTracks", "setPreamp", "setTuningEnabled",
         "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shufflePlaylist",
         "skipTracks", "sortPlaylist", "spectrumData", "spectrumNeeded", "startCastPlayback",
-        "state", "stereoNeeded", "stop", "stopCastPlayback", "stopLocalForCasting",
+        "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",
         "tuningController", "upcomingIndices", "updateCastPosition", "videoTrackDidEnd", "volume",
         "volumeNormalizationEnabled", "wmpWOWController"
