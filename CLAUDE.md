@@ -38,7 +38,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `dancer`: the 3D figure dancing to the beat over any visualization (a MilkDrop 3.0.S port)
 - `geiss-port`, `tripex-port`, `avs-port`, `goom-port`, `corona-port`, `smear-port`, `vis-classic-guide`: visualization ports and compatibility
 - `app-control`: launching, configuring, driving and measuring the running app; test-data targets
-- `mcp-server`: the MCP server AI clients drive the running app through — tools, transports, cheap-model rules
+- `mcp-server`: the MCP server AI clients drive the running app through — tools, transports, cheap-model rules, and the Model Analysis Index of every library
 - `live-ui-testing`: process skill for screen-only defects — instrument first, drive the app yourself, measure what is drawn
 - `testing`: UI test workflows; `non-retina-fixes`: 1x display fixes; `local-library`: SQLite and scanning; `cli`: headless mode; `nullplayer-release`: cutting a release
 - `skin-screenshots`: per-skin main-window captures across all skin systems, and slideshow GIFs

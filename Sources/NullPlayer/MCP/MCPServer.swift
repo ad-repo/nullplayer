@@ -45,6 +45,8 @@ final class MCPServer {
 
     func start() {
         guard serverTask == nil else { return }
+        // The Model Analysis Index is part of serving MCP: bring it up to date in the background.
+        AnalysisIndexSync.start(force: false)
         let port = Self.port
         serverTask = Task {
             do {

@@ -400,7 +400,26 @@ class SubsonicServerClient {
             songs: response.searchResult3?.song?.map { $0.toSong() } ?? []
         )
     }
-    
+
+    /// One page of every song on the server (an empty `search3` query), for the catalog index.
+    func fetchSongsPage(offset: Int, count: Int, musicFolderId: String?) async throws -> [SubsonicSong] {
+        var params = [
+            URLQueryItem(name: "query", value: ""),
+            URLQueryItem(name: "artistCount", value: "0"),
+            URLQueryItem(name: "albumCount", value: "0"),
+            URLQueryItem(name: "songCount", value: String(count)),
+            URLQueryItem(name: "songOffset", value: String(offset))
+        ]
+        if let musicFolderId {
+            params.append(URLQueryItem(name: "musicFolderId", value: musicFolderId))
+        }
+        guard let request = buildRequest(endpoint: "search3", params: params) else {
+            throw SubsonicClientError.invalidURL
+        }
+        let response: SubsonicSearchResponse = try await performRequest(request)
+        return response.searchResult3?.song?.map { $0.toSong() } ?? []
+    }
+
     // MARK: - Playlists
     
     /// Fetch all playlists

@@ -885,6 +885,23 @@ class JellyfinServerClient {
         return params
     }
 
+    /// One page of every song in a library, with the user's play counts, for the catalog index.
+    func fetchSongsPage(libraryId: String, startIndex: Int, limit: Int) async throws -> [JellyfinSong] {
+        // Without MediaSources and Path: they are most of each row, and the index needs neither.
+        var params = baseRadioAudioParams(limit: limit, libraryId: libraryId).filter { !["EnableUserData", "Fields"].contains($0.name) }
+        params += [
+            URLQueryItem(name: "EnableUserData", value: "true"),
+            URLQueryItem(name: "Fields", value: "Genres,DateCreated"),
+            URLQueryItem(name: "SortBy", value: "SortName"),
+            URLQueryItem(name: "StartIndex", value: String(startIndex))
+        ]
+        guard let request = buildRequest(path: "/Users/\(server.userId)/Items", params: params) else {
+            throw JellyfinClientError.invalidURL
+        }
+        let response: JellyfinQueryResult = try await performRequest(request)
+        return response.Items.map { $0.toSong() }
+    }
+
     func makeRadioItemsRequest(limit: Int, libraryId: String? = nil, genre: String? = nil, years: String? = nil, filters: String? = nil) -> URLRequest? {
         var params = baseRadioAudioParams(limit: limit, libraryId: libraryId)
         params.append(URLQueryItem(name: "SortBy", value: "Random"))

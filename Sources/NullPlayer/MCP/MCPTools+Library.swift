@@ -168,19 +168,23 @@ extension MCPTools {
         return ([list] + notes.map { "(skipped \($0))" }).joined(separator: "\n")
     }
 
-    static let browseKinds = ["sources", "artists", "albums", "tracks", "playlists", "genres", "stations", "libraries"] + historyKinds
+    static let browseKinds = ["sources", "artists", "albums", "tracks", "playlists", "genres", "stations", "libraries"]
+        + historyKinds + indexKinds
 
     static let browse = MCPTool(
         name: "browse",
-        description: "List sources, artists, albums, tracks, playlists, genres, stations; kind taste sums up play history for recommending. Example: browse {kind:\"taste\"}",
+        description: "List sources, artists, albums, tracks, playlists, stations; taste: play history; collection, unplayed: what you own. Example: browse {kind:\"taste\"}",
         params: [
-            .init(name: "kind", kind: .string, description: "Default: sources, or artists when a source is given. taste, top, recent, forgotten: play history",
+            .init(name: "kind", kind: .string, description: "Default: sources, or artists when a source is given. taste, top, recent, forgotten: play history. collection, unplayed, missing (names): every enabled library",
                   choices: browseKinds),
             .init(name: "period", kind: .string, description: "For top and recent: week, month (default), year, all",
                   choices: Array(periods.keys).sorted()),
             .init(name: "source", kind: .string, description: "Default local", choices: sources),
             .init(name: "artist", kind: .string, description: "Narrow albums or tracks to an artist"),
             .init(name: "album", kind: .string, description: "Narrow tracks to an album"),
+            .init(name: "genre", kind: .string, description: "For unplayed: only this genre"),
+            .init(name: "decade", kind: .string, description: "For unplayed: only this decade, e.g. 1970s"),
+            .init(name: "names", kind: .string, description: "For missing: artists to check, comma-separated"),
             .init(name: "library", kind: .string, description: "Select this server library first"),
             .init(name: "offset", kind: .number, description: "First row"),
             .init(name: "limit", kind: .number, description: "Rows, default 10, max 50"),
@@ -192,7 +196,10 @@ extension MCPTools {
                                    synonyms: ["artist": "artists", "album": "albums", "track": "tracks", "songs": "tracks",
                                               "playlist": "playlists", "genre": "genres", "station": "stations", "library": "libraries",
                                               "favorites": "top", "most-played": "top", "history": "recent", "recently-played": "recent",
-                                              "neglected": "forgotten", "old-favorites": "forgotten"])
+                                              "neglected": "forgotten", "old-favorites": "forgotten",
+                                              "owned": "collection", "overview": "collection", "never-played": "unplayed",
+                                              "unheard": "unplayed", "unplayed-albums": "unplayed",
+                                              "lacking": "missing", "not-owned": "missing", "check": "missing"])
             ?? (source == nil ? "sources" : source == "radio" ? "stations" : "artists")
         var src = source ?? "local"
         if source == nil, ["albums", "tracks"].contains(kind), let artist = args.string("artist") {
@@ -204,7 +211,14 @@ extension MCPTools {
         var rows: [(label: String, target: MCPRefTarget)] = []
         switch kind {
         case "taste":
-            return try tasteSummary()
+            return try tasteSummary(collection: await collectionLine())
+        case "collection":
+            return try await collectionText()
+        case "missing":
+            return try await missingText(args)
+        case "unplayed":
+            rows = try await unplayedRows(args)
+            if rows.isEmpty { return "No unplayed albums match. Drop genre, decade or artist." }
         case _ where historyKinds.contains(kind):
             let period = try args.choice("period", Array(periods.keys), synonyms: ["7d": "week", "30d": "month", "ever": "all", "all-time": "all"]) ?? "month"
             rows = try historyRows(kind, period: period)
