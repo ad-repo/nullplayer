@@ -241,8 +241,8 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list):
-            guard list == .playlist else { return (.search(nil, font: control.text.font), []) }
+        case .search(let list, let fill):
+            guard list == .playlist else { return (.search(nil, font: control.text.font, fill: fill), []) }
             let search = state.lists.search(list)
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
             // "Quick search", `AIMPSkinAIMP3.aimpObject`), and AIMP's own "Quick search" in an XML
@@ -253,7 +253,7 @@ extension AIMPSkinLayout {
             let linked = control.className == nil && control.styleKey == "PlaylistSearch"
             let placeholder = caption.isEmpty && linked ? "Quick search" : caption
             let shown = state.lists.searchEditing == list ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
-            return (.search(shown, font: control.text.font),
+            return (.search(shown, font: control.text.font, fill: fill),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, caption: manager == "prvMusicLibraryManager" ? "Music Library" : AIMPSkinList.playlistName), [])

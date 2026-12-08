@@ -76,8 +76,8 @@ final class AIMPSkinLayout {
         /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down (nil: all
         /// the rows are in view).
         case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
-        /// A quick search box and the search shown in it, if any.
-        case search(String?, font: AIMPSkinFont)
+        /// A quick search box and the search shown in it, if any, over its `fill` (ARGB).
+        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil)
         case tabControl(AIMPSkinControl.Tabs, caption: String)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
@@ -775,7 +775,7 @@ extension AIMPSkinLayout {
             // (`place`'s `cut`), as AIMP's child windows do.
             targets += placed.cut.map { Self.clipped(placed.targets, to: $0) } ?? placed.targets
             gauges.merge(placed.gauges) { $1 }
-            if case .search(_, let font) = placed.look { searchFont = font }
+            if case .search(_, let font, _) = placed.look { searchFont = font }
             if let name = control.name {
                 namedRects[name] = placed.rect
                 // What a right-click does goes on the control's last target (`ContextMenu`).

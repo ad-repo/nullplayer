@@ -91,7 +91,7 @@ extension AIMPSkinAIMP3 {
             }
             let digits = AIMPControlClass.Digits(places: spec.digits.flatMap { Int($0) }, indent: spec.indent.flatMap { Int($0) } ?? 0)
             if spec.isPlaylist { return .playlist(playlist(spec.playlist ?? [:])) }
-            if spec.isSearch { return .search(.playlist) }
+            if spec.isSearch { return .search(.playlist, fill: spec.color) }
             if let tabs = spec.tabs { return .playlistTabs(tabs) }
             switch spec.type {
             case .button: return key(.button)

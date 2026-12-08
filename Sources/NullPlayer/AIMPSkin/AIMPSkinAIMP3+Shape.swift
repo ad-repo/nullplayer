@@ -76,6 +76,7 @@ extension AIMPSkinAIMP3 {
         var indent: String?
         var interval: String?
         /// A spectrum's bars and their colour (ARGB), its lit picture (`PeakColumns`), upside down.
+        /// `color` is also a quick search box's fill (`[QuickSearch]`'s `Color`).
         var columns: String?
         var columnsIndent: String?
         var color: UInt32?

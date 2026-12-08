@@ -230,7 +230,8 @@ extension AIMPSkinAIMP2 {
             return Object(name: object.name, item: object.item, anchors: anchors, margins: margins,
                           size: CGSize(width: b[2] - b[0], height: b[3] - b[1]), z: z, kind: kind, font: object.setting("Font"),
                           textAlign: object.setting("TextAlign").flatMap { Int($0) },
-                          orientation: object.setting("Orientation").flatMap { Int($0) })
+                          orientation: object.setting("Orientation").flatMap { Int($0) },
+                          color: object.setting("Color").flatMap { Int64($0) })
         }
     }
 

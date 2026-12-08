@@ -26,7 +26,7 @@ final class AIMPSkinNameTests: XCTestCase {
         guard case .selector = try read("SliderMasked") else { return XCTFail("the filmstrip is not a plain slider") }
         guard case .gauge(let reaction) = try read("Gauge"), reaction == nil else { return XCTFail() }
         guard case .playlist = try read("Panel", link: "Playlist") else { return XCTFail("bound to the playlist, the playlist") }
-        guard case .search(.playlist) = try read(nil, link: "PlaylistSearch") else { return XCTFail() }
+        guard case .search(.playlist, nil) = try read(nil, link: "PlaylistSearch") else { return XCTFail() }
     }
 
     func testFormRoleByName() {
