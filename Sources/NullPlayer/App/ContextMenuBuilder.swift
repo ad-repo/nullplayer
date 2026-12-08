@@ -1238,6 +1238,7 @@ class ContextMenuBuilder {
 
         // Lets an AI client drive the player (`skills/mcp-server`). Off by default.
         optionsMenu.addItem(mcpServerItem())
+        optionsMenu.addItem(analysisIndexItem())
 
         // Reference Tuning submenu
         let tuningRoot = NSMenuItem(title: "Reference Tuning", action: nil, keyEquivalent: "")

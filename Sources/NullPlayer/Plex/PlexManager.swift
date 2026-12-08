@@ -404,6 +404,34 @@ class PlexManager {
     
     /// Connect to a specific server
     func connect(to server: PlexServer) async throws {
+        guard account?.authToken != nil else {
+            throw PlexAuthError.unauthorized
+        }
+        connectionState = .connecting
+        let client: PlexServerClient
+        do {
+            client = try await workingClient(for: server)
+        } catch {
+            connectionState = .error(PlexServerError.serverOffline)
+            throw error
+        }
+        
+        await MainActor.run {
+            self.currentServer = server
+            self.serverClient = client
+        }
+        
+        // Fetch libraries
+        try await refreshLibraries()
+        
+        connectionState = .connected
+        NSLog("PlexManager: Connected to server '%@'", server.name)
+    }
+    
+    /// A client on the first of `server`'s connections that answers: local, then remote, then
+    /// relay. Changes no state, so the Model Analysis Index can reach servers other than the
+    /// current one (a friend's shared server) with it.
+    func workingClient(for server: PlexServer) async throws -> PlexServerClient {
         guard let token = account?.authToken else {
             throw PlexAuthError.unauthorized
         }
@@ -411,8 +439,6 @@ class PlexManager {
         for (index, conn) in server.connections.enumerated() {
             NSLog("  Connection %d: %@ (local: %d, relay: %d)", index, conn.uri, conn.local ? 1 : 0, conn.relay ? 1 : 0)
         }
-        
-        connectionState = .connecting
         
         // Try each connection in order until one works
         // Order: local non-relay, remote non-relay, relay
@@ -423,7 +449,6 @@ class PlexManager {
             return false
         }
         
-        var lastError: Error = PlexServerError.serverOffline
         var workingClient: PlexServerClient? = nil
         var triedConnections: [String] = []
         
@@ -462,27 +487,15 @@ class PlexManager {
                 break
             } else {
                 NSLog("PlexManager: Connection failed: %@", connection.uri.redactingSensitiveURLQueryItems)
-                lastError = PlexServerError.serverOffline
             }
         }
         
         guard let client = workingClient else {
             NSLog("PlexManager: All connections failed for server '%@'", server.name)
             let triedList = triedConnections.joined(separator: "\n")
-            connectionState = .error(lastError)
             throw PlexServerError.allConnectionsFailed(serverName: server.name, tried: triedList)
         }
-        
-        await MainActor.run {
-            self.currentServer = server
-            self.serverClient = client
-        }
-        
-        // Fetch libraries
-        try await refreshLibraries()
-        
-        connectionState = .connected
-        NSLog("PlexManager: Connected to server '%@'", server.name)
+        return client
     }
     
     // MARK: - Library Management

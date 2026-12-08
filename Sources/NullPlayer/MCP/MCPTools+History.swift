@@ -50,18 +50,20 @@ extension MCPTools {
 
     /// The whole taste in five short lines, so a recommendation costs one call and ~150 tokens.
     @MainActor
-    static func tasteSummary() throws -> String {
+    static func tasteSummary() async throws -> String {
         let store = PlayHistoryStore()
         func names(_ rows: [TopDimensionRow], _ count: Int = 8) -> String {
             rows.map(\.displayName).filter { $0 != "Unknown" }.prefix(count).joined(separator: ", ")
         }
         let recent = try store.fetchRecentEvents(filter: StatsFilterState(timeRange: .last7Days, selectedContentType: "music"))
+        let collection = await collectionLine() ?? ""
         let lines = [
             ("Lately (30 days)", names(try store.fetchTopArtists(filter: StatsFilterState()))),
             ("All time", names(try store.fetchTopArtists(filter: StatsFilterState(timeRange: .allTime)))),
             ("Not played in 90 days", names(try forgotten(store))),
             ("Top genres", names(try store.fetchGenreBreakdown(filter: StatsFilterState(timeRange: .last365Days)), 6)),
             ("Just played", justPlayed(recent, count: 4)),
+            ("Your collection", collection),
         ].filter { !$0.1.isEmpty }
         guard !lines.isEmpty else { return "No play history yet." }
         return lines.map { "\($0.0): \($0.1)" }.joined(separator: "\n")

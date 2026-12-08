@@ -445,6 +445,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(ContextMenuBuilder.mcpServerItem())
+        appMenu.addItem(ContextMenuBuilder.analysisIndexItem())
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit nullPlayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return appMenu

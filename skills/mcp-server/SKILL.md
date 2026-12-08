@@ -1,6 +1,6 @@
 ---
 name: mcp-server
-description: NullPlayer's MCP server — lets an AI client (Claude, local models, any MCP host) drive the running app. Use when adding or changing an MCP tool, debugging a client that cannot connect, or wiring the server into a client. Covers the cheap-model design rules, the 15 tools, both transports, security, and testing.
+description: NullPlayer's MCP server — lets an AI client (Claude, local models, any MCP host) drive the running app. Use when adding or changing an MCP tool, debugging a client that cannot connect, or wiring the server into a client. Covers the cheap-model design rules, the 15 tools, both transports, security, testing, and the Model Analysis Index (what the user owns, across every library).
 ---
 
 # MCP Server
@@ -109,7 +109,7 @@ only with a measured reason.
 | `queue` | list, jump, remove, move, clear, shuffle, reverse (1-based rows); `save` a named playlist of the queue or of `ref` rows | engine queue API, `PlaylistSaver` |
 | `eq` | preset (fuzzy), enabled, preamp; no arguments lists presets | `EQPreset.apply(to:)`, the engine's EQ setters |
 | `search` | ranked artist, album, track, playlist and station hits over every connected source; `artist` narrows albums and tracks | `SourceQueries`, `RadioManager.searchStations` |
-| `browse` | sources, artists, albums, tracks, playlists, genres, stations, libraries; `taste`, `top`, `recent`, `forgotten` (play history, `period`) | `SourceQueries`; `PlayHistoryStore` (`MCPTools+History.swift`) |
+| `browse` | sources, artists, albums, tracks, playlists, genres, stations, libraries; `taste`, `top`, `recent`, `forgotten` (play history, `period`); `collection`, `unplayed` (`genre`, `decade`, `artist`), `missing` (`names`) from the Model Analysis Index | `SourceQueries`; `PlayHistoryStore` (`MCPTools+History.swift`); `AnalysisIndexStore` (`MCPTools+Index.swift`) |
 | `play` | by `query` (best hit, or a URL or path) or `ref` (one row, a range, a list or `all`); mode now, next, queue or replace; shuffle; `to` sends it to a device, checked before playback starts, and a failure after it is reported as partial; `kind` movie/episode (with `show`) casts to the TV in `to`. `next` and `queue` only queue: they refuse `to`, stations and video | `CLISourceResolver.resolve` and `TrackVerb.perform` |
 | `radio` | library, genre, decade, artist, album, track, hits, deep-cuts, rating, favorites | `CLISourceResolver` radio modes |
 | `devices` | This Mac, outputs, cast devices; ✓ marks the current one | `AudioOutputManager`, `CastManager.discoveredDevices` |
@@ -149,6 +149,23 @@ OpenCode's default model read top, forgotten and recent, checked six picks with 
 in 65 s. Test fixture plays (Kevin MacLeod) count in the history like any other.
 `browse` albums or tracks with an `artist` and no `source` uses the first connected source that has
 the artist, local first.
+
+### What the user owns: the Model Analysis Index
+
+Taste says what the user likes; the **Model Analysis Index** says what they have, across every
+enabled library on every source. It is part of serving MCP: `MCPServer.start` brings it up to date
+in the background, and Options ▸ Model Analysis Index shows its status and has Sync Now and a
+checkbox per library. A friend's shared Plex library is listed there unticked.
+
+- `browse {kind:"collection"}` gives the counts plus the genre and decade spread, with how much of
+  each was never played.
+- `browse {kind:"unplayed"}` lists owned albums never played (`genre`, `decade`, `artist`).
+- `browse {kind:"missing", names:"A, B, …"}` answers "what artists am I missing that I'd like" in
+  one call: the model names candidates from taste, and the index says which are not owned. Haiku
+  answered that ask in 2 calls.
+
+How it is built, synced, queried and debugged, with measurements:
+[`reference/model-analysis-index.md`](reference/model-analysis-index.md).
 
 `search`, `browse`, `play` and `radio` add no source logic of their own:
 

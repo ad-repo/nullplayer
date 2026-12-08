@@ -115,6 +115,9 @@ PK: `(track_url, artist_name, role)`. Indexes: `idx_track_artists_name`, `idx_tr
 | `output_device` | TEXT? | Added v7. Name of active audio output device (CoreAudio) or cast target device. NULL for legacy rows. |
 Indexes: `idx_play_events_played_at`, `idx_play_events_track_id`, `idx_play_events_source_time`.
 Queried by `PlayHistoryStore` (in `Windows/ModernStats/`) to power the Library Browser's Data tab (`LibraryBrowserModel.history`).
+The Model Analysis Index attaches `library.db` read-only and matches `play_events` to indexed
+albums by name (`../mcp-server/reference/model-analysis-index.md`). Its own file,
+`analysis_index.db`, is separate and never migrated with this one.
 
 **`insertPlayEvent` signature** (in `MediaLibraryStore`): takes `contentType: String = "music"` and `outputDevice: String? = nil` as trailing parameters — both default so all existing callers work unchanged. Pass `track.playHistoryContentType` and `CastManager.currentPlaybackDeviceName` at call sites. Internet radio sessions pass `outputDevice` from `CastManager.currentPlaybackDeviceName` at the time the event is recorded.
 

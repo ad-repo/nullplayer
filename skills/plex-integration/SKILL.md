@@ -31,6 +31,13 @@ GET /library/sections
 
 Returns all libraries. Music libraries have `type: "artist"`.
 
+### Servers other than the current one
+
+`PlexManager` keeps one current server. `PlexManager.workingClient(for:)` returns a client for
+any server on the account, a friend's shared one (`owned` false) included. It tries local, then
+remote, then relay connections and changes no state, and `connect(to:)` is built on it. The
+Model Analysis Index syncs every server through it (`../mcp-server/reference/model-analysis-index.md`).
+
 ### Music Library Rule For Radio
 
 Plex radio must target a music library section. `currentLibrary` can point at movies or shows because Plex browsing is cross-media, so radio code must not blindly reuse it.

@@ -17,6 +17,8 @@ enum MCPProtocol {
         Speakers and TVs: devices, then route {to:"name"}; route {to:"this mac"} carries on here from the same point.
         Look and feel: skin, window, visualization and option list choices with no arguments; filter:"current" shows what is on.
         Recommendations: one browse {kind:"taste"}, suggest from your own knowledge, then play {query} directly (no search needed).
+        Artists they'd like but lack: browse {kind:"taste"}, pick 20+ artists from your knowledge, then one browse {kind:"missing", names:"A, B, …"}.
+        From their own shelves: browse {kind:"unplayed", genre:"…", decade:"1970s"} lists owned albums never played.
         Random picks: skin {name:"random", filter:"Face 2"} (cPro-Cube faces are skins, not visualizations).
         """
 
