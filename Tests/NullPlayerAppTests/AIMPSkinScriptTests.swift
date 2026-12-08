@@ -833,12 +833,8 @@ final class AIMPSkinScriptTests: XCTestCase {
         """)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
         engine.fireTimers()
-        let set = { (object: String, property: String, value: String) in
-            "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
-                + "<expr><string text=\"'\(property)'\"/></expr><expr><number text=\"\(value)\"/></expr></dsgn></callstmt>"
-        }
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
-        <program><procedure><name text="Execute"/><compoundstmt>\(set("G", "Position", "1"))\(set("T", "Enabled", "0"))</compoundstmt></procedure></program>
+        <program><procedure><name text="Execute"/><compoundstmt>\(Self.set("G", "Position", "1"))\(Self.set("T", "Enabled", "0"))</compoundstmt></procedure></program>
         """)))
         engine.fireTimers()
         XCTAssertEqual(engine.state.script["T"].timerEnabled, false)
@@ -863,6 +859,12 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// FastScript's tree of `name := value`, `value` a tree itself.
     static func assign(_ name: String, _ value: String) -> String {
         "<assignstmt><dsgn><node text=\"\(name)\"/></dsgn><expr>\(value)</expr></assignstmt>"
+    }
+
+    /// FastScript's tree of `FindObject('object').Set('property', value)`, `value` a number.
+    static func set(_ object: String, _ property: String, _ value: String) -> String {
+        "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
+            + "<expr><string text=\"'\(property)'\"/></expr><expr><number text=\"\(value)\"/></expr></dsgn></callstmt>"
     }
 
     /// `program` compiled and run once from a fresh state; its results are the skin's variables.

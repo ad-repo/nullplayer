@@ -20,7 +20,10 @@ extension AIMPSkinScript {
             didSet { cachedFlow = nil }
         }
         private(set) var actions: [AIMPSkinCommand] = []
-        let budget: Budget
+        private(set) var budget: Budget
+        /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
+        /// skin up, as a first run does (`runIfMoved`).
+        private var settingUp = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []
         /// What the scripts wrote to AIMP's EQ bands, in dB, by the NullPlayer band each lands on:
@@ -49,17 +52,30 @@ extension AIMPSkinScript {
 
         // MARK: - What a tick or an event runs
 
-        /// Runs, once, as the skin is shown: each script named after a form, as AIMP runs it when it
-        /// makes the form (GX-77 4K's `AIMPMainForm` hides its position preview and zeroes its
-        /// counters), the main form's first; then the main form's `OnLoaded` handler (Nakamichi BX's
-        /// switches its seek timers off; left running, they wound forward ten times a second).
+        /// Runs, once, as the skin is shown: first the scripts bound to an input, on where it stands
+        /// (`settle`); then each script named after a form, as AIMP runs it when it makes the form
+        /// (GX-77 4K's `AIMPMainForm` hides its position preview and zeroes its counters), the main
+        /// form's first; then the main form's `OnLoaded` handler (Nakamichi BX's switches its seek
+        /// timers off; left running, they wound forward ten times a second); then the bound scripts
+        /// whose input those moved. Every bound script run here only sets the skin up (`settingUp`).
+        ///
+        /// What a form's script sets holds over what a bound script set, as in AIMP 5.40: Sharp
+        /// GF-777's `FunctionScript` puts its antenna rod on frame 25, which would fold it, and
+        /// `AIMPMainForm` puts it back on frame 0, where AIMP draws nothing (ad-repo/nullplayer#928).
+        ///
+        /// The first settle runs on a budget of its own: what it leaves unrun runs on a later tick,
+        /// while the form scripts and `OnLoaded` run only here, on the job's budget.
         func loaded() {
+            settingUp = true
+            defer { settingUp = false }
+            onOwnBudget { settle() }
             for form in [AIMPFormRole.mainForm] + skin.companions.map(\.name) where program(form) != nil {
                 handle(form, sender: form)
             }
             if let onLoaded = skin.index.onLoaded {
                 handle(onLoaded, sender: AIMPFormRole.mainForm)
             }
+            settle()
         }
 
         /// One frame, as the window runs it: due timers fire, visualization handlers run and
@@ -130,8 +146,8 @@ extension AIMPSkinScript {
         }
 
         /// Runs every script whose bound input changed, until nothing changes (a few passes at most).
-        /// The first run of each, as a skin loads, only sets its state up: what it asks of the
-        /// player is dropped (the GX-F90's EQ scripts would otherwise rewrite the EQ).
+        /// The first run of each, and every run as the skin loads, only sets its state up: what it
+        /// asks of the player is dropped (the GX-F90's EQ scripts would otherwise rewrite the EQ).
         func settle() {
             pushVisibility()
             for _ in 0..<4 {
@@ -189,18 +205,31 @@ extension AIMPSkinScript {
         private enum Moved { case still, spent, ran }
 
         /// Runs `run` for script `name` when its `inputs` moved since it last ran, recording them
-        /// first. Its first run (as the skin loads) only sets things up: what it asks of the player
-        /// is dropped. `run` gets whether this is that first run, and answers whether a limit
-        /// stopped it, in which case the input is put back unseen, to run again on a later tick.
+        /// first. Its first run, and any run as the skin loads (`settingUp`), only sets things up:
+        /// what it asks of the player is dropped. `run` gets whether this is such a run, and answers
+        /// whether a limit stopped it, in which case the input is put back unseen, to run again on a
+        /// later tick; stopped as the skin loads, it is put back as never run, so that run still
+        /// only sets things up.
         private func runIfMoved(_ name: String, inputs: [Double], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
             let previous = state.animation[name].scriptInputs
             guard previous != inputs else { return .still }
+            // Not reached before the load's budget ran out, a script that already ran once (an input a
+            // form's script moved) runs on a later tick as an ordinary run, its requests kept.
             guard !budget.isSpent else { return .spent }
+            let firstRun = previous == nil || settingUp
             state.animation[name].scriptInputs = inputs
-            droppingRequests(if: previous == nil) {
-                if run(previous == nil) { state.animation[name].scriptInputs = previous }
+            droppingRequests(if: firstRun) {
+                if run(firstRun) { state.animation[name].scriptInputs = settingUp ? nil : previous }
             }
             return .ran
+        }
+
+        /// `body` on a fresh budget, then back on the job's.
+        private func onOwnBudget(_ body: () -> Void) {
+            let job = budget
+            budget = Budget()
+            defer { budget = job }
+            body()
         }
 
         /// A control or item a script showed or hid (`Set('Visible', …)`) goes back to its

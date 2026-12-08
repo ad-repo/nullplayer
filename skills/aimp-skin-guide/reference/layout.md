@@ -260,9 +260,11 @@ How a script runs, file by file:
 | The Delphi functions that read nothing of the skin, one table | `+Builtins` |
 | Binding sets a script holds, as `AIMPSkinLink`s read through the dataflow | `+Bindings` |
 
-As the skin is shown, each script named after a form runs (`AIMPMainForm.script`: the reel decks
-hide their position preview there, the amplifiers set their tone knobs), the main form's first,
-then the main form's `OnLoaded` handler (`Engine.loaded`; the probe runs it too). A window's tick
+As the skin is shown, the scripts bound to an input run first, on where it stands (`Engine.settle`),
+then each script named after a form (`AIMPMainForm.script`: the reel decks hide their position
+preview there, the amplifiers set their tone knobs), the main form's first, then the main form's
+`OnLoaded` handler, then the bound scripts whose input those moved (`Engine.loaded`, which says why;
+the probe runs it too). A window's tick
 is `Engine.frame`: timers, visualization handlers and animators, then the scripts whose input moved.
 
 A run is the program's own `begin … end.` block, then `Execute`; a unit without `Execute` (Arc's
