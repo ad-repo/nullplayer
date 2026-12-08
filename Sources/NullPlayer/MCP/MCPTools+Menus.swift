@@ -50,7 +50,11 @@ enum MCPMenu {
 
     /// Actions that open a confirmation or a dialog, whatever their title says: "Recreate Windows
     /// (Debug)" has no ellipsis.
+    #if DEBUG
     static let dialogSelectors: [Selector] = [#selector(MenuActions.recreateWindows)]
+    #else
+    static let dialogSelectors: [Selector] = []  // Recreate Windows exists only in debug builds.
+    #endif
 
     /// The items that do something when chosen: titled, enabled, with an action and no custom
     /// view. An ellipsis in the title ("Custom… (1.10×)", "Play File…") means a dialog for a person,
