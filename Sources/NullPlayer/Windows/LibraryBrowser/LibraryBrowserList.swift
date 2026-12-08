@@ -403,9 +403,7 @@ final class LibraryBrowserList {
         let menu = actions.contextMenu(for: row) ?? NSMenu()
         if onArt, let source = art.rowThumbnailSource(for: row) {
             if !menu.items.isEmpty { menu.addItem(.separator()) }
-            menu.addItem(actions.menuItem("Open in Art Window") {
-                Task { if let image = await source.load() { ArtView.open(image) } }
-            })
+            menu.addItem(actions.menuItem("Open in Art Window") { ArtView.open(loading: source) })
         }
         popUp(menu, with: event)
     }

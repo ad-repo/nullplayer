@@ -51,6 +51,20 @@ final class ArtView: NSView {
         if !WindowManager.shared.isArtVisible { WindowManager.shared.showArt() }
     }
 
+    /// The newest "Open in Art Window" request, across every browser: a cover still loading when a
+    /// newer request starts is dropped, so it cannot replace the newer one.
+    private static var openRequest = 0
+
+    /// Load `source` and show it, unless another request was made while it loaded.
+    static func open(loading source: LibraryRowThumbnails.Source) {
+        openRequest += 1
+        let request = openRequest
+        Task { @MainActor in
+            guard let image = await source.load(), request == openRequest else { return }
+            open(image)
+        }
+    }
+
     private var artwork: NSImage? {
         if let opened = Self.openedArtwork, opened.trackId == currentTrack?.id { return opened.image }
         Self.openedArtwork = nil // the track changed: let the image go
@@ -176,6 +190,9 @@ final class ArtView: NSView {
     /// between tracks; only the rating overlay, which belongs to the old track, goes.
     @objc private func trackDidChange() {
         hideRatingOverlay()
+        // A hidden window never runs the `artwork` getter, so a cover opened for a track must be
+        // released here, or it would come back if the same track plays again.
+        if Self.openedArtwork?.trackId != currentTrack?.id { Self.openedArtwork = nil }
         loadEmbeddedArtwork()
         needsDisplay = true
     }

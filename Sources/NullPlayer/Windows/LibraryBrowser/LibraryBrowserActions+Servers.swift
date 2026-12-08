@@ -135,7 +135,8 @@ extension LibraryBrowserActions {
     /// Plex rates on 0–10.
     func ratePlex(_ ratingKey: String, stars: Int) {
         let rating = stars > 0 ? stars * 2 : nil
-        rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) }) { type in
+        rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) },
+             cache: { [unowned self] in self.model.plex.setAlbumRating(ratingKey, userRating: rating.map(Double.init)) }) { type in
             switch type {
             case .track(var track) where track.id == ratingKey:
                 track.userRating = rating.map(Double.init)
@@ -150,7 +151,8 @@ extension LibraryBrowserActions {
 
     /// Subsonic rates songs and albums on 1–5.
     func rateSubsonic(_ songId: String, stars: Int) {
-        rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) }) { type in
+        rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) },
+             cache: { [unowned self] in self.model.subsonic.setAlbumRating(songId, stars: stars > 0 ? stars : nil) }) { type in
             switch type {
             case .subsonicTrack(var song) where song.id == songId:
                 song.userRating = stars > 0 ? stars : nil
@@ -183,12 +185,15 @@ extension LibraryBrowserActions {
         }
     }
 
-    /// Send a rating to the server, then show it in the row `update` rewrites.
+    /// Send a rating to the server, then show it in the row `update` rewrites and in the album list
+    /// `cache` rewrites, which a later rebuild reads.
     private func rate(_ server: String, _ send: @escaping @MainActor () async throws -> Void,
+                      cache: @escaping @MainActor () -> Void = {},
                       update: @escaping (LibraryBrowserItem.ItemType) -> LibraryBrowserItem.ItemType?) {
         Task { @MainActor [weak self] in
             do {
                 try await send()
+                cache()
                 self?.replaceRow(update)
             } catch {
                 NSLog("%@ rating failed: %@", server, error.localizedDescription.redactingSensitiveURLQueryItems)

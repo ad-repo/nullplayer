@@ -59,6 +59,11 @@ extension LibraryBrowserActions {
 
     func rateLocalAlbum(_ albumId: String, stars: Int) {
         MediaLibrary.shared.setAlbumRating(albumId: albumId, rating: Self.libraryRating(stars))
+        // The rating is read from the library, so the row only needs rewriting to repaint it.
+        replaceRow { type in
+            guard case .localAlbum(let album) = type, album.id == albumId else { return nil }
+            return .localAlbum(album)
+        }
     }
 
     func rateLocalArtist(_ artistId: String, stars: Int) {

@@ -952,10 +952,9 @@ class MediaLibrary {
             if let rating = rating { albumRatings[albumId] = rating }
             else { albumRatings.removeValue(forKey: albumId) }
         }
+        // No libraryDidChange: the browser reloads its rows from the first page on it, which drops an
+        // album opened from a later page. The caller refreshes the album's row instead.
         store.setAlbumRating(albumId: albumId, rating: rating)
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: Self.libraryDidChangeNotification, object: nil)
-        }
     }
 
     func setArtistRating(artistId: String, rating: Int?) {

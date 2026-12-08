@@ -20,4 +20,20 @@ final class LibraryBrowserRatingTests: XCTestCase {
         XCTAssertEqual(actions.rating(for: item)?.stars, 5)
         XCTAssertEqual(item.columnValue(for: .rating), "★★★★★")
     }
+
+    /// A rated album is read again from the cache on the next rebuild, so the rating must reach it.
+    func testSubsonicAlbumRatingReachesItsCachedLists() {
+        func album(_ id: String, rating: Int?) -> NullPlayer.SubsonicAlbum {
+            NullPlayer.SubsonicAlbum(id: id, name: id, artist: nil, artistId: nil, year: nil, genre: nil, coverArt: nil,
+                          songCount: 0, duration: 0, created: nil, starred: nil, playCount: nil, userRating: rating)
+        }
+        var cache = ServerMusicCache<SubsonicManager>()
+        cache.albums = [album("a", rating: 2), album("b", rating: nil)]
+        cache.artistAlbums = ["artist": [album("a", rating: 2)]]
+
+        cache.setAlbumRating("a", stars: 4)
+
+        XCTAssertEqual(cache.albums.map(\.userRating), [4, nil])
+        XCTAssertEqual(cache.artistAlbums["artist"]?.first?.userRating, 4)
+    }
 }

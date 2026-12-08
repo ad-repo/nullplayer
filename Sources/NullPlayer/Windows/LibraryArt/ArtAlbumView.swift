@@ -192,10 +192,13 @@ final class ArtAlbumView: NSView, LibraryArtView {
         return (full, collapsed)
     }
 
-    /// Under the cover; nil without a description.
+    /// Below the cover and the Play button, which at a narrow width hangs lower than the cover.
+    private var headerBottom: CGFloat { max(coverRect.maxY, playRect.maxY) }
+
+    /// Under the header; nil without a description.
     private var summaryRect: CGRect? {
         guard let heights = summaryHeights else { return nil }
-        return CGRect(x: pad, y: coverRect.maxY + 12, width: bounds.width - 2 * pad,
+        return CGRect(x: pad, y: headerBottom + 12, width: bounds.width - 2 * pad,
                       height: summaryExpanded ? heights.full : heights.collapsed)
     }
 
@@ -206,7 +209,7 @@ final class ArtAlbumView: NSView, LibraryArtView {
     }
 
     private func trackRect(_ index: Int) -> CGRect {
-        let top = (moreRect ?? summaryRect ?? coverRect).maxY + 14
+        let top = ((moreRect ?? summaryRect)?.maxY ?? headerBottom) + 14
         return CGRect(x: pad, y: top + CGFloat(index - Self.firstTrack) * rowHeight,
                       width: bounds.width - 2 * pad, height: rowHeight)
     }
