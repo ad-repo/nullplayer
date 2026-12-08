@@ -114,7 +114,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         }
         func companionMenuItems() -> [NSMenuItem] { [] }
         func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?) {}
+        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
     }
 

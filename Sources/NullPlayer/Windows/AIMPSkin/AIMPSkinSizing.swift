@@ -39,6 +39,17 @@ struct AIMPSkinSizing {
     /// The height a maximized form fills, for a hold let go while it is maximized.
     private var maximizedHeight: CGFloat?
 
+    /// What a window of this form shows of its canvas (`size`), the part anything is drawn in being
+    /// `drawn`: a form window the user cannot size shows its whole canvas, as AIMP's window is the
+    /// canvas, and what it draws changes inside a window that holds still (Sharp GF-777's antenna,
+    /// 2132x148 above the deck, its rods folding to a faint row at its foot). The deck and the forms
+    /// the user sizes show the part drawn: a stacked skin hides units until asked for (Denon Classic
+    /// Style shows its deck alone at the foot of a 1745-pixel frame), and AIMP's window fits it.
+    func shownRect(drawn: CGRect?, size: CGSize, form: Bool) -> CGRect {
+        let whole = CGRect(origin: .zero, size: size)
+        return form && edge == nil ? whole : drawn ?? whole
+    }
+
     /// A form `minimum` at its natural size, sizable from a band `edge` wide (nil: fixed); `load`
     /// sizes a skin's.
     init(minimum: CGSize = AIMPSkinMainView.unskinnedSize, edge: CGFloat? = nil) {

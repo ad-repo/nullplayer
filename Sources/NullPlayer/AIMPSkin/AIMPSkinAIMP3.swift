@@ -58,7 +58,7 @@ enum AIMPSkinAIMP3 {
             // conversion writes its `Placement` (2, right, the same margins): Crysis's 14,11,14,0
             // opens it 11 px down from the deck's top.
             let extends = AIMPNode.numbers(ini["EquaForm", "Extends"])
-            if extends.count == 4 { companion.declaredPlacement = .init(side: .right, offset: CGFloat(extends[1])) }
+            if extends.count == 4 { companion.declaredPlacement = .init(side: .right, margins: .init(left: extends[0], top: extends[1], right: extends[2], bottom: extends[3])) }
             companions.append((companion, root))
         }
         var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)

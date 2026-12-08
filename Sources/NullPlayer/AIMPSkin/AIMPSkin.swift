@@ -66,6 +66,26 @@ struct AIMPSkin: Sendable {
             return origin
         }
 
+        /// Where AIMP puts the top-left of its canvas (`width` wide) beside the deck's canvas, whose
+        /// top-left is at `deck` and which is `deckWidth` wide, in screen coordinates (y up), for a form
+        /// declared left or right of it with margins: canvas on canvas, overlapping the deck's by the
+        /// margin on the deck's side (`l` right of it, `r` left of it), `t` below its top. AIMP 5.40
+        /// opens 155 of the 174 right-hand forms captured with their sizes so, to the pixel: an AIMP 3
+        /// skin's equalizer, `[EquaForm] Extends` 14,11,14,0, 14 px over the deck, its drawn edge on
+        /// the deck's; zero margins, canvas edge on canvas edge (CLN White's, 360 px right of its
+        /// 360-px deck); left of the deck, Phantom DJ 1000's 236-px platter 233 px left of it, by its
+        /// `r` 3. Nil for a form above or below, or with no `margins` written, which stand by their
+        /// visible edges (`origin(size:beside:scale:)`).
+        func canvasTopLeft(besideCanvasAt deck: CGPoint, deckWidth: CGFloat, width: CGFloat, scale: CGFloat) -> CGPoint? {
+            guard let declared = declaredPlacement, let margins = declared.margins else { return nil }
+            let top = deck.y - CGFloat(margins.top) * scale
+            switch declared.side {
+            case .right: return CGPoint(x: deck.x + deckWidth - CGFloat(margins.left) * scale, y: top)
+            case .left: return CGPoint(x: deck.x - width + CGFloat(margins.right) * scale, y: top)
+            case .above, .below: return nil
+            }
+        }
+
         enum Role: Sendable { case playlist, library, other }
         enum Placement: Sendable { case left, above, right, below }
 
@@ -74,28 +94,34 @@ struct AIMPSkin: Sendable {
         /// stands `margins.t` below the master's top (Vilma M-212C's right speaker, -626: level with
         /// the deck's bottom); one above or below is centred on it, `margins.b` or `margins.t` clear
         /// of it (K-2's open glass lid and Sharp GF-777's handle stand on the deck).
+        /// `PreventExceedScreenEdges="0"` lets it open past the screen's edge: AIMP 5.40 opens Sharp
+        /// GF-777's 2132-px antenna flush on its deck wherever the deck stands.
         struct DeclaredPlacement: Equatable, Sendable {
             let side: Placement
-            /// Down from the master's top, for a window beside it; the gap to it, above or below.
-            let offset: CGFloat
+            /// Whether it is moved wholly onto the screen as it opens (the attribute's default).
+            let keepsOnScreen: Bool
+            /// `margins` as written (l, t, r, b); nil when it has none.
+            let margins: AIMPSkinImage.Margins?
 
-            init(side: Placement, offset: CGFloat) {
+            /// Down from the master's top, for a window beside it; the gap to it, above or below.
+            var offset: CGFloat {
+                guard let margins else { return 0 }
+                return CGFloat(side == .above ? margins.bottom : margins.top)
+            }
+
+            init(side: Placement, keepsOnScreen: Bool = true, margins: AIMPSkinImage.Margins?) {
                 self.side = side
-                self.offset = offset
+                self.keepsOnScreen = keepsOnScreen
+                self.margins = margins
             }
 
             init?(_ node: AIMPNode?) {
                 guard let node, let value = node["value"].flatMap(Int.init) else { return nil }
                 let sides: [Placement] = [.left, .above, .right, .below]
                 guard sides.indices.contains(value) else { return nil }
-                let margins = AIMPNode.numbers(node["margins"] ?? "")
-                side = sides[value]
-                guard margins.count == 4 else { offset = 0; return }
-                switch side {
-                case .left, .right: offset = CGFloat(margins[1])
-                case .above: offset = CGFloat(margins[3])
-                case .below: offset = CGFloat(margins[1])
-                }
+                let m = AIMPNode.numbers(node["margins"] ?? "")
+                self.init(side: sides[value], keepsOnScreen: node["PreventExceedScreenEdges"] != "0",
+                          margins: m.count == 4 ? .init(left: m[0], top: m[1], right: m[2], bottom: m[3]) : nil)
             }
         }
     }

@@ -69,7 +69,8 @@ struct AIMPAlphaMask: Equatable, Sendable {
     }
 
     /// The bounding box of every pixel with any alpha, nil when nothing is drawn: the part of a
-    /// frame a window shows (`AIMPSkinMainView.contentRect`). Measured inward from the edges, so a
+    /// frame drawn in (`AIMPSkinMainView.contentRect`), which the deck's window shows
+    /// (`AIMPSkinSizing.shownRect`). Measured inward from the edges, so a
     /// solid deck costs a row and a column rather than every pixel: it runs whenever a counter or
     /// page changes, which some skins do every tick (Sony TC-RX80's reels).
     var drawnBounds: CGRect? {

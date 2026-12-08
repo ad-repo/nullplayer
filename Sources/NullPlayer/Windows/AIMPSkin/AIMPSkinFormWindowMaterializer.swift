@@ -18,9 +18,9 @@ import AppKit
 /// - **A form in a dock site has no window:** the renderer draws it in its site, and its `Visible` key
 ///   shows or hides it there (`AIMPSkinDockSites`).
 ///
-/// Per skin, the runtime's `AIMPSkinStore.Skin` keeps each window's top-left and whether each form
-/// other than the playlist and library was last shown. Those two follow NullPlayer's playlist and
-/// library, whose state is `AppStateManager`'s (`SkinSurfaceRouter`).
+/// Per skin, the runtime's `AIMPSkinStore.Skin` keeps each window's place from the deck (its form
+/// canvas's top-left) and whether each form other than the playlist and library was last shown. Those
+/// two follow NullPlayer's playlist and library, whose state is `AppStateManager`'s (`SkinSurfaceRouter`).
 @MainActor
 final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     private struct FormWindow {
@@ -109,10 +109,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// skin's forms are up (`recordsVisibility`).
     func update(_ flow: AIMPSkinDataflow, deck: NSWindow) {
         deckWindow = deck
+        // Not before the deck has measured what it shows: a form is placed from the deck's canvas,
+        // which its window's corner gives only then.
+        let deckReady = Self.skinView(of: deck)?.hasMeasured ?? true
         for (name, view) in views {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
-            let wanted = deck.isVisible && visible && !flow.isDocked(name) && view.hasContent
+            let wanted = deck.isVisible && deckReady && visible && !flow.isDocked(name) && view.hasContent
             let wasWanted = windows[name]?.wasWanted ?? false
             windows[name]?.wasWanted = wanted
             // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
@@ -130,7 +133,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             view.renderNow()
             let window = windows[name]?.window ?? materialize(name, view: view, flow: flow)
             windows[name]?.wasWanted = true
-            Self.fit(window, to: view)
+            fitForm(name, to: view)
             if windows[name]?.hasBeenPlaced == false, let form = flow.skin.companions.first(where: { $0.name == name }) {
                 windows[name]?.hasBeenPlaced = true
                 place(window, as: form, beside: deck, scale: view.uiScale)
@@ -182,10 +185,58 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         for view in views.values { view.reportLibraryArea() }
     }
 
-    /// What `view` shows changed size: its form's window, once it has one, refits.
-    func fitWindow(of view: AIMPSkinMainView) {
-        guard let name = view.formName, views[name] === view, let window = windows[name]?.window else { return }
-        Self.fit(window, to: view)
+    /// What `view` shows changed (it showed `oldShown`): its form's window, once it has one, refits.
+    func fitWindow(of view: AIMPSkinMainView, showing oldShown: CGRect) {
+        guard let name = view.formName, views[name] === view else { return }
+        fitForm(name, to: view, showing: oldShown)
+    }
+
+    /// Fits the form's window to what its view shows, its canvas standing where it stood when the
+    /// window showed `oldShown` (by default what it shows now): a crop that moves inside the canvas
+    /// moves the window with it, so what the form draws stays put, as in AIMP, whose window is the
+    /// canvas. A programmatic move: `windowDidMove` would otherwise snap it, moving what it draws
+    /// and keeping the snapped place as the user's.
+    private func fitForm(_ name: String, to view: AIMPSkinMainView, showing oldShown: CGRect? = nil) {
+        guard let window = windows[name]?.window else { return }
+        let canvas = view.canvasTopLeft(forWindowTopLeft: NSPoint(x: window.frame.minX, y: window.frame.maxY), showing: oldShown)
+        WindowManager.shared.withProgrammaticWindowFrameChange {
+            Self.fit(window, to: view, topLeft: view.windowTopLeft(forCanvasTopLeft: canvas))
+        }
+    }
+
+    /// Where `window`'s skin canvas has its top-left corner on screen (y up); the window's own
+    /// corner for a window showing no skin.
+    private static func canvasTopLeft(of window: NSWindow) -> NSPoint {
+        let corner = NSPoint(x: window.frame.minX, y: window.frame.maxY)
+        return skinView(of: window)?.canvasTopLeft(forWindowTopLeft: corner) ?? corner
+    }
+
+    /// The skin view `window` shows (the deck's, or a form's), as `WindowManager.dockingInsets` finds it.
+    private static func skinView(of window: NSWindow) -> AIMPSkinMainView? {
+        (window.contentView as? AIMPSkinWindowContent)?.skin
+    }
+
+    /// Keeps where the form's window stands as the user's place: its canvas from the deck's canvas,
+    /// in skin pixels, so it reopens there at any UI scale.
+    private func recordPlace(of name: String) {
+        guard let deck = deckWindow, let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return }
+        let canvas = Self.canvasTopLeft(of: window), deckCanvas = Self.canvasTopLeft(of: deck)
+        records?.setOffset(CGPoint(x: (canvas.x - deckCanvas.x) / scale, y: (canvas.y - deckCanvas.y) / scale), window: name)
+    }
+
+    /// The deck's canvas moved under the forms, which stood still: the deck refitted holding its
+    /// window's corner as the part it shows moved (a stacked skin's unit shown or hidden), or the UI
+    /// scale changed. Each placed form's place is kept again from where it stands, or it would reopen
+    /// off by as much. After a scale change, one hidden (not minimized), which the change did not
+    /// move with the deck (`placesFromDeck`), is placed again from its kept place when it next shows.
+    func recordPlaces(scaleChanged: Bool = false) {
+        for (name, form) in windows where form.hasBeenPlaced {
+            if !scaleChanged || form.window.isVisible || form.window.isMiniaturized {
+                recordPlace(of: name)
+            } else {
+                windows[name]?.hasBeenPlaced = false
+            }
+        }
     }
 
     /// The visible frame of `size` whose top-left corner stood `place` from the deck's, the place
@@ -194,13 +245,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         NSRect(x: deck.minX + place.x * ratio, y: deck.maxY + place.y * ratio - size.height, width: size.width, height: size.height)
     }
 
-    /// Where each shown form window stands from `deck`: its visible top-left corner from the deck's
+    /// Where each shown (or minimized) form window stands from `deck`: its visible top-left corner from the deck's
     /// (`WindowManager.dockingFrame(of:)`), taken before the UI scale changes.
     func placesFromDeck(_ deck: NSWindow) -> [String: CGPoint] {
         let manager = WindowManager.shared
         let deckFrame = manager.dockingFrame(of: deck)
         var places: [String: CGPoint] = [:]
-        for (name, form) in windows where form.window.isVisible {
+        for (name, form) in windows where form.window.isVisible || form.window.isMiniaturized {
             let frame = manager.dockingFrame(of: form.window)
             places[name] = CGPoint(x: frame.minX - deckFrame.minX, y: frame.maxY - deckFrame.maxY)
         }
@@ -213,12 +264,16 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// apart keeps its gap in proportion (Kantaris's speakers either side of its deck, at 50 % and
     /// 100 %).
     func apply(scale: CGFloat, keeping places: [String: CGPoint] = [:], by ratio: CGFloat = 1, beside deck: NSWindow? = nil) {
+        // Each canvas where it stands at the old scale: its window's corner is the shown part's.
+        let canvases = windows.mapValues { Self.canvasTopLeft(of: $0.window) }
         for view in views.values { view.uiScale = scale }
         let manager = WindowManager.shared
         let deckFrame = deck.map(manager.dockingFrame(of:))
         for (name, form) in windows {
-            guard let view = views[name] else { continue }
-            Self.fit(form.window, to: view)
+            guard let view = views[name], let canvas = canvases[name] else { continue }
+            manager.withProgrammaticWindowFrameChange {
+                Self.fit(form.window, to: view, topLeft: view.windowTopLeft(forCanvasTopLeft: canvas))
+            }
             guard let deckFrame, let place = places[name], ratio.isFinite, ratio > 0 else { continue }
             let frame = Self.kept(place, by: ratio, beside: deckFrame, size: manager.dockingFrame(of: form.window).size)
             // A programmatic move: `windowDidMove` would otherwise snap the kept place to a screen edge.
@@ -228,10 +283,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Sizes `window` to what `view` shows at its scale, holding its top-left corner: the deck's and
-    /// every form window's fit.
-    static func fit(_ window: NSWindow, to view: AIMPSkinMainView) {
-        let topLeft = NSPoint(x: window.frame.minX, y: window.frame.maxY)
+    /// Sizes `window` to what `view` shows at its scale, its top-left corner at `topLeft` (by default
+    /// where it is): the deck's and every form window's fit.
+    static func fit(_ window: NSWindow, to view: AIMPSkinMainView, topLeft: NSPoint? = nil) {
+        let topLeft = topLeft ?? NSPoint(x: window.frame.minX, y: window.frame.maxY)
         window.setContentSize(NSSize(width: view.displaySize.width * view.uiScale, height: view.displaySize.height * view.uiScale))
         window.setFrameTopLeftPoint(topLeft)
         window.invalidateSkinShadowShape("fit")
@@ -241,26 +296,43 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     private weak var deckWindow: NSWindow?
 
     /// The window's one placement: where the user last left it beside the deck; else where the skin opens it beside
-    /// the deck (`clearOf` keeps it wholly on the deck's screen and off the skin's other windows).
-    /// Last, a window out of reach is moved onto a screen. The skin's places are by the windows'
+    /// the deck (`clearOf` keeps it wholly on the deck's screen and off the skin's other windows,
+    /// unless the skin lets it past the screen's edge). Last, a window out of reach is moved onto a
+    /// screen. The user's places and a skin's margins are canvas on canvas, as AIMP's windows are
+    /// canvases (`AIMPSkinMainView.canvasTopLeft`); the skin's other places are by the windows'
     /// visible edges (`WindowManager.dockingFrame(of:)`), as they dock: beside the deck is touching it.
     private func place(_ window: NSWindow, as form: AIMPSkin.Companion, beside deck: NSWindow, scale: CGFloat) {
+        guard let view = views[form.name] else { return }
         let manager = WindowManager.shared
+        let deckCanvas = Self.canvasTopLeft(of: deck)
         var origin: NSPoint
         if let offset = records?.offset(window: form.name) {
-            origin = NSPoint(x: deck.frame.minX + offset.x, y: deck.frame.maxY + offset.y - window.frame.height)
+            let corner = view.windowTopLeft(forCanvasTopLeft: NSPoint(x: deckCanvas.x + offset.x * scale, y: deckCanvas.y + offset.y * scale))
+            origin = NSPoint(x: corner.x, y: corner.y - window.frame.height)
         } else {
             let deckFrame = manager.dockingFrame(of: deck)
             var frame = manager.dockingFrame(of: window)
-            frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
-            if let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
+            if let deckView = Self.skinView(of: deck),
+               let canvas = form.canvasTopLeft(besideCanvasAt: deckCanvas, deckWidth: deckView.sizing.canvas.width * deckView.uiScale,
+                                               width: view.sizing.canvas.width * scale, scale: scale) {
+                // Canvas on canvas, as AIMP places it; then by its visible edges, for `clearOf`.
+                let corner = view.windowTopLeft(forCanvasTopLeft: canvas), insets = manager.dockingInsets(of: window)
+                frame.origin = NSPoint(x: corner.x + insets.left, y: corner.y - window.frame.height + insets.bottom)
+            } else {
+                frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
+            }
+            if form.declaredPlacement?.keepsOnScreen != false, let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
                 let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(manager.dockingFrame(of:))
                 frame = Self.clearOf(others, frame, on: screen, deck: deckFrame)
             }
             origin = WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
         }
-        window.setFrameOrigin(origin)
-        if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        // A programmatic move: `windowDidMove` would otherwise snap the place just worked out (the
+        // antenna Sharp GF-777 stands flush on its deck, pulled aside to line up with another edge).
+        manager.withProgrammaticWindowFrameChange {
+            window.setFrameOrigin(origin)
+            if let rescued = manager.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        }
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
     }
@@ -335,9 +407,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
         }
         WindowManager.shared.postWindowLayoutDidChange()
-        if let deck = deckWindow {
-            records?.setOffset(CGPoint(x: window.frame.minX - deck.frame.minX, y: window.frame.maxY - deck.frame.maxY), window: name)
-        }
+        recordPlace(of: name)
     }
 
     /// A form window brought forward brings the deck and the rest with it, a turn later, once a
