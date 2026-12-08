@@ -39,7 +39,8 @@ extension AIMPSkinPainter {
 
     /// A `CoverArtDisplay`: the playing track's artwork filling its rect, inside the skin's mask
     /// frame (`MaskFrame`: SL-1200's round record label), with the skin's own picture over it: its
-    /// `CoverFrame` where it names one (RealPlayer 11's gloss; its frame 0 is "no cover"), else frame 0.
+    /// `CoverFrame` where it names one (RealPlayer 11's gloss; its frame 0 is "no cover"), else frame 0
+    /// (SL-1200's label ring over the art in AIMP 5.40), unless `MaskMode` 1 says the mask only shapes it.
     /// Without artwork the skin's label shows, or the "no cover" frame of a skin that names a `CoverFrame`.
     func drawCoverArt(_ cover: AIMPControlClass.Cover, mask maskFrame: Int?, image: AIMPSkinImage?, in rect: CGRect) {
         guard let artwork = host.player.coverArt else {
@@ -66,7 +67,7 @@ extension AIMPSkinPainter {
         context.restoreGState()
         if let coverFrame = cover.coverFrame {
             paint(image, in: rect, frame: coverFrame)
-        } else if let maskFrame, maskFrame != 0 {
+        } else if let maskFrame, maskFrame != 0, !cover.maskOnly {
             paint(image, in: rect, frame: 0)
         }
     }

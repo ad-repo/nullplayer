@@ -232,7 +232,8 @@ extension AIMPControlClass {
             }
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":
-            self = .coverArt(Cover(coverFrame: coverFrame, blur: number("BlurLevel")))
+            let maskMode = props["Skin"]?["MaskMode"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.maskMode }
+            self = .coverArt(Cover(coverFrame: coverFrame, blur: number("BlurLevel"), maskOnly: maskMode == "1" || maskMode == "tmmApplyToContent"))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
         case "Rating": self = .rating(keyed(.picture), indent: integer("IndentBetweenFrames") ?? 0)
         case "SpectrogramDisplay":

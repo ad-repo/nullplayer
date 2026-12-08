@@ -236,6 +236,7 @@ extension AIMPSkinRenderer {
             struct Key: Hashable {
                 let item: ObjectIdentifier
                 let revealing: Bool
+                let top: Bool
                 let inset: [CGFloat]
                 let floor: [CGFloat]
             }
@@ -267,16 +268,17 @@ extension AIMPSkinRenderer {
 
         /// `item`'s size: its picture's, grown to its ancestors' minimums (`floor`), the margins
         /// around it (`inset`) included. `revealing`: items that start hidden count too.
-        func search(_ item: AIMPSkinItem, revealing: Bool, inset: CGSize = .zero, floor: CGSize = .zero) -> Found {
-            let key = Searches.Key(item: ObjectIdentifier(item), revealing: revealing,
+        /// `top`: `item` is the window's whole layout, its form or the one item that only wraps it.
+        func search(_ item: AIMPSkinItem, revealing: Bool, top: Bool = false, inset: CGSize = .zero, floor: CGSize = .zero) -> Found {
+            let key = Searches.Key(item: ObjectIdentifier(item), revealing: revealing, top: top || !item.isItem,
                                    inset: [inset.width, inset.height], floor: [floor.width, floor.height])
             if let known = searches.found[key] { return known }
-            let found = searched(item, revealing: revealing, inset: inset, floor: floor)
+            let found = searched(item, revealing: revealing, top: top || !item.isItem, inset: inset, floor: floor)
             searches.found[key] = found
             return found
         }
 
-        private func searched(_ item: AIMPSkinItem, revealing: Bool, inset: CGSize, floor: CGSize) -> Found {
+        private func searched(_ item: AIMPSkinItem, revealing: Bool, top: Bool, inset: CGSize, floor: CGSize) -> Found {
             var found = Found()
             let inset = item.layout.slot(inset)
             var floor = floor
@@ -305,6 +307,15 @@ extension AIMPSkinRenderer {
             // pictures stack (Denon's pages, the speakers' cabinets and cones).
             // Each child's search there, with no inset or floor: reused below where none is inherited,
             // so a tree of side-by-side parts is not searched twice at every level.
+            // An item that only wraps the rest of the window, one client with no picture of its own,
+            // is still its top: Web Player's `liMain` holds its 304-px volume panel, 1017-px face and
+            // 310-px menu panel side by side, which AIMP 5.40 opens at 1631 (NullPlayer: the face
+            // alone, grown to the panels' minimums, 1321, the menu panel over the face).
+            let wraps = { (child: AIMPSkinItem) in
+                top && !item.isTabbedGroup && children.count == 1 && child.items.count > 0
+                    && (child.layout.dock == nil || child.layout.dock == .client)
+                    && !(skin.image(child.texture).map(AIMPSkinPolicy.isPicture) ?? false)
+            }
             var sideBySide: [Found] = []
             if children.count > 1, children.allSatisfy({ $0.layout.room == .across || $0.layout.room == .shares }) {
                 var bare = false
@@ -328,7 +339,10 @@ extension AIMPSkinRenderer {
                         sizes.append(CGSize(width: strip.width, height: 0))
                     }
                 }
-                if sizes.count == children.count, bare || !item.isItem {
+                // Below the form itself, a wrapper's row is its panels around one face: two
+                // clients in an item still stack, as before.
+                let panelsAroundOne = !item.isItem || children.filter { $0.layout.room == .shares }.count <= 1
+                if sizes.count == children.count, bare || (top && panelsAroundOne) {
                     // Clients share along the item's direction, as the layout lays them (`ldVertical`: stacked).
                     found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { ($0.layout.dock, $1) },
                                                                    clients: .share(row: item.layout.isRow)))
@@ -354,7 +368,7 @@ extension AIMPSkinRenderer {
                 let beside = child.layout.room == .shares ? strips : .zero
                 let within = CGSize(width: inset.width + beside.width, height: inset.height + beside.height)
                 let part = i < sideBySide.count && within == .zero && floor == .zero ? sideBySide[i]
-                    : search(child, revealing: revealing, inset: within, floor: floor)
+                    : search(child, revealing: revealing, top: wraps(child), inset: within, floor: floor)
                 found.meet(part)
                 if let size = part.size {
                     found.size = size

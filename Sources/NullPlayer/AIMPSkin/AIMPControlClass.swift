@@ -142,6 +142,11 @@ enum AIMPControlClass: Sendable {
     struct Cover: Sendable {
         let coverFrame: Int?
         let blur: Double?
+        /// `MaskMode` 1 (`tmmApplyToContent`): the mask frame only shapes the artwork, and frame 0
+        /// (the "no cover" picture) is not drawn over it: Web Player's CD case and GOM Audio's
+        /// placeholder are gone once a cover shows in AIMP 5.40. 0 (`tmmApplyToAll`, the default)
+        /// draws frame 0 over it (SL-1200's label ring).
+        var maskOnly = false
     }
 
     /// A key, or a control drawn as one.
