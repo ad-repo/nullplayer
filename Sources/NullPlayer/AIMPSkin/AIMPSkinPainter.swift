@@ -175,8 +175,12 @@ final class AIMPSkinPainter {
             paint(image, in: rect)
             guard let thumb, let share else { return }
             paint(thumb, in: CGRect(x: rect.minX, y: rect.minY + ((rect.height - length) * share).rounded(), width: rect.width, height: length))
-        case .search(let text, let font):
+        case .search(let text, let font, let fill):
             // The search typed so far over its box (while the window's field types over it, the field shows it).
+            // A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
+            // `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the
+            // window's picture (AIMP 5.40 draws its "Quick search" on flat (235, 243, 250)).
+            canvas.fill(rect, argb: fill)
             paint(image, in: rect)
             if let text { canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect) }
         case .tabControl(let tabs, let caption): drawTabControl(tabs, caption: caption, image: image, in: rect)

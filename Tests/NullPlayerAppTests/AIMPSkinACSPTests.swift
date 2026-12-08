@@ -134,6 +134,40 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertFalse(equalizer.initiallyVisible)
     }
 
+    /// `[QuickSearch]`'s `Color` (Delphi) fills the box: AIMP 3.0 draws Windows 7's "Quick search"
+    /// on flat (235, 243, 250), over the "Поиск…" in the window's picture. With none, no fill.
+    func testVersion3QuickSearchIsFilledWithItsColor() throws {
+        func search(_ color: String, picture: Bool = false) throws -> AIMPControlClass? {
+            let ini = Self.ini("""
+            [FILE]
+            SkinName=Test
+            [Parents]
+            QuickSearch=MAIN
+            [QuickSearch]
+            Align=0
+            Bounds=2,3,38,13
+            ParentBounds=0,0,40,24
+            Font=Segoe UI,7171437,15,1
+            \(color)
+            """)
+            let layout = Data("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>\n".utf8)
+            var entries = [("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 20))]
+            if picture { entries.append(("QuickSearch.bmp", Self.solid(width: 36, height: 10))) }
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: entries))
+            return Self.controls(skin)["QuickSearch"]?.kind
+        }
+        guard case .search(.playlist, let fill)? = try search("Color=16446443") else { return XCTFail("a search box") }
+        XCTAssertEqual(fill, 0xFFEB_F3FA)
+        guard case .search(.playlist, let none)? = try search("") else { return XCTFail("a search box") }
+        XCTAssertNil(none)
+        // A box with a picture of its own AIMP leaves unfilled (Aero Style, WMP Series).
+        guard case .search(.playlist, let pictured)? = try search("Color=16446443", picture: true) else { return XCTFail("a search box") }
+        XCTAssertNil(pictured)
+        // `Color=-1` is no colour: AIMP leaves Eres Blue v2's box unfilled.
+        guard case .search(.playlist, let clear)? = try search("Color=-1") else { return XCTFail("a search box") }
+        XCTAssertNil(clear)
+    }
+
     func testVersion2ReadsItsOwnSectionsAndSpelling() throws {
         let ini = Self.ini("""
         [SKIN_OBJS]

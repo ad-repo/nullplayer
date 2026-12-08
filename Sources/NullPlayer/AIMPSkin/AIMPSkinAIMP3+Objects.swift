@@ -110,6 +110,13 @@ extension AIMPSkinAIMP3.Shape {
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }
             if key == "infobar" || key == "countlabel" || key == "lengthlabel" || key == "quicksearch" { spec.font = object.font }
+            // A quick search box with no picture of its own AIMP fills with its `Color` (Windows 7:
+            // flat (235, 243, 250) over the "Поиск…" in the window's picture; Metro Evolution, Skumfuk
+            // v1.3). One with a picture AIMP shows as it is (Aero Style, WMP Series, hm pure blue), and
+            // `Color=-1` is no colour at all (Eres Blue v2: AIMP leaves its box unfilled).
+            if key == "quicksearch", spec.picture == nil, let color = object.color, color != -1 {
+                spec.color = AIMPSkinColor.argb(delphi: color)
+            }
             if key == "countlabel" || key == "lengthlabel" { align() }
         }
         return [spec]

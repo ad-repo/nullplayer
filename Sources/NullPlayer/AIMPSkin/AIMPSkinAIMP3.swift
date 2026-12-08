@@ -124,6 +124,8 @@ extension AIMPSkinAIMP3 {
         let textAlign: Int?
         /// A slider's `Orientation`: 0 upright, 1 across, 2 a knob turned through its frames.
         let orientation: Int?
+        /// `Color` (Delphi): the quick search box's fill.
+        var color: Int64? = nil
     }
 
     /// What an object is: `[CustomObjects]`' class, else AIMP's own object its name names.
@@ -214,7 +216,8 @@ extension AIMPSkinAIMP3 {
                           margins: AIMPNode.numbers(setting("PlaceMargins") ?? "0,0,0,0"),
                           size: CGSize(width: dimension("PlaceWidth"), height: dimension("PlaceHeight")),
                           z: Int(setting("ZOrder") ?? "") ?? 0, kind: kind, font: setting("Font"),
-                          textAlign: setting("TextAlign").flatMap { Int($0) }, orientation: setting("Orientation").flatMap { Int($0) })
+                          textAlign: setting("TextAlign").flatMap { Int($0) }, orientation: setting("Orientation").flatMap { Int($0) },
+                          color: setting("Color").flatMap { Int64($0) })
         }
     }
 

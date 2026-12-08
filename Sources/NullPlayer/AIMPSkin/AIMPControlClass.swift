@@ -52,8 +52,9 @@ enum AIMPControlClass: Sendable {
     /// A scroll bar bound to a scroll view's `ScrollBarVert` (M5's skin settings).
     case viewScrollBar(view: String, thumb: String?)
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
-    /// `<control link="PlaylistSearch">`).
-    case search(AIMPSkinList)
+    /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
+    /// AIMP 3.0's `[QuickSearch]` `Color`.
+    case search(AIMPSkinList, fill: UInt32? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
