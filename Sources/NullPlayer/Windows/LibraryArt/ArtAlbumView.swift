@@ -160,9 +160,13 @@ final class ArtAlbumView: NSView, LibraryArtView {
     private static let albumStarWidth: CGFloat = 16
     private static let trackStarWidth: CGFloat = 13
 
+    /// From a track row's right edge to its stars: the length column (56) and a gap.
+    private static let trackStarsInset: CGFloat = 62
+
     /// A track row's stars, left of its length.
     private func trackStarsRect(_ row: CGRect) -> CGRect {
-        CGRect(x: row.maxX - 62 - 5 * Self.trackStarWidth, y: row.minY, width: 5 * Self.trackStarWidth, height: row.height)
+        CGRect(x: row.maxX - Self.trackStarsInset - 5 * Self.trackStarWidth, y: row.minY,
+               width: 5 * Self.trackStarWidth, height: row.height)
     }
 
     /// The rating a click at `point` in `rect`'s stars sets: the star under it, or 0 on the current one.

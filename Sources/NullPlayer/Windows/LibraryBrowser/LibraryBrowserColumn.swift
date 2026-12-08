@@ -366,7 +366,7 @@ extension LibraryBrowserItem {
     /// A local album or artist rating out of 10, blank when unrated.
     private static func formatTenPointRating(_ rating: Int?) -> String {
         guard let rating, rating > 0 else { return "" }
-        return formatStarRating(rating / 2)
+        return formatStarRating(TrackRatingService.stars(fromRating: rating))
     }
 
     private static func formatFileSize(_ bytes: Int64?) -> String {

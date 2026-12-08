@@ -92,13 +92,14 @@ struct LibraryArtStyle {
     var placeholderTextColor: NSColor
     var reflectionStrength: CGFloat = 0.35
     /// The filled stars of the album screen's ratings: the browser's `ratingStarColor`.
-    var ratingStarColor = NSColor(srgbRed: 0.98, green: 0.78, blue: 0.20, alpha: 1.0)
+    var ratingStarColor: NSColor
 
     static let fallback = LibraryArtStyle(
         titleColor: .white,
         subtitleColor: NSColor.white.withAlphaComponent(0.6),
         placeholderFill: NSColor(white: 0.16, alpha: 1),
-        placeholderTextColor: NSColor.white.withAlphaComponent(0.5)
+        placeholderTextColor: NSColor.white.withAlphaComponent(0.5),
+        ratingStarColor: NSColor(srgbRed: 0.98, green: 0.78, blue: 0.20, alpha: 1.0)
     )
 }
 
@@ -145,9 +146,12 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         var isExpanded: (Row) -> Bool
         var toggleExpand: (Row) -> Void
         var play: (Row) -> Void
-        /// Show the row's context menu, as a right-click on it in the list would. `onArt` when the
-        /// click was on the row's art (a cover in Flow or Tiles, the album screen's cover or title).
-        var menu: (Row, NSEvent, _ onArt: Bool) -> Void
+        /// Show the row's context menu, as a right-click on it in the list would: a track on the album
+        /// screen.
+        var menu: (Row, NSEvent) -> Void
+        /// The row's context menu for a click on its art (a cover in Flow or Tiles, the album screen's
+        /// cover or title), which also offers Open in Art Window.
+        var artMenu: (Row, NSEvent) -> Void
         /// The row's rating in stars and how to change it; nil for a row with none.
         var rating: (Row) -> (stars: Int, rate: @MainActor (Int) -> Void)?
         /// The album screen's facts and description for an album row.
@@ -379,7 +383,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         case .album:
             let albumView = ArtAlbumView()
             albumView.onPlayAlbum = { [weak self] in self?.withOpenAlbum { self?.host.play($0) } }
-            albumView.onAlbumMenu = { [weak self] event in self?.withOpenAlbum { self?.host.menu($0, event, true) } }
+            albumView.onAlbumMenu = { [weak self] event in self?.withOpenAlbum { self?.host.artMenu($0, event) } }
             albumView.onRateAlbum = { [weak self] stars in self?.withOpenAlbum { self?.host.rating($0)?.rate(stars) } }
             albumView.onRate = { [weak self] index, stars in
                 guard let self, let row = self.row(at: index) else { return }
@@ -393,7 +397,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         view.onMenu = { [weak self] index, event in
             guard let self, let row = self.row(at: index) else { return }
             // An album screen's items are its track rows; elsewhere an item is its cover.
-            self.host.menu(row, event, kind != .album)
+            if kind == .album { self.host.menu(row, event) } else { self.host.artMenu(row, event) }
         }
         view.onApproachingEnd = { [weak self] in
             guard let self, self.focusStack.isEmpty else { return }

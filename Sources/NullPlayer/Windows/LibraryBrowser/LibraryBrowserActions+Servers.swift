@@ -86,19 +86,21 @@ extension LibraryBrowserActions {
 
     /// A row's rating in stars, 0 when unrated, and how to change it (`rate` takes the stars, 0 to
     /// clear); nil for a row that has no rating. The Rate menu and the album screen both use it.
+    /// Each backend's scale is read here and turned into stars by `TrackRatingService`, the one
+    /// place the 0–10 to stars rounding lives.
     func rating(for item: LibraryBrowserItem) -> (stars: Int, rate: @MainActor (Int) -> Void)? {
         switch item.type {
-        case .track(let track): (Int((track.userRating ?? 0) / 2), { [unowned self] in ratePlex(track.id, stars: $0) })
-        case .album(let album): (Int((album.userRating ?? 0) / 2), { [unowned self] in ratePlex(album.id, stars: $0) })
-        case .localTrack(let track): ((track.rating ?? 0) / 2, { [unowned self] in rateLocalTrack(track.id, stars: $0) })
+        case .track(let track): (TrackRatingService.stars(fromRating: Int(track.userRating ?? 0)), { [unowned self] in ratePlex(track.id, stars: $0) })
+        case .album(let album): (TrackRatingService.stars(fromRating: Int(album.userRating ?? 0)), { [unowned self] in ratePlex(album.id, stars: $0) })
+        case .localTrack(let track): (TrackRatingService.stars(fromRating: track.rating ?? 0), { [unowned self] in rateLocalTrack(track.id, stars: $0) })
         case .localAlbum(let album):
-            ((MediaLibrary.shared.albumRating(for: album.id) ?? 0) / 2, { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
+            (TrackRatingService.stars(fromRating: MediaLibrary.shared.albumRating(for: album.id) ?? 0), { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
         case .localArtist(let artist):
-            ((MediaLibrary.shared.artistRating(for: artist.id) ?? 0) / 2, { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
-        case .subsonicTrack(let song): (song.userRating ?? 0, { [unowned self] in rateSubsonic(song.id, stars: $0) })
-        case .subsonicAlbum(let album): (album.userRating ?? 0, { [unowned self] in rateSubsonic(album.id, stars: $0) })
-        case .jellyfinTrack(let song): ((song.userRating ?? 0) / 20, { [unowned self] in rateJellyfin(song.id, stars: $0) })
-        case .embyTrack(let song): ((song.userRating ?? 0) / 20, { [unowned self] in rateEmby(song.id, stars: $0) })
+            (TrackRatingService.stars(fromRating: MediaLibrary.shared.artistRating(for: artist.id) ?? 0), { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
+        case .subsonicTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) * 2), { [unowned self] in rateSubsonic(song.id, stars: $0) })
+        case .subsonicAlbum(let album): (TrackRatingService.stars(fromRating: (album.userRating ?? 0) * 2), { [unowned self] in rateSubsonic(album.id, stars: $0) })
+        case .jellyfinTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) / 10), { [unowned self] in rateJellyfin(song.id, stars: $0) })
+        case .embyTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) / 10), { [unowned self] in rateEmby(song.id, stars: $0) })
         default: nil
         }
     }
