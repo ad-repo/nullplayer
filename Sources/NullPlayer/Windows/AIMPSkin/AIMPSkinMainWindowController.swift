@@ -574,9 +574,9 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
         }
     }
 
-    /// A form that starts or stops drawing anything shows or hides its window.
+    /// A form that starts or stops drawing anything shows or hides its window; the deck's first
+    /// measure lets the forms waiting on it show (`AIMPSkinFormWindowMaterializer.update`).
     func skinViewDidChangeContent(_ view: AIMPSkinMainView) {
-        guard view !== skinView else { return }
         updateCompanionVisibility()
     }
 }

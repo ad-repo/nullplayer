@@ -296,6 +296,31 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 160, y: deck.frame.maxY - 60))
     }
 
+    /// A form hidden through a UI scale change, which the change did not carry with the deck, keeps
+    /// the place the user left it in skin pixels and reopens there at the new scale (kept again from
+    /// where its hidden window stood, it reopened over the deck, half as far off).
+    func testAFormHiddenThroughAScaleChangeReopensAtItsPlace() throws {
+        let store = store()
+        let (materializer, runtime) = try make(store)
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
+        runtime.state.script["Speaker"].visible = false
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertFalse(window.isVisible)
+
+        deckView.uiScale = 2
+        materializer.apply(scale: 2)
+        materializer.recordPlaces()
+        XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -300, y: -120), "the user's place, untouched")
+        runtime.state.script["Speaker"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 600, y: deck.frame.maxY - 240))
+    }
+
     /// A UI scale change holds each form's canvas where it stood: a window showing its canvas from
     /// 20 px down moves its corner with the scale, so the canvas does not (taken after the scale
     /// changed, the window's corner read back to a canvas 20 px off).
@@ -381,11 +406,12 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         return (materializer, runtime)
     }
 
-    /// Every form's view has measured what it draws (off the main thread).
+    /// Every form's view, and the deck's, has measured what it draws (off the main thread).
     private func waitForContent(_ materializer: AIMPSkinFormWindowMaterializer, _ runtime: AIMPSkinRuntime) throws {
         let measured = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated {
                 materializer.menuItems(runtime.flow) { _, _ in }.count == runtime.skin.companions.count
+                    && self.deckView.hasContent
             }
         }, object: nil)
         wait(for: [measured], timeout: 10)

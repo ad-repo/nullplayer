@@ -53,10 +53,16 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     (`AIMPSkinControl.ID`, numbered by the index), never its name. The skin's other windows are
     `AIMPSkinFormWindowMaterializer`'s, on `WMPViewWindowMaterializer`'s pattern: a view per form
     made with the skin (so `hasContent` is known), a window only once the form is visible, undocked
-    and drawing while the deck shows; placed once, where the user last left it (`AIMPSkinStore`,
-    by the skin's installed name), else where the skin declares (`Companion.origin`) kept wholly on the deck's
-    screen and beside, not over, the skin's other windows (`clearOf`), then
-    `WindowManager.rescuedOrigin` (`AIMP_PLACE_TRACE=1` logs it); a docked form has no window. The
+    and drawing while the deck shows and has measured what it shows; placed once, where the user
+    last left it (`AIMPSkinStore`, by the skin's installed name: its canvas from the deck's canvas, in
+    skin pixels), else where the skin declares: beside the deck with `margins`, canvas on canvas
+    (`Companion.canvasTopLeft`), otherwise by visible edges (`Companion.origin`); kept wholly on the
+    deck's screen unless `PreventExceedScreenEdges="0"`, and beside, not over, the skin's other
+    windows (`clearOf`), then
+    `WindowManager.rescuedOrigin` (`AIMP_PLACE_TRACE=1` logs it); a docked form has no window. A
+    form window the user cannot size is its whole canvas, as AIMP's is (`AIMPSkinSizing.shownRect`:
+    Sharp GF-777's antenna folds inside a window that holds still); the deck's and sizable forms'
+    show the part drawn. The
     store also keeps, per skin, whether each form other than the playlist and library was last
     shown, seeded before the load scripts run, a sizable form's size and the visualization mode. When the deck grows in place,
     `WindowManager.carryWindowsDockedBelow` moves what hangs under it. The controller presents skins

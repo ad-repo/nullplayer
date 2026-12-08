@@ -109,10 +109,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// skin's forms are up (`recordsVisibility`).
     func update(_ flow: AIMPSkinDataflow, deck: NSWindow) {
         deckWindow = deck
+        // Not before the deck has measured what it shows: a form is placed from the deck's canvas,
+        // which its window's corner gives only then.
+        let deckReady = Self.skinView(of: deck)?.hasContent ?? true
         for (name, view) in views {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
-            let wanted = deck.isVisible && visible && !flow.isDocked(name) && view.hasContent
+            let wanted = deck.isVisible && deckReady && visible && !flow.isDocked(name) && view.hasContent
             let wasWanted = windows[name]?.wasWanted ?? false
             windows[name]?.wasWanted = wanted
             // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
@@ -223,10 +226,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     /// The deck's canvas moved under the forms, which stood still: the deck refitted holding its
     /// window's corner as the part it shows moved (a stacked skin's unit shown or hidden), or the UI
-    /// scale changed. Every placed form's place is kept again from where it stands, or it would
-    /// reopen off by as much.
+    /// scale changed. Each shown form's place is kept again from where it stands, or it would reopen
+    /// off by as much. A hidden one, which the scale change did not move with the deck, is placed
+    /// again from its kept place when it next shows.
     func recordPlaces() {
-        for (name, form) in windows where form.hasBeenPlaced { recordPlace(of: name) }
+        for (name, form) in windows where form.hasBeenPlaced {
+            if form.window.isVisible { recordPlace(of: name) } else { windows[name]?.hasBeenPlaced = false }
+        }
     }
 
     /// The visible frame of `size` whose top-left corner stood `place` from the deck's, the place

@@ -341,9 +341,10 @@ final class AIMPSkinMainView: NSView {
             if libraryArea != nil { reportLibraryArea() }
         } else if drawn != contentRect {
             // Drawn anew inside a window that holds still (a fixed form's whole canvas): it docks by
-            // what it draws now.
+            // what it draws now, which the windows docked to it hear as a layout change.
             contentRect = drawn
             refreshVisibleEdges()
+            if window != nil { WindowManager.shared.postWindowLayoutDidChange() }
         }
         if hasContent != (measured.bounds != nil) {
             hasContent = measured.bounds != nil
