@@ -84,8 +84,9 @@ extension AnalysisIndexStore {
         if let genre = filter.genre { conditions.append("genre LIKE ?"); params.append("%\(genre)%") }
         if let decade = filter.decade { conditions.append("year BETWEEN ? AND ?"); params += [decade, decade + 9] }
         if let artist = filter.artist {
-            conditions.append("EXISTS (SELECT 1 FROM temp.album_artists x WHERE x.aak = albums.aak AND x.ak = albums.ak AND x.ark = ?)")
-            params.append(Self.key(artist))
+            // The album artist, or any of its tracks' artists, as `ownedArtists` matches.
+            conditions.append("(albums.aak = ? OR EXISTS (SELECT 1 FROM temp.album_artists x WHERE x.aak = albums.aak AND x.ak = albums.ak AND x.ark = ?))")
+            params += [Self.key(artist), Self.key(artist)]
         }
         params.append(limit)
         return try withAlbums { db in

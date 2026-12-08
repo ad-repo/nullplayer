@@ -51,6 +51,10 @@ final class AnalysisIndexStoreTests: XCTestCase {
                          album: "Hits", trackNumber: 2),
         ])
         XCTAssertEqual(try store.ownedArtists(["Queen"]).first?.owned?.albums, 1)
+        // The unplayed filter finds it by any track artist, and by its album artist.
+        for artist in ["Queen", "Various Artists"] {
+            XCTAssertEqual(try store.unplayedAlbums(.init(artist: artist)).map(\.album), ["Hits"], artist)
+        }
     }
 
     func testTracksWithSameNormalisedTitleCountSeparately() throws {
