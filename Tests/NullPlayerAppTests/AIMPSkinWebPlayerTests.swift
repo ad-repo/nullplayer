@@ -117,6 +117,55 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertEqual(try cover(#"MaskFrame="1" MaskMode="0""#, resource: #"MaskMode="1""#)?.maskOnly, false, "its own first")
     }
 
+    // MARK: - Running line
+
+    /// A running line with no `Template` shows AIMP 5.40's own running-line template, as Web
+    /// Player's title line does in AIMP: ".:: 2:38 :: Sample Artist - Sample Track 1 :: MP3 ::
+    /// 22 kHz, 32 kbps, 614.13 KB ::.", the sample track's own.
+    func testARunningLineShowsAIMPsOwnTemplate() {
+        var host = AIMPSkinHostState()
+        host.player.artist = "Sample Artist"
+        host.player.title = "Sample Track 1"
+        host.player.durationSeconds = 158
+        host.player.fileType = "MP3"
+        host.player.sampleRate = 22_050
+        host.player.bitrate = 32
+        host.player.fileSize = 628_869
+        XCTAssertEqual(AIMPSkinTemplate.format(AIMPSkinControl.Text.defaultRunning, host: host),
+                       ".:: 2:38 :: Sample Artist - Sample Track 1 :: MP3 :: 22 kHz, 32 kbps, 614.13 KB ::.")
+    }
+
+    /// `%Case`: its first argument that is not empty (no chapter, so the title).
+    func testCaseTakesItsFirstArgumentNotEmpty() {
+        let host = AIMPSkinHostState()
+        XCTAssertEqual(AIMPSkinTemplate.format("%Case(,b,c)", host: host), "b")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Case(a,b)", host: host), "a")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Case(, ,)", host: host), "")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Case(%Chapter,x)", host: host), "x", "NullPlayer plays no chapters")
+    }
+
+    /// A running line's passes are a box apart where it fits (AIMP loops Web Player's line through
+    /// its box), its width and a gap apart where it does not.
+    func testARunningLineLoopsWhetherItFitsOrNot() {
+        XCTAssertEqual(AIMPSkinCanvas.lap(width: 630, room: 1_013), 1_013)
+        XCTAssertEqual(AIMPSkinCanvas.lap(width: 1_200, room: 1_013), 1_240)
+        XCTAssertNil(AIMPSkinCanvas.lap(width: 0, room: 1_013), "nothing to scroll")
+        XCTAssertNil(AIMPSkinCanvas.lap(width: 630, room: 0))
+    }
+
+    @MainActor func testWebPlayersTitleLineIsAIMPsRunningLine() throws {
+        let skin = try AIMPCorpusSkin.load("Web Player v1.00.acs4")
+        let line = skin.index.form(nil).flatMap { Self.control(named: "RunningLine", in: $0.items) }
+        XCTAssertEqual(try XCTUnwrap(line).text.running, AIMPSkinControl.Text.defaultRunning)
+    }
+
+    private static func control(named name: String, in items: [AIMPSkinItem]) -> AIMPSkinControl? {
+        for item in items {
+            if let found = item.controls.first(where: { $0.name == name }) ?? control(named: name, in: item.items) { return found }
+        }
+        return nil
+    }
+
     // MARK: - The skin itself
 
     /// Web Player v1.00 opens at 1631x331, as AIMP 5.40 does.

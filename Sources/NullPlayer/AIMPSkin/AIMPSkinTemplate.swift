@@ -219,6 +219,8 @@ enum AIMPSkinTemplate {
                 guard args.count >= 2 else { return "" }
                 let condition = args[0].trimmingCharacters(in: .whitespaces)
                 return !condition.isEmpty && Double(condition) != 0 ? args[1] : (args.count > 2 ? args[2] : "")
+            // The first argument that is not empty (AIMP's running line: `%Case(%Chapter,%Title)`).
+            case "case": return args.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
             case "up": return (args.first ?? "").uppercased()
             case "low": return (args.first ?? "").lowercased()
             case "replace":

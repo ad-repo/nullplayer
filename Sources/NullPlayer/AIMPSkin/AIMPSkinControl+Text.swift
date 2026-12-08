@@ -60,11 +60,16 @@ extension AIMPSkinControl {
         }
 
         /// What a `RunningLine` with nothing bound to its `DisplayValue` scrolls: its `Template`,
-        /// else the playing track (`running`).
+        /// else the playing track (`running`) as AIMP 5.40's own running-line template has it.
         static func running(template: String?, bindings: AIMPSkinBindings, index: AIMPSkinIndex) -> String? {
             guard bindings["DisplayValue"] == nil else { return nil }
-            return template.map { AIMPSkinLanguage.expanded($0, strings: index.strings) } ?? "%IF(%R,%R - ,)%T"
+            return template.map { AIMPSkinLanguage.expanded($0, strings: index.strings) } ?? defaultRunning
         }
+
+        /// AIMP 5.40's running-line template (`FmtRunStr`, Options > Displaying Data), which Web
+        /// Player's title line shows: ".:: 2:38 :: Sample Artist - Sample Track 1 :: MP3 :: 22 kHz,
+        /// 32 kbps, 614.13 KB ::.". NullPlayer plays no chapters: `%Chapter` is empty.
+        static let defaultRunning = ".:: %Duration :: %Artist - %Case(%Chapter,%Title) :: %FileFormat :: %SampleRate, %BitRate, %FileSize ::."
     }
 
     /// The playlist's `Resources`, in `.acs3`'s flat form (`ItemLine1FontPlaying`) or `.acs4`/`.acs5`'s
