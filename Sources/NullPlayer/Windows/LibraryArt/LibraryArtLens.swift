@@ -67,6 +67,9 @@ struct LibraryArtItem {
     var isBack = false
     /// The art's width over its height: 1 for covers, `posterAspect` for movies, shows and seasons.
     var artAspect: CGFloat = 1
+    /// The item's rating in stars, 0 when unrated; nil when it has none. Only the album screen
+    /// shows it, so only its items carry it.
+    var rating: Int?
 
     static let posterAspect: CGFloat = 2.0 / 3.0
 
@@ -88,6 +91,8 @@ struct LibraryArtStyle {
     var placeholderFill: NSColor
     var placeholderTextColor: NSColor
     var reflectionStrength: CGFloat = 0.35
+    /// The filled stars of the album screen's ratings: the browser's `ratingStarColor`.
+    var ratingStarColor = NSColor(srgbRed: 0.98, green: 0.78, blue: 0.20, alpha: 1.0)
 
     static let fallback = LibraryArtStyle(
         titleColor: .white,
@@ -140,8 +145,11 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         var isExpanded: (Row) -> Bool
         var toggleExpand: (Row) -> Void
         var play: (Row) -> Void
-        /// Show the row's context menu, as a right-click on it in the list would.
-        var menu: (Row, NSEvent) -> Void
+        /// Show the row's context menu, as a right-click on it in the list would. `onArt` when the
+        /// click was on the row's art (a cover in Flow or Tiles, the album screen's cover or title).
+        var menu: (Row, NSEvent, _ onArt: Bool) -> Void
+        /// The row's rating in stars and how to change it; nil for a row with none.
+        var rating: (Row) -> (stars: Int, rate: @MainActor (Int) -> Void)?
         /// The album screen's facts and description for an album row.
         var albumInfo: (Row) -> LibraryAlbumInfo?
         /// Append the next page of a paginated library, if the source has one.
@@ -333,10 +341,10 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         if let album, let albumView = view as? ArtAlbumView {
             // The container it was opened from: its artist, the header's name and the backdrop.
             let opener = focusStack.dropLast().last.flatMap { id in rows.first { $0.id == id } }
-            albumView.setAlbum(host.item(album), opener: opener.map(host.item), info: host.albumInfo(album))
+            albumView.setAlbum(ratedItem(album), opener: opener.map(host.item), info: host.albumInfo(album))
         }
 
-        let items = (focusStack.isEmpty ? [] : [LibraryArtItem.back]) + level.map(host.item)
+        let items = (focusStack.isEmpty ? [] : [LibraryArtItem.back]) + level.map(album == nil ? host.item : ratedItem)
         // A level change owns its centring; only a refresh of the same level keeps the old centre.
         view.setItems(items, preservingCenter: !centerFirstChild && pendingCenterId == nil)
         if centerFirstChild, !level.isEmpty {
@@ -347,6 +355,12 @@ final class LibraryArtLens<Row: LibraryArtRow> {
             view.setCenterIndex(idx + backOffset, animated: false)
         }
         updateVisibility()
+    }
+
+    private func ratedItem(_ row: Row) -> LibraryArtItem {
+        var item = host.item(row)
+        item.rating = host.rating(row)?.stars
+        return item
     }
 
     private func installedView(_ kind: ViewKind) -> any LibraryArtView {
@@ -365,14 +379,21 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         case .album:
             let albumView = ArtAlbumView()
             albumView.onPlayAlbum = { [weak self] in self?.withOpenAlbum { self?.host.play($0) } }
-            albumView.onAlbumMenu = { [weak self] event in self?.withOpenAlbum { self?.host.menu($0, event) } }
+            albumView.onAlbumMenu = { [weak self] event in self?.withOpenAlbum { self?.host.menu($0, event, true) } }
+            albumView.onRateAlbum = { [weak self] stars in self?.withOpenAlbum { self?.host.rating($0)?.rate(stars) } }
+            albumView.onRate = { [weak self] index, stars in
+                guard let self, let row = self.row(at: index) else { return }
+                self.host.rating(row)?.rate(stars)
+            }
+            albumView.onBackToRoot = { [weak self] in self?.navigateToRoot() }
             view = albumView
         }
         view.style = host.style()
         view.onActivate = { [weak self] index in self?.activate(at: index) }
         view.onMenu = { [weak self] index, event in
             guard let self, let row = self.row(at: index) else { return }
-            self.host.menu(row, event)
+            // An album screen's items are its track rows; elsewhere an item is its cover.
+            self.host.menu(row, event, kind != .album)
         }
         view.onApproachingEnd = { [weak self] in
             guard let self, self.focusStack.isEmpty else { return }
@@ -437,6 +458,15 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         guard let popped = focusStack.popLast() else { return }
         centerFirstChild = false
         pendingCenterId = popped
+        rebuild()
+    }
+
+    /// Back to the root level (an album screen's ‹ Artists), centred on the container left.
+    private func navigateToRoot() {
+        guard let first = focusStack.first else { return }
+        focusStack.removeAll()
+        centerFirstChild = false
+        pendingCenterId = first
         rebuild()
     }
 }

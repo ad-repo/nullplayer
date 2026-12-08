@@ -1,9 +1,11 @@
 import AppKit
 
-/// An album opened from Flow or Tiles: ‹ Back, the cover with the album's title, detail and facts
-/// lines and a Play button, its description (three lines until **More**), then its tracks — over
-/// the artist's picture, dimmed, when it was opened from an artist. Click selects a track, double-click or Return plays it, right-click
-/// shows its row's menu; right-click on the cover or title shows the album's. Esc goes back.
+/// An album opened from Flow or Tiles: ‹ Back (and ‹ Artists when opened from an artist), the cover
+/// with the album's title, detail and facts lines, its star rating and a Play button, its
+/// description (three lines until **More**), then its tracks with their ratings — over the
+/// artist's picture, dimmed, when it was opened from an artist. Click selects a track, double-click
+/// or Return plays it, a click on a star rates (on the current rating, clears), right-click shows
+/// its row's menu; right-click on the cover or title shows the album's. Esc goes back.
 /// Item 0 is ‹ Back (an album is always drilled into) and the rest are the tracks, so the lens
 /// drives it like the other art views.
 final class ArtAlbumView: NSView, LibraryArtView {
@@ -12,6 +14,11 @@ final class ArtAlbumView: NSView, LibraryArtView {
     var onApproachingEnd: (() -> Void)?
     var onPlayAlbum: (() -> Void)?
     var onAlbumMenu: ((NSEvent) -> Void)?
+    /// A track's stars clicked: its index and the new rating, 0 to clear.
+    var onRate: ((Int, Int) -> Void)?
+    var onRateAlbum: ((Int) -> Void)?
+    /// ‹ Artists: back to the root level.
+    var onBackToRoot: (() -> Void)?
     var style: LibraryArtStyle = .fallback { didSet { needsDisplay = true } }
 
     private(set) var items: [LibraryArtItem] = []
@@ -21,6 +28,7 @@ final class ArtAlbumView: NSView, LibraryArtView {
     private var album: LibraryArtItem?
     /// The container the album was opened from (its artist): named in the header, and the backdrop.
     private var openerTitle: String?
+    private var albumRating: Int?
     private var facts = ""
     private var summary: String? { didSet { summaryMetrics = nil } }
     /// The description measured at `width`; text layout is too slow to repeat per track row.
@@ -56,6 +64,7 @@ final class ArtAlbumView: NSView, LibraryArtView {
         openerTitle = opener?.title
         facts = info?.facts.joined(separator: " · ") ?? ""
         setBackdrop(opener)
+        albumRating = album.rating
         guard album.id != self.album?.id else { needsDisplay = true; return }
         self.album = album
         summary = info?.summary
@@ -124,6 +133,10 @@ final class ArtAlbumView: NSView, LibraryArtView {
     // MARK: Geometry (flipped: y grows down, everything scrolls together)
 
     private var backRect: CGRect { CGRect(x: pad, y: pad - scrollOffset, width: 70, height: 20) }
+    /// ‹ Artists, beside ‹ Back; nil when the album was not opened from an artist.
+    private var artistsRect: CGRect? {
+        openerTitle == nil ? nil : CGRect(x: backRect.maxX + 8, y: backRect.minY, width: 80, height: backRect.height)
+    }
 
     private var coverRect: CGRect {
         let side = min(160, max(80, (bounds.width - 2 * pad) * 0.35))
@@ -136,7 +149,27 @@ final class ArtAlbumView: NSView, LibraryArtView {
     }
     private var detailRect: CGRect { titleRect.offsetBy(dx: 0, dy: 26) }
     private var factsRect: CGRect { CGRect(x: textX, y: detailRect.maxY + 2, width: titleRect.width, height: 16) }
-    private var playRect: CGRect { CGRect(x: textX, y: factsRect.maxY + 12, width: 84, height: 26) }
+    /// The album's stars, under the facts; nil when the album has no rating.
+    private var albumStarsRect: CGRect? {
+        albumRating == nil ? nil : CGRect(x: textX, y: factsRect.maxY + 6, width: 5 * Self.albumStarWidth, height: 18)
+    }
+    private var playRect: CGRect {
+        CGRect(x: textX, y: (albumStarsRect ?? factsRect).maxY + (albumStarsRect == nil ? 12 : 8), width: 84, height: 26)
+    }
+
+    private static let albumStarWidth: CGFloat = 16
+    private static let trackStarWidth: CGFloat = 13
+
+    /// A track row's stars, left of its length.
+    private func trackStarsRect(_ row: CGRect) -> CGRect {
+        CGRect(x: row.maxX - 62 - 5 * Self.trackStarWidth, y: row.minY, width: 5 * Self.trackStarWidth, height: row.height)
+    }
+
+    /// The rating a click at `point` in `rect`'s stars sets: the star under it, or 0 on the current one.
+    private static func clickedRating(at point: CGPoint, in rect: CGRect, current: Int) -> Int {
+        let star = min(5, max(1, Int((point.x - rect.minX) / (rect.width / 5)) + 1))
+        return star == current ? 0 : star
+    }
 
     private static let summaryFont = NSFont.systemFont(ofSize: 12)
     /// Three lines until **More**.
@@ -203,6 +236,9 @@ final class ArtAlbumView: NSView, LibraryArtView {
                         context: context, alpha: 0.14)
         }
         text("‹ Back", in: backRect, size: 13, weight: .medium, color: style.titleColor)
+        if let artistsRect {
+            text("‹ Artists", in: artistsRect, size: 13, weight: .medium, color: style.titleColor)
+        }
 
         let coverRect = coverRect
         context.saveGState()
@@ -220,6 +256,7 @@ final class ArtAlbumView: NSView, LibraryArtView {
         text(album?.title ?? "", in: titleRect, size: 17, weight: .semibold, color: style.titleColor)
         text(detail, in: detailRect, size: 12, weight: .regular, color: style.subtitleColor)
         text(facts, in: factsRect, size: 12, weight: .regular, color: style.subtitleColor)
+        if let albumRating, let albumStarsRect { drawStars(albumRating, in: albumStarsRect, size: 15) }
         if let summary, let summaryRect {
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
@@ -248,9 +285,23 @@ final class ArtAlbumView: NSView, LibraryArtView {
                  size: 12, weight: .regular, color: style.subtitleColor, alignment: .right)
             text(items[index].subtitle, in: CGRect(x: row.maxX - 56, y: textRow.minY, width: 50, height: textRow.height),
                  size: 12, weight: .regular, color: style.subtitleColor, alignment: .right)
-            text(items[index].title, in: CGRect(x: row.minX + 34, y: textRow.minY, width: max(0, row.width - 96),
+            let rating = items[index].rating
+            if let rating { drawStars(rating, in: trackStarsRect(textRow), size: 12) }
+            let titleWidth = row.width - 96 - (rating == nil ? 0 : 5 * Self.trackStarWidth + 6)
+            text(items[index].title, in: CGRect(x: row.minX + 34, y: textRow.minY, width: max(0, titleWidth),
                                                 height: textRow.height),
                  size: 13, weight: .regular, color: style.titleColor)
+        }
+    }
+
+    /// Five stars across `rect`, the first `rating` filled.
+    private func drawStars(_ rating: Int, in rect: CGRect, size: CGFloat) {
+        let width = rect.width / 5
+        for star in 0..<5 {
+            text(star < rating ? "★" : "☆", in: CGRect(x: rect.minX + CGFloat(star) * width, y: rect.minY,
+                                                         width: width, height: rect.height),
+                 size: size, weight: .regular,
+                 color: star < rating ? style.ratingStarColor : style.titleColor.withAlphaComponent(0.4))
         }
     }
 
@@ -294,6 +345,10 @@ final class ArtAlbumView: NSView, LibraryArtView {
         let point = convert(event.locationInWindow, from: nil)
         if backRect.contains(point) {
             onActivate?(0)
+        } else if let artistsRect, artistsRect.contains(point) {
+            onBackToRoot?()
+        } else if let albumRating, let albumStarsRect, albumStarsRect.contains(point) {
+            onRateAlbum?(Self.clickedRating(at: point, in: albumStarsRect, current: albumRating))
         } else if playRect.contains(point) {
             onPlayAlbum?()
         } else if let moreRect, moreRect.contains(point) {
@@ -302,7 +357,12 @@ final class ArtAlbumView: NSView, LibraryArtView {
             needsDisplay = true
         } else if let hit = trackIndex(at: point) {
             setCenterIndex(hit, animated: false)
-            if event.clickCount == 2 { onActivate?(hit) }
+            let starsRect = trackStarsRect(trackRect(hit))
+            if let rating = items[hit].rating, starsRect.contains(point) {
+                onRate?(hit, Self.clickedRating(at: point, in: starsRect, current: rating))
+            } else if event.clickCount == 2 {
+                onActivate?(hit)
+            }
         }
     }
 

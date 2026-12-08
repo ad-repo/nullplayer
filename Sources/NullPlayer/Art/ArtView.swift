@@ -39,8 +39,21 @@ final class ArtView: NSView {
     private var embeddedArtworkTask: Task<Void, Never>?
     private var pendingSingleClick: DispatchWorkItem?
 
+    /// A cover opened from the library (Open in Art Window), shown in place of the playing track's
+    /// until the track changes: it keeps the id of the track that was playing when it was opened.
+    private static var openedArtwork: (image: NSImage, trackId: UUID?)?
+    private static let openedArtworkDidChange = Notification.Name("ArtViewOpenedArtworkDidChange")
+
+    /// Show `image` in the Art window, opening the window if it is closed.
+    static func open(_ image: NSImage) {
+        openedArtwork = (image, WindowManager.shared.audioEngine.currentTrack?.id)
+        NotificationCenter.default.post(name: openedArtworkDidChange, object: nil)
+        if !WindowManager.shared.isArtVisible { WindowManager.shared.showArt() }
+    }
+
     private var artwork: NSImage? {
-        embeddedArtwork.isEmpty ? nowPlayingArtwork : embeddedArtwork[embeddedIndex]
+        if let opened = Self.openedArtwork, opened.trackId == currentTrack?.id { return opened.image }
+        return embeddedArtwork.isEmpty ? nowPlayingArtwork : embeddedArtwork[embeddedIndex]
     }
 
     private func artworkDidChange() {
@@ -100,6 +113,8 @@ final class ArtView: NSView {
                                                name: NowPlayingManager.artworkDidLoadNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(trackDidChange),
                                                name: .audioTrackDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(openedArtworkChanged),
+                                               name: Self.openedArtworkDidChange, object: nil)
         loadEmbeddedArtwork()
     }
 
@@ -149,6 +164,8 @@ final class ArtView: NSView {
     }
 
     // MARK: - Following the playing track
+
+    @objc private func openedArtworkChanged() { artworkDidChange() }
 
     @objc private func artworkDidLoad() {
         nowPlayingArtwork = NowPlayingManager.shared.currentArtwork

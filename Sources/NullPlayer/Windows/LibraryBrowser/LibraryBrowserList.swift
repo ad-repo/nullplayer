@@ -124,18 +124,30 @@ final class LibraryBrowserList {
             isSearch: { [unowned self] in model.browseMode == .search },
             selectedIndex: { [unowned self] in model.selectedIndices.min() },
             isBlocked: { [unowned self] in model.listState != .rows },
-            style: host.artStyle,
+            style: { [unowned self] in
+                var style = host.artStyle()
+                style.ratingStarColor = actions.host.ratingStarColor()
+                return style
+            },
             item: { [unowned self] in art.artItem(for: $0) },
             isExpanded: { [unowned self] in model.isExpanded($0) },
             toggleExpand: { [unowned self] in model.toggleExpand($0) },
             play: { [unowned self] in actions.activate($0) },
-            menu: { [unowned self] row, event in
+            menu: { [unowned self] row, event, onArt in
                 // As a right-click on the row in the list: select it unless already selected, then its menu.
                 if let index = model.displayItems.firstIndex(where: { $0.id == row.id }), !model.selectedIndices.contains(index) {
                     model.selectedIndices = [index]
                 }
-                popUp(actions.contextMenu(for: row), with: event)
+                let menu = actions.contextMenu(for: row) ?? NSMenu()
+                if onArt, let source = art.rowThumbnailSource(for: row) {
+                    if !menu.items.isEmpty { menu.addItem(.separator()) }
+                    menu.addItem(actions.menuItem("Open in Art Window") {
+                        Task { if let image = await source.load() { ArtView.open(image) } }
+                    })
+                }
+                popUp(menu, with: event)
             },
+            rating: { [unowned self] in actions.rating(for: $0) },
             albumInfo: { [unowned self] in actions.playable(for: $0).flatMap(LibraryAlbumInfo.init) },
             loadNextPage: { [unowned self] in
                 if model.currentSource.isLocal { model.appendNextLocalPage() }

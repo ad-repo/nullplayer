@@ -9,6 +9,16 @@
   every source, and recommend from your play history and a Model Analysis Index of everything you
   own. Local connections only; off by default.
 
+### Library Browser
+
+- **The album screen rates.** An album opened in Flow or Tiles shows the album's stars and each
+  track's, in the same ratings the Rate menu sets (Plex, local and Subsonic albums; Plex, local,
+  Subsonic, Jellyfin and Emby tracks). Click a star to rate, the current one to clear. The Rate
+  menu checks the current rating.
+- **‹ Artists** beside ‹ Back on an album opened from an artist goes straight back to the artists.
+- **Open in Art Window** on a cover's right-click menu (Flow, Tiles, the album screen) shows that
+  cover in the Art window until the playing track changes.
+
 ### Fixes
 
 - The command line's `--eq` maps a preset onto EQ layouts with more or fewer than ten bands.

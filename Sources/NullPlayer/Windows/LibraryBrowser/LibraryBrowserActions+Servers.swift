@@ -84,19 +84,41 @@ extension LibraryBrowserActions {
 
     // MARK: - Rating
 
-    /// A Rate submenu: one to five stars, then Clear Rating. `rate` gets the stars, 0 to clear.
-    func rateItem(_ rate: @escaping @MainActor (Int) -> Void) -> NSMenuItem {
-        let menu = NSMenu(title: "Rate")
+    /// A row's rating in stars, 0 when unrated, and how to change it (`rate` takes the stars, 0 to
+    /// clear); nil for a row that has no rating. The Rate menu and the album screen both use it.
+    func rating(for item: LibraryBrowserItem) -> (stars: Int, rate: @MainActor (Int) -> Void)? {
+        switch item.type {
+        case .track(let track): (Int((track.userRating ?? 0) / 2), { [unowned self] in ratePlex(track.id, stars: $0) })
+        case .album(let album): (Int((album.userRating ?? 0) / 2), { [unowned self] in ratePlex(album.id, stars: $0) })
+        case .localTrack(let track): ((track.rating ?? 0) / 2, { [unowned self] in rateLocalTrack(track.id, stars: $0) })
+        case .localAlbum(let album):
+            ((MediaLibrary.shared.albumRating(for: album.id) ?? 0) / 2, { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
+        case .localArtist(let artist):
+            ((MediaLibrary.shared.artistRating(for: artist.id) ?? 0) / 2, { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
+        case .subsonicTrack(let song): (song.userRating ?? 0, { [unowned self] in rateSubsonic(song.id, stars: $0) })
+        case .subsonicAlbum(let album): (album.userRating ?? 0, { [unowned self] in rateSubsonic(album.id, stars: $0) })
+        case .jellyfinTrack(let song): ((song.userRating ?? 0) / 20, { [unowned self] in rateJellyfin(song.id, stars: $0) })
+        case .embyTrack(let song): ((song.userRating ?? 0) / 20, { [unowned self] in rateEmby(song.id, stars: $0) })
+        default: nil
+        }
+    }
+
+    /// A Rate submenu for a row with a rating: one to five stars, the current one checked, then
+    /// Clear Rating.
+    func addRateItem(for item: LibraryBrowserItem, to menu: NSMenu) {
+        guard let rating = rating(for: item) else { return }
+        let rateMenu = NSMenu(title: "Rate")
         let gold = host.ratingStarColor()
         for stars in 1...5 {
             let label = String(repeating: "★", count: stars) + String(repeating: "☆", count: 5 - stars)
-            let item = menuItem(label) { rate(stars) }
+            let item = menuItem(label) { rating.rate(stars) }
             item.attributedTitle = Self.starTitle(label, gold: gold)
-            menu.addItem(item)
+            item.state = stars == rating.stars ? .on : .off
+            rateMenu.addItem(item)
         }
-        menu.addItem(.separator())
-        menu.addItem(menuItem("Clear Rating") { rate(0) })
-        return submenuItem("Rate", menu)
+        rateMenu.addItem(.separator())
+        rateMenu.addItem(menuItem("Clear Rating") { rating.rate(0) })
+        menu.addItem(submenuItem("Rate", rateMenu))
     }
 
     private static func starTitle(_ label: String, gold: NSColor) -> NSAttributedString {
@@ -112,18 +134,30 @@ extension LibraryBrowserActions {
     func ratePlex(_ ratingKey: String, stars: Int) {
         let rating = stars > 0 ? stars * 2 : nil
         rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) }) { type in
-            guard case .track(var track) = type, track.id == ratingKey else { return nil }
-            track.userRating = rating.map(Double.init)
-            return .track(track)
+            switch type {
+            case .track(var track) where track.id == ratingKey:
+                track.userRating = rating.map(Double.init)
+                return .track(track)
+            case .album(var album) where album.id == ratingKey:
+                album.userRating = rating.map(Double.init)
+                return .album(album)
+            default: return nil
+            }
         }
     }
 
-    /// Subsonic rates on 1–5.
+    /// Subsonic rates songs and albums on 1–5.
     func rateSubsonic(_ songId: String, stars: Int) {
         rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) }) { type in
-            guard case .subsonicTrack(var song) = type, song.id == songId else { return nil }
-            song.userRating = stars > 0 ? stars : nil
-            return .subsonicTrack(song)
+            switch type {
+            case .subsonicTrack(var song) where song.id == songId:
+                song.userRating = stars > 0 ? stars : nil
+                return .subsonicTrack(song)
+            case .subsonicAlbum(var album) where album.id == songId:
+                album.userRating = stars > 0 ? stars : nil
+                return .subsonicAlbum(album)
+            default: return nil
+            }
         }
     }
 
