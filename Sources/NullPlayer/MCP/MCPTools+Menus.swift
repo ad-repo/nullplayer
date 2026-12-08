@@ -48,8 +48,13 @@ enum MCPMenu {
     /// Items a model can never reach: its own server switch.
     static let excludedTitles: Set<String> = [ContextMenuBuilder.mcpServerItemTitle]
 
+    /// Actions that open a confirmation or a dialog, whatever their title says: "Recreate Windows
+    /// (Debug)" has no ellipsis.
+    static let dialogSelectors: [Selector] = [#selector(MenuActions.recreateWindows)]
+
     /// The items that do something when chosen: titled, enabled, with an action and no custom
-    /// view. Items ending in "..." open a dialog for a person and are left out.
+    /// view. An ellipsis in the title ("Custom… (1.10×)", "Play File…") means a dialog for a person,
+    /// and those, plus `dialogSelectors`, are left out.
     @MainActor
     static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true) -> [Entry] {
         menu.delegate?.menuNeedsUpdate?(menu)
@@ -64,8 +69,9 @@ enum MCPMenu {
                 result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on))
                 continue
             }
-            guard item.isEnabled, item.action != nil, item.view == nil,
-                  !title.hasSuffix("..."), !title.hasSuffix("…"), !excludedTitles.contains(title) else { continue }
+            guard item.isEnabled, item.view == nil,
+                  !title.contains("..."), !title.contains("…"), !excludedTitles.contains(title),
+                  let action = item.action, !dialogSelectors.contains(action) else { continue }
             result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
                                 isCurrent: live && item.state == .on))
         }

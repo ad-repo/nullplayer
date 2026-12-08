@@ -71,7 +71,8 @@ extension MCPTools {
     @MainActor
     static func sourceHits(_ src: String, _ scope: Scope) async -> (hits: [Hit], note: String?) {
         if src == "radio" {
-            guard scope.wants("station") else { return ([], nil) }
+            // Stations have no artist, so an artist filter leaves them out.
+            guard scope.wants("station"), scope.artist == nil else { return ([], nil) }
             let stations = RadioManager.shared.searchStations(query: scope.query).prefix(perKind).map {
                 Hit(label: "station · \($0.name)", target: .station($0), score: MCPMatch.score(scope.query, $0.name))
             }
@@ -101,9 +102,11 @@ extension MCPTools {
 
     @MainActor
     private static func albumHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
-        try await SourceQueries.searchAlbums(source: src, query: scope.query).prefix(perKind)
-            // A server finds an album through its artist; some hub rows carry no title.
+        try await SourceQueries.searchAlbums(source: src, query: scope.query)
+            // A server finds an album through its artist; some hub rows carry no title. The artist filter
+            // comes before the cap, so an eligible album is not cut off by ineligible ones ahead of it.
             .filter { !$0.title.isEmpty && (src == "local" || $0.artist != nil) && scope.by($0.artist) }
+            .prefix(perKind)
             .map { album in
                 let by = album.artist.map { " – \($0)" } ?? ""
                 let year = album.year.map { " \($0)" } ?? ""
@@ -122,9 +125,11 @@ extension MCPTools {
             // The server's own id: `Track.id` is new on every fetch, a Subsonic URL salted.
             func key(_ t: Track) -> String { t.plexRatingKey ?? t.subsonicId ?? t.jellyfinId ?? t.embyId ?? t.url.absoluteString }
             let seen = Set(found.map(key))
-            found += try await SourceQueries.tracks(source: src, artist: knownArtist(artist, source: src), album: nil)
-                .filter { !seen.contains(key($0))
+            // Best-effort: a hub hit stands even when the artist's own tracks cannot be fetched.
+            if let extra = try? await SourceQueries.tracks(source: src, artist: knownArtist(artist, source: src), album: nil) {
+                found += extra.filter { !seen.contains(key($0))
                     && ($0.title.localizedCaseInsensitiveContains(scope.query) || MCPMatch.score(scope.query, $0.title) >= 0.75) }
+            }
         } else {
             found = Array(found.prefix(perKind))
         }
@@ -179,8 +184,8 @@ extension MCPTools {
             .init(name: "library", kind: .string, description: "Select this server library first"),
             .init(name: "offset", kind: .number, description: "First row"),
             .init(name: "limit", kind: .number, description: "Rows, default 10, max 50"),
-        ],
-        readOnly: true
+        ]
+        // Not read-only: `library` selects a server library, which the app keeps.
     ) { args in
         let source = try sourceArg(args)
         let kind = try args.choice("kind", browseKinds,
@@ -209,6 +214,10 @@ extension MCPTools {
         case "stations":
             rows = RadioManager.shared.stations(inFolder: .allStations).map { ($0.name, .station($0)) }
         case "genres":
+            // The genre list is the local library's. Naming a server must not return local rows as its own.
+            guard src == "local" else {
+                throw MCPToolError("Genre lists are for the local library. On \(src), use radio {mode:\"genre\", seed:\"name\", source:\"\(src)\"}.")
+            }
             rows = SourceQueries.genres().map { ($0, .resolve(CLIOptions(source: "local", genre: $0))) }
         default:
             try await CLISourceResolver.checkConnectivity(source: src)
@@ -270,6 +279,15 @@ extension MCPTools {
         let verb = modes[mode]!
         let kind = try args.choice("kind", kinds + videoKinds,
                                    synonyms: ["song": "track", "band": "artist", "record": "album", "film": "movie", "tv": "episode"])
+        // A queue-only mode cannot route or cast: those act on what is playing now, not on the queue.
+        if !verb.startsPlayback {
+            if args.string("to") != nil {
+                throw MCPToolError("mode \(mode) only queues, so there is nothing to route yet. Use mode now or replace with to.")
+            }
+            if let kind, videoKinds.contains(kind) {
+                throw MCPToolError("A \(kind) starts at once on a TV. Use mode now with to.")
+            }
+        }
         if let kind, videoKinds.contains(kind) { return try await playVideo(args, kind: kind) }
         let picked: (label: String, target: MCPRefTarget)
         if args.raw["ref"] == nil, let query = args.string("query"), let url = link(query) {
@@ -282,6 +300,8 @@ extension MCPTools {
         } else {
             picked = try await resolvePlay(args, kind: kind)
         }
+        // Check the device before playback starts, so a bad name changes nothing.
+        if let to = args.string("to") { _ = try await destination(to) }
         if try args.bool("shuffle") == true { engine.shuffleEnabled = true }
         return try await routed(args, try await perform(picked.target, label: picked.label, verb: verb))
     }
@@ -311,11 +331,17 @@ extension MCPTools {
 
     static let videoKinds = ["movie", "episode"]
 
-    /// Sends what `play` just started to `to`, when the model named a device: route's own work.
+    /// Sends what `play` just started to `to`, when the model named a device: route's own work. The
+    /// device was checked before playback, so a failure here is a partial outcome, reported as one.
     @MainActor
     static func routed(_ args: MCPArgs, _ reply: String) async throws -> String {
         guard let to = args.string("to") else { return reply }
-        return reply.components(separatedBy: "\n").first! + "\n" + (try await route.run(MCPArgs(["to": to])))
+        do {
+            return reply.components(separatedBy: "\n").first! + "\n" + (try await route.run(MCPArgs(["to": to])))
+        } catch {
+            let why = (error as? MCPToolError)?.message ?? error.localizedDescription
+            return reply + "\nPlayback started here, but routing to \(to) failed: \(why)"
+        }
     }
 
     /// A URL or path passed as the query, or nil for a name.
@@ -408,6 +434,9 @@ extension MCPTools {
     @MainActor
     static func perform(_ target: MCPRefTarget, label: String, verb: TrackVerb) async throws -> String {
         if case .station(let station) = target {
+            guard verb.startsPlayback else {
+                throw MCPToolError("\(station.name) is a station and starts at once; use mode now or replace.")
+            }
             RadioManager.shared.play(station: station)
             await settle { engine.state == .playing }
             return "Playing station \(station.name)\n" + statusLine()
@@ -426,7 +455,7 @@ extension MCPTools {
 
     static let radio = MCPTool(
         name: "radio",
-        description: "Endless mix from your library, replacing the queue. Seed is a genre, decade, artist, album or track. Example: radio {mode:\"artist\", seed:\"Björk\"}",
+        description: "Shuffled library mix replacing the queue (finite, not endless). Seed: genre, decade, artist, album or track. Example: radio {mode:\"artist\", seed:\"Björk\"}",
         params: [
             .init(name: "mode", kind: .string, description: "hits and deep-cuts are Plex only; favorites Jellyfin/Emby",
                   choices: radioModes, required: true),
@@ -470,6 +499,11 @@ extension MCPTools {
         let digits = text.filter(\.isNumber)
         guard let value = Int(digits) else { throw MCPToolError("seed must be a decade like 1990 or 90s, got \"\(text)\"") }
         let year = digits.count <= 2 ? (value < 30 ? 2000 + value : 1900 + value) : value
-        return year - year % 10
+        let start = year - year % 10
+        // The radio resolver computes start + 9; a decade whose end does not fit an Int would trap there.
+        guard start <= Int.max - 9 else {
+            throw MCPToolError("seed must be a decade like 1990 or 90s, got \"\(text)\"")
+        }
+        return start
     }
 }

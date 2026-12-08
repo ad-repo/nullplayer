@@ -78,17 +78,26 @@ struct MCPArgs {
         }
     }
 
+    /// A finite number: "nan" and "inf" parse as Doubles but are never a value a tool can use.
     func double(_ key: String) throws -> Double? {
-        if let number = raw[key] as? NSNumber, !(raw[key] is Bool) { return number.doubleValue }
+        if let number = raw[key] as? NSNumber, !(raw[key] is Bool) {
+            guard number.doubleValue.isFinite else { throw MCPToolError("\(key) must be a number") }
+            return number.doubleValue
+        }
         guard let text = string(key) else { return nil }
-        guard let value = Double(text.replacingOccurrences(of: "%", with: "")) else {
+        guard let value = Double(text.replacingOccurrences(of: "%", with: "")), value.isFinite else {
             throw MCPToolError("\(key) must be a number, got \"\(text)\"")
         }
         return value
     }
 
+    /// A whole number, rounded. Throws rather than trapping when the value does not fit an `Int`.
     func int(_ key: String) throws -> Int? {
-        try double(key).map { Int($0.rounded()) }
+        guard let value = try double(key) else { return nil }
+        guard let whole = Int(exactly: value.rounded()) else {
+            throw MCPToolError("\(key) is too large: \"\(string(key) ?? "\(value)")\"")
+        }
+        return whole
     }
 
     func bool(_ key: String) throws -> Bool? {

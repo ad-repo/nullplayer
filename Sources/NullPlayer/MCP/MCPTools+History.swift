@@ -18,9 +18,9 @@ extension MCPTools {
             return try store.fetchTopArtists(filter: StatsFilterState(timeRange: periods[period]!))
                 .filter { $0.displayName != "Unknown" }.map { artistRow($0, "") }
         default:
-            var seen = Set<String>()
+            var seen = Set<[String]>()  // the pair, not a joined string: "A|B" + "C" must not equal "A" + "B|C"
             return try store.fetchRecentEvents(filter: StatsFilterState(timeRange: periods[period]!, selectedContentType: "music"))
-                .filter { seen.insert("\($0.artist)|\($0.title)").inserted }
+                .filter { seen.insert([$0.artist, $0.title]).inserted }
                 .map { event in
                     let ago = RelativeDateTimeFormatter().localizedString(for: event.playedAt, relativeTo: Date())
                     return ("\(event.artist) – \(event.title)\(event.album.isEmpty ? "" : " · \(event.album)") · \(ago)",
@@ -31,18 +31,21 @@ extension MCPTools {
 
     /// Played before, nothing in the last 90 days.
     static func forgotten(_ store: PlayHistoryStore) throws -> [TopDimensionRow] {
-        let lately = Set(try store.fetchTopArtists(filter: StatsFilterState(timeRange: .last90Days)).map(\.displayName))
+        // Every artist played in the window, not the top 250 by plays: an artist with one recent play
+        // must never be reported as forgotten.
+        let lately = Set(try store.fetchTopArtists(filter: StatsFilterState(timeRange: .last90Days), limit: Int.max)
+            .map(\.displayName))
         return try store.fetchTopArtists(filter: StatsFilterState(timeRange: .allTime))
             .filter { $0.displayName != "Unknown" && !lately.contains($0.displayName) }
     }
 
     /// The distinct artist – title pairs of `events`, most recent first, up to `count`.
     static func justPlayed(_ events: [RecentEventRow], count: Int) -> String {
-        var seen = Set<String>()
-        return events.filter { $0.artist != "Unknown" }
+        var seen = Set<[String]>()
+        return events.filter { $0.artist != "Unknown" && seen.insert([$0.artist, $0.title]).inserted }
+            .prefix(count)
             .map { "\($0.artist) – \($0.title)" }
-            .filter { seen.insert($0).inserted }
-            .prefix(count).joined(separator: ", ")
+            .joined(separator: ", ")
     }
 
     /// The whole taste in five short lines, so a recommendation costs one call and ~150 tokens.

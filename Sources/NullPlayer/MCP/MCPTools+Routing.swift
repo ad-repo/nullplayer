@@ -61,6 +61,31 @@ extension MCPTools {
         try MCPRefs.list(await targets().map { ($0.label, $0.target) }, args: args, empty: "No outputs found.")
     }
 
+    /// The device a model named, checked to be one `route` can send to. Runs before anything changes,
+    /// so `play {to:}` refuses a bad name before it starts playback.
+    @MainActor
+    static func destination(_ to: String) async throws -> (label: String, target: MCPRefTarget) {
+        let picked = try await target(named: to)
+        switch picked.target {
+        case .thisMac, .output, .cast: return picked
+        default: throw MCPToolError("\(picked.label) is not a device. Call devices {} and pass one of its rows.")
+        }
+    }
+
+    /// Ends a cast and carries on here from the same point, as moving to another speaker should.
+    /// The cast's teardown leaves local playback stopped at 0:00, so the position is read first.
+    @MainActor
+    static func endCastResumingHere() async {
+        guard CastManager.shared.activeSession != nil else { return }
+        let wasPlaying = engine.state == .playing
+        let position = engine.currentTime
+        await CastManager.shared.stopCasting()
+        guard wasPlaying, engine.currentTrack != nil else { return }
+        engine.play()
+        await settle { engine.state == .playing }
+        if position > 1 { engine.seek(to: position) }
+    }
+
     static let route = MCPTool(
         name: "route",
         description: "Send playback to a device or output by name or ref; \"this mac\" stops casting. Example: route {to:\"Living Room\"}",
@@ -70,20 +95,26 @@ extension MCPTools {
         ]
     ) { args in
         let to = try args.required("to", hint: "a device name from devices {}, or \"this mac\".")
-        let picked = try await target(named: to)
+        let picked = try await destination(to)
         let cast = CastManager.shared
         var notes: [String] = []
         switch picked.target {
-        case .thisMac, .output:
-            if cast.activeSession != nil { await cast.stopCasting() }
-            if case .output(let device) = picked.target {
-                guard engine.setOutputDevice(device.id) else { throw MCPToolError("\(device.name) would not open.") }
-            }
+        case .thisMac:
+            await endCastResumingHere()
+        case .output(let device):
+            // Open the output before the cast is torn down, so a failed open leaves the cast playing.
+            guard engine.setOutputDevice(device.id) else { throw MCPToolError("\(device.name) would not open. Nothing changed.") }
+            await endCastResumingHere()
         case .cast(let device):
             guard engine.currentTrack != nil else {
                 throw MCPToolError("Nothing is playing. Start something with play, then route to \(device.name).")
             }
             try await cast.castCurrentTrack(to: device)
+            // A Stop during the cast's render cancels it without an error; grouping then would join rooms
+            // to a cast that never started.
+            guard cast.activeSession != nil else {
+                throw MCPToolError("The cast to \(device.name) was stopped before it started. No rooms were grouped.")
+            }
             let rooms = args.string("rooms")?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
             notes = await cast.groupSonosRooms(rooms, onto: device)
             await settle { cast.isCasting }

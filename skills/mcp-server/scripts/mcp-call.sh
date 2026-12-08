@@ -3,9 +3,10 @@
 # a method). Usage:
 #   skills/mcp-server/scripts/mcp-call.sh <tool> ['<json arguments>']     e.g. play '{"query":"kid a"}'
 #   skills/mcp-server/scripts/mcp-call.sh --method tools/list
-# Port: $NULLPLAYER_MCP_PORT, else the debug build's mcpServerPort default, else 8766.
+# Port: $NULLPLAYER_MCP_PORT, else mcpServerPort from the defaults domain $NULLPLAYER_MCP_DOMAIN
+# (default NullPlayer, the debug build; a release build is com.nullplayer.app), else 8766.
 set -euo pipefail
-PORT="${NULLPLAYER_MCP_PORT:-$(defaults read NullPlayer mcpServerPort 2>/dev/null || echo 8766)}"
+PORT="${NULLPLAYER_MCP_PORT:-$(defaults read "${NULLPLAYER_MCP_DOMAIN:-NullPlayer}" mcpServerPort 2>/dev/null || echo 8766)}"
 URL="http://127.0.0.1:$PORT/mcp"
 EMPTY="{}"
 if [ "${1:-}" = "--method" ]; then

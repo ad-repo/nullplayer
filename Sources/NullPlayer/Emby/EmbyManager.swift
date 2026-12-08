@@ -106,6 +106,8 @@ final class EmbyManager {
 
     /// Cached playlists
     private(set) var cachedPlaylists: [EmbyPlaylist] = []
+    /// Bumped by each playlist created, so a preload that began earlier does not publish over it.
+    private var playlistRevision = 0
 
     /// Cached movies
     private(set) var cachedMovies: [EmbyMovie] = []
@@ -438,6 +440,7 @@ final class EmbyManager {
         }
 
         let libraryId = currentMusicLibrary?.id
+        let revision = playlistRevision
 
         NSLog("EmbyManager: Starting library content preload (library: %@)", libraryId ?? "all")
 
@@ -470,9 +473,17 @@ final class EmbyManager {
             let preloadedMovies = movies
             let preloadedShows = shows
             await MainActor.run {
+                // The server changed while this was fetching: these lists are the old server's.
+                // Drop them and load the current server's instead.
+                guard self.serverClient === client else {
+                    self.isPreloading = false
+                    Task { await self.preloadLibraryContent() }
+                    return
+                }
                 self.cachedArtists = artists.countingAlbums(albums)
                 self.cachedAlbums = albums
-                self.cachedPlaylists = playlists
+                // A playlist saved while this preload was fetching is newer than the list it fetched.
+                if revision == self.playlistRevision { self.cachedPlaylists = playlists }
                 self.cachedMovies = preloadedMovies
                 self.cachedShows = preloadedShows
                 self.isContentPreloaded = true
@@ -541,7 +552,13 @@ final class EmbyManager {
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw EmbyClientError.serverOffline }
         try await client.createPlaylist(name: name, itemIds: itemIds)
-        cachedPlaylists = try await client.fetchPlaylists()
+        // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
+        // An empty cache sends the next browse to the server. A refresh that lands after the server
+        // changed is dropped, so one server's list never shows under another.
+        playlistRevision += 1
+        let fresh = try? await client.fetchPlaylists()
+        guard serverClient === client else { return }
+        cachedPlaylists = fresh ?? []
     }
 
     /// Fetch playlists (uses cache if available)

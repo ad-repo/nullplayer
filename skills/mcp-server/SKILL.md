@@ -23,7 +23,9 @@ Base 2 skin", "use the rock eq preset"): every ask was done in **one** NullPlaye
   `option` tool never lists it, so a model cannot switch itself off.
 - Launch argument `--mcp-server` starts it for that session only. The stdio bridge passes it.
 - Port: `mcpServerPort` (default **8766**). Debug and release builds have separate defaults
-  domains (`NullPlayer` / `com.nullplayer.app`), so each finds its own setting.
+  domains (`NullPlayer` / `com.nullplayer.app`), so each finds its own setting. The diagnostic
+  scripts read the debug domain: for a release build, set `NULLPLAYER_MCP_DOMAIN=com.nullplayer.app`
+  (or `NULLPLAYER_MCP_PORT`).
 
 ## Transports
 
@@ -47,8 +49,10 @@ There is no SSE stream, which the spec allows. Other behaviour:
 2. Prints each reply to stdout. A notification gets no reply.
 3. If nothing answers and the app is **not running**, launches it once in the background with
    `--mcp-server` and retries for up to 20 s. It opens the `.app`, or, for a bare debug build, the
-   executable. `main.swift` skips `activate` when that argument is present, so the app does not
-   steal focus. Measured auto-launch to first reply: 1.6 s.
+   executable. With that argument the app never activates (`main.swift`, `AppDelegate`) and starts
+   **hidden** (`NSApp.hide`, again once restored windows are up): music plays with no window on
+   screen, and the Dock icon brings every window back. Measured: 0 windows on screen through the
+   first 9 s, the front app unchanged; first reply in ~5 s with five servers to connect.
 4. If the app is running but the server is off, replies at once with a JSON-RPC error telling the
    user to turn on nullPlayer ▸ MCP Server. It never starts a second instance.
 
@@ -68,8 +72,9 @@ only with a measured reason.
 1. **At most 15 tools.** Small models pick worse from long lists. A new capability is usually a
    new `action` value or a new menu item, not a new tool.
 2. **Flat schemas.** Parameters are only `string`, `number` or `boolean`, never objects or arrays,
-   and at most one is required. A call with no arguments lists or reports something; it never fails
-   for want of input.
+   and at most one is required. A call with no arguments to a list or report tool lists or reports
+   something. A setter such as `set_playback` with no settings returns an input error that names the
+   settable parameters.
 3. **Short descriptions, each ending in `Example: tool {…}`.** At most 160 characters. The example
    teaches the call shape better than prose.
 4. **Forgiving input** (`MCPArgs`):
@@ -105,10 +110,10 @@ only with a measured reason.
 | `eq` | preset (fuzzy), enabled, preamp; no arguments lists presets | `EQPreset.apply(to:)`, the engine's EQ setters |
 | `search` | ranked artist, album, track, playlist and station hits over every connected source; `artist` narrows albums and tracks | `SourceQueries`, `RadioManager.searchStations` |
 | `browse` | sources, artists, albums, tracks, playlists, genres, stations, libraries; `taste`, `top`, `recent`, `forgotten` (play history, `period`) | `SourceQueries`; `PlayHistoryStore` (`MCPTools+History.swift`) |
-| `play` | by `query` (best hit, or a URL or path) or `ref` (one row, a range, a list or `all`); mode now, next, queue or replace; shuffle; `to` sends it to a device; `kind` movie/episode (with `show`) casts to the TV in `to` | `CLISourceResolver.resolve` and `TrackVerb.perform` |
+| `play` | by `query` (best hit, or a URL or path) or `ref` (one row, a range, a list or `all`); mode now, next, queue or replace; shuffle; `to` sends it to a device, checked before playback starts, and a failure after it is reported as partial; `kind` movie/episode (with `show`) casts to the TV in `to`. `next` and `queue` only queue: they refuse `to`, stations and video | `CLISourceResolver.resolve` and `TrackVerb.perform` |
 | `radio` | library, genre, decade, artist, album, track, hits, deep-cuts, rating, favorites | `CLISourceResolver` radio modes |
 | `devices` | This Mac, outputs, cast devices; ✓ marks the current one | `AudioOutputManager`, `CastManager.discoveredDevices` |
-| `route` | to an output or cast device by name or ref; `rooms` groups Sonos; "this mac" stops casting | `setOutputDevice`, `castCurrentTrack`, `CastManager.groupSonosRooms` |
+| `route` | to an output or cast device by name or ref; `rooms` groups Sonos; "this mac" or an output ends a cast and resumes here from its position (`endCastResumingHere`; the teardown alone leaves playback stopped at 0:00). A `play` with `to` checks the device before it starts playback | `setOutputDevice`, `castCurrentTrack`, `CastManager.groupSonosRooms` |
 | `window` | list, show or hide windows | **Windows menu** |
 | `skin` | list or switch skins and families, next or previous | **Skins menu** |
 | `visualization` | every visual choice for every window | **Visuals menu** |

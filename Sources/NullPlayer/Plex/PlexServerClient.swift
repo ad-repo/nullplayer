@@ -632,7 +632,8 @@ class PlexServerClient {
         request.httpMethod = "POST"
         let (_, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw PlexServerError.invalidResponse }
-        guard http.statusCode == 200 else {
+        // 201 Created is the usual answer; any 2xx means the playlist exists.
+        guard (200...299).contains(http.statusCode) else {
             throw http.statusCode == 401 ? PlexServerError.unauthorized : PlexServerError.httpError(statusCode: http.statusCode)
         }
     }

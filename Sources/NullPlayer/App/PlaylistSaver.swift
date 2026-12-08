@@ -14,8 +14,8 @@ enum PlaylistSaver {
             .appendingPathComponent("Music/NullPlayer Playlists", isDirectory: true)
     }
 
-    /// Saves `tracks` as `name`: says where, and how many went in. A track without the server's id
-    /// cannot go on a server playlist, so it is left out; if none has one, nothing is saved.
+    /// Saves `tracks` as `name`: says where, and how many went in. A server playlist takes every track
+    /// or none (`serverIds`).
     @MainActor
     static func save(_ tracks: [Track], name: String) async throws -> (place: String, count: Int) {
         guard !tracks.isEmpty else { throw Refusal("There is nothing to save.") }
@@ -27,25 +27,33 @@ enum PlaylistSaver {
         switch source {
         case .plex:
             guard let client = PlexManager.shared.serverClient else { throw Refusal("Plex is not connected.") }
-            let keys = try serverIds(tracks.compactMap(\.plexRatingKey), source)
+            let keys = try serverIds(tracks, source, id: \.plexRatingKey, server: \.plexServerId,
+                                     connected: PlexManager.shared.currentServer?.id)
             try await client.createAudioPlaylist(title: name, ratingKeys: keys)
             return ("Plex playlist \"\(name)\"", keys.count)
         case .subsonic:
             guard SubsonicManager.shared.serverClient != nil else { throw Refusal("Subsonic is not connected.") }
-            let ids = try serverIds(tracks.compactMap(\.subsonicId), source)
+            let ids = try serverIds(tracks, source, id: \.subsonicId, server: \.subsonicServerId,
+                                    connected: SubsonicManager.shared.currentServer?.id)
             try await SubsonicManager.shared.createPlaylist(name: name, songIds: ids)
             return ("Subsonic playlist \"\(name)\"", ids.count)
         case .jellyfin:
             guard JellyfinManager.shared.serverClient != nil else { throw Refusal("Jellyfin is not connected.") }
-            let ids = try serverIds(tracks.compactMap(\.jellyfinId), source)
+            let ids = try serverIds(tracks, source, id: \.jellyfinId, server: \.jellyfinServerId,
+                                    connected: JellyfinManager.shared.currentServer?.id)
             try await JellyfinManager.shared.createPlaylist(name: name, itemIds: ids)
             return ("Jellyfin playlist \"\(name)\"", ids.count)
         case .emby:
             guard EmbyManager.shared.serverClient != nil else { throw Refusal("Emby is not connected.") }
-            let ids = try serverIds(tracks.compactMap(\.embyId), source)
+            let ids = try serverIds(tracks, source, id: \.embyId, server: \.embyServerId,
+                                    connected: EmbyManager.shared.currentServer?.id)
             try await EmbyManager.shared.createPlaylist(name: name, itemIds: ids)
             return ("Emby playlist \"\(name)\"", ids.count)
         case .local:
+            // An .m3u holds whole files: a cue track is a segment of a shared file, and its bounds would be lost.
+            guard !tracks.contains(where: \.isCueTrack) else {
+                throw Refusal("Cue sheet tracks are segments of a shared file, and a .m3u cannot keep their start and end. Nothing was saved.")
+            }
             let folder = localFolder
             let file = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-")
                 .replacingOccurrences(of: ":", with: "-") + ".m3u")
@@ -61,10 +69,18 @@ enum PlaylistSaver {
         }
     }
 
-    private static func serverIds(_ ids: [String], _ source: PlayHistorySource) throws -> [String] {
-        guard !ids.isEmpty else {
-            throw Refusal("None of these tracks has a \(source.displayName) id, so there is nothing to put in a \(source.displayName) playlist.")
+    /// The server's id for each track. A track filed on another server has an id the connected server
+    /// cannot resolve, and one with no server or item id cannot be checked or added, so either refuses
+    /// the save rather than sending ids that point at other items or dropping tracks unseen.
+    static func serverIds(_ tracks: [Track], _ source: PlayHistorySource, id: KeyPath<Track, String?>,
+                          server: KeyPath<Track, String?>, connected: String?) throws -> [String] {
+        let unknown = tracks.filter { $0[keyPath: id] == nil || $0[keyPath: server] == nil }.count
+        guard unknown == 0 else {
+            throw Refusal("\(unknown) of these \(tracks.count) tracks carry no \(source.displayName) server record, so they cannot be checked against the connected server; nothing was saved.")
         }
-        return ids
+        guard tracks.allSatisfy({ $0[keyPath: server] == connected }) else {
+            throw Refusal("Some of these tracks are on a different \(source.displayName) server. Reconnect to that server to save them; nothing was saved.")
+        }
+        return tracks.compactMap { $0[keyPath: id] }
     }
 }

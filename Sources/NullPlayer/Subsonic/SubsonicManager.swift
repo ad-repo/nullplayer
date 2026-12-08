@@ -42,6 +42,8 @@ final class SubsonicManager {
     
     /// Client for the current server
     private(set) var serverClient: SubsonicServerClient?
+    /// Bumped by a playlist save, so a preload that started earlier does not publish its older list.
+    private var playlistRevision = 0
     
     // MARK: - Music Folders
     
@@ -342,6 +344,7 @@ final class SubsonicManager {
         NSLog("SubsonicManager: Starting library content preload")
         
         let folderId = await MainActor.run { currentMusicFolder?.id }
+        let revision = playlistRevision
         
         do {
             // Fetch artists and albums in parallel, filtered by music folder if selected
@@ -352,9 +355,17 @@ final class SubsonicManager {
             let (artists, albums, playlists) = try await (artistsTask, albumsTask, playlistsTask)
             
             await MainActor.run {
+                // The server changed while this was fetching: these lists are the old server's.
+                // Drop them and load the current server's instead.
+                guard self.serverClient === client else {
+                    self.isPreloading = false
+                    Task { await self.preloadLibraryContent() }
+                    return
+                }
                 self.cachedArtists = artists
                 self.cachedAlbums = albums
-                self.cachedPlaylists = playlists
+                // A playlist saved while this preload was fetching is newer than the list it fetched.
+                if revision == self.playlistRevision { self.cachedPlaylists = playlists }
                 self.isContentPreloaded = true
                 self.isPreloading = false
                 
@@ -539,9 +550,13 @@ final class SubsonicManager {
     func createPlaylist(name: String, songIds: [String] = []) async throws {
         guard let client = serverClient else { return }
         _ = try await client.createPlaylist(name: name, songIds: songIds)
-        
-        // Refresh playlists cache
-        cachedPlaylists = try await client.fetchPlaylists()
+
+        // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
+        // An empty cache sends the next browse to the server; a refresh after a server switch is dropped.
+        playlistRevision += 1
+        let fresh = try? await client.fetchPlaylists()
+        guard serverClient === client else { return }
+        cachedPlaylists = fresh ?? []
     }
     
     /// Delete a playlist

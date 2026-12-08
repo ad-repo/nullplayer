@@ -5,7 +5,7 @@
 #   skills/mcp-server/scripts/mcp-smoke.sh
 set -uo pipefail
 cd "$(dirname "$0")"
-PORT="${NULLPLAYER_MCP_PORT:-$(defaults read NullPlayer mcpServerPort 2>/dev/null || echo 8766)}"
+PORT="${NULLPLAYER_MCP_PORT:-$(defaults read "${NULLPLAYER_MCP_DOMAIN:-NullPlayer}" mcpServerPort 2>/dev/null || echo 8766)}"
 URL="http://127.0.0.1:$PORT/mcp"
 FAILED=0
 check() {  # check <name> <actual> <expected substring>

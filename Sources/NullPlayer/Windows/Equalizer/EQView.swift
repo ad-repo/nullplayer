@@ -128,15 +128,16 @@ class EQView: NSView {
     }
     
     /// Apply an EQ preset (updates UI and audio engine)
-    private func applyPreset(_ preset: EQPreset) {
+    func applyPreset(_ preset: EQPreset) {
         preamp = preset.preamp
         bands = preset.bands
         
-        // Apply to audio engine
-        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
+        // Apply to audio engine. The bands go first: setPreamp posts a change that makes this window
+        // reload its sliders from the engine, which must already hold the new curve.
         for (index, gain) in preset.bands.enumerated() {
             WindowManager.shared.audioEngine.setEQBand(index, gain: gain)
         }
+        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
         
         needsDisplay = true
     }

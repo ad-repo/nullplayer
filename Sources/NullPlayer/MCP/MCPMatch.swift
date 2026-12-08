@@ -8,7 +8,9 @@ enum MCPMatch {
         let q = normalize(query), c = normalize(candidate)
         guard !q.isEmpty, !c.isEmpty else { return 0 }
         if q == c { return 1 }
-        if c.hasPrefix(q) || q.hasPrefix(c) { return 0.9 }
+        // A candidate that is a short prefix of the query ("A" for "aphex twn") must cover half of it
+        // to count, or it outranks the close name.
+        if c.hasPrefix(q) || (q.hasPrefix(c) && c.count * 2 >= q.count) { return 0.9 }
         if c.contains(q) { return 0.85 }
         let cTokens = c.split(separator: " ")
         if q.split(separator: " ").allSatisfy({ token in cTokens.contains { $0.hasPrefix(token) } }) { return 0.8 }

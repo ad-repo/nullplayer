@@ -14,7 +14,7 @@ enum MCPProtocol {
         A song by an artist: search {query:"song", artist:"name"} lists every copy with its album in one call.
         Names are fuzzy; numbered rows (#N) from the last list can be passed as ref, several at once ("1-5", "all").
         The queue is the Playlist window. A named playlist: queue {action:"save", name:"…", ref:"all"} saves the last list on its server.
-        Speakers and TVs: devices, then route {to:"name"}; route {to:"this mac"} brings audio back.
+        Speakers and TVs: devices, then route {to:"name"}; route {to:"this mac"} carries on here from the same point.
         Look and feel: skin, window, visualization and option list choices with no arguments; filter:"current" shows what is on.
         Recommendations: one browse {kind:"taste"}, suggest from your own knowledge, then play {query} directly (no search needed).
         Random picks: skin {name:"random", filter:"Face 2"} (cPro-Cube faces are skins, not visualizations).

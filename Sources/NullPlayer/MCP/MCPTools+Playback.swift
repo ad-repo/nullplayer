@@ -48,10 +48,12 @@ extension MCPTools {
         description: "What is playing, where, volume and modes; its album, source, format and rating; the next tracks. Example: now_playing {}",
         readOnly: true
     ) { _ in
+        // Status and queue are read before the await, so they describe the same track as its details.
+        let status = statusLine()
+        let upcoming = engine.upcomingIndices.prefix(3).map { "  next: \(MCPText.trackLine(engine.playlist[$0]))" }
         var details: String?
         if let track = engine.currentTrack { details = await detailLine(track) }
-        let upcoming = engine.upcomingIndices.prefix(3).map { "  next: \(MCPText.trackLine(engine.playlist[$0]))" }
-        return ([statusLine()] + [details].compactMap { $0 } + upcoming).joined(separator: "\n")
+        return ([status] + [details].compactMap { $0 } + upcoming).joined(separator: "\n")
     }
 
     /// Album, source, format, quality and stars: "  Kid A · Plex · FLAC · 912 kbps · 44.1 kHz · 4★".
@@ -79,6 +81,22 @@ extension MCPTools {
         guard let action = try args.choice("action", ["play", "pause", "toggle", "stop", "next", "previous"],
                                            synonyms: synonyms) else {
             throw MCPToolError("Pass action: play, pause, toggle, stop, next or previous.")
+        }
+        let wm = WindowManager.shared
+        // A film on screen (or cast) is the transport while it is the active playback. Play and pause
+        // are set explicitly, not toggled, so a repeated call cannot undo itself.
+        if wm.isVideoActivePlayback {
+            switch action {
+            case "play": if !wm.isVideoPlaying { wm.toggleVideoPlayPause() }
+            case "pause": if wm.isVideoPlaying { wm.toggleVideoPlayPause() }
+            case "toggle": wm.toggleVideoPlayPause()
+            case "stop": wm.stopVideo()
+            case "next": wm.perform(.next)
+            default: wm.perform(.previous)
+            }
+            return wm.isVideoActivePlayback
+                ? "Video \(wm.isVideoPlaying ? "playing" : "paused"): \(wm.currentVideoTitle ?? "")"
+                : statusLine()
         }
         let e = engine
         guard !e.playlist.isEmpty || action == "stop" || action == "pause" else {
@@ -154,15 +172,26 @@ extension MCPTools {
         return (done + [statusLine()]).joined(separator: " · ")
     }
 
+    /// The longest sleep timer a model can set: a week. Bounds the arithmetic here and the `* 60` in
+    /// `SleepTimerManager.startTimed`.
+    static let maxSleepMinutes = 7.0 * 24 * 60
+
     /// "30", "30m", "45 min" → minutes; "1h", "1.5 hours" → 60, 90; "1:30" → 90.
     static func sleepMinutes(_ text: String) throws -> Int {
         let compact = text.lowercased().replacingOccurrences(of: " ", with: "")
-        let fields = compact.split(separator: ":").map { Int($0) }
-        if fields.count == 2, let hours = fields[0], let minutes = fields[1] { return hours * 60 + minutes }
-        guard let number = Double(compact.prefix { $0.isNumber || $0 == "." }), number > 0 else {
-            throw MCPToolError("sleep is minutes (\"30\", \"1h\"), \"track\", \"queue\" or \"off\"; got \"\(text)\".")
+        let fields = compact.split(separator: ":").map { Double($0) }
+        var minutes: Double?
+        if fields.count == 2, let hours = fields[0], let mins = fields[1] {
+            minutes = hours * 60 + mins
+        } else if let number = Double(compact.prefix { $0.isNumber || $0 == "." }) {
+            minutes = compact.contains("h") ? number * 60 : number
         }
-        return Int((compact.contains("h") ? number * 60 : number).rounded())
+        // Doubles here, so a huge number is rejected by the bound instead of trapping on conversion.
+        guard let minutes, minutes.isFinite, minutes > 0, minutes <= maxSleepMinutes,
+              let whole = Int(exactly: minutes.rounded()) else {
+            throw MCPToolError("sleep is minutes up to a week (\"30\", \"1h\"), \"track\", \"queue\" or \"off\"; got \"\(text)\".")
+        }
+        return whole
     }
 
     /// "90" and "1:30" are absolute; "+30" and "-10" are relative to now.
@@ -171,7 +200,7 @@ extension MCPTools {
         let sign: Double = text.hasPrefix("-") ? -1 : 1
         let body = relative ? String(text.dropFirst()) : text
         let fields = body.split(separator: ":").map { Double($0.trimmingCharacters(in: .whitespaces)) }
-        guard !fields.isEmpty, fields.count <= 3, fields.allSatisfy({ $0 != nil }) else {
+        guard !fields.isEmpty, fields.count <= 3, fields.allSatisfy({ $0?.isFinite == true }) else {
             throw MCPToolError("position must be seconds, m:ss, or +/- seconds, got \"\(text)\"")
         }
         let seconds = fields.compactMap { $0 }.reduce(0) { $0 * 60 + $1 }
@@ -199,7 +228,8 @@ extension MCPTools {
                                                 "export": "save", "playlist": "save", "create": "save"]) ?? "list"
         func row(_ key: String) throws -> Int {
             guard let n = try args.int(key) else { throw MCPToolError("Pass \(key), a row number from queue {}.") }
-            guard e.playlist.indices.contains(n - 1) else {
+            // Range-check before subtracting: `n - 1` traps for Int.min.
+            guard n >= 1, n <= e.playlist.count else {
                 throw MCPToolError("\(key) \(n) is outside the queue (1-\(e.playlist.count)).")
             }
             return n - 1
@@ -247,8 +277,9 @@ extension MCPTools {
         let presets = EQPreset.allPresets
         var done: [String] = []
         if let name = args.string("preset") {
-            let index = Int(name.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).map { $0 - 1 }
-                .flatMap { presets.indices.contains($0) ? $0 : nil }
+            // A number is a row only inside 1...count; "-9223372036854775808" must not reach `- 1`.
+            let row = Int(name.trimmingCharacters(in: CharacterSet(charactersIn: "#")))
+            let index = row.flatMap { (1...presets.count).contains($0) ? $0 - 1 : nil }
                 ?? MCPMatch.best(name, in: presets.map(\.name))
             guard let index else {
                 let near = MCPMatch.suggestions(name, in: presets.map(\.name))

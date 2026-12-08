@@ -29,12 +29,11 @@ enum MCPStdioBridge {
             case .reply(let data): write(data)
             case .noReply: break
             case .unreachable:
-                // A request needs an answer; a notification (no id) does not get one.
-                guard let id = requestID(line) else { continue }
-                let message = "NullPlayer's MCP server is not answering on 127.0.0.1:\(MCPServer.port). "
-                    + "Open NullPlayer and turn on nullPlayer › MCP Server."
-                let error: [String: Any] = ["jsonrpc": "2.0", "id": id, "error": ["code": -32000, "message": message]]
-                if let data = try? JSONSerialization.data(withJSONObject: error) { write(data) }
+                relayError(line, "NullPlayer's MCP server is not answering on 127.0.0.1:\(MCPServer.port). "
+                    + "Open NullPlayer and turn on nullPlayer › MCP Server.")
+            case .failed(let status):
+                relayError(line, "Something on 127.0.0.1:\(MCPServer.port) answered HTTP \(status), not NullPlayer's "
+                    + "MCP server. Another app may hold the port; change mcpServerPort in nullPlayer › MCP Server.")
             }
         }
         exit(0)
@@ -44,6 +43,18 @@ enum MCPStdioBridge {
         case reply(Data)
         case noReply
         case unreachable
+        /// The endpoint answered with a non-2xx status.
+        case failed(Int)
+    }
+
+    /// What an HTTP answer means for the client: a body to pass on, nothing (a notification's 202),
+    /// or a failure the client must hear about rather than wait on.
+    static func outcome(status: Int, body: Data?) -> Outcome {
+        switch status {
+        case 200 where body?.isEmpty == false: return .reply(body!)
+        case 200..<300: return .noReply
+        default: return .failed(status)
+        }
     }
 
     static func post(_ line: String, to endpoint: URL) -> Outcome {
@@ -55,13 +66,19 @@ enum MCPStdioBridge {
         var outcome = Outcome.unreachable
         let done = DispatchSemaphore(value: 0)
         URLSession.shared.dataTask(with: request) { data, response, _ in
-            if let status = (response as? HTTPURLResponse)?.statusCode {
-                outcome = status == 200 && data?.isEmpty == false ? .reply(data!) : .noReply
-            }
+            if let status = (response as? HTTPURLResponse)?.statusCode { outcome = Self.outcome(status: status, body: data) }
             done.signal()
         }.resume()
         done.wait()
         return outcome
+    }
+
+    /// A request (one with an id) gets a JSON-RPC error saying why it got no answer; a notification
+    /// gets nothing.
+    static func relayError(_ line: String, _ message: String) {
+        guard let id = requestID(line) else { return }
+        let error: [String: Any] = ["jsonrpc": "2.0", "id": id, "error": ["code": -32000, "message": message]]
+        if let data = try? JSONSerialization.data(withJSONObject: error) { write(data) }
     }
 
     /// Starts the app this binary belongs to: the bundle when it runs from one, else (a debug

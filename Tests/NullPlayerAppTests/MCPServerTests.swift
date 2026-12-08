@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import NullPlayer
 
@@ -102,6 +103,10 @@ final class MCPServerTests: XCTestCase {
             XCTAssertTrue((error as? MCPToolError)?.message.contains("play, pause") == true)
         }
         XCTAssertThrowsError(try MCPArgs(["volume": "loud"]).int("volume"))
+        // Values that do not fit an Int, or are not finite, are errors, never traps.
+        XCTAssertThrowsError(try MCPArgs(["limit": "1e100"]).int("limit"))
+        XCTAssertThrowsError(try MCPArgs(["limit": "nan"]).int("limit"))
+        XCTAssertThrowsError(try MCPArgs(["position": "inf"]).double("position"))
     }
 
     func testPositionsAndDecades() throws {
@@ -111,9 +116,13 @@ final class MCPServerTests: XCTestCase {
         XCTAssertEqual(try MCPTools.parsePosition("+30").relative, true)
         XCTAssertEqual(try MCPTools.parsePosition("-10").seconds, -10)
         XCTAssertThrowsError(try MCPTools.parsePosition("soon"))
+        XCTAssertThrowsError(try MCPTools.parsePosition("nan"))
+        XCTAssertThrowsError(try MCPTools.parsePosition("+inf"))
         XCTAssertEqual(try MCPTools.decadeStart("70s"), 1970)
         XCTAssertEqual(try MCPTools.decadeStart("1994"), 1990)
         XCTAssertEqual(try MCPTools.decadeStart("00s"), 2000)
+        // The decade's end (start + 9) must fit an Int, or the radio resolver traps.
+        XCTAssertThrowsError(try MCPTools.decadeStart("9223372036854775807"))
     }
 
     // MARK: - Matching and refs
@@ -126,6 +135,8 @@ final class MCPServerTests: XCTestCase {
         XCTAssertEqual(MCPMatch.best("Björk", in: ["Bjork"]), 0)
         XCTAssertNil(MCPMatch.best("Radiohead", in: names))
         XCTAssertEqual(MCPMatch.suggestions("autecre", in: names).first, "Autechre")
+        // A one-letter artist is not a 0.9 match for a longer query it only starts.
+        XCTAssertEqual(MCPMatch.best("aphex twn", in: ["A", "Aphex Twin"]), 1)
     }
 
     func testPagesNumberRowsGloballyAndPointAtTheNextPage() throws {
@@ -135,6 +146,7 @@ final class MCPServerTests: XCTestCase {
         XCTAssertTrue(page.hasSuffix("… 10 more of 25 (offset=15, or limit up to 50)"))
         XCTAssertEqual(try MCPRefs.target(25).label, "row 25")
         XCTAssertThrowsError(try MCPRefs.target(26))
+        XCTAssertThrowsError(try MCPRefs.target(Int.min))  // `ref - 1` would trap
     }
 
     func testSeveralRefsAtOnce() throws {
@@ -146,6 +158,8 @@ final class MCPServerTests: XCTestCase {
         XCTAssertThrowsError(try MCPRefs.targets("6-9"))
         XCTAssertThrowsError(try MCPRefs.targets("4-2"))
         XCTAssertThrowsError(try MCPRefs.targets("first"))
+        XCTAssertThrowsError(try MCPRefs.targets("#"))  // names no row
+        XCTAssertThrowsError(try MCPRefs.targets("-9223372036854775808"))
     }
 
     // MARK: - Links and timers
@@ -166,6 +180,9 @@ final class MCPServerTests: XCTestCase {
         XCTAssertEqual(try MCPTools.sleepMinutes("1.5 hours"), 90)
         XCTAssertEqual(try MCPTools.sleepMinutes("1:30"), 90)
         XCTAssertThrowsError(try MCPTools.sleepMinutes("later"))
+        // Out of range must be an error: the arithmetic and the Int conversion used to trap.
+        XCTAssertThrowsError(try MCPTools.sleepMinutes("999999999999999999999999h"))
+        XCTAssertThrowsError(try MCPTools.sleepMinutes("9223372036854775807:00"))
     }
 
     // MARK: - Saving playlists
@@ -185,6 +202,49 @@ final class MCPServerTests: XCTestCase {
     }
 
     // MARK: - The switch
+
+    func testAServerPlaylistTakesEveryTrackOrNone() throws {
+        func plex(_ key: String?, on server: String?) -> Track {
+            Track(url: URL(string: "http://nas/\(key ?? "x")")!, title: "t", plexRatingKey: key, plexServerId: server)
+        }
+        func ids(_ tracks: [Track]) throws -> [String] {
+            try PlaylistSaver.serverIds(tracks, .plex, id: \.plexRatingKey, server: \.plexServerId, connected: "home")
+        }
+        XCTAssertEqual(try ids([plex("1", on: "home"), plex("2", on: "home")]), ["1", "2"])
+        // Another server's ids would point at other items; an unrecorded one cannot be checked.
+        XCTAssertThrowsError(try ids([plex("1", on: "home"), plex("2", on: "other")]))
+        XCTAssertThrowsError(try ids([plex("1", on: "home"), plex("2", on: nil)])) {
+            XCTAssertTrue($0.localizedDescription.hasPrefix("1 of these 2 tracks"), $0.localizedDescription)
+        }
+        XCTAssertThrowsError(try ids([plex(nil, on: "home")]))
+    }
+
+    func testTheBridgeReportsAFailedAnswerInsteadOfWaiting() {
+        guard case .reply = MCPStdioBridge.outcome(status: 200, body: Data("{}".utf8)) else { return XCTFail("200 with a body") }
+        guard case .noReply = MCPStdioBridge.outcome(status: 202, body: nil) else { return XCTFail("202 is a notification") }
+        guard case .noReply = MCPStdioBridge.outcome(status: 200, body: Data()) else { return XCTFail("empty 200") }
+        guard case .failed(403) = MCPStdioBridge.outcome(status: 403, body: Data("x".utf8)) else { return XCTFail("403") }
+        guard case .failed(500) = MCPStdioBridge.outcome(status: 500, body: nil) else { return XCTFail("500") }
+    }
+
+    func testMenuRowsSkipDialogsAndFilterByTextOrTick() {
+        let menu = NSMenu()
+        let skins = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for (title, on) in [("Base Skin", true), ("Bento", false), ("Load Skin…", false), ("Get More...", false)] {
+            let item = NSMenuItem(title: title, action: #selector(NSText.selectAll(_:)), keyEquivalent: "")
+            item.state = on ? .on : .off
+            submenu.addItem(item)
+        }
+        skins.submenu = submenu
+        menu.addItem(skins)
+        let all = MCPMenu.entries(menu)
+        XCTAssertEqual(all.map(\.path), ["Skins › Base Skin", "Skins › Bento"], "a dialog opener is never a row")
+        XCTAssertEqual(MCPMenu.filtered(all, by: "current").map(\.path), ["Skins › Base Skin"])
+        XCTAssertEqual(MCPMenu.filtered(all, by: "✓").map(\.path), ["Skins › Base Skin"])
+        XCTAssertEqual(MCPMenu.filtered(all, by: "bento").map(\.path), ["Skins › Bento"])
+        XCTAssertEqual(MCPMenu.filtered(all, by: nil).count, 2)
+    }
 
     func testOnInADebugBuildUntilSwitchedOff() {
         let defaults = UserDefaults.standard
