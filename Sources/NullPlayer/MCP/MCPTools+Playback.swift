@@ -86,6 +86,8 @@ extension MCPTools {
         // A film on screen (or cast) is the transport while it is the active playback. Play and pause
         // are set explicitly, not toggled, so a repeated call cannot undo itself.
         if wm.isVideoActivePlayback {
+            // A cast stop is asynchronous, so the reply waits for it; a local change lands at once.
+            let before = (wm.isVideoPlaying, wm.isVideoActivePlayback, wm.currentVideoTitle)
             switch action {
             case "play": if !wm.isVideoPlaying { wm.toggleVideoPlayPause() }
             case "pause": if wm.isVideoPlaying { wm.toggleVideoPlayPause() }
@@ -94,6 +96,7 @@ extension MCPTools {
             case "next": wm.perform(.next)
             default: wm.perform(.previous)
             }
+            await settle { (wm.isVideoPlaying, wm.isVideoActivePlayback, wm.currentVideoTitle) != before }
             return wm.isVideoActivePlayback
                 ? "Video \(wm.isVideoPlaying ? "playing" : "paused"): \(wm.currentVideoTitle ?? "")"
                 : statusLine()

@@ -301,6 +301,7 @@ extension AudioEngine {
     }
 
     func stop() {
+        stopCount += 1
         // Cancel any in-progress crossfade
         cancelCrossfade()
         

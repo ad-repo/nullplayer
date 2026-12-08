@@ -531,10 +531,12 @@ final class JellyfinManager {
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
         // An empty cache sends the next browse to the server. A refresh that lands after the server
         // changed is dropped, so one server's list never shows under another.
-        playlistRevision += 1
+        await MainActor.run { self.playlistRevision += 1 }
         let fresh = try? await client.fetchPlaylists()
-        guard serverClient === client else { return }
-        cachedPlaylists = fresh ?? []
+        await MainActor.run {
+            guard self.serverClient === client else { return }
+            self.cachedPlaylists = fresh ?? []
+        }
     }
 
     /// Fetch playlists (uses cache if available)

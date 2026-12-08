@@ -79,11 +79,15 @@ extension MCPTools {
         guard CastManager.shared.activeSession != nil else { return }
         let wasPlaying = engine.state == .playing
         let position = engine.currentTime
+        let track = engine.currentTrack
+        let stops = engine.stopCount
+        // A Stop or a different track arriving during the teardown supersedes this handoff.
+        let stillHandingOff = { engine.stopCount == stops && engine.currentTrack == track }
         await CastManager.shared.stopCasting()
-        guard wasPlaying, engine.currentTrack != nil else { return }
+        guard wasPlaying, track != nil, stillHandingOff() else { return }
         engine.play()
         await settle { engine.state == .playing }
-        if position > 1 { engine.seek(to: position) }
+        if position > 1, stillHandingOff() { engine.seek(to: position) }
     }
 
     static let route = MCPTool(

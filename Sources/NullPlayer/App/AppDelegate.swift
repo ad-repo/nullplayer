@@ -142,7 +142,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if shouldRestoreCompactMode {
                 // The main window was created but never revealed, so force its snapshot to
                 // "visible" — exiting Compact Mode must restore it onscreen.
-                self?.windowManager.enterCompactMode(revealWindow: false, treatMainAsVisible: true)
+                self?.windowManager.enterCompactMode(revealWindow: false, treatMainAsVisible: true,
+                                                     activate: !backgroundLaunch)
             } else if shouldRestoreCompactWindow {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
