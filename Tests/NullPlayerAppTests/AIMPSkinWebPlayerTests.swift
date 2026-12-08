@@ -75,6 +75,17 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertEqual(try Self.lampFrame(frames: 6, state: 1, fixed: 2), 2)
     }
 
+    /// A companion window's on-top key, bound to its form's `StayOnTop`, is off: NullPlayer keeps
+    /// no companion on top and AIMP starts with none (it read as the form's `Visibility`, lit).
+    @MainActor func testACompanionsStayOnTopReadsOff() throws {
+        let skin = try AIMPCorpusSkin.load("Web Player v1.00.acs4")
+        let flow = AIMPSkinDataflow(skin: skin, host: .init(), state: .init())
+        XCTAssertEqual(flow.value("PlaylistWin", "StayOnTop"), 0)
+        var host = AIMPSkinHostState()
+        host.player.stayOnTop = true
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: .init()).value(AIMPFormRole.mainForm, "StayOnTop"), 1)
+    }
+
     // MARK: - Cover art
 
     /// `MaskMode` 1 makes the mask frame only shape the art (Web Player's CD case is gone once a
