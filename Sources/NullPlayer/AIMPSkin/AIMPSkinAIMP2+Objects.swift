@@ -65,14 +65,7 @@ extension AIMPSkinAIMP2 {
         for object in objects {
             let key = object.name.lowercased()
             guard let image = images[key + ".img"] else { continue }
-            let width = object.bounds[2] - object.bounds[0]
-            var frames = Int(object.setting("SkinFrames") ?? "") ?? 0
-            // A digit strip's glyphs may leave a column over (Digital Light's 144-px strip).
-            if object.custom?.hasPrefix("ClassNumLabel") == true {
-                frames = Self.digitGlyphs
-            } else if frames <= 0 || image.width % frames != 0 {
-                frames = width > 0 && image.width % width == 0 ? image.width / width : 1
-            }
+            let frames = Self.frameCount(object, stripWidth: image.width)
             images[key + ".img"] = image.laidOut(AIMPSkinImage.Layout(frames: frames))
             if let lit = images[key + "_sel.img"], frames == 1, let track = AIMPSkinImage.stacking([image, lit]) {
                 images[key + ".img"] = track
@@ -88,6 +81,20 @@ extension AIMPSkinAIMP2 {
             images["bottomdock.img"] = images["mainclient.img"].map { state.clipped(toWidth: $0.width) } ?? state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
+    }
+
+    /// How many states an object's picture holds: a digit strip's glyphs, else `SkinFrames` when the
+    /// strip divides by it, else as many box widths as it holds exactly. A digit or status strip may
+    /// leave columns over (Digital Light's 144-px digits; Eternity's 152-px `PlayerMode` in a 50-px
+    /// box, of which AIMP 5.40 shows one box-wide state); any other picture is then one state.
+    private static func frameCount(_ object: Placed, stripWidth: Int) -> Int {
+        let kind = object.custom?.split(separator: ";").first
+        if kind == "ClassNumLabel" { return digitGlyphs }
+        if let frames = Int(object.setting("SkinFrames") ?? ""), frames > 0, stripWidth % frames == 0 { return frames }
+        let box = object.bounds[2] - object.bounds[0]
+        guard box > 0 else { return 1 }
+        if kind == "ClassStatusLabel" { return max(1, stripWidth / box) }
+        return stripWidth % box == 0 ? stripWidth / box : 1
     }
 
     /// The two stretching columns of each panel, by lowercased panel name, from `TLC` and `TRC`

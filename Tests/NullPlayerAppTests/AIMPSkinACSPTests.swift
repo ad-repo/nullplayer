@@ -134,6 +134,38 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertFalse(equalizer.initiallyVisible)
     }
 
+    /// A play-state strip that leaves columns over is still cut by its box: Eternity's 152-px
+    /// `PlayerMode` in a 50-px box shows one of STOPPED, PLAYING, PAUSED in AIMP 5.40 (#936).
+    /// Another object's strip that does not fit its box stays one picture, and so does a status
+    /// strip narrower than its box.
+    func testVersion3StatusStripLeavingColumnsOverIsCutByItsBox() throws {
+        let ini = Self.ini("""
+        [Parents]
+        PlayerMode=MAIN
+        EQBtn=MAIN
+        [PlayerMode]
+        Bounds=2,2,12,9
+        ParentBounds=0,0,40,24
+        [EQBtn]
+        Bounds=14,2,24,9
+        ParentBounds=0,0,40,24
+        """)
+        let layout = Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)
+        func load(statusStrip: Int) throws -> AIMPSkin {
+            try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+                ("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 24)),
+                ("PlayerMode.bmp", Self.solid(width: statusStrip, height: 7)), ("EQBtn.bmp", Self.solid(width: 32, height: 7)),
+                ("MainEquaFrame.bmp", Self.solid(width: 30, height: 30)),
+            ]))
+        }
+        let skin = try load(statusStrip: 32)
+        let status = try XCTUnwrap(skin.images["playermode.img"])
+        XCTAssertEqual(status.frameCount, 3, "stopped, playing, paused; two columns over")
+        XCTAssertEqual(status.frameSize, CGSize(width: 10, height: 7))
+        XCTAssertEqual(skin.images["eqbtn.img"]?.frameCount, 1)
+        XCTAssertEqual(try load(statusStrip: 6).images["playermode.img"]?.frameCount, 1, "narrower than its box")
+    }
+
     /// `[QuickSearch]`'s `Color` (Delphi) fills the box: AIMP 3.0 draws Windows 7's "Quick search"
     /// on flat (235, 243, 250), over the "Поиск…" in the window's picture. With none, no fill.
     func testVersion3QuickSearchIsFilledWithItsColor() throws {
