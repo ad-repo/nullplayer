@@ -104,7 +104,10 @@ struct AIMPSkinDataflow {
     /// `modernplaybtn`). A mirrored page's binding is a push, not a condition (`AIMPSkinIndex.mirrors`).
     private func shownPage(_ group: String, depth: Int) -> Int? {
         guard depth < DepthLimit.pageGates, let pages = skin.index.pageGates[group] else { return nil }
-        return pages.firstIndex { gates in gates.allSatisfy { value(of: $0, depth: depth + 1) != 0 } }
+        let names = skin.index.groups[group] ?? []
+        return pages.indices.first { page in
+            pages[page].allSatisfy { value(of: $0, gating: names.indices.contains(page) ? names[page] : nil, depth: depth + 1) != 0 }
+        }
     }
 
     /// An item's visibility (`value(.item)`).
@@ -113,19 +116,34 @@ struct AIMPSkinDataflow {
     }
 
     private func readItemValue(_ name: String, depth: Int) -> Double {
+        if let own = ownVisibility(name, depth: depth) { return own }
+        // An item saved hidden (`InitialVisible` False) stays so whatever its bindings read, as AIMP
+        // 5.40 opens Black & White, Metro Color and AIMPify: showing it (as a binding reading true
+        // would suggest) drew their hidden mini player and second tab strip. One in a loop of
+        // bindings shows as they leave it (Loreen's playlist panel, saved hidden, is the one AIMP
+        // shows), as `isShown` draws it.
+        if let open = gatesOpen(skin.index.byName[name]?.gates ?? [], of: name, depth: depth + 1) {
+            if !open { return 0 }
+            if skin.index.loopItems.contains(name) { return isOnActivePage(name, depth: depth + 1) ? 1 : 0 }
+        }
+        return startValue(name, depth: depth)
+    }
+
+    /// An item's visibility before its bindings: hidden by `AutoHide`, a dock site without its
+    /// form, or what a script set; nil when none of these decides.
+    private func ownVisibility(_ name: String, depth: Int) -> Double? {
         if state.script[name].autoHidden { return 0 }
         // A dock site shows only while it holds its form, docked and shown, as the layout draws
         // it: Telos's `DockingState` counter watches its sites' `Visibility` to re-arrange its
         // columns when the playlist opens or closes.
         if let site = skin.index.sites[name], !(isDocked(site.form) && isVisible(site.form, depth: depth + 1)) { return 0 }
         if let set = state.script[name].visible { return set ? 1 : 0 }
-        // An item's own `Visibility` bindings, as the painter shows it (Unsquareable's tab column
-        // shows while `TabControl_Small`, shown with the hidden compact player, is hidden).
-        // An item saved hidden (`InitialVisible` False) stays so whatever its bindings read, as AIMP
-        // 5.40 opens Black & White, Metro Color and AIMPify: showing it (as a binding reading true
-        // would suggest) drew their hidden mini player and second tab strip.
-        if gatesOpen(skin.index.byName[name]?.gates ?? [], of: name, depth: depth + 1) == false { return 0 }
-        return (!skin.index.hiddenItems.contains(name) && isOnActivePage(name, depth: depth + 1)) ? 1 : 0
+        return nil
+    }
+
+    /// An item's visibility as saved: shown unless `InitialVisible` False, on its group's active page.
+    private func startValue(_ name: String, depth: Int) -> Double {
+        (!skin.index.hiddenItems.contains(name) && isOnActivePage(name, depth: depth + 1)) ? 1 : 0
     }
 
     /// Whether `item` is its group's active page. Only its own group counts: Revox B-710 keeps its
@@ -141,7 +159,18 @@ struct AIMPSkinDataflow {
     func gatesOpen(_ gates: [AIMPSkinLink], of item: String?, depth: Int = 0) -> Bool? {
         let gates = gates.filter { !isMirror($0, of: item) }
         guard !gates.isEmpty else { return nil }
-        return gates.allSatisfy { value(of: $0, depth: depth) != 0 }
+        return gates.allSatisfy { value(of: $0, gating: item, depth: depth) != 0 }
+    }
+
+    /// One of `item`'s `Visibility` bindings' value. One that reads an item at or after `item` in
+    /// a loop of such bindings (`AIMPSkinIndex.loopReads`) reads it as it stands before its own
+    /// bindings run, as AIMP 5.40 runs them once in document order: Loreen's playlist panel, first,
+    /// reads its equalizer panel as saved (hidden) and shows; the equalizer then reads the shown
+    /// playlist and hides. Read round the loop instead, both came out alike.
+    func value(of link: AIMPSkinLink, gating item: String?, depth: Int = 0) -> Double {
+        guard let item, case .item(let other) = link.read, skin.index.loopReads[item]?.contains(other) == true,
+              fileValue(link) == nil else { return value(of: link, depth: depth) }
+        return link.shaped(ownVisibility(other, depth: depth) ?? startValue(other, depth: depth))
     }
 
     /// Whether `gate` is `item`'s binding to its mirrored page (`AIMPSkinIndex.mirrors`): a push

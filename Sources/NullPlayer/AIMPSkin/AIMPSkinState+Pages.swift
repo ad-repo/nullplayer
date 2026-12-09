@@ -22,7 +22,8 @@ extension AIMPSkinDataflow {
     /// Whether page `page` of `group` is on by its own `Visibility` bindings: all on, or none.
     func pageIsOn(_ group: String, page: Int, depth: Int = 0) -> Bool {
         guard let pages = skin.index.pageGates[group], pages.indices.contains(page) else { return true }
-        return pages[page].allSatisfy { value(of: $0, depth: depth + 1) != 0 }
+        let name = skin.index.groups[group].flatMap { $0.indices.contains(page) ? $0[page] : nil }
+        return pages[page].allSatisfy { value(of: $0, gating: name, depth: depth + 1) != 0 }
     }
 
     /// The pages of `group` whose own `Visibility` bindings are all on, as bits (page n, bit n; a
@@ -31,7 +32,8 @@ extension AIMPSkinDataflow {
         guard let pages = skin.index.pageGates[group] else { return nil }
         return pages.prefix(Int.bitWidth - 1).enumerated().reduce(0) { bits, page in
             let (index, gates) = page
-            return !gates.isEmpty && gates.allSatisfy({ value(of: $0, depth: depth + 1) != 0 }) ? bits | 1 << index : bits
+            let name = skin.index.groups[group].flatMap { $0.indices.contains(index) ? $0[index] : nil }
+            return !gates.isEmpty && gates.allSatisfy({ value(of: $0, gating: name, depth: depth + 1) != 0 }) ? bits | 1 << index : bits
         }
     }
 }

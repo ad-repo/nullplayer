@@ -599,7 +599,7 @@ final class AIMPSkinLayout {
         guard skin.index.dialect.sizesBySkinState else { return false }
         return item.gates.contains { gate in
             guard let source = gate.source, isSkinState(source, pin: gate.pin) else { return false }
-            return flow.value(of: gate) == 0
+            return flow.value(of: gate, gating: item.name) == 0
         }
     }
 
