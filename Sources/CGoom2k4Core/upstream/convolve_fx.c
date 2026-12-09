@@ -1,5 +1,7 @@
 /* Modified for NullPlayer 2026-11-28: h_height starts at zero, so the rotozoom table cache never matches
  * malloc's indeterminate value.
+ * Modified for NullPlayer 2026-12-09: set_motif fills the mask with 15 (no darkening), so the
+ * rotozoomed "GooM" logo no longer shows; the brightness flash is unchanged.
  * LGPL-2.1 section 2(a). */
 #include "goom_fx.h"
 #include "goom_plugin_info.h"
@@ -69,9 +71,9 @@ static void compute_tables(VisualFX *_this, PluginInfo *info)
 
 static void set_motif(ConvData *data, Motif motif)
 {
-  int i,j;
-  for (i=0;i<CONV_MOTIF_W;++i) for (j=0;j<CONV_MOTIF_W;++j)
-    data->conv_motif[i][j] = motif[CONV_MOTIF_W-i-1][CONV_MOTIF_W-j-1];
+  /* NullPlayer: a uniform 15 instead of the logo, whose shape is the 0s in the motif */
+  (void)motif;
+  memset(data->conv_motif, 15, sizeof(Motif));
 }
 
 static void convolve_init(VisualFX *_this, PluginInfo *info) {

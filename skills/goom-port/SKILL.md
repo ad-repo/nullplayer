@@ -195,6 +195,8 @@ main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'
   reads (`convolve_init`, `plugin_info_init`), the IFS skipping a frame when its buffers fail, the
   beat threshold clamped at zero, the BGRA offsets matched to the `Pixel` union, and the line
   rasteriser's pointers and rising-diagonal endpoints.
+  `convolve_fx.c`'s `set_motif` fills the rotozoom mask with 15, so the "GooM" logo never shows
+  (issue #942); the 2k26 core in `CGoomCore` still draws its logo.
 - **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
   narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and
   `-Wformat-security` for `sprintf(buf, message)` on the scrolling-message path, which never runs
