@@ -369,7 +369,8 @@ class SubsonicServerClient {
             duration: albumDTO.duration ?? 0,
             created: parseDate(albumDTO.created),
             starred: parseDate(albumDTO.starred),
-            playCount: albumDTO.playCount
+            playCount: albumDTO.playCount,
+            userRating: albumDTO.userRating
         )
         
         let songs = albumDTO.song?.map { $0.toSong() } ?? []

@@ -218,6 +218,7 @@ public struct PlexAlbum: Identifiable, Equatable {
     public let studio: String?         // Record label
     public let addedAt: Date?
     public let originallyAvailableAt: Date?
+    public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
     
     public var formattedDuration: String {
         guard let duration = duration else { return "" }
@@ -988,7 +989,8 @@ public struct PlexMetadataDTO: Decodable {
             genre: genre?.first?.tag,
             studio: studio,
             addedAt: addedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
-            originallyAvailableAt: nil
+            originallyAvailableAt: nil,
+            userRating: userRating
         )
     }
     
