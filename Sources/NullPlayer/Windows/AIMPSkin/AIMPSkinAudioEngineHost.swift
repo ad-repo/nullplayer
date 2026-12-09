@@ -25,6 +25,7 @@ final class AIMPSkinAudioEngineHost {
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
+    private var gainsObserver: NSObjectProtocol?
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -99,6 +100,12 @@ final class AIMPSkinAudioEngineHost {
                                                                    queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
+        // So do its sliders and curve when a preset from its EQ menu sets the gains, the EQ already
+        // on and nothing playing: Loreen's presets seemed to do nothing.
+        gainsObserver = NotificationCenter.default.addObserver(forName: .equalizerGainsChanged, object: engine,
+                                                               queue: .main) { _ in
+            MainActor.assumeIsolated { onBackgroundUpdate() }
+        }
         // The session begins with whatever is playing: a track already playing has started.
         playbackDidChange()
     }
@@ -109,6 +116,8 @@ final class AIMPSkinAudioEngineHost {
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
         equalizerObserver = nil
+        gainsObserver.map(NotificationCenter.default.removeObserver)
+        gainsObserver = nil
         appearanceObserver = nil
     }
 
