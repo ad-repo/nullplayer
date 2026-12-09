@@ -76,6 +76,13 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(Self.lever(view)).kind, .knob(provider: .named("Tone")))
     }
 
+    /// A strip of one picture per position has no mask, however grey its last picture: it steps.
+    func testAStripOfOnePicturePerPositionSteps() throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true, frames: 3))
+        defer { runtime.stop() }
+        guard case .page = try XCTUnwrap(Self.lever(view)).kind else { return XCTFail("picks") }
+    }
+
     /// The wheel still steps it a notch.
     func testTheWheelStillStepsIt() throws {
         let (view, runtime) = try Self.open(Self.groupSkin(mask: true))
@@ -99,16 +106,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     /// Over a counter, a horizontal lever reads its mask the same way: Sharp GF-777's tape
     /// operation, white at the right.
     func testAHorizontalLeverOverACounterPicksByItsMask() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
-        <layout><items><item class="LayoutContainer" name="Main">
-          <properties><property name="SizeMinimal" value="40,20"/></properties>
-          <controls>
-            <control class="SliderMasked" name="Lever"><properties><property name="Bindings"><link Source="Operation" SourcePin="Position" TargetPin="Action"/></property>
-              <property name="PlaceInfo" margins="0,0,0,0" Size="16,10"/><property name="Skin" value="Lever.Skin"/></properties></control>
-          </controls>
-        </item></items></layout>
-        """, files: [("Lever.Skin.img", Self.strip(positions: 2, horizontal: true))],
-        schema: #"<providers><provider name="Operation" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider></providers>"#)
+        let skin = try Self.counterSkin()
         let (view, runtime) = try Self.open(skin)
         defer { runtime.stop() }
         let lever = try XCTUnwrap(Self.lever(view))
@@ -119,6 +117,23 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         view.pick(lever, at: CGPoint(x: 6.5, y: 4.5))
         runtime.tick()
         XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0, "grey 63")
+    }
+
+    /// A counter's change lands later, off the main thread: dragged to 1 and back to 0 before 1
+    /// lands, it ends at 0, where the pointer is.
+    func testADragBackBeforeACountersChangeLandsEndsWhereThePointerIs() throws {
+        let (view, runtime) = try Self.open(Self.counterSkin())
+        defer { runtime.stop() }
+        runtime.scripts.timing = .background
+        let lever = try XCTUnwrap(Self.lever(view))
+        view.press.begin(lever, under: nil)
+        view.pick(lever, at: CGPoint(x: 12.5, y: 4.5))
+        view.pick(lever, at: CGPoint(x: 6.5, y: 4.5))
+        for _ in 0..<12 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            runtime.tick()
+        }
+        XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0)
     }
 
     /// A mask stored premultiplied reads its grey with the alpha taken out.
@@ -136,7 +151,8 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
 
     /// A 3-page group `Function` with a 10 × 16 lever over it; `mask`, its strip ends in a grey
     /// mask (drawn across `track`), else in one more coloured picture.
-    private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6) throws -> AIMPSkin {
+    /// `frames`, the strip's frames, its last the grey one (4: a picture per page and a mask).
+    private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6, frames: Int = 4) throws -> AIMPSkin {
         try AIMPSkinScriptTests.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
@@ -148,7 +164,21 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
               <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"/></properties></control>
           </controls>
         </item></items></layout>
-        """, files: [("Lever.Skin.img", strip(positions: 3, horizontal: false, coloured: !mask, track: track))])
+        """, files: [("Lever.Skin.img", strip(positions: frames - 1, horizontal: false, coloured: !mask, track: track))])
+    }
+
+    /// A 2-position counter `Operation` with a 16 × 10 horizontal lever over it.
+    private static func counterSkin() throws -> AIMPSkin {
+        try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="40,20"/></properties>
+          <controls>
+            <control class="SliderMasked" name="Lever"><properties><property name="Bindings"><link Source="Operation" SourcePin="Position" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="16,10"/><property name="Skin" value="Lever.Skin"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, files: [("Lever.Skin.img", strip(positions: 2, horizontal: true))],
+        schema: #"<providers><provider name="Operation" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider></providers>"#)
     }
 
     /// A lever strip: `positions` flat pictures, then its mask, `rows` greys from row 2 (column 2

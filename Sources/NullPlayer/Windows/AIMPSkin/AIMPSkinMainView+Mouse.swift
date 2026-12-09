@@ -324,19 +324,22 @@ extension AIMPSkinMainView {
     /// A masked selector set to the position its mask's grey reads at `point` (skin pixels): of
     /// `positions`, round(grey / 255 × (positions − 1)), white the last, as AIMP 5.40 sets Sharp
     /// GF-777's and Pioneer CT-F1000's levers to the grey's nearest position (#944). A point on
-    /// clear mask (a drag past the lever's track) leaves it, as does the position it already has
-    /// or was last set to in this press.
+    /// clear mask (a drag past the lever's track) leaves it, as does the position it has as the
+    /// press goes down or was last set to in this press. A counter's change lands later, so once
+    /// set in this press, each new position is sent: dragged to 1 and back to 0 before 1 lands,
+    /// it ends at 0.
     func pick(_ target: AIMPSkinTarget, at point: CGPoint) {
         guard case .pick(let selection, let positions) = target.kind, positions > 1, let grey = target.maskGrey(at: point),
               let runtime else { return }
         let position = Int((grey / 255 * Double(positions - 1)).rounded())
         guard position != press.picked else { return }
+        let first = press.picked == nil
         press.picked = position
         switch selection {
         case .page(let group):
             if runtime.flow.activePage(group) != position { runtime.showPage(group, position) }
         case .counter(let name):
-            if AIMPSkinFormat.integer(runtime.flow.value(name, "Position")) != position { runtime.setCounter(name, to: position) }
+            if !first || AIMPSkinFormat.integer(runtime.flow.value(name, "Position")) != position { runtime.setCounter(name, to: position) }
         }
     }
 

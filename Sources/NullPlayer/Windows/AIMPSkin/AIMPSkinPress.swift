@@ -16,7 +16,8 @@ final class AIMPSkinPress {
     /// Where a knob's drag started, in window points, and its value then.
     var knobStart: (point: NSPoint, value: Double)?
     /// The position a masked selector was last set to in this press: a drag over one grey band
-    /// sets it once, though the change lands later, off the main thread (`AIMPSkinMainView.pick`).
+    /// sets it once, though a counter's change lands later, off the main thread
+    /// (`AIMPSkinMainView.pick`).
     var picked: Int?
     private var holdTimer: Timer?
     /// Set once a hold has acted: letting go then does not click.
