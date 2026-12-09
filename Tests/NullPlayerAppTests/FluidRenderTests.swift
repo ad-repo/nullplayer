@@ -65,6 +65,47 @@ final class FluidRenderTests: XCTestCase {
         }
     }
 
+    /// A failed allocation leaves the host's framebuffer bound and reports the frame undrawn, and
+    /// going back to the size that last worked allocates again rather than drawing into the
+    /// deleted targets.
+    func testFailedAllocationRetriesAtTheEarlierSize() throws {
+        let context = try Self.makeContext()
+        defer { CGLSetCurrentContext(nil); CGLDestroyContext(context) }
+        var fbo: GLuint = 0, colour: GLuint = 0
+        glGenFramebuffers(1, &fbo)
+        glGenRenderbuffers(1, &colour)
+        glBindRenderbuffer(GLenum(GL_RENDERBUFFER), colour)
+        glRenderbufferStorage(GLenum(GL_RENDERBUFFER), GLenum(GL_RGBA8), GLsizei(size.width), GLsizei(size.height))
+        glBindFramebuffer(GLenum(GL_FRAMEBUFFER), fbo)
+        glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_RENDERBUFFER), colour)
+        defer { glDeleteFramebuffers(1, &fbo); glDeleteRenderbuffers(1, &colour) }
+
+        let engine = FluidEngine(width: size.width, height: size.height)
+        XCTAssertTrue(engine.isAvailable)
+        defer { engine.cleanup() }
+        func frame() {
+            glBindFramebuffer(GLenum(GL_FRAMEBUFFER), fbo)
+            engine.renderFrame()
+            glFinish()
+        }
+        frame()
+        XCTAssertTrue(engine.drewLastFrame)
+
+        engine.setViewportSize(width: size.width / 2, height: size.height / 2)
+        engine.failsNextAllocationForTesting = true
+        frame()
+        XCTAssertFalse(engine.drewLastFrame, "a failed allocation reported a drawn frame")
+        var bound: GLint = 0
+        glGetIntegerv(GLenum(GL_DRAW_FRAMEBUFFER_BINDING), &bound)
+        XCTAssertEqual(GLuint(bound), fbo, "a failed allocation left the engine's framebuffer bound")
+        while glGetError() != GLenum(GL_NO_ERROR) {}
+
+        engine.setViewportSize(width: size.width, height: size.height)
+        frame()
+        XCTAssertTrue(engine.drewLastFrame)
+        XCTAssertEqual(glGetError(), GLenum(GL_NO_ERROR), "drew into the deleted targets")
+    }
+
     private func pixels() -> [UInt8] {
         var data = [UInt8](repeating: 0, count: size.width * size.height * 4)
         glReadPixels(0, 0, GLsizei(size.width), GLsizei(size.height), GLenum(GL_RGBA), GLenum(GL_UNSIGNED_BYTE), &data)

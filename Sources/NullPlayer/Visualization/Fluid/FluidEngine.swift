@@ -28,7 +28,8 @@ final class FluidEngine: NSObject, VisualizationEngine {
     private static let audioConsumerID = "fluidEngine"
     private static let simShortSide = 128
     private static let maxPaintShortSide = 1024
-    /// The longest physics step, and how many of them one frame may take (a stall drops the rest).
+    /// A physics step's length (stretching by up to `stepTolerance`), and how many of them one frame
+    /// may take (a stall drops the rest).
     private static let maxStep = 1.0 / 60
     private static let maxSteps = 8
     /// How far past `maxStep` one step stretches, so a 60fps frame that runs a little long is still
@@ -63,6 +64,11 @@ final class FluidEngine: NSObject, VisualizationEngine {
     private typealias Size = (width: Int, height: Int)
     private var viewport: Size = (1, 1)
     private var allocatedFor: Size?
+    /// False until a frame is presented; the host reads it after `renderFrame`.
+    private(set) var drewLastFrame = false
+    /// Tests set this to make the next allocation fail after the old targets are deleted, as a GPU
+    /// out of memory would.
+    var failsNextAllocationForTesting = false
     private var simSize: Size = (1, 1)
     private var paintSize: Size = (1, 1)
     private var director = FluidDirector(seed: UInt64.random(in: .min ... .max))
@@ -191,9 +197,15 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
     func renderFrame() {
         guard isAvailable else { return }
+        drewLastFrame = false
         var hostDraw: GLint = 0, hostRead: GLint = 0
         glGetIntegerv(GLenum(GL_DRAW_FRAMEBUFFER_BINDING), &hostDraw)
         glGetIntegerv(GLenum(GL_READ_FRAMEBUFFER_BINDING), &hostRead)
+        // Every exit, a failed allocation included, leaves the host's framebuffers bound.
+        defer {
+            glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(hostDraw))
+            glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(hostRead))
+        }
 
         let now = CACurrentMediaTime()
         let elapsed = lastFrame.map { now - $0 } ?? 0
@@ -213,8 +225,8 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
         let pours = director.advance(dt: elapsed, beat: beats.take(nowMs: BeatFeed.milliseconds()), spectrum: levels,
                                      intensity: strength)
-        // The elapsed time is split into equal steps of at most 1/60 s, so a 30fps host moves the
-        // flow as fast as a 60fps one.
+        // The elapsed time is split into equal steps of about 1/60 s (up to 1.25/60 s), so a 30fps
+        // host moves the flow as fast as a 60fps one.
         let frameTime = min(elapsed, Self.maxStep * Double(Self.maxSteps))
         let steps = max(1, Int((frameTime / Self.maxStep - Self.stepTolerance).rounded(.up)))
         let dt = Float(frameTime / Double(steps))
@@ -239,6 +251,7 @@ final class FluidEngine: NSObject, VisualizationEngine {
             glActiveTexture(GLenum(GL_TEXTURE0 + Int32(unit)))
             glBindTexture(GLenum(GL_TEXTURE_2D), 0)
         }
+        drewLastFrame = true
     }
 
     // MARK: - Passes (render thread)
@@ -376,6 +389,10 @@ final class FluidEngine: NSObject, VisualizationEngine {
     /// memory); the caller retries on a later frame.
     private func allocateTargets() -> Bool {
         deleteTargets()
+        if failsNextAllocationForTesting {
+            failsNextAllocationForTesting = false
+            return false
+        }
         var limit: GLint = 0
         glGetIntegerv(GLenum(GL_MAX_TEXTURE_SIZE), &limit)
         func scaled(shortSide: Int) -> Size {
@@ -423,10 +440,12 @@ final class FluidEngine: NSObject, VisualizationEngine {
         return texture
     }
 
+    /// Deleting the targets also forgets their size, so the next frame allocates again.
     private func deleteTargets() {
         var all = velocity.textures + pressure.textures + paint.textures + [divergence, curlTexture, aluminumMask]
         all.removeAll { $0 == 0 }
         glDeleteTextures(GLsizei(all.count), all)
+        allocatedFor = nil
         velocity = PingPong()
         pressure = PingPong()
         paint = PingPong()

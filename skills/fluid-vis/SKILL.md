@@ -74,7 +74,7 @@ The **paint** is an RGBA16F pair at the viewport's size, capped at 1024 on the s
 
 The canvas starts cleared to `(1, 0, 0, 0)`, the base coat (colour 0).
 
-**Passes**, run once per physics step. The frame's elapsed time is split into equal steps of about
+**Passes**, run once per physics step, except `pour` and `present`, which run once per frame however many steps it takes. The frame's elapsed time is split into equal steps of about
 1/60 s, so 30fps and 60fps move the flow at the same speed. A step may stretch to 1.25/60 s, so a
 60fps frame that runs a little long is still one step; a frame takes at most 8 steps, so a stall
 drops the rest. Every target's long side is held within `GL_MAX_TEXTURE_SIZE` and a 4M-texel budget
