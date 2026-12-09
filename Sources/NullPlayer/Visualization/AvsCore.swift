@@ -17,7 +17,10 @@ import CAvsCore
 /// (upstream left beat detection in the Winamp frontend), so the instance runs with
 /// AVS_BEAT_EXTERNAL.
 final class AvsCore {
-    let audio = WaveformPlayout()
+    /// Enough played chunks kept to feed every one between two frames: about 1.7 s at 44.1 kHz.
+    /// ponytail: a stall longer than that drops the oldest chunks; the clock resyncs. Raise it if a
+    /// hidden window must catch up with every chunk.
+    let audio = WaveformPlayout(historyChunks: 128)
     let beats = BeatFeed()
     private let lock = NSLock()
     private let handle: AVS_Handle

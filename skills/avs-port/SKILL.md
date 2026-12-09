@@ -110,7 +110,7 @@ More than one `AvsEngine` can exist at once (the Visualizations window and a ski
 
 ## Audio and beats
 
-**AVS hears Winamp's own vis block:** the 576-sample, 8-bit chunks of `.audioWaveform576DataUpdated`, every sample of the music. `AvsCore.audio` is a `WaveformPlayout`, which plays them out at the music's pace; each frame `renderFrame` feeds every chunk played since the last frame (`WaveformPlayout.chunksPlayed`), in order and once each, to `avs_audio_set` (as floats, `(v - 128) / 127`). The end sample time that must increase is the count of samples fed, so it runs at the audio's rate however often frames are drawn. Once the audio has stopped one silent chunk is fed, so a paused track draws a flat line.
+**AVS hears Winamp's own vis block:** the 576-sample, 8-bit chunks of `.audioWaveform576DataUpdated`, every sample of the music. `AvsCore.audio` is a `WaveformPlayout`, which plays them out at the music's pace; each frame `renderFrame` feeds every chunk played since the last frame (`WaveformPlayout.chunksPlayed`, whose history is `historyChunks: 128` for AVS, not the scope's 3), in order and once each, to `avs_audio_set` (as floats, `(v - 128) / 127`). The end sample time that must increase is the count of samples fed, so it runs at the audio's rate however often frames are drawn. Once the audio has stopped one silent chunk is fed, so a paused track draws a flat line.
 
 The feed used to be the full-rate stereo feed: the first 2048 frames of each tap buffer, which arrives about ten times a second with about 4410 frames. At 60 fps six frames in a row drew the same samples, and a waveform that froze and jumped was issue #942.
 
