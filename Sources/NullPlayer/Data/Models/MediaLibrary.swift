@@ -615,7 +615,7 @@ class MediaLibrary {
 
     /// Returns the number of entries that would be removed if this watch folder is removed
     /// with `removeEntries = true` (overlap-safe with remaining watch folders).
-    func removalCountsForWatchFolder(_ url: URL) -> (tracks: Int, movies: Int, episodes: Int) {
+    func removalCountsForWatchFolder(_ url: URL) -> (tracks: Int, movies: Int, episodes: Int, playlists: Int) {
         let removedFolderPath = Self.normalizedPath(for: url)
         return dataQueue.sync {
             let remainingFolderPaths = watchFolders
@@ -650,7 +650,15 @@ class MediaLibrary {
                 ) ? 1 : 0)
             }
 
-            return (trackCount, movieCount, episodeCount)
+            let playlistCount = playlists.reduce(0) { count, playlist in
+                count + (Self.shouldRemovePath(
+                    playlist.url.path,
+                    whenRemovingFolderPath: removedFolderPath,
+                    remainingFolderPaths: remainingFolderPaths
+                ) ? 1 : 0)
+            }
+
+            return (trackCount, movieCount, episodeCount, playlistCount)
         }
     }
 
@@ -1153,13 +1161,14 @@ class MediaLibrary {
     func removeWatchFolder(_ url: URL, removeEntries: Bool) {
         let removedFolderPath = Self.normalizedPath(for: url)
         var didMutateWatchFolders = false
-        var removalCounts = (tracks: 0, movies: 0, episodes: 0)
+        var removalCounts = (tracks: 0, movies: 0, episodes: 0, playlists: 0)
         // Collect the actual URLs removed in memory so we can delete the matching rows
         // from the SQLite store. The browser reads from the store, not these in-memory
         // arrays, so skipping the store delete leaves removed tracks visible forever.
         var removedTrackURLs: [URL] = []
         var removedMovieURLs: [URL] = []
         var removedEpisodeURLs: [URL] = []
+        var removedPlaylistPaths: [String] = []
 
         dataQueue.sync {
             let originalCount = watchFolders.count
@@ -1213,19 +1222,35 @@ class MediaLibrary {
                 removalCounts.episodes += 1
                 return true
             }
+
+            playlists.removeAll { playlist in
+                guard Self.shouldRemovePath(
+                    playlist.url.path,
+                    whenRemovingFolderPath: removedFolderPath,
+                    remainingFolderPaths: remainingFolderPaths
+                ) else { return false }
+                playlistsByPath.removeValue(forKey: playlist.url.path)
+                scanSignaturesByPath.removeValue(forKey: playlist.url.path)
+                removedPlaylistPaths.append(playlist.url.path)
+                removalCounts.playlists += 1
+                return true
+            }
         }
 
         guard didMutateWatchFolders else { return }
 
-        NSLog("MediaLibrary: Removed watch folder: %@ (removed entries: %d tracks, %d movies, %d episodes)",
-              removedFolderPath, removalCounts.tracks, removalCounts.movies, removalCounts.episodes)
+        NSLog("MediaLibrary: Removed watch folder: %@ (removed entries: %d tracks, %d movies, %d episodes, %d playlists)",
+              removedFolderPath, removalCounts.tracks, removalCounts.movies, removalCounts.episodes,
+              removalCounts.playlists)
         store.deleteWatchFolder(removedFolderPath)
         store.deleteTracks(byURLs: removedTrackURLs)
         store.deleteMovies(byURLs: removedMovieURLs)
         store.deleteEpisodes(byURLs: removedEpisodeURLs)
+        store.deletePlaylistsByPath(removedPlaylistPaths)
 
         if removeEntries,
-           (removalCounts.tracks > 0 || removalCounts.movies > 0 || removalCounts.episodes > 0) {
+           (removalCounts.tracks > 0 || removalCounts.movies > 0 || removalCounts.episodes > 0
+            || removalCounts.playlists > 0) {
             notifyChange()
         }
     }

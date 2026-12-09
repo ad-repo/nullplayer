@@ -306,17 +306,17 @@ final class WatchFolderManagerWindow: NSWindowController, NSWindowDelegate,
 
     private func confirmRemoval(
         of folderURL: URL,
-        removalCounts: (tracks: Int, movies: Int, episodes: Int),
+        removalCounts: (tracks: Int, movies: Int, episodes: Int, playlists: Int),
         completion: @escaping (Bool) -> Void
     ) {
-        let total = removalCounts.tracks + removalCounts.movies + removalCounts.episodes
+        let total = removalCounts.tracks + removalCounts.movies + removalCounts.episodes + removalCounts.playlists
         let alert = NSAlert()
         alert.messageText = "Remove Watched Folder?"
         alert.informativeText = """
         Folder:
         \(folderURL.path)
 
-        This will stop watching this folder and remove \(total) local item\(total == 1 ? "" : "s") from the library (\(removalCounts.tracks) tracks, \(removalCounts.movies) movies, \(removalCounts.episodes) episodes).
+        This will stop watching this folder and remove \(total) local item\(total == 1 ? "" : "s") from the library (\(removalCounts.tracks) tracks, \(removalCounts.movies) movies, \(removalCounts.episodes) episodes, \(removalCounts.playlists) playlists).
 
         Files on disk will not be deleted.
         """
