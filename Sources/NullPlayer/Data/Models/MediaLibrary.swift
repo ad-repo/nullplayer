@@ -613,53 +613,27 @@ class MediaLibrary {
         }
     }
 
-    /// Returns the number of entries that would be removed if this watch folder is removed
-    /// with `removeEntries = true` (overlap-safe with remaining watch folders).
-    func removalCountsForWatchFolder(_ url: URL) -> (tracks: Int, movies: Int, episodes: Int, playlists: Int) {
+    /// The entries that removing this watch folder with `removeEntries = true` would delete
+    /// (overlap-safe with remaining watch folders).
+    func removalPlanForWatchFolder(_ url: URL) -> WatchFolderRemovalPlan {
         let removedFolderPath = Self.normalizedPath(for: url)
-        return dataQueue.sync {
-            let remainingFolderPaths = watchFolders
+        return dataQueue.sync { removalPlanLocked(forFolderPath: removedFolderPath) }
+    }
+
+    /// Caller must hold dataQueue.
+    private func removalPlanLocked(forFolderPath removedFolderPath: String) -> WatchFolderRemovalPlan {
+        // Match on url.path directly (resolved at scan time) — not normalizedPath() per entry,
+        // which is an O(N) filesystem hit (~20s on a 60k-track library).
+        WatchFolderRemovalPlan.make(
+            removedFolderPath: removedFolderPath,
+            remainingFolderPaths: watchFolders
                 .map { Self.normalizedPath(for: $0) }
-                .filter { $0 != removedFolderPath }
-
-            // Use track/movie/episode url.path directly — entries are scanned from the
-            // already-normalized watch folder URL, so the path is resolved. Calling
-            // normalizedPath() (resolvingSymlinksInPath) per entry is an O(N) filesystem
-            // hit that takes ~20s on a 60k-track library. (Same fix as watchFolderSummaries.)
-            let trackCount = tracks.reduce(0) { count, track in
-                count + (Self.shouldRemovePath(
-                    track.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) ? 1 : 0)
-            }
-
-            let movieCount = movies.reduce(0) { count, movie in
-                count + (Self.shouldRemovePath(
-                    movie.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) ? 1 : 0)
-            }
-
-            let episodeCount = episodes.reduce(0) { count, episode in
-                count + (Self.shouldRemovePath(
-                    episode.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) ? 1 : 0)
-            }
-
-            let playlistCount = playlists.reduce(0) { count, playlist in
-                count + (Self.shouldRemovePath(
-                    playlist.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) ? 1 : 0)
-            }
-
-            return (trackCount, movieCount, episodeCount, playlistCount)
-        }
+                .filter { $0 != removedFolderPath },
+            trackURLs: tracks.map(\.url),
+            movieURLs: movies.map(\.url),
+            episodeURLs: episodes.map(\.url),
+            playlistURLs: playlists.map(\.url)
+        )
     }
 
     var moviesSnapshot: [LocalVideo] {
@@ -1158,101 +1132,80 @@ class MediaLibrary {
     }
 
     /// Remove a watch folder
-    func removeWatchFolder(_ url: URL, removeEntries: Bool) {
+    ///
+    /// With `removeEntries`, `expecting` is the plan the user confirmed. If the folder's entries
+    /// no longer match it (a scan added or dropped one while the confirmation was open), nothing
+    /// is removed and the current plan is returned so the caller can confirm again. Returns nil
+    /// when the removal happened.
+    @discardableResult
+    func removeWatchFolder(_ url: URL, removeEntries: Bool,
+                           expecting expected: WatchFolderRemovalPlan? = nil) -> WatchFolderRemovalPlan? {
         let removedFolderPath = Self.normalizedPath(for: url)
         var didMutateWatchFolders = false
-        var removalCounts = (tracks: 0, movies: 0, episodes: 0, playlists: 0)
-        // Collect the actual URLs removed in memory so we can delete the matching rows
-        // from the SQLite store. The browser reads from the store, not these in-memory
-        // arrays, so skipping the store delete leaves removed tracks visible forever.
-        var removedTrackURLs: [URL] = []
-        var removedMovieURLs: [URL] = []
-        var removedEpisodeURLs: [URL] = []
-        var removedPlaylistPaths: [String] = []
+        var plan = WatchFolderRemovalPlan()
+        var changedPlan: WatchFolderRemovalPlan?
 
         dataQueue.sync {
-            let originalCount = watchFolders.count
-            watchFolders.removeAll {
-                Self.normalizedPath(for: $0) == removedFolderPath
+            guard watchFolders.contains(where: { Self.normalizedPath(for: $0) == removedFolderPath }) else {
+                return
             }
-            didMutateWatchFolders = watchFolders.count != originalCount
+            if removeEntries {
+                plan = removalPlanLocked(forFolderPath: removedFolderPath)
+                if let expected, plan != expected {
+                    changedPlan = plan
+                    return
+                }
+            }
 
-            guard removeEntries, didMutateWatchFolders else { return }
+            watchFolders.removeAll { Self.normalizedPath(for: $0) == removedFolderPath }
+            didMutateWatchFolders = true
 
-            let remainingFolderPaths = watchFolders.map { Self.normalizedPath(for: $0) }
+            guard removeEntries else { return }
 
             // Compare against url.path directly (resolved at scan time) — not
-            // normalizedPath() per entry, which is an O(N) filesystem hit (~20s on a
-            // 60k-track library). Matches removalCountsForWatchFolder/watchFolderSummaries.
+            // normalizedPath() per entry. The plan was built under this same lock.
             tracks.removeAll { track in
-                guard Self.shouldRemovePath(
-                    track.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) else { return false }
+                guard plan.trackURLs.contains(track.url) else { return false }
                 tracksByPath.removeValue(forKey: track.url.path)
                 scanSignaturesByPath.removeValue(forKey: track.url.path)
-                removedTrackURLs.append(track.url)
-                removalCounts.tracks += 1
                 return true
             }
-
             movies.removeAll { movie in
-                guard Self.shouldRemovePath(
-                    movie.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) else { return false }
+                guard plan.movieURLs.contains(movie.url) else { return false }
                 moviesByPath.removeValue(forKey: movie.url.path)
                 scanSignaturesByPath.removeValue(forKey: movie.url.path)
-                removedMovieURLs.append(movie.url)
-                removalCounts.movies += 1
                 return true
             }
-
             episodes.removeAll { episode in
-                guard Self.shouldRemovePath(
-                    episode.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) else { return false }
+                guard plan.episodeURLs.contains(episode.url) else { return false }
                 episodesByPath.removeValue(forKey: episode.url.path)
                 scanSignaturesByPath.removeValue(forKey: episode.url.path)
-                removedEpisodeURLs.append(episode.url)
-                removalCounts.episodes += 1
                 return true
             }
-
             playlists.removeAll { playlist in
-                guard Self.shouldRemovePath(
-                    playlist.url.path,
-                    whenRemovingFolderPath: removedFolderPath,
-                    remainingFolderPaths: remainingFolderPaths
-                ) else { return false }
+                guard plan.playlistURLs.contains(playlist.url) else { return false }
                 playlistsByPath.removeValue(forKey: playlist.url.path)
                 scanSignaturesByPath.removeValue(forKey: playlist.url.path)
-                removedPlaylistPaths.append(playlist.url.path)
-                removalCounts.playlists += 1
                 return true
             }
         }
 
-        guard didMutateWatchFolders else { return }
+        if let changedPlan { return changedPlan }
+        guard didMutateWatchFolders else { return nil }
 
         NSLog("MediaLibrary: Removed watch folder: %@ (removed entries: %d tracks, %d movies, %d episodes, %d playlists)",
-              removedFolderPath, removalCounts.tracks, removalCounts.movies, removalCounts.episodes,
-              removalCounts.playlists)
+              removedFolderPath, plan.trackURLs.count, plan.movieURLs.count, plan.episodeURLs.count,
+              plan.playlistURLs.count)
         store.deleteWatchFolder(removedFolderPath)
-        store.deleteTracks(byURLs: removedTrackURLs)
-        store.deleteMovies(byURLs: removedMovieURLs)
-        store.deleteEpisodes(byURLs: removedEpisodeURLs)
-        store.deletePlaylistsByPath(removedPlaylistPaths)
+        store.deleteTracks(byURLs: Array(plan.trackURLs))
+        store.deleteMovies(byURLs: Array(plan.movieURLs))
+        store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
+        store.deletePlaylistsByPath(plan.playlistURLs.map(\.path))
 
-        if removeEntries,
-           (removalCounts.tracks > 0 || removalCounts.movies > 0 || removalCounts.episodes > 0
-            || removalCounts.playlists > 0) {
+        if removeEntries, plan.itemCount > 0 {
             notifyChange()
         }
+        return nil
     }
 
     /// Counts of entries that are no longer inside any current watch folder. These are
@@ -1656,8 +1609,15 @@ class MediaLibrary {
                 // Checked under dataQueue, so a clear that began after this import is seen here:
                 // clear bumps scanGeneration before its own dataQueue block and store deletion.
                 guard self.scanGeneration == generation else { return }
+                // Watch folders are normalized on add and load, so url.path matches them. A folder
+                // removed while this scan ran must not bring its playlists back. Explicit imports
+                // (addPlaylistFiles, not a library scan) are outside any watch folder and kept.
+                let watchedFolderPaths = self.watchFolders.map(\.path)
                 var playlistsToUpsert: [(playlist: LocalPlaylist, sig: FileScanSignature?)] = []
                 for file in discovery.playlistFiles {
+                    if isLibraryScan, !Self.isPath(file.path, insideAnyFolderPaths: watchedFolderPaths) {
+                        continue
+                    }
                     let signature = self.signature(for: file)
                     if self.playlistsByPath[file.path] != nil,
                        self.scanSignaturesByPath[file.path] == signature {

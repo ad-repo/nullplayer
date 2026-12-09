@@ -260,33 +260,46 @@ final class WatchFolderManagerWindow: NSWindowController, NSWindowDelegate,
         guard row >= 0 && row < summaries.count else { return }
         let summary = summaries[row]
 
-        // Both removalCountsForWatchFolder() and removeWatchFolder() block on
+        // Both removalPlanForWatchFolder() and removeWatchFolder() block on
         // dataQueue.sync (and the latter also performs a SQLite write). A running
         // import scan can hold dataQueue for many seconds, so calling these on the
         // main thread beachballs the app. Run them off-main; only the confirmation
         // sheet stays on main. (Same reasoning as reload() above.)
         removeBtn?.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let counts = MediaLibrary.shared.removalCountsForWatchFolder(summary.url)
+            let plan = MediaLibrary.shared.removalPlanForWatchFolder(summary.url)
             DispatchQueue.main.async {
-                guard let self else { return }
-                // Present as a sheet on the manager window — a free-floating NSAlert
-                // opens at the normal window level, BELOW this window (which sits at
-                // .modalPanel for issue #254) and below any always-on-top floating
-                // windows, so it's invisible and never confirmed. A sheet inherits the
-                // parent's level and is window-modal, blocking the table beneath it.
-                self.confirmRemoval(of: summary.url, removalCounts: counts) { confirmed in
-                    guard confirmed else {
-                        self.updateButtonStates()
+                self?.confirmAndRemove(summary.url, plan: plan)
+            }
+        }
+    }
+
+    /// Confirms the plan the user sees, then removes exactly those entries. If a scan changed
+    /// the folder's entries while the sheet was open, the removal refuses and this asks again
+    /// with the current plan, so the count shown always matches what is deleted.
+    private func confirmAndRemove(_ folderURL: URL, plan: WatchFolderRemovalPlan) {
+        // Present as a sheet on the manager window — a free-floating NSAlert
+        // opens at the normal window level, BELOW this window (which sits at
+        // .modalPanel for issue #254) and below any always-on-top floating
+        // windows, so it's invisible and never confirmed. A sheet inherits the
+        // parent's level and is window-modal, blocking the table beneath it.
+        confirmRemoval(of: folderURL, plan: plan) { [weak self] confirmed in
+            guard let self else { return }
+            guard confirmed else {
+                self.updateButtonStates()
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let changedPlan = MediaLibrary.shared.removeWatchFolder(
+                    folderURL, removeEntries: true, expecting: plan
+                )
+                DispatchQueue.main.async {
+                    if let changedPlan {
+                        self.confirmAndRemove(folderURL, plan: changedPlan)
                         return
                     }
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        MediaLibrary.shared.removeWatchFolder(summary.url, removeEntries: true)
-                        DispatchQueue.main.async {
-                            self.onLibraryChanged?()
-                            self.reload()
-                        }
-                    }
+                    self.onLibraryChanged?()
+                    self.reload()
                 }
             }
         }
@@ -306,17 +319,17 @@ final class WatchFolderManagerWindow: NSWindowController, NSWindowDelegate,
 
     private func confirmRemoval(
         of folderURL: URL,
-        removalCounts: (tracks: Int, movies: Int, episodes: Int, playlists: Int),
+        plan: WatchFolderRemovalPlan,
         completion: @escaping (Bool) -> Void
     ) {
-        let total = removalCounts.tracks + removalCounts.movies + removalCounts.episodes + removalCounts.playlists
+        let total = plan.itemCount
         let alert = NSAlert()
         alert.messageText = "Remove Watched Folder?"
         alert.informativeText = """
         Folder:
         \(folderURL.path)
 
-        This will stop watching this folder and remove \(total) local item\(total == 1 ? "" : "s") from the library (\(removalCounts.tracks) tracks, \(removalCounts.movies) movies, \(removalCounts.episodes) episodes, \(removalCounts.playlists) playlists).
+        This will stop watching this folder and remove \(total) local item\(total == 1 ? "" : "s") from the library (\(plan.trackURLs.count) tracks, \(plan.movieURLs.count) movies, \(plan.episodeURLs.count) episodes, \(plan.playlistURLs.count) playlists).
 
         Files on disk will not be deleted.
         """
