@@ -149,7 +149,7 @@ extension AIMPSkinScript {
         /// The first run of each, and every run as the skin loads, only sets its state up: what it
         /// asks of the player is dropped (the GX-F90's EQ scripts would otherwise rewrite the EQ).
         func settle() {
-            pushVisibility()
+            handBackOverrides()
             for _ in 0..<4 {
                 // A pass reads every input as it began.
                 let flow = self.flow
@@ -232,17 +232,12 @@ extension AIMPSkinScript {
             body()
         }
 
-        /// A control or item a script showed or hid (`Set('Visible', …)`) goes back to its
-        /// `Visibility` bindings when their value changes, as AIMP's bindings push theirs: Vega
-        /// MP-120's script swaps its stop key for an inert one when it stops, and playback started
-        /// another way (its next key) left the inert one shown, so stop did nothing.
-        private func pushVisibility() {
-            let flow = self.flow
-            for name in state.script.objects.values(\.visible).keys {
-                guard let value = flow.visibilityGate(name) else { continue }
-                if let last = state.script[name].visibleGate, last != value { state.script[name].visible = nil }
-                state.script[name].visibleGate = value
-            }
+        /// What a script, key or click set over bindings goes back to them once their reading changes
+        /// (`AIMPSkinState+Overrides`): a `Visible`, then a turned page, read after the items it may
+        /// watch were handed back.
+        private func handBackOverrides() {
+            state.handBack(.visible, flow: flow)
+            state.handBack(.page, flow: flow)
         }
 
         /// Sets counter `name` to `value`. A `ScriptableOperatorCounter` runs its script with `State`
@@ -264,7 +259,7 @@ extension AIMPSkinScript {
                 // The windows it shows and hides follow it as it turns (`AIMPSkinIndex.windowCounters`).
                 if turned {
                     for each in skin.index.windowCounters[name] ?? [] {
-                        state.override(visible: each.link.shaped(Double(value)) != 0, of: each.form, gateFrom: flow)
+                        state.override(.visible, of: each.form, to: each.link.shaped(Double(value)) != 0, flow: flow)
                     }
                 }
                 guard let provider = skin.index.providers[name], provider.kind == .counter(scripted: true),
@@ -282,7 +277,7 @@ extension AIMPSkinScript {
                 // follow where it ends, not where it was moved to.
                 if let after = state.script[name].counter, after != value {
                     for each in skin.index.windowCounters[name] ?? [] {
-                        state.override(visible: each.link.shaped(Double(after)) != 0, of: each.form, gateFrom: flow)
+                        state.override(.visible, of: each.form, to: each.link.shaped(Double(after)) != 0, flow: flow)
                     }
                 }
             }

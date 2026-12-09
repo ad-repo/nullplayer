@@ -29,6 +29,13 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         /// Whether the form was wanted on screen at the last `update`: a window the user minimized
         /// while it stays wanted is left so, and restored only when the form is shown anew.
         var wasWanted = false
+        /// Where its canvas stood from the deck window's top-left corner, in skin pixels, when it hid
+        /// docked to the deck: it shows there again, wherever the deck went meanwhile, as it would
+        /// have gone with the deck shown (Sharp GF-777's antenna hides folded and rises again on
+        /// radio, #939). From the window's corner, not the deck's canvas: a refit holding that corner
+        /// leaves it standing, as it leaves the shown forms (`recordPlaces`). Nil for one hidden
+        /// apart, which shows where it stood.
+        var dockedOffset: CGPoint?
     }
 
     /// Every form that opens a window of its own, by name, drawing whether shown or not.
@@ -112,6 +119,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         // Not before the deck has measured what it shows: a form is placed from the deck's canvas,
         // which its window's corner gives only then.
         let deckReady = Self.skinView(of: deck)?.hasMeasured ?? true
+        // The forms docked to the deck, found once, before any hides here: one docked through another
+        // hidden first is docked still. One docked only through a form hidden at an earlier update
+        // is not: it shows where it stood.
+        var docked: Set<ObjectIdentifier>?
         for (name, view) in views {
             let visible = flow.isVisible(name)
             if recordsVisibility { record(visible, form: name, skin: flow.skin) }
@@ -125,6 +136,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             let shown = windows[name].map { $0.window.isVisible || ($0.window.isMiniaturized && wasWanted) } ?? false
             guard wanted != shown else { continue }
             guard wanted else {
+                if docked == nil { docked = dockedToDeck(deck) }
+                let isDocked = windows[name].map { docked?.contains(ObjectIdentifier($0.window)) == true } ?? false
+                let offset = isDocked ? offsetFromDeck(of: name, deck: deck) : nil
+                windows[name]?.dockedOffset = offset
                 windows[name]?.window.orderOut(nil)
                 onFormHidden?(view)
                 continue
@@ -134,11 +149,18 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             let window = windows[name]?.window ?? materialize(name, view: view, flow: flow)
             windows[name]?.wasWanted = true
             fitForm(name, to: view)
-            if windows[name]?.hasBeenPlaced == false, let form = flow.skin.companions.first(where: { $0.name == name }) {
+            let offset = windows[name]?.dockedOffset
+            if let offset {
+                windows[name]?.dockedOffset = nil
+                windows[name]?.hasBeenPlaced = true
+                move(window, showing: view, to: offset, beside: deck)
+            } else if windows[name]?.hasBeenPlaced == false, let form = flow.skin.companions.first(where: { $0.name == name }) {
                 windows[name]?.hasBeenPlaced = true
                 place(window, as: form, beside: deck, scale: view.uiScale)
             }
             if window.isMiniaturized { window.deminiaturize(nil) } else { window.orderFront(nil) }
+            // Moved while hidden, which `windowDidMove` does not keep: kept now it shows.
+            if offset != nil { recordPlace(of: name) }
             // Its lists were reported before its window showed, which the library browser refuses
             // while the deck holds it (`AIMPSkinLibraryHost.libraryArea`); on screen, it may take it.
             view.reportLibraryArea()
@@ -229,8 +251,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// scale changed. Each placed form's place is kept again from where it stands, or it would reopen
     /// off by as much. After a scale change, one hidden (not minimized), which the change did not
     /// move with the deck (`placesFromDeck`), is placed again from its kept place when it next shows.
+    /// One hidden docked is left: it shows by its `dockedOffset`, and is kept then.
     func recordPlaces(scaleChanged: Bool = false) {
-        for (name, form) in windows where form.hasBeenPlaced {
+        for (name, form) in windows where form.hasBeenPlaced && form.dockedOffset == nil {
             if !scaleChanged || form.window.isVisible || form.window.isMiniaturized {
                 recordPlace(of: name)
             } else {
@@ -307,8 +330,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         let deckCanvas = Self.canvasTopLeft(of: deck)
         var origin: NSPoint
         if let offset = records?.offset(window: form.name) {
-            let corner = view.windowTopLeft(forCanvasTopLeft: NSPoint(x: deckCanvas.x + offset.x * scale, y: deckCanvas.y + offset.y * scale))
-            origin = NSPoint(x: corner.x, y: corner.y - window.frame.height)
+            origin = Self.origin(of: window, showing: view, at: offset, from: deckCanvas)
         } else {
             let deckFrame = manager.dockingFrame(of: deck)
             var frame = manager.dockingFrame(of: window)
@@ -335,6 +357,38 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
+    }
+
+    /// Where `window`'s origin goes for the canvas `view` shows in it to stand `offset` (skin pixels)
+    /// from `point` on screen.
+    private static func origin(of window: NSWindow, showing view: AIMPSkinMainView, at offset: CGPoint, from point: NSPoint) -> NSPoint {
+        let corner = view.windowTopLeft(forCanvasTopLeft: NSPoint(x: point.x + offset.x * view.uiScale, y: point.y + offset.y * view.uiScale))
+        return NSPoint(x: corner.x, y: corner.y - window.frame.height)
+    }
+
+    /// The shown form windows docked to the deck (`WindowManager.findDockedWindows`, among the deck and
+    /// the skin's shown windows: the group a drag of the deck carries); none while the deck is hidden.
+    private func dockedToDeck(_ deck: NSWindow) -> Set<ObjectIdentifier> {
+        guard deck.isVisible else { return [] }
+        let shown = [deck] + windows.values.map(\.window).filter(\.isVisible)
+        return Set(WindowManager.shared.findDockedWindows(to: deck, among: shown).map(ObjectIdentifier.init))
+    }
+
+    /// The form's canvas from the deck window's top-left corner, in skin pixels (`FormWindow.dockedOffset`).
+    private func offsetFromDeck(of name: String, deck: NSWindow) -> CGPoint? {
+        guard let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return nil }
+        let canvas = Self.canvasTopLeft(of: window)
+        return CGPoint(x: (canvas.x - deck.frame.minX) / scale, y: (canvas.y - deck.frame.maxY) / scale)
+    }
+
+    /// Puts `window` with the canvas `view` shows `offset` from the deck window's corner: a
+    /// programmatic move, as `place`'s.
+    private func move(_ window: NSWindow, showing view: AIMPSkinMainView, to offset: CGPoint, beside deck: NSWindow) {
+        let origin = Self.origin(of: window, showing: view, at: offset, from: NSPoint(x: deck.frame.minX, y: deck.frame.maxY))
+        WindowManager.shared.withProgrammaticWindowFrameChange {
+            window.setFrameOrigin(origin)
+            if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        }
     }
 
     /// `frame` where the skin puts it, kept wholly on `screen` (Red Bias 2.0's skin settings under its

@@ -255,7 +255,7 @@ extension AIMPSkinScript.Run {
         guard isKnown(object) else { return }
         switch (object.kind, AIMPSkinScript.Property(path)) {
         case (_, .activePage):
-            engine.state.script[name].activePage = AIMPSkinFormat.integer(value.number)
+            engine.state.turn(name, to: AIMPSkinFormat.integer(value.number), mirroring: false, flow: flow)
         case (.player(let provider), .position):
             setPlayer(provider, value.number)
         // Effects NullPlayer lacks only move their knobs.
@@ -288,12 +288,22 @@ extension AIMPSkinScript.Run {
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
-            // Taking the control over afresh, the script's value holds until its `Visibility`
-            // bindings next change from where they stand now (`Engine.pushVisibility`), not from the
-            // value last seen under an earlier override: Vega MP-120 swaps its stop key on every
-            // stop, and a gate value stale from the first swap would undo the second at once. The
-            // gate is taken as it stands now, so one that moves before the next frame still ends it.
-            engine.state.override(visible: value.number != 0, of: name, gateFrom: flow)
+            // A group its pages' own `Visibility` bindings turn (`AIMPSkinIndex.pageGates`) shows one
+            // page: shown, a page turns its group to it, the rest going, as AIMP 5.40 shows Sharp
+            // GF-777's `FF`, then `Null`, in its seek group (shown beside the page the group had,
+            // both seek timers ran and REW went down with FF, #939). In a group no page binding
+            // turns, a page shown stays a page shown: G.O.A.T.'s and Unfavourable's scripts, run at
+            // load, show page after page of theirs, and AIMP 5.40 opens them on their first.
+            // Only a group with no `ActivePage` binding (that turns it, unmeasured in AIMP over
+            // one), to a page its bindings leave on (turned to one they hide, the group showed none).
+            if value.number != 0, let tab = skin.index.tabOf[name], skin.index.pageGates[tab.group] != nil,
+               flow.pageLink(tab.group) == nil, flow.pageIsOn(tab.group, page: tab.index) {
+                engine.state.showPage(tab, flow: flow)
+            } else {
+                // Holds until its `Visibility` bindings next change from where they stand now
+                // (`AIMPSkinState+Overrides`).
+                engine.state.override(.visible, of: name, to: value.number != 0, flow: flow)
+            }
         case (_, .enabled):
             engine.state.script[name].timerEnabled = value.number != 0
             // As `Visible`'s: the timer's `Accessibility` gate as it stands now, so only a later

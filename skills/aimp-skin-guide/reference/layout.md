@@ -177,10 +177,16 @@ keys are their state's fill seen through a glyph (133 corpus skins).
 ## Visibility
 
 - `Visible` or `InitialVisible` `False` hides.
-- A `LayoutTabbedGroup` shows one page: the page its `ActivePage` binding reads (Soot's playlist
-  page while `LyricsVisibility` is 0), else the one a key or script turned it to, else at the start
-  its first not saved hidden, else its first (`AIMPSkinIndex.initialPages`; the editor saves the
-  pages it was not showing hidden). A page's own `Visible`/`InitialVisible` says only that: it shows
+- A `LayoutTabbedGroup` shows one page: the one a key, click or script turned it to, which holds
+  until its `ActivePage` binding's reading changes (Sharp GF-777's function switch turns `Function`
+  over `FunctionStateCounter`, which its script then moves after it: `AIMPSkinState+Overrides`);
+  else the page that binding reads (Soot's playlist page while `LyricsVisibility` is 0); else at the
+  start its first not saved hidden, else its first (`AIMPSkinIndex.initialPages`; the editor saves
+  the pages it was not showing hidden). A script's `Visible` holds over `Visibility` bindings the
+  same way, until their reading changes. In a group no `ActivePage` binding turns but its pages'
+  own `Visibility` bindings do, a script's `Visible` true on a page they leave on turns the group
+  to it, until one of its pages comes on by its bindings (Sharp GF-777's seek group shows `FF`
+  alone, and `Null` again as its APLD count is back at 0). A page's own `Visible`/`InitialVisible` says only that: it shows
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).

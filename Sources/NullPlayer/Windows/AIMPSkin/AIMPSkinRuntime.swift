@@ -486,13 +486,9 @@ final class AIMPSkinRuntime {
     /// turns with it (`AIMPSkinIndex.mirrors`), as one change: what watches the state never sees
     /// one group turned and its mirror not.
     func showPage(_ group: String, _ page: Int) {
+        let flow = self.flow
         var state = self.state
-        state.script[group].activePage = page
-        let index = skin.index
-        if let pages = index.groups[group], pages.indices.contains(page), let mirror = index.mirrors[pages[page]],
-           let other = index.tabOf[mirror] {
-            state.script[other.group].activePage = other.index
-        }
+        state.turn(group, to: page, mirroring: true, flow: flow)
         self.state = state
     }
 
@@ -510,7 +506,7 @@ final class AIMPSkinRuntime {
         guard !changes.isEmpty else { return }
         let flow = self.flow
         var state = self.state
-        for change in changes { state.override(visible: change.visible, of: change.name, gateFrom: flow) }
+        for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
         self.state = state
     }
 }
