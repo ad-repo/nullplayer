@@ -286,7 +286,7 @@ enum FluidShaders {
         col = mix(col, studio, clamp(fresnel * 3.0, 0.0, 0.6));
         col += vec3(1.0) * (pow(nh, 140.0) * 1.1 + pow(nh, 20.0) * 0.08);
         // A softbox's window, reflected in the clear coat across the whole canvas.
-        float glint = smoothstep(0.12, 0.0, abs(dot(uv - vec2(0.3, 0.75), normalize(vec2(1.0, 1.0))) + (n.x + n.y) * 0.4));
+        float glint = 1.0 - smoothstep(0.0, 0.12, abs(dot(uv - vec2(0.3, 0.75), normalize(vec2(1.0, 1.0))) + (n.x + n.y) * 0.4));
         col += vec3(0.07) * glint;
         fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
@@ -302,9 +302,9 @@ enum FluidShaders {
         vec3 col = mix(vec3(0.02), vec3(0.42, 0.43, 0.45), smoothstep(-0.9, 0.2, d.y));
         col = mix(col, vec3(0.96, 0.97, 1.0), smoothstep(0.3, 1.0, d.y));
         vec2 w = d - vec2(-0.48, 0.3);
-        float window = smoothstep(0.03, 0.0, max(abs(w.x) - 0.12, abs(w.y) - 0.22));
-        float mullions = smoothstep(0.012, 0.004, min(abs(w.x), abs(w.y)));
-        float strip = smoothstep(0.03, 0.0, max(abs(d.x - 0.5) - 0.04, abs(d.y + 0.05) - 0.5));
+        float window = 1.0 - smoothstep(0.0, 0.03, max(abs(w.x) - 0.12, abs(w.y) - 0.22));
+        float mullions = 1.0 - smoothstep(0.004, 0.012, min(abs(w.x), abs(w.y)));
+        float strip = 1.0 - smoothstep(0.0, 0.03, max(abs(d.x - 0.5) - 0.04, abs(d.y + 0.05) - 0.5));
         return col + vec3(1.6) * window * (1.0 - mullions) + vec3(1.0) * strip;
     }
     void main() {
@@ -398,9 +398,9 @@ enum FluidShaders {
         vec2 b = c - vec2(-0.25, 0.35);
         float edge = max(abs(b.x) - 0.22, abs(b.y) - 0.14);
         vec3 ceiling = mix(vec3(0.42, 0.43, 0.45), vec3(0.75), exp(-max(edge, 0.0) * 3.0))
-                     + vec3(1.0) * smoothstep(0.03, 0.0, edge);
+                     + vec3(1.0) * (1.0 - smoothstep(0.0, 0.03, edge));
         float azimuth = atan(r.y, r.x);
-        float window = smoothstep(0.35, 0.25, abs(azimuth - 2.4)) * smoothstep(0.05, 0.12, r.z) * smoothstep(0.55, 0.4, r.z);
+        float window = (1.0 - smoothstep(0.25, 0.35, abs(azimuth - 2.4))) * smoothstep(0.05, 0.12, r.z) * (1.0 - smoothstep(0.4, 0.55, r.z));
         vec3 walls = mix(vec3(0.3, 0.31, 0.32), vec3(0.08, 0.085, 0.09), smoothstep(0.0, 0.4, r.z)) + vec3(1.4) * window;
         return mix(walls, ceiling, smoothstep(0.35, 0.7, r.z));
     }

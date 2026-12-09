@@ -11,6 +11,8 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
     static let shared = FluidSettingsWindowController()
 
     private weak var engine: FluidEngine?
+    /// The palette the wells last showed, so a palette change repaints even an active well.
+    private var renderedPalette: Int?
     private let finish = NSSegmentedControl(labels: FluidFinish.allCases.map(\.look.title),
                                             trackingMode: .selectOne, target: nil, action: nil)
     private let palette = NSPopUpButton()
@@ -88,8 +90,8 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
         window?.contentView = content
     }
 
-    /// Shows the current settings. A well the colour panel is editing is left alone, so the panel
-    /// is not pushed back at the user mid-drag.
+    /// Shows the current settings. A well the colour panel is editing is left alone on a same-palette
+    /// refresh, so the panel is not pushed back at the user mid-drag; a palette change repaints it.
     private func refresh() {
         let currentFinish = FluidFinish.saved
         let currentIntensity = FluidIntensity.saved
@@ -97,10 +99,13 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
         intensity.selectedSegment = currentIntensity.rawValue
 
         let colors = engine?.paletteColors ?? []
-        palette.selectItem(at: engine?.presetIndex ?? -1)
+        let paletteIndex = engine?.presetIndex ?? -1
+        let paletteChanged = paletteIndex != renderedPalette
+        renderedPalette = paletteIndex
+        palette.selectItem(at: paletteIndex)
         for (slot, well) in wells.enumerated() {
             well.isHidden = slot >= colors.count
-            guard slot < colors.count, !well.isActive else { continue }
+            guard slot < colors.count, paletteChanged || !well.isActive else { continue }
             let c = colors[slot]
             well.color = NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
         }

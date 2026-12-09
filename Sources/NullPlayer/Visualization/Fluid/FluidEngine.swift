@@ -22,9 +22,20 @@ final class FluidEngine: NSObject, VisualizationEngine {
     /// Posted on main when the custom colours, the finish or the intensity change, so every view
     /// follows, and when a view's palette changes, so the settings panel does.
     static let settingsChanged = Notification.Name("FluidEngineSettingsChanged")
+    /// Posted on main by a preferences reset, before `settingsChanged`: every view goes back to the
+    /// saved palette (the reset has cleared it, so the first preset).
+    static let resetNotification = Notification.Name("FluidEngineReset")
     private static let audioConsumerID = "fluidEngine"
     private static let simShortSide = 128
     private static let maxPaintShortSide = 1024
+    /// The longest physics step, and how many of them one frame may take (a stall drops the rest).
+    private static let maxStep = 1.0 / 60
+    private static let maxSteps = 8
+    /// How far past `maxStep` one step stretches, so a 60fps frame that runs a little long is still
+    /// one step, not two.
+    private static let stepTolerance = 0.25
+    /// The most texels in one target: a very long, thin viewport gets a shorter long side.
+    private static let maxTexels = 1 << 22
     private static let pressureIterations = 20
     /// The paint's viscosity: how fast the flow dies once a pour stops pushing.
     private static let viscosity: Float = 1.5
@@ -110,6 +121,13 @@ final class FluidEngine: NSObject, VisualizationEngine {
         observers.append(NotificationCenter.default.addObserver(
             forName: Self.settingsChanged, object: nil, queue: nil
         ) { [weak self] _ in self?.loadSettings() })
+        observers.append(NotificationCenter.default.addObserver(
+            forName: Self.resetNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            let saved = Self.savedPalette
+            self.lock.withLock { self.palette = saved }
+        })
         // Engines are built on the render thread; the consumer table is main's.
         DispatchQueue.main.async {
             WindowManager.shared.audioEngine.addBeatConsumer(Self.audioConsumerID)
@@ -187,14 +205,19 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
         // ponytail: a resize starts the painting afresh; carry the paint across (a blit, as
         // Fractal's trails) if the blank during a window drag is ever minded.
+        // A failed allocation is not cached, so the next frame tries again.
         if allocatedFor == nil || allocatedFor! != viewport {
-            allocateTargets()
+            guard allocateTargets() else { return }
             allocatedFor = viewport
         }
 
         let pours = director.advance(dt: elapsed, beat: beats.take(nowMs: BeatFeed.milliseconds()), spectrum: levels,
                                      intensity: strength)
-        let dt = Float(min(elapsed, 1.0 / 60))
+        // The elapsed time is split into equal steps of at most 1/60 s, so a 30fps host moves the
+        // flow as fast as a 60fps one.
+        let frameTime = min(elapsed, Self.maxStep * Double(Self.maxSteps))
+        let steps = max(1, Int((frameTime / Self.maxStep - Self.stepTolerance).rounded(.up)))
+        let dt = Float(frameTime / Double(steps))
         let aspect = Float(viewport.width) / Float(viewport.height)
 
         // The host resets shared state only when an engine is created; set ours every frame.
@@ -207,7 +230,7 @@ final class FluidEngine: NSObject, VisualizationEngine {
         glBindFramebuffer(GLenum(GL_FRAMEBUFFER), framebuffer)
 
         if !pours.isEmpty { pour(pours, colorCount: colors.count, aspect: aspect) }
-        simulate(dt: dt, pours: pours, tilt: director.tilt, aspect: aspect)
+        for _ in 0..<steps { simulate(dt: dt, pours: pours, tilt: director.tilt, aspect: aspect) }
         present(surface: surface, colors: colors, aspect: aspect, host: (hostDraw, hostRead))
 
         glUseProgram(0)
@@ -349,14 +372,22 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
     /// The grid and paint sizes for the viewport's aspect. Every target is cleared; the canvas
     /// starts in the base coat (colour 0, at angle 0).
-    private func allocateTargets() {
+    /// Returns false if the context could not make them (a dimension past its texture limit, or
+    /// memory); the caller retries on a later frame.
+    private func allocateTargets() -> Bool {
         deleteTargets()
+        var limit: GLint = 0
+        glGetIntegerv(GLenum(GL_MAX_TEXTURE_SIZE), &limit)
         func scaled(shortSide: Int) -> Size {
             let (w, h) = viewport
-            return w >= h ? (max(1, shortSide * w / h), shortSide) : (shortSide, max(1, shortSide * h / w))
+            let short = min(shortSide, Int(limit))
+            // The long side keeps the aspect, within the texture limit and the texel budget.
+            let long = min(max(1, short * max(w, h) / min(w, h)), Int(limit), Self.maxTexels / short)
+            return w >= h ? (long, short) : (short, long)
         }
         simSize = scaled(shortSide: Self.simShortSide)
         paintSize = scaled(shortSide: min(Self.maxPaintShortSide, min(viewport.width, viewport.height)))
+        while glGetError() != GLenum(GL_NO_ERROR) {}
         glBindFramebuffer(GLenum(GL_FRAMEBUFFER), framebuffer)
         let rg = { self.makeTexture(self.simSize, GL_RG16F, GL_RG) }
         let red = { self.makeTexture(self.simSize, GL_R16F, GL_RED) }
@@ -370,6 +401,7 @@ final class FluidEngine: NSObject, VisualizationEngine {
         glBindTexture(GLenum(GL_TEXTURE_2D), aluminumMask)
         glGenerateMipmap(GLenum(GL_TEXTURE_2D))
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
+        return glGetError() == GLenum(GL_NO_ERROR)
     }
 
     /// A cleared target, left bound and attached to the framebuffer.

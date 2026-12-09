@@ -38,6 +38,7 @@ final class FluidRenderTests: XCTestCase {
             engine.selectPreset(at: index, hardCut: true)
             let start = CACurrentMediaTime()
             var lastPost = start, frame = 0, nextBeat = start
+            var baseline: [UInt8]?
             while CACurrentMediaTime() - start < seconds {
                 let now = CACurrentMediaTime()
                 let isBeat = now >= nextBeat
@@ -50,14 +51,16 @@ final class FluidRenderTests: XCTestCase {
                 glBindFramebuffer(GLenum(GL_FRAMEBUFFER), fbo)
                 engine.renderFrame()
                 glFinish()
+                if baseline == nil { baseline = pixels() }
                 frame += 1
                 if let outDir, frame % 30 == 0 {
                     try write(to: outDir.appendingPathComponent("\(name)-\(frame).png"))
                 }
             }
             XCTAssertEqual(glGetError(), GLenum(GL_NO_ERROR), name)
-            // The canvas starts in one base coat; a pour leaves other colours on it.
-            XCTAssertGreaterThan(changedPixels(), size.width * size.height / 100, "\(name) poured nothing")
+            // The first frame is the baseline, so the studio's gradient and lighting do not count as paint.
+            let first = try XCTUnwrap(baseline)
+            XCTAssertGreaterThan(changedPixels(since: first), size.width * size.height / 100, "\(name) poured nothing")
         }
         }
     }
@@ -68,14 +71,12 @@ final class FluidRenderTests: XCTestCase {
         return data
     }
 
-    /// Pixels well away from the frame's commonest colour (the base coat).
-    private func changedPixels() -> Int {
+    /// Pixels that have moved, in 16-level steps per channel, away from the baseline frame.
+    private func changedPixels(since baseline: [UInt8]) -> Int {
         let data = pixels()
-        let colours = stride(from: 0, to: data.count, by: 4).map { (Int(data[$0]), Int(data[$0 + 1]), Int(data[$0 + 2])) }
-        var counts: [Int: Int] = [:]
-        for c in colours { counts[(c.0 / 16) << 8 | (c.1 / 16) << 4 | c.2 / 16, default: 0] += 1 }
-        let common = counts.max { $0.value < $1.value }!.key
-        return colours.filter { abs($0.0 / 16 - (common >> 8)) + abs($0.1 / 16 - (common >> 4 & 15)) + abs($0.2 / 16 - (common & 15)) > 3 }.count
+        return stride(from: 0, to: data.count, by: 4).filter { i in
+            (0..<3).reduce(0) { $0 + abs(Int(data[i + $1]) / 16 - Int(baseline[i + $1]) / 16) } > 3
+        }.count
     }
 
     private func write(to url: URL) throws {

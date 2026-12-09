@@ -610,11 +610,10 @@ the ProjectM/Geiss/Tripex/AVS/Goom/Corona/Smear/NullPlayer-Fractal/NullPlayer-Fl
 
 ### Every engine's menu
 ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal and NullPlayer-Fluid share one right-click menu, in the Visualizations window, a
-`.wal` skin's visualization box and a `.wmz` / Sonique effects area alike (which offers every engine
-but Goom): the current preset,
+`.wal` skin's visualization box and a `.wmz` / Sonique effects area alike: the current preset,
 **Next / Previous / Random Preset**, a **Presets** list, **Manual Only / Auto-Cycle / Auto-Random**
 with a **Cycle Interval** (5 s to 2 min), then that engine's own options, then **Visualization
-Engine** (in a `.wmz` / Sonique effects area the **Effect** menu at the top picks it instead), **Audio Sensitivity**, **Quality**, **Fullscreen** and **Close**. Each engine remembers its
+Engine** (in a `.wmz` / Sonique effects area the **Effect** menu at the top picks it instead), **Audio Sensitivity**, **Quality**, **Fullscreen** and **Close**. A `.wmz` / Sonique effects area has no Fullscreen or Close, because that surface is a box inside the skin's window. Each engine remembers its
 own cycle setting; with Manual Only an engine stays on the preset you chose. **C** steps the cycle
 setting in any engine.
 
@@ -689,8 +688,8 @@ change by themselves. A new move takes a moment to build before it fades in. Sme
 
 ### NullPlayer-Fluid
 NullPlayer's own fluid-art visualizer, from the right-click **Visualization Engine** submenu: an
-acrylic pour. Every few seconds a stream of paint pours into a puddle of coloured rings, timed to
-land on a beat. The canvas slowly tilts one way, then another, so the paint flows into long ribbons, and cells open in it
+acrylic pour. Every four seconds a stream of paint pours into a puddle of coloured rings. A beat or a kick can
+bring the next pour forward, to three seconds after the last, but not every pour lands on a beat. The canvas slowly tilts one way, then another, so the paint flows into long ribbons, and cells open in it
 with lacy white rims. It stays calm whether music is playing or not. Its presets are palettes: Ocean, Sunset, Galaxy, Pastel, Earth, Neon and Custom. Right-click →
 **Fluid Settings…** opens one small panel:
 - **Finish**: glossy, resin-coated **Plastic**; **Mercury**, the whole canvas a pool of liquid silver; or **Aluminum**, beads of liquid metal on a pale table that break into droplets as they thin.
@@ -898,6 +897,7 @@ visual mode.
 - The move list is in the right-click context menu.
 
 ### NullPlayer-Fluid
+These keys apply in the Visualizations window. In a `.wmz` or Sonique effects area, **⌘→ / ⌘←** change the palette, plain arrows control playback, and there is no fullscreen.
 - **→ / ←**: Next / Previous palette
 - **R**: Random palette
 - **F**: Toggle fullscreen

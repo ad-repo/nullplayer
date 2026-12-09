@@ -172,7 +172,7 @@ Visualization choices are durable `UserDefaults` preferences, not AppState sessi
 - **Corona** — Sonique-era particle flames swirling over a rippling reflection, in 31 palettes
 - **Smear** — Sonique-era G-Force-style feedback: 60 scripted move maps, with scripted colours, waveforms and particles
 - **NullPlayer-Fractal** — slow, beat-locked flights through 3D fractals (Mandelbulb, Menger, Apollonian, an alien planet) and 2D zooms
-- **NullPlayer-Fluid** — fluid art: an acrylic pour in glossy plastic, mercury or aluminum, poured on the beat and tilted by the music into ribbons and cells, in a palette you pick
+- **NullPlayer-Fluid** — fluid art: an acrylic pour in glossy plastic, mercury or aluminum, poured every 4 s, or 3 s after the last on a beat or kick, and tilted by the music into ribbons and cells, in a palette you pick
 - **Main Window Vis** — quick access without a separate window
 - **Spectrum Window** — detailed 84-bar frequency view + ambient modes (Fire/JWST/etc.)
 - **Cava** — responsive bar spectrum with gravity/autosens and skin-matched gradient colors; use mono inline in the main window or mono/stereo in the dockable standalone window

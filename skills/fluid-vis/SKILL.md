@@ -74,7 +74,11 @@ The **paint** is an RGBA16F pair at the viewport's size, capped at 1024 on the s
 
 The canvas starts cleared to `(1, 0, 0, 0)`, the base coat (colour 0).
 
-**Passes**, with `dt = min(frame time, 1/60)`:
+**Passes**, run once per physics step. The frame's elapsed time is split into equal steps of about
+1/60 s, so 30fps and 60fps move the flow at the same speed. A step may stretch to 1.25/60 s, so a
+60fps frame that runs a little long is still one step; a frame takes at most 8 steps, so a stall
+drops the rest. Every target's long side is held within `GL_MAX_TEXTURE_SIZE` and a 4M-texel budget
+(a very thin `.wmz` effects rect asked for an 81920-wide grid), and a failed allocation retries:
 
 1. **pour**: each active pour's disc (radius 0.025 of the height) takes the pour's current colour,
    its cell pattern and thickness 1.
