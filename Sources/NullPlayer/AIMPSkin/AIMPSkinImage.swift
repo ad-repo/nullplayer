@@ -153,6 +153,10 @@ struct AIMPSkinImage: Sendable {
         return nil
     }
 
+    /// One state's frame as the skin stores it, whatever the skin colour: a selector's mask, whose
+    /// grey is a position (`AIMPAlphaMask.grey`).
+    func untintedFrame(_ index: Int) -> CGImage? { pixels?.frame(index) }
+
     /// One state's frame, clamped to the last; tinted when the picture is.
     func frame(_ index: Int) -> CGImage? {
         guard let source = pixels?.frame(index) else { return nil }

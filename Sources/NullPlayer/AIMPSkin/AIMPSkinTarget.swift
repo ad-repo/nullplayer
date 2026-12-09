@@ -37,6 +37,10 @@ struct AIMPSkinTarget: Equatable, Sendable {
         case slider(provider: AIMPSkinProvider?, vertical: Bool)
         /// A filmstrip knob over a data provider, turned by dragging.
         case knob(provider: AIMPSkinProvider?)
+        /// A masked selector (`SliderMasked` over a tabbed group or a few-position counter): a
+        /// press, and a drag, set it to the position its mask's grey reads under the pointer, of
+        /// `positions` (AIMP 5.40: Sharp GF-777's function switch, Pioneer CT-F1000's TAPE, #944).
+        case pick(Selection, positions: Int)
         /// A skin's own playlist: its rows in view, down from the top of the rect, positions in the
         /// rows the quick search leaves. A click selects a row, a double click plays it, the wheel
         /// scrolls.
@@ -58,10 +62,16 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// is a target for its right-click (`rightClick`): a display's or panel's `PopupMenu`.
         case face
 
-        /// Moved by dragging: a knob, slider or seek bar.
+        /// What a masked selector sets.
+        enum Selection: Equatable, Sendable {
+            case page(group: String)
+            case counter(name: String)
+        }
+
+        /// Moved by dragging: a knob, slider, selector or seek bar.
         var isDraggable: Bool {
             switch self {
-            case .knob, .slider, .seek: return true
+            case .knob, .slider, .pick, .seek: return true
             default: return false
             }
         }
@@ -121,10 +131,23 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// part of a stretched control is not clickable.
     func hit(_ point: CGPoint) -> Bool {
         guard isInSight(at: point) else { return false }
-        guard let mask, mask.width > 0, mask.height > 0, rect.width > 0, rect.height > 0 else { return true }
+        guard let mask, let (x, y) = maskPixel(at: point) else { return true }
+        return mask.covers(x, y)
+    }
+
+    /// The grey of the mask pixel under `point`, nil where the mask is clear, the point is off
+    /// the part in sight (a drag past the lever's end), or there is no mask (`AIMPAlphaMask.grey`).
+    func maskGrey(at point: CGPoint) -> Double? {
+        guard isInSight(at: point), let mask, let (x, y) = maskPixel(at: point) else { return nil }
+        return mask.grey(x, y)
+    }
+
+    /// The mask pixel under `point`, the mask drawn stretched over the rect.
+    private func maskPixel(at point: CGPoint) -> (Int, Int)? {
+        guard let mask, mask.width > 0, mask.height > 0, rect.width > 0, rect.height > 0 else { return nil }
         let x = Int((point.x - rect.minX) * CGFloat(mask.width) / rect.width)
         let y = Int((point.y - rect.minY) * CGFloat(mask.height) / rect.height)
-        return mask.covers(min(x, mask.width - 1), min(y, mask.height - 1))
+        return (min(x, mask.width - 1), min(y, mask.height - 1))
     }
 
     /// Whether `point` (skin pixels) is on the part of it in sight: inside its rect and any clip a
