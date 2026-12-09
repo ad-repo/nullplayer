@@ -570,7 +570,7 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     // MARK: - Keyboard
 
     /// **The standard visualization keys (`VisualizationKey`): ⌘↓/⌘↑ pick the effect, ⌘→/⌘← move
-    /// inside it.** The catalogue is two levels deep — thirteen effects, and most of them carry a list
+    /// inside it.** The catalogue is two levels deep — fourteen effects, and most of them carry a list
     /// of their own (ProjectM's presets, Geiss's and Tripex's effects, vis_classic's profiles,
     /// Cava's mono/stereo) — so the axes are split the way a two-level list reads: **down is the
     /// next effect** and up the previous, left/right step within whatever is now selected. An effect

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Visualizations
+
+- **New: NullPlayer-Fluid.** A fluid-art visualizer: an acrylic pour. A calm pour every few
+  seconds, timed to the beat, spreads into rings of colour, a slowly tilting canvas draws them into ribbons, and cells open with
+  lacy rims, all in a glossy plastic finish. Seven palettes, including one built on a colour you
+  choose, and an Intensity menu (Subtle to Wild). In the Visualizations window, a `.wal`
+  visualization box, a `.wmz` or Sonique effects area and the Viz Cube.
+
 ### AI control
 
 - **New: an MCP server.** **nullPlayer ▸ MCP Server** (or Options ▸ MCP Server) lets Claude or any

@@ -1,6 +1,6 @@
 ---
 name: visualizations
-description: Index of NullPlayer's visualization systems. Use this to discover which sub-skill covers the specific visualizer you're working on (main window vis, spectrum window, album art, ProjectM/MilkDrop, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal, vis_classic, Metal mode internals).
+description: Index of NullPlayer's visualization systems. Use this to discover which sub-skill covers the specific visualizer you're working on (main window vis, spectrum window, album art, ProjectM/MilkDrop, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal, NullPlayer-Fluid, vis_classic, Metal mode internals).
 ---
 
 # NullPlayer Visualization Systems — Index
@@ -42,7 +42,7 @@ picker leaves Visualization Engine out (`Options.showsEnginePicker`): the `.wmz`
 whose Effect menu lists the engines among its own effects, once showed both. An engine's own items are only
 what no other engine has: ProjectM's default / rating / favorites (its preset titles carry stars; they target the engine view, `VisualizationGLView+ProjectMMenu.swift`) and Open Presets Folder... / Rescan Presets for the user's presets folder (`ProjectMPresetLibrary+Menu.swift`),
 Geiss's config and Tripex's settings (`GeissEngine+Menu.swift`, `TripexEngine+Menu.swift`), AVS's editor and
-folder (`AvsEngine.addMenuItems`), Corona's Blaze (`CoronaEngine.addMenuItems`), Fractal's Render Scale (`FractalEngine.addMenuItems`), Goom's Inkblot Colors (`GoomEngine.addMenuItems`), nothing for Smear. A new engine needs no menu code for the shared
+folder (`AvsEngine.addMenuItems`), Corona's Blaze (`CoronaEngine.addMenuItems`), Fractal's Render Scale (`FractalEngine.addMenuItems`), Fluid's Custom Color… and Intensity (`FluidEngine.addMenuItems`), Goom's Inkblot Colors (`GoomEngine.addMenuItems`), nothing for Smear. A new engine needs no menu code for the shared
 block.
 
 - **The shared block targets the `VisualizationGLView`** (`nextPresetMenuAction` etc., in
@@ -59,7 +59,7 @@ block.
   `setHold(true)`, Geiss `modeLocked = true`, Goom always held on its chosen effect, Corona always
   held on its chosen palette, Smear on its chosen move script. Manual Only
   therefore means the engine stays put; there are no per-engine Hold / Mode Lock / Auto-Switch items.
-- Defaults: ProjectM and AVS Manual Only, Tripex Auto-Cycle, Geiss, Goom, Corona, Smear and Fractal Auto-Random
+- Defaults: ProjectM, AVS and Fluid Manual Only, Tripex Auto-Cycle, Geiss, Goom, Corona, Smear and Fractal Auto-Random
   (they used to switch on their own); 30 s. Tests: `VisualizationCycleSettingsTests`.
 
 ## Software engines' canvas: one rule
@@ -146,6 +146,7 @@ Visualization choices are durable `UserDefaults` preferences, not AppState sessi
 | [corona-port](../corona-port/SKILL.md) | Corona (libvisual's port of the Sonique visualizer) — CCoronaCore shim, host spectrum, RGBA blit, palettes as presets, Blaze |
 | [smear-port](../smear-port/SKILL.md) | Smear (mykel and xplo's Sonique visualizer) — CSmearCore Stutter interpreter and renderer, bundled scripts, move scripts as held presets |
 | [fractal-vis](../fractal-vis/SKILL.md) | NullPlayer-Fractal, the app's own engine — GLSL raymarched and 2D fractal scenes, beat-synced director, adaptive render scale, camera shots, headless render harness |
+| [fluid-vis](../fluid-vis/SKILL.md) | NullPlayer-Fluid, the app's own engine — an acrylic pour on a stable-fluids solver: pours in rings, tilt-stretched ribbons, cells, glossy plastic finish; palettes as presets; headless render harness |
 | [vis-classic-guide](../vis-classic-guide/SKILL.md) | vis_classic exact-port analyzer core |
 | [metal-gotchas](../metal-gotchas/SKILL.md) | Metal command-encoder pitfalls, render-to-texture y-flip, spectrum jitter |
 | [visualization-cast](../visualization-cast/SKILL.md) | **Cast Visualization ▸** — the Visualizations window's picture and the app's audio live to a Chromecast or DLNA TV; the GL readback seam, encoder, playlist, quality limits |
@@ -171,6 +172,7 @@ Visualization choices are durable `UserDefaults` preferences, not AppState sessi
 - **Corona** — Sonique-era particle flames swirling over a rippling reflection, in 31 palettes
 - **Smear** — Sonique-era G-Force-style feedback: 60 scripted move maps, with scripted colours, waveforms and particles
 - **NullPlayer-Fractal** — slow, beat-locked flights through 3D fractals (Mandelbulb, Menger, Apollonian, an alien planet) and 2D zooms
+- **NullPlayer-Fluid** — fluid art: an acrylic pour in glossy plastic, poured on the beat and tilted by the music into ribbons and cells, in a palette you pick
 - **Main Window Vis** — quick access without a separate window
 - **Spectrum Window** — detailed 84-bar frequency view + ambient modes (Fire/JWST/etc.)
 - **Cava** — responsive bar spectrum with gravity/autosens and skin-matched gradient colors; use mono inline in the main window or mono/stereo in the dockable standalone window
