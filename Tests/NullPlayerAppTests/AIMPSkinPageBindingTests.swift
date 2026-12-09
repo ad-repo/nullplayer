@@ -166,26 +166,57 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertEqual(engine.state.script["Phono"].visible, true, "the page shown, as set")
     }
 
+    /// A page its own bindings hide is shown as set, not turned to (the group showed none); turned
+    /// to another page later, the group shows that one alone.
+    func testAPageItsBindingsHideIsShownNotTurnedToAndGoesOnATurn() throws {
+        let engine = Self.engine(on: try Self.seekSkin())
+        engine.loaded()
+        engine.setCounter("APLD", to: 1)
+        try Self.run(AIMPSkinScriptTests.set("Null", "Visible", "1"), on: engine)
+        XCTAssertNil(engine.state.script["Seek"].activePage, "not turned to a page its binding hides")
+        XCTAssertEqual(engine.state.script["Null"].visible, true)
+        try Self.run(AIMPSkinScriptTests.set("FF", "Visible", "1"), on: engine)
+        XCTAssertEqual(Self.shown(engine), ["FF"], "the page shown before goes: one page shows")
+    }
+
+    /// A group with an `ActivePage` binding is not turned by a page shown, whatever its pages' bindings.
+    func testAPageShownInABoundGroupLeavesItToTheBinding() throws {
+        let engine = Self.engine(on: try Self.seekSkin(bound: true))
+        engine.loaded()
+        try Self.run(AIMPSkinScriptTests.set("FF", "Visible", "1"), on: engine)
+        XCTAssertNil(engine.state.script["Seek"].activePage)
+        XCTAssertEqual(engine.state.script["FF"].visible, true)
+    }
+
     // MARK: - Helpers
+
+    /// `statement` run once as a script on `engine`, then settled.
+    private static func run(_ statement: String, on engine: AIMPSkinScript.Engine) throws {
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statement)</compoundstmt></procedure></program>")))
+        engine.settle()
+    }
 
     /// The pages of `Seek` shown.
     private static func shown(_ engine: AIMPSkinScript.Engine) -> [String] {
         ["Null", "Prev", "FF"].filter { engine.flow.isVisible($0) }
     }
 
-    /// `Seek`, Sharp GF-777's `NullPrevFF`: `Null` shown while counter `APLD` is 0, `Prev` and `FF` with no bindings.
-    private static func seekSkin() throws -> AIMPSkin {
+    /// `Seek`, Sharp GF-777's `NullPrevFF`: `Null` shown while counter `APLD` is 0, `Prev` and `FF`
+    /// with no bindings; `bound`, its page also bound to counter `Page`.
+    private static func seekSkin(bound: Bool = false) throws -> AIMPSkin {
         let form = """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
-          <items><item class="LayoutTabbedGroup" name="Seek"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutTabbedGroup" name="Seek"><properties><property name="Alignment" value="laClient"/>\(bound ? #"<property name="Bindings"><link Source="Page" SourcePin="Position" TargetPin="ActivePage"/></property>"# : "")</properties>
             <items><item class="LayoutContainer" name="Null"><properties><property name="Bindings">
               <link Source="APLD" SourcePin="Position" TargetPin="Visibility" Expression="not value"/></property></properties></item>
               <item class="LayoutContainer" name="Prev"/><item class="LayoutContainer" name="FF"/></items></item></items>
         </item></items></layout>
         """
         let apld = "<provider name=\"APLD\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"8\"/></properties></provider>"
-        return try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(apld)</providers>")
+        let page = "<provider name=\"Page\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"3\"/></properties></provider>"
+        return try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(apld)\(page)</providers>")
     }
 
     /// `Function`, three pages, its page bound to counter `State` through `expression`; with

@@ -4,16 +4,25 @@ extension AIMPSkinDataflow {
     /// The page a group's `ActivePage` binding reads; nil with none, or one no `Int` holds. A turn
     /// holds until this changes (`AIMPSkinState.handBack`).
     func boundPage(_ group: String, depth: Int = 0) -> Int? {
-        // Two groups that each take the other's page keep each other in step; neither is the
-        // other's source, so each turns by its pages' own bindings: Kantaris-Teyp's left and right
-        // speakers (`GroupLSp`, `GroupRSp`), each page shown with its style's page of `QFI`, read
-        // as page 0 whatever the style.
-        let link = skin.index.pageLinks[group].flatMap { link -> AIMPSkinLink? in
+        // A reading no `Int` holds (an expression's infinity) binds nothing.
+        pageLink(group).flatMap { Int(exactly: value(of: $0, depth: depth + 1).rounded()) }
+    }
+
+    /// The `ActivePage` binding that turns `group`, if any. Two groups that each take the other's
+    /// page keep each other in step; neither is the other's source, so each turns by its pages' own
+    /// bindings: Kantaris-Teyp's left and right speakers (`GroupLSp`, `GroupRSp`), each page shown
+    /// with its style's page of `QFI`, read as page 0 whatever the style.
+    func pageLink(_ group: String) -> AIMPSkinLink? {
+        skin.index.pageLinks[group].flatMap { link in
             if case .page(let other) = link.read, case .page(group)? = skin.index.pageLinks[other]?.read { return nil }
             return link
         }
-        // A reading no `Int` holds (an expression's infinity) binds nothing.
-        return link.flatMap { Int(exactly: value(of: $0, depth: depth + 1).rounded()) }
+    }
+
+    /// Whether page `page` of `group` is on by its own `Visibility` bindings: all on, or none.
+    func pageIsOn(_ group: String, page: Int, depth: Int = 0) -> Bool {
+        guard let pages = skin.index.pageGates[group], pages.indices.contains(page) else { return true }
+        return pages[page].allSatisfy { value(of: $0, depth: depth + 1) != 0 }
     }
 
     /// The pages of `group` whose own `Visibility` bindings are all on, as bits (page n, bit n; a
@@ -35,9 +44,9 @@ extension AIMPSkinState.Held where Value == Int, Gate == Int {
     /// APLD count is set, and goes back to `Null` as the count is back at 0 (#939).
     static var page: Self {
         .init(field: \.activePage, gate: \.pageGate, reading: { flow, group in
-            flow.skin.index.pageLinks[group] != nil ? flow.boundPage(group) : flow.pagesShownByBindings(group)
+            flow.pageLink(group) != nil ? flow.boundPage(group) : flow.pagesShownByBindings(group)
         }, handsBack: { flow, group, last, now in
-            flow.skin.index.pageLinks[group] != nil ? last != now : now & ~last != 0
+            flow.pageLink(group) != nil ? last != now : now & ~last != 0
         })
     }
 }
