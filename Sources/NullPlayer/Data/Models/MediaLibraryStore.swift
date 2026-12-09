@@ -1798,9 +1798,11 @@ final class MediaLibraryStore {
     func deletePlaylistsByPath(_ paths: [String]) {
         guard let db = db, !paths.isEmpty else { return }
         do {
-            for path in paths {
-                let urlString = URL(fileURLWithPath: path).absoluteString
-                try db.run(playlistsTable.filter(colURL == urlString || colURL == path).delete())
+            try db.transaction {
+                for path in paths {
+                    let urlString = URL(fileURLWithPath: path).absoluteString
+                    try db.run(self.playlistsTable.filter(self.colURL == urlString || self.colURL == path).delete())
+                }
             }
         } catch {
             NSLog("MediaLibraryStore: deletePlaylistsByPath failed: %@", error.localizedDescription)
