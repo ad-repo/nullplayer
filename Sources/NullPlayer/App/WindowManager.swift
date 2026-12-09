@@ -4773,6 +4773,10 @@ class WindowManager {
         UserDefaults.standard.set(VisualizationType.projectM.rawValue, forKey: "visualizationEngineType")
         projectMWindowController?.resetVisualizationWindowPreferences()
         hostedProjectMView?.resetVisualizationWindowPreferences()
+        // Live Fluid views, including a skin's effects surface, reset their own palettes and re-read
+        // the cleared finish, intensity and colours.
+        NotificationCenter.default.post(name: FluidEngine.resetNotification, object: nil)
+        NotificationCenter.default.post(name: FluidEngine.settingsChanged, object: nil)
     }
 
     /// Force the open standalone Cava window (if any) to re-read tuning and re-derive its

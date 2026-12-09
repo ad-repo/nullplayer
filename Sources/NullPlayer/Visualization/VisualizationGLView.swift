@@ -433,6 +433,10 @@ class VisualizationGLView: NSOpenGLView {
         case .fractal:
             let fractal = FractalEngine(width: width, height: height)
             return fractal.isAvailable ? fractal : nil
+
+        case .fluid:
+            let fluid = FluidEngine(width: width, height: height)
+            return fluid.isAvailable ? fluid : nil
         }
     }
 

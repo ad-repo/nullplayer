@@ -28,6 +28,8 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     private var appliedPreset = -1
     private var engineView: VisualizationGLView?
     private var pcmObserver: NSObjectProtocol?
+    /// A Fluid palette changed from its settings panel, which bypasses the view's preset methods.
+    private var fluidSettingsObserver: NSObjectProtocol?
     private var selectionObserver: NSObjectProtocol?
     private var surfaceStyleObserver: NSObjectProtocol?
     private var isTornDown = false
@@ -297,12 +299,22 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
             guard let pcm = notification.userInfo?["pcm"] as? [Float] else { return }
             engine.updatePCM(pcm)
         }
+        fluidSettingsObserver = NotificationCenter.default.addObserver(
+            forName: FluidEngine.settingsChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let view = self?.engineView, view.currentEngineType == .fluid else { return }
+                view.enginePresetDidChange?()
+            }
+        }
         return view
     }
 
     private func releaseEngine() {
         if let observer = pcmObserver { NotificationCenter.default.removeObserver(observer) }
         pcmObserver = nil
+        if let observer = fluidSettingsObserver { NotificationCenter.default.removeObserver(observer) }
+        fluidSettingsObserver = nil
         frameTimer?.invalidate(); frameTimer = nil
         engineImage = nil
         guard let view = engineView else { return }
@@ -318,9 +330,10 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     private func applyPreset(to view: VisualizationGLView) {
         let wanted = selection.preset
         guard wanted != appliedPreset else { return }
-        appliedPreset = wanted
+        // An engine is built on its first frame; until it has presets, try again on the next one.
         let count = view.enginePresetCount
         guard count > 0 else { return }
+        appliedPreset = wanted
         view.selectEnginePreset(at: wanted % count)
         selection.presetTitle = view.enginePresetName(at: wanted % count)
     }
@@ -570,7 +583,7 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     // MARK: - Keyboard
 
     /// **The standard visualization keys (`VisualizationKey`): ⌘↓/⌘↑ pick the effect, ⌘→/⌘← move
-    /// inside it.** The catalogue is two levels deep — thirteen effects, and most of them carry a list
+    /// inside it.** The catalogue is two levels deep — fourteen effects, and most of them carry a list
     /// of their own (ProjectM's presets, Geiss's and Tripex's effects, vis_classic's profiles,
     /// Cava's mono/stereo) — so the axes are split the way a two-level list reads: **down is the
     /// next effect** and up the previous, left/right step within whatever is now selected. An effect
