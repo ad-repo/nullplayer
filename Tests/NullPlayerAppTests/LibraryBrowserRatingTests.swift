@@ -21,8 +21,8 @@ final class LibraryBrowserRatingTests: XCTestCase {
         XCTAssertEqual(item.columnValue(for: .rating), "★★★★★")
     }
 
-    /// A rated album is read again from the cache on the next rebuild, so the rating must reach it.
-    func testSubsonicAlbumRatingReachesItsCachedLists() {
+    /// A rated album or song is read again from the cache on the next rebuild, so the rating must reach it.
+    func testSubsonicRatingReachesItsCachedLists() throws {
         func album(_ id: String, rating: Int?) -> NullPlayer.SubsonicAlbum {
             NullPlayer.SubsonicAlbum(id: id, name: id, artist: nil, artistId: nil, year: nil, genre: nil, coverArt: nil,
                           songCount: 0, duration: 0, created: nil, starred: nil, playCount: nil, userRating: rating)
@@ -30,10 +30,16 @@ final class LibraryBrowserRatingTests: XCTestCase {
         var cache = ServerMusicCache<SubsonicManager>()
         cache.albums = [album("a", rating: 2), album("b", rating: nil)]
         cache.artistAlbums = ["artist": [album("a", rating: 2)]]
+        let song = try JSONDecoder().decode(NullPlayer.SongDTO.self, from: Data(#"{"id":"s","title":"S","duration":1}"#.utf8)).toSong()
+        cache.albumSongs = ["a": [song]]
+        cache.playlistTracks = ["p": [song]]
 
-        cache.setAlbumRating("a", stars: 4)
+        cache.setRating("a", stars: 4)
+        cache.setRating("s", stars: 3)
 
         XCTAssertEqual(cache.albums.map(\.userRating), [4, nil])
         XCTAssertEqual(cache.artistAlbums["artist"]?.first?.userRating, 4)
+        XCTAssertEqual(cache.albumSongs["a"]?.first?.userRating, 3)
+        XCTAssertEqual(cache.playlistTracks["p"]?.first?.userRating, 3)
     }
 }

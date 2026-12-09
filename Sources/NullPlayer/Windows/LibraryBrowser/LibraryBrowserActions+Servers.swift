@@ -136,7 +136,7 @@ extension LibraryBrowserActions {
     func ratePlex(_ ratingKey: String, stars: Int) {
         let rating = stars > 0 ? stars * 2 : nil
         rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) },
-             cache: { [unowned self] in self.model.plex.setAlbumRating(ratingKey, userRating: rating.map(Double.init)) }) { type in
+             cache: { [unowned self] in self.model.plex.setRating(ratingKey, userRating: rating.map(Double.init)) }) { type in
             switch type {
             case .track(var track) where track.id == ratingKey:
                 track.userRating = rating.map(Double.init)
@@ -152,7 +152,7 @@ extension LibraryBrowserActions {
     /// Subsonic rates songs and albums on 1–5.
     func rateSubsonic(_ songId: String, stars: Int) {
         rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) },
-             cache: { [unowned self] in self.model.subsonic.setAlbumRating(songId, stars: stars > 0 ? stars : nil) }) { type in
+             cache: { [unowned self] in self.model.subsonic.setRating(songId, stars: stars > 0 ? stars : nil) }) { type in
             switch type {
             case .subsonicTrack(var song) where song.id == songId:
                 song.userRating = stars > 0 ? stars : nil
@@ -168,7 +168,8 @@ extension LibraryBrowserActions {
     /// Jellyfin rates on 0–100.
     func rateJellyfin(_ itemId: String, stars: Int) {
         let rating = stars * 20
-        rate("Jellyfin", { try await JellyfinManager.shared.setRating(itemId: itemId, rating: rating) }) { type in
+        rate("Jellyfin", { try await JellyfinManager.shared.setRating(itemId: itemId, rating: rating) },
+             cache: { [unowned self] in self.model.jellyfin.setSongRating(itemId, userRating: rating > 0 ? rating : nil) }) { type in
             guard case .jellyfinTrack(var song) = type, song.id == itemId else { return nil }
             song.userRating = rating > 0 ? rating : nil
             return .jellyfinTrack(song)
@@ -178,17 +179,18 @@ extension LibraryBrowserActions {
     /// Emby rates on 0–100.
     func rateEmby(_ itemId: String, stars: Int) {
         let rating = stars * 20
-        rate("Emby", { try await EmbyManager.shared.setRating(itemId: itemId, rating: rating) }) { type in
+        rate("Emby", { try await EmbyManager.shared.setRating(itemId: itemId, rating: rating) },
+             cache: { [unowned self] in self.model.emby.setSongRating(itemId, userRating: rating > 0 ? rating : nil) }) { type in
             guard case .embyTrack(var song) = type, song.id == itemId else { return nil }
             song.userRating = rating > 0 ? rating : nil
             return .embyTrack(song)
         }
     }
 
-    /// Send a rating to the server, then show it in the row `update` rewrites and in the album list
-    /// `cache` rewrites, which a later rebuild reads.
+    /// Send a rating to the server, then show it in the row `update` rewrites and in the cached
+    /// lists `cache` rewrites, which a later rebuild reads.
     private func rate(_ server: String, _ send: @escaping @MainActor () async throws -> Void,
-                      cache: @escaping @MainActor () -> Void = {},
+                      cache: @escaping @MainActor () -> Void,
                       update: @escaping (LibraryBrowserItem.ItemType) -> LibraryBrowserItem.ItemType?) {
         Task { @MainActor [weak self] in
             do {

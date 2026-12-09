@@ -33,6 +33,8 @@ protocol BrowsableAlbum {
 
 protocol BrowsableSong {
     var id: String { get }
+    /// On the server's own scale (Subsonic 1–5, Jellyfin and Emby 0–100); nil when unrated.
+    var userRating: Int? { get set }
     var title: String { get }
     var duration: Int { get }
     var discNumber: Int? { get }
