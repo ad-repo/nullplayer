@@ -46,11 +46,15 @@ extension AIMPSkinState {
     /// Turns tabbed group `group` to `page` over its `ActivePage` binding (`Held.page`). `mirroring`,
     /// a mirrored page's group turns with it (`AIMPSkinIndex.mirrors`), as on a click or a script's
     /// `ExecuteAction`; a script's `Set('ActivePage', …)` has never turned the mirror, unmeasured in AIMP.
+    /// Each turn holds from the reading it finds: a second click before the first was handed back
+    /// (its page's script already moved the binding's source) is not lost to the first's reading.
     mutating func turn(_ group: String, to page: Int, mirroring: Bool, flow: AIMPSkinDataflow) {
+        release(.page, of: group)
         override(.page, of: group, to: page, flow: flow)
         let index = flow.skin.index
         guard mirroring, let pages = index.groups[group], pages.indices.contains(page), let mirror = index.mirrors[pages[page]],
               let other = index.tabOf[mirror] else { return }
+        release(.page, of: other.group)
         override(.page, of: other.group, to: other.index, flow: flow)
     }
 }

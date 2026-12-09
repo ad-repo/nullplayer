@@ -135,6 +135,24 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertNil(engine.state.script["Seek"].activePage)
     }
 
+    /// A second turn before the first is handed back holds from the reading it finds: the first
+    /// turn's page script already moved the counter, which handed back with the first's reading
+    /// lost the second click.
+    func testASecondTurnBeforeTheFirstIsHandedBackHolds() throws {
+        let skin = try Self.skin(follow: true)
+        let engine = Self.engine(on: skin)
+        engine.loaded()
+        engine.state.turn("Function", to: 1, mirroring: true, flow: engine.flow)
+        engine.settle()
+        XCTAssertEqual(engine.flow.value("State", "Position"), 1, "the first page's script moved the counter")
+        engine.state.turn("Function", to: 2, mirroring: true, flow: engine.flow)
+        engine.settle()
+        XCTAssertEqual(engine.flow.activePage("Function"), 2, "the second click's page")
+        engine.settle()
+        XCTAssertEqual(engine.flow.activePage("Function"), 2, "handed back on it")
+        XCTAssertEqual(engine.flow.value("State", "Position"), 2)
+    }
+
     /// In a group no page binding turns, a script showing a page does not turn it: G.O.A.T.'s and
     /// Unfavourable's scripts, run at load, show page after page, and AIMP 5.40 opens them on their first.
     func testAPageShownInAGroupNoPageBindingTurnsLeavesTheGroup() throws {

@@ -120,7 +120,8 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         // which its window's corner gives only then.
         let deckReady = Self.skinView(of: deck)?.hasMeasured ?? true
         // The forms docked to the deck, found once, before any hides here: one docked through another
-        // hidden first is docked still.
+        // hidden first is docked still. One docked only through a form hidden at an earlier update
+        // is not: it shows where it stood.
         var docked: Set<ObjectIdentifier>?
         for (name, view) in views {
             let visible = flow.isVisible(name)
