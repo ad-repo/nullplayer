@@ -188,15 +188,19 @@ extension AIMPSkinPainter {
             if image.fill == .center, let lit = image.frame(1) { canvas.drawUpright(lit, in: lane) } else { paint(image, in: rect, frame: 1) }
             context.restoreGState()
         }
-        if let thumb {
-            let s = thumb.frameSize
-            let thumbRect = vertical
-                ? CGRect(x: rect.minX + ((rect.width - s.width) / 2).rounded(),
-                         y: rect.minY + ((rect.height - s.height) * (1 - fraction)).rounded(), width: s.width, height: s.height)
-                : CGRect(x: rect.minX + ((rect.width - s.width) * fraction).rounded(), y: rect.minY + ((rect.height - s.height) / 2).rounded(),
-                         width: s.width, height: s.height)
-            paint(thumb, in: thumbRect)
-        }
+        if let thumb { paint(thumb, in: AIMPSkinPainter.thumbRect(in: rect, thumb: thumb.frameSize, fraction: fraction, vertical: vertical)) }
+    }
+
+    /// Where a slider's thumb of size `s` sits in its track at `fraction`: across it centred, along
+    /// it over the track's length less its own (top for 1 when upright). A track shorter than its
+    /// thumb holds it still, centred: the travel, negative, ran it backwards (Loreen's EQ bands,
+    /// squeezed in a window opened too short, rose as their band fell).
+    static func thumbRect(in rect: CGRect, thumb s: CGSize, fraction: Double, vertical: Bool) -> CGRect {
+        let travel = vertical ? rect.height - s.height : rect.width - s.width
+        let along = travel >= 0 ? (travel * (vertical ? 1 - fraction : fraction)).rounded() : (travel / 2).rounded()
+        return vertical
+            ? CGRect(x: rect.minX + ((rect.width - s.width) / 2).rounded(), y: rect.minY + along, width: s.width, height: s.height)
+            : CGRect(x: rect.minX + along, y: rect.minY + ((rect.height - s.height) / 2).rounded(), width: s.width, height: s.height)
     }
 
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or

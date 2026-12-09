@@ -23,7 +23,8 @@ extension AIMPSkinRenderer {
         let docking = AIMPSkinLayout(flow: flow)
         let measure = NaturalSize(skin: skin, layout: docking)
         var search = measure.search(root, revealing: false)
-        if search.measured == nil {
+        let revealed = search.measured == nil
+        if revealed {
             let revealed = measure.search(root, revealing: true)
             search.meet(revealed)
             search.size = revealed.size
@@ -39,6 +40,16 @@ extension AIMPSkinRenderer {
             where docked.width >= AIMPSkinPolicy.leastWindowSide && docked.height >= AIMPSkinPolicy.leastWindowSide { return docked }
         }
         guard var size = search.measured else { return nil }
+        // The main form opens at what its parts add up to as docked (`AIMPSkinLayout.openingSize`):
+        // AIMP 5.40 opens UrbanStyle at 628×665, its side panel beside its deck, where its 210-px
+        // first picture opened it a strip. Parts adding up to less than a window (W8 Dark's flat
+        // fills) leave it at its first picture.
+        // Nor one whose pictures show only as hidden parts would (`revealing`): its parts as shown
+        // add up to less than it opens at.
+        if rootName == nil, formName == nil, !revealed {
+            let opening = docking.openingSize(root)
+            if opening.width >= AIMPSkinPolicy.leastWindowSide, opening.height >= AIMPSkinPolicy.leastWindowSide { size = opening }
+        }
         // A window is no smaller than its docked bars' minimums allow (Kenwood KX-800's playlist
         // window: 488-px bars around a 172-px tab column; RealPlayer 11's all-in-one main form: a
         // 360-px playlist between its menu bar and its 88-px transport panel).

@@ -89,9 +89,9 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         XCTAssertEqual(rects["Site"]?.width, 180)
     }
 
-    /// A strip beside two pictures in an item does not set the pictures side by side: the item is
-    /// its first picture's size and the strip's, as before.
-    func testAStripBesideTwoPicturesInAnItemLeavesThemStacked() throws {
+    /// Two pictured clients beside a strip sit side by side and add up, the strip beside them: AIMP
+    /// 5.40 opened Loreen with both its 650-px panels shown at 1300 (ad-repo/nullplayer#948).
+    func testAStripBesideTwoPicturesInAnItemAddsThemUp() throws {
         let main = """
         <layout><items><item class="LayoutContainer" name="Main"><items>
           <item name="A"><properties><property name="Alignment" value="laClient"/><property name="Texture" value="Caption"/></properties></item>
@@ -101,7 +101,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8)), ("Caption.img", AIMPTestProject.picture(200, 100)),
                                              ("Edge.img", AIMPTestProject.picture(6, 100))])
-        XCTAssertEqual(skin.naturalSize(form: nil)?.width, 206)
+        XCTAssertEqual(skin.naturalSize(form: nil)?.width, 406)
     }
 
     /// The window follows the playlist however it changes: hidden and shown by the runtime, and
