@@ -21,12 +21,22 @@ extension AIMPSkinState {
         let gate: WritableKeyPath<Object, Gate?>
         let reading: (AIMPSkinDataflow, String) -> Gate?
         var handsBack: (_ flow: AIMPSkinDataflow, _ name: String, _ last: Gate, _ now: Gate) -> Bool = { _, _, last, now in last != now }
+        /// The objects whose own setting of the field `name`'s override hands back to their
+        /// bindings, as it is set.
+        var releases: (_ flow: AIMPSkinDataflow, _ name: String) -> Set<String> = { _, _ in [] }
     }
 
     /// Sets `held`'s field of `name` to `value` over its bindings; taken afresh, the reading in
     /// `flow` is recorded.
     mutating func override<Value, Gate>(_ held: Held<Value, Gate>, of name: String, to value: Value, flow: AIMPSkinDataflow) {
-        if script[name][keyPath: held.field] == nil { script[name][keyPath: held.gate] = held.reading(flow, name) }
+        // Others it hands back first, and the reading recorded as they then stand: recorded under
+        // their sets, it would move as they go back and hand this set back too.
+        let released = held.releases(flow, name).filter { $0 != name && script[$0][keyPath: held.field] != nil }
+        for other in released { release(held, of: other) }
+        if script[name][keyPath: held.field] == nil || !released.isEmpty {
+            let now = released.isEmpty ? flow : AIMPSkinDataflow(skin: flow.skin, host: flow.host, state: self)
+            script[name][keyPath: held.gate] = held.reading(now, name)
+        }
         script[name][keyPath: held.field] = value
     }
 

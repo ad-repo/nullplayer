@@ -24,6 +24,18 @@ struct AIMPSkinIndex: Sendable {
     /// Each page's own `Visibility` bindings less its mirror's, by group, for the groups where any
     /// page has one (`AIMPSkinDataflow.shownPage`): read at load, not each frame.
     var pageGates: [String: [[AIMPSkinLink]]] = [:]
+    /// Items whose `Visibility` bindings read each other round a loop (Loreen's playlist and
+    /// equalizer panels, each shown while the other is hidden), and, by reader, the loop's items it
+    /// reads that come at or after it in the document. AIMP 5.40 runs such bindings once, in
+    /// document order: each reads those as they stand before their own bindings run (as set, else
+    /// as saved), and the earlier ones as their bindings left them (`AIMPSkinDataflow.gatesOpen`).
+    var loopReads: [String: Set<String>] = [:]
+    var loopItems: Set<String> = []
+    /// By loop item, the others in loops with it: showing or hiding one by a key or script pushes
+    /// on through their bindings, as AIMP's does (`AIMPSkinState.Held.visible`).
+    var loopPartners: [String: Set<String>] = [:]
+    /// The loops' items each one's `Visibility` bindings read directly.
+    var loopGraph: [String: Set<String>] = [:]
     /// The companions' names.
     var companions: Set<String> = []
     /// The companion windows a counter shows and hides as it turns, by counter: `Schema.xml`'s entry
@@ -243,10 +255,12 @@ struct AIMPSkinIndex: Sendable {
         for (name, form) in companions where forms[name] == nil { forms[name] = form }
         self.holders = holders
         // In document order, as the skin wrote them: the first of a name is the one found.
+        var order: [String: Int] = [:]
         func walk(_ element: Element, in parent: String?) {
             let name = element.name.flatMap { $0.isEmpty ? nil : $0 }
             if let name, byName[name] == nil {
                 byName[name] = element
+                order[name] = order.count
                 if let parent { parentOf[name] = parent }
             }
             if case .control(let control) = element, control.animator != nil { animatorList.append(control) }
@@ -272,12 +286,58 @@ struct AIMPSkinIndex: Sendable {
         }
         animators = Dictionary(animatorList.compactMap { control in control.name.map { ($0, control) } },
                                uniquingKeysWith: { first, _ in first })
+        findLoops(order: order)
         for (group, pages) in groups {
             let gates = pages.map { page in
                 (byName[page]?.gates ?? []).filter { !($0.source == mirrors[page] && $0.pin == "Visibility") }
             }
             if gates.contains(where: { !$0.isEmpty }) { pageGates[group] = gates }
         }
+    }
+
+    /// `loopReads` and `loopItems`: the items each one's `Visibility` bindings read directly (a
+    /// mirrored page's binding to its mirror left out, as `AIMPSkinDataflow.gatesOpen` leaves it),
+    /// and which of those reads close a loop back to the reader.
+    private mutating func findLoops(order: [String: Int]) {
+        var reads: [String: Set<String>] = [:]
+        for (name, element) in byName {
+            for gate in element.gates where !(gate.source == mirrors[name] && gate.pin == "Visibility") {
+                if case .item(let other) = gate.read, byName[other] != nil { reads[name, default: []].insert(other) }
+            }
+        }
+        guard !reads.isEmpty else { return }
+        func reaches(_ from: String, _ target: String) -> Bool {
+            var seen: Set<String> = [], queue = [from]
+            while let next = queue.popLast() {
+                if next == target { return true }
+                guard seen.insert(next).inserted else { continue }
+                queue += reads[next] ?? []
+            }
+            return false
+        }
+        for (reader, sources) in reads {
+            guard let at = order[reader] else { continue }
+            for source in sources where reaches(source, reader) {
+                loopItems.insert(reader)
+                if (order[source] ?? -1) >= at { loopReads[reader, default: []].insert(source) }
+            }
+        }
+        for item in loopItems { loopGraph[item] = (reads[item] ?? []).intersection(loopItems) }
+        // The rest of each one's loops: every other it reaches that reaches it back.
+        for item in loopItems {
+            loopPartners[item] = Set(loopItems.filter { $0 != item && reaches(item, $0) && reaches($0, item) })
+        }
+    }
+
+    /// Whether `from` reads its way round to `target` through loop items other than `cut`.
+    func loopReaches(_ from: String, _ target: String, avoiding cut: Set<String>) -> Bool {
+        var seen: Set<String> = [], queue = [from]
+        while let next = queue.popLast() {
+            if next == target { return true }
+            guard !cut.contains(next), seen.insert(next).inserted else { continue }
+            queue += loopGraph[next] ?? []
+        }
+        return false
     }
 
     /// The form called `name`, read; the main form for nil.
