@@ -197,6 +197,9 @@ final class AIMPSkinLayout {
     enum Measure: Hashable {
         case frame(depth: Int)
         case least(page: Bool)
+        /// As `frame`, the size a main window opens at (`openingSize`): an `AutoHide` item takes no
+        /// room across its dock, and a `laNone` tile, lying over the room, none at all.
+        case opening(depth: Int)
     }
 
     /// Least sizes take every page of a tabbed group, not the one it shows (`leastSize`): for a
@@ -446,6 +449,14 @@ final class AIMPSkinLayout {
     /// once a frame (`sizes`).
     func size(_ item: AIMPSkinItem, depth: Int = 0) -> CGSize { measured(item, .frame(depth: depth)) }
 
+    /// What `item`'s parts add up to as docked, the size AIMP 5.40 opens a main window at
+    /// (ad-repo/nullplayer#948, black-box on W8 Light's variants under Wine): each part its declared
+    /// size, else its picture's, else what it holds, clients included (side by side, they add up:
+    /// Loreen with both its 650-px panels shown opened 1300 wide). An `AutoHide` part takes no room
+    /// across its dock: a client none, a top bar or one with no `Alignment` no height, a side strip
+    /// no width but its height. A `laNone` tile takes none.
+    func openingSize(_ item: AIMPSkinItem) -> CGSize { measured(item, .opening(depth: 0)) }
+
     /// What an item's `SizeMinimal`s add up to as AIMP docks them (`AIMPSkinAlignment.content`), each
     /// with its `AlignmentMargins`; a tabbed group's saved-shown pages are alternatives. An item that
     /// declares none and holds none counts its picture when it is a tabbed group's page and the
@@ -545,7 +556,8 @@ final class AIMPSkinLayout {
                 return picture.frameSize
             }
             return size
-        case .frame(let depth):
+        case .frame(let depth), .opening(let depth):
+            let opening: Bool = { if case .opening = measure { return true } else { return false } }()
             // One that sizes to its content takes its picture's size before its `SizeMinimal`, which
             // is then only a floor: Aurorae's 238-px `MainClient` (minimum 230) holds its seek bar at
             // 224, and its `MainDock` (8 to 16) shows its 16-px frame, as AIMP 5.40 lays them out.
@@ -562,7 +574,10 @@ final class AIMPSkinLayout {
             // `AutoSize` `False` keeps a size the item has; one with none at all still holds its children
             // (Unsquareable's cover column, 0 px wide, let its 192-px cover lie under the title). Eight
             // levels down the measure stops: a script may have moved an item into its own child.
-            guard size.width == 0 || size.height == 0 || grows, depth < 8, layout.sizesToContent() || size == .zero else { return size }
+            // Opening, one that keeps its minimum still holds its parts: AIMP 5.40 opens Dual C 846's
+            // 1194-px `Main_Container` (`AutoSize` `False`, at most 1194) at the 1196 of its decks.
+            guard size.width == 0 || size.height == 0 || grows, depth < 8,
+                  layout.sizesToContent() || size == .zero || (opening && grows) else { return size }
             // Children as `layout` places them (FLAT DARK's 48-px top: a 24-px caption over a 24-px
             // menu); of a tabbed group, the page it shows (Bento's 155-px basic view, not its 161-px
             // advanced ones, whose height would stretch the basic one's picture).
@@ -571,7 +586,24 @@ final class AIMPSkinLayout {
             // draws straight under the top panel.
             let shown = AIMPSkinAlignment.participants(heldItems(item), of: item, pages: .active { self.flow.activePage($0) },
                                                        index: skin.index) { siteHolds($0) && flow.isShown($0) }
-            let content = AIMPSkinAlignment.content(item, children: shown) { measured($0, .frame(depth: depth + 1)) }
+            // Opening, a `laNone` tile and an `AutoHide` client take no room, margins and all; an
+            // `AutoHide` bar none across its dock, its margins there given back (`slot` adds them).
+            // A tabbed group's page is the group's whole room, whatever its own `Alignment`.
+            let tabbed = item.isTabbedGroup
+            let parts = opening && !tabbed
+                ? shown.filter { child in !(child.layout.dock == AIMPSkinDock.none || (child.layout.dock == .client && child.layout.autoHide)) }
+                : shown
+            let content = AIMPSkinAlignment.content(item, children: parts) { child in
+                guard opening else { return measured(child, .frame(depth: depth + 1)) }
+                var size = measured(child, .opening(depth: depth + 1))
+                guard !tabbed, child.layout.autoHide else { return size }
+                let m = child.layout.margins
+                switch child.layout.dock {
+                case .left?, .right?: size.width = -CGFloat((m?.left ?? 0) + (m?.right ?? 0))
+                default: size.height = -CGFloat((m?.top ?? 0) + (m?.bottom ?? 0))
+                }
+                return size
+            }
             if size.width == 0 { size.width = content.width } else if grows { size.width = max(size.width, content.width) }
             if size.height == 0 { size.height = content.height } else if grows { size.height = max(size.height, content.height) }
             return size

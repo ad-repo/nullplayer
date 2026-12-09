@@ -21,11 +21,12 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin), CGSize(width: 400, height: 120))
     }
 
-    /// An item holding the row beside something else is no wrapper: its docked pictures stack as
-    /// they did (Denon's pages), and the window opens as before.
-    func testPicturesSideBySideBesideAnotherPartStillStack() throws {
+    /// An item holding the row beside a bottom panel adds them up as docked: the row's pictures side
+    /// by side over the panel's 40-px minimum (ad-repo/nullplayer#948, AIMP 5.40 on W8 Light's
+    /// variants).
+    func testPicturesSideBySideBesideAnotherPartAddUp() throws {
         let skin = try Self.wrapped(wrapperTexture: nil, besidePanel: true)
-        XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin), CGSize(width: 100, height: 100), "as before")
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin), CGSize(width: 350, height: 140))
     }
 
     /// A wrapper inside a wrapper still only wraps the window.
