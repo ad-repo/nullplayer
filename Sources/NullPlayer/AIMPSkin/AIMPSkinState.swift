@@ -59,8 +59,8 @@ struct AIMPSkinState: Equatable, Sendable {
         /// The page a tabbed group was turned to (Vega MP-120's tape-type keys step it), over its
         /// `ActivePage` binding (`AIMPSkinState.turn`).
         var activePage: Int?
-        /// Its `ActivePage` binding's page as last seen while it was turned: a change hands it back to
-        /// the binding (`AIMPSkinState.handBack`).
+        /// What turns it otherwise as last seen while it was turned: its `ActivePage` binding's page,
+        /// else its pages shown by their own bindings (`AIMPSkinState.Held.page`, `handBack`).
         var pageGate: Int?
         /// A counter's position.
         var counter: Int?

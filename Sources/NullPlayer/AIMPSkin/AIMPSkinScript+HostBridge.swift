@@ -288,9 +288,20 @@ extension AIMPSkinScript.Run {
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
-            // Holds until its `Visibility` bindings next change from where they stand now
-            // (`AIMPSkinState+Overrides`).
-            engine.state.override(.visible, of: name, to: value.number != 0, flow: flow)
+            // A group its pages' own `Visibility` bindings turn (`AIMPSkinIndex.pageGates`) shows one
+            // page: shown, a page turns its group to it, the rest going, as AIMP 5.40 shows Sharp
+            // GF-777's `FF`, then `Null`, in its seek group (shown beside the page the group had,
+            // both seek timers ran and REW went down with FF, #939). In a group no page binding
+            // turns, a page shown stays a page shown: G.O.A.T.'s and Unfavourable's scripts, run at
+            // load, show page after page of theirs, and AIMP 5.40 opens them on their first.
+            if value.number != 0, let tab = skin.index.tabOf[name], skin.index.pageGates[tab.group] != nil {
+                engine.state.release(.visible, of: name)
+                engine.state.turn(tab.group, to: tab.index, mirroring: false, flow: flow)
+            } else {
+                // Holds until its `Visibility` bindings next change from where they stand now
+                // (`AIMPSkinState+Overrides`).
+                engine.state.override(.visible, of: name, to: value.number != 0, flow: flow)
+            }
         case (_, .enabled):
             engine.state.script[name].timerEnabled = value.number != 0
             // As `Visible`'s: the timer's `Accessibility` gate as it stands now, so only a later

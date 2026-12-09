@@ -15,11 +15,31 @@ extension AIMPSkinDataflow {
         // A reading no `Int` holds (an expression's infinity) binds nothing.
         return link.flatMap { Int(exactly: value(of: $0, depth: depth + 1).rounded()) }
     }
+
+    /// The pages of `group` whose own `Visibility` bindings are all on, as bits (page n, bit n; a
+    /// page with none is never on); nil for a group no page of which has any (`AIMPSkinIndex.pageGates`).
+    func pagesShownByBindings(_ group: String, depth: Int = 0) -> Int? {
+        guard let pages = skin.index.pageGates[group] else { return nil }
+        return pages.prefix(Int.bitWidth - 1).enumerated().reduce(0) { bits, page in
+            let (index, gates) = page
+            return !gates.isEmpty && gates.allSatisfy({ value(of: $0, depth: depth + 1) != 0 }) ? bits | 1 << index : bits
+        }
+    }
 }
 
 extension AIMPSkinState.Held where Value == Int, Gate == Int {
-    /// A tabbed group's page, turned over its `ActivePage` binding (`boundPage`).
-    static var page: Self { .init(field: \.activePage, gate: \.pageGate) { $0.boundPage($1) } }
+    /// A tabbed group's page, turned over what turns it otherwise: its `ActivePage` binding
+    /// (`boundPage`), handed back as that reads another page; else its pages' own `Visibility`
+    /// bindings (`pagesShownByBindings`), handed back as one of them comes on, showing it. A page
+    /// going off turns nothing: Sharp GF-777's seek group stays on `FF` as `Null` goes off when its
+    /// APLD count is set, and goes back to `Null` as the count is back at 0 (#939).
+    static var page: Self {
+        .init(field: \.activePage, gate: \.pageGate, reading: { flow, group in
+            flow.skin.index.pageLinks[group] != nil ? flow.boundPage(group) : flow.pagesShownByBindings(group)
+        }, handsBack: { flow, group, last, now in
+            flow.skin.index.pageLinks[group] != nil ? last != now : now & ~last != 0
+        })
+    }
 }
 
 extension AIMPSkinState {

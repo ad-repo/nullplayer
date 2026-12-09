@@ -14,11 +14,13 @@ import Foundation
 /// script switched it (`Engine.fireTimers`).
 extension AIMPSkinState {
     /// A field set over bindings (`.visible`, `.page`): the field, where the bindings' reading is
-    /// recorded while it is set, and that reading.
+    /// recorded while it is set, that reading, and whether a reading moved from the one recorded
+    /// hands the object back (by default, any move).
     struct Held<Value, Gate: Equatable> {
         let field: WritableKeyPath<Object, Value?>
         let gate: WritableKeyPath<Object, Gate?>
         let reading: (AIMPSkinDataflow, String) -> Gate?
+        var handsBack: (_ flow: AIMPSkinDataflow, _ name: String, _ last: Gate, _ now: Gate) -> Bool = { _, _, last, now in last != now }
     }
 
     /// Sets `held`'s field of `name` to `value` over its bindings; taken afresh, the reading in
@@ -28,12 +30,19 @@ extension AIMPSkinState {
         script[name][keyPath: held.field] = value
     }
 
+    /// Clears what was set of `held` on `name`, and the reading kept with it.
+    mutating func release<Value, Gate>(_ held: Held<Value, Gate>, of name: String) {
+        script[name][keyPath: held.field] = nil
+        script[name][keyPath: held.gate] = nil
+    }
+
     /// Hands every object whose `held` field is set back to its bindings, field and gate cleared,
-    /// once the reading in `flow` differs from the one recorded (`AIMPSkinScript.Engine.settle`).
+    /// once the reading in `flow` has moved from the one recorded as `held.handsBack` says
+    /// (`AIMPSkinScript.Engine.settle`); a move that does not is recorded.
     mutating func handBack<Value, Gate>(_ held: Held<Value, Gate>, flow: AIMPSkinDataflow) {
         for name in script.objects.values({ $0[keyPath: held.field] }).keys {
             guard let now = held.reading(flow, name) else { continue }
-            if let last = script[name][keyPath: held.gate], last != now {
+            if let last = script[name][keyPath: held.gate], held.handsBack(flow, name, last, now) {
                 script[name][keyPath: held.field] = nil
                 script[name][keyPath: held.gate] = nil
             } else {

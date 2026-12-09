@@ -112,7 +112,63 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertNil(engine.state.script["Function"].activePage, "the binding's page moved")
     }
 
+    /// A tabbed group shows one page. A script showing a page turns the group to it; a page going
+    /// off by its own binding turns nothing; a page coming on by it turns the group to it. Sharp
+    /// GF-777's seek group in AIMP 5.40: FF during play shows `FF` and sets the APLD count, which
+    /// hides `Null`; REW stays up (shown beside the page the group fell to, `Prev`, both seek
+    /// timers ran and REW went down); the count back at 0 on stop shows `Null` again (#939).
+    func testAShownPageTurnsItsGroupAndAPageComingOnByItsBindingTurnsItBack() throws {
+        let skin = try Self.seekSkin()
+        let engine = Self.engine(on: skin)
+        engine.loaded()
+        XCTAssertEqual(Self.shown(engine), ["Null"])
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("FF", "Visible", "1"))"
+                + "\(AIMPSkinScriptTests.set("APLD", "Position", "1"))</compoundstmt></procedure></program>")))
+        engine.settle()
+        XCTAssertEqual(Self.shown(engine), ["FF"], "FF alone: not beside Prev")
+        engine.settle()
+        XCTAssertEqual(Self.shown(engine), ["FF"], "Null going off turns nothing")
+        engine.setCounter("APLD", to: 0)
+        engine.settle()
+        XCTAssertEqual(Self.shown(engine), ["Null"], "Null back on: the group turns to it")
+        XCTAssertNil(engine.state.script["Seek"].activePage)
+    }
+
+    /// In a group no page binding turns, a script showing a page does not turn it: G.O.A.T.'s and
+    /// Unfavourable's scripts, run at load, show page after page, and AIMP 5.40 opens them on their first.
+    func testAPageShownInAGroupNoPageBindingTurnsLeavesTheGroup() throws {
+        let skin = try Self.skin(follow: false)
+        let engine = Self.engine(on: skin)
+        engine.loaded()
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("Phono", "Visible", "1"))</compoundstmt></procedure></program>")))
+        engine.settle()
+        XCTAssertNil(engine.state.script["Function"].activePage, "not turned")
+        XCTAssertEqual(engine.state.script["Phono"].visible, true, "the page shown, as set")
+    }
+
     // MARK: - Helpers
+
+    /// The pages of `Seek` shown.
+    private static func shown(_ engine: AIMPSkinScript.Engine) -> [String] {
+        ["Null", "Prev", "FF"].filter { engine.flow.isVisible($0) }
+    }
+
+    /// `Seek`, Sharp GF-777's `NullPrevFF`: `Null` shown while counter `APLD` is 0, `Prev` and `FF` with no bindings.
+    private static func seekSkin() throws -> AIMPSkin {
+        let form = """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <items><item class="LayoutTabbedGroup" name="Seek"><properties><property name="Alignment" value="laClient"/></properties>
+            <items><item class="LayoutContainer" name="Null"><properties><property name="Bindings">
+              <link Source="APLD" SourcePin="Position" TargetPin="Visibility" Expression="not value"/></property></properties></item>
+              <item class="LayoutContainer" name="Prev"/><item class="LayoutContainer" name="FF"/></items></item></items>
+        </item></items></layout>
+        """
+        let apld = "<provider name=\"APLD\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"8\"/></properties></provider>"
+        return try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(apld)</providers>")
+    }
 
     /// `Function`, three pages, its page bound to counter `State` through `expression`; with
     /// `follow`, `Follow`, bound to the page, sets `State` to it and notes it in `Given`.
