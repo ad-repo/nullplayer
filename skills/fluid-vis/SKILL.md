@@ -41,22 +41,22 @@ order of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT). The acrylic behaviour i
 
 `Sources/NullPlayer/Visualization/Fluid/`:
 
-- **`FluidEngine.swift`**:
-  - the GL targets and the pass sequence;
-  - the audio observers;
-  - the preset seam (the palettes);
-  - the one menu item, Fluid Settings…, and the panel's API (`paletteColors`, `setColor`).
+- **`FluidEngine.swift`**: the GL targets, the pass sequence (pour, `simulate`, `present`) and the
+  audio observers.
+- **`FluidEngine+Settings.swift`**: the palette presets, the Custom colours, the one menu item
+  (Fluid Settings…), and the panel's API (`paletteColors`, `setColor`).
 - **`FluidSettingsWindow.swift`**: `FluidSettingsWindowController`, the settings panel: Finish,
   Palette, the palette's colour wells, Intensity. The user called the earlier three submenus
   (with a colour-panel item per slot) clunky; keep the controls in this one panel.
-- **`FluidShaders.swift`**: the GLSL for each `Pass`, on `FractalShaders.vertex`'s full-screen
+- **`FluidShaders.swift`**: the GLSL for each `Pass`, on `GLProgram.fullScreenVertex`'s full-screen
   triangle.
-- **`FluidDirector.swift`**: pure Swift.
+- **`FluidModel.swift`**: pure Swift, the settings model.
   - `FluidPalette`: the presets.
-  - `FluidFinish`: Plastic, Mercury or Aluminum, with each one's present pass, relief, normal step
-    and band relief.
+  - `FluidFinish`: Plastic, Mercury or Aluminum; `look` holds each one's present pass, relief, normal
+    step and band relief.
   - `FluidIntensity`: the Intensity setting.
-  - `FluidDirector`: turns the music into `FluidPourSplat`s and a tilt.
+  - `FluidPourSplat`: one frame of one pour.
+- **`FluidDirector.swift`**: pure Swift, turns the music into `FluidPourSplat`s and a tilt.
 
 It also uses two shared files: `GLProgram` and `BeatFeed`.
 

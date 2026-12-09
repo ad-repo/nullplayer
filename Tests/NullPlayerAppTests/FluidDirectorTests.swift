@@ -10,7 +10,7 @@ final class FluidDirectorTests: XCTestCase {
         var director = FluidDirector(seed: 1)
         var poured = 0, wasPouring = false
         for _ in 0..<Int(10 / frame) {
-            let pouring = !director.advance(dt: frame, beat: false, spectrum: .zero).isEmpty
+            let pouring = !director.advance(dt: frame, beat: false, spectrum: .zero, intensity: .normal).isEmpty
             if pouring && !wasPouring { poured += 1 }
             wasPouring = pouring
         }
@@ -22,7 +22,7 @@ final class FluidDirectorTests: XCTestCase {
         var director = FluidDirector(seed: 2)
         var poured = 0, wasPouring = false
         for _ in 0..<Int(seconds / frame) {
-            let pouring = !director.advance(dt: frame, beat: beat, spectrum: spectrum).isEmpty
+            let pouring = !director.advance(dt: frame, beat: beat, spectrum: spectrum, intensity: .normal).isEmpty
             if pouring && !wasPouring { poured += 1 }
             wasPouring = pouring
         }
@@ -36,28 +36,28 @@ final class FluidDirectorTests: XCTestCase {
 
     func testABeatBringsTheNextPourEarly() {
         var director = FluidDirector(seed: 3)
-        XCTAssertEqual(director.advance(dt: frame, beat: true, spectrum: quiet).count, 1)
-        for _ in 0..<Int(2.5 / frame) { _ = director.advance(dt: frame, beat: true, spectrum: quiet) }
+        XCTAssertEqual(director.advance(dt: frame, beat: true, spectrum: quiet, intensity: .normal).count, 1)
+        for _ in 0..<Int(2.5 / frame) { _ = director.advance(dt: frame, beat: true, spectrum: quiet, intensity: .normal) }
         XCTAssertEqual(director.activePours, 0, "beats inside the gap pour nothing")
-        for _ in 0..<Int(0.6 / frame) { _ = director.advance(dt: frame, beat: false, spectrum: quiet) }
-        XCTAssertEqual(director.advance(dt: frame, beat: true, spectrum: quiet).count, 1, "before the idle clock")
+        for _ in 0..<Int(0.6 / frame) { _ = director.advance(dt: frame, beat: false, spectrum: quiet, intensity: .normal) }
+        XCTAssertEqual(director.advance(dt: frame, beat: true, spectrum: quiet, intensity: .normal).count, 1, "before the idle clock")
     }
 
     func testABassKickBringsTheNextPourEarlyWithoutADetectedBeat() {
         var director = FluidDirector(seed: 4)
-        for _ in 0..<Int(3.2 / frame) { _ = director.advance(dt: frame, beat: false, spectrum: quiet) }
+        for _ in 0..<Int(3.2 / frame) { _ = director.advance(dt: frame, beat: false, spectrum: quiet, intensity: .normal) }
         XCTAssertEqual(director.activePours, 0)
         var kick = quiet
         kick[0] = 1; kick[1] = 1; kick[2] = 1
-        XCTAssertFalse(director.advance(dt: frame, beat: false, spectrum: kick).isEmpty)
+        XCTAssertFalse(director.advance(dt: frame, beat: false, spectrum: kick, intensity: .normal).isEmpty)
     }
 
     func testAPourStepsThroughTheColoursInRings() {
         var director = FluidDirector(seed: 5)
         var layers: [Int] = []
-        let first = director.advance(dt: frame, beat: true, spectrum: quiet)
+        let first = director.advance(dt: frame, beat: true, spectrum: quiet, intensity: .normal)
         XCTAssertEqual(first.count, 1)
-        for _ in 0..<30 { layers.append(director.advance(dt: frame, beat: false, spectrum: quiet)[0].layer) }
+        for _ in 0..<30 { layers.append(director.advance(dt: frame, beat: false, spectrum: quiet, intensity: .normal)[0].layer) }
         let distinct = Set(layers)
         XCTAssertGreaterThanOrEqual(distinct.count, 3)
         XCTAssertEqual(layers, layers.sorted(), "rings step forward")
@@ -78,7 +78,7 @@ final class FluidDirectorTests: XCTestCase {
         var director = FluidDirector(seed: 7)
         var previous = SIMD2<Float>(1, 0), clockwise = 0, anticlockwise = 0
         for _ in 0..<Int(60 / frame) {
-            _ = director.advance(dt: frame, beat: false, spectrum: quiet)
+            _ = director.advance(dt: frame, beat: false, spectrum: quiet, intensity: .normal)
             let cross = previous.x * director.tilt.y - previous.y * director.tilt.x
             if cross > 1e-3 { anticlockwise += 1 } else if cross < -1e-3 { clockwise += 1 }
             previous = director.tilt

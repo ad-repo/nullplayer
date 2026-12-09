@@ -12,10 +12,11 @@
 /// - `b`: cells, with the rim at 0.5.
 /// - `a`: thickness.
 ///
-/// Every pass draws `FractalShaders.vertex`'s full-screen triangle and finds its texel from
+/// Every pass draws `GLProgram.fullScreenVertex`'s full-screen triangle and finds its texel from
 /// `gl_FragCoord`; `u_texel` is one over the size of the target being drawn.
 enum FluidShaders {
-    enum Pass: CaseIterable {
+    /// The raw value indexes `FluidEngine`'s program table, in this order.
+    enum Pass: Int, CaseIterable {
         case pour, curl, vorticity, divergence, scale, jacobi, gradient, advect, advectPaint, plastic, mercury, aluminumMask, aluminum
 
         var fragment: String {

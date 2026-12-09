@@ -11,8 +11,8 @@ import OpenGL.GL3
 /// Audio: aubio's beats, paced through a `BeatFeed`, and eight bands of the host spectrum
 /// (`consumesHostSpectrum`). `FluidDirector` turns them into pours and a tilt.
 ///
-/// The presets are the palettes. The custom colours, the finish and the intensity are shared by
-/// every Fluid view.
+/// The presets are the palettes (`FluidEngine+Settings.swift`). The custom colours, the finish and
+/// the intensity are shared by every Fluid view.
 final class FluidEngine: NSObject, VisualizationEngine {
     static let paletteKey = "fluid.palette"
     /// The Custom palette's colours, base coat first: sRGB components, three per colour.
@@ -39,9 +39,9 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
     /// Guards `palette`, `customColors`, `finish`, `intensity` and `spectrum`: main (presets, menu),
     /// the audio thread (spectrum) and the render thread all reach them.
-    private let lock = NSLock()
-    private var palette = FluidEngine.savedPalette
-    private var customColors = FluidPalette.all[FluidPalette.customIndex].colors
+    let lock = NSLock()
+    var palette = FluidEngine.savedPalette
+    var customColors = FluidPalette.all[FluidPalette.customIndex].colors
     private var finish = FluidFinish.plastic
     private var intensity = FluidIntensity.normal
     private var spectrum = SIMD8<Float>(repeating: 0)
@@ -56,7 +56,8 @@ final class FluidEngine: NSObject, VisualizationEngine {
     private var paintSize: Size = (1, 1)
     private var director = FluidDirector(seed: UInt64.random(in: .min ... .max))
     private var lastFrame: CFTimeInterval?
-    private var programs: [FluidShaders.Pass: GLuint] = [:]
+    /// Indexed by `FluidShaders.Pass.rawValue`; empty unless every pass compiled.
+    private var programs: [GLuint] = []
     private var vao: GLuint = 0
     private var framebuffer: GLuint = 0
     private var velocity = PingPong()
@@ -85,13 +86,13 @@ final class FluidEngine: NSObject, VisualizationEngine {
         super.init()
         viewport = (max(1, width), max(1, height))
         for pass in FluidShaders.Pass.allCases {
-            guard let program = GLProgram.make(vertex: FractalShaders.vertex, fragment: pass.fragment,
+            guard let program = GLProgram.make(vertex: GLProgram.fullScreenVertex, fragment: pass.fragment,
                                                label: "FluidEngine \(pass)") else {
-                programs.values.forEach(glDeleteProgram)
-                programs = [:]
+                programs.forEach(glDeleteProgram)
+                programs = []
                 return
             }
-            programs[pass] = program
+            programs.append(program)
         }
         glGenVertexArrays(1, &vao)
         glGenFramebuffers(1, &framebuffer)
@@ -130,37 +131,22 @@ final class FluidEngine: NSObject, VisualizationEngine {
         DispatchQueue.main.async {
             WindowManager.shared.audioEngine.removeBeatConsumer(Self.audioConsumerID)
         }
-        programs.values.forEach(glDeleteProgram)
-        programs = [:]
+        programs.forEach(glDeleteProgram)
+        programs = []
         deleteTargets()
         glDeleteFramebuffers(1, &framebuffer)
         glDeleteVertexArrays(1, &vao)
     }
 
     private func loadSettings() {
-        let defaults = UserDefaults.standard
-        let intensity = defaults.object(forKey: Self.intensityKey) == nil
-            ? .normal : FluidIntensity(rawValue: defaults.integer(forKey: Self.intensityKey)) ?? .normal
-        let finish = FluidFinish(rawValue: defaults.integer(forKey: Self.finishKey)) ?? .plastic
+        let intensity = FluidIntensity.saved
+        let finish = FluidFinish.saved
         let custom = Self.savedCustomColors
         lock.withLock {
             self.intensity = intensity
             self.finish = finish
             customColors = custom
         }
-    }
-
-    /// The Custom palette's colours as saved, or its defaults.
-    static var savedCustomColors: [SIMD3<Float>] {
-        let defaults = FluidPalette.all[FluidPalette.customIndex].colors
-        guard let saved = UserDefaults.standard.array(forKey: customColorsKey) as? [Double],
-              saved.count == defaults.count * 3 else { return defaults }
-        return defaults.indices.map { SIMD3(Float(saved[$0 * 3]), Float(saved[$0 * 3 + 1]), Float(saved[$0 * 3 + 2])) }
-    }
-
-    static func saveCustomColors(_ colors: [SIMD3<Float>]) {
-        UserDefaults.standard.set(colors.flatMap { [Double($0.x), Double($0.y), Double($0.z)] }, forKey: customColorsKey)
-        NotificationCenter.default.post(name: settingsChanged, object: nil)
     }
 
     // MARK: - VisualizationEngine
@@ -221,94 +207,8 @@ final class FluidEngine: NSObject, VisualizationEngine {
         glBindFramebuffer(GLenum(GL_FRAMEBUFFER), framebuffer)
 
         if !pours.isEmpty { pour(pours, colorCount: colors.count, aspect: aspect) }
-
-        draw(.curl, into: curlTexture, size: simSize) { p in
-            bind(velocity.read, unit: 0, to: "u_velocity", in: p)
-        }
-        let tilt = director.tilt
-        draw(.vorticity, into: velocity.write, size: simSize) { p in
-            bind(velocity.read, unit: 0, to: "u_velocity", in: p)
-            bind(curlTexture, unit: 1, to: "u_curl", in: p)
-            bind(paint.read, unit: 2, to: "u_paint", in: p)
-            glUniform1f(location(p, "u_curlStrength"), Self.curl)
-            glUniform2f(location(p, "u_tilt"), tilt.x, tilt.y)
-            glUniform1f(location(p, "u_dt"), dt)
-        }
-        velocity.swap()
-        // Each pour is a source of paint; their mean is taken back evenly (the box is closed).
-        let sources = pours.flatMap { [$0.position.x, $0.position.y, $0.radius * Self.sourceSpread, $0.source] }
-        let sink = pours.reduce(Float(0)) { $0 + $1.source * .pi * pow($1.radius * Self.sourceSpread, 2) } / aspect
-        draw(.divergence, into: divergence, size: simSize) { p in
-            bind(velocity.read, unit: 0, to: "u_velocity", in: p)
-            glUniform1f(location(p, "u_aspect"), aspect)
-            glUniform1i(location(p, "u_count"), GLint(pours.count))
-            if !pours.isEmpty { glUniform4fv(location(p, "u_sources"), GLsizei(pours.count), sources) }
-            glUniform1f(location(p, "u_sink"), sink)
-        }
-        draw(.scale, into: pressure.write, size: simSize) { p in
-            bind(pressure.read, unit: 0, to: "u_source", in: p)
-            glUniform1f(location(p, "u_scale"), 0.8)
-        }
-        pressure.swap()
-        for _ in 0..<Self.pressureIterations {
-            draw(.jacobi, into: pressure.write, size: simSize) { p in
-                bind(pressure.read, unit: 0, to: "u_pressure", in: p)
-                bind(divergence, unit: 1, to: "u_divergence", in: p)
-            }
-            pressure.swap()
-        }
-        draw(.gradient, into: velocity.write, size: simSize) { p in
-            bind(pressure.read, unit: 0, to: "u_pressure", in: p)
-            bind(velocity.read, unit: 1, to: "u_velocity", in: p)
-        }
-        velocity.swap()
-
-        let flow = velocity.read
-        let oldVelocity = velocity.read
-        draw(.advect, into: velocity.write, size: simSize) { p in
-            bind(flow, unit: 0, to: "u_velocity", in: p)
-            bind(oldVelocity, unit: 1, to: "u_source", in: p)
-            glUniform2f(location(p, "u_simTexel"), 1 / GLfloat(simSize.width), 1 / GLfloat(simSize.height))
-            glUniform1f(location(p, "u_dt"), dt)
-            glUniform1f(location(p, "u_dissipation"), Self.viscosity)
-        }
-        velocity.swap()
-        let carried = paint.read
-        draw(.advectPaint, into: paint.write, size: paintSize) { p in
-            bind(flow, unit: 0, to: "u_velocity", in: p)
-            bind(carried, unit: 1, to: "u_source", in: p)
-            glUniform2f(location(p, "u_simTexel"), 1 / GLfloat(simSize.width), 1 / GLfloat(simSize.height))
-            glUniform1f(location(p, "u_dt"), dt)
-            glUniform1f(location(p, "u_level"), Self.levelling)
-        }
-        paint.swap()
-
-        if surface == .aluminum {
-            let source = paint.read
-            draw(.aluminumMask, into: aluminumMask, size: paintSize) { p in
-                bind(source, unit: 0, to: "u_paint", in: p)
-                glUniform1f(location(p, "u_aspect"), aspect)
-            }
-            glBindTexture(GLenum(GL_TEXTURE_2D), aluminumMask)
-            glGenerateMipmap(GLenum(GL_TEXTURE_2D))
-        }
-
-        // Present into the host's framebuffer.
-        glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(hostDraw))
-        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(hostRead))
-        glViewport(0, 0, GLsizei(viewport.width), GLsizei(viewport.height))
-        let present = programs[surface.pass]!
-        glUseProgram(present)
-        glUniform2f(location(present, "u_texel"), 1 / GLfloat(viewport.width), 1 / GLfloat(viewport.height))
-        bind(paint.read, unit: 0, to: "u_paint", in: present)
-        bind(aluminumMask, unit: 1, to: "u_mask", in: present)
-        glUniform2f(location(present, "u_paintTexel"),
-                    surface.normalStep / GLfloat(paintSize.width), surface.normalStep / GLfloat(paintSize.height))
-        glUniform3fv(location(present, "u_palette"), GLsizei(colors.count), colors.flatMap { [$0.x, $0.y, $0.z] })
-        glUniform1i(location(present, "u_paletteCount"), GLint(colors.count))
-        glUniform1f(location(present, "u_relief"), surface.relief)
-        glUniform1f(location(present, "u_bandRelief"), surface.bandRelief)
-        glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
+        simulate(dt: dt, pours: pours, tilt: director.tilt, aspect: aspect)
+        present(surface: surface, colors: colors, aspect: aspect, host: (hostDraw, hostRead))
 
         glUseProgram(0)
         glBindVertexArray(0)
@@ -320,13 +220,109 @@ final class FluidEngine: NSObject, VisualizationEngine {
 
     // MARK: - Passes (render thread)
 
+    /// The flow and the paint's transport: curl, vorticity, a pressure solve that makes the flow
+    /// divergence-free, then advection of the flow and of the paint with it.
+    private func simulate(dt: Float, pours: [FluidPourSplat], tilt: SIMD2<Float>, aspect: Float) {
+        draw(.curl, into: curlTexture, size: simSize) { p in
+            GLProgram.bind(velocity.read, unit: 0, to: "u_velocity", in: p)
+        }
+        draw(.vorticity, into: velocity.write, size: simSize) { p in
+            GLProgram.bind(velocity.read, unit: 0, to: "u_velocity", in: p)
+            GLProgram.bind(curlTexture, unit: 1, to: "u_curl", in: p)
+            GLProgram.bind(paint.read, unit: 2, to: "u_paint", in: p)
+            glUniform1f(glGetUniformLocation(p, "u_curlStrength"), Self.curl)
+            glUniform2f(glGetUniformLocation(p, "u_tilt"), tilt.x, tilt.y)
+            glUniform1f(glGetUniformLocation(p, "u_dt"), dt)
+        }
+        velocity.swap()
+        // Each pour is a source of paint; their mean is taken back evenly (the box is closed).
+        let sources = pours.flatMap { [$0.position.x, $0.position.y, $0.radius * Self.sourceSpread, $0.source] }
+        let sink = pours.reduce(Float(0)) { $0 + $1.source * .pi * pow($1.radius * Self.sourceSpread, 2) } / aspect
+        draw(.divergence, into: divergence, size: simSize) { p in
+            GLProgram.bind(velocity.read, unit: 0, to: "u_velocity", in: p)
+            glUniform1f(glGetUniformLocation(p, "u_aspect"), aspect)
+            glUniform1i(glGetUniformLocation(p, "u_count"), GLint(pours.count))
+            if !pours.isEmpty { glUniform4fv(glGetUniformLocation(p, "u_sources"), GLsizei(pours.count), sources) }
+            glUniform1f(glGetUniformLocation(p, "u_sink"), sink)
+        }
+        draw(.scale, into: pressure.write, size: simSize) { p in
+            GLProgram.bind(pressure.read, unit: 0, to: "u_source", in: p)
+            glUniform1f(glGetUniformLocation(p, "u_scale"), 0.8)
+        }
+        pressure.swap()
+        for _ in 0..<Self.pressureIterations {
+            draw(.jacobi, into: pressure.write, size: simSize) { p in
+                GLProgram.bind(pressure.read, unit: 0, to: "u_pressure", in: p)
+                GLProgram.bind(divergence, unit: 1, to: "u_divergence", in: p)
+            }
+            pressure.swap()
+        }
+        draw(.gradient, into: velocity.write, size: simSize) { p in
+            GLProgram.bind(pressure.read, unit: 0, to: "u_pressure", in: p)
+            GLProgram.bind(velocity.read, unit: 1, to: "u_velocity", in: p)
+        }
+        velocity.swap()
+
+        // Self-advection: the flow carries itself, so the one texture feeds both inputs.
+        let flow = velocity.read
+        draw(.advect, into: velocity.write, size: simSize) { p in
+            GLProgram.bind(flow, unit: 0, to: "u_velocity", in: p)
+            GLProgram.bind(flow, unit: 1, to: "u_source", in: p)
+            glUniform2f(glGetUniformLocation(p, "u_simTexel"), 1 / GLfloat(simSize.width), 1 / GLfloat(simSize.height))
+            glUniform1f(glGetUniformLocation(p, "u_dt"), dt)
+            glUniform1f(glGetUniformLocation(p, "u_dissipation"), Self.viscosity)
+        }
+        velocity.swap()
+        let carried = paint.read
+        draw(.advectPaint, into: paint.write, size: paintSize) { p in
+            GLProgram.bind(flow, unit: 0, to: "u_velocity", in: p)
+            GLProgram.bind(carried, unit: 1, to: "u_source", in: p)
+            glUniform2f(glGetUniformLocation(p, "u_simTexel"), 1 / GLfloat(simSize.width), 1 / GLfloat(simSize.height))
+            glUniform1f(glGetUniformLocation(p, "u_dt"), dt)
+            glUniform1f(glGetUniformLocation(p, "u_level"), Self.levelling)
+        }
+        paint.swap()
+    }
+
+    /// Shades the paint as `surface` into the host's framebuffer, after the aluminum mask if that
+    /// finish needs one. The framebuffer bound on entry is this engine's own.
+    private func present(surface: FluidFinish, colors: [SIMD3<Float>], aspect: Float,
+                         host: (draw: GLint, read: GLint)) {
+        let look = surface.look
+        if surface == .aluminum {
+            let source = paint.read
+            draw(.aluminumMask, into: aluminumMask, size: paintSize) { p in
+                GLProgram.bind(source, unit: 0, to: "u_paint", in: p)
+                glUniform1f(glGetUniformLocation(p, "u_aspect"), aspect)
+            }
+            glBindTexture(GLenum(GL_TEXTURE_2D), aluminumMask)
+            glGenerateMipmap(GLenum(GL_TEXTURE_2D))
+        }
+
+        glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(host.draw))
+        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(host.read))
+        glViewport(0, 0, GLsizei(viewport.width), GLsizei(viewport.height))
+        let present = programs[look.pass.rawValue]
+        glUseProgram(present)
+        glUniform2f(glGetUniformLocation(present, "u_texel"), 1 / GLfloat(viewport.width), 1 / GLfloat(viewport.height))
+        GLProgram.bind(paint.read, unit: 0, to: "u_paint", in: present)
+        GLProgram.bind(aluminumMask, unit: 1, to: "u_mask", in: present)
+        glUniform2f(glGetUniformLocation(present, "u_paintTexel"),
+                    look.normalStep / GLfloat(paintSize.width), look.normalStep / GLfloat(paintSize.height))
+        glUniform3fv(glGetUniformLocation(present, "u_palette"), GLsizei(colors.count), colors.flatMap { [$0.x, $0.y, $0.z] })
+        glUniform1i(glGetUniformLocation(present, "u_paletteCount"), GLint(colors.count))
+        glUniform1f(glGetUniformLocation(present, "u_relief"), look.relief)
+        glUniform1f(glGetUniformLocation(present, "u_bandRelief"), look.bandRelief)
+        glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
+    }
+
     /// One full-screen pass of `pass` into `texture`; `uniforms` binds the rest.
     private func draw(_ pass: FluidShaders.Pass, into texture: GLuint, size: Size, uniforms: (GLuint) -> Void) {
-        let program = programs[pass]!
+        let program = programs[pass.rawValue]
         glFramebufferTexture2D(GLenum(GL_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_TEXTURE_2D), texture, 0)
         glViewport(0, 0, GLsizei(size.width), GLsizei(size.height))
         glUseProgram(program)
-        glUniform2f(location(program, "u_texel"), 1 / GLfloat(size.width), 1 / GLfloat(size.height))
+        glUniform2f(glGetUniformLocation(program, "u_texel"), 1 / GLfloat(size.width), 1 / GLfloat(size.height))
         uniforms(program)
         glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
     }
@@ -340,26 +336,16 @@ final class FluidEngine: NSObject, VisualizationEngine {
         let cells = pours.flatMap { [$0.cells, $0.seed] }
         let target = paint.read
         draw(.pour, into: paint.write, size: paintSize) { p in
-            bind(target, unit: 0, to: "u_paint", in: p)
-            glUniform1f(location(p, "u_aspect"), aspect)
-            glUniform1i(location(p, "u_count"), GLint(pours.count))
-            glUniform4fv(location(p, "u_pours"), GLsizei(pours.count), discs)
-            glUniform2fv(location(p, "u_cells"), GLsizei(pours.count), cells)
+            GLProgram.bind(target, unit: 0, to: "u_paint", in: p)
+            glUniform1f(glGetUniformLocation(p, "u_aspect"), aspect)
+            glUniform1i(glGetUniformLocation(p, "u_count"), GLint(pours.count))
+            glUniform4fv(glGetUniformLocation(p, "u_pours"), GLsizei(pours.count), discs)
+            glUniform2fv(glGetUniformLocation(p, "u_cells"), GLsizei(pours.count), cells)
         }
         paint.swap()
     }
 
-    // MARK: - GL helpers (render thread)
-
-    private func location(_ program: GLuint, _ name: String) -> GLint {
-        glGetUniformLocation(program, name)
-    }
-
-    private func bind(_ texture: GLuint, unit: Int32, to name: String, in program: GLuint) {
-        glActiveTexture(GLenum(GL_TEXTURE0 + unit))
-        glBindTexture(GLenum(GL_TEXTURE_2D), texture)
-        glUniform1i(location(program, name), unit)
-    }
+    // MARK: - Targets (render thread)
 
     /// The grid and paint sizes for the viewport's aspect. Every target is cleared; the canvas
     /// starts in the base coat (colour 0, at angle 0).
@@ -380,20 +366,22 @@ final class FluidEngine: NSObject, VisualizationEngine {
         paint = PingPong(textures: [canvas(), canvas()])
         divergence = red()
         curlTexture = red()
-        aluminumMask = makeTexture(paintSize, GL_RGBA16F, GL_RGBA)
-        glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MIN_FILTER), GL_LINEAR_MIPMAP_LINEAR)
+        aluminumMask = makeTexture(paintSize, GL_RGBA16F, GL_RGBA, minFilter: GL_LINEAR_MIPMAP_LINEAR)
+        glBindTexture(GLenum(GL_TEXTURE_2D), aluminumMask)
         glGenerateMipmap(GLenum(GL_TEXTURE_2D))
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
     }
 
+    /// A cleared target, left bound and attached to the framebuffer.
     private func makeTexture(_ size: Size, _ internalFormat: Int32, _ format: Int32,
+                             minFilter: GLint = GL_LINEAR,
                              clear: (GLfloat, GLfloat, GLfloat, GLfloat) = (0, 0, 0, 0)) -> GLuint {
         var texture: GLuint = 0
         glGenTextures(1, &texture)
         glBindTexture(GLenum(GL_TEXTURE_2D), texture)
         glTexImage2D(GLenum(GL_TEXTURE_2D), 0, internalFormat, GLsizei(size.width), GLsizei(size.height), 0,
                      GLenum(format), GLenum(GL_HALF_FLOAT), nil)
-        glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MIN_FILTER), GL_LINEAR)
+        glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MIN_FILTER), minFilter)
         glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MAG_FILTER), GL_LINEAR)
         glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_WRAP_S), GL_CLAMP_TO_EDGE)
         glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_WRAP_T), GL_CLAMP_TO_EDGE)
@@ -413,69 +401,5 @@ final class FluidEngine: NSObject, VisualizationEngine {
         divergence = 0
         curlTexture = 0
         aluminumMask = 0
-    }
-
-    // MARK: - Palettes (presets)
-
-    var presetCount: Int { FluidPalette.all.count }
-    var presetIndex: Int? { lock.withLock { palette } }
-
-    func presetName(at index: Int) -> String {
-        FluidPalette.all.indices.contains(index) ? FluidPalette.all[index].name : ""
-    }
-
-    func selectPreset(at index: Int, hardCut: Bool) {
-        guard FluidPalette.all.indices.contains(index) else { return }
-        select { _ in index }
-    }
-
-    func stepPreset(forward: Bool, hardCut: Bool) {
-        select { ($0 + (forward ? 1 : presetCount - 1)) % presetCount }
-    }
-
-    func randomPreset(hardCut: Bool) {
-        select { current in
-            var index = current
-            while index == current { index = Int.random(in: 0..<presetCount) }
-            return index
-        }
-    }
-
-    /// Picks the palette from the current one under one lock.
-    /// The audio and render threads take this lock, so the preference is written after it.
-    private func select(_ pick: (_ current: Int) -> Int) {
-        let picked = lock.withLock {
-            palette = pick(palette)
-            return palette
-        }
-        UserDefaults.standard.set(picked, forKey: Self.paletteKey)
-        NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
-    }
-
-    // MARK: - Settings (main thread)
-
-    /// The palette this view shows, resolved.
-    var paletteColors: [SIMD3<Float>] {
-        lock.withLock { FluidPalette.colors(at: palette, custom: customColors) }
-    }
-
-    /// Sets one colour of this view's palette. A preset is first copied into Custom, so editing
-    /// any palette edits Custom.
-    func setColor(_ color: SIMD3<Float>, slot: Int) {
-        var colors = paletteColors
-        guard colors.indices.contains(slot) else { return }
-        colors[slot] = color
-        Self.saveCustomColors(colors)
-        selectPreset(at: FluidPalette.customIndex, hardCut: false)
-    }
-
-    func addMenuItems(to menu: NSMenu) {
-        let item = NSMenuItem(title: "Fluid Settings…", action: #selector(settingsAction(_:)), keyEquivalent: "")
-        item.target = self
-        menu.addItem(item)
-    }
-
-    @objc private func settingsAction(_ sender: NSMenuItem) {
-        FluidSettingsWindowController.shared.show(for: self)
     }
 }

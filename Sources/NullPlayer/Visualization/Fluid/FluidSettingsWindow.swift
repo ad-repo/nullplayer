@@ -11,11 +11,11 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
     static let shared = FluidSettingsWindowController()
 
     private weak var engine: FluidEngine?
-    private let finish = NSSegmentedControl(labels: FluidFinish.allCases.map(\.title),
+    private let finish = NSSegmentedControl(labels: FluidFinish.allCases.map(\.look.title),
                                             trackingMode: .selectOne, target: nil, action: nil)
     private let palette = NSPopUpButton()
     private let wells: [NSColorWell] = (0..<8).map { _ in NSColorWell() }
-    private let intensity = NSSegmentedControl(labels: FluidIntensity.allCases.map(\.title),
+    private let intensity = NSSegmentedControl(labels: FluidIntensity.allCases.map(\.look.title),
                                                trackingMode: .selectOne, target: nil, action: nil)
     private let colorLabels = [NSTextField(labelWithString: "Palette:"), NSTextField(labelWithString: "Colors:")]
 
@@ -91,10 +91,8 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
     /// Shows the current settings. A well the colour panel is editing is left alone, so the panel
     /// is not pushed back at the user mid-drag.
     private func refresh() {
-        let defaults = UserDefaults.standard
-        let currentFinish = FluidFinish(rawValue: defaults.integer(forKey: FluidEngine.finishKey)) ?? .plastic
-        let currentIntensity = defaults.object(forKey: FluidEngine.intensityKey) == nil
-            ? .normal : FluidIntensity(rawValue: defaults.integer(forKey: FluidEngine.intensityKey)) ?? .normal
+        let currentFinish = FluidFinish.saved
+        let currentIntensity = FluidIntensity.saved
         finish.selectedSegment = currentFinish.rawValue
         intensity.selectedSegment = currentIntensity.rawValue
 
@@ -107,7 +105,7 @@ final class FluidSettingsWindowController: NSWindowController, NSWindowDelegate 
             well.color = NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
         }
         // The metals are silver whatever the palette.
-        let colorsApply = currentFinish.usesColours && engine != nil
+        let colorsApply = currentFinish.look.usesColours && engine != nil
         palette.isEnabled = colorsApply
         wells.forEach { $0.isEnabled = colorsApply }
         colorLabels.forEach { $0.textColor = colorsApply ? .labelColor : .disabledControlTextColor }
