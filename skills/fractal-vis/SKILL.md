@@ -20,7 +20,7 @@ host code of its own.
 | `Visualization/Fractal/FractalScaler.swift` | The render scale: auto from GPU time, or a fixed menu choice |
 | `Visualization/Fractal/FractalShaders.swift` | The GLSL shared by every scene (`common`, `raymarch`), and the feedback and present passes |
 | `Visualization/Fractal/FractalScenes.swift` | `FractalScene` and the eleven scene bodies (`FractalScenes.all`, in preset order) |
-| `Visualization/GLProgram.swift` | Shader compile and link, shared with Geiss |
+| `Visualization/GLProgram.swift` | Shader compile and link (shared with Geiss), the full-screen triangle (`fullScreenVertex`) and texture binding (`bind`), shared with NullPlayer-Fluid |
 | `Visualization/BeatFeed.swift` | aubio beats paced onto the render thread, shared with AVS |
 
 ## The frame
