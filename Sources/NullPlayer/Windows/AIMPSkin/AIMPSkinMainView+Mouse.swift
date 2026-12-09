@@ -84,6 +84,7 @@ extension AIMPSkinMainView {
         switch target.kind {
         case .slider, .seek: slide(target, to: fraction(target, at: event))
         case .knob(let provider): press.knobStart = (event.locationInWindow, knobValue(provider))
+        case .pick: pick(target, at: canvasPoint(event))
         case .playlist:
             // A click selects a row, Shift a range from the anchor, Command one more or one less; a
             // second click plays it.
@@ -320,6 +321,22 @@ extension AIMPSkinMainView {
         move(target, to: fraction)
     }
 
+    /// A masked selector set to the position its mask's grey reads at `point` (skin pixels): of
+    /// `positions`, round(grey / 255 × (positions − 1)), white the last, as AIMP 5.40 sets Sharp
+    /// GF-777's and Pioneer CT-F1000's levers to the grey's nearest position (#944). A point on
+    /// clear mask (a drag past the lever's track) leaves it, as does the position it already has.
+    func pick(_ target: AIMPSkinTarget, at point: CGPoint) {
+        guard case .pick(let selection, let positions) = target.kind, positions > 1, let grey = target.maskGrey(at: point),
+              let runtime else { return }
+        let position = Int((grey / 255 * Double(positions - 1)).rounded())
+        switch selection {
+        case .page(let group):
+            if runtime.flow.activePage(group) != position { runtime.showPage(group, position) }
+        case .counter(let name):
+            if AIMPSkinFormat.integer(runtime.flow.value(name, "Position")) != position { runtime.setCounter(name, to: position) }
+        }
+    }
+
     /// A slider, knob or seek bar moved to `value`, 0–1, asked of the player.
     func move(_ target: AIMPSkinTarget, to value: Double) {
         switch target.kind {
@@ -364,6 +381,7 @@ extension AIMPSkinMainView {
             guard let knobStart = press.knobStart else { return }
             let dx = event.locationInWindow.x - knobStart.point.x, dy = event.locationInWindow.y - knobStart.point.y
             slide(target, to: min(1, max(0, knobStart.value + Double(dx + dy) / 150)))
+        case .pick: pick(target, at: canvasPoint(event))
         case .playlistScroll: scrollPlaylist(target, to: canvasPoint(event))
         case .viewScroll: scrollView(target, to: canvasPoint(event))
         // A key shows pressed while the pointer is over it.
@@ -414,7 +432,7 @@ extension AIMPSkinMainView {
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
-        case .hold, .slider, .knob, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea, .face: break
+        case .hold, .slider, .knob, .pick, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea, .face: break
         }
     }
 

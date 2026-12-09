@@ -10,6 +10,8 @@ struct AIMPAlphaMask: Equatable, Sendable {
     private let bytesPerRow: Int
     /// Where alpha sits in a pixel: first of ARGB or last of RGBA, in memory order.
     private let offset: Int
+    /// Colour stored times alpha, undone to read a pixel's grey (`grey`).
+    private let premultiplied: Bool
     /// Read mirrored, as a mirrored control draws its picture (`flipped`).
     private var flipX = false
     private var flipY = false
@@ -20,6 +22,7 @@ struct AIMPAlphaMask: Equatable, Sendable {
         // Alpha is the first byte of ARGB, or the last; little-endian swaps the order in memory.
         let alphaFirst = [CGImageAlphaInfo.premultipliedFirst, .first].contains(image.alphaInfo)
         offset = alphaFirst != image.bitmapInfo.contains(.byteOrder32Little) ? 0 : 3
+        premultiplied = [CGImageAlphaInfo.premultipliedFirst, .premultipliedLast].contains(image.alphaInfo)
         width = image.width
         height = image.height
         bytesPerRow = image.bytesPerRow
@@ -62,10 +65,27 @@ struct AIMPAlphaMask: Equatable, Sendable {
 
     /// The pixel's alpha, 0 outside the picture.
     func alpha(_ x: Int, _ y: Int) -> UInt8 {
-        guard x >= 0, y >= 0, x < width, y < height else { return 0 }
+        guard let at = pixel(x, y) else { return 0 }
+        return pixels[pixels.startIndex + at + offset]
+    }
+
+    /// The pixel's grey, 0–255: the mean of its red, green and blue, nil where it is clear. A
+    /// masked selector reads its position from it (`AIMPSkinTarget.Kind.pick`).
+    func grey(_ x: Int, _ y: Int) -> Double? {
+        guard let at = pixel(x, y) else { return nil }
+        let bytes = (0..<4).map { Double(pixels[pixels.startIndex + at + $0]) }
+        let alpha = bytes[offset]
+        guard alpha > 0 else { return nil }
+        let colour = (bytes.reduce(0, +) - alpha) / 3
+        return premultiplied ? min(255, colour * 255 / alpha) : colour
+    }
+
+    /// Where the pixel starts in `pixels`, read mirrored as drawn; nil outside the picture.
+    private func pixel(_ x: Int, _ y: Int) -> Int? {
+        guard x >= 0, y >= 0, x < width, y < height else { return nil }
         let x = flipX ? width - 1 - x : x, y = flipY ? height - 1 - y : y
-        let at = y * bytesPerRow + x * 4 + offset
-        return at < pixels.count ? pixels[pixels.startIndex + at] : 0
+        let at = y * bytesPerRow + x * 4
+        return at + 4 <= pixels.count ? at : nil
     }
 
     /// The bounding box of every pixel with any alpha, nil when nothing is drawn: the part of a
