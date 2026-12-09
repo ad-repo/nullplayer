@@ -2,6 +2,7 @@
 
 #include "../3rdparty/md_fft.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -50,8 +51,11 @@ Audio::Audio(size_t ring_buffer_length)
       fft(new FFT()) {
     this->buffer.resize(ring_buffer_length, {0, 0});
     if (this->fft) {
-        this->fft->Init(ring_buffer_length,
-                        ring_buffer_length,
+        // NullPlayer: sized to the 576-sample `AudioChannels` it reads and writes, not to the
+        // ring, which overran them. 512 bins (a power of two, as md_fft needs) span 0 to Nyquist;
+        // the last 64 spectrum values stay zero.
+        this->fft->Init(AUDIO_BUFFER_LEN,
+                        512,
                         1.0f,  // equalize
                         1.0f   // window-function exponent
         );
@@ -67,26 +71,25 @@ Audio::~Audio() {
 }
 
 void Audio::get(int64_t until_time_samples) {
-    size_t dest_back_offset = 0;
-    if (until_time_samples == 0) {
-        until_time_samples = this->latest_sample_time;
-    } else if (until_time_samples > this->latest_sample_time) {
-        auto silence_samples = until_time_samples - this->latest_sample_time;
-        dest_back_offset += silence_samples;
-        auto dest_silence_start = AUDIO_BUFFER_LEN - silence_samples;
-        memset(&this->osc.left[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->osc.right[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->spec.left[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->spec.right[dest_silence_start], 0, silence_samples * sizeof(float));
+    // NullPlayer: copies the newest AUDIO_BUFFER_LEN samples, newest last. Upstream walked the
+    // whole ring (1024) into these 576-sample arrays, overrunning them, and began at the oldest
+    // sample. `silence` trailing samples are zero when asked for a time past the newest audio.
+    size_t silence = 0;
+    if (until_time_samples > this->latest_sample_time) {
+        silence = (size_t)std::min<int64_t>(until_time_samples - this->latest_sample_time,
+                                            AUDIO_BUFFER_LEN);
     }
-    for (RingIter it(this->buffer.size() - dest_back_offset, this->write_head, true);
-         it.linear > dest_back_offset;
-         ++it) {
-        this->osc.left[it.linear - dest_back_offset] = this->buffer[it.ring].left;
-        this->osc.right[it.linear - dest_back_offset] = this->buffer[it.ring].right;
+    const size_t ring = this->buffer.size();
+    const size_t newest = (this->write_head + ring - 1) % ring;
+    for (size_t back = 0; back < AUDIO_BUFFER_LEN; ++back) {
+        const size_t dest = AUDIO_BUFFER_LEN - 1 - back;
+        if (back < silence) {
+            this->osc.left[dest] = this->osc.right[dest] = 0;
+            continue;
+        }
+        const AudioFrame& frame = this->buffer[(newest + ring - (back - silence)) % ring];
+        this->osc.left[dest] = frame.left;
+        this->osc.right[dest] = frame.right;
     }
     this->fft->time_to_frequency_domain(this->osc.left, this->spec.left);
     this->fft->time_to_frequency_domain(this->osc.right, this->spec.right);

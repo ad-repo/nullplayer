@@ -638,7 +638,7 @@ Port of Ryan Geiss's classic Winamp visualization. ProjectM-peer engine — sele
 
 ### AVS
 Winamp's Advanced Visualization Studio, from the right-click **Visualization Engine** submenu (also
-in a `.wal` skin's AVS slot and a `.wmz` skin's effects menu). 35 bundled presets; **Choose AVS
+in a `.wal` skin's AVS slot and a `.wmz` skin's effects menu). 34 bundled presets; **Choose AVS
 Preset Folder…** adds a folder of your own `.avs` presets (searched with its subfolders), and **Use
 Bundled AVS Presets Only** drops it again. Right-click for the same preset and auto-cycle controls
 every engine has. The preset, folder and cycle setting persist across launches and are cleared by

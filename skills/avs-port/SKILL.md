@@ -1,6 +1,6 @@
 ---
 name: avs-port
-description: Implementation reference for NullPlayer's AVS (Advanced Visualization Studio) engine — the BSD-3 libavs from grandchild/vis_avs vendored as CAvsCore and run as a ProjectM-peer engine in the Visualizations window, a `.wal` AVS slot and a `.wmz` effects area. Covers the upstream-vs-port split, the patches, build flags and sse2neon, the EEL2 JIT and its entitlement, threading, the stereo audio feed and beat detector, presets, the hosts, the preset editor, licensing and debugging. Use when touching Sources/CAvsCore/, AvsCore.swift, AvsEngine.swift, AvsPresets.swift, Windows/AvsEditor/ or the AVS cases in the visualization hosts.
+description: Implementation reference for NullPlayer's AVS (Advanced Visualization Studio) engine — the BSD-3 libavs from grandchild/vis_avs vendored as CAvsCore and run as a ProjectM-peer engine in the Visualizations window, a `.wal` AVS slot and a `.wmz` effects area. Covers the upstream-vs-port split, the patches, build flags and sse2neon, the EEL2 JIT and its entitlement, threading, the audio feed and beat detector, presets, the hosts, the preset editor, licensing and debugging. Use when touching Sources/CAvsCore/, AvsCore.swift, AvsEngine.swift, AvsPresets.swift, Windows/AvsEditor/ or the AVS cases in the visualization hosts.
 ---
 
 # AVS Port Guide
@@ -26,14 +26,14 @@ AVS is exempt from CLAUDE.md's Winamp-source rule: it is a BSD-licensed visualiz
 | `Sources/CAvsCore/upstream_port/audio_in_darwin.cpp` | Stubs for upstream's audio-input API. NullPlayer feeds audio with `avs_audio_set` (AVS_AUDIO_EXTERNAL). |
 | `Sources/CAvsCore/upstream_port/simd/` | `immintrin.h`, `emmintrin.h`… shims searched before clang's. On arm64 they include sse2neon (v1.8.0, MIT); on x86_64 they `#include_next` the real header. `mmintrin.h` adds the two MMX helpers sse2neon lacks. |
 | `Sources/CAvsCore/include/CAvsCore.h` | The module header: `avs.h` and `avs_editor.h`. |
-| `Sources/NullPlayer/Visualization/AvsCore.swift` | One libavs instance behind a lock (`withHandle`), the audio slot. The beat detector and paced feed (`StandardBeatDetector`, `BeatFeed`) live in `BeatFeed.swift`, shared with NullPlayer-Fractal. |
+| `Sources/NullPlayer/Visualization/AvsCore.swift` | One libavs instance behind a lock (`withHandle`); its audio is a `WaveformPlayout`. The beat detector and paced feed (`StandardBeatDetector`, `BeatFeed`) live in `BeatFeed.swift`, shared with NullPlayer-Fractal. |
 | `Sources/NullPlayer/Visualization/AvsEngine.swift` | The `VisualizationEngine`: render, GL blit, stereo feed, presets. |
 | `Sources/NullPlayer/Visualization/AvsEngine+Menu.swift` | The engine's section of the shared visualization menu and its actions. |
 | `Sources/NullPlayer/Visualization/AvsPresets.swift` | Preset list (bundled, then the user folder, recursive) and the UserDefaults keys. |
 | `Sources/NullPlayer/Windows/AvsEditor/AvsEditorWindowController.swift` | **Edit Preset…**: the component tree, add / duplicate / delete / drag-move, the file buttons. |
 | `Sources/NullPlayer/Windows/AvsEditor/AvsParameterInspector.swift` | One component's parameters as controls built from `avs_parameter_info`. |
-| `Sources/NullPlayer/Resources/AVSPresets/` | Upstream's 35 bundled `.avs` presets. |
-| `Tests/NullPlayerAppTests/AvsCoreSmokeTests.swift` | Every preset loads, saves legacy idempotently and moves; only effects with no implementation load as Unknown Effect; the SuperScope JIT; lock serialisation; the beat detector and the feed's pacing; the inspector builds for every component of every preset. |
+| `Sources/NullPlayer/Resources/AVSPresets/` | Upstream's bundled `.avs` presets, 34 of its 35: "justin - fireworks kaliadascope mk 2" is left out, because its only drawing effects are FyrewurX (below) and it showed black (issue #942). |
+| `Tests/NullPlayerAppTests/AvsCoreSmokeTests.swift` | Every preset loads, saves legacy idempotently and moves; only effects with no implementation load as Unknown Effect; the SuperScope JIT; a SuperScope drawing the current chunk whole and in order; a root Custom BPM setting the beat without swapping; Source Map Movement blending its own rows; lock serialisation; the beat detector and the feed's pacing; the inspector builds for every component of every preset. |
 | `Tests/NullPlayerAppTests/AvsEffectPortTests.swift` | The C ports of the x86 code and Text, by pixels: Convolution blurs a dot, Texer II draws in all ten blend modes, Text draws and cycles, and a Win32-layout Text record round-trips byte for byte. `AvsPresetBuilder` builds a preset through `avs_editor.h` by effect and parameter name. |
 
 ## Build
@@ -74,11 +74,14 @@ Every edit is marked `NullPlayer:` in the source. The list:
   - `e_effectlist.cpp`: `(int)(intptr_t)parm`.
 - **Texer II** (`e_texer2.cpp`): `DrawParticle`'s clipping and texture mapping are shared; where its 32-bit MMX asm starts, anything but i386 calls `texer2_draw_scaled` / `texer2_draw_unscaled` (`upstream_port/texer2_portable.cpp`), byte-exact C ports of the two loop families. They keep the asm's quirks: the min/max select compares RGB unsigned and the fourth byte signed, the two loops order min/max operands and weight the adjustable blend differently, and masked multiply filters the product. One deliberate difference: the asm's scaling loop read one texel past the image at the last column and row; the port clamps to the last texel. `EMMS` is i386 only. `e_texer2_macros.h` uses `lrint` in place of its GCC asm `RoundToInt`.
 - **Convolution Filter** (`e_convolution.cpp`): the 32-bit x86 JIT stays on i386; elsewhere `render` plans a `Convolution_Portable` (`upstream_port/convolution_portable.cpp`) when `need_draw_update` is set, as the JIT is rebuilt, and applies it per frame. It does what the generated code does: 16-bit lanes, wrapping sums when a side's weights sum under 256 and saturating otherwise, edge rows and columns clamped as the JIT's loads were, the second pass's rotated taps, in-place filtering when no weight precedes the centre. A diff from Winamp here is a port defect.
-- **Legacy APE aliases** (`effect_library.cpp`): `Winamp Starfield v1` and `Winamp Mosaic v1` load as the built-in Starfield and Mosaic, whose config records they match byte for byte (36 and 28 bytes). `FunkyFX FyrewurX v1` has no implementation and stays Unknown Effect; re-creating it for two bundled presets was decided against (2026-11-13).
+- **Legacy APE aliases** (`effect_library.cpp`): `Winamp Starfield v1` and `Winamp Mosaic v1` load as the built-in Starfield and Mosaic, whose config records they match byte for byte (36 and 28 bytes). `FunkyFX FyrewurX v1` has no implementation and stays Unknown Effect; re-creating it was decided against (2026-11-13). "justin - steve likes it" keeps it and still draws through its other effects; the fireworks preset, which drew only with it, is not bundled.
+- **`E_Root` render results** (`e_root.cpp`, both `render` and `render_with_context`): bit 0 of an effect's result is the framebuffer swap, and Custom BPM's `SET_BEAT` / `CLR_BEAT` set the beat for the effects after it, as `E_EffectList` already did. Upstream swapped on any non-zero result, so a Custom BPM at the root swapped every frame and never changed the beat: "justin - pretty dots" drew black and "justin - fireworks kaliadascope mk 2" flickered between two stale frames (issue #942). Those were the only bundled presets with one at the root; fireworks was then plain black and is no longer bundled (see *File layout*).
+- **Movement Source Map, 50/50** (`e_movement.cpp` `smp_render`): the 50/50 pass starts again at the thread's first row. Upstream added the slice offset to `src` after the source-map loop had already carried it past the slice, so the blend read the wrong rows and, on the last (or only) thread, a frame's worth of memory past the framebuffer: "lone - Wind in mind", the only bundled preset with it, drew a static banded background (issue #942).
 - **`E_Root::swap`** (`e_root.h`): `Effect::swap` moved the children but not the config, so a loaded preset kept the previous preset's Clear flag and metadata. `E_Root` swaps its config too.
 - **Text** is added to the library (`MAKE_EFFECT_LIB_ENTRY(Text)`), from `upstream_port/`.
 - `e_blitterfeedback.cpp`: the stale `BLEND4` is renamed to `blend_bilinear_2x2`.
 - **All 54 `PUT_INT` macros:** `((y) >> N)`. Without the parentheses, Roto Blitter's legacy save wrote the wrong bytes, and a save then load was not idempotent.
+- **`Audio::get`** (`audio.cpp`): copies the newest 576 samples of the 1024-sample ring into the 576-sample `osc` buffers, newest last. Upstream copied the whole ring, overrunning them into the next fields, and began at the oldest sample, so the waveform drew mostly older audio, cut and reversed (issue #942). The FFT is sized to match: 576 samples in, 512 bins out (md_fft needs a power of two), 0 to Nyquist, where upstream's 1024-in, 1024-out read and wrote past the same buffers. The last 64 spectrum values stay zero.
 - `instance.h` `EelState`: `global_ram`, `visdata`, `log_errors` and the hooks are initialised. Freeing an uninitialised `global_ram` aborted.
 - Debug output removed:
   - `audio.cpp`: a printf per audio buffer.
@@ -96,7 +99,7 @@ The entitlement is in `scripts/DeveloperID.entitlements`, which `build_dmg.sh` s
 libavs is not thread-safe. `AvsCore` serialises the render and every `avs_editor.h` call through `withHandle`, under one lock.
 
 - **Render thread** (the host's GL render thread): `AvsEngine.renderFrame` renders under the lock, uploads to a texture, and blits.
-- **Audio tap thread:** the `.audioStereoPCMFullDataUpdated` observer only stores into `AvsAudioSlot`, a lock, an assignment and an unlock. It never takes the core lock.
+- **Audio tap thread:** the `.audioWaveform576DataUpdated` observer only queues the chunk in the `WaveformPlayout` and the `BeatFeed`, each a lock and an append. It never takes the core lock.
 - **Main thread:** preset state (`presets`, `currentIndex`) and the menu actions. A preset load takes the core lock and blocks one frame.
   - `init` (render thread) scans the preset list and loads the saved preset before the engine is shared, so a `.wmz` host can apply a preset number at once. It posts nothing and saves nothing.
   - `reloadPresets` (folder change, editor save) scans on a background queue and publishes the list on main. `selectPreset` and `reloadPresets` assert main with `dispatchPrecondition`.
@@ -107,18 +110,17 @@ More than one `AvsEngine` can exist at once (the Visualizations window and a ski
 
 ## Audio and beats
 
-`avs_audio_set` takes the stereo buffer with an end sample time that must increase. `AvsCore` passes the running count of frames it has fed.
+**AVS hears Winamp's own vis block:** the 576-sample, 8-bit chunks of `.audioWaveform576DataUpdated`, every sample of the music. `AvsCore.audio` is a `WaveformPlayout`, which plays them out at the music's pace; each frame `renderFrame` feeds the chunk current at `nowMs` to `avs_audio_set` (as floats, `(v - 128) / 127`), with an end sample time that must increase, the running count of samples fed. A chunk still current is fed again, which is harmless: libavs reads only the newest 576 samples. Past `WaveformPlayout.silenceTimeout` with no chunk the feed is silence, so a paused track draws a flat line.
 
-AVS's FFT reads the newest 576 samples whatever the rate, so at 96 kHz the spectrum is compressed (576 samples is 6 ms).
+The feed used to be the full-rate stereo feed: the first 2048 frames of each tap buffer, which arrives about ten times a second with about 4410 frames. At 60 fps six frames in a row drew the same samples, and a waveform that froze and jumped was issue #942.
+
+AVS's FFT reads those 576 samples whatever the rate, so at 96 kHz the spectrum is compressed (576 samples is 6 ms).
 
 The engine takes its audio itself, registering as `"avsEngine"` on main and releasing on `cleanup`:
-- the full-rate stereo feed (`addFullStereoConsumer`), for `avs_audio_set`;
-- the 576-sample waveform feed (`addWaveformConsumer`), for the standard beat detector;
+- the 576-sample waveform feed (`addWaveformConsumer`), for the audio and the standard beat detector;
 - aubio's beats (`addBeatConsumer`, `.audioBeatsUpdated`), for advanced detection.
 
 Its `addPCMMono` is empty, because the host only hands engines mono audio.
-
-The full-rate stereo feed is the newest 2048 frames of each tap buffer, and the tap delivers about 4410 frames ten times a second. A detector reading the newest 576 samples per frame heard one 13 ms slice in every 100 ms and missed most beats, so beats come from feeds that carry every sample.
 
 **Beat detection:** libavs's `AVS_BEAT_INTERNAL` is a stub, because upstream left beat detection in the Winamp frontend.
 - The instance runs with `AVS_BEAT_EXTERNAL`.
@@ -221,4 +223,4 @@ For anything that only shows on screen (a preset drawing wrong, stutter, a host 
 - **Uninitialised reads:** run the tests with `MallocPreScribble=1 MallocScribble=1`.
 - **Beats:** `AVS_BEAT_TRACE=1` (DEBUG) logs `AVS-BEAT t=<ms>` for every frame with a beat from the selected source (Beat Detection menu); the intervals show whether it is regular.
 - **Stutter:** time `core.renderFrame` before anything else. A debug build that lost `-O2` renders at about 13 fps.
-- **A one-off fullscreen crash (2026-11-14, not reproduced):** `EXC_BAD_ACCESS` reading past a buffer in `blend_5050_rgb0_8_c` ← `E_Movement::smp_render` (`e_movement.cpp:503`) ← `AvsEngine.renderFrame`, on Classic's Visualizations window just after the engine was switched to AVS and F pressed (the frame grows to the fullscreen size). Three more fullscreen round trips on AVS in the same window did not crash. If it comes back, suspect a Movement buffer still sized for the old frame on the first render at the new size; the report was `~/Library/Logs/DiagnosticReports/NullPlayer-2026-11-14-085713.ips`.
+- **The one-off fullscreen crash of 2026-11-14** (`EXC_BAD_ACCESS` in `blend_5050_rgb0_8_c` ← `E_Movement::smp_render`, `e_movement.cpp:503`) matches the Source Map 50/50 pass reading past the framebuffer, fixed under *Patches* (the preset showing was not recorded, so this is the likely cause, not a proven one); the report was `~/Library/Logs/DiagnosticReports/NullPlayer-2026-11-14-085713.ips`.
