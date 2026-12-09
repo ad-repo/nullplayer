@@ -74,6 +74,48 @@ final class AIMPSkinVisibilityLoopTests: XCTestCase {
         }
     }
 
+    func testKeysForEitherSideKeepSwappingThem() throws {
+        // Loreen's equalizer and playlist keys, each bound to its panel's `Visibility`, toggle it
+        // (`override` to the opposite of what it reads, then a settle). Showing one hides the other
+        // through its binding, as AIMP pushes a change on: a key's override of the other side does
+        // not stand over it (both shown, the playlist drawn over the equalizer, the equalizer key
+        // seemingly dead).
+        let skin = try skin(panel("Playlist", reads: "Equalizer") + panel("Equalizer", reads: "Playlist"))
+        var state = AIMPSkinState()
+        for (key, expected) in [("Equalizer", [false, true]), ("Playlist", [true, false]), ("Equalizer", [false, true]),
+                                ("Playlist", [true, false]), ("Playlist", [false, true]), ("Equalizer", [true, false])] {
+            let flow = AIMPSkinDataflow(skin: skin, host: .init(), state: state)
+            state.override(.visible, of: key, to: flow.value(key, "Visibility") == 0, flow: flow)
+            state.handBack(.visible, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+            XCTAssertEqual(try shown(skin, ["Playlist", "Equalizer"], state: state), expected, "after the \(key) key")
+        }
+    }
+
+    func testAScriptSettingOneSideAfterAKeyOnTheOtherHolds() throws {
+        // The playlist key hides the playlist (the equalizer shows by its binding); a script then
+        // sets the equalizer shown. Nothing moves, and nothing hands the script's set back.
+        let skin = try skin(panel("Playlist", reads: "Equalizer") + panel("Equalizer", reads: "Playlist"))
+        var state = AIMPSkinState()
+        for (name, value) in [("Playlist", false), ("Equalizer", true)] {
+            state.override(.visible, of: name, to: value, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+            state.handBack(.visible, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+            XCTAssertEqual(try shown(skin, ["Playlist", "Equalizer"], state: state), [false, true], "\(name) set \(value)")
+        }
+        XCTAssertEqual(state.script["Equalizer"].visible, true, "the script's set holds")
+    }
+
+    func testAKeyInALoopOfFourHandsBackTheWholeLoop() throws {
+        // A = not D, B = not A, C = not B, D = not C: A and C are not neighbours, yet showing one
+        // hands the other back, so the loop alternates from what was set last.
+        let skin = try skin(panel("A", reads: "D") + panel("B", reads: "A") + panel("C", reads: "B") + panel("D", reads: "C"))
+        var state = AIMPSkinState()
+        for (name, value, expected) in [("A", true, [true, false, true, false]), ("C", false, [false, true, false, true])] {
+            state.override(.visible, of: name, to: value, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+            state.handBack(.visible, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+            XCTAssertEqual(try shown(skin, ["A", "B", "C", "D"], state: state), expected, "\(name) set \(value)")
+        }
+    }
+
     func testAKeysOverrideIsHandedBackAsTheOtherSideMoves() throws {
         // The equalizer, shown by its key, goes back to its binding once a script hides the
         // playlist: its binding's reading moved (from hidden to shown) for a reason of its own.

@@ -22,5 +22,13 @@ extension AIMPSkinDataflow {
 extension AIMPSkinState.Held where Value == Bool, Gate == Double {
     /// Shown or hidden over `Visibility` bindings (`visibilityGate`), as a script, a close or a menu
     /// sets it.
-    static var visible: Self { .init(field: \.visible, gate: \.visibleGate) { $0.visibilityGate($1) } }
+    /// Setting one item of a loop of `Visibility` bindings (`AIMPSkinIndex.loopPartners`) hands
+    /// the others back to their bindings, which then read it: AIMP pushes the change on. Left set,
+    /// Loreen's equalizer key, then its playlist key, left both panels shown, the playlist drawn
+    /// over the equalizer and the equalizer key toggling it unseen.
+    static var visible: Self {
+        var held = Self(field: \.visible, gate: \.visibleGate) { $0.visibilityGate($1) }
+        held.releases = { flow, name in flow.skin.index.loopPartners[name] ?? [] }
+        return held
+    }
 }

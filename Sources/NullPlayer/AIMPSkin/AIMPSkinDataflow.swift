@@ -167,9 +167,15 @@ struct AIMPSkinDataflow {
     /// bindings run, as AIMP 5.40 runs them once in document order: Loreen's playlist panel, first,
     /// reads its equalizer panel as saved (hidden) and shows; the equalizer then reads the shown
     /// playlist and hides. Read round the loop instead, both came out alike.
+    /// An item of the loop a key or script has set (`state.script[_].visible`) cuts it there
+    /// instead: the change goes on round from it, as AIMP pushes it (Loreen's playlist key hides
+    /// the playlist; the equalizer, reading it, shows; the playlist's own binding is not read).
+    /// Only a loop that misses every set item is cut by document order.
     func value(of link: AIMPSkinLink, gating item: String?, depth: Int = 0) -> Double {
         guard let item, case .item(let other) = link.read, skin.index.loopReads[item]?.contains(other) == true,
               fileValue(link) == nil else { return value(of: link, depth: depth) }
+        let set = (skin.index.loopPartners[item] ?? []).union([item]).filter { state.script[$0].visible != nil }
+        if !set.isEmpty, !skin.index.loopReaches(other, item, avoiding: set) { return value(of: link, depth: depth) }
         return link.shaped(ownVisibility(other, depth: depth) ?? startValue(other, depth: depth))
     }
 

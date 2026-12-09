@@ -31,6 +31,11 @@ struct AIMPSkinIndex: Sendable {
     /// as saved), and the earlier ones as their bindings left them (`AIMPSkinDataflow.gatesOpen`).
     var loopReads: [String: Set<String>] = [:]
     var loopItems: Set<String> = []
+    /// By loop item, the others in loops with it: showing or hiding one by a key or script pushes
+    /// on through their bindings, as AIMP's does (`AIMPSkinState.Held.visible`).
+    var loopPartners: [String: Set<String>] = [:]
+    /// The loops' items each one's `Visibility` bindings read directly.
+    var loopGraph: [String: Set<String>] = [:]
     /// The companions' names.
     var companions: Set<String> = []
     /// The companion windows a counter shows and hides as it turns, by counter: `Schema.xml`'s entry
@@ -317,6 +322,22 @@ struct AIMPSkinIndex: Sendable {
                 if (order[source] ?? -1) >= at { loopReads[reader, default: []].insert(source) }
             }
         }
+        for item in loopItems { loopGraph[item] = (reads[item] ?? []).intersection(loopItems) }
+        // The rest of each one's loops: every other it reaches that reaches it back.
+        for item in loopItems {
+            loopPartners[item] = Set(loopItems.filter { $0 != item && reaches(item, $0) && reaches($0, item) })
+        }
+    }
+
+    /// Whether `from` reads its way round to `target` through loop items other than `cut`.
+    func loopReaches(_ from: String, _ target: String, avoiding cut: Set<String>) -> Bool {
+        var seen: Set<String> = [], queue = [from]
+        while let next = queue.popLast() {
+            if next == target { return true }
+            guard !cut.contains(next), seen.insert(next).inserted else { continue }
+            queue += loopGraph[next] ?? []
+        }
+        return false
     }
 
     /// The form called `name`, read; the main form for nil.
