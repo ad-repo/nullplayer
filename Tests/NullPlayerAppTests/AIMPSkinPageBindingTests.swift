@@ -188,6 +188,41 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertEqual(engine.state.script["FF"].visible, true)
     }
 
+    /// A key's or click's turn of a group its pages' bindings turn holds, as before: only a turn a
+    /// script's shown page made is handed back as a page comes on.
+    func testAKeysTurnOfAGatedGroupHoldsAsAPageComesOn() throws {
+        let engine = Self.engine(on: try Self.seekSkin())
+        engine.loaded()
+        engine.setCounter("APLD", to: 1)
+        engine.state.turn("Seek", to: 1, mirroring: true, flow: engine.flow)
+        engine.settle()
+        engine.setCounter("APLD", to: 0)
+        engine.settle()
+        XCTAssertEqual(engine.state.script["Seek"].activePage, 1, "held as Null comes on")
+        XCTAssertEqual(Self.shown(engine), ["Prev"])
+    }
+
+    /// A job's hand-back, worked out off the main actor, leaves a turn a click made meanwhile; a
+    /// script's own turn is still theirs.
+    func testAJobsHandBackLeavesATurnMadeWhileItRan() throws {
+        let skin = try Self.skin(follow: true)
+        let engine = Self.engine(on: skin)
+        engine.loaded()
+        engine.state.turn("Function", to: 1, mirroring: true, flow: engine.flow)
+        var job = engine.state
+        job.release(.page, of: "Function")
+        let handedBack = AIMPSkinState.Changes(from: engine.state, to: job)
+        var scripted = engine.state
+        scripted.turn("Function", to: 0, mirroring: false, flow: engine.flow)
+        let turned = AIMPSkinState.Changes(from: engine.state, to: scripted)
+        engine.state.turn("Function", to: 2, mirroring: true, flow: engine.flow)
+        var state = engine.state
+        handedBack.apply(to: &state)
+        XCTAssertEqual(state.script["Function"].activePage, 2, "the click made while the job ran stands")
+        turned.apply(to: &state)
+        XCTAssertEqual(state.script["Function"].activePage, 0, "a script's own turn is theirs")
+    }
+
     // MARK: - Helpers
 
     /// `statement` run once as a script on `engine`, then settled.

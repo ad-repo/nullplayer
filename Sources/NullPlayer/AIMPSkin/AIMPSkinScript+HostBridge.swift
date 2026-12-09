@@ -296,12 +296,9 @@ extension AIMPSkinScript.Run {
             // load, show page after page of theirs, and AIMP 5.40 opens them on their first.
             // Only a group with no `ActivePage` binding (that turns it, unmeasured in AIMP over
             // one), to a page its bindings leave on (turned to one they hide, the group showed none).
-            if value.number != 0, let tab = skin.index.tabOf[name], let pages = skin.index.groups[tab.group],
-               skin.index.pageGates[tab.group] != nil, flow.pageLink(tab.group) == nil, flow.pageIsOn(tab.group, page: tab.index) {
-                // The pages a script showed before go with the rest: one page shows.
-                for page in pages where engine.state.script[page].visible == true { engine.state.release(.visible, of: page) }
-                engine.state.release(.visible, of: name)
-                engine.state.turn(tab.group, to: tab.index, mirroring: false, flow: flow)
+            if value.number != 0, let tab = skin.index.tabOf[name], skin.index.pageGates[tab.group] != nil,
+               flow.pageLink(tab.group) == nil, flow.pageIsOn(tab.group, page: tab.index) {
+                engine.state.showPage(tab, flow: flow)
             } else {
                 // Holds until its `Visibility` bindings next change from where they stand now
                 // (`AIMPSkinState+Overrides`).

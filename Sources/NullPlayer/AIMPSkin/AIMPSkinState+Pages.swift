@@ -38,13 +38,17 @@ extension AIMPSkinDataflow {
 
 extension AIMPSkinState.Held where Value == Int, Gate == Int {
     /// A tabbed group's page, turned over what turns it otherwise: its `ActivePage` binding
-    /// (`boundPage`), handed back as that reads another page; else its pages' own `Visibility`
-    /// bindings (`pagesShownByBindings`), handed back as one of them comes on, showing it. A page
-    /// going off turns nothing: Sharp GF-777's seek group stays on `FF` as `Null` goes off when its
-    /// APLD count is set, and goes back to `Null` as the count is back at 0 (#939).
+    /// (`boundPage`), handed back as that reads another page. A turn a script's shown page made
+    /// (`showPage(_:flow:)`) is handed back as one of the group's pages comes on by its own
+    /// `Visibility` bindings (`pagesShownByBindings`); the group then shows the first page they
+    /// leave on (`shownPage`). A page going off turns nothing: Sharp GF-777's seek group stays on
+    /// `FF` as `Null` goes off when its APLD count is set, and goes back to `Null` as the count is
+    /// back at 0 (#939). Any other turn of a group with no `ActivePage` binding records no reading
+    /// and holds, as before: its pages' reading is read only once a shown page recorded one.
     static var page: Self {
         .init(field: \.activePage, gate: \.pageGate, reading: { flow, group in
-            flow.pageLink(group) != nil ? flow.boundPage(group) : flow.pagesShownByBindings(group)
+            if flow.pageLink(group) != nil { return flow.boundPage(group) }
+            return flow.state.script[group].pageGate != nil ? flow.pagesShownByBindings(group) : nil
         }, handsBack: { flow, group, last, now in
             flow.pageLink(group) != nil ? last != now : now & ~last != 0
         })
@@ -65,5 +69,13 @@ extension AIMPSkinState {
               let other = index.tabOf[mirror] else { return }
         release(.page, of: other.group)
         override(.page, of: other.group, to: other.index, flow: flow)
+    }
+
+    /// Turns `tab`'s group to the page a script showed, handed back as one of its pages comes on by
+    /// its bindings (`Held.page`); the pages a script showed before go with the rest: one page shows.
+    mutating func showPage(_ tab: (group: String, index: Int), flow: AIMPSkinDataflow) {
+        for page in flow.skin.index.groups[tab.group] ?? [] where script[page].visible == true { release(.visible, of: page) }
+        turn(tab.group, to: tab.index, mirroring: false, flow: flow)
+        script[tab.group].pageGate = flow.pagesShownByBindings(tab.group)
     }
 }

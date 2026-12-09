@@ -26,10 +26,9 @@ extension AIMPSkinState {
         /// here would lose what the scripts change in it (`AIMPSkinStateChangesTests` sets every one).
         private static let fields: [Field] = [
             .records(\.script.objects, [
-                .of(\.activePage), .of(\.counter), .of(\.visible), .of(\.autoHidden), .of(\.properties),
-                .of(\.expression), .of(\.docked), .of(\.parent), .of(\.timerEnabled), .of(\.timerInterval),
-                .of(\.timerGate), .of(\.margins), .of(\.text), .of(\.scrollTop), .of(\.visibleGate),
-                .of(\.pageGate),
+                .held(\.activePage, \.pageGate), .of(\.counter), .held(\.visible, \.visibleGate), .of(\.autoHidden),
+                .of(\.properties), .of(\.expression), .of(\.docked), .of(\.parent), .of(\.timerEnabled),
+                .of(\.timerInterval), .of(\.timerGate), .of(\.margins), .of(\.text), .of(\.scrollTop),
             ]),
             .keyed(\.script.resourceLinks), .keyed(\.script.config), .keyed(\.script.variables), .whole(\.script.visualMode),
             .records(\.animation.objects, [
@@ -92,6 +91,25 @@ extension AIMPSkinState {
                     let value = new[keyPath: path]
                     guard old[keyPath: path] != value else { return nil }
                     return { $0[keyPath: path] = value }
+                }
+            }
+
+            /// A field held over bindings and its recorded reading (`AIMPSkinState.Held`), changed as
+            /// one: a script's own new value is theirs, as any part's; a hand-back or a reading
+            /// recorded applies only to the hold the job started from, not to one a click or key
+            /// took on the main actor while it ran (Sharp GF-777's function switch clicked twice).
+            static func held<Value: Equatable & Sendable, Gate: Equatable & Sendable>(
+                _ field: WritableKeyPath<Record, Value?> & Sendable, _ gate: WritableKeyPath<Record, Gate?> & Sendable
+            ) -> Part {
+                Part { old, new in
+                    let was = (old[keyPath: field], old[keyPath: gate]), now = (new[keyPath: field], new[keyPath: gate])
+                    guard was != now else { return nil }
+                    let theirs = now.0 != nil && now.0 != was.0
+                    return { record in
+                        guard theirs || (record[keyPath: field], record[keyPath: gate]) == was else { return }
+                        record[keyPath: field] = now.0
+                        record[keyPath: gate] = now.1
+                    }
                 }
             }
         }
