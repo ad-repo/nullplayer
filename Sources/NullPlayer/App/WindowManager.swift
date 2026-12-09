@@ -7148,7 +7148,8 @@ class WindowManager {
         findDockedWindows(to: window, among: groupMovableWindows())
     }
 
-    private func findDockedWindows(to window: NSWindow, among candidateWindows: [NSWindow]) -> [NSWindow] {
+    /// The windows among `candidateWindows` docked to `window`, directly or through each other.
+    func findDockedWindows(to window: NSWindow, among candidateWindows: [NSWindow]) -> [NSWindow] {
         guard candidateWindows.contains(where: { $0 === window }) else { return [] }
         
         var dockedWindows: [NSWindow] = []

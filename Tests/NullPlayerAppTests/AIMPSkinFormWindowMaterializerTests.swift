@@ -381,6 +381,46 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(window.frame.minY, deck.frame.maxY)
     }
 
+    /// A form hidden docked to the deck shows again docked to it, wherever the deck went meanwhile, as
+    /// it would have gone with the deck shown: Sharp GF-777's antenna hides folded and rises on radio
+    /// over the deck the user moved (it rose where the deck had stood, #939). One hidden apart shows
+    /// where it stood (`testAFormHiddenAsTheDecksCanvasMovesReopensWhereItStood`).
+    func testAFormHiddenDockedToTheDeckShowsAgainDockedWhereverTheDeckWent() throws {
+        let store = store()
+        let (materializer, runtime) = try make(store, antenna: .fixed)
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Antenna"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        let window = try XCTUnwrap(materializer.window(for: "Antenna"))
+        XCTAssertEqual(window.frame.minY, deck.frame.maxY, "flush on the deck")
+        let fromDeck = window.frame.minX - deck.frame.minX
+        materializer.recordPlaces()
+        let kept = try XCTUnwrap(store.offset(window: "Antenna"))
+        runtime.state.script["Antenna"].visible = false
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertFalse(window.isVisible)
+
+        deck.setFrameOrigin(NSPoint(x: deck.frame.minX - 150, y: deck.frame.minY + 60))
+        materializer.recordPlaces()
+        XCTAssertEqual(store.offset(window: "Antenna"), kept, "hidden docked: not kept from where its window was left")
+        runtime.state.script["Antenna"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(window.frame.minY, deck.frame.maxY, "flush on the moved deck")
+        XCTAssertEqual(window.frame.minX - deck.frame.minX, fromDeck)
+        XCTAssertEqual(store.offset(window: "Antenna"), kept, "kept once shown, from the deck it stands on")
+
+        // Once shown, it is placed afresh only by a hide docked: hidden again apart, it stays put.
+        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: window.frame.minY + 200))
+        let stood = window.frame.origin
+        runtime.state.script["Antenna"].visible = false
+        materializer.update(runtime.flow, deck: deck)
+        deck.setFrameOrigin(NSPoint(x: deck.frame.minX + 40, y: deck.frame.minY))
+        runtime.state.script["Antenna"].visible = true
+        materializer.update(runtime.flow, deck: deck)
+        XCTAssertEqual(window.frame.origin, stood, "apart: where it stood")
+    }
+
     func testTeardownLeavesTheDeck() throws {
         let (materializer, runtime) = try make(store())
         try waitForContent(materializer, runtime)
