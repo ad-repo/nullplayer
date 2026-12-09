@@ -135,10 +135,10 @@ struct AIMPSkinTarget: Equatable, Sendable {
         return mask.covers(x, y)
     }
 
-    /// The grey of the mask pixel under `point`, nil where the mask is clear or there is none
-    /// (`AIMPAlphaMask.grey`).
+    /// The grey of the mask pixel under `point`, nil where the mask is clear, the point is off
+    /// the part in sight (a drag past the lever's end), or there is no mask (`AIMPAlphaMask.grey`).
     func maskGrey(at point: CGPoint) -> Double? {
-        guard let mask, let (x, y) = maskPixel(at: point) else { return nil }
+        guard isInSight(at: point), let mask, let (x, y) = maskPixel(at: point) else { return nil }
         return mask.grey(x, y)
     }
 

@@ -7,7 +7,7 @@ import XCTest
 /// switch and Pioneer CT-F1000's TAPE switch (ad-repo/nullplayer#944), not stepped a position a click.
 @MainActor
 final class AIMPSkinMaskedSelectorTests: XCTestCase {
-    /// The mask's rows, top down, from row 2 of a 10 × 16 lever, in columns 3–6.
+    /// The mask's rows, top down, from row 2 of a 10 × 16 lever (columns from the right of a 16 × 10 one).
     private static let rows: [UInt8] = [255, 230, 192, 191, 128, 127, 64, 63, 0]
 
     /// A press reads round(grey / 255 × (pages − 1)), white the last page; pressing the page it
@@ -37,6 +37,43 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         view.pick(lever, at: CGPoint(x: 0.5, y: 10.5))
         runtime.tick()
         XCTAssertEqual(runtime.flow.activePage("Function"), 2, "a drag off the track leaves it")
+    }
+
+    /// A point past the lever's end reads nothing, though the mask's last column is drawn: a drag
+    /// off the end leaves it where it was.
+    func testAPointPastTheLeversEndReadsNothing() throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true, track: 0...9))
+        defer { runtime.stop() }
+        let lever = try XCTUnwrap(Self.lever(view))
+        XCTAssertNotNil(lever.maskGrey(at: CGPoint(x: 9.5, y: 4.5)), "the last column, drawn")
+        XCTAssertNil(lever.maskGrey(at: CGPoint(x: 12, y: 4.5)), "past the right end")
+        XCTAssertNil(lever.maskGrey(at: CGPoint(x: 4.5, y: 17)), "past the foot")
+    }
+
+    /// A drag hands a key's press only to a selector's drawn pixels: a key over its clear part
+    /// keeps its click.
+    func testADragHandsAPressToASelectorOnlyOnItsMask() throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true))
+        defer { runtime.stop() }
+        XCTAssertNil(view.draggable(at: CGPoint(x: 0.5, y: 6.5)), "beside the track")
+        XCTAssertEqual(view.draggable(at: CGPoint(x: 4.5, y: 6.5))?.name, "Lever", "on the track")
+    }
+
+    /// A counter knob of more than 12 positions still turns by dragging.
+    func testACounterOfManyPositionsStillTurnsByDragging() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="40,20"/></properties>
+          <controls>
+            <control class="SliderMasked" name="Lever"><properties><property name="Bindings"><link Source="Tone" SourcePin="Position" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, files: [("Lever.Skin.img", Self.strip(positions: 3, horizontal: false))],
+        schema: #"<providers><provider name="Tone" class="LogicalOperatorCounter"><properties><property name="Module" value="13"/></properties></provider></providers>"#)
+        let (view, runtime) = try Self.open(skin)
+        defer { runtime.stop() }
+        XCTAssertEqual(try XCTUnwrap(Self.lever(view)).kind, .knob(provider: .named("Tone")))
     }
 
     /// The wheel still steps it a notch.
@@ -98,8 +135,8 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     // MARK: - Helpers
 
     /// A 3-page group `Function` with a 10 × 16 lever over it; `mask`, its strip ends in a grey
-    /// mask, else in one more coloured picture.
-    private static func groupSkin(mask: Bool) throws -> AIMPSkin {
+    /// mask (drawn across `track`), else in one more coloured picture.
+    private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6) throws -> AIMPSkin {
         try AIMPSkinScriptTests.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
@@ -111,13 +148,13 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
               <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"/></properties></control>
           </controls>
         </item></items></layout>
-        """, files: [("Lever.Skin.img", strip(positions: 3, horizontal: false, coloured: !mask))])
+        """, files: [("Lever.Skin.img", strip(positions: 3, horizontal: false, coloured: !mask, track: track))])
     }
 
     /// A lever strip: `positions` flat pictures, then its mask, `rows` greys from row 2 (column 2
-    /// from the left, read right to left, for a horizontal one) along a 4-px track, clear
-    /// elsewhere. `coloured`, the last frame is a red picture instead.
-    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false) -> Data {
+    /// from the right, for a horizontal one), drawn across `track` and clear elsewhere.
+    /// `coloured`, the last frame is a red picture instead.
+    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false, track: ClosedRange<Int> = 3...6) -> Data {
         let (width, height) = horizontal ? (16, 10) : (10, 16)
         let frames = positions + 1
         var pixels = Data(count: width * height * frames * 4)
@@ -130,7 +167,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
                         let (along, across) = horizontal ? (width - 1 - x, y) : (y, x)
                         let row = along - 2
                         rgba = coloured ? [255, 0, 0, 255]
-                            : (3...6).contains(across) && rows.indices.contains(row) ? [rows[row], rows[row], rows[row], 255] : [0, 0, 0, 0]
+                            : track.contains(across) && rows.indices.contains(row) ? [rows[row], rows[row], rows[row], 255] : [0, 0, 0, 0]
                     }
                     pixels.replaceSubrange(pixels.startIndex + at ..< pixels.startIndex + at + 4, with: rgba)
                 }

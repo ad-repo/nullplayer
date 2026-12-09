@@ -108,7 +108,7 @@ enum AIMPSkinProbe {
         let clickable = ([view] + companions).flatMap { owner in (owner.drawnFrame?.targets ?? []).map { (owner, $0) } }.filter { _, target in
             switch target.kind {
             case .action(let action): return !unsafe.contains(action.name)
-            case .page, .handler, .counter, .toggle, .setValue: return true
+            case .page, .handler, .counter, .toggle, .setValue, .pick: return true
             default: return false
             }
         }
@@ -116,7 +116,9 @@ enum AIMPSkinProbe {
         func pressAll() {
             for (owner, target) in clickable where !looped {
                 clicked += 1
-                owner.activate(target, at: .zero)
+                // A masked selector is set where it is pressed; stepped a notch by the wheel, it
+                // takes each position in turn, as a click stepped it before (#944).
+                if case .pick = target.kind { owner.wheel(over: target, steps: 1) } else { owner.activate(target, at: .zero) }
                 // The tick a click schedules runs on the next turn of the run loop, at the same
                 // moment, as in the app.
                 runtime.tick()

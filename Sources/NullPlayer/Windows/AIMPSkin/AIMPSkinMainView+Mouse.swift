@@ -324,11 +324,14 @@ extension AIMPSkinMainView {
     /// A masked selector set to the position its mask's grey reads at `point` (skin pixels): of
     /// `positions`, round(grey / 255 × (positions − 1)), white the last, as AIMP 5.40 sets Sharp
     /// GF-777's and Pioneer CT-F1000's levers to the grey's nearest position (#944). A point on
-    /// clear mask (a drag past the lever's track) leaves it, as does the position it already has.
+    /// clear mask (a drag past the lever's track) leaves it, as does the position it already has
+    /// or was last set to in this press.
     func pick(_ target: AIMPSkinTarget, at point: CGPoint) {
         guard case .pick(let selection, let positions) = target.kind, positions > 1, let grey = target.maskGrey(at: point),
               let runtime else { return }
         let position = Int((grey / 255 * Double(positions - 1)).rounded())
+        guard position != press.picked else { return }
+        press.picked = position
         switch selection {
         case .page(let group):
             if runtime.flow.activePage(group) != position { runtime.showPage(group, position) }
@@ -361,9 +364,14 @@ extension AIMPSkinMainView {
         return (name, module, position)
     }
 
-    /// The topmost knob, slider or seek bar under a point.
+    /// The topmost knob, slider, selector or seek bar under a point; a masked selector only on its
+    /// mask's drawn pixels, so a key in its clear part keeps its click.
     func draggable(at point: CGPoint) -> AIMPSkinTarget? {
-        inputFrame?.targets.last { $0.kind.isDraggable && $0.isInSight(at: point) }
+        inputFrame?.targets.last { target in
+            guard target.kind.isDraggable else { return false }
+            if case .pick = target.kind { return target.hit(point) }
+            return target.isInSight(at: point)
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {

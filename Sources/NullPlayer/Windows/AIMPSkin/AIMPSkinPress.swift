@@ -15,6 +15,9 @@ final class AIMPSkinPress {
     private(set) var handedOver: AIMPSkinTarget?
     /// Where a knob's drag started, in window points, and its value then.
     var knobStart: (point: NSPoint, value: Double)?
+    /// The position a masked selector was last set to in this press: a drag over one grey band
+    /// sets it once, though the change lands later, off the main thread (`AIMPSkinMainView.pick`).
+    var picked: Int?
     private var holdTimer: Timer?
     /// Set once a hold has acted: letting go then does not click.
     private(set) var holdFired = false
@@ -29,6 +32,7 @@ final class AIMPSkinPress {
         self.under = under
         handedOver = nil
         holdFired = false
+        picked = nil
     }
 
     /// The knob or slider under the key, once the pointer (window points) is more than 3 points

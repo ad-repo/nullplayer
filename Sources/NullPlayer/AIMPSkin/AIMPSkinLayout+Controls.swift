@@ -421,7 +421,8 @@ extension AIMPSkinLayout {
         // Its last frame is a mask grey by angle or along the lever, not one more picture of it
         // (`AIMPSkinPixels.Strip.lastFrameGrey`).
         let masked = image.map { $0.lastFrameGrey && !$0.lastFrameFlat } ?? false
-        let mask = masked ? AIMPAlphaMask.shared(image?.frame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) } : nil
+        // Read untinted: a skin colour (`AllowColoration`) would shift the grey a selector reads.
+        let mask = masked ? AIMPAlphaMask.shared(image?.untintedFrame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) } : nil
         func picked(_ selection: AIMPSkinTarget.Kind.Selection, of positions: Int, else stepped: AIMPSkinTarget.Kind) -> [AIMPSkinTarget] {
             guard let mask else { return target(stepped) }
             var picker = AIMPSkinTarget(control: control.id, name: name, kind: .pick(selection, positions: positions), rect: rect, mask: mask)
