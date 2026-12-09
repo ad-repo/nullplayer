@@ -11,7 +11,7 @@
   panel. It plays in the Visualizations window, a `.wal` skin's visualization box, a `.wmz` or
   Sonique effects area, and on the Viz Cube.
 
-### AI control
+### MCP Server/Query Optimizations
 
 - **New: control NullPlayer from Claude or any other MCP client.** Turn on **nullPlayer ▸ MCP
   Server** (also in Options) and an AI client can play, search, queue, route the audio, set the EQ,
