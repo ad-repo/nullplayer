@@ -5,18 +5,22 @@ import OpenGL.GL3
 /// as GLSL passes on the host's GL thread.
 /// - The flow is solved on a grid 128 texels on its short side.
 /// - The paint it carries is at the viewport's size, at most 1024 on the short side.
-/// - The present pass shades the paint as glossy plastic into whatever framebuffer the host had bound.
+/// - The present pass shades the paint as plastic, mercury or aluminum (`FluidFinish`) into whatever
+///   framebuffer the host had bound.
 ///
 /// Audio: aubio's beats, paced through a `BeatFeed`, and eight bands of the host spectrum
 /// (`consumesHostSpectrum`). `FluidDirector` turns them into pours and a tilt.
 ///
-/// The presets are the palettes. The custom colour and the intensity are shared by every Fluid view.
+/// The presets are the palettes. The custom colours, the finish and the intensity are shared by
+/// every Fluid view.
 final class FluidEngine: NSObject, VisualizationEngine {
     static let paletteKey = "fluid.palette"
-    /// The Custom palette's colour: sRGB components.
-    static let customColorKey = "fluid.customColor"
+    /// The Custom palette's colours, base coat first: sRGB components, three per colour.
+    static let customColorsKey = "fluid.customColors"
+    static let finishKey = "fluid.finish"
     static let intensityKey = "fluid.intensity"
-    /// Posted on main when the custom colour or the intensity changes, so every view follows.
+    /// Posted on main when the custom colours, the finish or the intensity change, so every view
+    /// follows, and when a view's palette changes, so the settings panel does.
     static let settingsChanged = Notification.Name("FluidEngineSettingsChanged")
     private static let audioConsumerID = "fluidEngine"
     private static let simShortSide = 128
@@ -27,19 +31,18 @@ final class FluidEngine: NSObject, VisualizationEngine {
     private static let curl: Float = 2
     /// How fast fresh paint's thickness levels out, per second.
     private static let levelling: Float = 0.08
-    /// Bump strength of the paint's relief in the present pass.
-    private static let relief: Float = 18
     /// The divergence source's radius, as a multiple of the pour's disc.
     private static let sourceSpread: Float = 1.5
 
     let displayName = "NullPlayer-Fluid"
     private(set) var isAvailable = false
 
-    /// Guards `palette`, `customColor`, `intensity` and `spectrum`: main (presets, menu), the
-    /// audio thread (spectrum) and the render thread all reach them.
+    /// Guards `palette`, `customColors`, `finish`, `intensity` and `spectrum`: main (presets, menu),
+    /// the audio thread (spectrum) and the render thread all reach them.
     private let lock = NSLock()
     private var palette = FluidEngine.savedPalette
-    private var customColor = SIMD3<Float>(0.2, 0.6, 1)
+    private var customColors = FluidPalette.all[FluidPalette.customIndex].colors
+    private var finish = FluidFinish.plastic
     private var intensity = FluidIntensity.normal
     private var spectrum = SIMD8<Float>(repeating: 0)
     private let beats = BeatFeed()
@@ -61,6 +64,8 @@ final class FluidEngine: NSObject, VisualizationEngine {
     private var paint = PingPong()
     private var divergence: GLuint = 0
     private var curlTexture: GLuint = 0
+    /// Where the metal is, mipmapped, for the Aluminum finish.
+    private var aluminumMask: GLuint = 0
 
     /// Two textures, one read while the other is drawn.
     private struct PingPong {
@@ -136,13 +141,26 @@ final class FluidEngine: NSObject, VisualizationEngine {
         let defaults = UserDefaults.standard
         let intensity = defaults.object(forKey: Self.intensityKey) == nil
             ? .normal : FluidIntensity(rawValue: defaults.integer(forKey: Self.intensityKey)) ?? .normal
-        let rgb = (defaults.array(forKey: Self.customColorKey) as? [Double]).flatMap {
-            $0.count == 3 ? SIMD3<Float>(Float($0[0]), Float($0[1]), Float($0[2])) : nil
-        }
+        let finish = FluidFinish(rawValue: defaults.integer(forKey: Self.finishKey)) ?? .plastic
+        let custom = Self.savedCustomColors
         lock.withLock {
             self.intensity = intensity
-            if let rgb { customColor = rgb }
+            self.finish = finish
+            customColors = custom
         }
+    }
+
+    /// The Custom palette's colours as saved, or its defaults.
+    static var savedCustomColors: [SIMD3<Float>] {
+        let defaults = FluidPalette.all[FluidPalette.customIndex].colors
+        guard let saved = UserDefaults.standard.array(forKey: customColorsKey) as? [Double],
+              saved.count == defaults.count * 3 else { return defaults }
+        return defaults.indices.map { SIMD3(Float(saved[$0 * 3]), Float(saved[$0 * 3 + 1]), Float(saved[$0 * 3 + 2])) }
+    }
+
+    static func saveCustomColors(_ colors: [SIMD3<Float>]) {
+        UserDefaults.standard.set(colors.flatMap { [Double($0.x), Double($0.y), Double($0.z)] }, forKey: customColorsKey)
+        NotificationCenter.default.post(name: settingsChanged, object: nil)
     }
 
     // MARK: - VisualizationEngine
@@ -176,7 +194,9 @@ final class FluidEngine: NSObject, VisualizationEngine {
         let now = CACurrentMediaTime()
         let elapsed = lastFrame.map { now - $0 } ?? 0
         lastFrame = now
-        let (paletteIndex, custom, strength, levels) = lock.withLock { (palette, customColor, intensity, spectrum) }
+        let (paletteIndex, custom, surface, strength, levels) = lock.withLock {
+            (palette, customColors, finish, intensity, spectrum)
+        }
         let colors = FluidPalette.colors(at: paletteIndex, custom: custom)
 
         // ponytail: a resize starts the painting afresh; carry the paint across (a blit, as
@@ -263,18 +283,31 @@ final class FluidEngine: NSObject, VisualizationEngine {
         }
         paint.swap()
 
+        if surface == .aluminum {
+            let source = paint.read
+            draw(.aluminumMask, into: aluminumMask, size: paintSize) { p in
+                bind(source, unit: 0, to: "u_paint", in: p)
+                glUniform1f(location(p, "u_aspect"), aspect)
+            }
+            glBindTexture(GLenum(GL_TEXTURE_2D), aluminumMask)
+            glGenerateMipmap(GLenum(GL_TEXTURE_2D))
+        }
+
         // Present into the host's framebuffer.
         glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), GLuint(hostDraw))
         glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(hostRead))
         glViewport(0, 0, GLsizei(viewport.width), GLsizei(viewport.height))
-        let present = programs[.present]!
+        let present = programs[surface.pass]!
         glUseProgram(present)
         glUniform2f(location(present, "u_texel"), 1 / GLfloat(viewport.width), 1 / GLfloat(viewport.height))
         bind(paint.read, unit: 0, to: "u_paint", in: present)
-        glUniform2f(location(present, "u_paintTexel"), 1 / GLfloat(paintSize.width), 1 / GLfloat(paintSize.height))
+        bind(aluminumMask, unit: 1, to: "u_mask", in: present)
+        glUniform2f(location(present, "u_paintTexel"),
+                    surface.normalStep / GLfloat(paintSize.width), surface.normalStep / GLfloat(paintSize.height))
         glUniform3fv(location(present, "u_palette"), GLsizei(colors.count), colors.flatMap { [$0.x, $0.y, $0.z] })
         glUniform1i(location(present, "u_paletteCount"), GLint(colors.count))
-        glUniform1f(location(present, "u_relief"), Self.relief)
+        glUniform1f(location(present, "u_relief"), surface.relief)
+        glUniform1f(location(present, "u_bandRelief"), surface.bandRelief)
         glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
 
         glUseProgram(0)
@@ -347,6 +380,9 @@ final class FluidEngine: NSObject, VisualizationEngine {
         paint = PingPong(textures: [canvas(), canvas()])
         divergence = red()
         curlTexture = red()
+        aluminumMask = makeTexture(paintSize, GL_RGBA16F, GL_RGBA)
+        glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MIN_FILTER), GL_LINEAR_MIPMAP_LINEAR)
+        glGenerateMipmap(GLenum(GL_TEXTURE_2D))
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
     }
 
@@ -368,7 +404,7 @@ final class FluidEngine: NSObject, VisualizationEngine {
     }
 
     private func deleteTargets() {
-        var all = velocity.textures + pressure.textures + paint.textures + [divergence, curlTexture]
+        var all = velocity.textures + pressure.textures + paint.textures + [divergence, curlTexture, aluminumMask]
         all.removeAll { $0 == 0 }
         glDeleteTextures(GLsizei(all.count), all)
         velocity = PingPong()
@@ -376,6 +412,7 @@ final class FluidEngine: NSObject, VisualizationEngine {
         paint = PingPong()
         divergence = 0
         curlTexture = 0
+        aluminumMask = 0
     }
 
     // MARK: - Palettes (presets)
@@ -412,60 +449,33 @@ final class FluidEngine: NSObject, VisualizationEngine {
             return palette
         }
         UserDefaults.standard.set(picked, forKey: Self.paletteKey)
+        NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
     }
 
-    // MARK: - Menu (main thread)
+    // MARK: - Settings (main thread)
+
+    /// The palette this view shows, resolved.
+    var paletteColors: [SIMD3<Float>] {
+        lock.withLock { FluidPalette.colors(at: palette, custom: customColors) }
+    }
+
+    /// Sets one colour of this view's palette. A preset is first copied into Custom, so editing
+    /// any palette edits Custom.
+    func setColor(_ color: SIMD3<Float>, slot: Int) {
+        var colors = paletteColors
+        guard colors.indices.contains(slot) else { return }
+        colors[slot] = color
+        Self.saveCustomColors(colors)
+        selectPreset(at: FluidPalette.customIndex, hardCut: false)
+    }
 
     func addMenuItems(to menu: NSMenu) {
-        let custom = NSMenuItem(title: "Custom Color…", action: #selector(customColorAction(_:)), keyEquivalent: "")
-        custom.target = self
-        menu.addItem(custom)
-
-        let current = lock.withLock { intensity }
-        let submenu = NSMenu()
-        for choice in FluidIntensity.allCases {
-            let item = NSMenuItem(title: choice.title, action: #selector(intensityAction(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = choice.rawValue
-            item.state = choice == current ? .on : .off
-            submenu.addItem(item)
-        }
-        let item = NSMenuItem(title: "Intensity", action: nil, keyEquivalent: "")
-        item.submenu = submenu
+        let item = NSMenuItem(title: "Fluid Settings…", action: #selector(settingsAction(_:)), keyEquivalent: "")
+        item.target = self
         menu.addItem(item)
     }
 
-    /// Switches this view to the Custom palette and opens the colour panel on its colour.
-    @objc private func customColorAction(_ sender: NSMenuItem) {
-        selectPreset(at: FluidPalette.customIndex, hardCut: false)
-        CustomColorPicker.shared.show(current: lock.withLock { customColor })
-    }
-
-    @objc private func intensityAction(_ sender: NSMenuItem) {
-        guard let choice = FluidIntensity(rawValue: sender.tag) else { return }
-        UserDefaults.standard.set(choice.rawValue, forKey: Self.intensityKey)
-        NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
-    }
-}
-
-/// The colour panel's target. It outlives any engine (a view can close with the panel still
-/// open), so it writes the preference and every engine picks it up from `settingsChanged`.
-private final class CustomColorPicker: NSObject {
-    static let shared = CustomColorPicker()
-
-    func show(current: SIMD3<Float>) {
-        let panel = NSColorPanel.shared
-        panel.setTarget(self)
-        panel.setAction(#selector(colorChanged(_:)))
-        panel.isContinuous = true
-        panel.color = NSColor(srgbRed: CGFloat(current.x), green: CGFloat(current.y), blue: CGFloat(current.z), alpha: 1)
-        panel.orderFront(nil)
-    }
-
-    @objc private func colorChanged(_ panel: NSColorPanel) {
-        guard let rgb = panel.color.usingColorSpace(.sRGB) else { return }
-        UserDefaults.standard.set([rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map(Double.init),
-                                  forKey: FluidEngine.customColorKey)
-        NotificationCenter.default.post(name: FluidEngine.settingsChanged, object: nil)
+    @objc private func settingsAction(_ sender: NSMenuItem) {
+        FluidSettingsWindowController.shared.show(for: self)
     }
 }

@@ -1,7 +1,8 @@
 import simd
 
 /// A pour's colours: index 0 is the base coat the canvas starts in, and pours cycle through all of
-/// them. The presets of NullPlayer-Fluid; the last, Custom, is built from a chosen colour.
+/// them. The presets of NullPlayer-Fluid; the last, Custom, holds colours the user chooses one by
+/// one, and these are its defaults.
 struct FluidPalette {
     let name: String
     let colors: [SIMD3<Float>]
@@ -13,21 +14,34 @@ struct FluidPalette {
         FluidPalette(name: "Pastel", colors: [[0.97, 0.96, 0.94], [0.65, 0.9, 0.8], [1, 0.78, 0.65], [0.78, 0.7, 0.95], [0.6, 0.8, 0.97]]),
         FluidPalette(name: "Earth", colors: [[0.88, 0.8, 0.65], [0.6, 0.25, 0.1], [0.96, 0.95, 0.92], [0.45, 0.48, 0.2], [0.25, 0.15, 0.08]]),
         FluidPalette(name: "Neon", colors: [[0.03, 0.03, 0.05], [1, 0.1, 0.55], [0, 0.9, 1], [1, 0.92, 0.1], [0.97, 0.97, 0.97]]),
-        FluidPalette(name: "Custom", colors: []),
+        FluidPalette(name: "Custom", colors: [[0.96, 0.95, 0.92], [0.06, 0.18, 0.3], [0.2, 0.6, 1], [0.64, 0.86, 1], [0.16, 0.17, 0.8]]),
     ]
     static let customIndex = all.count - 1
 
-    /// The colours of palette `index`. Custom's are shades and a neighbour of `custom` around a
-    /// cream base coat.
-    static func colors(at index: Int, custom: SIMD3<Float>) -> [SIMD3<Float>] {
-        guard index == customIndex else { return all[index].colors }
-        let hsv = rgbToHSV(custom)
-        return [SIMD3(0.96, 0.95, 0.92),
-                hsvToRGB(SIMD3(hsv.x, hsv.y, hsv.z * 0.3)),
-                custom,
-                hsvToRGB(SIMD3(hsv.x, hsv.y * 0.45, 1)),
-                hsvToRGB(SIMD3(hsv.x + 0.08, hsv.y, hsv.z * 0.8))]
+    /// The colours of palette `index`; Custom's are `custom`, the user's.
+    static func colors(at index: Int, custom: [SIMD3<Float>]) -> [SIMD3<Float>] {
+        index == customIndex ? custom : all[index].colors
     }
+
+    /// The colour slots' names in the Colors menu.
+    static func slotName(_ slot: Int) -> String { slot == 0 ? "Base Coat" : "Paint \(slot)" }
+}
+
+/// The surface the paint is shaded as.
+enum FluidFinish: Int, CaseIterable {
+    case plastic, mercury, aluminum
+
+    var title: String { ["Plastic", "Mercury", "Aluminum"][rawValue] }
+    var pass: FluidShaders.Pass { [.plastic, .mercury, .aluminum][rawValue] }
+    /// Bump strength of the paint's relief.
+    var relief: Float { [18, 12, 6][rawValue] }
+    /// How far apart, in paint texels, the normal's height samples are: the metals' wider step
+    /// rounds their edges, as surface tension does.
+    var normalStep: Float { self == .plastic ? 1 : 3 }
+    /// How much the colour bands raise the surface. Mercury is one liquid, so none.
+    var bandRelief: Float { self == .plastic ? 1 : 0 }
+    /// The metals are silver whatever the palette.
+    var usesColours: Bool { self == .plastic }
 }
 
 /// How hard the music pours and tilts: scales every pour's flow and the tilt.
@@ -51,30 +65,6 @@ enum FluidIntensity: Int, CaseIterable {
         case .wild: return 2
         }
     }
-}
-
-private func hsvToRGB(_ c: SIMD3<Float>) -> SIMD3<Float> {
-    let h = (c.x - c.x.rounded(.down)) * 6
-    let f = h - h.rounded(.down)
-    let p = c.z * (1 - c.y), q = c.z * (1 - c.y * f), t = c.z * (1 - c.y * (1 - f))
-    switch Int(h) % 6 {
-    case 0: return SIMD3(c.z, t, p)
-    case 1: return SIMD3(q, c.z, p)
-    case 2: return SIMD3(p, c.z, t)
-    case 3: return SIMD3(p, q, c.z)
-    case 4: return SIMD3(t, p, c.z)
-    default: return SIMD3(c.z, p, q)
-    }
-}
-
-private func rgbToHSV(_ c: SIMD3<Float>) -> SIMD3<Float> {
-    let maxC = c.max(), minC = c.min(), delta = maxC - minC
-    guard delta > 1e-5 else { return SIMD3(0, 0, maxC) }
-    var h: Float
-    if maxC == c.x { h = (c.y - c.z) / delta } else if maxC == c.y { h = 2 + (c.z - c.x) / delta } else { h = 4 + (c.x - c.y) / delta }
-    h /= 6
-    if h < 0 { h += 1 }
-    return SIMD3(h, delta / maxC, maxC)
 }
 
 /// One frame of one pour: a small disc where the stream lands, laying down palette colour `layer`

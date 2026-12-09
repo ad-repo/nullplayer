@@ -26,7 +26,12 @@ final class FluidRenderTests: XCTestCase {
         let outDir = ProcessInfo.processInfo.environment["FLUID_RENDER_DIR"].map(URL.init(fileURLWithPath:))
         let seconds = outDir == nil ? 1.0 : ProcessInfo.processInfo.environment["FLUID_SECONDS"].flatMap(Double.init) ?? 4
 
+        let savedFinish = UserDefaults.standard.object(forKey: FluidEngine.finishKey)
+        defer { UserDefaults.standard.set(savedFinish, forKey: FluidEngine.finishKey) }
+        for finish in FluidFinish.allCases {
+        UserDefaults.standard.set(finish.rawValue, forKey: FluidEngine.finishKey)
         for (index, palette) in FluidPalette.all.enumerated() {
+            let name = "\(palette.name)-\(finish)"
             let engine = FluidEngine(width: size.width, height: size.height)
             XCTAssertTrue(engine.isAvailable)
             defer { engine.cleanup() }
@@ -47,12 +52,13 @@ final class FluidRenderTests: XCTestCase {
                 glFinish()
                 frame += 1
                 if let outDir, frame % 30 == 0 {
-                    try write(to: outDir.appendingPathComponent("\(palette.name)-\(frame).png"))
+                    try write(to: outDir.appendingPathComponent("\(name)-\(frame).png"))
                 }
             }
-            XCTAssertEqual(glGetError(), GLenum(GL_NO_ERROR), palette.name)
+            XCTAssertEqual(glGetError(), GLenum(GL_NO_ERROR), name)
             // The canvas starts in one base coat; a pour leaves other colours on it.
-            XCTAssertGreaterThan(changedPixels(), size.width * size.height / 100, "\(palette.name) poured nothing")
+            XCTAssertGreaterThan(changedPixels(), size.width * size.height / 100, "\(name) poured nothing")
+        }
         }
     }
 

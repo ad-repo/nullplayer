@@ -88,18 +88,15 @@ final class FluidDirectorTests: XCTestCase {
     }
 
     func testPalettesHaveValidColours() {
-        for index in FluidPalette.all.indices {
-            let colors = FluidPalette.colors(at: index, custom: SIMD3(0.8, 0.2, 0.1))
-            XCTAssertTrue((3...8).contains(colors.count), FluidPalette.all[index].name)
-            for c in colors { XCTAssertTrue(c.min() >= 0 && c.max() <= 1, "\(FluidPalette.all[index].name) \(c)") }
+        for palette in FluidPalette.all {
+            XCTAssertTrue((3...8).contains(palette.colors.count), palette.name)
+            for c in palette.colors { XCTAssertTrue(c.min() >= 0 && c.max() <= 1, "\(palette.name) \(c)") }
         }
     }
 
-    func testCustomPaletteIsBuiltOnTheChosenColour() {
-        let red = SIMD3<Float>(1, 0, 0)
-        let colors = FluidPalette.colors(at: FluidPalette.customIndex, custom: red)
-        XCTAssertEqual(colors[2], red)
-        XCTAssertGreaterThan(colors[1].x, colors[1].y)  // a dark red
-        XCTAssertGreaterThan(colors[3].x, 0.95)  // a pink tint
+    func testCustomPaletteIsTheUsersColours() {
+        let mine: [SIMD3<Float>] = [[1, 1, 1], [1, 0, 0], [0, 1, 0]]
+        XCTAssertEqual(FluidPalette.colors(at: FluidPalette.customIndex, custom: mine), mine)
+        XCTAssertEqual(FluidPalette.colors(at: 0, custom: mine), FluidPalette.all[0].colors)
     }
 }

@@ -1,6 +1,6 @@
 ---
 name: fluid-vis
-description: NullPlayer-Fluid, the app's own GPU fluid-art engine — an acrylic pour (puddle pours in rings, ribbons stretched by a tilting canvas, cells with lacy rims, glossy plastic finish) on a stable-fluids solver in GLSL fragment passes, poured on a calm clock that the music only nudges, through FluidDirector, palettes as presets, with a headless render harness. Use when changing the pour, the paint, the look, the audio mapping, a palette, or its performance.
+description: NullPlayer-Fluid, the app's own GPU fluid-art engine — an acrylic pour (puddle pours in rings, ribbons stretched by a tilting canvas, cells with lacy rims, a glossy plastic, mercury or aluminum finish) on a stable-fluids solver in GLSL fragment passes, poured on a calm clock that the music only nudges, through FluidDirector, palettes as presets, with a headless render harness. Use when changing the pour, the paint, the look, the audio mapping, a palette, or its performance.
 ---
 
 # NullPlayer-Fluid
@@ -45,12 +45,16 @@ order of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT). The acrylic behaviour i
   - the GL targets and the pass sequence;
   - the audio observers;
   - the preset seam (the palettes);
-  - the Custom Color… and Intensity menu items, and `CustomColorPicker`, the colour panel's
-    long-lived target.
+  - the one menu item, Fluid Settings…, and the panel's API (`paletteColors`, `setColor`).
+- **`FluidSettingsWindow.swift`**: `FluidSettingsWindowController`, the settings panel: Finish,
+  Palette, the palette's colour wells, Intensity. The user called the earlier three submenus
+  (with a colour-panel item per slot) clunky; keep the controls in this one panel.
 - **`FluidShaders.swift`**: the GLSL for each `Pass`, on `FractalShaders.vertex`'s full-screen
   triangle.
 - **`FluidDirector.swift`**: pure Swift.
   - `FluidPalette`: the presets.
+  - `FluidFinish`: Plastic, Mercury or Aluminum, with each one's present pass, relief, normal step
+    and band relief.
   - `FluidIntensity`: the Intensity setting.
   - `FluidDirector`: turns the music into `FluidPourSplat`s and a tilt.
 
@@ -80,12 +84,35 @@ The canvas starts cleared to `(1, 0, 0, 0)`, the base coat (colour 0).
 4. **scale** (warm start × 0.8), 20 **jacobi** passes, then **gradient**.
 5. **advect**: the velocity, faded by viscosity 1.5/s.
 6. **advectPaint**: the colour vector renormalised, and thickness levelling at 0.08/s.
-7. **present**: glossy plastic.
+7. **present**, by `FluidFinish`. Plastic and Mercury share `surface`:
    - **Colour:** the band colour, anti-aliased with `fwidth`. Cells take the colour two steps on,
-     inside a cream lace rim.
-   - **Height:** `0.12·thickness + 0.05·colour luminance + rims − cells`, lit at relief 18.
-   - **Lighting:** diffuse, a sharp specular (power 140), a broad sheen, a Fresnel studio
-     reflection, and a softbox glint across the canvas.
+     inside a lace rim.
+   - **Height:** `0.12·thickness + 0.05·colour luminance·bandRelief + rims − cells`. The normal comes from
+     heights `normalStep` paint texels apart, at `relief`.
+   - **plastic** (relief 18, step 1): diffuse, a sharp specular (power 140), a broad sheen, a
+     Fresnel studio reflection, and a softbox glint across the canvas.
+   - **The metals: the palette plays no part.** The user asked for realistic mercury, not a
+     colour tint, and rejected palette-tinted chrome. They liked both metal looks below and asked
+     to keep both, so there are three finishes.
+   - **mercury** (relief 12, step 3, band relief 0, so colour bands add no terraces): the whole
+     canvas is one pool of liquid silver, reflectance 0.78 with Schlick Fresnel, reflecting a
+     procedural studio (floor, wall, ceiling, a window with mullions, a strip light). The
+     reflected room shifts across the canvas, floor to ceiling top to bottom, so the flat pool has
+     a mirror's contrast. The lights sit just outside the flat pool's view, so only slopes catch
+     them.
+   - **aluminum** does not use `surface`: beads of liquid metal on a pale table. What made it read
+     as metal beads, in order:
+     - **aluminumMask** pass, into a mipmapped texture. Thick paint is metal. As its thickness
+       levels away, it breaks into droplets that shrink and vanish (a thinning film dewets): a
+       field peaking at jittered points against a rising threshold. Cells are holes.
+     - **Domes.** Height is `sqrt` of the mask at mip 4 (plus `log2(size/360)`), so each bead
+       shows a small bent studio. Adding a sharper edge term made a flat skirt (a fried egg).
+     - **B-spline sampling** (`smoothMask`) of the low mips. Plain bilinear's slope jumps at each
+       texel, and the normals showed as facets and crosses.
+     - **A lit studio.** Lit ceiling with a softbox, dark walls with a window, bright table below
+       the horizon: silver top, dark ring, light rim. A dark ceiling made black ink.
+     - The outline comes from a smoothed mask. A soft shadow falls down-right, with a faint contact
+       line. Reflectance 0.78, with Schlick Fresnel.
 
 A resize clears the painting. This is marked with a `ponytail:` comment.
 
@@ -115,14 +142,18 @@ small.
 
 - **Presets** are `FluidPalette.all`: Ocean, Sunset, Galaxy, Pastel, Earth, Neon and Custom.
   - Colour 0 is the base coat.
-  - Custom is built from `fluid.customColor`: a cream base, a dark shade, the colour itself, a tint
-    and a neighbour.
+  - Custom is five colours the user picks one by one (`fluid.customColors`, base coat first);
+    `FluidPalette.all`'s Custom entry holds their defaults.
   - The preset is per view (`fluid.palette`), the cycle default is Manual Only, and arrow keys and
     the preset list step palettes.
-- **Custom Color…** switches the view to Custom and opens `NSColorPanel`.
+- **Fluid Settings…** opens the panel. Its colour wells show the view's palette. Editing a colour
+  of a preset copies that preset into Custom (`fluid.customColors`) and switches the view to
+  Custom, so any palette can be the start of one's own. Palette and colours are disabled under
+  the metals.
+- **Finish** (`fluid.finish`): Plastic, Mercury or Aluminum.
 - **Intensity** (`fluid.intensity`) has four settings: Subtle ×0.5, Normal ×1, Strong ×1.5 and
   Wild ×2. It scales the pours' source and the tilt.
-- The custom colour and the intensity are global: a change posts `FluidEngine.settingsChanged` and
+- The custom colours, the finish and the intensity are global: a change posts `FluidEngine.settingsChanged` and
   every engine reloads.
 - Reset All Visualization Preferences clears all three keys.
 

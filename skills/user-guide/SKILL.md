@@ -691,10 +691,14 @@ change by themselves. A new move takes a moment to build before it fades in. Sme
 NullPlayer's own fluid-art visualizer, from the right-click **Visualization Engine** submenu: an
 acrylic pour. Every few seconds a stream of paint pours into a puddle of coloured rings, timed to
 land on a beat. The canvas slowly tilts one way, then another, so the paint flows into long ribbons, and cells open in it
-with lacy white rims. It stays calm whether music is playing or not. The finish is glossy, like resin-coated plastic. Its presets are palettes: Ocean, Sunset,
-Galaxy, Pastel, Earth, Neon and Custom. **Custom Color…** in the right-click menu opens the colour
-panel and builds a palette around the colour you choose. **Intensity** (Subtle, Normal, Strong,
-Wild) sets how much paint each pour lays down and how hard the canvas tilts. Fluid starts on
+with lacy white rims. It stays calm whether music is playing or not. Its presets are palettes: Ocean, Sunset, Galaxy, Pastel, Earth, Neon and Custom. Right-click →
+**Fluid Settings…** opens one small panel:
+- **Finish**: glossy, resin-coated **Plastic**; **Mercury**, the whole canvas a pool of liquid silver; or **Aluminum**, beads of liquid metal on a pale table that break into droplets as they thin.
+- **Palette** and **Colors**: click any colour to change it. Changing a colour of a built-in
+  palette copies it into Custom first, so your edits are kept. Mercury and Aluminum are always silver, so these
+  are greyed out under it.
+- **Intensity** (Subtle, Normal, Strong, Wild): how much paint each pour lays down and how hard
+  the canvas tilts. Fluid starts on
 Manual Only and keeps the palette you pick across launches. It also plays in a `.wal` skin's
 visualization box, a `.wmz` skin's effects area, Sonique's visual mode and the Viz Cube.
 
@@ -899,7 +903,7 @@ visual mode.
 - **F**: Toggle fullscreen
 - **Escape**: Exit fullscreen
 - **C**: Manual Only → Auto-Cycle → Auto-Random
-- The palette list, **Custom Color…** and **Intensity** are in the right-click context menu.
+- The palette list and **Fluid Settings…** (Finish, Palette, Colors, Intensity) are in the right-click context menu.
 
 ### NullPlayer-Fractal
 - **→ / ←**: Next / Previous scene (**⇧** cuts instead of fading)
