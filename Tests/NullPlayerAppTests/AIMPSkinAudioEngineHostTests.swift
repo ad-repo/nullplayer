@@ -70,6 +70,34 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertEqual(refreshed, settled)
     }
 
+    /// A preset picked from an AIMP skin's EQ menu, the EQ already on and nothing playing, moves the
+    /// skin's sliders and curve at once: no playing tick would redraw them (Loreen's presets seemed
+    /// to do nothing until playback started).
+    func testAnEQPresetRefreshesTheSkinWhileStopped() throws {
+        _ = NSApplication.shared
+        let engine = WindowManager.shared.audioEngine
+        let (preamp, bands, enabled) = (engine.getPreamp(), (0..<10).map { engine.getEQBand($0) }, engine.isEQEnabled())
+        defer {
+            engine.setPreamp(preamp)
+            for (i, gain) in bands.enumerated() { engine.setEQBand(i, gain: gain) }
+            engine.setEQEnabled(enabled)
+            NotificationCenter.default.post(name: .equalizerGainsChanged, object: engine)
+        }
+        engine.setEQEnabled(true)
+        XCTAssertNotEqual(engine.state, .playing, "nothing playing: no tick redraws the skin")
+        var refreshed = 0
+        let host = AIMPSkinAudioEngineHost(engine: engine) { refreshed += 1 }
+        defer { host.stop() }
+        let menu = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.equalizer, playlist: AIMPSkinPlaylistMenuTarget(), clickedRow: nil))
+        let index = try XCTUnwrap(menu.items.firstIndex { $0.title == EQPreset.allPresets.last?.name })
+        let before = refreshed
+        menu.performActionForItem(at: index)
+        let heard = expectation(description: "a turn later")
+        DispatchQueue.main.async { heard.fulfill() }
+        wait(for: [heard], timeout: 2)
+        XCTAssertGreaterThan(refreshed, before, "the skin refreshes")
+    }
+
     /// A preset picked from an AIMP skin's EQ menu shows in NullPlayer's EQ window open beside it:
     /// the window keeps its own copy of the gains, which the preset's engine writes did not reach.
     func testAnAIMPEQMenuPresetShowsInTheEQWindow() throws {
