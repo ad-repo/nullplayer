@@ -192,11 +192,14 @@ main core staying 2k26. The source is the user-supplied `goom-2k4-0-src.tar.gz`'
   creates the two GoomSL scanners or includes `default_scripts.h` (`goom_core.c`'s script calls are
   commented out upstream, so they never ran). The rest are review fixes: memory released on teardown
   (`goom_close`, the zoom filter, flying stars, lines, tentacles, the font loader), uninitialised
-  reads (`convolve_init`, `plugin_info_init`), the IFS skipping a frame when its buffers fail, the
+  reads (`plugin_info_init`), the IFS skipping a frame when its buffers fail, the
   beat threshold clamped at zero, the BGRA offsets matched to the `Pixel` union, and the line
   rasteriser's pointers and rising-diagonal endpoints.
-  `convolve_fx.c`'s `set_motif` fills the rotozoom mask with 15, so the "GooM" logo never shows
-  (issue #942); the 2k26 core in `CGoomCore` still draws its logo.
+  `convolve_fx.c` is the bright flash alone (issue #942): its rotozoom only ever drew the "GooM"
+  logo, from two motif tables (two lettering styles, one darkening and one, at random, brightening),
+  so the rotozoom, its tables, the motif headers `motif_goom1.h` / `motif_goom2.h` and its MMX path
+  are gone, and every pixel is scaled by the flash factor. The 2k26 core in `CGoomCore` still draws
+  its logo.
 - **Warnings**: `Package.swift` silences the kinds upstream raises — GNU designators, 64→32
   narrowing (a random seed, string lengths), `abs()` on a float in `tentacle3d.c`, and
   `-Wformat-security` for `sprintf(buf, message)` on the scrolling-message path, which never runs

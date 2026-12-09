@@ -43,6 +43,11 @@ struct Audio::RingIter {
     }
 };
 
+// NullPlayer: the spectrum's bin count. md_fft needs a power of two. The FFT reads
+// AUDIO_BUFFER_LEN samples, so bins span 0 to Nyquist, and the spectrum's last
+// (AUDIO_BUFFER_LEN - kSpectrumBins) values stay zero.
+static constexpr int kSpectrumBins = 512;
+
 Audio::Audio(size_t ring_buffer_length)
     : lock(lock_init()),
       write_head(0),
@@ -51,11 +56,10 @@ Audio::Audio(size_t ring_buffer_length)
       fft(new FFT()) {
     this->buffer.resize(ring_buffer_length, {0, 0});
     if (this->fft) {
-        // NullPlayer: sized to the 576-sample `AudioChannels` it reads and writes, not to the
-        // ring, which overran them. 512 bins (a power of two, as md_fft needs) span 0 to Nyquist;
-        // the last 64 spectrum values stay zero.
+        // NullPlayer: sized to the AUDIO_BUFFER_LEN samples it reads and writes, not to the ring,
+        // which overran them.
         this->fft->Init(AUDIO_BUFFER_LEN,
-                        512,
+                        kSpectrumBins,
                         1.0f,  // equalize
                         1.0f   // window-function exponent
         );

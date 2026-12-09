@@ -1,5 +1,4 @@
 #include "e_root.h"
-#include "e_custombpm.h"
 #include "e_unknown.h"
 
 #include "effect_library.h"
@@ -71,9 +70,8 @@ int E_Root::render(char visdata[2][2][576],
         if (!effect->enabled) {
             continue;
         }
-        // NullPlayer: bit 0 of the result is the swap, and Custom BPM's SET_BEAT / CLR_BEAT
-        // change the beat for the effects after it, as in E_EffectList. Upstream swapped on
-        // any non-zero result, so a Custom BPM at the root swapped every frame.
+        // NullPlayer: bit 0 of the result is the swap. Upstream swapped on any non-zero result,
+        // so a Custom BPM at the root swapped every frame.
         int t = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
         if (t & 1) {
             auto tmp = framebuffer;
@@ -81,12 +79,7 @@ int E_Root::render(char visdata[2][2][576],
             fbout = tmp;
             swap_parity = !swap_parity;
         }
-        if (t & SET_BEAT) {
-            is_beat = 1;
-        }
-        if (t & CLR_BEAT) {
-            is_beat = 0;
-        }
+        apply_beat_result(t, is_beat);
     }
     if (swap_parity) {
         memcpy(fbout, framebuffer, w * h * sizeof(pixel_rgb0_8));
@@ -105,7 +98,7 @@ void E_Root::render_with_context(RenderContext& ctx) {
         if (!effect->enabled) {
             continue;
         }
-        // NullPlayer: as in `render` above.
+        // NullPlayer: bit 0 is the swap, as in `render` above.
         int t = effect->render(visdata,
                                is_beat,
                                (int32_t*)ctx.framebuffers[0].data,
@@ -115,12 +108,7 @@ void E_Root::render_with_context(RenderContext& ctx) {
         if (t & 1) {
             ctx.swap_framebuffers();
         }
-        if (t & SET_BEAT) {
-            is_beat = 1;
-        }
-        if (t & CLR_BEAT) {
-            is_beat = 0;
-        }
+        apply_beat_result(t, is_beat);
     }
     ctx.copy_secondary_to_output_framebuffer_if_needed();
 }

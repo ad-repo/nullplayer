@@ -21,9 +21,13 @@ final class AvsCore {
     let beats = BeatFeed()
     private let lock = NSLock()
     private let handle: AVS_Handle
-    /// libavs only accepts audio whose end time moves forward, so the samples fed so far
-    /// stand in for the tap's clock (realtime mode always renders the newest audio anyway).
+    /// The audio fed so far, in samples at the audio's rate: libavs orders audio by its end time,
+    /// which must move forward. Each fed chunk moves it on by one chunk.
     private var audioEndSample: Int64 = 0
+    /// The number of the last played chunk fed (`WaveformPlayout.chunksPlayed`), nil before any.
+    private var lastFedChunk: Int?
+    /// Set once silence has been fed for the current stop, so it is fed once, not every frame.
+    private var fedSilence = false
 
     /// `resourcePath` is where effects look up image files (Picture, Texer); nil for none.
     init?(resourcePath: String? = nil) {
@@ -46,8 +50,8 @@ final class AvsCore {
         return try body(handle)
     }
 
-    /// Feeds the chunk playing at `nowMs`, then renders one realtime frame into `pixels` (RGB0,
-    /// `width` a multiple of 4, `height` a multiple of 2). `nowMs` is the clock `audio` and
+    /// Feeds the audio played since the last frame, then renders one realtime frame into `pixels`
+    /// (RGB0, `width` a multiple of 4, `height` a multiple of 2). `nowMs` is the clock `audio` and
     /// `beats` are played out by.
     @discardableResult
     func renderFrame(into pixels: UnsafeMutablePointer<UInt32>, width: Int, height: Int,
@@ -60,15 +64,41 @@ final class AvsCore {
                 NSLog("AVS-BEAT t=%ld", nowMs)
             }
             #endif
-            // A chunk still current is fed again; libavs reads only the newest 576 samples.
-            let chunk = audio.samples(at: TimeInterval(nowMs) / 1000)
-            let left = chunk.left.map { (Float($0) - 128) / 127 }
-            let right = chunk.right.map { (Float($0) - 128) / 127 }
-            let frames = min(left.count, right.count)
-            audioEndSample += Int64(frames)
-            _ = avs_audio_set(handle, left, right, frames, Int(audio.sampleRate), audioEndSample)
+            feedAudio(handle, nowMs: nowMs)
             return avs_render_frame(handle, pixels, width, height, -1, isBeat, AVS_PIXEL_RGB0_8)
         }
+    }
+
+    /// Feeds every chunk played since the last frame, in order, each once, so the waveform is the
+    /// whole of the music and not whichever chunk a frame happened to catch. Once the audio has
+    /// stopped, one silent chunk is fed, so a paused track draws a flat line.
+    /// Caller holds `lock`.
+    private func feedAudio(_ handle: AVS_Handle, nowMs: Int) {
+        let now = TimeInterval(nowMs) / 1000
+        guard let played = audio.chunksPlayed(after: lastFedChunk, at: now) else {
+            guard !fedSilence else { return }
+            fedSilence = true
+            feed(handle, left: WaveformPlayout.silence, right: WaveformPlayout.silence)
+            return
+        }
+        fedSilence = false
+        for chunk in played {
+            feed(handle, left: chunk.left, right: chunk.right)
+            lastFedChunk = chunk.number
+        }
+    }
+
+    /// One chunk to libavs, as floats in -1…1, moving its clock on by the chunk's length.
+    private func feed(_ handle: AVS_Handle, left: [UInt8], right: [UInt8]) {
+        let l = left.map(Self.float)
+        let r = right.map(Self.float)
+        let frames = min(l.count, r.count)
+        audioEndSample += Int64(frames)
+        _ = avs_audio_set(handle, l, r, frames, Int(audio.sampleRate), audioEndSample)
+    }
+
+    private static func float(_ sample: UInt8) -> Float {
+        (Float(sample) - Float(WaveformPlayout.centre)) / 127
     }
 
     #if DEBUG

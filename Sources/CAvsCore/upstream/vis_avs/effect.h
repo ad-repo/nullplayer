@@ -12,6 +12,20 @@
 #include <set>
 #include <stdint.h>
 #include <string.h>
+
+// NullPlayer: an effect's render result. Bit 0 asks its list to swap framebuffers; Custom BPM's
+// SET_BEAT / CLR_BEAT set the beat for the effects after it. E_Root and E_EffectList apply the
+// beat bits through apply_beat_result; the swap is each list's own.
+#define SET_BEAT 0x10000000
+#define CLR_BEAT 0x20000000
+inline void apply_beat_result(int result, int& is_beat) {
+    if (result & SET_BEAT) {
+        is_beat = 1;
+    }
+    if (result & CLR_BEAT) {
+        is_beat = 0;
+    }
+}
 #include <string>
 #include <type_traits>  // std::is_same<T1, T2>
 #include <vector>

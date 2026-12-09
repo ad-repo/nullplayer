@@ -3,8 +3,7 @@
 #include "effect.h"
 #include "effect_info.h"
 
-#define SET_BEAT 0x10000000
-#define CLR_BEAT 0x20000000
+// NullPlayer: SET_BEAT / CLR_BEAT moved to effect.h, shared with E_Root and E_EffectList.
 
 enum CustomBPM_Mode {
     CUSTOM_BPM_FIXED = 0,
