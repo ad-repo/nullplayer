@@ -654,7 +654,11 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         SkinEffectSelection.wmp.restore(effect: selection.effect, preset: selection.preset)
     }
 
-    func reloadSelectedSkin() {
+    /// `switching`: a skin switch within the mode (chosen, imported), whose NullPlayer windows are
+    /// placed afresh beside the skin as it is presented — not when the load starts, so a window
+    /// opened while the incoming skin loads does not keep the outgoing skin's frame. Launch and a
+    /// frame restore pass nothing, and the windows reopen where left.
+    func reloadSelectedSkin(switching: Bool = false) {
         restoreVisualizationSettings()
         // **A skin on its way is not a skin that lends nothing (W250).** The frame provider is only
         // configured once the player has *rendered*, so between here and there it has no template
@@ -672,6 +676,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             guard let self else { return }
             do {
                 guard let url = try importer.selectedSkinURL() else {
+                    if switching { WindowManager.shared.forgetSkinWindowPlacement() }
                     presentUnskinned(message: nil)
                     releaseLaunchHold()
                     return
@@ -809,6 +814,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                         preferences: await runtime.preferenceValues(), snapshot: host.snapshot)
                     await hostedFrames.stage(skin: skin, playerViewID: resolved.viewID)
                     try Task.checkCancellation()
+                    // No await from here to the player on screen, so nothing reopens in between.
+                    if switching { WindowManager.shared.forgetSkinWindowPlacement() }
                     // The first view with a canvas binds the app's own window and becomes the
                     // player; everything the skin opens after it gets a window of its own.
                     guard let presentation = materializer.materialize(
@@ -865,6 +872,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             } catch is CancellationError {
                 return
             } catch {
+                if switching { WindowManager.shared.forgetSkinWindowPlacement() }
                 presentUnskinned(message: error.localizedDescription)
                 releaseLaunchHold()
             }
@@ -990,8 +998,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             do {
                 _ = try await importer.importSkin(from: url)
                 try Task.checkCancellation()
-                WindowManager.shared.forgetSkinWindowPlacement()
-                reloadSelectedSkin()
+                reloadSelectedSkin(switching: true)
             } catch is CancellationError {
                 return
             } catch {
@@ -1008,9 +1015,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             return
         }
         importer.select(skin)
-        // A new skin places NullPlayer's windows afresh rather than where the last skin left them.
-        WindowManager.shared.forgetSkinWindowPlacement()
-        reloadSelectedSkin()
+        reloadSelectedSkin(switching: true)
     }
 
     func resetToUnskinned() {
