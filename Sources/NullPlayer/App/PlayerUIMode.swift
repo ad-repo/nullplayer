@@ -70,6 +70,8 @@ enum PlayerUIControllerFamily: CaseIterable {
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: false, runsWalEngine: false,
                           sizesOwnMainWindow: true, placeTrace: PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp"))
+        // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback:
+        // it brings no runtime of its own.
         case .cube:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: true,

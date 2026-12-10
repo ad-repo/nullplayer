@@ -2683,6 +2683,13 @@ class WindowManager {
         }
     }
 
+    /// The AIMP skin's embedded library browser, when the skin draws its library lists.
+    private var aimpLibraryHost: AIMPSkinLibraryHost? {
+        guard uiMode.controllerFamily == .aimp, let controller = mainWindowController as? AIMPSkinMainWindowController,
+              controller.drawsSurface(.library) else { return nil }
+        return controller.libraryHost
+    }
+
     /// The skin's embedded library, when this mode/skin has one.
     private var winampModernLibrarySurface: WinampModernLibrarySurface? {
         guard let coordinator = winampModernSurfaces, coordinator.handles(.library) else { return nil }
