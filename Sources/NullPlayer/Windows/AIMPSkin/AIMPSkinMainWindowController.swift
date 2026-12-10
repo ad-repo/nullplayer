@@ -145,7 +145,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
                      done: { [weak self] installed in
                          guard let self else { return }
                          if let first = installed.first { self.importer.selection.select(first.name) }
-                         self.reloadSelectedSkin()
+                         self.reloadSelectedSkin(switching: true)
                      },
                      failed: { [weak self] error in
                          // An import started while the first skin loaded cancelled that load: the

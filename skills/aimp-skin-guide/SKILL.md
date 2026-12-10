@@ -132,6 +132,19 @@ Outside AIMP's folders the branch adds only what the family cannot run without: 
 `WindowManager`'s branches gated on `controllerFamily == .aimp` (docking, raise order, Snap To
 Default). The playlist and library route through the shared `SkinSurfaceRouter`, with no AIMP hook.
 
+Shared behaviours AIMP does not run, on purpose:
+- `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
+  visibility, size and the visual mode as they change, so nothing is left to flush on quit;
+- no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the
+  `[.wmp, .winampModern]` guard in `AuxiliarySurfaceWindow` costs nothing until AIMP derives one;
+- no `setUIScaleLevelForSkin`/`endSkinUIScaleLevel`: no AIMP skin sets the UI Size;
+- the video and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP has no video surface. Its library
+  key is an indirect `togglePlexBrowser` call: it opens `toggleMediaLibrary`, which calls
+  `togglePlexBrowser` (`WindowManager.swift`);
+- the drag hooks are reached through `SkinnedWindowDrag`. Minimize All is AIMP's own hook:
+  `AIMPSkinMainWindowController.windowDidDeminiaturize` calls `detachDockedWindowsAfterDeminiaturize`
+  directly.
+
 ## The rule that outranks everything
 
 **AIMP work must never change Classic, Original, `.wal`, `.wmz`, Audion or Sonique behaviour.**

@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  A45 (the archive keeps the count).
+  A48 (the archive keeps the count).
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
