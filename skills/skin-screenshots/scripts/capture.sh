@@ -113,10 +113,14 @@ while IFS=$'\t' read -r sys sub item label; do
   if [ "$sys" = sonique ] && [ -r "$LOG" ] && ! grep 'SoniqueSkin: ' "$LOG" | tail -1 | grep -qiF "SoniqueSkin: loaded '$item.sgf'"; then
     echo "LOAD-FAILED"; rec "$label" "$sys" "$item" load-failed "" "" "" "" "$want"; continue
   fi
-  # Likewise an AIMP skin: the last one loaded must be this item (its file is the name with any of
-  # the family's extensions); a failure logs no `loaded` line, so the previous skin's is last.
-  if [ "$sys" = aimp ] && [ -r "$LOG" ] && ! grep 'AIMPSkin: loaded ' "$LOG" | tail -1 | grep -qiF "AIMPSkin: loaded '$item."; then
-    echo "LOAD-FAILED"; rec "$label" "$sys" "$item" load-failed "" "" "" "" "$want"; continue
+  # Likewise an AIMP skin: a failure logs no `loaded` line, so a new one must have arrived, and the
+  # last must name exactly this item plus one of the family's extensions.
+  if [ "$sys" = aimp ] && [ -r "$LOG" ]; then
+    last=$(grep 'AIMPSkin: loaded ' "$LOG" | tail -1)
+    case "$last" in *"loaded '$item.acs5'"*|*"loaded '$item.acs4'"*|*"loaded '$item.acs3'"*|*"loaded '$item.acs'"*) named=1 ;; *) named="" ;; esac
+    if [ "$(load_count aimp)" -le "$loadsbefore" ] || [ -z "$named" ]; then
+      echo "LOAD-FAILED"; rec "$label" "$sys" "$item" load-failed "" "" "" "" "$want"; continue
+    fi
   fi
   sleep "$(settle_for "$sys" "$item")"
 

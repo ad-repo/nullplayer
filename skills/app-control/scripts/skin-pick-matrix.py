@@ -46,6 +46,7 @@ LOADS = {"Classic": ("MatrixClassic", "MatrixClassic.wsz", "Skins"),
          "Modern": ("MatrixModern", "MatrixModern.wal", "WinampModernSkins"),
          "Media Player": ("MatrixWMP", "MatrixWMP.wmz", "WMPSkins")}
 LOAD_ORDER = ["Original", "Modern", "Media Player", "Classic"]
+AIMP_EXTENSIONS = ["acs5", "acs4", "acs3", "acs"]  # AIMPSkinImporter.fileExtensions
 
 def sh(*args, check=False):
     r = subprocess.run(args, capture_output=True, text=True)
@@ -107,8 +108,8 @@ def load_evidence(fam, skin, new, kind):
     if fam == "Audion Faces":
         ok = f"AudionFace: loaded '{skin}'" in text
         return ok, "loaded line" if ok else "no loaded line"
-    if fam == "AIMP":  # the file is the name with any of the family's extensions
-        ok = f"AIMPSkin: loaded '{skin}." in text
+    if fam == "AIMP":  # the file is exactly the name plus one of the family's extensions
+        ok = any(f"AIMPSkin: loaded '{skin}.{ext}'" in text for ext in AIMP_EXTENSIONS)
         return ok, "loaded line" if ok else "no loaded line"
     if kind == "load":  # a `.nsz` loads from a temporary extraction, which names nothing
         return True, "n/a"
@@ -146,6 +147,12 @@ def run(pid, load_dir, load):
     current["Classic"] = "aquamp"
     fails = 0
     for i, (kind, src, dst) in enumerate(steps, 1):
+        # A cell after a failed one may start from the wrong family; its result would be mislabelled.
+        actual = menu(pid, "family")
+        if actual != src:
+            print(f"{i:2d} FAIL  {kind} {src} -> {dst}: untested, {actual} is active, not {src}", flush=True)
+            fails += 1
+            continue
         mark = len(log_lines())
         t0 = time.time()
         if kind == "pick":
@@ -169,6 +176,8 @@ def run(pid, load_dir, load):
         fam_ok = poll(lambda: menu(pid, "family") == dst)
         skin_ok = poll(lambda: menu(pid, "current", dst) == skin, timeout=10) if fam_ok else False
         time.sleep(1.5)
+        # The tick is the saved choice, set before an asynchronous load finishes: wait for its line.
+        poll(lambda: load_evidence(dst, skin, log_lines()[mark:], kind)[0], timeout=10)
         new = log_lines()[mark:]
         switched = any(f"reloadUI — switching to {dst} UI" in l for l in new)
         ev_ok, ev = load_evidence(dst, skin, new, kind)
@@ -193,7 +202,8 @@ def main():
     sh("defaults", "export", "NullPlayer", BASE, check=True)
     pid = None
     try:
-        load_dir = make_load_files()
+        load = "--no-load" not in sys.argv[1:]
+        load_dir = make_load_files() if load else None
         out = subprocess.run([os.path.join(SCRIPTS, "launch.sh"), "aquamp", "--log", LOG],
                              cwd=REPO, capture_output=True, text=True)
         print(out.stdout.strip().splitlines()[-1] if out.stdout.strip() else out.stderr[-500:])
@@ -202,7 +212,7 @@ def main():
             return 1
         pid = int(found.group(1))  # the build launch.sh started, never one found by name
         time.sleep(3)
-        return run(pid, load_dir, "--no-load" not in sys.argv[1:])
+        return run(pid, load_dir, load)
     finally:
         if pid:
             subprocess.run(["kill", str(pid)], capture_output=True)

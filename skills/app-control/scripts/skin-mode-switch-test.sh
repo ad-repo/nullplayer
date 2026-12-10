@@ -156,6 +156,7 @@ switch() {  # switch <label> <mode> <expect> <kind: skin|mode> <submenu> [<skin>
   local label=$1 mode=$2 expect=$3 kind=$4 sub=$5 skin=$6 before after
   resize; before=$(size_of); OWN="$OWN
 $CUR_SKIN|$before"
+  local mark; mark=$(wc -l < "$LOG")
   if [ "$kind" = mode ]; then
     osascript $MA mode "$PID" "$sub" >/dev/null || die "Skins > $sub > Switch to"
     sleep 10
@@ -165,6 +166,10 @@ $CUR_SKIN|$before"
     sleep 8
   fi
   CUR_SKIN=${skin:-?$sub}; CUR_SUB=$sub
+  # An AIMP skin that fails to load leaves the unskinned panel, whose size proves nothing.
+  if [ "$mode" = aimp ] && ! tail -n +$((mark + 1)) "$LOG" | grep -qF "AIMPSkin: loaded '$CUR_SKIN."; then
+    row "$label → $CUR_SKIN" "$before" "" "FAIL  no AIMPSkin: loaded line"; FAILS=$((FAILS + 1)); return
+  fi
   if find_window; then after=$(size_of); else after=""; fi
   local shown=$label; [ "$RESIZED" = 1 ] || shown="$label (not resized)"
   verdict "$shown → $CUR_SKIN" "$before" "$after" "$CUR_SKIN" "$mode" "$expect"
