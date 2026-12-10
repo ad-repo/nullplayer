@@ -64,6 +64,7 @@ struct SubsonicAlbum: Identifiable, Equatable {
     let created: Date?           // When added to library
     let starred: Date?           // Date when starred (favorited)
     let playCount: Int?          // Number of plays
+    var userRating: Int?         // User rating [1-5], nil if unrated
     
     var formattedDuration: String {
         let minutes = duration / 60
@@ -295,6 +296,7 @@ struct SubsonicAlbumResponse: Decodable {
         let genre: String?
         let starred: String?
         let playCount: Int?
+        let userRating: Int?
         let song: [SongDTO]?
     }
 }
@@ -401,6 +403,7 @@ struct AlbumDTO: Decodable {
     let genre: String?
     let starred: String?
     let playCount: Int?
+    let userRating: Int?
     
     func toAlbum() -> SubsonicAlbum {
         SubsonicAlbum(
@@ -415,7 +418,8 @@ struct AlbumDTO: Decodable {
             duration: duration ?? 0,
             created: parseDate(created),
             starred: parseDate(starred),
-            playCount: playCount
+            playCount: playCount,
+            userRating: userRating
         )
     }
 }

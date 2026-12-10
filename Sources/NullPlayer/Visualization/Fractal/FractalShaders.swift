@@ -1,15 +1,6 @@
 /// NullPlayer-Fractal's GLSL: the shared scene header (uniforms, palette, raymarch helpers) that
 /// every `FractalScene` body is appended to, and the feedback and present passes.
 enum FractalShaders {
-    /// A full-screen triangle from `gl_VertexID`; drawn with an empty VAO.
-    static let vertex = """
-    #version 330 core
-    void main() {
-        vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-        gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-    }
-    """
-
     /// A scene's whole fragment shader. The body defines `vec4 scene(vec2 frag)`: HDR colour, and
     /// alpha as solidity (1 replaces the trails, 0 adds over them as glow). A raymarched body also
     /// defines `float de(vec3 p, out vec4 trap)`.

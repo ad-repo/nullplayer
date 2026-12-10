@@ -1050,10 +1050,6 @@ class WindowManager {
     /// macOS posts this repeatedly while a display reconfigures, and the frames are not settled until
     /// it stops, so the sweep is coalesced onto the next runloop pass rather than run per notification.
     @objc private func handleScreenParametersDidChange(_ notification: Notification) {
-        // Winamp Modern and WMP. A display reconfiguration leaves Classic and Original exactly
-        // where they were before this branch, which is what the other families expect; in `.wmz`
-        // an unplugged display used to strand every borderless window permanently (W217 G3).
-        guard appliesPlacementRecovery else { return }
         guard !isScreenParameterSweepScheduled else { return }
         isScreenParameterSweepScheduled = true
         DispatchQueue.main.async { [weak self] in
@@ -1213,21 +1209,6 @@ class WindowManager {
     /// placement moved Classic's sub-windows too, and cost four confidently static-reasoned fixes,
     /// two of them regressions, before anyone launched the app.
     var appliesWinampModernPlacement: Bool { uiMode.controllerFamily == .winampModern }
-
-    /// Whether this session gets the *recovery* half of the placement rules: the session-wide
-    /// restore correction, the off-screen safety net, and the sweeps that follow the moments which
-    /// strand a window.
-    ///
-    /// Separate from `appliesWinampModernPlacement`, which stays what it says — the `.wal`
-    /// *arrangement*. `.wmz` earns this one for the same reason `.wal` did and with a sharper edge:
-    /// its windows are sized by the skin, its auxiliary views are placed by a generated tiling, and
-    /// every one of them is **borderless**, so a window pushed off the display has no title bar to
-    /// drag back (W217 G2/G3).
-    ///
-    /// Classic and Original stay out, and that exclusion is the load-bearing part: B56 is the record
-    /// of what happens when these corrections reach families whose window positions people have laid
-    /// their desktops out around.
-    var appliesPlacementRecovery: Bool { uiMode.controllerFamily.hostsForeignSkin }
 
     /// The main window, in a family whose skins open windows of their own
     /// (`PlayerUIControllerFamily.hasSkinOwnedWindows`); nil in every other, whatever the controller.
@@ -2884,7 +2865,8 @@ class WindowManager {
     ///   exiting Compact Mode later restores it onscreen. The main window is always part of the
     ///   regular layout, so this matches the live-toggle behavior. Defaults to `false` so the
     ///   live menu toggle keeps recording the main window's actual visibility.
-    func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false) {
+    /// - Parameter activate: When `false` (background launch) the app is not brought forward.
+    func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false, activate: Bool = true) {
         guard !uiMode.controllerFamily.bringsOwnRuntime else { return }
         let compactWindowMainWasVisible = compactWindowEnabled && mainWasVisibleBeforeCompactWindow
         if compactWindowEnabled {
@@ -2915,7 +2897,7 @@ class WindowManager {
         // Space (and the .moveToActiveSpace compact window follows). Immediately re-activate so
         // NullPlayer stays frontmost on the *current* Space — the compact window is already ordered
         // front here. Mirrors the NSApp.activate the exit path uses to reclaim focus.
-        NSApp.activate(ignoringOtherApps: true)
+        if activate { NSApp.activate(ignoringOtherApps: true) }
         createCompactStatusItem()
 
         DispatchQueue.main.async { [weak self] in
@@ -4827,6 +4809,10 @@ class WindowManager {
         UserDefaults.standard.set(VisualizationType.projectM.rawValue, forKey: "visualizationEngineType")
         projectMWindowController?.resetVisualizationWindowPreferences()
         hostedProjectMView?.resetVisualizationWindowPreferences()
+        // Live Fluid views, including a skin's effects surface, reset their own palettes and re-read
+        // the cleared finish, intensity and colours.
+        NotificationCenter.default.post(name: FluidEngine.resetNotification, object: nil)
+        NotificationCenter.default.post(name: FluidEngine.settingsChanged, object: nil)
     }
 
     /// Force the open standalone Cava window (if any) to re-read tuning and re-derive its
@@ -5244,13 +5230,7 @@ class WindowManager {
         // Growing the UI is the most reliable way to push the bottom of a stack, or the right of a
         // wide skin, past the edge of the display — every window is re-sized around the main window
         // as an anchor and nothing was checking where they landed.
-        //
-        // Winamp Modern and WMP: a skin-sized window can grow far past what Classic's fixed sprite
-        // geometry ever produces, and a `.wmz` scene is scaled by the same UI Size control. Classic
-        // keeps the UI Size behaviour it had before this branch.
-        if appliesPlacementRecovery {
-            ensureAllWindowsOnScreen()
-        }
+        ensureAllWindowsOnScreen()
     }
 
     /// Apply UI scaling to all windows.
@@ -6291,19 +6271,11 @@ class WindowManager {
     /// survives the rescue; only what that offset cannot save is then moved on its own, accepting
     /// overlap with its neighbours. Overlapping windows are preferable to hidden ones.
     ///
-    /// It runs in every family whose windows are sized and placed by a skin (`hostsForeignSkin`:
-    /// Winamp Modern, WMP, Audion, Sonique, AIMP, the cube) and **deliberately not** in Classic or
-    /// Original, where a window parked mostly past an edge is a placement people chose rather than
-    /// damage to repair (B56). The rule it applies — reachable means the top-left corner is on some
-    /// screen — is mode-independent; the decision to apply it is not. It is verified separately in
-    /// each.
+    /// It runs in every family. It only ever starts from a window whose **top-left corner** is off
+    /// every screen (`WindowPlacement.isReachable`), so a window parked mostly past an edge is never
+    /// touched. An AIMP window is judged by its docking frame (its visible edges, not the soft shadow
+    /// its skin draws round it); every other window's docking frame is its frame.
     func ensureAllWindowsOnScreen() {
-        // Foreign-skin families only, enforced here as well as at every call site. The call-site
-        // guards say *why* each moment needs the sweep; this one makes the restriction structural,
-        // so a caller added later cannot quietly reintroduce the sweep into Classic or Original —
-        // which is the exact way B56 reached them.
-        guard appliesPlacementRecovery else { return }
-
         let screens = visibleScreenFrames()
         guard !screens.isEmpty else { return }
         // A full-screen visualizer legitimately fills a display and must not be "corrected" off it.
@@ -6323,28 +6295,28 @@ class WindowManager {
             if handled.contains(id) { continue }
             // A window on its way to the Dock has no meaningful frame to correct.
             if miniaturizingWindowIds.contains(id) || window.isMiniaturized { continue }
-            // A child window is positioned *by its parent* — the hosted video output is glued over
-            // a skin's `<VIDEO>` box by `addChildWindow` in both `.wal` and `.wmz`. AppKit moves it
-            // with the parent, so rescuing it on its own either displaces it off the box or, if the
-            // parent is rescued afterwards, moves it twice.
-            if window.parent != nil { continue }
             if WindowPlacement.isReachable(dockingFrame(of: window), screens: screens) { continue }
 
             // The cluster this window belongs to, moved as one.
-            var cluster = [window]
-            for docked in findDockedWindows(to: window)
-            where !miniaturizingWindowIds.contains(ObjectIdentifier(docked)) && !docked.isMiniaturized {
-                cluster.append(docked)
+            let docked = findDockedWindows(to: window).filter {
+                !miniaturizingWindowIds.contains(ObjectIdentifier($0)) && !$0.isMiniaturized
             }
+            // A child is positioned by its parent when it is glued over it (a hosted video output on a
+            // skin's `<VIDEO>` box). Only a child docked beside its parent is a cluster member.
+            if let parent = window.parent, !docked.contains(parent) { continue }
+            let cluster = [window] + docked
+            // AppKit carries a child with its parent, so a member whose parent is in the cluster
+            // moves with it. Moving that member as well would move it twice.
+            let roots = cluster.filter { member in !cluster.contains { $0 === member.parent } }
+            // Roots first, so a child is measured after its parent has carried it.
+            let members = roots + cluster.filter { member in !roots.contains { $0 === member } }
 
             let union = cluster.dropFirst().reduce(dockingFrame(of: window)) { $0.union(dockingFrame(of: $1)) }
 
             if let host = WindowPlacement.hostScreen(for: union, screens: screens) {
                 let offset = WindowPlacement.groupOffset(union: union, into: host)
                 if offset != .zero {
-                    // A docked window is the player's child (`updateDockedChildWindows`): AppKit
-                    // carries it with its parent, so offsetting it as well moved it twice.
-                    for member in cluster where !cluster.contains(where: { $0 === member.parent }) {
+                    for member in roots {
                         member.setFrameOrigin(NSPoint(x: member.frame.minX + offset.x,
                                                       y: member.frame.minY + offset.y))
                     }
@@ -6354,7 +6326,7 @@ class WindowManager {
 
             // A cluster larger than the display cannot be saved by one offset; its far members are
             // still outside, and those are rescued individually.
-            for member in cluster {
+            for member in members {
                 handled.insert(ObjectIdentifier(member))
                 guard let origin = rescuedOrigin(for: member) else { continue }
                 member.setFrameOrigin(origin)
@@ -6363,6 +6335,9 @@ class WindowManager {
         }
 
         if moved {
+            // A member moved on its own is no longer docked where it was; re-sync the parent links,
+            // or the next drag of main carries it straight back off screen.
+            updateDockedChildWindows()
             NSLog("WindowManager: rescued off-screen window(s) back onto the display")
         }
     }

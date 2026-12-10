@@ -342,6 +342,98 @@ final class AudioEngineOpusPreparationTests: XCTestCase {
         XCTAssertEqual(engine.currentIndex, 1)
     }
 
+    /// M105: a drag that moves the successor's row but keeps it next leaves it scheduled. Clearing
+    /// it would re-seek the playing track and prepare the same file again.
+    func testDragThatKeepsTheSuccessorNextLeavesItScheduled() throws {
+        let (engine, restorePreferences) = makeEngine()
+        defer { engine.clearPlaylist(); restorePreferences() }
+        let first = try TestAudioFile.temporaryWAV(seconds: 3, tone: true)
+        defer { try? FileManager.default.removeItem(at: first) }
+        let aac = opusURL.deletingLastPathComponent().appendingPathComponent("aac-in-m4a.m4a")
+        let next = Track(url: aac)
+        engine.gaplessPlaybackEnabled = true
+        engine.playNow([Track(url: first), next, Track(url: opusURL)])
+        let scheduled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.scheduledGaplessTrackIDForTesting == next.id
+        }, object: nil)
+        wait(for: [scheduled], timeout: 2)
+        let generation = engine.playbackGeneration
+        engine.moveTrack(from: 2, to: 0)
+        XCTAssertEqual(engine.playbackGeneration, generation, "a row-only move must not re-seek the playing track")
+        XCTAssertEqual(engine.scheduledGaplessTrackIDForTesting, next.id)
+        XCTAssertNil(engine.pendingGaplessTrackIDForTesting)
+        let changed = expectation(forNotification: .audioTrackDidChange, object: engine) { _ in
+            engine.currentTrack?.id == next.id
+        }
+        wait(for: [changed], timeout: 6)
+        XCTAssertEqual(engine.currentIndex, 2)
+        XCTAssertLessThan(engine.currentTime, 1, "the clock restarts at the handoff, not at the previous track's start")
+    }
+
+    /// Repeat One takes the successor off the node; leaving it queues the successor again.
+    func testRepeatOneDropsTheSuccessorAndLeavingItQueuesItAgain() throws {
+        let (engine, restorePreferences) = makeEngine()
+        defer { engine.clearPlaylist(); restorePreferences() }
+        let first = try TestAudioFile.temporaryWAV(seconds: 10, tone: true)
+        defer { try? FileManager.default.removeItem(at: first) }
+        let next = Track(url: opusURL.deletingLastPathComponent().appendingPathComponent("aac-in-m4a.m4a"))
+        engine.gaplessPlaybackEnabled = true
+        engine.playNow([Track(url: first), next])
+        let scheduled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.scheduledGaplessTrackIDForTesting == next.id
+        }, object: nil)
+        wait(for: [scheduled], timeout: 2)
+        engine.repeatEnabled = true
+        XCTAssertNil(engine.scheduledGaplessTrackIDForTesting)
+        XCTAssertNil(engine.pendingGaplessTrackIDForTesting)
+        engine.repeatEnabled = false
+        let requeued = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.scheduledGaplessTrackIDForTesting == next.id
+        }, object: nil)
+        wait(for: [requeued], timeout: 2)
+    }
+
+    /// Stop discards what the node had scheduled, so the successor's record goes with it.
+    func testStopDropsTheScheduledSuccessor() throws {
+        let (engine, restorePreferences) = makeEngine()
+        defer { engine.clearPlaylist(); restorePreferences() }
+        let first = try TestAudioFile.temporaryWAV(seconds: 10, tone: true)
+        defer { try? FileManager.default.removeItem(at: first) }
+        let next = Track(url: opusURL.deletingLastPathComponent().appendingPathComponent("aac-in-m4a.m4a"))
+        engine.gaplessPlaybackEnabled = true
+        engine.playNow([Track(url: first), next])
+        let scheduled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.scheduledGaplessTrackIDForTesting == next.id
+        }, object: nil)
+        wait(for: [scheduled], timeout: 2)
+        engine.stop()
+        XCTAssertNil(engine.scheduledGaplessTrackIDForTesting)
+    }
+
+    /// A library track added twice keeps one ID. The handoff marks the copy that was next, not the
+    /// first row holding that ID.
+    func testHandoffToARepeatedTrackMarksTheCopyThatWasNext() throws {
+        let (engine, restorePreferences) = makeEngine()
+        defer { engine.clearPlaylist(); restorePreferences() }
+        let first = try TestAudioFile.temporaryWAV(seconds: 10, tone: true)
+        let third = try TestAudioFile.temporaryWAV(seconds: 2, tone: true)
+        defer { [first, third].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let repeated = Track(url: opusURL.deletingLastPathComponent().appendingPathComponent("aac-in-m4a.m4a"))
+        engine.gaplessPlaybackEnabled = true
+        engine.playNow([Track(url: first), repeated, Track(url: third), repeated])
+        XCTAssertEqual(engine.playlist.filter { $0.id == repeated.id }.count, 2)
+        engine.playTrack(at: 2)
+        let scheduled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            engine.currentIndex == 2 && engine.scheduledGaplessTrackIDForTesting == repeated.id
+        }, object: nil)
+        wait(for: [scheduled], timeout: 3)
+        let changed = expectation(forNotification: .audioTrackDidChange, object: engine) { _ in
+            engine.currentTrack?.id == repeated.id
+        }
+        wait(for: [changed], timeout: 6)
+        XCTAssertEqual(engine.currentIndex, 3)
+    }
+
     func testQueueEditSupersedesAnInFlightGaplessSuccessor() throws {
         guard let path = ProcessInfo.processInfo.environment["NULLPLAYER_LONG_OPUS_FILE"] else {
             throw XCTSkip("Set NULLPLAYER_LONG_OPUS_FILE to a generated long Opus M4A")

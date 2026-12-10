@@ -26,7 +26,7 @@ enum VisualizationCycleSettings {
     /// effects by themselves, so they start out cycling.
     static func defaultMode(for engine: VisualizationType) -> VisualizationCycleMode {
         switch engine {
-        case .projectM, .avs: return .off
+        case .projectM, .avs, .fluid: return .off
         case .tripex: return .cycle
         case .geiss, .goom, .corona, .smear, .fractal: return .random
         }
@@ -68,6 +68,7 @@ enum VisualizationCycleSettings {
         case .corona: return "corona"
         case .smear: return "smear"
         case .fractal: return "fractal"
+        case .fluid: return "fluid"
         }
     }
 }

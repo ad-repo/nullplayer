@@ -162,8 +162,11 @@ enum VisualizationType: String, CaseIterable, Codable {
     /// NullPlayer-Fractal: beat-synced GLSL fractals, the app's own (the `fractal-vis` skill)
     case fractal = "NullPlayer-Fractal"
 
+    /// NullPlayer-Fluid: a stable-fluids ink simulation stirred by the music (the `fluid-vis` skill)
+    case fluid = "NullPlayer-Fluid"
+
     /// Engines fed the host spectrum (`VisualizationEngine.setSpectrum`) from the audio thread.
-    private static let hostSpectrumTypes: Set<VisualizationType> = [.geiss, .corona, .smear, .fractal]
+    private static let hostSpectrumTypes: Set<VisualizationType> = [.geiss, .corona, .smear, .fractal, .fluid]
     var consumesHostSpectrum: Bool { Self.hostSpectrumTypes.contains(self) }
 
     /// Human-readable display name

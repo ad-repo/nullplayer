@@ -53,6 +53,8 @@ final class LibraryArtLensTests: XCTestCase {
             },
             play: { [unowned self] in played.append($0.id) },
             menu: { [unowned self] row, _ in menus.append(row.id) },
+            artMenu: { [unowned self] row, _ in menus.append(row.id) },
+            rating: { _ in nil },
             albumInfo: { _ in nil },
             loadNextPage: {}
         ))

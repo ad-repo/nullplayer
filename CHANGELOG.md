@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Visualizations
+
+- **New: NullPlayer-Fluid, an acrylic-pour visualizer.** Every few seconds, on the beat, a pour of
+  paint spreads into rings of colour; the canvas slowly tilts and draws them into ribbons, and cells
+  open with lacy rims. Pick a glossy plastic, mercury or aluminum finish, one of seven palettes
+  (change any of their colours) and an Intensity from Subtle to Wild, all in the Fluid Settings
+  panel. It plays in the Visualizations window, a `.wal` skin's visualization box, a `.wmz` or
+  Sonique effects area, and on the Viz Cube.
+
+### MCP Server/Library Query Optimizations
+
+- **New: control NullPlayer from Claude or any other MCP client.** Turn on **nullPlayer ▸ MCP
+  Server** (also in Options) and an AI client can play, search, queue, route the audio, set the EQ,
+  change skins and arrange windows, with every source. It can also recommend music from your play
+  history and from a Model Analysis Index of everything you own. It is off by default and accepts
+  only local connections.
+
+### Library Browser
+
+- **Rate albums and tracks from the album screen.** An album opened in Flow or Tiles shows stars for
+  the album and each track: click one to rate, the current one to clear. **‹ Artists** beside ‹ Back
+  goes straight back to the artist list, and right-clicking a cover gives **Open in Art Window**.
+
+### Fixes
+
+- **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
+  stay in the Plists list, and the confirmation now counts them too (#437).
+- **The command line's `--eq` works with every EQ layout,** not just ten-band ones.
+- **The command line names a mistyped flag as unknown** and refuses a stray word instead of
+  ignoring it.
+- **Editing the playlist near the end of a track no longer highlights the wrong one.** With gapless
+  playback or Sweet Fades on, a Sort, Reverse, Randomize, Remove or Play Next just before the next
+  track started could leave the highlight, and what Plex, Jellyfin, Emby or Subsonic were told was
+  playing, on the wrong row.
+- **A restored server playlist keeps your edits while it loads.** Sorting, reversing or dragging a
+  saved Plex, Jellyfin, Emby or Subsonic playlist right after launch could undo the edit or overwrite
+  tracks you had added.
+- **Gapless playback from a media server no longer pauses after the first track.**
+- **AVS's waveform moves with the music, and more presets draw.** Waveform presets such as "justin -
+  bouncing colorfade" showed a flat comb; they now move as in Winamp. "justin - pretty dots" and
+  "lone - Wind in mind" draw instead of black or a still picture, and "justin - fireworks
+  kaliadascope mk 2", which only ever showed black, is no longer included.
+- **Goom's 2k4 effect no longer draws the "GooM" logo.**
+
 ## 0.36.0
 
 ### Visualizations
@@ -105,13 +151,6 @@
   preset that is playing, and every ProjectM view (the Visualizations window, skin windows, the Viz
   Cube) picks up the new list. Scanning presets and reading ratings and favorites no longer stall the
   app.
-- **Editing the playlist near the end of a track no longer highlights the wrong one.** With gapless
-  playback or Sweet Fades on, a Sort, Reverse, Randomize, Remove or Play Next made while the next track
-  was already queued or fading in left the highlight (and what was reported to Plex, Jellyfin, Emby or
-  Subsonic) on another row. Removing the track that is fading in now moves on to the next one.
-- **A restored server playlist keeps your edits while it loads.** Server tracks in a saved playlist
-  are fetched one by one after launch; sorting, reversing or dragging the playlist meanwhile used to
-  put the fetched tracks back in their old rows, undoing the edit or overwriting tracks you had added.
 
 ## 0.35.4
 

@@ -36,9 +36,11 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `peppymeter`: analog VU; `cava`: bar spectrum; `flow`: network meter; `gpu-vis-modes`: shaders; `album-art-visualizer`: Art window
 - `projectm-milkdrop`: MilkDrop; `metal-gotchas`: Metal rules
 - `fractal-vis`: NullPlayer-Fractal, the app's own GPU fractal engine
+- `fluid-vis`: NullPlayer-Fluid, the app's own GPU fluid-art engine (an acrylic pour)
 - `dancer`: the 3D figure dancing to the beat over any visualization (a MilkDrop 3.0.S port)
 - `geiss-port`, `tripex-port`, `avs-port`, `goom-port`, `corona-port`, `smear-port`, `vis-classic-guide`: visualization ports and compatibility
 - `app-control`: launching, configuring, driving and measuring the running app; test-data targets
+- `mcp-server`: the MCP server AI clients drive the running app through — tools, transports, cheap-model rules, and the Model Analysis Index of every library
 - `live-ui-testing`: process skill for screen-only defects — instrument first, drive the app yourself, measure what is drawn
 - `testing`: UI test workflows; `non-retina-fixes`: 1x display fixes; `local-library`: SQLite and scanning; `cli`: headless mode; `nullplayer-release`: cutting a release
 - `skin-screenshots`: per-skin main-window captures across all skin systems, and slideshow GIFs
@@ -77,7 +79,7 @@ Sources/NullPlayer/
 
 - App: `App/WindowManager.swift`, `App/AppStateManager.swift`, `App/ContextMenuBuilder.swift` (context menus), `App/AppDelegate.swift` (main menu)
 - Classic skin: `Skin/SkinElements.swift`, `Skin/SkinRenderer.swift`, `Skin/SkinLoader.swift`
-- Audio: `Audio/AudioEngine.swift`, `Audio/StreamingAudioPlayer.swift`
+- Audio: `Audio/AudioEngine.swift` (plus its `AudioEngine+*.swift` extensions), `Audio/StreamingAudioPlayer.swift`
 - Windows: `Windows/MainWindow/`, `Windows/ModernMainWindow/`, and sibling feature-window roots
 - Models/local library: `Data/Models/Track.swift`, `Data/Models/Playlist.swift`, `Data/Models/MediaLibrary.swift`, `Utilities/LocalFileDiscovery.swift`
 

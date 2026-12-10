@@ -104,25 +104,18 @@ class EQView: NSView {
         // (Phase 16); the style is re-derived on each draw, so a repaint is the whole job.
         NotificationCenter.default.addObserver(self, selector: #selector(skinDidChange),
                                                name: .hostedSurfaceStyleDidChange, object: nil)
-        // An AIMP skin's EQ key switched it (`AudioEngine.switchEQ(on:)`): the ON key follows.
-        NotificationCenter.default.addObserver(self, selector: #selector(equalizerSwitched),
-                                               name: .equalizerSwitched, object: WindowManager.shared.audioEngine)
-        // An AIMP skin's EQ menu set a preset: the sliders and curve show its gains.
-        NotificationCenter.default.addObserver(self, selector: #selector(equalizerGainsChanged),
-                                               name: .equalizerGainsChanged, object: WindowManager.shared.audioEngine)
+        // The engine's EQ changed from somewhere other than this window: an AIMP skin's EQ key
+        // (`AudioEngine.switchEQ(on:)`) or EQ menu, a preset, the MCP server.
+        for name in [Notification.Name.equalizerSwitched, .equalizerGainsChanged] {
+            NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
+                                                   name: name, object: WindowManager.shared.audioEngine)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
+                                               name: .eqChangedOutsideEqualizer, object: nil)
     }
 
-    @objc private func equalizerGainsChanged() {
-        let engine = WindowManager.shared.audioEngine
-        preamp = engine.getPreamp()
-        for i in bands.indices { bands[i] = engine.getEQBand(i) }
-        needsDisplay = true
-    }
-
-    @objc private func equalizerSwitched() {
-        let enabled = WindowManager.shared.audioEngine.isEQEnabled()
-        guard enabled != isEnabled else { return }
-        isEnabled = enabled
+    @objc private func eqChangedOutsideEqualizer() {
+        reloadSlidersFromEngine()
         needsDisplay = true
     }
     
@@ -141,15 +134,16 @@ class EQView: NSView {
     }
     
     /// Apply an EQ preset (updates UI and audio engine)
-    private func applyPreset(_ preset: EQPreset) {
+    func applyPreset(_ preset: EQPreset) {
         preamp = preset.preamp
         bands = preset.bands
         
-        // Apply to audio engine
-        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
+        // Apply to audio engine. The bands go first: setPreamp posts a change that makes this window
+        // reload its sliders from the engine, which must already hold the new curve.
         for (index, gain) in preset.bands.enumerated() {
             WindowManager.shared.audioEngine.setEQBand(index, gain: gain)
         }
+        WindowManager.shared.audioEngine.setPreamp(preset.preamp)
         
         needsDisplay = true
     }
@@ -163,24 +157,25 @@ class EQView: NSView {
         setAccessibilityLabel("Equalizer")
     }
     
-    private func loadCurrentEQState() {
+    /// The on/off state, preamp and bands as the engine has them.
+    private func reloadSlidersFromEngine() {
         let engine = WindowManager.shared.audioEngine
-        
-        // Load EQ enabled state from engine
         isEnabled = engine.isEQEnabled()
-        
+        preamp = engine.getPreamp()
+        for i in 0..<10 {
+            bands[i] = engine.getEQBand(i)
+        }
+    }
+
+    private func loadCurrentEQState() {
+        reloadSlidersFromEngine()
+
         // Load Auto EQ state from UserDefaults only if "Remember State" is enabled
         // Otherwise default to off (Auto EQ doesn't persist across restarts)
         if AppStateManager.shared.isEnabled {
             isAuto = UserDefaults.standard.bool(forKey: "EQAutoEnabled")
         } else {
             isAuto = false
-        }
-        
-        // Load preamp and band values
-        preamp = engine.getPreamp()
-        for i in 0..<10 {
-            bands[i] = engine.getEQBand(i)
         }
         
         // If Auto EQ is enabled and a track is already playing, apply the genre preset

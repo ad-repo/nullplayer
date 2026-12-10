@@ -27,6 +27,7 @@ final class VisualizationCycleSettingsTests: XCTestCase {
         XCTAssertEqual(VisualizationCycleSettings.mode(for: .corona, defaults: defaults), .random)
         XCTAssertEqual(VisualizationCycleSettings.mode(for: .smear, defaults: defaults), .random)
         XCTAssertEqual(VisualizationCycleSettings.mode(for: .fractal, defaults: defaults), .random)
+        XCTAssertEqual(VisualizationCycleSettings.mode(for: .fluid, defaults: defaults), .off)
         XCTAssertEqual(VisualizationCycleSettings.interval(for: .geiss, defaults: defaults), 30.0, accuracy: 0.001)
     }
 

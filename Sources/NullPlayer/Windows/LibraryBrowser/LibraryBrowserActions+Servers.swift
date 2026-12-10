@@ -84,19 +84,43 @@ extension LibraryBrowserActions {
 
     // MARK: - Rating
 
-    /// A Rate submenu: one to five stars, then Clear Rating. `rate` gets the stars, 0 to clear.
-    func rateItem(_ rate: @escaping @MainActor (Int) -> Void) -> NSMenuItem {
-        let menu = NSMenu(title: "Rate")
+    /// A row's rating in stars, 0 when unrated, and how to change it (`rate` takes the stars, 0 to
+    /// clear); nil for a row that has no rating. The Rate menu and the album screen both use it.
+    /// Each backend's scale is read here and turned into stars by `TrackRatingService`, the one
+    /// place the 0–10 to stars rounding lives.
+    func rating(for item: LibraryBrowserItem) -> (stars: Int, rate: @MainActor (Int) -> Void)? {
+        switch item.type {
+        case .track(let track): (TrackRatingService.stars(fromRating: Int(track.userRating ?? 0)), { [unowned self] in ratePlex(track.id, stars: $0) })
+        case .album(let album): (TrackRatingService.stars(fromRating: Int(album.userRating ?? 0)), { [unowned self] in ratePlex(album.id, stars: $0) })
+        case .localTrack(let track): (TrackRatingService.stars(fromRating: track.rating ?? 0), { [unowned self] in rateLocalTrack(track.id, stars: $0) })
+        case .localAlbum(let album):
+            (TrackRatingService.stars(fromRating: MediaLibrary.shared.albumRating(for: album.id) ?? 0), { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
+        case .localArtist(let artist):
+            (TrackRatingService.stars(fromRating: MediaLibrary.shared.artistRating(for: artist.id) ?? 0), { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
+        case .subsonicTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) * 2), { [unowned self] in rateSubsonic(song.id, stars: $0) })
+        case .subsonicAlbum(let album): (TrackRatingService.stars(fromRating: (album.userRating ?? 0) * 2), { [unowned self] in rateSubsonic(album.id, stars: $0) })
+        case .jellyfinTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) / 10), { [unowned self] in rateJellyfin(song.id, stars: $0) })
+        case .embyTrack(let song): (TrackRatingService.stars(fromRating: (song.userRating ?? 0) / 10), { [unowned self] in rateEmby(song.id, stars: $0) })
+        default: nil
+        }
+    }
+
+    /// A Rate submenu for a row with a rating: one to five stars, the current one checked, then
+    /// Clear Rating.
+    func addRateItem(for item: LibraryBrowserItem, to menu: NSMenu) {
+        guard let rating = rating(for: item) else { return }
+        let rateMenu = NSMenu(title: "Rate")
         let gold = host.ratingStarColor()
         for stars in 1...5 {
             let label = String(repeating: "★", count: stars) + String(repeating: "☆", count: 5 - stars)
-            let item = menuItem(label) { rate(stars) }
+            let item = menuItem(label) { rating.rate(stars) }
             item.attributedTitle = Self.starTitle(label, gold: gold)
-            menu.addItem(item)
+            item.state = stars == rating.stars ? .on : .off
+            rateMenu.addItem(item)
         }
-        menu.addItem(.separator())
-        menu.addItem(menuItem("Clear Rating") { rate(0) })
-        return submenuItem("Rate", menu)
+        rateMenu.addItem(.separator())
+        rateMenu.addItem(menuItem("Clear Rating") { rating.rate(0) })
+        menu.addItem(submenuItem("Rate", rateMenu))
     }
 
     private static func starTitle(_ label: String, gold: NSColor) -> NSAttributedString {
@@ -111,26 +135,41 @@ extension LibraryBrowserActions {
     /// Plex rates on 0–10.
     func ratePlex(_ ratingKey: String, stars: Int) {
         let rating = stars > 0 ? stars * 2 : nil
-        rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) }) { type in
-            guard case .track(var track) = type, track.id == ratingKey else { return nil }
-            track.userRating = rating.map(Double.init)
-            return .track(track)
+        rate("Plex", { try await PlexManager.shared.serverClient?.rateItem(ratingKey: ratingKey, rating: rating) },
+             cache: { [unowned self] in self.model.plex.setRating(ratingKey, userRating: rating.map(Double.init)) }) { type in
+            switch type {
+            case .track(var track) where track.id == ratingKey:
+                track.userRating = rating.map(Double.init)
+                return .track(track)
+            case .album(var album) where album.id == ratingKey:
+                album.userRating = rating.map(Double.init)
+                return .album(album)
+            default: return nil
+            }
         }
     }
 
-    /// Subsonic rates on 1–5.
+    /// Subsonic rates songs and albums on 1–5.
     func rateSubsonic(_ songId: String, stars: Int) {
-        rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) }) { type in
-            guard case .subsonicTrack(var song) = type, song.id == songId else { return nil }
-            song.userRating = stars > 0 ? stars : nil
-            return .subsonicTrack(song)
+        rate("Subsonic", { try await SubsonicManager.shared.setRating(songId: songId, rating: stars) },
+             cache: { [unowned self] in self.model.subsonic.setRating(songId, stars: stars > 0 ? stars : nil) }) { type in
+            switch type {
+            case .subsonicTrack(var song) where song.id == songId:
+                song.userRating = stars > 0 ? stars : nil
+                return .subsonicTrack(song)
+            case .subsonicAlbum(var album) where album.id == songId:
+                album.userRating = stars > 0 ? stars : nil
+                return .subsonicAlbum(album)
+            default: return nil
+            }
         }
     }
 
     /// Jellyfin rates on 0–100.
     func rateJellyfin(_ itemId: String, stars: Int) {
         let rating = stars * 20
-        rate("Jellyfin", { try await JellyfinManager.shared.setRating(itemId: itemId, rating: rating) }) { type in
+        rate("Jellyfin", { try await JellyfinManager.shared.setRating(itemId: itemId, rating: rating) },
+             cache: { [unowned self] in self.model.jellyfin.setSongRating(itemId, userRating: rating > 0 ? rating : nil) }) { type in
             guard case .jellyfinTrack(var song) = type, song.id == itemId else { return nil }
             song.userRating = rating > 0 ? rating : nil
             return .jellyfinTrack(song)
@@ -140,19 +179,23 @@ extension LibraryBrowserActions {
     /// Emby rates on 0–100.
     func rateEmby(_ itemId: String, stars: Int) {
         let rating = stars * 20
-        rate("Emby", { try await EmbyManager.shared.setRating(itemId: itemId, rating: rating) }) { type in
+        rate("Emby", { try await EmbyManager.shared.setRating(itemId: itemId, rating: rating) },
+             cache: { [unowned self] in self.model.emby.setSongRating(itemId, userRating: rating > 0 ? rating : nil) }) { type in
             guard case .embyTrack(var song) = type, song.id == itemId else { return nil }
             song.userRating = rating > 0 ? rating : nil
             return .embyTrack(song)
         }
     }
 
-    /// Send a rating to the server, then show it in the row `update` rewrites.
+    /// Send a rating to the server, then show it in the row `update` rewrites and in the cached
+    /// lists `cache` rewrites, which a later rebuild reads.
     private func rate(_ server: String, _ send: @escaping @MainActor () async throws -> Void,
+                      cache: @escaping @MainActor () -> Void,
                       update: @escaping (LibraryBrowserItem.ItemType) -> LibraryBrowserItem.ItemType?) {
         Task { @MainActor [weak self] in
             do {
                 try await send()
+                cache()
                 self?.replaceRow(update)
             } catch {
                 NSLog("%@ rating failed: %@", server, error.localizedDescription.redactingSensitiveURLQueryItems)

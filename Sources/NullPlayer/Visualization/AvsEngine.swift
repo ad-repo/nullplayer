@@ -6,9 +6,9 @@ import OpenGL.GL3
 /// framebuffer the host has bound — the Visualizations window's, or a `.wal`/`.wmz` surface's
 /// offscreen one.
 ///
-/// AVS is stereo, so the engine takes the full-rate stereo feed itself rather than the host's
-/// mono `addPCMMono`, plus one beat source (`BeatFeed`): the 576-sample waveform feed for
-/// the standard detector, or aubio's beats (`.audioBeatsUpdated`) for advanced detection. Its
+/// AVS is stereo, so the engine takes the 576-sample waveform feed itself rather than the host's
+/// mono `addPCMMono`: every chunk is AVS's audio (`AvsCore.audio`) and, for the standard
+/// detector, a beat slot. Advanced detection takes aubio's beats (`.audioBeatsUpdated`) instead. Its
 /// own menu items target the engine (`addMenuItems`), so a host needs no AVS-specific actions; preset state is main-thread only, and the render thread reaches
 /// libavs only through `AvsCore`'s lock.
 final class AvsEngine: NSObject, VisualizationEngine {
@@ -23,7 +23,6 @@ final class AvsEngine: NSObject, VisualizationEngine {
 
     /// The editor (`AvsEditorWindowController`) edits the preset through this, on main.
     let core: AvsCore?
-    private var audioObserver: NSObjectProtocol?
     private var waveformObserver: NSObjectProtocol?
     private var trackedBeatsObserver: NSObjectProtocol?
 
@@ -59,26 +58,20 @@ final class AvsEngine: NSObject, VisualizationEngine {
         glGenFramebuffers(1, &framebuffer)
         isAvailable = true
 
-        // Posted on the audio tap thread: store and return.
-        audioObserver = NotificationCenter.default.addObserver(
-            forName: .audioStereoPCMFullDataUpdated, object: nil, queue: nil
-        ) { [audio = core.audio] note in
-            guard let left = note.userInfo?["left"] as? [Float],
-                  let right = note.userInfo?["right"] as? [Float],
-                  let rate = note.userInfo?["sampleRate"] as? Double, rate > 0 else { return }
-            audio.store(AvsAudioSlot.Buffer(left: left, right: right, sampleRate: rate))
-        }
-        // The two beat sources share one feed; the setting picks which one fills it, so a switch
-        // takes effect on the next tap buffer. Both are posted on the audio thread.
-        // Every 576-sample chunk, for the standard detector.
+        // Every 576-sample chunk, posted on the audio tap thread: AVS's audio, and a beat slot for
+        // the standard detector. The two beat sources share one feed; the setting picks which one
+        // fills it, so a switch takes effect on the next tap buffer.
         waveformObserver = NotificationCenter.default.addObserver(
             forName: .audioWaveform576DataUpdated, object: nil, queue: nil
-        ) { [beats = core.beats] note in
-            guard !AvsPresets.advancedBeatDetection,
-                  let left = note.userInfo?["left"] as? [UInt8],
+        ) { [audio = core.audio, beats = core.beats] note in
+            guard let left = note.userInfo?["left"] as? [UInt8],
                   let right = note.userInfo?["right"] as? [UInt8],
                   let rate = note.userInfo?["sampleRate"] as? Double else { return }
-            beats.store(left: left, right: right, sampleRate: rate)
+            audio.receive(left: left, right: right, sampleRate: rate,
+                          at: TimeInterval(BeatFeed.milliseconds()) / 1000)
+            if !AvsPresets.advancedBeatDetection {
+                beats.store(left: left, right: right, sampleRate: rate)
+            }
         }
         // aubio's beats, for advanced beat detection.
         trackedBeatsObserver = NotificationCenter.default.addObserver(
@@ -102,7 +95,6 @@ final class AvsEngine: NSObject, VisualizationEngine {
         }
         // Engines are built on the render thread; the consumer table is main's.
         DispatchQueue.main.async {
-            WindowManager.shared.audioEngine.addFullStereoConsumer(Self.audioConsumerID)
             WindowManager.shared.audioEngine.addWaveformConsumer(Self.audioConsumerID)
             WindowManager.shared.audioEngine.addBeatConsumer(Self.audioConsumerID)
         }
@@ -115,10 +107,9 @@ final class AvsEngine: NSObject, VisualizationEngine {
     }
 
     private func removeObservers() {
-        for observer in [audioObserver, waveformObserver, trackedBeatsObserver].compactMap({ $0 }) {
+        for observer in [waveformObserver, trackedBeatsObserver].compactMap({ $0 }) {
             NotificationCenter.default.removeObserver(observer)
         }
-        audioObserver = nil
         waveformObserver = nil
         trackedBeatsObserver = nil
     }
@@ -130,7 +121,6 @@ final class AvsEngine: NSObject, VisualizationEngine {
         removeObservers()
         let id = ObjectIdentifier(self)
         DispatchQueue.main.async {
-            WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.audioConsumerID)
             WindowManager.shared.audioEngine.removeWaveformConsumer(Self.audioConsumerID)
             WindowManager.shared.audioEngine.removeBeatConsumer(Self.audioConsumerID)
             NotificationCenter.default.post(name: Self.didStop, object: nil, userInfo: ["engine": id])
@@ -145,7 +135,7 @@ final class AvsEngine: NSObject, VisualizationEngine {
         viewport = (max(1, width), max(1, height))
     }
 
-    /// AVS reads the stereo feed directly (see the type comment).
+    /// AVS reads the waveform feed directly (see the type comment).
     func addPCMMono(_ samples: [Float]) {}
 
     func renderFrame() {

@@ -12,8 +12,8 @@ import Foundation
 /// Thread rules: `receive` runs on the **posting thread** — the real-time audio tap — so it is a
 /// lock, a few stores and an append; reads take the same lock and never wait on the audio thread.
 /// Owned by `WinampModernWaveformTap` (the `.wal` scope and `.wmz` effects) and by
-/// `SpectrumAnalyzerView` (vis_classic) and by the Audio Analyzer's `ScopeCanvasView`, each of which
-/// observes the notification itself.
+/// `SpectrumAnalyzerView` (vis_classic), by the Audio Analyzer's `ScopeCanvasView` and by `AvsCore`
+/// (AVS's audio), each of which observes the notification itself.
 final class WaveformPlayout {
     /// Winamp's vis block: 576 samples, 0…255, silence at 128.
     static let sampleCount = 576
@@ -41,9 +41,17 @@ final class WaveformPlayout {
     /// The most recently played chunks with their numbers, oldest first, for `chunksPlayed(after:at:)`.
     private var recentlyPlayed: [(number: Int, left: [UInt8], right: [UInt8])] = []
     /// The Audio Analyzer Scope's whole history (`ScopeTrace.historyChunks`): anything older would be
-    /// shifted out of it unread, however long the reader stalled.
+    /// shifted out of it unread, however long the reader stalled. Consumers that must feed every chunk
+    /// (AVS) pass a larger `historyChunks` to `init`.
     static let recentlyPlayedLimit = 3
+    private let historyLimit: Int
     private let lock = NSLock()
+
+    /// `historyChunks` is how many played chunks are kept for `chunksPlayed(after:at:)`: it must cover
+    /// the most a reader can fall behind between two reads, or the oldest of a burst are lost to it.
+    init(historyChunks: Int = WaveformPlayout.recentlyPlayedLimit) {
+        historyLimit = max(1, historyChunks)
+    }
 
     /// The chunk current now, or a flat centre line once the audio has stopped.
     var samples: (left: [UInt8], right: [UInt8]) {
@@ -130,7 +138,7 @@ final class WaveformPlayout {
             playedCount += 1
             recentlyPlayed.append((playedCount, chunk.left, chunk.right))
         }
-        recentlyPlayed.removeFirst(max(0, recentlyPlayed.count - Self.recentlyPlayedLimit))
+        recentlyPlayed.removeFirst(max(0, recentlyPlayed.count - historyLimit))
         chunks.removeFirst(advance)
         self.playoutStart = playoutStart + Double(advance) * chunkDuration
     }

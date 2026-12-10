@@ -248,21 +248,6 @@ class AppStateManager {
         /// ends of an empty window. Only the size is skin-specific; the position is the user's and
         /// restores either way.
         var winampModernSkinName: String?
-        /// The `visibleFrame` of the screen the main window was on at save time, as
-        /// `NSStringFromRect`.
-        ///
-        /// The frames above are absolute desktop coordinates and mean nothing without the desktop
-        /// they were measured on. A resolution change, a resized Dock, or an unplugged monitor
-        /// leaves them pointing at space that no longer exists — and the old restore path, which
-        /// validated only against the skin's min/max size, applied them anyway and stranded the
-        /// whole session. Recording the screen turns "the frames are fine" from an assumption into
-        /// something checkable: if no present screen has this visible frame, every restored frame is
-        /// treated as suspect and corrected rather than trusted.
-        ///
-        /// Optional, so states written before this key existed decode unchanged — they simply do not
-        /// know, which falls back to the old behaviour of trusting the frames until one is provably
-        /// off screen.
-        var mainScreenVisibleFrame: String?
         var playlistWindowFrame: String?
         var equalizerWindowFrame: String?
         var plexBrowserWindowFrame: String?
@@ -367,7 +352,6 @@ class AppStateManager {
             case uiScaleLevel, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
             case winampModernSkinName
-            case mainScreenVisibleFrame
             case stateVersion
         }
 
@@ -404,7 +388,6 @@ class AppStateManager {
             // which skin that frame came from" — the safe answer, since it makes the size fall back
             // to the skin's own.
             winampModernSkinName = try container.decodeIfPresent(String.self, forKey: .winampModernSkinName)
-            mainScreenVisibleFrame = try container.decodeIfPresent(String.self, forKey: .mainScreenVisibleFrame)
             playlistWindowFrame = try container.decodeIfPresent(String.self, forKey: .playlistWindowFrame)
             equalizerWindowFrame = try container.decodeIfPresent(String.self, forKey: .equalizerWindowFrame)
             plexBrowserWindowFrame = try container.decodeIfPresent(String.self, forKey: .plexBrowserWindowFrame)
@@ -499,7 +482,6 @@ class AppStateManager {
             isPlexBrowserVisible: Bool,
             isProjectMVisible: Bool,
             mainWindowFrame: String?,
-            mainScreenVisibleFrame: String? = nil,
             playlistWindowFrame: String?,
             equalizerWindowFrame: String?,
             plexBrowserWindowFrame: String?,
@@ -545,7 +527,6 @@ class AppStateManager {
             self.isPlexBrowserVisible = isPlexBrowserVisible
             self.isProjectMVisible = isProjectMVisible
             self.mainWindowFrame = mainWindowFrame
-            self.mainScreenVisibleFrame = mainScreenVisibleFrame
             self.winampModernSkinName = winampModernSkinName
             self.playlistWindowFrame = playlistWindowFrame
             self.equalizerWindowFrame = equalizerWindowFrame
@@ -680,8 +661,6 @@ class AppStateManager {
             
             // Window frames
             mainWindowFrame: wm.mainWindowController?.window.map { NSStringFromRect($0.frame) },
-            mainScreenVisibleFrame: (wm.mainWindowController?.window?.screen ?? NSScreen.main)
-                .map { NSStringFromRect($0.visibleFrame) },
             playlistWindowFrame: wm.playlistWindowController?.window.map { NSStringFromRect($0.frame) },
             equalizerWindowFrame: wm.equalizerWindowController?.window.map { NSStringFromRect($0.frame) },
             plexBrowserWindowFrame: wm.plexBrowserFrameForPersistence.map { NSStringFromRect($0) },
@@ -944,47 +923,33 @@ class AppStateManager {
         // docked as a unit and only a single shared offset brings it back as one. Only pass saved
         // frames if the UI mode matches; otherwise use nil (default positions).
         var savedFrames: [String: NSRect] = [:]
+        var closedKeys = Set<String>()
         if modeMatches {
-            let sources: [(String, String?)] = [
-                ("main", state.mainWindowFrame),
-                ("playlist", state.playlistWindowFrame),
-                ("equalizer", state.equalizerWindowFrame),
-                ("browser", state.plexBrowserWindowFrame),
-                ("projectM", state.projectMWindowFrame),
-                ("equalizerStudio", state.equalizerStudioWindowFrame)
+            let sources: [(String, String?, Bool)] = [
+                ("main", state.mainWindowFrame, true),
+                ("playlist", state.playlistWindowFrame, state.isPlaylistVisible),
+                ("equalizer", state.equalizerWindowFrame, state.isEqualizerVisible),
+                ("browser", state.plexBrowserWindowFrame, state.isPlexBrowserVisible),
+                ("projectM", state.projectMWindowFrame, state.isProjectMVisible),
+                ("equalizerStudio", state.equalizerStudioWindowFrame, state.isEqualizerStudioVisible)
             ] + WindowManager.CenterStackFeature.allCases.map {
-                ($0.stateKey, state[keyPath: $0.savedFrame])
+                ($0.stateKey, state[keyPath: $0.savedFrame], state[keyPath: $0.savedVisibility])
             }
-            for (key, string) in sources {
+            for (key, string, isOpen) in sources {
                 guard let rect = string.flatMap({ NSRectFromString($0) }), rect != .zero else { continue }
                 savedFrames[key] = rect
+                if !isOpen { closedKeys.insert(key) }
             }
         }
 
-        // Winamp Modern and WMP, gated at the call site so `correctedRestoredFrames` stays a pure,
-        // directly-testable function. Classic and Original restore the frames they saved, verbatim —
-        // a window parked mostly past an edge there is a *placement*, and this sweep would move it.
-        //
-        // A session saved on a screen that is not here any more is suspect even when its frames
-        // happen to land on a present one, so the correction runs unconditionally in that case.
-        //
-        // `.wmz` joined on W217 G2: its auxiliary origins were rescued one window at a time inside
-        // the materializer's `place()`, which is exactly the per-window clamping the whole-session
-        // group offset exists to prevent — a docked WMP cluster restored onto a smaller desktop came
-        // back overlapping instead of touching.
-        let appliesPlacementCorrection = wm.appliesPlacementRecovery
-        let screenContextChanged = appliesPlacementCorrection
-            && Self.savedScreenIsMissing(state.mainScreenVisibleFrame,
-                                         screens: Self.currentScreenFrames())
-        let restoredFrames = appliesPlacementCorrection
-            ? Self.correctedRestoredFrames(savedFrames,
-                                           screens: Self.currentScreenFrames(),
-                                           force: screenContextChanged)
-            : savedFrames
+        // Every family. Only a session with a window whose top-left corner is off every screen is
+        // touched, so a window parked mostly past an edge is restored verbatim.
+        let restoredFrames = Self.correctedRestoredFrames(savedFrames,
+                                                          screens: Self.currentScreenFrames(),
+                                                          closed: closedKeys)
         if restoredFrames != savedFrames {
-            NSLog("AppStateManager: restored session was off screen — corrected %d frame(s)%@",
-                  restoredFrames.filter { savedFrames[$0.key] != $0.value }.count,
-                  screenContextChanged ? " (saved screen is gone)" : "")
+            NSLog("AppStateManager: restored session was off screen — corrected %d frame(s)",
+                  restoredFrames.filter { savedFrames[$0.key] != $0.value }.count)
         }
 
         // Restore window frames (only if mode matches)
@@ -1081,13 +1046,7 @@ class AppStateManager {
             // arrangement. This is the first and last moment the whole layout can be checked at
             // once — anything the frame correction could not anticipate (a skin clamping its own
             // size after the fact, a stack that grew when UI Size was restored) is caught here.
-            //
-            // Winamp Modern and WMP: in the other families nothing resized the windows behind the
-            // session's back, so there is nothing for the sweep to catch and everything for it to
-            // disturb.
-            if wm.appliesPlacementRecovery {
-                wm.ensureAllWindowsOnScreen()
-            }
+            wm.ensureAllWindowsOnScreen()
         }
         
         NSLog("AppStateManager: Settings state restored (eqAutoEnabled: %d, doubleSize: %d)", state.eqAutoEnabled ? 1 : 0, state.isDoubleSize ? 1 : 0)
@@ -1296,20 +1255,6 @@ class AppStateManager {
         NSScreen.screens.map(\.visibleFrame)
     }
 
-    /// Is the screen this session was saved on absent from the ones present now?
-    ///
-    /// A resolution change, a Dock resize, or an unplugged monitor all show up here as a visible
-    /// frame that no current screen matches, which is the signal that the saved coordinates cannot be
-    /// trusted even where they happen to land somewhere plausible. An old state that never recorded
-    /// a screen answers `false` — unknown is not the same as changed, and those sessions keep the
-    /// behaviour of being trusted until a frame is provably off screen.
-    static func savedScreenIsMissing(_ saved: String?, screens: [NSRect]) -> Bool {
-        guard let saved, !screens.isEmpty else { return false }
-        let savedFrame = NSRectFromString(saved)
-        guard savedFrame != .zero else { return false }
-        return !screens.contains { $0 == savedFrame }
-    }
-
     /// Bring a whole restored session back onto the screen it is being restored onto.
     ///
     /// Restore used to validate a saved frame against the *skin's* min/max size and against nothing
@@ -1321,15 +1266,25 @@ class AppStateManager {
     /// other, clamped independently against the same edge, come back overlapping instead of touching.
     /// Only what one offset cannot save is then rescued on its own, accepting overlap.
     ///
-    /// `force` is for the case where the frames are suspect rather than provably stranded — the
-    /// screen they were saved on is not among the ones present now.
+    /// Nothing moves unless some frame fails `WindowPlacement.isReachable`, so a session whose
+    /// windows are all reachable — parked ones included — comes back exactly as saved.
+    ///
+    /// `closed` names frames remembered for windows that will not open with the session. They are
+    /// not part of the docked group, so each is corrected on its own and never moves an open one.
     static func correctedRestoredFrames(_ frames: [String: NSRect],
                                         screens: [NSRect],
-                                        force: Bool) -> [String: NSRect] {
+                                        closed: Set<String> = []) -> [String: NSRect] {
         guard !screens.isEmpty, !frames.isEmpty else { return frames }
+        if !closed.isEmpty {
+            var corrected = correctedRestoredFrames(frames.filter { !closed.contains($0.key) }, screens: screens)
+            for (key, frame) in frames where closed.contains(key) {
+                corrected[key] = correctedRestoredFrames([key: frame], screens: screens)[key]
+            }
+            return corrected
+        }
 
         let stranded = frames.values.contains { !WindowPlacement.isReachable($0, screens: screens) }
-        guard force || stranded else { return frames }
+        guard stranded else { return frames }
 
         var union = frames.values.first!
         for frame in frames.values.dropFirst() { union = union.union(frame) }
@@ -1362,9 +1317,9 @@ class AppStateManager {
         // Main window exists at this point, so we can restore its frame directly
         if let frameString = state.mainWindowFrame,
            let controller = wm.mainWindowController as? WMPMainWindowController {
-            // The session-wide correction, not the raw saved rect (W217 G2). It differs only in
-            // position, and only when the session came back stranded — the size is still the
-            // skin's to decide, inside `restoreFrame`.
+            // The session-wide correction, not the raw saved rect. It differs only in position, and
+            // only when the session came back stranded — the size is still the skin's to decide,
+            // inside `restoreFrame`.
             controller.restoreFrame(correctedMainFrame ?? NSRectFromString(frameString),
                                     skinName: state.wmpSkinName, viewID: state.wmpViewID)
         } else if let frameString = state.mainWindowFrame,

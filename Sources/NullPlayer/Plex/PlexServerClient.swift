@@ -619,6 +619,25 @@ class PlexServerClient {
         return response.mediaContainer.metadata?.map { $0.toPlaylist() } ?? []
     }
     
+    /// A new audio playlist holding `ratingKeys`, in order.
+    // ponytail: every key rides in one URI; add the rest with PUT /playlists/{id}/items if a server refuses a long URL.
+    func createAudioPlaylist(title: String, ratingKeys: [String]) async throws {
+        let uri = "server://\(server.id)/com.plexapp.plugins.library/library/metadata/\(ratingKeys.joined(separator: ","))"
+        guard var request = buildRequest(path: "/playlists", queryItems: [
+            URLQueryItem(name: "type", value: "audio"), URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "smart", value: "0"), URLQueryItem(name: "uri", value: uri),
+        ]) else {
+            throw PlexServerError.invalidURL
+        }
+        request.httpMethod = "POST"
+        let (_, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw PlexServerError.invalidResponse }
+        // 201 Created is the usual answer; any 2xx means the playlist exists.
+        guard (200...299).contains(http.statusCode) else {
+            throw http.statusCode == 401 ? PlexServerError.unauthorized : PlexServerError.httpError(statusCode: http.statusCode)
+        }
+    }
+
     /// Fetch audio (music) playlists only
     func fetchAudioPlaylists() async throws -> [PlexPlaylist] {
         let queryItems = [

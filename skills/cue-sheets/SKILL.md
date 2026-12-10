@@ -18,7 +18,7 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 |------|------|
 | Shared parser | `Data/Models/CueSheet.swift` |
 | Track cue fields | `Data/Models/Track.swift` (`cueStartOffset`, `cueEndOffset`, `cueSourceURL`, `isCueTrack`) |
-| Playback + boundary detector + entry helper | `Audio/AudioEngine.swift` |
+| Playback + boundary detector + entry helper | `Audio/AudioEngine+TimeUpdates.swift` (boundary), `Audio/AudioEngine+Playlist.swift` (`tracksForCueOrSibling`) |
 | Part B discovery | `Utilities/LocalFileDiscovery.swift` (`cueExtensions` / `cueFiles` bucket) |
 | Part B splitter | `Utilities/CueAlbumSplitter.swift` |
 | Part B scan pre-pass + exclusion + pref threading | `Data/Models/MediaLibrary.swift` |
@@ -36,7 +36,7 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 - `siblingCue(for:)` — returns `<basename>.cue` next to an audio file if present.
 - `expandToTracks(cue:cueFileURL:)` — virtual `[Track]` for Part A. Empty cue → `[]`. For entry *i*: `cueStartOffset = entries[i].startTime`, `cueEndOffset = entries[i+1].startTime` (**guarded** `i+1 < count`; `nil` for the last entry → play to EOF). A missing backing file is just a cue track whose `url` doesn't exist → the engine's load-failure skip shows it as an unplayable row.
 
-## Part A — playback (`AudioEngine.swift`)
+## Part A — playback (`AudioEngine+TimeUpdates.swift`)
 
 - **Entry helper** `tracksForCueOrSibling(url:) -> [Track]?` — every entry point calls this before the normal Track-from-URL path: returns expanded tracks for a `.cue`, or for an audio file with a sibling cue, else `nil`.
 - **Load:** a cue track schedules `scheduleSegment` from `cueStart*sr` **to EOF** (not to `cueEnd`), `.dataPlayedBack`, generation-guarded — the continuous schedule is what makes gapless possible. `_currentTime`/`lastReportedTime` reset to 0 so the clock is 0-relative; the boundary base index resets.

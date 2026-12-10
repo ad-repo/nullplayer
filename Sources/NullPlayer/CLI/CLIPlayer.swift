@@ -98,10 +98,8 @@ class CLIPlayer: AudioEngineDelegate {
             if let preset = EQPreset.allPresets.first(where: {
                 $0.name.caseInsensitiveCompare(eqName) == .orderedSame
             }) {
-                audioEngine.setPreamp(preset.preamp)
-                for (i, gain) in preset.bands.enumerated() {
-                    audioEngine.setEQBand(i, gain: gain)
-                }
+                // Remaps the classic ten onto the engine's layout, whatever its band count (M107).
+                preset.apply(to: audioEngine)
                 audioEngine.setEQEnabled(true)
             } else {
                 let names = EQPreset.allPresets.map { $0.name }.joined(separator: ", ")
@@ -282,37 +280,11 @@ class CLIPlayer: AudioEngineDelegate {
         let explicitRooms = options.sonosRooms?
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) } ?? []
-        // Dedupe case-insensitively and drop the coordinator itself.
-        var seen = Set([request.deviceName.lowercased()])
-        var roomNames: [String] = []
-        for room in request.inlineRooms + explicitRooms where !room.isEmpty {
-            if seen.insert(room.lowercased()).inserted {
-                roomNames.append(room)
-            }
-        }
-
-        guard !roomNames.isEmpty else { return }
-        guard device.type == .sonos else {
-            fputs("Warning: multi-room grouping is only supported for Sonos; ignoring \(roomNames.joined(separator: ", "))\n", cliStderr)
-            return
-        }
-        let sonosDevices = CastManager.shared.discoveredDevices.filter { $0.type == .sonos }
-        let coordinatorUDN = device.id
-        for roomName in roomNames {
-            guard let room = sonosDevices.first(where: {
-                $0.name.caseInsensitiveCompare(roomName) == .orderedSame
-            }) else {
-                fputs("Warning: Sonos room '\(roomName)' not found\n", cliStderr)
-                continue
-            }
-            do {
-                try await CastManager.shared.joinSonosToGroup(
-                    zoneUDN: room.id,
-                    coordinatorUDN: coordinatorUDN
-                )
-            } catch {
-                fputs("Warning: failed to group '\(roomName)': \(error.localizedDescription.redactingSensitiveURLQueryItems)\n", cliStderr)
-            }
+        // The coordinator as typed (a name or an id) is not a room to join either.
+        let rooms = (request.inlineRooms + explicitRooms)
+            .filter { $0.caseInsensitiveCompare(request.deviceName) != .orderedSame }
+        for warning in await CastManager.shared.groupSonosRooms(rooms, onto: device) {
+            fputs("Warning: \(warning)\n", cliStderr)
         }
     }
 
@@ -394,22 +366,7 @@ class CLIPlayer: AudioEngineDelegate {
             // Started before the cast call, so a setup that never returns still meets the deadline.
             startVideoProgressTimer()
 
-            switch item {
-            case .localFile(let url, let title):
-                try await CastManager.shared.castLocalVideo(url, title: title, to: device)
-            case .plexMovie(let movie):
-                try await CastManager.shared.castPlexMovie(movie, to: device)
-            case .plexEpisode(let episode):
-                try await CastManager.shared.castPlexEpisode(episode, to: device)
-            case .jellyfinMovie(let movie):
-                try await CastManager.shared.castJellyfinMovie(movie, to: device)
-            case .jellyfinEpisode(let episode):
-                try await CastManager.shared.castJellyfinEpisode(episode, to: device)
-            case .embyMovie(let movie):
-                try await CastManager.shared.castEmbyMovie(movie, to: device)
-            case .embyEpisode(let episode):
-                try await CastManager.shared.castEmbyEpisode(episode, to: device)
-            }
+            try await item.cast(to: device)
         } catch {
             videoCast = nil
             stopVideoProgressTimer()

@@ -74,7 +74,36 @@ Both pipelines support the active EQ layout for the current UI mode and real-tim
 
 ## Components Quick Reference
 
-### AudioEngine (`Audio/AudioEngine.swift`)
+### AudioEngine (`Audio/AudioEngine.swift` and its `AudioEngine+*.swift` extensions)
+
+The class body (`AudioEngine.swift`) holds the nested types, every stored property, `init`, and the
+notification handlers; each other concern is an extension in its own file (M106):
+
+| File | Holds |
+|------|-------|
+| `AudioEngine+Graph.swift` | graph setup, reference tuning, playback speed |
+| `AudioEngine+GraphRecovery.swift` | audio-configuration changes, graph rebuild and replacement |
+| `AudioEngine+SpectrumTap.swift` | the local tap: FFT, PCM, stereo and waveform publishing |
+| `AudioEngine+PlaybackControl.swift` | play, pause, stop, previous/next, seek |
+| `AudioEngine+TimeUpdates.swift` | the time-update timer, cue boundaries, cast transport, radio sessions |
+| `AudioEngine+QueueLoading.swift` | load/append/insert, Play Now, placeholder resolution, `replaceTrack(id:with:)` |
+| `AudioEngine+TrackLoading.swift` | `loadTrack(at:)` and the local and streaming loads, load failures |
+| `AudioEngine+TrackEnd.swift` | `trackDidFinish`, the natural-end advance, gapless scheduling |
+| `AudioEngine+Crossfade.swift` | Sweet Fades |
+| `AudioEngine+Output.swift` | volume normalization, EQ, output device |
+| `AudioEngine+Playlist.swift` | playlist edits and sorting |
+| `AudioEngine+StreamingDelegate.swift` | `StreamingAudioPlayerDelegate` |
+
+Swift's `private` stops at the file, so a member another of these files uses is internal; one used
+only in its own file stays `private`. New engine code goes in the file that owns its concern.
+`AudioEngineBoundaryTests` draws the boundary the compiler cannot: code outside these files may use
+only the members in its `api` list, and may read but never write the ones in `readOnlyState`
+(`state`, `playlist`, `currentIndex`, `currentTrack` and the rest), because the engine's own writes
+also notify the UI, report to the servers and reset gapless and fade state. A new engine helper is
+engine-only without any list change. Add a member to `api` only when it is meant to be called from
+outside. The test recognises the engine by its variable's name (`engine`, `audioEngine`,
+`resolvedAudioEngine`, `AudioEngine.`).
+
 
 Main audio controller managing:
 - Playback state (play, pause, stop, seek)
@@ -245,8 +274,11 @@ changes, not timer ticks. Only MPEG-4 readers needing the fallback are decoded e
 formats retain their off-main, just-in-time fade-boundary open. If an Opus handle is not ready,
 keep outgoing audio through EOF rather than starting a full decode or a late fade. Stop/source
 changes cancel the owner's slot. The local gapless successor is one value
-(`localGaplessSuccessor`: file, row, track ID), and `clearGaplessSuccessor()` drops it with any
-pending preparation. Handoff verifies the row still holds that track. Queue edits discard pending or
+(`localGaplessSuccessor`: file and track ID), and `clearGaplessSuccessor()` drops it with any
+pending preparation; Stop drops it too, since stopping the node discards what was scheduled.
+Turning Repeat One on takes a scheduled or opening successor off; changing Repeat or Shuffle
+otherwise re-prepares the successor the new order names (`reconcileLocalSuccessorWithPlaybackOrder`).
+Handoff looks the track's row up by ID. Queue edits that change the next track discard pending or
 already scheduled old successors and prepare the new boundary; a scheduled one is unscheduled by
 re-seeking the current track, because `AVAudioPlayerNode` cannot drop a single segment.
 
@@ -254,8 +286,15 @@ re-seeking the current track, because `AVAudioPlayerNode` cannot drop a single s
 successor (`streamingGaplessSuccessorID`) cannot be taken back out of AudioStreaming's queue, so a
 queue edit leaves it queued and the handoff in `trackDidFinish` looks its row up (`playlistRow(of:)`);
 a successor removed meanwhile falls through to the normal advance, which loads the next row over it.
-Sweet Fades does the same at the last ramp step (`finishCrossfade`, from `crossfadeTargetID`); a
-target removed mid-fade cancels the fade and ends the outgoing track through `trackDidFinish`. Resolved
+Sweet Fades does the same at the last ramp step (each completion looks up `crossfadeTargetID`); a
+target removed mid-fade cancels the fade and ends the outgoing track through `trackDidFinish`
+(`abandonCrossfadeTarget`). The local successor (`localGaplessSuccessor`) is held by ID too, so a
+drag that only moves its row leaves it scheduled; an edit that changes which track is next drops it
+(M105). A library track added twice keeps one ID, so `playlistRow(of:preferring:)` takes the row the
+queue expects (the next row at a gapless handoff or a Sweet Fade's completion, the clicked row for a
+Play held for graph recovery) while it still holds that ID; only a copy that was also dragged can
+resolve to its twin. The local gapless handoff restarts `playbackStartDate` with `_currentTime`:
+`currentTime` is `_currentTime` plus the time since that date, and a re-seek reads it. Resolved
 tracks go in through `replaceTrack(id:with:)`, which returns the row the ID holds now or nil: the
 restore pass, a played placeholder (`placeholderResolutionTasks` is keyed by ID) and the stale-URL
 retry all use it. No queue edit has to remap any of these. Measured 2026-12-06 in the debug build: a
@@ -457,7 +496,7 @@ Playback Speed clamps via `PitchTuningController.minRate` / `maxRate` (`0.25...4
 
 ### Local time baseline (`_currentTime` + `playbackStartDate`)
 
-For local playback the `currentTime` getter returns `_currentTime + (now − playbackStartDate) · playbackSpeed` while `state == .playing` (`AudioEngine.swift`, `currentTime`). `_currentTime` is a base offset re-established only at discrete events (load → 0, seek, pause, speed change); the 0.1s UI timer (`startTimeUpdates`) only *reads* `currentTime`, it never advances the baseline. The streaming and cast branches of the getter ignore `playbackStartDate` entirely.
+For local playback the `currentTime` getter returns `_currentTime + (now − playbackStartDate) · playbackSpeed` while `state == .playing` (`AudioEngine+TimeUpdates.swift`, `currentTime`). `_currentTime` is a base offset re-established only at discrete events (load → 0, seek, pause, speed change); the 0.1s UI timer (`startTimeUpdates`) only *reads* `currentTime`, it never advances the baseline. The streaming and cast branches of the getter ignore `playbackStartDate` entirely.
 
 **Invariant:** any code that resets `playbackStartDate = Date()` while already playing locally must first fold the elapsed time into the baseline, or `currentTime` collapses back to the stale `_currentTime`:
 
@@ -662,7 +701,7 @@ Real-time BPM detection using **aubio** library (`libaubio.5.dylib`):
 
 **Key Files:**
 - `Audio/BPMDetector.swift`
-- `Audio/AudioEngine.swift`
+- `Audio/AudioEngine+SpectrumTap.swift`
 - `Audio/StreamingAudioPlayer.swift`
 
 ## ProjectM Visualization
@@ -702,7 +741,7 @@ When audio isn't playing:
 MP3, M4A (AAC, ALAC, or Opus via the decode fallback in *Opus in MPEG-4 local files*), AAC, WAV,
 AIFF, FLAC, ALAC, OGG. Bare `.opus` (Ogg Opus) is not in `AudioFileValidator.supportedExtensions`.
 
-Route-change graph rebuilds catch Objective-C exceptions from disconnect/connect via `ObjCExceptionCatcher`; Swift `do/catch` cannot catch them. `AudioGraphRecoveryCoordinator` owns the typed deferred/retry lifecycle and pending playback intent; `AudioEngine` owns only AVFoundation graph mutation and playback restoration. An exception can leave a partially mutated graph (including persistent `-10868` failures after long idle periods). Recovery replaces the engine and **all local nodes**, including the controller's local pitch node, then restores output selection, EQ layout/gains/preamp/bypass, pitch/rate, volume, and balance. Streaming pitch nodes remain independent. If the saved output device is gone, replacement falls back to the system default rather than failing every retry. Configuration observers move to the new engine; stale notifications from the retired engine are ignored. Invalidate playback completion generations before stopping old players.
+Route-change graph rebuilds catch Objective-C exceptions from disconnect/connect via `ObjCExceptionCatcher`; Swift `do/catch` cannot catch them. `AudioGraphRecoveryCoordinator` owns the typed deferred/retry lifecycle and pending playback intent; `AudioEngine` owns only AVFoundation graph mutation and playback restoration. An exception can leave a partially mutated graph (including persistent `-10868` failures after long idle periods). Recovery replaces the engine and the local nodes, including the controller's local pitch node and the EQ profile node, but keeps the WMP WOW node and re-attaches it (`testReplacementCarriesTheSRSNodeIntoTheNewGraph`), then restores output selection, EQ layout/gains/preamp/bypass, pitch/rate, volume, and balance. Streaming pitch nodes remain independent. If the saved output device is gone, replacement falls back to the system default rather than failing every retry. Configuration observers move to the new engine; stale notifications from the retired engine are ignored. Invalidate playback completion generations before stopping old players.
 
 Local graph recovery gates only playback paths that use the local graph. Streaming renders through AudioStreaming's own engine and EQ, so `play()`'s streaming branch and `loadStreamingTrack` are deliberately ungated — a local graph awaiting replacement must never block a stream.
 
@@ -767,9 +806,9 @@ For detailed information, see:
 
 | Area | Files |
 |------|-------|
-| Core | `Audio/AudioEngine.swift`, `Audio/AudioGraphRecoveryCoordinator.swift`, `Audio/StreamingAudioPlayer.swift` |
+| Core | `Audio/AudioEngine.swift` and `Audio/AudioEngine+*.swift`, `Audio/AudioGraphRecoveryCoordinator.swift`, `Audio/StreamingAudioPlayer.swift` |
 | EQ | EQ node configuration in AudioEngine, StreamingAudioPlayer |
-| Spectrum | `Audio/AudioEngine.swift` (FFT processing) |
+| Spectrum | `Audio/AudioEngine+SpectrumTap.swift` (FFT processing) |
 | BPM | `Audio/BPMDetector.swift` |
 | Output devices | `Audio/AudioOutputManager.swift` |
 | Track URL resolution | `Audio/StreamingTrackResolver.swift` |
