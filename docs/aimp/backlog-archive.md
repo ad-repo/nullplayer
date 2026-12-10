@@ -332,7 +332,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   720,467 350×145, on top of the new deck. The PR 960 shape; the seam is `SkinFileMainWindow`
   (`App/MainWindowProviding.swift`), which Audion and Sonique share, so a fix there needs the
   user's permission for those families. **Done when** a window reopened after an AIMP skin switch
-  is placed afresh beside the new deck, as after a `.wmz` switch. Closed 2026-12-10: `SkinFileMainWindow.reloadSwitchedSkin` (a choice, an import) and `resetToUnskinned` forget the placement; live, the Analyzer reopened after the Kenwood switch at 729,626, where a fresh Kenwood launch puts it; Sonique (2moons → 8C8-HQ) and Audion (Wood Pill → Co-Audion-8) reopen it under the new skin.
+  is placed afresh beside the new deck, as after a `.wmz` switch. Closed 2026-12-10: `SkinFileMainWindow.reloadSelectedSkin(switching: true)` (a choice, an import) and `resetToUnskinned` forget the placement as the skin is presented; live, the Analyzer reopened after the Kenwood switch at 729,626, where a fresh Kenwood launch puts it; Sonique (2moons → 8C8-HQ) and Audion (Wood Pill → Co-Audion-8) reopen it under the new skin.
 - A46 **Match Main Window Width applies in AIMP mode but cannot be turned off there** (family-gap
   audit, 2026-12-10). `WindowManager.nativeWindowDefaultWidth` honours `matchMainWindowWidth` in
   every `hostsForeignSkin` family but the cube; the Windows menu offers the toggle only for
@@ -340,7 +340,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   `.wmz` session leaves it), A simple series' Analyzer opened 350 wide (the deck's width, not 275)
   and the Windows menu had no Match Main Window Width item. Audion and Sonique read the same way.
   **Done when** AIMP mode either offers the toggle or ignores the preference, the menu and
-  `nativeWindowDefaultWidth` agreeing on one family list. Closed 2026-12-10: `WindowManager.offersMatchMainWindowWidth` (`.wal`, `.wmz`) is the one list the menu and `nativeWindowDefaultWidth` read; live, with the preference on, A simple series' Analyzer opened 344 (classic) with no menu item, and corona's opened 596 with the item shown.
+  `nativeWindowDefaultWidth` agreeing on one family list. Closed 2026-12-10: `PlayerUIControllerFamily.offersMatchMainWindowWidth` (`.wal`, `.wmz`) is the one list the menu and `nativeWindowDefaultWidth` read; live, with the preference on, A simple series' Analyzer opened 344 (classic) with no menu item, and corona's opened 596 with the item shown.
 - A47 **NullPlayer's side windows take their default height from the AIMP deck** (family-gap audit,
   2026-12-10). `WindowManager.defaultSideWindowHeight` measures from classic's 145-pt strip for
   `.wal`, the cube and `.wmz` (`walEngineController != nil || is WMPMainWindowController`), whose

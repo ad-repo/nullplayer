@@ -105,9 +105,9 @@ go through it (Sonique S13, 2026-10-18). Beside it, **`SkinSelection(key:)`** is
 skin-file window (`SkinFileMainWindow`: Audion and Sonique, both single-canvas, and AIMP) supplies its selection, URL lookup,
 loader, `loadedSkinURL` and `present(_:error:)`, and gets `reloadSelectedSkin`, `selectSkin(named:)` and
 `resetToUnskinned` over one `SkinLoadTask` (`App/Skinning/`, Sonique S18). A switch within the mode — a
-choice, or an import's `done` — reloads through `reloadSwitchedSkin`, which first calls
-`WindowManager.forgetSkinWindowPlacement` as `.wal` and `.wmz` switches do; launch keeps
-`reloadSelectedSkin`, so NullPlayer's windows reopen where left. Its Skins-menu actions
+choice, or an import's `done` — reloads with `reloadSelectedSkin(switching: true)`, which calls
+`WindowManager.forgetSkinWindowPlacement` as the skin is presented, as `.wal` and `.wmz` switches do;
+launch calls `reloadSelectedSkin()`, so NullPlayer's windows reopen where left. Its Skins-menu actions
 (switch, choose, load from file, open folder, remove) are one protocol extension
 (`SkinFileMainWindow+SkinsMenu`), given its `mode`, `feature`, `importer()` and `importFromPanel()`,
 which the family's `@objc` entry points call. Sonique and AIMP, whose skin is one file, conform to

@@ -84,7 +84,7 @@ final class AudionFaceMainWindowController: NSWindowController, MainWindowProvid
     func importFace(from url: URL) {
         unskinnedView.show(message: "Validating and installing \(url.lastPathComponent)…")
         skinLoad.run({ [importer] in try await importer.importFaces(from: url) },
-                     done: { [weak self] _ in self?.reloadSwitchedSkin() },
+                     done: { [weak self] _ in self?.reloadSelectedSkin(switching: true) },
                      failed: { [weak self] error in self?.present(nil, error: error) })
     }
 

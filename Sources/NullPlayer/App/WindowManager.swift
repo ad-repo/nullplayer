@@ -4522,7 +4522,9 @@ class WindowManager {
             window.setContentSize(nativeWindowDefaultSize(for: window) ?? defaultSize)
             if isRunningModernUI { applyDefaultCenterStackFrameForCurrentHT(window, kind: kind) }
             positionSubWindow(window)
-        } else if !window.isVisible, controller.wasDockedWhenHidden {
+        } else if !window.isVisible, controller.wasDockedWhenHidden || uiMode.controllerFamily.hostsForeignSkin {
+            // Here `keepsLeftFrame` is false, so a foreign-skin window is unregistered: a skin switch
+            // forgot it, and it takes the placement beside the skin, docked or detached alike.
             positionSubWindow(window)
         }
         presizeHostedWindow(window)

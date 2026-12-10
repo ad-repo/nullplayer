@@ -138,10 +138,12 @@ Shared behaviours AIMP does not run, on purpose:
 - no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the
   `[.wmp, .winampModern]` guard in `AuxiliarySurfaceWindow` costs nothing until AIMP derives one;
 - no `setUIScaleLevelForSkin`/`endSkinUIScaleLevel`: no AIMP skin sets the UI Size;
-- the video, `togglePlexBrowser` and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP's library
-  key opens `toggleMediaLibrary` and it has no video surface;
-- the drag hooks are reached through `SkinnedWindowDrag`, and minimize-all restore through
-  `detachDockedWindowsAfterDeminiaturize`, not called by name.
+- the video and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP has no video surface. Its library
+  key is an indirect `togglePlexBrowser` call: it opens `toggleMediaLibrary`, which calls
+  `togglePlexBrowser` (`WindowManager.swift`);
+- the drag hooks are reached through `SkinnedWindowDrag`. Minimize All is AIMP's own hook:
+  `AIMPSkinMainWindowController.windowDidDeminiaturize` calls `detachDockedWindowsAfterDeminiaturize`
+  directly.
 
 ## The rule that outranks everything
 

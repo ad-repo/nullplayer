@@ -161,51 +161,52 @@ extension SkinFileMainWindow {
     }
 
     /// Loads the saved selection off the main thread, or shows the family's fallback when there is
-    /// none or it fails.
-    func reloadSelectedSkin() {
+    /// none or it fails. `switching`: a skin switch within the mode (chosen, imported), whose
+    /// windows are placed afresh beside the skin as presented, as a `.wal` or `.wmz` switch places
+    /// them. Launch passes nothing and its windows reopen where left.
+    func reloadSelectedSkin(switching: Bool = false) {
         let url: URL?
         do {
             url = try selectedSkinURL()
         } catch {
             skinLoad.cancel()
-            return presentOnScreen(nil, error: error)
+            return presentOnScreen(nil, error: error, switching: switching)
         }
         guard let url else {
             skinLoad.cancel()
-            return presentOnScreen(nil, error: nil)
+            return presentOnScreen(nil, error: nil, switching: switching)
         }
         skinLoad.run({ try await Self.loadSkin(at: url) },
-                     done: { [weak self] skin in self?.presentOnScreen((skin, url), error: nil) },
-                     failed: { [weak self] error in self?.presentOnScreen(nil, error: error) })
+                     done: { [weak self] skin in
+                         self?.presentOnScreen((skin, url), error: nil, switching: switching)
+                     },
+                     failed: { [weak self] error in
+                         self?.presentOnScreen(nil, error: error, switching: switching)
+                     })
     }
 
     /// `present`, then every window brought back within reach. The window is the skin's size and
     /// keeps its top-left corner across a switch, so a smaller skin after one wider or taller than
     /// the screen, left with that corner past an edge, would otherwise open wholly off screen. After
     /// `present` returns, so the windows a switch carries open are rescued too.
-    private func presentOnScreen(_ shown: (skin: Skin, url: URL)?, error: Error?) {
+    ///
+    /// A switch forgets the placement before `present`, not when the load starts: a window the user
+    /// opens while the incoming skin is still loading must not keep the outgoing skin's frame.
+    private func presentOnScreen(_ shown: (skin: Skin, url: URL)?, error: Error?, switching: Bool) {
+        if switching { WindowManager.shared.forgetSkinWindowPlacement() }
         present(shown, error: error)
         WindowManager.shared.ensureAllWindowsOnScreen()
     }
 
     func selectSkin(named name: String) {
         skinSelection.select(name)
-        reloadSwitchedSkin()
-    }
-
-    /// A skin switch within the mode (chosen, imported): `reloadSelectedSkin`, with NullPlayer's
-    /// windows placed afresh beside the new skin rather than where they stood beside the last one,
-    /// as a `.wal` or `.wmz` switch places them. Not at launch, where they reopen where left.
-    func reloadSwitchedSkin() {
-        WindowManager.shared.forgetSkinWindowPlacement()
-        reloadSelectedSkin()
+        reloadSelectedSkin(switching: true)
     }
 
     func resetToUnskinned() {
         skinLoad.cancel()
         skinSelection.reset()
-        WindowManager.shared.forgetSkinWindowPlacement()
-        presentOnScreen(nil, error: nil)
+        presentOnScreen(nil, error: nil, switching: true)
     }
 }
 
