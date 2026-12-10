@@ -835,7 +835,7 @@ geometry as an exact match.
   ordered below it, holding a blur of the window's outline with the outline knocked back out.
   AppKit's own (`hasShadow`) is not used on a skin window: it traces every non-zero alpha pixel,
   and macOS draws a hard rim along that edge — around a face's baked-in soft shadow, for one (#527).
-- `.wal`, `.wmz`, Audion and Sonique attach it to their engine's outline (their skills). Classic, Original
+- `.wal`, `.wmz`, Audion, Sonique and AIMP attach it to their engine's outline (their skills). Classic, Original
   and every shared window — playlist, EQ, library, visualizers, video — set
   `window.hasSkinShadow = true` (`Windows/Shared/NSWindow+SkinShadow.swift`): the outline is the
   content view's layer tree rendered at one pixel per point, and an opaque window's is its frame.

@@ -27,5 +27,5 @@ emit() { # $1 system  $2 submenu
     printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$item" "$label"
   done
 }
-{ emit classic "Classic"; emit original "Original"; emit original-metal "Original-Metal"; emit modern "Modern"; emit wmp "Media Player"; emit audion "Audion Faces"; emit sonique "Sonique"; } |
+{ emit classic "Classic"; emit original "Original"; emit original-metal "Original-Metal"; emit modern "Modern"; emit wmp "Media Player"; emit audion "Audion Faces"; emit sonique "Sonique"; emit aimp "AIMP"; } |
 if [ -s "$EXCLUDE_FILE" ]; then grep -vFf "$EXCLUDE_FILE"; else cat; fi

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """User-level regression test for the Skins menu's family switching, through the real menus.
 
-    skills/app-control/scripts/skin-pick-matrix.py
+    skills/app-control/scripts/skin-pick-matrix.py [--no-load]
 
-Three passes on one debug-build launch (Classic `aquamp`), about three minutes:
-  pick    a skin in every family from every other family (20) plus one within each family (5)
-  switch  every family's "Switch to ..." item from every other family (20), landing on the
+Three passes on one debug-build launch (Classic `aquamp`), about four minutes:
+  pick    a skin in every family from every other family (30) plus one within each family (6)
+  switch  every family's "Switch to ..." item from every other family (30), landing on the
           family's remembered skin
   load    "Load ... Skin..." through the open panel into Original, Modern, Media Player and
-          Classic, from outside the family and from inside it (8). Original-Metal runs Original's
-          action with its family passed in; there is no Metal `.nsz` to import.
+          Classic, from outside the family and from inside it (8). `--no-load` skips it, so the
+          run types nothing.
+Original-Metal has no submenu of its own (its skins are listed in Original's), so it is not a
+family here.
 
 Per cell: the Skins menu ticks the target family, the target submenu ticks the skin, a
 `reloadUI — switching to <family>` log line appears exactly when the family changed, the family's
@@ -33,10 +35,10 @@ BASE = os.path.join(TMP, "defaults-baseline.plist")
 FAMILIES = {  # submenu -> two skins, alternated so every pick is a real change
     "Classic": ["aquamp", "ascii"],
     "Original": ["NeonWave", "ArcticMinimal"],
-    "Original-Metal": ["Brushed Steel", "Gunmetal"],
     "Modern": ["2222-cPro__Bento", "211786-Cpro_Winamp_Modern"],
     "Media Player": ["corona", "9SeriesDefault"],
     "Audion Faces": ["AppleClassic", "Agitator"],
+    "AIMP": ["A simple series", "28_Kenwood_KX-800"],
 }
 # Load pass: submenu -> (name it is listed under, file, where the import lands)
 LOADS = {"Classic": ("MatrixClassic", "MatrixClassic.wsz", "Skins"),
@@ -104,13 +106,16 @@ def load_evidence(fam, skin, new, kind):
     if fam == "Audion Faces":
         ok = f"AudionFace: loaded '{skin}'" in text
         return ok, "loaded line" if ok else "no loaded line"
+    if fam == "AIMP":  # the file is the name with any of the family's extensions
+        ok = f"AIMPSkin: loaded '{skin}." in text
+        return ok, "loaded line" if ok else "no loaded line"
     if kind == "load":  # a `.nsz` loads from a temporary extraction, which names nothing
         return True, "n/a"
     hits = [l for l in new if "Loaded" in l and ("ModernSkinLoader" in l or "metal skin" in l)]
     ok = any(skin in l or skin.replace(" ", "") in l for l in hits)
     return ok, ("Loaded line" if ok else "no Loaded line")
 
-def build_steps(names):
+def build_steps(names, load=True):
     route = euler(names, "Classic")
     steps, seen = [], set()
     for prev, cur in zip(route, route[1:]):
@@ -119,19 +124,19 @@ def build_steps(names):
             steps.append(("pick", cur, cur)); seen.add(cur)
     route2 = euler(names, route[-1])
     steps += [("switch", a, b) for a, b in zip(route2, route2[1:])]
-    for fam in ["Original", "Modern", "Media Player", "Classic"]:
+    for fam in ["Original", "Modern", "Media Player", "Classic"] if load else []:
         prev = steps[-1][2]
         steps += [("load", prev, fam), ("load", fam, fam)]
     return steps
 
-def run(pid, load_dir):
+def run(pid, load_dir, load):
     for fam in FAMILIES:  # every skin named here must really be in its submenu
         items = [x.strip() for x in menu(pid, "list", fam).splitlines()]
         missing = [s for s in FAMILIES[fam] if s not in items]
         if missing:
             print(f"SETUP FAIL: {missing} not in the {fam} submenu")
             return 1
-    steps = build_steps(list(FAMILIES))
+    steps = build_steps(list(FAMILIES), load)
     current = {f: None for f in FAMILIES}
     current["Classic"] = "aquamp"
     fails = 0
@@ -140,7 +145,9 @@ def run(pid, load_dir):
         t0 = time.time()
         if kind == "pick":
             skin = next(s for s in FAMILIES[dst] if s != current[dst])
-            menu(pid, "skin", dst, skin)
+            # Three tries, as capture.sh: a heavy `.wal` load holds the main thread, and the menu
+            # bar read fails meanwhile.
+            poll(lambda: menu(pid, "skin", dst, skin) is not None, timeout=20, step=2)
         elif kind == "load":
             skin = LOADS[dst][0]
             menu(pid, "load", dst, os.path.join(load_dir, LOADS[dst][1]))
@@ -187,7 +194,7 @@ def main():
             return 1
         pid = int(found.group(1))  # the build launch.sh started, never one found by name
         time.sleep(3)
-        return run(pid, load_dir)
+        return run(pid, load_dir, "--no-load" not in sys.argv[1:])
     finally:
         if pid:
             subprocess.run(["kill", str(pid)], capture_output=True)

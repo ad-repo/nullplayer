@@ -466,7 +466,7 @@ change to `HostedWindowBorderLayout`, the mode-switch rebuild, or a native windo
 
 `skills/app-control/scripts/skin-mode-switch-test.sh "<window>" [--expected <census windows.tsv>…]`
 is the cross-mode form. The window stays **open** through a chain that enters every mode from
-another (Classic, Original, Metal, `.wal`, `.wmz`) and switches skin within each. It is resized
+another (Classic, Original, Metal, `.wal`, `.wmz`, Audion, AIMP) and switches skin within each. It is resized
 before every switch, and after each one:
 - the window must still be open;
 - it must not keep the previous size (a leak);
@@ -484,10 +484,12 @@ stretch across a skin change, as it always has. Pick windows by how their size i
 `skills/app-control/scripts/skin-pick-matrix.py` checks the Skins menu's family switching through the
 real menus: a skin picked in every family from every other family, every "Switch to …" item, and
 "Load … Skin..." through the open panel. Each cell must tick the target family and skin, log a
-`reloadUI` switch exactly when the family changed, and show the family's own load evidence. 53
-cells, about three minutes, ending `SKIN-PICK MATRIX PASS|FAIL`. It saves and restores the debug
-defaults domain and deletes the `Matrix*` skins it imports. The load pass types into the open panel,
-so keep the keyboard free. Run it after any change to a Skins-menu action or to `reloadUI`.
+`reloadUI` switch exactly when the family changed, and show the family's own load evidence. Six
+families (Classic, Original, Modern, Media Player, Audion Faces, AIMP; Metal's skins sit in
+Original's submenu), 74 cells, about ten minutes, ending `SKIN-PICK MATRIX PASS|FAIL`. It saves and
+restores the debug defaults domain and deletes the `Matrix*` skins it imports. The load pass types
+into the open panel, so keep the keyboard free, or pass `--no-load` to skip it (66 cells). Run it
+after any change to a Skins-menu action or to `reloadUI`.
 
 ### Finder open matrix
 
@@ -593,7 +595,7 @@ hand-off and what to report. This section is the instrument.
 
 ```bash
 skills/app-control/scripts/window-census.sh aquamp corona 2222-cPro__Bento modern:NeonWave "metal:Brushed Steel" [--shots] [--out <dir>] [--no-play]
-skills/app-control/scripts/window-census.sh --all wal,wmz          # every installed skin of those families
+skills/app-control/scripts/window-census.sh --all wal,wmz          # every installed skin of those families (also classic, original, metal, audion, aimp)
 skills/app-control/scripts/window-census.sh --list all             # print the skin list, launch nothing
 ```
 
