@@ -494,8 +494,10 @@ enum AIMPSkinProbe {
     /// separator in an entry's name is flattened, so nothing is written outside `directory`.
     private static func dumpFiles(_ skin: AIMPSkin, to directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let match = ProcessInfo.processInfo.environment["AIMP_DUMP_MATCH"].flatMap { $0.isEmpty ? nil : $0 }
         var written = 0
         for entry in skin.archive.entries.values.sorted(by: { $0.name < $1.name }) {
+            if let match, entry.name.range(of: match, options: [.regularExpression, .caseInsensitive]) == nil { continue }
             let file = entry.name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
             guard !file.isEmpty, file != ".", file != "..", let data = try? skin.archive.payload(entry) else {
                 emit("  DUMP_FAIL \(entry.name)")
