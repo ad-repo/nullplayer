@@ -941,13 +941,7 @@ class AppStateManager {
         }
 
         // Every family. Only a session with a window whose top-left corner is off every screen is
-        // touched, so a window parked mostly past an edge — a placement, not damage — is restored
-        // verbatim. `correctedRestoredFrames` stays pure so it is directly testable.
-        //
-        // There used to be a `force` path here, taken when the saved screen's `visibleFrame` was not
-        // exactly among the current ones. Resizing the Dock was enough to trip it, and it then moved
-        // a session whose every window was reachable (#431). A screen that is genuinely gone already
-        // leaves its frames unreachable, so the corner check catches it unaided.
+        // touched, so a window parked mostly past an edge is restored verbatim.
         let restoredFrames = Self.correctedRestoredFrames(savedFrames, screens: Self.currentScreenFrames())
         if restoredFrames != savedFrames {
             NSLog("AppStateManager: restored session was off screen — corrected %d frame(s)",
@@ -1303,9 +1297,9 @@ class AppStateManager {
         // Main window exists at this point, so we can restore its frame directly
         if let frameString = state.mainWindowFrame,
            let controller = wm.mainWindowController as? WMPMainWindowController {
-            // The session-wide correction, not the raw saved rect (W217 G2). It differs only in
-            // position, and only when the session came back stranded — the size is still the
-            // skin's to decide, inside `restoreFrame`.
+            // The session-wide correction, not the raw saved rect. It differs only in position, and
+            // only when the session came back stranded — the size is still the skin's to decide,
+            // inside `restoreFrame`.
             controller.restoreFrame(correctedMainFrame ?? NSRectFromString(frameString),
                                     skinName: state.wmpSkinName, viewID: state.wmpViewID)
         } else if let frameString = state.mainWindowFrame,

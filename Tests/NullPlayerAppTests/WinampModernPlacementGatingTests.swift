@@ -4,14 +4,13 @@ import XCTest
 
 /// The `.wal` *arrangement* — the generated tiling — must not reach Classic or Original.
 ///
-/// Off-screen *recovery* is a different thing and runs in every family since #431; what keeps it off
-/// a deliberately parked window is the corner rule in `WindowPlacement.isReachable`, pinned in
-/// `WindowRestoreGeometryTests`.
+/// Off-screen recovery is not gated by family. A parked window is protected by the corner rule in
+/// `WindowPlacement.isReachable`, pinned in `WindowPlacementTests`.
 final class WinampModernPlacementGatingTests: XCTestCase {
 
     // MARK: - The gate itself
 
-    func testPlacementCorrectionsApplyOnlyToWinampModern() {
+    func testArrangementGateStaysWinampModernOnly() {
         let windowManager = WindowManager.shared
         let originalMode = windowManager.uiMode
         defer { windowManager.uiMode = originalMode }

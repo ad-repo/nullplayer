@@ -2,19 +2,15 @@ import AppKit
 import XCTest
 @testable import NullPlayer
 
-/// W217 G2 and G3 — `.wmz` shared the `.wal` *placement* seams but none of its *recovery* seams.
+/// `.wmz` recovery: the restore correction, the off-screen safety net, and the arrangement gate.
 ///
-/// The restore correction, the off-screen safety net and every sweep that follows a moment which
-/// strands a window were gated `appliesWinampModernPlacement`, so a `.wmz` session got none of them.
-/// That matters more in `.wmz` than it did in `.wal`: every one of these windows is borderless, so a
-/// window pushed off the display has no title bar left to drag back by.
+/// Every window in `.wmz` is borderless, so a window pushed off the display has no title bar to drag
+/// back by. Recovery is not gated by family; a parked window is protected by the corner rule in
+/// `WindowPlacement.isReachable`.
 ///
-/// Recovery now runs in every family (#431); what keeps it off a deliberately parked window is the
-/// corner rule in `WindowPlacement.isReachable`, not a family gate.
-///
-/// The AppKit half of the fix needs a window server and was verified live (`wmp-skin-guide/reference/windows.md`
-/// § *Window placement and recovery*). What is pinned here is the arrangement gate, the geometry the
-/// correction produces, and the one AppKit contract the sweep's new skip depends on.
+/// The AppKit half needs a window server and was verified live (`wmp-skin-guide/reference/windows/placement.md`).
+/// What is pinned here is the arrangement gate, the geometry the correction produces, and the one
+/// AppKit contract the sweep's child-window handling depends on.
 final class WMPPlacementRecoveryTests: XCTestCase {
 
     /// The display the live measurement was taken on: 1800x1169 with a 39pt menu bar.

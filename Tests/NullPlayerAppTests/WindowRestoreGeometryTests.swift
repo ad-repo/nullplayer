@@ -539,8 +539,7 @@ final class WindowRestoreGeometryTests: XCTestCase {
                        saved)
     }
 
-    /// A window parked mostly past the *right* edge is a placement too. The old `force` path, taken
-    /// on nothing more than a Dock resize, clamped it to x=1165 (#431).
+    /// A window parked mostly past the *right* edge is a placement too.
     func testARightParkedWindowIsLeftAlone() {
         let saved = ["main": NSRect(x: 1300, y: 700, width: 275, height: 116)]
         XCTAssertEqual(AppStateManager.correctedRestoredFrames(saved, screens: [screen]), saved)

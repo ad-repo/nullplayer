@@ -6201,10 +6201,9 @@ class WindowManager {
     /// survives the rescue; only what that offset cannot save is then moved on its own, accepting
     /// overlap with its neighbours. Overlapping windows are preferable to hidden ones.
     ///
-    /// It runs in every family. What keeps it safe in Classic and Original, where a window parked
-    /// mostly past the bottom or right edge is a placement people chose (B56), is that it only ever
-    /// starts from a window whose **top-left corner** is off every screen
-    /// (`WindowPlacement.isReachable`); a parked window passes that check and is never touched (#431).
+    /// It runs in every family. It only ever starts from a window whose **top-left corner** is off
+    /// every screen (`WindowPlacement.isReachable`), so a window parked mostly past an edge is never
+    /// touched.
     func ensureAllWindowsOnScreen() {
         let screens = visibleScreenFrames()
         guard !screens.isEmpty else { return }
@@ -6231,16 +6230,15 @@ class WindowManager {
             let docked = findDockedWindows(to: window).filter {
                 !miniaturizingWindowIds.contains(ObjectIdentifier($0)) && !$0.isMiniaturized
             }
-            // A child glued *over* its parent is positioned by the parent: the hosted video output
-            // sits on a skin's `<VIDEO>` box in both `.wal` and `.wmz`, and rescuing it alone would
-            // displace it off the box. A child docked *beside* its parent is a cluster member like
-            // any other: `updateDockedChildWindows` keeps every window docked to the player as its
-            // child, which in Classic is the whole stack (#431).
+            // A child is positioned by its parent when it is glued over it (a hosted video output on a
+            // skin's `<VIDEO>` box). Only a child docked beside its parent is a cluster member.
             if let parent = window.parent, !docked.contains(parent) { continue }
             let cluster = [window] + docked
             // AppKit carries a child with its parent, so a member whose parent is in the cluster
             // moves with it. Moving that member as well would move it twice.
             let roots = cluster.filter { member in !cluster.contains { $0 === member.parent } }
+            // Roots first, so a child is measured after its parent has carried it.
+            let members = roots + cluster.filter { member in !roots.contains { $0 === member } }
 
             var union = cluster[0].frame
             for member in cluster.dropFirst() { union = union.union(member.frame) }
@@ -6257,9 +6255,8 @@ class WindowManager {
             }
 
             // A cluster larger than the display cannot be saved by one offset; its far members are
-            // still outside, and those are rescued individually. Parents first, so a child is
-            // measured after its parent has carried it.
-            for member in roots + cluster.filter({ member in !roots.contains { $0 === member } }) {
+            // still outside, and those are rescued individually.
+            for member in members {
                 handled.insert(ObjectIdentifier(member))
                 guard let origin = rescuedOrigin(for: member) else { continue }
                 member.setFrameOrigin(origin)
