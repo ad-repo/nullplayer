@@ -674,11 +674,15 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         bindingCache.removeAll()
         loadTask = Task { [weak self] in
             guard let self else { return }
+            // Both ways out to the unskinned player. A switch forgets the placement as it presents.
+            func presentFallback(_ message: String?) {
+                if switching { WindowManager.shared.forgetSkinWindowPlacement() }
+                presentUnskinned(message: message)
+                releaseLaunchHold()
+            }
             do {
                 guard let url = try importer.selectedSkinURL() else {
-                    if switching { WindowManager.shared.forgetSkinWindowPlacement() }
-                    presentUnskinned(message: nil)
-                    releaseLaunchHold()
+                    presentFallback(nil)
                     return
                 }
                 let skin = try await importer.loader.load(from: url)
@@ -872,9 +876,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             } catch is CancellationError {
                 return
             } catch {
-                if switching { WindowManager.shared.forgetSkinWindowPlacement() }
-                presentUnskinned(message: error.localizedDescription)
-                releaseLaunchHold()
+                presentFallback(error.localizedDescription)
             }
         }
     }
