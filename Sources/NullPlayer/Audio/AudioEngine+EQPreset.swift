@@ -9,7 +9,7 @@ extension AudioEngine {
         let clamped = bands.map { max(-12, min(12, $0)) }
         let remapped = EQBandRemapper.remap(gains: clamped, from: .classic10, to: eqConfiguration)
         for (band, gain) in remapped.enumerated() { setEQBand(band, gain: gain) }
-        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: nil)
+        NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: self)
     }
 }
 

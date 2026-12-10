@@ -33,15 +33,14 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Load Playlist…") { _ = PlaylistMenuBuilder.promptLoadPlaylist() })
             menu.addItem(ClosureMenuItem(title: "Save Playlist…") { PlaylistMenuBuilder.promptSaveQueue() })
         case .equalizer:
-            let toggle = ClosureMenuItem(title: "Equalizer On") { engine.switchEQ(on: !engine.isEQEnabled()) }
+            let toggle = ClosureMenuItem(title: "Equalizer On") { engine.setEQEnabled(!engine.isEQEnabled()) }
             toggle.state = engine.isEQEnabled() ? .on : .off
             menu.addItem(toggle)
             menu.addItem(.separator())
             for preset in EQPreset.allPresets {
                 menu.addItem(ClosureMenuItem(title: preset.name) {
                     preset.apply(to: engine)
-                    NotificationCenter.default.post(name: .equalizerGainsChanged, object: engine)
-                    if !engine.isEQEnabled() { engine.switchEQ(on: true) }
+                    if !engine.isEQEnabled() { engine.setEQEnabled(true) }
                 })
             }
         }

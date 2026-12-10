@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A48.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A49.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48 closed 2026-12-10 (the pre-main gap fixes). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -354,3 +354,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   beside corona. Audion and Sonique do reach it: `verticalStackBounds` is non-zero whenever a main
   window exists, so the docked-side frames do not return nil, and the library's reopen path
   (`dockedLibraryReopenFrame`) is not gated by family.
+- **A48. Superseded load's failure** (CodeRabbit #6 round 6, K13): a skin load replaced by a newer
+    one that then fails can still swap the window to the fallback skin. The fix belongs in
+    `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK.
+  Closed 2026-12-10, with the maintainer's OK for Audion and Sonique: `SkinLoadTask.run` reports no error from a load that was cancelled, whatever it
+  threw; `SkinLoadTaskTests` fails without the guard (the superseded load's `failed` ran) and
+  passes with it. Row 42's (c), the same defect from CodeRabbit round 9, closed with it.

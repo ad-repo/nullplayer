@@ -104,17 +104,8 @@ class EQView: NSView {
         // (Phase 16); the style is re-derived on each draw, so a repaint is the whole job.
         NotificationCenter.default.addObserver(self, selector: #selector(skinDidChange),
                                                name: .hostedSurfaceStyleDidChange, object: nil)
-        // The engine's EQ changed from somewhere other than this window: an AIMP skin's EQ key
-        // (`AudioEngine.switchEQ(on:)`) or EQ menu, a preset, the MCP server. Each reloads the ON
-        // state, the preamp and the bands alike.
-        let engine = WindowManager.shared.audioEngine
-        let sources: [(Notification.Name, AnyObject?)] = [
-            (.equalizerSwitched, engine), (.equalizerGainsChanged, engine), (.eqChangedOutsideEqualizer, nil)
-        ]
-        for (name, object) in sources {
-            NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
-                                                   name: name, object: object)
-        }
+        NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
+                                               name: .eqChangedOutsideEqualizer, object: nil)
     }
 
     @objc private func eqChangedOutsideEqualizer() {
@@ -791,7 +782,7 @@ class EQView: NSView {
         let metrics = self.metrics
         if metrics.onOff.contains(skinPoint) {
             isEnabled.toggle()
-            WindowManager.shared.audioEngine.switchEQ(on: isEnabled)
+            WindowManager.shared.audioEngine.setEQEnabled(isEnabled)
             needsDisplay = true
             return
         }

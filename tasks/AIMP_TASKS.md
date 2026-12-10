@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  A48 (the archive keeps the count).
+  A49 (the archive keeps the count).
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
@@ -165,9 +165,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 24. **Window measuring on the main thread** (code quality review E1, rejected for now):
     `AIMPSkinSizing`'s fit/refit build full layouts synchronously; moving them off main makes a
     resize lag a frame.
-25. **Superseded load's failure** (CodeRabbit #6 round 6, K13): a skin load replaced by a newer
-    one that then fails can still swap the window to the fallback skin. The fix belongs in
-    `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK.
 26. **Video and drag gaps** (K52, K47): a skin's play state does not follow video playback; a
     drag released before its handler answers can be lost. Both real, both small.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
@@ -239,8 +236,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 42. **CodeRabbit round 9 advisories** (2026-11-30, no code change yet): (a) a skin script can open
     the native file/URL dialogs or reveal the playing track in Finder without a fresh user action,
     where quit and clipboard writes need one; (b) installing AIMP skins publishes the validated
-    copies one file at a time, so an interruption can leave a partial batch; (c) a superseded skin
-    load's ordinary error can still reach the AIMP caller and clear a newer skin. Each needs a
+    copies one file at a time, so an interruption can leave a partial batch ((c), a superseded load's
+    error, closed as A48). Each needs a
     decision on how far to go; none seen in use. CodeRabbit round 12 adds: removal takes a separate
     path and can overlap a replacement of the same catalogue name.
 43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedStartWidth`
@@ -429,3 +426,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance (EQ off, flat) show
     the curve as a dotted line; NullPlayer draws it solid. **Done when** an `EqualizerDisplay`
     draws as AIMP 5.40 does in both states, checked on a skin captured with the equalizer on.
+63. **A script cannot read or set a form window's place and size** (ad-repo/nullplayer#957,
+    2026-12-10). `FindObject('<form>').Get/Set('Left'|'Top'|'Width'|'Height')` reads 0 and moves
+    nothing, so -Flo- 4K v2.13, a bar its `OnLoaded` script widens to the screen (AIMP 5.40: 3840×21
+    on a 3840-px display), stays at its 24×22 minimum: the render sweep prints `RENDER 24x22` for
+    `-Flo-4K-acs5.png`. 23 catalogue skins script these properties (the issue lists them). How AIMP
+    counts them (screen pixels, which display, the frame or the drawn part) is unmeasured. **Done
+    when** `Get` and `Set` follow AIMP 5.40 for Flo 4K and one playlist-placing skin (Pioneer
+    RT-707), held to the form's `SizeMinimal`/`SizeMaximal`.
