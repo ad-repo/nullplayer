@@ -27,6 +27,8 @@
 
 ### Fixes
 
+- **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
+  stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.
 - **The command line names a mistyped flag as unknown** and refuses a stray word instead of
   ignoring it.
