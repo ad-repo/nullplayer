@@ -60,7 +60,7 @@ struct AIMPSkinStore {
 
         /// True the first time the skin is shown, and from then on false: AIMP opens a skin's main form
         /// centred on its screen then, which Flo 4K's load script works the screen's width out from.
-        func noteShown() -> Bool {
+        func takeFirstShow() -> Bool {
             guard (record(Keys.shown, SkinWindowStore.skinKey(name)) as Bool?) != true else { return false }
             setRecord(true, Keys.shown, SkinWindowStore.skinKey(name))
             return true

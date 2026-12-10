@@ -106,6 +106,11 @@ final class SoniqueSkinLoaderTests: XCTestCase {
         XCTAssertEqual(ini.value("sonique colors", "systemcolor_1"), "0x1")
     }
 
+    /// A line with nothing before its `=` is no entry.
+    func testALineWithNoKeyIsIgnored() {
+        XCTAssertEqual(INIFile("[skin]\n=orphan\nversion=105\n")["skin"]?.lines.map(\.key), ["version"])
+    }
+
     // MARK: - Fatal codes, one each
 
     func testNotAnArchiveIsSQ0001() {

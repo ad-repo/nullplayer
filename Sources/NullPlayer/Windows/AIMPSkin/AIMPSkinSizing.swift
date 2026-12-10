@@ -93,8 +93,8 @@ struct AIMPSkinSizing {
     /// sizes takes it as a drag's. False when nothing changed.
     mutating func scripted(_ side: AIMPSkinFormSide, _ value: CGFloat, screen: CGSize) -> Bool {
         var size = canvas
-        func limited(_ least: CGFloat, _ skin: CGFloat?, _ screen: CGFloat) -> CGFloat {
-            min(max(value.rounded(), least), skin.flatMap { $0 > 0 ? max($0, least) : nil } ?? max(screen, least))
+        func limited(_ least: CGFloat, _ skinMost: CGFloat?, _ screenMost: CGFloat) -> CGFloat {
+            min(max(value.rounded(), least), skinMost.flatMap { $0 > 0 ? max($0, least) : nil } ?? max(screenMost, least))
         }
         switch side {
         case .width: size.width = fixedWidth ?? (locksWidth ? minimum.width : limited(minimum.width, skinMaximum?.width, screen.width))
@@ -226,8 +226,8 @@ struct AIMPSkinSizing {
     mutating func apply(_ measure: Measure) -> Bool {
         switch measure {
         case .none: return false
-        case .shown(let fitted):
-            let fitted = scriptedSize.map { grown(fitted, to: $0) } ?? fitted
+        case .shown(let measured):
+            let fitted = scriptedSize.map { grown(measured, to: $0) } ?? measured
             guard edge == nil, fitted != canvas else { return false }
             canvas = fitted
             return true

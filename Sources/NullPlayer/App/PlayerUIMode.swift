@@ -102,10 +102,11 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// `SkinOwnedWindowsProviding`. A single-canvas family (`isSingleCanvas`) has none.
     var hasSkinOwnedWindows: Bool { traits.hasSkinOwnedWindows }
 
-    /// Offers Match Main Window Width, and so applies it (`WindowManager.nativeWindowDefaultWidth`):
-    /// one list for the Windows menu and the width. `.wal` and `.wmz` only. Classic and Original always
-    /// match; the cube's window is its turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an Audion
-    /// face and a Sonique skin are arbitrary canvases whose width is no width for a window beside them.
+    /// Offers Match Main Window Width in the Windows menu. `.wal` and `.wmz` only. Classic and Original
+    /// always match; the cube's window is its turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an
+    /// Audion face and a Sonique skin are arbitrary canvases whose width is no width for a window beside
+    /// them. Audion and Sonique still follow a setting made in another family
+    /// (`WindowManager.nativeWindowDefaultWidth`), as they did before AIMP.
     var offersMatchMainWindowWidth: Bool { traits.offersMatchMainWindowWidth }
 
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a

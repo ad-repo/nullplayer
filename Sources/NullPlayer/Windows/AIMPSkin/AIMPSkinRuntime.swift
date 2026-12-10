@@ -37,7 +37,7 @@ final class AIMPSkinRuntime {
 
     /// Where each form's window is, by form name, as the scripts read it.
     private var places: [String: CGRect] {
-        Dictionary(views.compactMap { view in view.place.map { (view.formName ?? AIMPFormRole.mainForm, $0) } },
+        Dictionary(views.compactMap { view in view.scriptPlace.map { (view.formName ?? AIMPFormRole.mainForm, $0) } },
                    uniquingKeysWith: { first, _ in first })
     }
 

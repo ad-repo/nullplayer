@@ -4,7 +4,8 @@ import Foundation
 /// `skin.ini`). Sections and keys are found without regard to case, the first of a name winning.
 ///
 /// - A header is a line that starts with `[`, named up to its first `]`; one with no `]` is skipped.
-/// - A line starting with `;` or `//` is a comment. A line with no `=` that is no header is ignored.
+/// - A line starting with `;` or `//` is a comment. A line with no `=` that is no header, or with
+///   nothing before its `=`, is ignored.
 /// - A line splits at its first `=`: the key is trimmed, the value kept as written after the `=`
 ///   (`Section.writtenLines`). `Section.lines` and `subscript(section:key:)` trim only its end, so a
 ///   value that starts with spaces keeps them; `value(_:_:)` trims both ends.
@@ -26,19 +27,18 @@ struct INIFile: Sendable {
         /// Every `key=value` line, in file order, duplicates included; each value as written, the
         /// spaces it ends with kept.
         fileprivate(set) var writtenLines: [(key: String, value: String)] = []
-        /// The same lines, each value without the spaces it ends with: trimmed once, as read.
-        fileprivate(set) var lines: [(key: String, value: String)] = []
+        /// The same lines, each value without the spaces it ends with.
+        var lines: [(key: String, value: String)] { writtenLines.map { ($0.key, Self.trimmingEnd($0.value)) } }
         /// Lowercased key to its first value.
         private var first: [String: String] = [:]
 
         fileprivate init(name: String) { self.name = name }
 
         fileprivate mutating func append(_ key: String, written: Substring) {
-            let trimmed = Self.trimmingEnd(written)
+            guard !key.isEmpty else { return }
             writtenLines.append((key, String(written)))
-            lines.append((key, trimmed))
             let lower = key.lowercased()
-            if first[lower] == nil { first[lower] = trimmed }
+            if first[lower] == nil { first[lower] = Self.trimmingEnd(written) }
         }
 
         private static func trimmingEnd<Text: StringProtocol>(_ text: Text) -> String {

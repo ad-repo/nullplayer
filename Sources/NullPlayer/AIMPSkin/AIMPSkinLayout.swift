@@ -40,7 +40,6 @@ final class AIMPSkinLayout {
         let hint: String?
         /// A key wired to what NullPlayer does not do: dimmed, and its tooltip says so.
         var unavailable = false
-        /// A gauge the window eases: its value and how fast it may rise and fall.
         /// What the window eases from frame to frame, by the id it is eased under: a gauge's needle,
         /// the VU meters' two needles (`AIMPSkinControl.ID.meter`).
         let gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]
@@ -94,9 +93,6 @@ final class AIMPSkinLayout {
         case spectrum(AIMPControlClass.Spectrum)
     }
 
-    /// The rows of the playlist in view: from row `first` (of those the quick search leaves), each a
-    /// slot down from the list's top, a group's header band above the track that starts it.
-    /// `visible` are the rows wholly in view, as scrolling and the scroll bar count them.
     /// A group's header over the rows the quick search leaves: its name, and the count and length of
     /// the run of rows under it, up to the next group.
     struct GroupHeader: Equatable, Sendable {
@@ -105,6 +101,9 @@ final class AIMPSkinLayout {
         let seconds: Int
     }
 
+    /// The rows of the playlist in view: from row `first` (of those the quick search leaves), each a
+    /// slot down from the list's top, a group's header band above the track that starts it.
+    /// `visible` are the rows wholly in view, as scrolling and the scroll bar count them.
     struct Rows: Equatable, Sendable {
         struct Slot: Equatable, Sendable {
             /// The row, a position in the rows the quick search leaves.
@@ -416,7 +415,7 @@ final class AIMPSkinLayout {
             let least = clients.map { extent(leastSize(items[$0])) }
             let fixed = skin.index.fixedItems.contains(ObjectIdentifier(item))
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
-            let fits = fixed && clients.map { horizontal ? slot(items[$0]).0 : slot(items[$0]).1 }.reduce(0, +) <= extent(free.size) + 0.5
+            let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
             let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
                                             minimums: fits ? zip(least, frames).map(max) : least)
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
@@ -777,27 +776,15 @@ extension AIMPSkinLayout {
             mouseHandlers.replaceSubrange(firstHandlers..., with: Self.clipped(Array(mouseHandlers[firstHandlers...]), to: clip))
         }
 
-        /// `handlers` heard only within `clip` too, over any clip each has; those it hides wholly go.
-        /// Each keeps its `rect`, for its `X` and `Y`.
-        private static func clipped(_ handlers: [AIMPSkinFrame.MouseHandlers], to clip: CGRect) -> [AIMPSkinFrame.MouseHandlers] {
-            handlers.compactMap { handlers in
-                let shown = (handlers.visibleRect ?? handlers.rect).intersection(clip)
+        /// `areas` (click targets, mouse handlers) heard only within `clip` too, over any clip each
+        /// has; those it hides wholly go. Each keeps its `rect`, for its mask and its `X` and `Y`.
+        private static func clipped<Area: AIMPSkinClippedArea>(_ areas: [Area], to clip: CGRect) -> [Area] {
+            areas.compactMap { area in
+                let shown = (area.visibleRect ?? area.rect).intersection(clip)
                 guard !shown.isNull, !shown.isEmpty else { return nil }
-                var handlers = handlers
-                if shown != handlers.rect { handlers.visibleRect = shown }
-                return handlers
-            }
-        }
-
-        /// `targets` taking clicks only within `clip` too, over any clip each has; those it hides
-        /// wholly go. A target's `rect` stays, for its mask and its local coordinates.
-        private static func clipped(_ targets: [AIMPSkinTarget], to clip: CGRect) -> [AIMPSkinTarget] {
-            targets.compactMap { target in
-                let shown = (target.visibleRect ?? target.rect).intersection(clip)
-                guard !shown.isNull, !shown.isEmpty else { return nil }
-                var target = target
-                if shown != target.rect { target.visibleRect = shown }
-                return target
+                var area = area
+                if shown != area.rect { area.visibleRect = shown }
+                return area
             }
         }
 
@@ -811,11 +798,9 @@ extension AIMPSkinLayout {
             if let name = control.name {
                 namedRects[name] = placed.rect
                 // What a right-click does goes on the control's last target (`ContextMenu`).
-                if let click = input.rightClick, let index = targets.lastIndex(where: { $0.control == control.id }) {
-                    targets[index].rightClick = click
-                }
-                if let wheel = input.wheel, let index = targets.lastIndex(where: { $0.control == control.id }) {
-                    targets[index].wheel = wheel
+                if let index = targets.lastIndex(where: { $0.control == control.id }) {
+                    if let click = input.rightClick { targets[index].rightClick = click }
+                    if let wheel = input.wheel { targets[index].wheel = wheel }
                 }
             }
             // Its tooltip shows only where it draws, within what holds it (`cut`), as its clicks do.
@@ -843,3 +828,12 @@ extension AIMPSkinFrame {
                   autoHidden: layout.autoHidden, scale: scale)
     }
 }
+
+/// What a holder's clip cuts down to the part in sight (`AIMPSkinLayout`'s `clipped`).
+protocol AIMPSkinClippedArea {
+    var rect: CGRect { get }
+    var visibleRect: CGRect? { get set }
+}
+
+extension AIMPSkinTarget: AIMPSkinClippedArea {}
+extension AIMPSkinFrame.MouseHandlers: AIMPSkinClippedArea {}

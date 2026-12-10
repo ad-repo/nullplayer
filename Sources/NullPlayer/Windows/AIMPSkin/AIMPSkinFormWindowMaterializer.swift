@@ -248,13 +248,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         guard let screen = (deck.screen ?? NSScreen.main)?.visibleFrame else { return }
         let placed = windows[name]?.hasBeenPlaced == true
         if placed { recordPlace(of: name) }
-        let deckCanvas = Self.canvasTopLeft(of: deck), scale = view.uiScale
+        let deckCanvas = Self.canvasTopLeft(of: deck)
+        let deckPlace = AIMPSkinMainView.skinPixels(of: deckCanvas, on: screen, scale: view.uiScale)
         var offset = records?.offset(window: name) ?? .zero
-        if side == .left {
-            offset.x = value - (deckCanvas.x - screen.minX) / scale
-        } else {
-            offset.y = (screen.maxY - deckCanvas.y) / scale - value
-        }
+        if side == .left { offset.x = value - deckPlace.x } else { offset.y = deckPlace.y - value }
         records?.setOffset(offset, window: name)
         guard placed, let window = windows[name]?.window else { return }
         WindowManager.shared.withProgrammaticWindowFrameChange {

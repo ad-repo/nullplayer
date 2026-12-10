@@ -232,7 +232,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
         // A skin shown for the first time opens centred, as AIMP opens it, before its load scripts read
         // where it is (Flo 4K works the screen's width out from its centred bar).
-        if runtime?.records?.noteShown() == true { skinView.centerOnScreen() }
+        if runtime?.records?.takeFirstShow() == true { skinView.centerOnScreen() }
         // The skin's load scripts read the player as it is (a theme by Night Mode, a restored track).
         refreshHostState()
         runtime?.start()

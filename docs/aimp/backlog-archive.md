@@ -341,6 +341,10 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   and the Windows menu had no Match Main Window Width item. Audion and Sonique read the same way.
   **Done when** AIMP mode either offers the toggle or ignores the preference, the menu and
   `nativeWindowDefaultWidth` agreeing on one family list. Closed 2026-12-10: `PlayerUIControllerFamily.offersMatchMainWindowWidth` (`.wal`, `.wmz`) is the one list the menu and `nativeWindowDefaultWidth` read; live, with the preference on, A simple series' Analyzer opened 344 (classic) with no menu item, and corona's opened 596 with the item shown.
+  Narrowed the same day (second pre-PR review, family isolation): Audion and Sonique follow the
+  preference again as before, so for them the menu (`offersMatchMainWindowWidth`) and
+  `nativeWindowDefaultWidth` still disagree; the width reads `family != .cube && family != .aimp`.
+  Making the two agree in Audion and Sonique needs the maintainer's OK for those families.
 - A47 **NullPlayer's side windows take their default height from the AIMP deck** (family-gap audit,
   2026-12-10). `WindowManager.defaultSideWindowHeight` measures from classic's 145-pt strip for
   `.wal`, the cube and `.wmz` (`walEngineController != nil || is WMPMainWindowController`), whose

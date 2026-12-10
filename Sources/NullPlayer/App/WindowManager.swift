@@ -1537,8 +1537,10 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        let matches = matchesMainWindowWidth && uiMode.controllerFamily.offersMatchMainWindowWidth
-        if matches || !uiMode.controllerFamily.hostsForeignSkin,
+        // Audion and Sonique do not offer the item, but follow the setting as they always have.
+        let family = uiMode.controllerFamily
+        let matches = matchesMainWindowWidth && family != .cube && family != .aimp
+        if matches || !family.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
         }
@@ -4503,9 +4505,11 @@ class WindowManager {
             window.setContentSize(nativeWindowDefaultSize(for: window) ?? defaultSize)
             if isRunningModernUI { applyDefaultCenterStackFrameForCurrentHT(window, kind: kind) }
             positionSubWindow(window)
-        } else if !window.isVisible, controller.wasDockedWhenHidden || uiMode.controllerFamily.hostsForeignSkin {
+        } else if !window.isVisible, controller.wasDockedWhenHidden
+                    || uiMode.controllerFamily.hostsForeignSkin && ![.audion, .sonique].contains(uiMode.controllerFamily) {
             // Here `keepsLeftFrame` is false, so a foreign-skin window is unregistered: a skin switch
             // forgot it, and it takes the placement beside the skin, docked or detached alike.
+            // Audion and Sonique keep the old rule (only a window hidden docked is re-placed).
             positionSubWindow(window)
         }
         presizeHostedWindow(window)
@@ -7110,9 +7114,10 @@ class WindowManager {
         if let screen = window.screen ?? NSScreen.main {
             var maxAllowedY = screen.visibleFrame.maxY + topOverhang(window) - window.frame.height
             for dockedWindow in dockedWindowsToMove {
-                // Every carried window, below too: AIMP windows' top margins differ, so one carried
-                // below the dragged window can still stand past the top.
-                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)] {
+                // In AIMP every carried window, below too: AIMP windows' top margins differ, so one
+                // carried below the dragged window can still stand past the top.
+                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)],
+                   offset.y > 0 || uiMode.controllerFamily == .aimp {
                     let clampForDocked = screen.visibleFrame.maxY + topOverhang(dockedWindow)
                         - offset.y - dockedWindow.frame.height
                     maxAllowedY = min(maxAllowedY, clampForDocked)

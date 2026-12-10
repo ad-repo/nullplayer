@@ -263,12 +263,13 @@ extension AIMPSkinScript.Run {
         let name = object.name
         // A form's window moved or sized: the window's to do (Flo 4K widens its bar to the screen's
         // width this way). Asked before `isKnown`, which knows the main form by no name of its own.
-        if case .place(let side) = AIMPSkinScript.Property(path), isForm(name), value.number.isFinite {
+        let property = AIMPSkinScript.Property(path)
+        if case .place(let side) = property, isForm(name), value.number.isFinite {
             engine.ask(.place(form: name, side, value.number))
             return
         }
         guard isKnown(object) else { return }
-        switch (object.kind, AIMPSkinScript.Property(path)) {
+        switch (object.kind, property) {
         case (_, .activePage):
             engine.state.turn(name, to: AIMPSkinFormat.integer(value.number), mirroring: false, flow: flow)
         case (.player(let provider), .position):
@@ -402,7 +403,18 @@ extension AIMPSkinScript.Run {
 
     private func get(_ object: HostObject, _ path: String) -> Value {
         let name = object.name
-        switch (object.kind, AIMPSkinScript.Property(path)) {
+        let property = AIMPSkinScript.Property(path)
+        // A form window's place as the job started: a `Set` of it earlier in the same job is the
+        // window's to do, after the job, so it does not read back until the next.
+        if case .place(let side) = property, let place = flow.host.places[name] {
+            switch side {
+            case .left: return .number(place.minX)
+            case .top: return .number(place.minY)
+            case .width: return .number(place.width)
+            case .height: return .number(place.height)
+            }
+        }
+        switch (object.kind, property) {
         case (.player(.balance), .position):
             return .number(AIMPSkinProvider.balance.script(value: flow.host.player.balance))
         // Speed (and tempo) as a multiplier, pitch about 0: what `Set` takes (`setPlayer`).
@@ -426,17 +438,6 @@ extension AIMPSkinScript.Run {
             return flow.parent(of: name).map { .object(HostObject($0, in: skin)) } ?? .none
         case (_, .name):
             return .string(name)
-        // A form window's place as the job started: a `Set` of it earlier in the same job is the
-        // window's to do, after the job, so it does not read back until the next.
-        // ponytail: reads the place the job started from; hold a set place in the state if a skin reads one back mid-job.
-        case (_, .place(let side)) where flow.host.places[name] != nil:
-            let place = flow.host.places[name] ?? .zero
-            switch side {
-            case .left: return .number(place.minX)
-            case .top: return .number(place.minY)
-            case .width: return .number(place.width)
-            case .height: return .number(place.height)
-            }
         // The player's state reads as AIMP's enumeration names.
         case (.player(.position), .state):
             switch flow.host.player.playState {

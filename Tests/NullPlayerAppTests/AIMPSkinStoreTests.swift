@@ -58,8 +58,8 @@ final class AIMPSkinStoreTests: XCTestCase {
         store.skin("Flo").setConfig(["Display_Ok": "1", "Display_Width": "1800"])
         XCTAssertEqual(store.skin("Flo").config, ["Display_Ok": "1", "Display_Width": "1800"])
         XCTAssertEqual(store.skin("Other").config, [:])
-        XCTAssertTrue(store.skin("Flo").noteShown())
-        XCTAssertFalse(store.skin("Flo").noteShown())
-        XCTAssertTrue(store.skin("Other").noteShown())
+        XCTAssertTrue(store.skin("Flo").takeFirstShow())
+        XCTAssertFalse(store.skin("Flo").takeFirstShow())
+        XCTAssertTrue(store.skin("Other").takeFirstShow())
     }
 }
