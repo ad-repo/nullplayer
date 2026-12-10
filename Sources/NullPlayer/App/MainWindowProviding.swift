@@ -168,15 +168,24 @@ extension SkinFileMainWindow {
             url = try selectedSkinURL()
         } catch {
             skinLoad.cancel()
-            return present(nil, error: error)
+            return presentOnScreen(nil, error: error)
         }
         guard let url else {
             skinLoad.cancel()
-            return present(nil, error: nil)
+            return presentOnScreen(nil, error: nil)
         }
         skinLoad.run({ try await Self.loadSkin(at: url) },
-                     done: { [weak self] skin in self?.present((skin, url), error: nil) },
-                     failed: { [weak self] error in self?.present(nil, error: error) })
+                     done: { [weak self] skin in self?.presentOnScreen((skin, url), error: nil) },
+                     failed: { [weak self] error in self?.presentOnScreen(nil, error: error) })
+    }
+
+    /// `present`, then every window brought back within reach. The window is the skin's size and
+    /// keeps its top-left corner across a switch, so a smaller skin after one wider or taller than
+    /// the screen, left with that corner past an edge, would otherwise open wholly off screen. After
+    /// `present` returns, so the windows a switch carries open are rescued too.
+    private func presentOnScreen(_ shown: (skin: Skin, url: URL)?, error: Error?) {
+        present(shown, error: error)
+        WindowManager.shared.ensureAllWindowsOnScreen()
     }
 
     func selectSkin(named name: String) {
@@ -187,7 +196,7 @@ extension SkinFileMainWindow {
     func resetToUnskinned() {
         skinLoad.cancel()
         skinSelection.reset()
-        present(nil, error: nil)
+        presentOnScreen(nil, error: nil)
     }
 }
 

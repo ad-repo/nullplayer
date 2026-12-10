@@ -6285,13 +6285,14 @@ class WindowManager {
     /// survives the rescue; only what that offset cannot save is then moved on its own, accepting
     /// overlap with its neighbours. Overlapping windows are preferable to hidden ones.
     ///
-    /// It runs in the two families whose windows are sized and placed by a skin — Winamp Modern
-    /// and WMP — and **deliberately not** in Classic or Original, where a window parked mostly past
-    /// an edge is a placement people chose rather than damage to repair (B56). The rule it applies —
-    /// reachable means the top-left corner is on some screen — is mode-independent; the decision to
-    /// apply it is not. It is verified separately in each.
+    /// It runs in every family whose windows are sized and placed by a skin (`hostsForeignSkin`:
+    /// Winamp Modern, WMP, Audion, Sonique, AIMP, the cube) and **deliberately not** in Classic or
+    /// Original, where a window parked mostly past an edge is a placement people chose rather than
+    /// damage to repair (B56). The rule it applies — reachable means the top-left corner is on some
+    /// screen — is mode-independent; the decision to apply it is not. It is verified separately in
+    /// each.
     func ensureAllWindowsOnScreen() {
-        // Winamp Modern and WMP only, enforced here as well as at every call site. The call-site
+        // Foreign-skin families only, enforced here as well as at every call site. The call-site
         // guards say *why* each moment needs the sweep; this one makes the restriction structural,
         // so a caller added later cannot quietly reintroduce the sweep into Classic or Original —
         // which is the exact way B56 reached them.
