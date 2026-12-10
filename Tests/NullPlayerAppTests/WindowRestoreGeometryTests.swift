@@ -516,7 +516,7 @@ final class WindowRestoreGeometryTests: XCTestCase {
             "playlist": NSRect(x: 2200, y: 552, width: 275, height: 232)
         ]
 
-        let corrected = AppStateManager.correctedRestoredFrames(saved, screens: [screen], force: false)
+        let corrected = AppStateManager.correctedRestoredFrames(saved, screens: [screen])
 
         for (key, frame) in corrected {
             XCTAssertTrue(WindowPlacement.isReachable(frame, screens: [screen]),
@@ -535,24 +535,15 @@ final class WindowRestoreGeometryTests: XCTestCase {
             "main": NSRect(x: 100, y: 400, width: 275, height: 116),
             "playlist": NSRect(x: 100, y: -180, width: 275, height: 232)
         ]
-        XCTAssertEqual(AppStateManager.correctedRestoredFrames(saved, screens: [screen], force: false),
+        XCTAssertEqual(AppStateManager.correctedRestoredFrames(saved, screens: [screen]),
                        saved)
     }
 
-    /// The session is suspect, not provably stranded: the screen it was saved on is gone, so the
-    /// correction runs anyway rather than trusting coordinates measured on a desktop that no longer
-    /// exists.
-    func testAMissingSavedScreenForcesTheCorrection() {
-        let gone = NSRect(x: 0, y: 0, width: 2560, height: 1400)
-        XCTAssertTrue(AppStateManager.savedScreenIsMissing(NSStringFromRect(gone), screens: [screen]))
-        XCTAssertFalse(AppStateManager.savedScreenIsMissing(NSStringFromRect(screen),
-                                                            screens: [screen]))
-    }
-
-    /// An old saved state never recorded a screen. Unknown is not the same as changed — those
-    /// sessions keep the old behaviour of being trusted until a frame is provably off screen.
-    func testAStateWithNoRecordedScreenIsNotTreatedAsChanged() {
-        XCTAssertFalse(AppStateManager.savedScreenIsMissing(nil, screens: [screen]))
+    /// A window parked mostly past the *right* edge is a placement too. The old `force` path, taken
+    /// on nothing more than a Dock resize, clamped it to x=1165 (#431).
+    func testARightParkedWindowIsLeftAlone() {
+        let saved = ["main": NSRect(x: 1300, y: 700, width: 275, height: 116)]
+        XCTAssertEqual(AppStateManager.correctedRestoredFrames(saved, screens: [screen]), saved)
     }
 
     /// A cluster taller than the display cannot be saved by one offset. It anchors to the visible
@@ -564,7 +555,7 @@ final class WindowRestoreGeometryTests: XCTestCase {
             "playlist": NSRect(x: 3000, y: 200, width: 275, height: 600),
             "equalizer": NSRect(x: 3000, y: -200, width: 275, height: 400)
         ]
-        let corrected = AppStateManager.correctedRestoredFrames(saved, screens: [screen], force: false)
+        let corrected = AppStateManager.correctedRestoredFrames(saved, screens: [screen])
         for (key, frame) in corrected {
             XCTAssertTrue(WindowPlacement.isReachable(frame, screens: [screen]),
                           "\(key) is still unreachable at \(NSStringFromRect(frame))")

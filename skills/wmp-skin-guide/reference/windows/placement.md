@@ -16,8 +16,8 @@ is why the rules below are contracts rather than preferences.
 | One of NullPlayer's own windows opens | `WindowManager.positionSubWindow` | the same `tiledOrigin` → `rescuedOrigin` pair, sharing the `.wal` branch. **First open in a session only** — `reopensWhereLeft` keeps a reopened window where the user left it, and closing one no longer slides the others up. A slot that lands on an open window restarts the walk flush under it (B157 in `tasks/WINAMP5_TASKS.md`'s archive) |
 | Snap To Default | `WindowManager.snapWMPToDefaultPositions` | the player re-centred, then one `WinampModernTiler` walked over every window, then an unconditional reachability pass |
 | A resize | per-family | top-left anchored, so growth cannot strand the reachable corner |
-| A display change, a UI Size change, a skin load | `WindowManager.ensureAllWindowsOnScreen` | run, gated `appliesPlacementRecovery` (W217 G3) |
-| A restore onto a smaller desktop | `AppStateManager.correctedRestoredFrames` | run, same gate — one offset for the whole session, and the corrected `main` is what the player is restored to (W217 G2) |
+| A display change, a UI Size change, a skin load | `WindowManager.ensureAllWindowsOnScreen` | run, in every family since #431 (W217 G3 brought it to `.wmz`) |
+| A restore onto a smaller desktop | `AppStateManager.correctedRestoredFrames` | run, every family — one offset for the whole session, and the corrected `main` is what the player is restored to (W217 G2) |
 | The player's own restored frame | `WMPMainWindowController.restoreFrame` | no rule of its own: it keeps the top-left it is handed, which is the corrected one (W217 G1) |
 
 **A drag reaches the screen top with the skin's first drawn row, not its frame (W303).** A `.wmz`
@@ -32,18 +32,11 @@ the hidden part — the view re-constrains the window down. **The recovery sweep
 frame's corner**, so a session restored or a display changed with the window parked up there brings
 it back down to frame-top; that was left alone deliberately.
 
-**The recovery gate is `WindowManager.appliesPlacementRecovery`, never `appliesWinampModernPlacement`.**
-The second one stays what it says — the `.wal` *arrangement* — and the two are not interchangeable.
-A seam about getting a window back on screen takes the first; a seam about how `.wal` lays its
-windows out takes the second. `.wmz` is in the first and out of the second, and
-`WMPPlacementRecoveryTests` pins exactly that, because widening the wrong one would hand `.wmz`
-`.wal` layout behaviour it must not have.
-
-**Classic and Original stay out of both, and that exclusion is the load-bearing part.** B56 is the
-record of what happens when these corrections reach a family whose window positions people have laid
-their desktops out around. Every site switched for W217 G2/G3 was switched to a gate that still
-excludes them, and the one unconditional edit — the sweep's child-window skip — lives inside a
-function they never enter.
+**Recovery has no family gate since #431.** `appliesWinampModernPlacement` still gates the `.wal`
+*arrangement*, and `.wmz` stays out of it. `WMPPlacementRecoveryTests` pins that, because widening
+it would hand `.wmz` `.wal` layout behaviour it must not have. Classic and Original get recovery too.
+They are protected from it by the corner rule (`WindowPlacement.isReachable`), not by a gate: a
+window parked mostly past an edge keeps its top-left on screen and is never moved.
 
 **The hosted video output is a child window and the sweep skips it.** `WMPVideoSurface` glues it over
 the skin's `<VIDEO>` box with `addChildWindow`, and it is in `managedWindowRecords`, so the sweep

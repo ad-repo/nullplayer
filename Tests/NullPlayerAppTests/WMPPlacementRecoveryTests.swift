@@ -9,11 +9,11 @@ import XCTest
 /// That matters more in `.wmz` than it did in `.wal`: every one of these windows is borderless, so a
 /// window pushed off the display has no title bar left to drag back by.
 ///
-/// The gate is now `appliesPlacementRecovery` — `.winampModern` **and** `.wmp`, Classic and Original
-/// still out, which is the load-bearing part (B56).
+/// Recovery now runs in every family (#431); what keeps it off a deliberately parked window is the
+/// corner rule in `WindowPlacement.isReachable`, not a family gate.
 ///
 /// The AppKit half of the fix needs a window server and was verified live (`wmp-skin-guide/reference/windows.md`
-/// § *Window placement and recovery*). What is pinned here is the gate itself, the geometry the
+/// § *Window placement and recovery*). What is pinned here is the arrangement gate, the geometry the
 /// correction produces, and the one AppKit contract the sweep's new skip depends on.
 final class WMPPlacementRecoveryTests: XCTestCase {
 
@@ -22,33 +22,8 @@ final class WMPPlacementRecoveryTests: XCTestCase {
 
     // MARK: - The gate
 
-    /// The recovery half applies to the families whose windows are sized and placed by a skin
-    /// (`.wal`, `.wmz`, Audion, Sonique, the cube), and to neither of the two whose window positions people have laid their desktops out around.
-    func testPlacementRecoveryAppliesToForeignSkinFamiliesOnly() {
-        let windowManager = WindowManager.shared
-        let originalMode = windowManager.uiMode
-        defer { windowManager.uiMode = originalMode }
-
-        var checked: [PlayerUIMode] = []
-        for mode in PlayerUIMode.allCases {
-            windowManager.uiMode = mode
-            guard windowManager.uiMode == mode else { continue }  // edition may force a mode
-            checked.append(mode)
-            let family = mode.controllerFamily
-            XCTAssertEqual(windowManager.appliesPlacementRecovery,
-                           family == .winampModern || family == .wmp || family == .audion || family == .sonique
-                               || family == .cube,
-                           "\(mode.displayName) must not run the placement recovery sweeps")
-        }
-
-        // Without this the test passes silently in an edition that refuses every assignment.
-        XCTAssertTrue(checked.contains(.wmp), "the `.wmz` case must actually be exercised")
-        XCTAssertTrue(checked.contains(.classic), "and so must at least one false case")
-    }
-
-    /// The two gates are **not** interchangeable, and that is the whole reason a second one exists:
-    /// `appliesWinampModernPlacement` stays what it says — the `.wal` *arrangement* — so widening
-    /// recovery to `.wmz` did not hand it anything that is about `.wal` window layout.
+    /// `appliesWinampModernPlacement` stays what it says — the `.wal` *arrangement* — so `.wmz`
+    /// getting recovery did not hand it anything that is about `.wal` window layout.
     func testTheArrangementGateStaysWinampModernOnly() throws {
         let windowManager = WindowManager.shared
         let originalMode = windowManager.uiMode
@@ -56,9 +31,8 @@ final class WMPPlacementRecoveryTests: XCTestCase {
 
         windowManager.uiMode = .wmp
         try XCTSkipUnless(windowManager.uiMode == .wmp, "this edition refuses `.wmp`")
-        XCTAssertTrue(windowManager.appliesPlacementRecovery)
         XCTAssertFalse(windowManager.appliesWinampModernPlacement,
-                       "`.wmz` gets the recovery seams, never the `.wal` arrangement seams")
+                       "`.wmz` never gets the `.wal` arrangement seams")
     }
 
     // MARK: - G2, the geometry the correction produces
@@ -94,8 +68,7 @@ final class WMPPlacementRecoveryTests: XCTestCase {
     /// What `.wmz` gets now: one offset for the whole session, so the cluster arrives intact.
     func testTheSessionCorrectionMovesADockedClusterAsOneGroup() {
         let corrected = AppStateManager.correctedRestoredFrames(dockedCluster,
-                                                               screens: [region],
-                                                               force: false)
+                                                               screens: [region])
 
         XCTAssertNotEqual(corrected, dockedCluster, "the session was stranded and must be corrected")
         for (key, frame) in corrected {
@@ -123,8 +96,7 @@ final class WMPPlacementRecoveryTests: XCTestCase {
     /// where the session is, not how big it is.
     func testTheSessionCorrectionNeverResizes() {
         let corrected = AppStateManager.correctedRestoredFrames(dockedCluster,
-                                                               screens: [region],
-                                                               force: false)
+                                                               screens: [region])
         for (key, frame) in corrected {
             XCTAssertEqual(frame.size, dockedCluster[key]?.size, "\(key) must not be resized")
         }
@@ -138,8 +110,7 @@ final class WMPPlacementRecoveryTests: XCTestCase {
     /// passing the wrong one is not a distinction without a difference.
     func testTheCorrectedMainFrameIsNotTheSavedOne() {
         let corrected = AppStateManager.correctedRestoredFrames(dockedCluster,
-                                                               screens: [region],
-                                                               force: false)
+                                                               screens: [region])
         XCTAssertNotEqual(corrected["main"], dockedCluster["main"],
                           "if these were ever equal, restoring the raw rect would look correct")
         XCTAssertFalse(WindowPlacement.isReachable(dockedCluster["main"]!, screens: [region]),
@@ -194,8 +165,7 @@ final class WMPPlacementRecoveryTests: XCTestCase {
         XCTAssertFalse(WindowPlacement.isReachable(saved, screens: [region]))
 
         let corrected = AppStateManager.correctedRestoredFrames(["main": saved],
-                                                                screens: [region],
-                                                                force: false)
+                                                                screens: [region])
         let main = corrected["main"]
         XCTAssertNotNil(main)
         XCTAssertTrue(WindowPlacement.isReachable(main!, screens: [region]),
