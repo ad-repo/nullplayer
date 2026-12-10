@@ -188,6 +188,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
+        // The deck keeps its top-left corner across a switch, and a skin wider than the screen (the
+        // 2682pt Denon-DR-F2-4K) is often left with that corner past an edge: the next, smaller skin
+        // would open wholly off screen. The `.wal` and `.wmz` skin loads' sweep.
+        WindowManager.shared.ensureAllWindowsOnScreen()
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)

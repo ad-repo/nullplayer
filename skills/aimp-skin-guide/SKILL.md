@@ -37,7 +37,10 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     `Generation` (its skin, and which change of what shows), not the skin's name; the content stays
     to be measured until a measured frame of the latest change shows. The level meter runs with the
     clock; while the clock runs, a change waits for its next tick. A skin switch stops the outgoing
-    runtime and closes its windows before the incoming one is installed and its load scripts run.
+    runtime and closes its windows before the incoming one is installed and its load scripts run;
+    the deck is then fitted to it, its top-left corner kept, and `WindowManager.ensureAllWindowsOnScreen`
+    runs as after a `.wal` or `.wmz` load (a smaller skin after one wider than the screen opened wholly
+    off it).
     The probe sets the frame scheduler's timing to
     `.probe(clock:)`: it draws synchronously, at its own clock; and the script scheduler's to
     `.inline`: each job runs before the call that asked for it returns. Everything a frame reaches is
