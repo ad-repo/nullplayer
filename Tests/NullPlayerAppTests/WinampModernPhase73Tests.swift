@@ -251,6 +251,23 @@ final class WinampModernPhase73Tests: XCTestCase {
         XCTAssertNil(tap.chunksPlayed(after: nil, at: 100 + WaveformPlayout.silenceTimeout + 1), "stopped")
     }
 
+    /// **A consumer that feeds every chunk gets all of them.** Between two AVS frames more than three
+    /// chunks can fall due (a 60 ms gap is about four at 44.1 kHz); with the default history the oldest
+    /// were dropped unread and the reader's cursor moved past them. With a history sized for AVS, each
+    /// due chunk is returned exactly once across two reads.
+    func testAConsumerWithAHistoryFeedsEveryDueChunkOnce() {
+        let tap = WaveformPlayout(historyChunks: 128)
+        for value in 1...6 {
+            tap.receive(left: chunk(UInt8(value)), right: chunk(UInt8(value)), sampleRate: 44_100, at: 100)
+        }
+        let step = 576.0 / 44_100
+        let first = tap.chunksPlayed(after: nil, at: 100 + step * 3.5) ?? []
+        XCTAssertEqual(first.map { $0.left[0] }, [1, 2, 3, 4], "four are due, none may be lost")
+        let rest = tap.chunksPlayed(after: first.last?.number, at: 100 + step * 5.5) ?? []
+        XCTAssertEqual(rest.map { $0.left[0] }, [5, 6], "the cursor moves on by exactly what was fed")
+        XCTAssertEqual(first.map { $0.number } + rest.map { $0.number }, [1, 2, 3, 4, 5, 6])
+    }
+
     /// CodeRabbit's interleaving on PR #808: a burst arriving between two reads must not cost a
     /// reader that takes every chunk (the Audio Analyzer Scope) a chunk. At 48 kHz nine chunks queue at
     /// 100; a read at 100.0835 consumes through the 7th; the next burst arrives at 100.1, and the next

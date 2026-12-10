@@ -128,7 +128,8 @@ class ClassicLibraryBrowserView: NSView {
                     titleColor: colors.normalText,
                     subtitleColor: colors.normalText.withAlphaComponent(0.6),
                     placeholderFill: colors.normalBackground.blended(withFraction: 0.15, of: .white) ?? colors.normalBackground,
-                    placeholderTextColor: colors.normalText.withAlphaComponent(0.6)
+                    placeholderTextColor: colors.normalText.withAlphaComponent(0.6),
+                    ratingStarColor: actions.host.ratingStarColor()
                 )
             },
             // Compact Mode has no library backdrop to offer; an embedded `.wal` browser does (#780).

@@ -493,8 +493,8 @@ Functions that advance the playlist index use `allowUnknownSampleRate: true` bec
 
 | Function | Location | Mode |
 |----------|----------|------|
-| `advanceToFirstSonosCompatibleTrack()` | `AudioEngine.swift` | permissive |
-| Skip loops in `castTrackDidFinish()` — sequential, shuffle, shuffle+repeat | `AudioEngine.swift` | permissive |
+| `advanceToFirstSonosCompatibleTrack()` | `AudioEngine+TimeUpdates.swift` | permissive |
+| Skip loops in `castTrackDidFinish()` — sequential, shuffle, shuffle+repeat | `AudioEngine+TimeUpdates.swift` | permissive |
 
 ### Cast Functions Are the Final Authority
 

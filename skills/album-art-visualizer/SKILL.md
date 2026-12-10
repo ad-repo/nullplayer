@@ -12,6 +12,10 @@ ART button any more.
 ## Opening it
 
 - **Windows → Art** in every family.
+- **Open in Art Window** on a Library Browser cover's right-click menu (Flow, Tiles, the album
+  screen): `ArtView.open(_:)` shows that cover in place of the playing track's — it keeps the id of
+  the track playing when it was opened and gives way when that changes — and opens the window if
+  it is closed. A click still rates the playing track.
 - Original's main-window toggle row: **AR** (`btn_art`, between PM and EQ).
 - It is a centre-stack window like PeppyMeter: it opens docked under the player, at the player's
   width (`nativeWindowDefaultWidth`), with its height cut to the cover's aspect ratio

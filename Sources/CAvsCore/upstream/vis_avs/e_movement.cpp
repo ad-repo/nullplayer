@@ -496,8 +496,11 @@ void E_Movement::smp_render(int this_thread,
             }
         }
         if (this->config.blend_mode == BLEND_SIMPLE_5050) {
-            src += skip_pix;
-            dest += skip_pix;
+            // NullPlayer: back to the start of this thread's rows. Upstream added skip_pix to
+            // `src`, already past them from the loop above, so the blend read the wrong rows
+            // and, on the last (or only) thread, a frame's worth past the framebuffer.
+            src = (uint32_t*)framebuffer + skip_pix;
+            dest = (uint32_t*)fbout + skip_pix;
             x = (w * out_h) / 4;
             while (x--) {
                 blend_5050_1px(&src[0], &dest[0], &dest[0]);

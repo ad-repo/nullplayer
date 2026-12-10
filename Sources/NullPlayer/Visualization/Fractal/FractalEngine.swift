@@ -70,8 +70,8 @@ final class FractalEngine: NSObject, VisualizationEngine {
         scaler = FractalScaler(setting: UserDefaults.standard.double(forKey: Self.renderScaleKey), viewportWidth: width)
         super.init()
         viewport = (max(1, width), max(1, height))
-        guard let feedback = GLProgram.make(vertex: FractalShaders.vertex, fragment: FractalShaders.feedback, label: "FractalEngine") else { return }
-        guard let present = GLProgram.make(vertex: FractalShaders.vertex, fragment: FractalShaders.present, label: "FractalEngine") else {
+        guard let feedback = GLProgram.make(vertex: GLProgram.fullScreenVertex, fragment: FractalShaders.feedback, label: "FractalEngine") else { return }
+        guard let present = GLProgram.make(vertex: GLProgram.fullScreenVertex, fragment: FractalShaders.present, label: "FractalEngine") else {
             glDeleteProgram(feedback)
             return
         }
@@ -204,16 +204,16 @@ final class FractalEngine: NSObject, VisualizationEngine {
         let next = 1 - newest
         attach(feedbackTextures[next])
         glUseProgram(feedbackProgram)
-        bind(feedbackTextures[newest], unit: 0, to: "u_prev", in: feedbackProgram)
-        bind(sceneTexture, unit: 1, to: "u_scene", in: feedbackProgram)
+        GLProgram.bind(feedbackTextures[newest], unit: 0, to: "u_prev", in: feedbackProgram)
+        GLProgram.bind(sceneTexture, unit: 1, to: "u_scene", in: feedbackProgram)
         let pulse = director.beatPulse
-        glUniform2f(location(feedbackProgram, "u_res"), GLfloat(renderSize.width), GLfloat(renderSize.height))
-        glUniform1f(location(feedbackProgram, "u_decay"), sceneDef.trail)
-        glUniform1f(location(feedbackProgram, "u_zoom"), 1 / (1.003 + sceneDef.push + 0.01 * pulse))
-        glUniform1f(location(feedbackProgram, "u_rot"), 0.001 + 0.005 * pulse * (director.barCount % 2 == 0 ? 1 : -1))
-        glUniform1f(location(feedbackProgram, "u_swirl"), sceneDef.swirl * (0.3 + director.bands.y))
-        glUniform1f(location(feedbackProgram, "u_hue"), 0.01 + 0.05 * director.fastBands.z)
-        glUniform1f(location(feedbackProgram, "u_fade"), fade * fade * (3 - 2 * fade))
+        glUniform2f(glGetUniformLocation(feedbackProgram, "u_res"), GLfloat(renderSize.width), GLfloat(renderSize.height))
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_decay"), sceneDef.trail)
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_zoom"), 1 / (1.003 + sceneDef.push + 0.01 * pulse))
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_rot"), 0.001 + 0.005 * pulse * (director.barCount % 2 == 0 ? 1 : -1))
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_swirl"), sceneDef.swirl * (0.3 + director.bands.y))
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_hue"), 0.01 + 0.05 * director.fastBands.z)
+        glUniform1f(glGetUniformLocation(feedbackProgram, "u_fade"), fade * fade * (3 - 2 * fade))
         glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
         glEndQuery(GLenum(GL_TIME_ELAPSED))
         timerFrame += 1
@@ -226,9 +226,9 @@ final class FractalEngine: NSObject, VisualizationEngine {
         glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(hostRead))
         glViewport(0, 0, GLsizei(viewport.width), GLsizei(viewport.height))
         glUseProgram(presentProgram)
-        bind(feedbackTextures[newest], unit: 0, to: "u_image", in: presentProgram)
-        glUniform2f(location(presentProgram, "u_res"), GLfloat(viewport.width), GLfloat(viewport.height))
-        glUniform1f(location(presentProgram, "u_beat"), pulse)
+        GLProgram.bind(feedbackTextures[newest], unit: 0, to: "u_image", in: presentProgram)
+        glUniform2f(glGetUniformLocation(presentProgram, "u_res"), GLfloat(viewport.width), GLfloat(viewport.height))
+        glUniform1f(glGetUniformLocation(presentProgram, "u_beat"), pulse)
         glDrawArrays(GLenum(GL_TRIANGLES), 0, 3)
 
         glUseProgram(0)
@@ -246,7 +246,7 @@ final class FractalEngine: NSObject, VisualizationEngine {
     private func program(for index: Int) -> GLuint? {
         if let program = scenePrograms[index] { return program == 0 ? nil : program }
         let scene = FractalScenes.all[index]
-        let program = GLProgram.make(vertex: FractalShaders.vertex, fragment: FractalShaders.fragment(for: scene),
+        let program = GLProgram.make(vertex: GLProgram.fullScreenVertex, fragment: FractalShaders.fragment(for: scene),
                                      label: "FractalEngine \(scene.name)") ?? 0
         scenePrograms[index] = program
         return program == 0 ? nil : program
@@ -255,35 +255,25 @@ final class FractalEngine: NSObject, VisualizationEngine {
     private func setSceneUniforms(_ program: GLuint, scene: FractalScene) {
         let d = director
         let palette = d.palette
-        glUniform2f(location(program, "u_res"), GLfloat(renderSize.width), GLfloat(renderSize.height))
+        glUniform2f(glGetUniformLocation(program, "u_res"), GLfloat(renderSize.width), GLfloat(renderSize.height))
         // ponytail: wrapped so float precision holds over a long session; the wrap is a visible
         // jump every 10 min (`u_time`) or 4096 beats (`u_beatTime` and `u_pBeats`, whose periods
         // all divide it).
         let beats = { (b: Double) in GLfloat(b.truncatingRemainder(dividingBy: 4096)) }
-        glUniform1f(location(program, "u_time"), GLfloat(d.time.truncatingRemainder(dividingBy: 600)))
-        glUniform1f(location(program, "u_beatTime"), beats(d.beatTime))
+        glUniform1f(glGetUniformLocation(program, "u_time"), GLfloat(d.time.truncatingRemainder(dividingBy: 600)))
+        glUniform1f(glGetUniformLocation(program, "u_beatTime"), beats(d.beatTime))
         let pb = d.paramBeats
-        glUniform4f(location(program, "u_pBeats"), beats(pb.x), beats(pb.y), beats(pb.z), beats(pb.w))
-        glUniform1f(location(program, "u_beat"), d.beatPulse)
-        glUniform1f(location(program, "u_bar"), GLfloat(d.barCount % 256))
-        glUniform3f(location(program, "u_bands"), d.bands.x, d.bands.y, d.bands.z)
-        glUniform3f(location(program, "u_fast"), d.fastBands.x, d.fastBands.y, d.fastBands.z)
-        glUniform4f(location(program, "u_p"), d.params.x, d.params.y, d.params.z, d.params.w)
-        glUniform3f(location(program, "u_pa"), palette.a.x, palette.a.y, palette.a.z)
-        glUniform3f(location(program, "u_pb"), palette.b.x, palette.b.y, palette.b.z)
-        glUniform3f(location(program, "u_pc"), palette.c.x, palette.c.y, palette.c.z)
-        glUniform3f(location(program, "u_pd"), palette.d.x, palette.d.y, palette.d.z)
-        glUniform1i(location(program, "u_steps"), scene.steps)
-    }
-
-    private func location(_ program: GLuint, _ name: String) -> GLint {
-        glGetUniformLocation(program, name)
-    }
-
-    private func bind(_ texture: GLuint, unit: Int32, to name: String, in program: GLuint) {
-        glActiveTexture(GLenum(GL_TEXTURE0 + unit))
-        glBindTexture(GLenum(GL_TEXTURE_2D), texture)
-        glUniform1i(location(program, name), unit)
+        glUniform4f(glGetUniformLocation(program, "u_pBeats"), beats(pb.x), beats(pb.y), beats(pb.z), beats(pb.w))
+        glUniform1f(glGetUniformLocation(program, "u_beat"), d.beatPulse)
+        glUniform1f(glGetUniformLocation(program, "u_bar"), GLfloat(d.barCount % 256))
+        glUniform3f(glGetUniformLocation(program, "u_bands"), d.bands.x, d.bands.y, d.bands.z)
+        glUniform3f(glGetUniformLocation(program, "u_fast"), d.fastBands.x, d.fastBands.y, d.fastBands.z)
+        glUniform4f(glGetUniformLocation(program, "u_p"), d.params.x, d.params.y, d.params.z, d.params.w)
+        glUniform3f(glGetUniformLocation(program, "u_pa"), palette.a.x, palette.a.y, palette.a.z)
+        glUniform3f(glGetUniformLocation(program, "u_pb"), palette.b.x, palette.b.y, palette.b.z)
+        glUniform3f(glGetUniformLocation(program, "u_pc"), palette.c.x, palette.c.y, palette.c.z)
+        glUniform3f(glGetUniformLocation(program, "u_pd"), palette.d.x, palette.d.y, palette.d.z)
+        glUniform1i(glGetUniformLocation(program, "u_steps"), scene.steps)
     }
 
     private func attach(_ texture: GLuint) {

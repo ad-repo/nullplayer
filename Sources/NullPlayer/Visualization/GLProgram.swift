@@ -2,8 +2,25 @@ import Foundation
 import OpenGL.GL3
 
 /// Compiles and links a GLSL program for the GL engines that draw with their own shaders
-/// (Geiss, NullPlayer-Fractal). Failures are logged under `label` and return nil.
+/// (Geiss, NullPlayer-Fractal, NullPlayer-Fluid). Failures are logged under `label` and return nil.
+/// Also the full-screen triangle and the texture-binding helper those engines share.
 enum GLProgram {
+    /// A full-screen triangle from `gl_VertexID`; drawn with an empty VAO.
+    static let fullScreenVertex = """
+    #version 330 core
+    void main() {
+        vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+        gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    }
+    """
+
+    /// Binds `texture` to `unit` and points the sampler `name` at that unit.
+    static func bind(_ texture: GLuint, unit: Int32, to name: String, in program: GLuint) {
+        glActiveTexture(GLenum(GL_TEXTURE0 + unit))
+        glBindTexture(GLenum(GL_TEXTURE_2D), texture)
+        glUniform1i(glGetUniformLocation(program, name), unit)
+    }
+
     static func make(vertex: String, fragment: String, label: String) -> GLuint? {
         guard let vs = compile(GLenum(GL_VERTEX_SHADER), vertex, label: label) else { return nil }
         guard let fs = compile(GLenum(GL_FRAGMENT_SHADER), fragment, label: label) else {

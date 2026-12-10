@@ -126,7 +126,8 @@ class ModernLibraryBrowserView: NSView {
         artStyle: { [unowned self] in
             let skin = currentSkin()
             return LibraryArtStyle(titleColor: skin.textColor, subtitleColor: skin.textDimColor,
-                                   placeholderFill: skin.surfaceColor, placeholderTextColor: skin.textDimColor)
+                                   placeholderFill: skin.surfaceColor, placeholderTextColor: skin.textDimColor,
+                                   ratingStarColor: actions.host.ratingStarColor())
         },
         backdropMenu: { [unowned self] in
             ContextMenuBuilder.browserBackdropMenuItem(compact: compactMode, presenter: backdropPresenter)

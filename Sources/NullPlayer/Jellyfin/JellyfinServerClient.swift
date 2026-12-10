@@ -717,6 +717,17 @@ class JellyfinServerClient {
     }
     
     // MARK: - Playlists
+
+    /// A new audio playlist holding `itemIds`, in order.
+    func createPlaylist(name: String, itemIds: [String]) async throws {
+        guard let request = buildRequest(path: "/Playlists", params: [
+            URLQueryItem(name: "Name", value: name), URLQueryItem(name: "Ids", value: itemIds.joined(separator: ",")),
+            URLQueryItem(name: "UserId", value: server.userId), URLQueryItem(name: "MediaType", value: "Audio"),
+        ], method: "POST") else {
+            throw JellyfinClientError.invalidURL
+        }
+        try await performVoidRequest(request)
+    }
     
     /// Fetch all playlists
     func fetchPlaylists() async throws -> [JellyfinPlaylist] {
@@ -872,6 +883,30 @@ class JellyfinServerClient {
             params.append(URLQueryItem(name: "parentId", value: libId))
         }
         return params
+    }
+
+    /// One page of every song in a library, with the user's play counts, for the catalog index.
+    func fetchSongsPage(libraryId: String, startIndex: Int, limit: Int) async throws -> [JellyfinSong] {
+        // Stated in full rather than as the radio params with keys swapped. No MediaSources or Path:
+        // they are most of each row, and the index needs neither.
+        let params = [
+            URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
+            URLQueryItem(name: "MediaTypes", value: "Audio"),
+            URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "EnableImages", value: "false"),
+            URLQueryItem(name: "EnableTotalRecordCount", value: "false"),
+            URLQueryItem(name: "EnableUserData", value: "true"),
+            URLQueryItem(name: "Fields", value: "Genres,DateCreated"),
+            URLQueryItem(name: "SortBy", value: "SortName"),
+            URLQueryItem(name: "StartIndex", value: String(startIndex)),
+            URLQueryItem(name: "Limit", value: String(limit)),
+            URLQueryItem(name: "parentId", value: libraryId)
+        ]
+        guard let request = buildRequest(path: "/Users/\(server.userId)/Items", params: params) else {
+            throw JellyfinClientError.invalidURL
+        }
+        let response: JellyfinQueryResult = try await performRequest(request)
+        return response.Items.map { $0.toSong() }
     }
 
     func makeRadioItemsRequest(limit: Int, libraryId: String? = nil, genre: String? = nil, years: String? = nil, filters: String? = nil) -> URLRequest? {

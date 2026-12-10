@@ -1408,22 +1408,25 @@ sites:
   **one** site rather than three, because all three WMP menu entry points funnel through that async
   task and a `ContextMenuBuilder` call would fire before the load finished
 
-**This sweep is gated to the two skin-sized families**, structurally in `ensureAllWindowsOnScreen()`
-and again at every call site. There are **four** families and they divide like this: `.wal` and
-`.wmz` are in the sweep; Classic and Original are deliberately out, because a window parked mostly
-past an edge is a placement they have laid their desktops out around and this sweep reads it as
-damage to repair (B56 is the record of it reaching them).
+**This sweep runs in every family** (#431). Until then it was gated to the foreign-skin families
+because B56 showed a screen clamp moving Classic's deliberately parked windows. What keeps the sweep
+safe in Classic and Original is that it only starts from a window that fails
+`WindowPlacement.isReachable` (its top-left corner is off every screen). A window parked mostly
+past the bottom or right edge passes that check and is never touched. Any new recovery path must
+keep that corner check, and **never** measure the whole rect to decide whether to move. That was
+the `force` restore path's defect: a Dock resize was enough to shift a layout in which every window
+was reachable.
 
-The gate is `WindowManager.appliesPlacementRecovery`. It is deliberately **not**
-`appliesWinampModernPlacement`, which stays what it says — the `.wal` *arrangement*. A seam that is
-about recovery takes the first; a seam that is about how `.wal` lays its windows out takes the
-second. `.wmz` joined the recovery half on W217 G2/G3 (2026-09-20); before that a display change
-stranded its borderless windows permanently, with no title bar to drag them back by.
+`appliesWinampModernPlacement` still gates the `.wal` *arrangement* (the generated tiling). It is
+not a recovery gate.
 
-**A child window is skipped.** The hosted video output is glued over a skin's `<VIDEO>` box with
-`addChildWindow` in both `.wal` and `.wmz`, and it is in the managed graph. AppKit moves a child with
-its parent, so rescuing one on its own displaces it off the box — or moves it twice, if the parent is
-rescued afterwards.
+**A child glued over its parent is skipped; a child docked beside it is not.** The hosted video
+output is glued over a skin's `<VIDEO>` box with `addChildWindow` in both `.wal` and `.wmz`, and
+rescuing it alone would displace it off the box. `updateDockedChildWindows` also makes every window
+docked to the player a child of it, which in Classic is the whole stack. Skipping those left a
+stranded docked playlist where it was (#431). So a child is skipped only when it is not docked to its
+parent. And because AppKit carries a child with its parent, the cluster offset is applied only to
+members whose parent is not in the cluster: moving both moves the child twice.
 
 The rule itself — reachable means the top-left corner is on some screen — is mode-independent, and
 `App/WindowPlacement.swift` is its single definition in every family. Verify a change to it
@@ -1431,19 +1434,16 @@ separately in each.
 
 ### Restore
 
-`AppState.mainScreenVisibleFrame` records the screen the main window was on at save time. On restore,
-`AppStateManager.savedScreenIsMissing` compares it to the present screens; a mismatch forces
-`correctedRestoredFrames` to run **unconditionally** rather than only on a provable strand, because
-absolute desktop coordinates mean nothing without the desktop they were measured on. The field is
-optional with `decodeIfPresent`, so old states decode unchanged and answer `false` — unknown is not
-the same as changed.
+Restore corrects a session only when some saved frame fails `isReachable`. There used to be a
+`force` path, keyed on the saved screen's `visibleFrame` no longer matching any current one exactly.
+A Dock resize alone tripped it, and it moved sessions whose windows were all reachable. It was
+removed in #431: a screen that is genuinely gone already leaves its frames unreachable.
 
 `correctedRestoredFrames` sees the main frame and every sub-frame **together** (they were decoded up
 front at the `applySettingsState` seam for exactly this reason) so one offset can bring the
 whole docked session back.
 
-The correction is gated `appliesPlacementRecovery` at the call site, so the function itself stays
-pure and directly testable. **Whatever it returns for `main` is what the player must actually be
+The correction runs in every family and the function stays pure and directly testable. **Whatever it returns for `main` is what the player must actually be
 restored to** — `restoreWindowFrames` computed the correction, used it for every other window, and
 handed the WMP controller the raw saved rect, which measured G2 and then discarded it for the one
 window a `.wmz` session always has.

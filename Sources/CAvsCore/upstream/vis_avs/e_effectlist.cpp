@@ -239,12 +239,7 @@ int E_EffectList::render(char visdata[2][2][576],
                 buffer_parity ^= 1;
             }
             if (!is_preinit) {
-                if (t & 0x10000000) {
-                    is_beat = 1;
-                }
-                if (t & 0x20000000) {
-                    is_beat = 0;
-                }
+                apply_beat_result(t, is_beat);  // NullPlayer: shared with E_Root (effect.h)
             }
         }
         if (!is_preinit) {
@@ -426,12 +421,7 @@ int E_EffectList::render(char visdata[2][2][576],
             buffer_parity ^= 1;
         }
         if (!is_preinit) {
-            if (t & 0x10000000) {
-                is_beat = 1;
-            }
-            if (t & 0x20000000) {
-                is_beat = 0;
-            }
+            apply_beat_result(t, is_beat);  // NullPlayer: shared with E_Root (effect.h)
         }
     }
     if (!is_preinit) {

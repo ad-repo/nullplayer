@@ -34,14 +34,14 @@ extension LibraryBrowserActions {
             menu.addItem(menuItem("Start Track Radio") { [unowned self] in
                 startPlexRadio { await PlexManager.shared.createTrackRadio(from: track, limit: RadioPlaybackOptions.playlistLength) }
             })
-            menu.addItem(rateItem { [unowned self] in ratePlex(track.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .album(let album):
             menu.addItem(.separator())
             menu.addItem(menuItem("Start Album Radio") { [unowned self] in
                 startPlexRadio { await PlexManager.shared.createAlbumRadio(from: album, limit: RadioPlaybackOptions.playlistLength) }
             })
-            menu.addItem(rateItem { [unowned self] in ratePlex(album.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .artist(let artist):
             addExpandItem(for: item, to: menu)
@@ -81,7 +81,7 @@ extension LibraryBrowserActions {
                     }.value
                 }
             })
-            menu.addItem(rateItem { [unowned self] in rateLocalTrack(track.id, stars: $0) })
+            addRateItem(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Edit Tags") { [unowned self] in editTags(track) })
             menu.addItem(menuItem("See Tags") { [unowned self] in showTags(track) })
@@ -96,7 +96,7 @@ extension LibraryBrowserActions {
 
         case .localAlbum(let album):
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
+            addRateItem(for: item, to: menu)
             menu.addItem(menuItem("Edit Album Tags") { [unowned self] in editAlbumTags(album) })
             menu.addItem(.separator())
             menu.addItem(menuItem("Remove Album from Library") { [unowned self] in removeLocalAlbums(clicked: album) })
@@ -105,7 +105,7 @@ extension LibraryBrowserActions {
         case .localArtist(let artist):
             addExpandItem(for: item, to: menu)
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateLocalArtist(artist.id, stars: $0) })
+            addRateItem(for: item, to: menu)
             addPictureOverrideItems(for: item, to: menu)
             menu.addItem(.separator())
             menu.addItem(menuItem("Remove Artist from Library") { [unowned self] in removeLocalArtists(clicked: artist) })
@@ -141,23 +141,23 @@ extension LibraryBrowserActions {
             menu.addItem(.separator())
             addSongContextItems(to: menu, for: song)
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateSubsonic(song.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .subsonicAlbum(let album):
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateSubsonic(album.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .jellyfinTrack(let song):
             menu.addItem(.separator())
             addSongContextItems(to: menu, for: song)
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateJellyfin(song.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .embyTrack(let song):
             menu.addItem(.separator())
             addSongContextItems(to: menu, for: song)
             menu.addItem(.separator())
-            menu.addItem(rateItem { [unowned self] in rateEmby(song.id, stars: $0) })
+            addRateItem(for: item, to: menu)
 
         case .radioStation(let station):
             menu.addItem(menuItem("Play Station") { RadioManager.shared.play(station: station) })

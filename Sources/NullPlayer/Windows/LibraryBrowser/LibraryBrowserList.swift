@@ -129,13 +129,9 @@ final class LibraryBrowserList {
             isExpanded: { [unowned self] in model.isExpanded($0) },
             toggleExpand: { [unowned self] in model.toggleExpand($0) },
             play: { [unowned self] in actions.activate($0) },
-            menu: { [unowned self] row, event in
-                // As a right-click on the row in the list: select it unless already selected, then its menu.
-                if let index = model.displayItems.firstIndex(where: { $0.id == row.id }), !model.selectedIndices.contains(index) {
-                    model.selectedIndices = [index]
-                }
-                popUp(actions.contextMenu(for: row), with: event)
-            },
+            menu: { [unowned self] row, event in showRowMenu(row, with: event, onArt: false) },
+            artMenu: { [unowned self] row, event in showRowMenu(row, with: event, onArt: true) },
+            rating: { [unowned self] in actions.rating(for: $0) },
             albumInfo: { [unowned self] in actions.playable(for: $0).flatMap(LibraryAlbumInfo.init) },
             loadNextPage: { [unowned self] in
                 if model.currentSource.isLocal { model.appendNextLocalPage() }
@@ -402,6 +398,20 @@ final class LibraryBrowserList {
             menu = actions.emptySpaceMenu()
         }
         return popUp(menu, with: event)
+    }
+
+    /// A row's context menu as a right-click on it in the list shows it: the row is selected unless
+    /// already selected. `onArt` (a click on the row's cover or the album screen's art) adds Open in Art Window.
+    private func showRowMenu(_ row: LibraryBrowserItem, with event: NSEvent, onArt: Bool) {
+        if let index = model.displayItems.firstIndex(where: { $0.id == row.id }), !model.selectedIndices.contains(index) {
+            model.selectedIndices = [index]
+        }
+        let menu = actions.contextMenu(for: row) ?? NSMenu()
+        if onArt, let source = art.rowThumbnailSource(for: row) {
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            menu.addItem(actions.menuItem("Open in Art Window") { ArtView.open(loading: source) })
+        }
+        popUp(menu, with: event)
     }
 
     /// Pop `menu` up at the click, with the window's Background submenu on top.

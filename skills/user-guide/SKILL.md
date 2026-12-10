@@ -102,8 +102,8 @@ turns. See `skills/cube-mode`.
 | **PeppyMeter** | Skinnable analog VU meter — needle/bar meters that track left/right levels; right-click to pick a meter or enable Random | Context menu or Window menu |
 | **Art** | The playing track's cover — click to rate, double-click to step through a file's embedded pictures, **V** for 30 audio-reactive effects, **F** for fullscreen; right-click for the effect, intensity and rating menus. Opens under the player, shaped to the cover | AR button (Original), Windows menu |
 | **Flow** | Live network throughput meter — download/upload views with interface selection | Context menu or Window menu |
-| **Library Browser** | Browse Plex/Jellyfin/Subsonic/Emby and local media. The source bar shows the item count after the library name, e.g. *Music (1110 items)*. Three icons before refresh (**F5**; a refresh icon in Original) switch between **List**, **Flow** (Cover Flow) and **Tiles** (art grid; click selects, double-click or Return plays or opens, **‹ Back** returns, right-click gives the row's menu); the choice is remembered. Opening an album in Flow or Tiles shows its screen: cover, details, review, **▶ Play** and its tracks over the artist's picture. Any artist's picture — local, Plex, Jellyfin, Emby or Subsonic — and any YouTube channel's or radio station's can be overridden: right-click it for **Set Artist / Channel / Station Image...** (any image file) or, for artists and channels, **Find … Image Online** (Deezer — it shows every artist online with that name, each photo with its album and fan counts; click the right one, then **Use Image**, or **Cancel** to change nothing). Each server's artist has its own override, kept in NullPlayer and never written to the server; **Remove … Image Override** goes back to the source's own picture, or a local artist's first album cover | Logo button or context menu |
-| **Visualizations** | Visualization engine host for ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear and NullPlayer-Fractal (consistently labeled "Visualizations" in menus and window chrome) | VZ button, Windows menu, or context menu |
+| **Library Browser** | Browse Plex/Jellyfin/Subsonic/Emby and local media. The source bar shows the item count after the library name, e.g. *Music (1110 items)*. Three icons before refresh (**F5**; a refresh icon in Original) switch between **List**, **Flow** (Cover Flow) and **Tiles** (art grid; click selects, double-click or Return plays or opens, **‹ Back** returns, right-click gives the row's menu); the choice is remembered. Opening an album in Flow or Tiles shows its screen: cover, details, the album's star rating, review, **▶ Play** and its tracks with their ratings over the artist's picture (click a star to rate, the current one to clear); **‹ Artists** beside **‹ Back** returns to the artists when it was opened from one. Right-clicking a cover (Flow, Tiles, the album screen) offers **Open in Art Window**, which shows it in the Art window until the playing track changes. Any artist's picture — local, Plex, Jellyfin, Emby or Subsonic — and any YouTube channel's or radio station's can be overridden: right-click it for **Set Artist / Channel / Station Image...** (any image file) or, for artists and channels, **Find … Image Online** (Deezer — it shows every artist online with that name, each photo with its album and fan counts; click the right one, then **Use Image**, or **Cancel** to change nothing). Each server's artist has its own override, kept in NullPlayer and never written to the server; **Remove … Image Override** goes back to the source's own picture, or a local artist's first album cover | Logo button or context menu |
+| **Visualizations** | Visualization engine host for ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal and NullPlayer-Fluid (consistently labeled "Visualizations" in menus and window chrome) | VZ button, Windows menu, or context menu |
 
 In every UI mode — Classic, Original, Original-Metal, and Winamp Modern — **Windows > Play History** opens the **Data** tab inside the Library Browser instead of a separate window. The Data tab shows:
 - **Listening heatmap** — daily listening over the last year, in the current skin's colours (and the colour theme's, for Winamp Modern and Windows Media Player skins)
@@ -376,6 +376,57 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
 
+## Command Line (CLI)
+
+`nullplayer --cli` is a scriptable media control command: it connects sources (local files and
+library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio) to targets (this Mac's outputs,
+Sonos, Chromecast, UPnP/DLNA; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
+remote-control protocol; for an AI client driving the running app, see *AI Control* below.
+
+- **Query commands** (`--list-sources`, `--list-devices`, `--list-playlists`, `--search`, …) print
+  and exit; add `--json` when the output feeds another step.
+- **Playback commands** resolve media, start it locally (`--output <device>`) or on a network target
+  (`--cast <device> --cast-type sonos|chromecast|dlna`, `--sonos-rooms` to group), and stay attached
+  for keyboard control.
+
+```bash
+nullplayer --cli --list-devices --json
+nullplayer --cli --source plex --playlist "Dinner"
+nullplayer --cli --source radio --station "KEXP" --cast "Living Room" --cast-type sonos
+nullplayer --cli --source local --album "Kid A" --cast "Office TV" --cast-type dlna
+nullplayer --cli --file ~/Movies/sample.mkv --cast "Living Room TV" --cast-type chromecast
+nullplayer --cli --source jellyfin --show "The Office" --episode "Dinner Party" --cast "Bedroom TV" --cast-type dlna
+```
+
+Describe it as a "headless playback and casting command" or an "automation-friendly CLI for
+multi-source media routing", not a "CLI browser". Every flag: the `cli` skill.
+
+## AI Control (MCP Server)
+
+**nullPlayer ▸ MCP Server** in the app menu, or **Options ▸ MCP Server** (also in the menu-bar
+Playback menu; off by default) lets an AI client
+drive the running player: Claude, Claude Code, or any Model Context Protocol host, including small
+local models. Clients connect to `http://127.0.0.1:8766/mcp`, or run
+`/Applications/NullPlayer.app/Contents/MacOS/NullPlayer --mcp-stdio`, which opens NullPlayer in the
+background if needed. Only this Mac can connect. Setup for Claude Code, Claude Desktop, OpenCode, Cursor, VS Code, Codex,
+Gemini CLI, Zed and LM Studio: `../mcp-server/reference/clients.md`.
+
+The client can play anything by name from every source, start radio mixes, manage the queue and save it (or search results) as a named playlist on its
+server or as an `.m3u` in `~/Music/NullPlayer Playlists`, set
+volume, shuffle, repeat, speed and EQ, send audio to an output or a Sonos, Chromecast or DLNA device,
+and switch skins, windows, visualizations and playback options. Ask it for recommendations ("what
+should I listen to tonight?"): it reads your top, recent and long-unplayed artists from the play
+history and checks its picks against your library. Details: `../mcp-server/SKILL.md`.
+
+**Model Analysis Index** (under MCP Server in the same menus) lets the client answer questions
+about everything you own: "what's my collection like?", "which of my albums have I never played?",
+"what artists am I missing that I'd like?". While the MCP server is on, NullPlayer keeps an index of
+every library on every source, refreshed in the background when MCP starts if the index is more than a day old. The menu shows its status
+and has **Sync Now** and one checkbox per library. Your own libraries start ticked. A friend's
+shared Plex library starts unticked; tick it to include it. The index stays on this Mac, in
+`~/Library/Application Support/NullPlayer/analysis_index.db`. Details:
+`../mcp-server/reference/model-analysis-index.md`.
+
 ## Audio Features
 
 ### Equalizer
@@ -551,19 +602,18 @@ controls. In Winamp Modern (`.wal`) mode the **Visuals > Main Window** entry is 
 family drives its in-skin visualizer from the main window's own right-click menu instead.
 
 The **Visuals** menu also has top-level **Spectrum Window** controls and a **Visualizations** submenu for
-the ProjectM/Geiss/Tripex/AVS/Goom/Corona/Smear/NullPlayer-Fractal visualization host.
+the ProjectM/Geiss/Tripex/AVS/Goom/Corona/Smear/NullPlayer-Fractal/NullPlayer-Fluid visualization host.
 
 ### Art Window (VIS)
 30 effects transforming the playing track's cover with the audio — press **V** in the **Art** window
 (Windows → Art), or right-click it. The Library Browser no longer has an ART view.
 
 ### Every engine's menu
-ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear and NullPlayer-Fractal share one right-click menu, in the Visualizations window, a
-`.wal` skin's visualization box and a `.wmz` / Sonique effects area alike (which offers every engine
-but Goom): the current preset,
+ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal and NullPlayer-Fluid share one right-click menu, in the Visualizations window, a
+`.wal` skin's visualization box and a `.wmz` / Sonique effects area alike: the current preset,
 **Next / Previous / Random Preset**, a **Presets** list, **Manual Only / Auto-Cycle / Auto-Random**
 with a **Cycle Interval** (5 s to 2 min), then that engine's own options, then **Visualization
-Engine** (in a `.wmz` / Sonique effects area the **Effect** menu at the top picks it instead), **Audio Sensitivity**, **Quality**, **Fullscreen** and **Close**. Each engine remembers its
+Engine** (in a `.wmz` / Sonique effects area the **Effect** menu at the top picks it instead), **Audio Sensitivity**, **Quality**, **Fullscreen** and **Close**. A `.wmz` / Sonique effects area has no Fullscreen or Close, because that surface is a box inside the skin's window. Each engine remembers its
 own cycle setting; with Manual Only an engine stays on the preset you chose. **C** steps the cycle
 setting in any engine.
 
@@ -588,7 +638,7 @@ Port of Ryan Geiss's classic Winamp visualization. ProjectM-peer engine — sele
 
 ### AVS
 Winamp's Advanced Visualization Studio, from the right-click **Visualization Engine** submenu (also
-in a `.wal` skin's AVS slot and a `.wmz` skin's effects menu). 35 bundled presets; **Choose AVS
+in a `.wal` skin's AVS slot and a `.wmz` skin's effects menu). 34 bundled presets; **Choose AVS
 Preset Folder…** adds a folder of your own `.avs` presets (searched with its subfolders), and **Use
 Bundled AVS Presets Only** drops it again. Right-click for the same preset and auto-cycle controls
 every engine has. The preset, folder and cycle setting persist across launches and are cleared by
@@ -635,6 +685,21 @@ engine has. Smear starts on Auto-Random; with Manual Only it stays on the move y
 launches, and only re-rolls that move's own variations. The colour schemes, waveforms and particles
 change by themselves. A new move takes a moment to build before it fades in. Smear also plays in a
 `.wmz` skin's effects area and Sonique's visual mode.
+
+### NullPlayer-Fluid
+NullPlayer's own fluid-art visualizer, from the right-click **Visualization Engine** submenu: an
+acrylic pour. Every four seconds a stream of paint pours into a puddle of coloured rings. A beat or a kick can
+bring the next pour forward, to three seconds after the last, but not every pour lands on a beat. The canvas slowly tilts one way, then another, so the paint flows into long ribbons, and cells open in it
+with lacy white rims. It stays calm whether music is playing or not. Its presets are palettes: Ocean, Sunset, Galaxy, Pastel, Earth, Neon and Custom. Right-click →
+**Fluid Settings…** opens one small panel:
+- **Finish**: glossy, resin-coated **Plastic**; **Mercury**, the whole canvas a pool of liquid silver; or **Aluminum**, beads of liquid metal on a pale table that break into droplets as they thin.
+- **Palette** and **Colors**: click any colour to change it. Changing a colour of a built-in
+  palette copies it into Custom first, so your edits are kept. Mercury and Aluminum are always silver, so these
+  are greyed out under it.
+- **Intensity** (Subtle, Normal, Strong, Wild): how much paint each pour lays down and how hard
+  the canvas tilts. Fluid starts on
+Manual Only and keeps the palette you pick across launches. It also plays in a `.wal` skin's
+visualization box, a `.wmz` skin's effects area, Sonique's visual mode and the Viz Cube.
 
 ### NullPlayer-Fractal
 NullPlayer's own fractal visualizer, from the right-click **Visualization Engine** submenu: slow
@@ -758,7 +823,7 @@ visual mode.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine
-  (ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal), the Spectrum window's mode, a `.wmz` or Sonique skin's
+  (ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal, NullPlayer-Fluid), the Spectrum window's mode, a `.wmz` or Sonique skin's
   effect, or the Art window's effect group
 - **→ / ←**: Next / previous preset inside it — an engine's presets, Fire's flame style,
   Lightning's style, Matrix's colour, EKG's style, Cava's colour preset, a vis_classic profile, or
@@ -830,6 +895,15 @@ visual mode.
 - **Escape**: Exit fullscreen
 - **C**: Manual Only → Auto-Cycle → Auto-Random
 - The move list is in the right-click context menu.
+
+### NullPlayer-Fluid
+These keys apply in the Visualizations window. In a `.wmz` or Sonique effects area, **⌘→ / ⌘←** change the palette, plain arrows control playback, and there is no fullscreen.
+- **→ / ←**: Next / Previous palette
+- **R**: Random palette
+- **F**: Toggle fullscreen
+- **Escape**: Exit fullscreen
+- **C**: Manual Only → Auto-Cycle → Auto-Random
+- The palette list and **Fluid Settings…** (Finish, Palette, Colors, Intensity) are in the right-click context menu.
 
 ### NullPlayer-Fractal
 - **→ / ←**: Next / Previous scene (**⇧** cuts instead of fading)

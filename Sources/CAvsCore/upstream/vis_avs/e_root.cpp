@@ -70,13 +70,16 @@ int E_Root::render(char visdata[2][2][576],
         if (!effect->enabled) {
             continue;
         }
-        bool swap = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
-        if (swap) {
+        // NullPlayer: bit 0 of the result is the swap. Upstream swapped on any non-zero result,
+        // so a Custom BPM at the root swapped every frame.
+        int t = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
+        if (t & 1) {
             auto tmp = framebuffer;
             framebuffer = fbout;
             fbout = tmp;
             swap_parity = !swap_parity;
         }
+        apply_beat_result(t, is_beat);
     }
     if (swap_parity) {
         memcpy(fbout, framebuffer, w * h * sizeof(pixel_rgb0_8));
@@ -90,19 +93,22 @@ void E_Root::render_with_context(RenderContext& ctx) {
     }
     char visdata[2][2][576];
     ctx.audio.to_legacy_visdata(visdata);
+    int is_beat = ctx.audio.is_beat;
     for (auto& effect : this->children) {
         if (!effect->enabled) {
             continue;
         }
-        bool swap = effect->render(visdata,
-                                   ctx.audio.is_beat,
-                                   (int32_t*)ctx.framebuffers[0].data,
-                                   (int32_t*)ctx.framebuffers[1].data,
-                                   ctx.w,
-                                   ctx.h);
-        if (swap) {
+        // NullPlayer: bit 0 is the swap, as in `render` above.
+        int t = effect->render(visdata,
+                               is_beat,
+                               (int32_t*)ctx.framebuffers[0].data,
+                               (int32_t*)ctx.framebuffers[1].data,
+                               ctx.w,
+                               ctx.h);
+        if (t & 1) {
             ctx.swap_framebuffers();
         }
+        apply_beat_result(t, is_beat);
     }
     ctx.copy_secondary_to_output_framebuffer_if_needed();
 }
