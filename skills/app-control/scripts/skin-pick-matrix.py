@@ -3,7 +3,7 @@
 
     skills/app-control/scripts/skin-pick-matrix.py [--no-load]
 
-Three passes on one debug-build launch (Classic `aquamp`), about four minutes:
+Three passes on one debug-build launch (Classic `aquamp`), about ten minutes:
   pick    a skin in every family from every other family (30) plus one within each family (6)
   switch  every family's "Switch to ..." item from every other family (30), landing on the
           family's remembered skin
@@ -45,6 +45,7 @@ LOADS = {"Classic": ("MatrixClassic", "MatrixClassic.wsz", "Skins"),
          "Original": ("MatrixOriginal", "MatrixOriginal.nsz", "ModernSkins"),
          "Modern": ("MatrixModern", "MatrixModern.wal", "WinampModernSkins"),
          "Media Player": ("MatrixWMP", "MatrixWMP.wmz", "WMPSkins")}
+LOAD_ORDER = ["Original", "Modern", "Media Player", "Classic"]
 
 def sh(*args, check=False):
     r = subprocess.run(args, capture_output=True, text=True)
@@ -124,14 +125,18 @@ def build_steps(names, load=True):
             steps.append(("pick", cur, cur)); seen.add(cur)
     route2 = euler(names, route[-1])
     steps += [("switch", a, b) for a, b in zip(route2, route2[1:])]
-    for fam in ["Original", "Modern", "Media Player", "Classic"] if load else []:
+    if not load:
+        return steps
+    for fam in LOAD_ORDER:
         prev = steps[-1][2]
         steps += [("load", prev, fam), ("load", fam, fam)]
     return steps
 
 def run(pid, load_dir, load):
     for fam in FAMILIES:  # every skin named here must really be in its submenu
-        items = [x.strip() for x in menu(pid, "list", fam).splitlines()]
+        # Retried like a pick: listing a long submenu can fail while the app is busy.
+        listing = poll(lambda: menu(pid, "list", fam), timeout=20, step=2) or ""
+        items = [x.strip() for x in listing.splitlines()]
         missing = [s for s in FAMILIES[fam] if s not in items]
         if missing:
             print(f"SETUP FAIL: {missing} not in the {fam} submenu")
@@ -145,9 +150,12 @@ def run(pid, load_dir, load):
         t0 = time.time()
         if kind == "pick":
             skin = next(s for s in FAMILIES[dst] if s != current[dst])
-            # Three tries, as capture.sh: a heavy `.wal` load holds the main thread, and the menu
-            # bar read fails meanwhile.
-            poll(lambda: menu(pid, "skin", dst, skin) is not None, timeout=20, step=2)
+            # Retried for up to 20 s: a heavy `.wal` load holds the main thread, and every menu bar
+            # read fails (RuntimeError, which `poll` treats as not yet) until it lets go.
+            if not poll(lambda: menu(pid, "skin", dst, skin) is not None, timeout=20, step=2):
+                print(f"{i:2d} FAIL  pick {src} -> {dst} '{skin}': the menu never answered", flush=True)
+                fails += 1
+                continue
         elif kind == "load":
             skin = LOADS[dst][0]
             menu(pid, "load", dst, os.path.join(load_dir, LOADS[dst][1]))

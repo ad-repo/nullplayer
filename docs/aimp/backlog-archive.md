@@ -355,8 +355,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   window exists, so the docked-side frames do not return nil, and the library's reopen path
   (`dockedLibraryReopenFrame`) is not gated by family.
 - **A48. Superseded load's failure** (CodeRabbit #6 round 6, K13): a skin load replaced by a newer
-    one that then fails can still swap the window to the fallback skin. The fix belongs in
-    `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK.
-  Closed 2026-12-10, with the maintainer's OK for Audion and Sonique: `SkinLoadTask.run` reports no error from a load that was cancelled, whatever it
-  threw; `SkinLoadTaskTests` fails without the guard (the superseded load's `failed` ran) and
-  passes with it. Row 42's (c), the same defect from CodeRabbit round 9, closed with it.
+  one that then fails can still swap the window to the fallback skin. The fix belongs in
+  `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK. Closed
+  2026-12-10, with the maintainer's OK for Audion and Sonique: `SkinLoadTask.run` reports no error
+  from a load that was cancelled, whatever it threw; `SkinLoadTaskTests` fails without the guard
+  (the superseded load's `failed` ran) and passes with it. Row 42's (c), the same defect from
+  CodeRabbit round 9, closed with it.

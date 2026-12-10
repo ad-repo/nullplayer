@@ -206,7 +206,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     stretch axis from the frame size, the image reader from the whole picture; reading them alike
     would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
     `button47`) to rows. Measure in AIMP 5.40 first. An AIMP skin's own EQ sliders also write the
-    engine without telling NullPlayer's open Equalizer window (`.equalizerGainsChanged` covers presets).
+    engine without telling NullPlayer's open Equalizer window (presets and the EQ switch post
+    `.eqChangedOutsideEqualizer`; a band write does not).
 
 35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
     margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
