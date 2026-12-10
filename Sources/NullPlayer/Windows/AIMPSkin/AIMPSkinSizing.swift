@@ -38,6 +38,9 @@ struct AIMPSkinSizing {
     private var shownMeasured: [Bool?]?
     /// The height a maximized form fills, for a hold let go while it is maximized.
     private var maximizedHeight: CGFloat?
+    /// The size a script gave a fixed form (`scripted`), which a refit grows from but never below:
+    /// Flo 4K's 24-px bar, widened to the screen.
+    private var scriptedSize: CGSize?
 
     /// What a window of this form shows of its canvas (`size`), the part anything is drawn in being
     /// `drawn`: a form window the user cannot size shows its whole canvas, as AIMP's window is the
@@ -79,7 +82,34 @@ struct AIMPSkinSizing {
         drag = nil
         fixedWidth = skin.flatMap { AIMPSkinRenderer.fixedWidth($0, form: formName, state: AIMPSkinState()) }
         let initial = skin.flatMap { AIMPSkinRenderer.initialSize($0, form: formName, natural: minimum) }
-        canvas = edge == nil ? minimum : saved.map(clamped) ?? initial.map(clamped) ?? minimum
+        // A fixed form keeps only what a script sized it to (the user cannot size it).
+        scriptedSize = edge == nil ? saved.map { grown(minimum, to: $0) } : nil
+        canvas = edge == nil ? scriptedSize ?? minimum : saved.map(clamped) ?? initial.map(clamped) ?? minimum
+    }
+
+    /// A script set one side of the form (`AIMPSkinCommand.place`), in skin pixels: at least its
+    /// natural size, at most the skin's `SizeMaximal` where it gives one, else `screen` (a skin is
+    /// untrusted, and a canvas is a bitmap). A fixed form keeps it through refits; a form the user
+    /// sizes takes it as a drag's. False when nothing changed.
+    mutating func scripted(_ side: AIMPSkinFormSide, _ value: CGFloat, screen: CGSize) -> Bool {
+        var size = canvas
+        func limited(_ least: CGFloat, _ skin: CGFloat?, _ screen: CGFloat) -> CGFloat {
+            min(max(value.rounded(), least), skin.flatMap { $0 > 0 ? max($0, least) : nil } ?? max(screen, least))
+        }
+        switch side {
+        case .width: size.width = fixedWidth ?? (locksWidth ? minimum.width : limited(minimum.width, skinMaximum?.width, screen.width))
+        case .height: size.height = collapsedHeight ?? (locksHeight ? minimum.height : limited(minimum.height, skinMaximum?.height, screen.height))
+        case .left, .top: return false
+        }
+        guard size != canvas else { return false }
+        if edge == nil { scriptedSize = size }
+        canvas = size
+        return true
+    }
+
+    /// `size` grown to at least `least` on each side.
+    private func grown(_ least: CGSize, to size: CGSize) -> CGSize {
+        CGSize(width: max(least.width, size.width), height: max(least.height, size.height))
     }
 
     // MARK: - Refitting to what the skin's state shows
@@ -197,6 +227,7 @@ struct AIMPSkinSizing {
         switch measure {
         case .none: return false
         case .shown(let fitted):
+            let fitted = scriptedSize.map { grown(fitted, to: $0) } ?? fitted
             guard edge == nil, fitted != canvas else { return false }
             canvas = fitted
             return true

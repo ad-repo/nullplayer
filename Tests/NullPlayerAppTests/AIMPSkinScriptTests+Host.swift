@@ -534,4 +534,31 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(input.rightClick, .setValue(provider: .preamp, value: 0.5))
     }
 
+    /// A form's window as Flo 4K's load script reads and sets it: `Get('Left')`… reads the place the
+    /// window gives (`AIMPSkinHostState.places`), `Set` on a form asks the window to move or size it
+    /// (an endless value is no place), and on anything else it stays a property; `CurrentDPI` is
+    /// AIMP's 96, which Flo divides by.
+    func testAFormsPlaceIsReadFromItsWindowAndSetThroughIt() throws {
+        func get(_ object: String, _ property: String) -> String {
+            "<dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Get\"/>"
+                + "<expr><string text=\"'\(property)'\"/></expr></dsgn>"
+        }
+        var host = AIMPSkinHostState(player: .probe)
+        host.places[AIMPFormRole.mainForm] = CGRect(x: 888, y: 500, width: 24, height: 22)
+        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: host, state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("Given", get("AIMPMainForm", "Left"))) \(Self.assign("Seen", get("AIMPMainForm", "Width")))
+          \(Self.assign("Defaulted", "<dsgn><node text=\"BindingsGetDataAsInteger\"/><expr><string text=\"'AIMPMainForm'\"/></expr>"
+              + "<expr><string text=\"'CurrentDPI'\"/></expr></dsgn>"))
+          \(Self.set("AIMPMainForm", "Width", "1800")) \(Self.set("AIMPMainForm", "Left", "0"))
+          \(Self.set("Nothing", "Width", "5"))
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.state.script.variables["given"], "888")
+        XCTAssertEqual(engine.state.script.variables["seen"], "24")
+        XCTAssertEqual(engine.state.script.variables["defaulted"], "96")
+        XCTAssertEqual(engine.actions, [.place(form: AIMPFormRole.mainForm, .width, 1800), .place(form: AIMPFormRole.mainForm, .left, 0)],
+                       "a name that is no form asks nothing")
+    }
 }

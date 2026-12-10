@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A49.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A50.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48 closed 2026-12-10 (the pre-main gap fixes). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -361,3 +361,20 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   from a load that was cancelled, whatever it threw; `SkinLoadTaskTests` fails without the guard
   (the superseded load's `failed` ran) and passes with it. Row 42's (c), the same defect from
   CodeRabbit round 9, closed with it.
+- **A49. A script cannot read or set a form window's place and size** (ad-repo/nullplayer#957,
+  2026-12-10). `FindObject('<form>').Get/Set('Left'|'Top'|'Width'|'Height')` reads 0 and moves
+  nothing, so -Flo- 4K v2.13, a bar its `OnLoaded` script widens to the screen (AIMP 5.40: 3840×21
+  on a 3840-px display), stays at its 24×22 minimum: the render sweep prints `RENDER 24x22` for
+  `-Flo-4K-acs5.png`. 23 catalogue skins script these properties (the issue lists them). How AIMP
+  counts them (screen pixels, which display, the frame or the drawn part) is unmeasured. **Done
+  when** `Get` and `Set` follow AIMP 5.40 for Flo 4K and one playlist-placing skin (Pioneer
+  RT-707), held to the form's `SizeMinimal`/`SizeMaximal`.
+  Closed 2026-12-10: `Get` reads each form window's place (`AIMPSkinHostState.places`, of its
+  canvas, in skin pixels on its screen's visible area), `Set` places it through the window
+  controller (`AIMPSkinCommand.place`: the deck moved or sized, a companion's move kept as its place
+  from the deck, so one not shown yet opens there), a fixed form keeps a scripted size through
+  refits and across launches, `ConfigSet` is kept per skin, `CurrentDPI` reads 96, and a skin's
+  first show opens its deck centred (inferred from Flo's script, not measured). Live on an 1800-pt
+  screen: Flo 4K opens 1800×22 and keeps it on relaunch; Pioneer RT-707's playlist opens at the
+  deck's corner +423, +87. Ten of the 16 placing skins open at the same sizes with and without the
+  change (an A/B switch in one build). How AIMP counts these across monitors is unmeasured.

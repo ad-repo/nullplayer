@@ -92,6 +92,48 @@ extension AIMPSkinMainView {
         }
     }
 
+    /// Where the form is, as its scripts read it (`AIMPSkinHostState.places`): its canvas's top-left
+    /// corner on its screen's visible area (AIMP's window is its canvas), and its size, in skin
+    /// pixels. Nil while it has no window (a form not shown yet).
+    var place: CGRect? {
+        guard let window, let screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return nil }
+        let corner = canvasTopLeft(forWindowTopLeft: NSPoint(x: window.frame.minX, y: window.frame.maxY))
+        return CGRect(x: ((corner.x - screen.minX) / uiScale).rounded(), y: ((screen.maxY - corner.y) / uiScale).rounded(),
+                      width: sizing.canvas.width, height: sizing.canvas.height)
+    }
+
+    /// A script moved or sized the form (`AIMPSkinCommand.place`), in skin pixels from its screen's
+    /// visible area: the deck's window moved by its canvas's top-left corner and brought back within
+    /// reach of a screen, as a maximize's is (a form window's move is its materializer's, which keeps
+    /// it as its place from the deck); sized within the form's limits (`AIMPSkinSizing.scripted`),
+    /// window or not, and kept for the skin.
+    func place(_ side: AIMPSkinFormSide, _ value: Double) {
+        guard let screen = (window?.screen ?? NSScreen.main)?.visibleFrame else { return }
+        switch side {
+        case .left, .top:
+            guard let window else { return }
+            let corner = canvasTopLeft(forWindowTopLeft: NSPoint(x: window.frame.minX, y: window.frame.maxY))
+            let moved = side == .left ? NSPoint(x: screen.minX + value * uiScale, y: corner.y) : NSPoint(x: corner.x, y: screen.maxY - value * uiScale)
+            window.setFrameTopLeftPoint(windowTopLeft(forCanvasTopLeft: moved))
+            if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        case .width, .height:
+            let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
+            guard sizing.scripted(side, value, screen: room) else { return }
+            invalidateContent()
+            renderNow()
+            keep(sizing.kept(sizing.canvas))
+        }
+    }
+
+    /// Centres the form's window on its screen at its canvas's size, as AIMP opens a skin's main form
+    /// the first time it is shown.
+    func centerOnScreen() {
+        guard let window, let screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let canvas = NSPoint(x: (screen.midX - sizing.canvas.width * uiScale / 2).rounded(),
+                             y: (screen.midY + sizing.canvas.height * uiScale / 2).rounded())
+        window.setFrameTopLeftPoint(windowTopLeft(forCanvasTopLeft: canvas))
+    }
+
     /// The size the next load of this skin's form starts at.
     private func keep(_ size: CGSize) {
         runtime?.records?.setSize(size, form: formName)

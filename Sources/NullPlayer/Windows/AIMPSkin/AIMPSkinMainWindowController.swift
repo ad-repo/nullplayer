@@ -120,8 +120,18 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             running ? self.levelModel.start() : self.levelModel.stop()
         }
         runtime.onAction = { [weak self] action in
-            self?.engineHost.perform(action, window: self?.window)
-            self?.refreshHostState()
+            guard let self else { return }
+            // A form placed by a script: the deck's view moves or sizes the deck, the materializer a form.
+            if case .place(let form, let side, let value) = action {
+                if form == AIMPFormRole.mainForm {
+                    self.skinView.place(side, value)
+                } else if let deck = self.window {
+                    self.forms.place(form, side, value, deck: deck)
+                }
+                return
+            }
+            self.engineHost.perform(action, window: self.window)
+            self.refreshHostState()
         }
         return runtime
     }
@@ -220,6 +230,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         } else if waveform.isEmpty, let track = WindowManager.shared.audioEngine.currentTrack, track.id == mediaTrackID {
             loadWaveform(for: track)
         }
+        // A skin shown for the first time opens centred, as AIMP opens it, before its load scripts read
+        // where it is (Flo 4K works the screen's width out from its centred bar).
+        if runtime?.records?.noteShown() == true { skinView.centerOnScreen() }
         // The skin's load scripts read the player as it is (a theme by Night Mode, a restored track).
         refreshHostState()
         runtime?.start()

@@ -32,7 +32,13 @@ final class AIMPSkinRuntime {
     }
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
-        AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches)
+        AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places)
+    }
+
+    /// Where each form's window is, by form name, as the scripts read it.
+    private var places: [String: CGRect] {
+        Dictionary(views.compactMap { view in view.place.map { (view.formName ?? AIMPFormRole.mainForm, $0) } },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     /// The skin's own state (tab pages, counters, script variables).
@@ -40,6 +46,7 @@ final class AIMPSkinRuntime {
         didSet {
             guard state != oldValue else { return }
             if state.lists.playlistSearch != oldValue.lists.playlistSearch { matchPlaylist() }
+            if state.script.config != oldValue.script.config { records?.setConfig(state.script.config) }
             onStateChange?()
             // Timers, animators and lamps move every frame; only the rest can change what shows,
             // so only then does the next frame measure it again.
@@ -95,6 +102,7 @@ final class AIMPSkinRuntime {
         self.records = records
         matchPlaylist()
         state.script.visualMode = records?.visualMode ?? .spectrum
+        state.script.config = records?.config ?? [:]
     }
 
     /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.

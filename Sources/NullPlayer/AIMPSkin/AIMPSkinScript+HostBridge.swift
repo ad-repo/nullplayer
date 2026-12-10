@@ -84,6 +84,8 @@ extension AIMPSkinScript {
         case band(Int)
         /// A concatenator's `Expression`, its text's template.
         case expression
+        /// A form window's `Left`, `Top`, `Width` or `Height` (of anything else, a property as `other`).
+        case place(AIMPSkinFormSide)
         case other
 
         private static let marginPrefix = "PlaceInfo.Margins.", bandPrefix = "BandValue"
@@ -106,7 +108,9 @@ extension AIMPSkinScript {
             case "PreampValue": self = .preamp
             case "Expression": self = .expression
             default:
-                if name.hasPrefix(Self.marginPrefix) {
+                if let side = AIMPSkinFormSide(rawValue: name) {
+                    self = .place(side)
+                } else if name.hasPrefix(Self.marginPrefix) {
                     self = .margin(["Left", "Top", "Right", "Bottom"].firstIndex(of: String(name.dropFirst(Self.marginPrefix.count))))
                 } else if name.hasPrefix(Self.bandPrefix), let band = Int(name.dropFirst(Self.bandPrefix.count)) {
                     self = .band(band)
@@ -250,8 +254,19 @@ extension AIMPSkinScript.Run {
         return true
     }
 
+    /// Whether `name` is one of the skin's forms, each a window of its own: the main form or a companion.
+    private func isForm(_ name: String) -> Bool {
+        name == AIMPFormRole.mainForm || skin.index.companions.contains(name)
+    }
+
     private func set(_ object: HostObject, _ path: String, to value: Value) throws {
         let name = object.name
+        // A form's window moved or sized: the window's to do (Flo 4K widens its bar to the screen's
+        // width this way). Asked before `isKnown`, which knows the main form by no name of its own.
+        if case .place(let side) = AIMPSkinScript.Property(path), isForm(name), value.number.isFinite {
+            engine.ask(.place(form: name, side, value.number))
+            return
+        }
         guard isKnown(object) else { return }
         switch (object.kind, AIMPSkinScript.Property(path)) {
         case (_, .activePage):
@@ -411,6 +426,17 @@ extension AIMPSkinScript.Run {
             return flow.parent(of: name).map { .object(HostObject($0, in: skin)) } ?? .none
         case (_, .name):
             return .string(name)
+        // A form window's place as the job started: a `Set` of it earlier in the same job is the
+        // window's to do, after the job, so it does not read back until the next.
+        // ponytail: reads the place the job started from; hold a set place in the state if a skin reads one back mid-job.
+        case (_, .place(let side)) where flow.host.places[name] != nil:
+            let place = flow.host.places[name] ?? .zero
+            switch side {
+            case .left: return .number(place.minX)
+            case .top: return .number(place.minY)
+            case .width: return .number(place.width)
+            case .height: return .number(place.height)
+            }
         // The player's state reads as AIMP's enumeration names.
         case (.player(.position), .state):
             switch flow.host.player.playState {

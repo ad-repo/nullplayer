@@ -153,6 +153,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         switch (source, pin) {
         case ("Main", "IsActive"), (AIMPFormRole.mainForm, "Visible"), (AIMPFormRole.mainForm, "IsActive"): return .value(1)
         case (AIMPFormRole.mainForm, "StayOnTop"): return .player(.stayOnTop)
+        // NullPlayer draws a skin pixel as AIMP's at 96 DPI: Flo 4K divides the screen's width it
+        // keeps by `CurrentDPI / 96`, which read as 0 was a division by zero.
+        case (_, "CurrentDPI"): return .value(96)
         // AIMP 5: skins hide their speakers and warn below 4.6 (`< 4600`, or `< 460`).
         case ("acMainAbout", "Version"): return .value(5_000)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning

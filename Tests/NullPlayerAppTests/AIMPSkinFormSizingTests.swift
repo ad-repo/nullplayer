@@ -61,6 +61,27 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1))
     }
 
+    /// A script sizes a fixed form (Flo 4K's bar, widened to the screen): at least its natural size,
+    /// at most the screen with no `SizeMaximal`; a refit grows from that size, never below it, and the
+    /// next load starts at the size kept.
+    func testAScriptSizesAFixedFormWithinTheScreenAndARefitKeepsIt() throws {
+        let skin = try skin("Speaker", root: "")
+        var sizing = loaded(skin, "Speaker")
+        let natural = sizing.minimum, screen = CGSize(width: 1800, height: 1100)
+        XCTAssertTrue(sizing.scripted(.width, 1200, screen: screen))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1200, height: natural.height))
+        XCTAssertTrue(sizing.scripted(.width, 99_999, screen: screen))
+        XCTAssertEqual(sizing.canvas.width, 1800, "no wider than the screen")
+        XCTAssertFalse(sizing.scripted(.height, 1, screen: screen), "no smaller than its natural size, so nothing changed")
+        XCTAssertEqual(sizing.canvas.height, natural.height)
+        XCTAssertFalse(sizing.apply(.shown(fitted: natural)), "a refit to its natural size keeps the script's")
+        XCTAssertTrue(sizing.apply(.shown(fitted: CGSize(width: natural.width, height: natural.height + 30))))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1800, height: natural.height + 30))
+        var next = AIMPSkinSizing()
+        next.load(skin, form: "Speaker", saved: CGSize(width: 1800, height: natural.height))
+        XCTAssertEqual(next.canvas, CGSize(width: 1800, height: natural.height))
+    }
+
     /// A maximum but both sides locked: fixed, as AIMP keeps Glass Elegant.
     func testAFormLockingBothSidesStaysFixed() throws {
         let locks = #"<property name="SizeMaximal" value="600,500"/><property name="AllowResizeByWidth" value="False"/>"#

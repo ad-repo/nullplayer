@@ -2,16 +2,21 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// What a frame and the skin's scripts read beyond the skin's own state, in three parts by owner:
+/// What a frame and the skin's scripts read beyond the skin's own state, in four parts by owner:
 /// the player (`player`, the engine's snapshot), what the window drawing the frame adds of its own
-/// (`feedback`: its clock, meters and pointer, and what its last frame measured), and the quick
-/// search's matches (`playlistMatches`, the runtime's cache).
+/// (`feedback`: its clock, meters and pointer, and what its last frame measured), the quick
+/// search's matches (`playlistMatches`, the runtime's cache), and where the skin's form windows are
+/// (`places`, the runtime's views).
 struct AIMPSkinHostState: Sendable {
     var player = AIMPSkinPlayerSnapshot()
     var feedback = AIMPSkinFrameFeedback()
     /// The quick search's matches, worked out once by the runtime when the playlist or the search
     /// changes: the window asks every frame.
     var playlistMatches: PlaylistMatches?
+    /// Each form window's place, by form name (the main form's `AIMPMainForm`), as a script reads it
+    /// with `Get('Left')`…: its top-left corner on its screen's visible area and its size, in skin
+    /// pixels. A form with no window on a screen (the probe's) is not here.
+    var places: [String: CGRect] = [:]
 
     /// The rows `search` leaves of the playlist build `generation` (`Playlist.generation`).
     struct PlaylistMatches: Equatable, Sendable {

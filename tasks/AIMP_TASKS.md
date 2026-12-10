@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  A49 (the archive keeps the count).
+  A50 (the archive keeps the count).
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
@@ -427,11 +427,3 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance (EQ off, flat) show
     the curve as a dotted line; NullPlayer draws it solid. **Done when** an `EqualizerDisplay`
     draws as AIMP 5.40 does in both states, checked on a skin captured with the equalizer on.
-63. **A script cannot read or set a form window's place and size** (ad-repo/nullplayer#957,
-    2026-12-10). `FindObject('<form>').Get/Set('Left'|'Top'|'Width'|'Height')` reads 0 and moves
-    nothing, so -Flo- 4K v2.13, a bar its `OnLoaded` script widens to the screen (AIMP 5.40: 3840×21
-    on a 3840-px display), stays at its 24×22 minimum: the render sweep prints `RENDER 24x22` for
-    `-Flo-4K-acs5.png`. 23 catalogue skins script these properties (the issue lists them). How AIMP
-    counts them (screen pixels, which display, the frame or the drawn part) is unmeasured. **Done
-    when** `Get` and `Set` follow AIMP 5.40 for Flo 4K and one playlist-placing skin (Pioneer
-    RT-707), held to the form's `SizeMinimal`/`SizeMaximal`.
