@@ -12,7 +12,7 @@
 #
 # The chain enters every mode from another mode and switches skin within every mode:
 #   Ice → anemone → Classic → Classic' → Original → Original' → Metal → Metal' → .wal → .wal' →
-#   .wmz (anemone) → Ice → Audion → Audion' → Classic
+#   .wmz (anemone) → Ice → Audion → Audion' → AIMP → AIMP' → Classic
 # Before every switch the window is resized by +38x28, so a leak is visible. After every switch:
 #   open      the window is still open
 #   no-leak   its size is not the size it had just before the switch
@@ -156,6 +156,7 @@ switch() {  # switch <label> <mode> <expect> <kind: skin|mode> <submenu> [<skin>
   local label=$1 mode=$2 expect=$3 kind=$4 sub=$5 skin=$6 before after
   resize; before=$(size_of); OWN="$OWN
 $CUR_SKIN|$before"
+  local mark; mark=$(wc -l < "$LOG")
   if [ "$kind" = mode ]; then
     osascript $MA mode "$PID" "$sub" >/dev/null || die "Skins > $sub > Switch to"
     sleep 10
@@ -165,6 +166,10 @@ $CUR_SKIN|$before"
     sleep 8
   fi
   CUR_SKIN=${skin:-?$sub}; CUR_SUB=$sub
+  # An AIMP skin that fails to load leaves the unskinned panel, whose size proves nothing.
+  if [ "$mode" = aimp ] && ! tail -n +$((mark + 1)) "$LOG" | grep -qF "AIMPSkin: loaded '$CUR_SKIN."; then
+    row "$label → $CUR_SKIN" "$before" "" "FAIL  no AIMPSkin: loaded line"; FAILS=$((FAILS + 1)); return
+  fi
   if find_window; then after=$(size_of); else after=""; fi
   local shown=$label; [ "$RESIZED" = 1 ] || shown="$label (not resized)"
   verdict "$shown → $CUR_SKIN" "$before" "$after" "$CUR_SKIN" "$mode" "$expect"
@@ -186,15 +191,18 @@ switch ".wmz → Classic"        classic  change mode "Classic"
 switch "Classic (in place)"    classic  keep   skin "Classic" "$(other aquamp 'base-2.91 (1)')"
 switch "Classic → Original"    original change mode "Original"
 switch "Original (in place)"   original keep   skin "Original" "$(other NeonWave ArcticMinimal)"
-switch "Original → Metal"      metal    keep   mode "Original-Metal"
-switch "Metal (in place)"      metal    keep   skin "Original-Metal" "$(other 'Brushed Steel' Gunmetal)"
+# Original-Metal has no submenu of its own: its skins are listed in Original's.
+switch "Original → Metal"      metal    keep   skin "Original" "Brushed Steel"
+switch "Metal (in place)"      metal    keep   skin "Original" "$(other 'Brushed Steel' Gunmetal)"
 switch "Metal → .wal"          wal      change mode "Modern"
 switch ".wal (in place)"       wal      change skin "Modern" "$(other Firefox 2222-cPro__Bento)"
 switch ".wal → .wmz"           wmz      change mode "Media Player"
 switch ".wmz (in place)"       wmz      change skin "Media Player" "$(other Ice anemone)"
 switch ".wmz → Audion"         audion   change mode "Audion Faces"
 switch "Audion (in place)"     audion   keep   skin "Audion Faces" "$(other AppleClassic Agitator)"
-switch "Audion → Classic"      classic  change mode "Classic"
+switch "Audion → AIMP"         aimp     change mode "AIMP"
+switch "AIMP (in place)"       aimp     change skin "AIMP" "$(other 'A simple series' 28_Kenwood_KX-800)"
+switch "AIMP → Classic"        classic  change mode "Classic"
 echo
 if [ "$FAILS" = 0 ]; then echo "SWITCH-TEST PASS"; exit 0; fi
 echo "SWITCH-TEST FAIL ($FAILS)"; exit 1

@@ -45,6 +45,11 @@ AIMP_RENDER_OUT=/tmp/aimp-render AIMP_RENDER_STATE=playing \
 Confirm it took: `grep '^RENDERED' /tmp/aimp-render.txt` prints `RENDERED <n> of <m>`. Redirect, do not
 pipe: a long `swift test` piped into a filter drops blocks.
 
+The cross-family instruments in `app-control` take AIMP too: `window-census.sh` takes `aimp`
+(`--all aimp`: every installed name); `skin-mode-switch-test.sh` runs `Audion → AIMP → AIMP' →
+Classic`; `skin-pick-matrix.py` picks A simple series and 28_Kenwood_KX-800; `finder-open-matrix.sh
+--family aimp` opens files into Kenwood; `skin-screenshots` sweeps the AIMP submenu.
+
 ## The load gate and the census
 
 `swift test --filter AIMPCorpusLoadTests` loads every installed skin (or `AIMP_CORPUS_PATH`) against

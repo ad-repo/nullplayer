@@ -13,7 +13,7 @@
 # --allow-extra REGEX shoots the matching labels despite other windows on screen, recording
 #   `extra-ignored` in the framing column; use it only after looking at the shot, since
 #   `screencapture -l` of a docked group returns the whole group as one image.
-# --log is the app's log, used to confirm a .wal or .sgf has rendered (default $NULLPLAYER_LOG, /tmp/np.log).
+# --log is the app's log, used to confirm a .wal, .sgf or AIMP skin has rendered (default $NULLPLAYER_LOG, /tmp/np.log).
 set -u
 cd "$(dirname "$0")"
 LIST=""; FRAME=800; OUT="$HOME/Documents/shots"; SETTLE=""; ONLY=""; ALLOW=""; LOG="${NULLPLAYER_LOG:-/tmp/np.log}"
@@ -52,7 +52,8 @@ if [ -z "$LIST" ]; then LIST="$(mktemp)"; ./enumerate_skins.sh > "$LIST"; fi
 # ("NullPlayer — <view>") all start with it and sort ahead of the real one.
 main_title() { case "$1" in
   modern) echo "NullPlayer — Winamp Modern";; wmp) echo "NullPlayer — Windows Media Player";;
-  audion) echo "NullPlayer — Audion Faces";; sonique) echo "NullPlayer — Sonique";; *) echo "NullPlayer";; esac; }
+  audion) echo "NullPlayer — Audion Faces";; sonique) echo "NullPlayer — Sonique";; aimp) echo "NullPlayer — AIMP";;
+  *) echo "NullPlayer";; esac; }
 # Time for animations after the skin is confirmed loaded.
 family_settle() { case "$1" in modern) echo 13;; wmp) echo 15;; sonique) echo 0;; *) echo 0.5;; esac; }
 settle_for() { # $1 system $2 item
@@ -62,7 +63,7 @@ settle_for() { # $1 system $2 item
 #   id <TAB> layer <TAB> x <TAB> y <TAB> w <TAB> h <TAB> alpha <TAB> title
 wins() { "$WH" windows --pid "$PID" | awk -F'\t' '$2==0 && $7>0'; }
 # The log line a family writes once a skin has rendered (or, for Sonique, failed to); none for the rest.
-load_marker() { case "$1" in modern) echo 'WinampModern surfaces \[';; sonique) echo 'SoniqueSkin: ';; esac; }
+load_marker() { case "$1" in modern) echo 'WinampModern surfaces \[';; sonique) echo 'SoniqueSkin: ';; aimp) echo 'AIMPSkin: loaded ';; esac; }
 load_count() { local m; m=$(load_marker "$1"); [ -n "$m" ] || { echo 0; return; }
   grep -c "$m" "$LOG" 2>/dev/null || echo 0; }
 # Window Shadows (default on). Read live from the app's defaults: the sweep's own menu driving
@@ -96,9 +97,9 @@ while IFS=$'\t' read -r sys sub item label; do
   # change it, and a heavy .wal leaves the old window up unchanged while it loads.
   # A skin that pegs the app's main thread makes every menu call hang (211786-Cpro, 2026-10-11),
   # so each call is bounded and the whole wait is capped at 60 s.
-  # Sonique's log line names the .sgf it loaded, so it replaces the ~2.5 s menu read below.
+  # Sonique's and AIMP's log lines name the file they loaded, so they replace the ~2.5 s menu read below.
   loaded=""; t0=$SECONDS
-  [ "$sys" = sonique ] && [ -r "$LOG" ] && loaded=1
+  { [ "$sys" = sonique ] || [ "$sys" = aimp ]; } && [ -r "$LOG" ] && loaded=1
   while [ -z "$loaded" ] && [ $((SECONDS - t0)) -lt 60 ]; do
     [ "$(timeout 30 osascript "$MENU" current "$PID" "$sub" 2>/dev/null)" = "$item" ] && { loaded=1; break; }
     sleep 0.25
@@ -111,6 +112,15 @@ while IFS=$'\t' read -r sys sub item label; do
   # A .sgf that fails to load leaves the default skin on screen: never shoot it under this name.
   if [ "$sys" = sonique ] && [ -r "$LOG" ] && ! grep 'SoniqueSkin: ' "$LOG" | tail -1 | grep -qiF "SoniqueSkin: loaded '$item.sgf'"; then
     echo "LOAD-FAILED"; rec "$label" "$sys" "$item" load-failed "" "" "" "" "$want"; continue
+  fi
+  # Likewise an AIMP skin: a failure logs no `loaded` line, so a new one must have arrived, and the
+  # last must name exactly this item plus one of the family's extensions.
+  if [ "$sys" = aimp ] && [ -r "$LOG" ]; then
+    last=$(grep 'AIMPSkin: loaded ' "$LOG" | tail -1)
+    case "$last" in *"loaded '$item.acs5'"*|*"loaded '$item.acs4'"*|*"loaded '$item.acs3'"*|*"loaded '$item.acs'"*) named=1 ;; *) named="" ;; esac
+    if [ "$(load_count aimp)" -le "$loadsbefore" ] || [ -z "$named" ]; then
+      echo "LOAD-FAILED"; rec "$label" "$sys" "$item" load-failed "" "" "" "" "$want"; continue
+    fi
   fi
   sleep "$(settle_for "$sys" "$item")"
 

@@ -1,18 +1,18 @@
 ---
 name: skin-screenshots
-description: Capture one centred main-window screenshot per skin across every skin system (Classic, Original, Original-Metal, Modern/.wal, Media Player/.wmz, Audion Faces, Sonique/.sgf) and assemble them into a fixed-duration slideshow GIF. Use when producing marketing imagery, a skin gallery, or any before/after visual comparison across the skin corpus.
+description: Capture one centred main-window screenshot per skin across every skin system (Classic, Original, Original-Metal, Modern/.wal, Media Player/.wmz, Audion Faces, Sonique/.sgf, AIMP) and assemble them into a fixed-duration slideshow GIF. Use when producing marketing imagery, a skin gallery, or any before/after visual comparison across the skin corpus.
 ---
 
 # Skin screenshot sweep
 
-> **Scope.** This skill produces a **gallery GIF** and nothing else. It sweeps seven skin
-> families — Classic, Original, Original-Metal, Modern, Media Player (`.wmz`), Audion Faces and
-> Sonique (`.sgf`): `enumerate_skins.sh` emits every skin in those seven Skins submenus, and
+> **Scope.** This skill produces a **gallery GIF** and nothing else. It sweeps the skin
+> families — Classic, Original, Original-Metal, Modern, Media Player (`.wmz`), Audion Faces,
+> Sonique (`.sgf`) and AIMP (debug builds): `enumerate_skins.sh` emits every skin in their Skins submenus, and
 > `capture.sh` photographs each entry it emits. To launch, configure, drive,
 > screenshot or test the running app — for any reason other than assembling that GIF — see
 > **`app-control`**. It owns `winhelper` and `menu.applescript`, which this sweep only borrows.
 
-Photographs the **main window only**, one frame per skin, across all seven skin systems, centres each
+Photographs the **main window only**, one frame per skin, across every skin system, centres each
 on an identical white frame, and builds a slideshow GIF whose cycle is exactly the length you ask for.
 
 Everything is in `scripts/`. Run them in this order:
@@ -191,7 +191,7 @@ which a skin pins open and which otherwise left the Windows menu hanging over th
 Per row it records `no-main`, `ambiguous` (two windows with the title) or `extra-windows` (anything
 else still on screen after `closeaux`) and does not shoot; the manifest carries the title and window
 id of every row. "Loaded" is the Skins menu naming the skin as checked, plus the log's
-`WinampModern surfaces [...]` line for `.wal` and `SoniqueSkin: loaded` for `.sgf` (`--log`, default `$NULLPLAYER_LOG` or `/tmp/np.log`).
+`WinampModern surfaces [...]` line for `.wal`, `SoniqueSkin: loaded` for `.sgf` and `AIMPSkin: loaded` for AIMP (`--log`, default `$NULLPLAYER_LOG` or `/tmp/np.log`).
 `capture.sh` reads `skinWindowShadows` before every shot, records it in the manifest, and **stops the run**
 with `shadows-off` rather than shoot without a shadow. (`closeaux` used to click Window Shadows off
 because it is a checked item in the Windows menu; it now closes window toggles only.)
@@ -211,7 +211,7 @@ window alone (framing gains `+extra-ignored`), and `scripts/groupshot.py <pid> <
 `makegif.sh` computes an integer centisecond delay per frame and spreads the remainder over the
 leading frames, so 114 frames over 30s is exact rather than drifting. It verifies the assembled
 duration and prints it. `--order random` interleaves the systems; `--order system` groups them
-Classic → Original → Original-Metal → Modern → Media Player → Audion Faces → Sonique.
+Classic → Original → Original-Metal → Modern → Media Player → Audion Faces → Sonique → AIMP.
 
 ## Audion faces
 
@@ -229,3 +229,11 @@ before an `.sgf` has loaded, so `capture.sh` waits for the log's next `SoniqueSk
 that fails logs its error there and the default skin stands in, so any line but `loaded` is
 recorded as `load-failed` and not shot under that skin's name. A whole-corpus sweep is about an
 hour; pick a set with `--only`.
+
+## AIMP skins
+
+Debug builds only: release builds have no AIMP submenu, so it emits nothing there. The corpus's
+skins sit in A–Z submenus, one row per name (a name is one skin whatever its extension). The menu
+ticks before the skin has loaded, so `capture.sh` waits for the log's next `AIMPSkin: loaded` line,
+and a row whose last such line names another skin is recorded as `load-failed`. A skin that opens
+forms of its own at launch (A4's Skin settings) is refused as `extra-windows`, as above.

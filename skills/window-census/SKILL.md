@@ -1,6 +1,6 @@
 ---
 name: window-census
-description: Measure where every NullPlayer sub-window opens and how big it is, per skin or across the whole skin corpus (Classic, Original, Original-Metal, .wal, .wmz), and report the findings — which windows open too large, off screen, or fail to close back. Use when asked to run the window census, baseline default window sizes, compare default sizes across skins or families, or check whether a sizing change moved any skin's defaults.
+description: Measure where every NullPlayer sub-window opens and how big it is, per skin or across the whole skin corpus (Classic, Original, Original-Metal, .wal, .wmz, Audion, AIMP), and report the findings — which windows open too large, off screen, or fail to close back. Use when asked to run the window census, baseline default window sizes, compare default sizes across skins or families, or check whether a sizing change moved any skin's defaults.
 ---
 
 # Window census

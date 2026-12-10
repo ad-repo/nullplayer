@@ -469,10 +469,11 @@ func setEQBand(_ band: Int, gain: Float) {
 }
 ```
 
-A control the user presses to switch the EQ on or off goes through `AudioEngine.switchEQ(on:)`
-(`AudioEngine+EQSwitch.swift`): `setEQEnabled`, then `.equalizerSwitched`, so every window showing the
-switch follows. Classic `EQView`'s ON key and an AIMP skin's EQ key (and its EQ menu) switch through it
-and listen for it; other families' skins still call `setEQEnabled` directly.
+The whole-EQ setters (`setEQEnabled`, `setPreamp`, `setClassicEQ`, so presets) post
+`.eqChangedOutsideEqualizer` with the engine as its object, so everything showing the EQ follows a
+change made anywhere else, stopped or not: the Equalizer windows reload their sliders, and an AIMP
+skin's EQ key, sliders and curve redraw (`AIMPSkinAudioEngineHost`, which observes its own engine).
+`setEQBand` does not post: the slider being dragged already shows it.
 
 ## Reference Tuning and Playback Speed
 

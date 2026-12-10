@@ -36,8 +36,8 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
     }
 
     /// The skin's EQ key switches the equalizer as NullPlayer's EQ window's ON key does
-    /// (`AudioEngine.switchEQ(on:)`), so that window hears it; switched from that window (or a menu),
-    /// the skin hears it at once, stopped or not.
+    /// (`AudioEngine.setEQEnabled`, which says so), so that window hears it; switched from anywhere
+    /// else (that window, a menu, the MCP server), the skin hears it at once, stopped or not.
     func testTheEqualizerKeyAndTheEQWindowSwitchTheSameWay() {
         _ = NSApplication.shared
         let engine = AudioEngine()
@@ -46,14 +46,14 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         let host = AIMPSkinAudioEngineHost(engine: engine) { refreshed += 1 }
         defer { host.stop() }
 
-        let announced = expectation(forNotification: .equalizerSwitched, object: engine)
+        let announced = expectation(forNotification: .eqChangedOutsideEqualizer, object: engine)
         host.perform(.action(.equalizerSwitch), window: nil)
         wait(for: [announced], timeout: 2)
         XCTAssertTrue(engine.isEQEnabled())
         XCTAssertTrue(host.snapshot().eqEnabled, "the key's State reads it")
 
         let before = refreshed
-        engine.switchEQ(on: false)
+        engine.setEQEnabled(false)
         let heard = expectation(description: "the skin refreshes")
         DispatchQueue.main.async { heard.fulfill() }
         wait(for: [heard], timeout: 2)
@@ -63,7 +63,7 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         // Another engine's switch is not this skin's.
         let other = AudioEngine()
         let settled = refreshed
-        other.switchEQ(on: true)
+        other.setEQEnabled(true)
         let after = expectation(description: "a turn later")
         DispatchQueue.main.async { after.fulfill() }
         wait(for: [after], timeout: 2)
@@ -81,7 +81,6 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
             engine.setPreamp(preamp)
             for (i, gain) in bands.enumerated() { engine.setEQBand(i, gain: gain) }
             engine.setEQEnabled(enabled)
-            NotificationCenter.default.post(name: .equalizerGainsChanged, object: engine)
         }
         engine.setEQEnabled(true)
         XCTAssertNotEqual(engine.state, .playing, "nothing playing: no tick redraws the skin")

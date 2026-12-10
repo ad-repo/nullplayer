@@ -25,7 +25,6 @@ final class AIMPSkinAudioEngineHost {
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
-    private var gainsObserver: NSObjectProtocol?
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -94,16 +93,11 @@ final class AIMPSkinAudioEngineHost {
         appearanceObserver = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.onBackgroundUpdate() } }
         }
-        // Switched from NullPlayer's EQ window or a menu, stopped or not: the skin's EQ key follows
-        // at once, not at the next playing tick.
-        equalizerObserver = NotificationCenter.default.addObserver(forName: .equalizerSwitched, object: engine,
+        // The EQ switched or its gains set from anywhere but a band drag (NullPlayer's EQ window, a
+        // menu, a preset, the MCP server): the skin's EQ key, sliders and curve follow at once,
+        // stopped or not, not at the next playing tick.
+        equalizerObserver = NotificationCenter.default.addObserver(forName: .eqChangedOutsideEqualizer, object: engine,
                                                                    queue: .main) { _ in
-            MainActor.assumeIsolated { onBackgroundUpdate() }
-        }
-        // So do its sliders and curve when a preset from its EQ menu sets the gains, the EQ already
-        // on and nothing playing: Loreen's presets seemed to do nothing.
-        gainsObserver = NotificationCenter.default.addObserver(forName: .equalizerGainsChanged, object: engine,
-                                                               queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
         // The session begins with whatever is playing: a track already playing has started.
@@ -116,8 +110,6 @@ final class AIMPSkinAudioEngineHost {
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
         equalizerObserver = nil
-        gainsObserver.map(NotificationCenter.default.removeObserver)
-        gainsObserver = nil
         appearanceObserver = nil
     }
 
@@ -402,8 +394,7 @@ final class AIMPSkinAudioEngineHost {
         // made miniaturizable, which this does, the skin's other windows going with it.
         case .mainMinimize: WindowManager.shared.miniaturizeAllManagedWindows()
         case .mainStayOnTop: WindowManager.shared.isAlwaysOnTop.toggle()
-        // As NullPlayer's EQ window's ON key switches it, so that window shows the press.
-        case .equalizerSwitch: engine.switchEQ(on: !engine.isEQEnabled())
+        case .equalizerSwitch: engine.setEQEnabled(!engine.isEQEnabled())
         case .mainOpenFiles: MenuActions.shared.openFile()
         case .mainDSPManager, .mainDSPManagerEQ: WindowManager.shared.toggleEqualizer()
         case .playerSeekForward, .playerSeekBackward:
