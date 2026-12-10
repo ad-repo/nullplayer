@@ -8212,8 +8212,10 @@ class WindowManager {
         // child of it for as long as it is on screen and would otherwise be stripped on the first
         // drag and left behind on the desktop. A `.wal` backdrop is the same: its glue keeps it a
         // child below the player (B390), and stripping it put the visualization on top of the skin.
+        // A video output hosted in the skin's video box is glued the same way, by its parent.
+        let hostedVideoOutput = videoPlayerWindowController.flatMap { $0.isVideoOutputHosted ? $0.window : nil }
         for child in mainWindow.childWindows ?? [] {
-            if child is SkinShadowWindow { continue }
+            if child is SkinShadowWindow || child === hostedVideoOutput { continue }
             if (child as? WinampModernSkinWindow)?.isGluedBackdrop == true { continue }
             if !docked.contains(child) {
                 mainWindow.removeChildWindow(child)
