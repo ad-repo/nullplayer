@@ -2343,13 +2343,17 @@ class WindowManager {
     ///
     /// The fallback for every path that would otherwise leave a window at whatever origin it happens
     /// to have — which, when that path is running at all, is usually an origin off the display.
+    /// Judged by the visible edges (`dockingFrame(of:)`): an AIMP window snapped flush to a screen
+    /// edge has its shadow margin past it, and is where the user put it.
     func rescuedOrigin(for window: NSWindow) -> NSPoint? {
         let screens = visibleScreenFrames()
-        guard !WindowPlacement.isReachable(window.frame, screens: screens) else { return nil }
-        guard let host = WindowPlacement.hostScreen(for: window.frame, screens: screens)
+        let insets = dockingInsets(of: window)
+        let frame = Self.dockingFrame(window.frame, insets: insets)
+        guard !WindowPlacement.isReachable(frame, screens: screens) else { return nil }
+        guard let host = WindowPlacement.hostScreen(for: frame, screens: screens)
                 ?? (window.screen ?? NSScreen.main)?.visibleFrame
         else { return nil }
-        return WindowPlacement.rescued(window.frame, into: host).origin
+        return Self.windowFrame(forDockingFrame: WindowPlacement.rescued(frame, into: host), insets: insets).origin
     }
 
     /// The first tiling slot that is clear of `occupied` — how a window opened *after* the initial
@@ -6285,13 +6289,14 @@ class WindowManager {
     /// survives the rescue; only what that offset cannot save is then moved on its own, accepting
     /// overlap with its neighbours. Overlapping windows are preferable to hidden ones.
     ///
-    /// It runs in the two families whose windows are sized and placed by a skin — Winamp Modern
-    /// and WMP — and **deliberately not** in Classic or Original, where a window parked mostly past
-    /// an edge is a placement people chose rather than damage to repair (B56). The rule it applies —
-    /// reachable means the top-left corner is on some screen — is mode-independent; the decision to
-    /// apply it is not. It is verified separately in each.
+    /// It runs in every family whose windows are sized and placed by a skin (`hostsForeignSkin`:
+    /// Winamp Modern, WMP, Audion, Sonique, AIMP, the cube) and **deliberately not** in Classic or
+    /// Original, where a window parked mostly past an edge is a placement people chose rather than
+    /// damage to repair (B56). The rule it applies — reachable means the top-left corner is on some
+    /// screen — is mode-independent; the decision to apply it is not. It is verified separately in
+    /// each.
     func ensureAllWindowsOnScreen() {
-        // Winamp Modern and WMP only, enforced here as well as at every call site. The call-site
+        // Foreign-skin families only, enforced here as well as at every call site. The call-site
         // guards say *why* each moment needs the sweep; this one makes the restriction structural,
         // so a caller added later cannot quietly reintroduce the sweep into Classic or Original —
         // which is the exact way B56 reached them.
@@ -6321,7 +6326,7 @@ class WindowManager {
             // with the parent, so rescuing it on its own either displaces it off the box or, if the
             // parent is rescued afterwards, moves it twice.
             if window.parent != nil { continue }
-            if WindowPlacement.isReachable(window.frame, screens: screens) { continue }
+            if WindowPlacement.isReachable(dockingFrame(of: window), screens: screens) { continue }
 
             // The cluster this window belongs to, moved as one.
             var cluster = [window]
@@ -6330,13 +6335,14 @@ class WindowManager {
                 cluster.append(docked)
             }
 
-            var union = cluster[0].frame
-            for member in cluster.dropFirst() { union = union.union(member.frame) }
+            let union = cluster.dropFirst().reduce(dockingFrame(of: window)) { $0.union(dockingFrame(of: $1)) }
 
             if let host = WindowPlacement.hostScreen(for: union, screens: screens) {
                 let offset = WindowPlacement.groupOffset(union: union, into: host)
                 if offset != .zero {
-                    for member in cluster {
+                    // A docked window is the player's child (`updateDockedChildWindows`): AppKit
+                    // carries it with its parent, so offsetting it as well moved it twice.
+                    for member in cluster where !cluster.contains(where: { $0 === member.parent }) {
                         member.setFrameOrigin(NSPoint(x: member.frame.minX + offset.x,
                                                       y: member.frame.minY + offset.y))
                     }
