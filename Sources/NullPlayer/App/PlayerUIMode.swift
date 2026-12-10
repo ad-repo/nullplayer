@@ -69,6 +69,17 @@ enum PlayerUIControllerFamily: CaseIterable {
         }
     }
 
+    /// Offers Match Main Window Width, and so applies it (`WindowManager.nativeWindowDefaultWidth`):
+    /// one list for the Windows menu and the width. `.wal` and `.wmz` only. Classic and Original always
+    /// match; the cube's window is its turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an Audion
+    /// face and a Sonique skin are arbitrary canvases whose width is no width for a window beside them.
+    var offersMatchMainWindowWidth: Bool {
+        switch self {
+        case .winampModern, .wmp: return true
+        case .classic, .nullPlayerModern, .audion, .sonique, .aimp, .cube: return false
+        }
+    }
+
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
     /// own, or the cube's front face.

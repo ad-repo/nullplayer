@@ -1537,18 +1537,6 @@ class WindowManager {
         set { UserDefaults.standard.set(newValue, forKey: "matchMainWindowWidth") }
     }
 
-    /// Whether this mode has Match Main Window Width: the one list both the Windows menu and
-    /// `nativeWindowDefaultWidth` read, so the setting never applies where it cannot be turned off.
-    /// A `.wal` or `.wmz` player only. Classic and Original always match; the cube's window is its
-    /// turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an Audion face and a Sonique skin are
-    /// arbitrary canvases whose width is no width for a window beside them.
-    var offersMatchMainWindowWidth: Bool {
-        switch uiMode.controllerFamily {
-        case .winampModern, .wmp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique, .aimp, .cube: return false
-        }
-    }
-
     /// **The width every NullPlayer-native window opens at when nothing is saved for it.** Beside a
     /// `.wal` or `.wmz` player, the classic width — 275 skin pixels at the current UI size. Not the
     /// main window's: that player is whatever width its skin says, and the analyser opened 500, 596
@@ -1558,7 +1546,7 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        let matches = matchesMainWindowWidth && offersMatchMainWindowWidth
+        let matches = matchesMainWindowWidth && uiMode.controllerFamily.offersMatchMainWindowWidth
         if matches || !uiMode.controllerFamily.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width

@@ -132,8 +132,7 @@ Outside AIMP's folders the branch adds only what the family cannot run without: 
 `WindowManager`'s branches gated on `controllerFamily == .aimp` (docking, raise order, Snap To
 Default). The playlist and library route through the shared `SkinSurfaceRouter`, with no AIMP hook.
 
-Shared behaviours AIMP does not run, on purpose (family-gap audit, 2026-12-10; the gaps it found are
-A45–A47 in `docs/aimp/backlog-archive.md`):
+Shared behaviours AIMP does not run, on purpose:
 - `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
   visibility, size and the visual mode as they change, so nothing is left to flush on quit;
 - no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the

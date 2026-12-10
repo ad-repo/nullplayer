@@ -8,8 +8,9 @@ was closed on.
 
 **The next free number is A48.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
-review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine; A45–A47 closed 2026-12-10 (the family-gap audit). Check this file before reusing any number: the live backlog is a
-list of *open* work and says nothing about which numbers are spent.
+review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
+A45–A47 closed 2026-12-10 (the family-gap audit). Check this file before reusing any number: the live
+backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
 
@@ -335,7 +336,7 @@ list of *open* work and says nothing about which numbers are spent.
 - A46 **Match Main Window Width applies in AIMP mode but cannot be turned off there** (family-gap
   audit, 2026-12-10). `WindowManager.nativeWindowDefaultWidth` honours `matchMainWindowWidth` in
   every `hostsForeignSkin` family but the cube; the Windows menu offers the toggle only for
-  `.winampModern || .wmp` (`ContextMenuBuilder.swift:247`). Live: with the preference on (as a
+  `.winampModern || .wmp` (the Windows menu's Match Main Window Width item, `ContextMenuBuilder`). Live: with the preference on (as a
   `.wmz` session leaves it), A simple series' Analyzer opened 350 wide (the deck's width, not 275)
   and the Windows menu had no Match Main Window Width item. Audion and Sonique read the same way.
   **Done when** AIMP mode either offers the toggle or ignores the preference, the menu and
@@ -346,6 +347,10 @@ list of *open* work and says nothing about which numbers are spent.
   comment says a canvas player's own height is no baseline; AIMP falls to `mainFrame.height × 4`.
   Live: Visualizations, docked left of 28_Kenwood_KX-800's 344-pt deck and reopened, came back
   550×869 (4 × 344 clamped to the screen); beside a `.wal`/`.wmz` player it is 580. Audion and
-  Sonique fall through the same way (a fix keyed on `hostsForeignSkin` changes them too: permission
-  first). **Done when** a docked library or Visualizations window beside an AIMP deck opens at the
-  classic-strip height. Closed 2026-12-10: `defaultSideWindowHeight` measures from the classic strip for every `hostsForeignSkin` family; live, Visualizations beside the lone Kenwood deck opens and reopens 550×580, as beside corona. Audion and Sonique never reach it (their canvas is no centre-stack member, so the docked-side frames return nil).
+  Sonique fall through the same way. **Done when** a docked library or Visualizations window beside
+  an AIMP deck opens at the classic-strip height. Closed 2026-12-10: `defaultSideWindowHeight`
+  measures from the classic strip for every `hostsForeignSkin` family (the user permitted the Audion
+  and Sonique change); live, Visualizations beside the lone Kenwood deck opens and reopens 550×580, as
+  beside corona. Audion and Sonique do reach it: `verticalStackBounds` is non-zero whenever a main
+  window exists, so the docked-side frames do not return nil, and the library's reopen path
+  (`dockedLibraryReopenFrame`) is not gated by family.
