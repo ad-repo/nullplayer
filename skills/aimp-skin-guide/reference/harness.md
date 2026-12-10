@@ -17,6 +17,7 @@ The catalog is <https://www.aimp.ru/?do=catalog>; each skin page links a `*_full
 |---|---|
 | `AIMP_SKIN` | A skin file or a directory of them. Required. |
 | `AIMP_RENDER_OUT` | Write `<out>/<skin>-<ext>.png`. Without it, census only. |
+| `AIMP_DUMP_FILES` | A directory: write every archive entry to `<dir>/<skin>/<entry>`, decoded by the app's own readers (any of the five containers). Forms (`.xml`, binary SXML/BXML) and scripts (`.fsxml`, FastScript syntax trees) come out as indented XML text, scripts without their `pos`/`pos1` source positions; images, fonts and `.lng` as stored. Prints `DUMPED <n> of <m> <dir>`, and `DUMP_FAIL <entry>` for one it could not read. The way to read what a skin's scripts actually do. |
 | `AIMP_RENDER_SIZE` | `WxH`. Default: the size the window opens at (`AIMPSkinRenderer.naturalSize`, or a sizable form's `initialSize`). |
 | `AIMP_RENDER_ITEM` | Draw only this layout item (`AioBody` for Soot's all-in-one mode). |
 | `AIMP_RENDER_PAGES` | `group=page,…`: tabbed groups on other pages (`Cassette=1`). |

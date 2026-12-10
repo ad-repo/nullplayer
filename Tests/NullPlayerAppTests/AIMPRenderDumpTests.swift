@@ -292,6 +292,9 @@ enum AIMPSkinProbe {
             let nodes = skin.allForms.first?.descendants() ?? []
             emit("  FORM items=\(nodes.filter { $0.tag == "item" }.count) controls=\(nodes.filter { $0.tag == "control" }.count)")
             for finding in skin.findings { emit("  WARN \(finding)") }
+            if let dump = env["AIMP_DUMP_FILES"], !dump.isEmpty {
+                dumpFiles(skin, to: URL(fileURLWithPath: dump).appendingPathComponent(stem))
+            }
             if env["AIMP_RENDER_SCRIPTS"] == "1" {
                 let runs = AIMPCorpusLoadTests.dryRun(skin)
                 emit("  SCRIPTS \(runs.filter(\.ran).count) of \(runs.count)")
@@ -484,6 +487,44 @@ enum AIMPSkinProbe {
             }
         }
         if out != nil { emit("RENDERED \(rendered) of \(skins.count)") }
+    }
+
+    /// `AIMP_DUMP_FILES`: every entry of the skin's archive under `directory`, a form (`.xml`) or a
+    /// script (`.fsxml`) as indented XML text, its binary tree decoded; the rest as stored. A
+    /// separator in an entry's name is flattened, so nothing is written outside `directory`.
+    private static func dumpFiles(_ skin: AIMPSkin, to directory: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var written = 0
+        for entry in skin.archive.entries.values.sorted(by: { $0.name < $1.name }) {
+            let file = entry.name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
+            guard !file.isEmpty, file != ".", file != "..", let data = try? skin.archive.payload(entry) else {
+                emit("  DUMP_FAIL \(entry.name)")
+                continue
+            }
+            let lower = file.lowercased()
+            let tree = lower.hasSuffix(".fsxml") ? try? AIMPSkinScript.parse(data)
+                : lower.hasSuffix(".xml") ? try? AIMPNode.parse(data, name: entry.name) : nil
+            if (try? (tree.map { Data(xml($0).utf8) } ?? data).write(to: directory.appendingPathComponent(file))) != nil { written += 1 }
+        }
+        emit("  DUMPED \(written) of \(skin.archive.entries.count) \(directory.path)")
+    }
+
+    /// A decoded tree as indented XML, without the `pos` and `pos1` attributes (a script's source
+    /// positions) that would otherwise sit on every node of a script.
+    static func xml(_ node: AIMPNode, depth: Int = 0) -> String {
+        func escaped(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+        let pad = String(repeating: "  ", count: depth)
+        let attributes = node.attributes.filter { $0.key != "pos" && $0.key != "pos1" }.sorted { $0.key < $1.key }
+            .map { " \($0.key)=\"\(escaped($0.value))\"" }.joined()
+        let text = node.text.map(escaped) ?? ""
+        guard !node.children.isEmpty else {
+            return text.isEmpty ? "\(pad)<\(node.tag)\(attributes)/>\n" : "\(pad)<\(node.tag)\(attributes)>\(text)</\(node.tag)>\n"
+        }
+        return "\(pad)<\(node.tag)\(attributes)>\(text)\n" + node.children.map { xml($0, depth: depth + 1) }.joined()
+            + "\(pad)</\(node.tag)>\n"
     }
 
     static func files(at path: String) -> [URL] {
