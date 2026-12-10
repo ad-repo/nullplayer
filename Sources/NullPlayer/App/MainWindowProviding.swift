@@ -190,12 +190,21 @@ extension SkinFileMainWindow {
 
     func selectSkin(named name: String) {
         skinSelection.select(name)
+        reloadSwitchedSkin()
+    }
+
+    /// A skin switch within the mode (chosen, imported): `reloadSelectedSkin`, with NullPlayer's
+    /// windows placed afresh beside the new skin rather than where they stood beside the last one,
+    /// as a `.wal` or `.wmz` switch places them. Not at launch, where they reopen where left.
+    func reloadSwitchedSkin() {
+        WindowManager.shared.forgetSkinWindowPlacement()
         reloadSelectedSkin()
     }
 
     func resetToUnskinned() {
         skinLoad.cancel()
         skinSelection.reset()
+        WindowManager.shared.forgetSkinWindowPlacement()
         presentOnScreen(nil, error: nil)
     }
 }

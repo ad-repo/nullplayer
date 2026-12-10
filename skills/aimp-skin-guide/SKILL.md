@@ -132,6 +132,18 @@ Outside AIMP's folders the branch adds only what the family cannot run without: 
 `WindowManager`'s branches gated on `controllerFamily == .aimp` (docking, raise order, Snap To
 Default). The playlist and library route through the shared `SkinSurfaceRouter`, with no AIMP hook.
 
+Shared behaviours AIMP does not run, on purpose (family-gap audit, 2026-12-10; the gaps it found are
+A45–A47 in `docs/aimp/backlog-archive.md`):
+- `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
+  visibility, size and the visual mode as they change, so nothing is left to flush on quit;
+- no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the
+  `[.wmp, .winampModern]` guard in `AuxiliarySurfaceWindow` costs nothing until AIMP derives one;
+- no `setUIScaleLevelForSkin`/`endSkinUIScaleLevel`: no AIMP skin sets the UI Size;
+- the video, `togglePlexBrowser` and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP's library
+  key opens `toggleMediaLibrary` and it has no video surface;
+- the drag hooks are reached through `SkinnedWindowDrag`, and minimize-all restore through
+  `detachDockedWindowsAfterDeminiaturize`, not called by name.
+
 ## The rule that outranks everything
 
 **AIMP work must never change Classic, Original, `.wal`, `.wmz`, Audion or Sonique behaviour.**

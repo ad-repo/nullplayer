@@ -78,7 +78,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
 
     func importSkin(from url: URL) {
         skinLoad.run({ [importer] in try await importer.importSkin(from: url) },
-                     done: { [weak self] _ in self?.reloadSelectedSkin() },
+                     done: { [weak self] _ in self?.reloadSwitchedSkin() },
                      failed: { error in
                          let alert = NSAlert()
                          alert.messageText = "“\(url.lastPathComponent)” could not be loaded."

@@ -1537,6 +1537,18 @@ class WindowManager {
         set { UserDefaults.standard.set(newValue, forKey: "matchMainWindowWidth") }
     }
 
+    /// Whether this mode has Match Main Window Width: the one list both the Windows menu and
+    /// `nativeWindowDefaultWidth` read, so the setting never applies where it cannot be turned off.
+    /// A `.wal` or `.wmz` player only. Classic and Original always match; the cube's window is its
+    /// turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an Audion face and a Sonique skin are
+    /// arbitrary canvases whose width is no width for a window beside them.
+    var offersMatchMainWindowWidth: Bool {
+        switch uiMode.controllerFamily {
+        case .winampModern, .wmp: return true
+        case .classic, .nullPlayerModern, .audion, .sonique, .aimp, .cube: return false
+        }
+    }
+
     /// **The width every NullPlayer-native window opens at when nothing is saved for it.** Beside a
     /// `.wal` or `.wmz` player, the classic width — 275 skin pixels at the current UI size. Not the
     /// main window's: that player is whatever width its skin says, and the analyser opened 500, 596
@@ -1546,8 +1558,7 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        // Not the cube's, whatever was saved: its window is the turning square, not a player.
-        let matches = matchesMainWindowWidth && uiMode.controllerFamily != .cube
+        let matches = matchesMainWindowWidth && offersMatchMainWindowWidth
         if matches || !uiMode.controllerFamily.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
@@ -5991,15 +6002,16 @@ class WindowManager {
     /// 1200pt, and 2400pt at 2× UI Size; cPro-Bento's is taller still. The `.winampModern` family
     /// therefore measures from classic's strip rather than from the skin, so every skin opens the
     /// same familiar column whatever size its own window happens to be (B28). A `.wmz` player is
-    /// the same kind of canvas — corona's 468pt opened the library 890pt tall — so it does too:
-    /// a native window's default size is its classic one in every mode.
+    /// the same kind of canvas — corona's 468pt opened the library 890pt tall — so it does too, as
+    /// does every family drawing a skin of its own (AIMP's Kenwood deck opened Visualizations 869pt
+    /// tall): a native window's default size is its classic one in every mode.
     ///
     /// The result is anchored at the main window's *top* edge and grows downward, so it is clamped
     /// to the display afterwards — nothing else stopped it running off the bottom.
     private func defaultSideWindowHeight(mainFrame: NSRect) -> CGFloat {
         let baseline: CGFloat
         // The cube too: its window is the turning square, far taller than any player.
-        if walEngineController != nil || mainWindowController is WMPMainWindowController {
+        if runningControllerFamily.hostsForeignSkin {
             // Classic's own strip, 145pt at 100% — the height `Skin.mainWindowSize` gives the
             // library and visualization windows their default size from.
             baseline = Skin.mainWindowSize.height * uiScaleLevel.scaleFactor
