@@ -105,13 +105,16 @@ class EQView: NSView {
         NotificationCenter.default.addObserver(self, selector: #selector(skinDidChange),
                                                name: .hostedSurfaceStyleDidChange, object: nil)
         // The engine's EQ changed from somewhere other than this window: an AIMP skin's EQ key
-        // (`AudioEngine.switchEQ(on:)`) or EQ menu, a preset, the MCP server.
-        for name in [Notification.Name.equalizerSwitched, .equalizerGainsChanged] {
+        // (`AudioEngine.switchEQ(on:)`) or EQ menu, a preset, the MCP server. Each reloads the ON
+        // state, the preamp and the bands alike.
+        let engine = WindowManager.shared.audioEngine
+        let sources: [(Notification.Name, AnyObject?)] = [
+            (.equalizerSwitched, engine), (.equalizerGainsChanged, engine), (.eqChangedOutsideEqualizer, nil)
+        ]
+        for (name, object) in sources {
             NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
-                                                   name: name, object: WindowManager.shared.audioEngine)
+                                                   name: name, object: object)
         }
-        NotificationCenter.default.addObserver(self, selector: #selector(eqChangedOutsideEqualizer),
-                                               name: .eqChangedOutsideEqualizer, object: nil)
     }
 
     @objc private func eqChangedOutsideEqualizer() {
