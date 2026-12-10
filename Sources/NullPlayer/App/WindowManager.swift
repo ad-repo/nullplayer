@@ -6265,6 +6265,9 @@ class WindowManager {
         }
 
         if moved {
+            // A member moved on its own is no longer docked where it was; re-sync the parent links,
+            // or the next drag of main carries it straight back off screen.
+            updateDockedChildWindows()
             NSLog("WindowManager: rescued off-screen window(s) back onto the display")
         }
     }

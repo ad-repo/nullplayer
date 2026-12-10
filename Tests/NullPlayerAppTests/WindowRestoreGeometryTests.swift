@@ -545,6 +545,19 @@ final class WindowRestoreGeometryTests: XCTestCase {
         XCTAssertEqual(AppStateManager.correctedRestoredFrames(saved, screens: [screen]), saved)
     }
 
+    /// A closed window's remembered frame is not part of the open session: stranded, it is rescued
+    /// on its own, and the reachable main window it was never docked to stays where it was.
+    func testAClosedStrandedWindowDoesNotMoveTheOpenSession() {
+        let saved: [String: NSRect] = [
+            "main": NSRect(x: 1300, y: 650, width: 343.75, height: 145),
+            "browser": NSRect(x: 2000, y: 400, width: 600, height: 400)
+        ]
+        let corrected = AppStateManager.correctedRestoredFrames(saved, screens: [screen],
+                                                                closed: ["browser"])
+        XCTAssertEqual(corrected["main"], saved["main"])
+        XCTAssertTrue(WindowPlacement.isReachable(corrected["browser"]!, screens: [screen]))
+    }
+
     /// A cluster taller than the display cannot be saved by one offset. It anchors to the visible
     /// top — where the title bars are — and whatever is still outside is moved on its own, accepting
     /// overlap, because overlapping windows are preferable to hidden ones.

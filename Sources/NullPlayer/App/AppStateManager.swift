@@ -923,26 +923,30 @@ class AppStateManager {
         // docked as a unit and only a single shared offset brings it back as one. Only pass saved
         // frames if the UI mode matches; otherwise use nil (default positions).
         var savedFrames: [String: NSRect] = [:]
+        var closedKeys = Set<String>()
         if modeMatches {
-            let sources: [(String, String?)] = [
-                ("main", state.mainWindowFrame),
-                ("playlist", state.playlistWindowFrame),
-                ("equalizer", state.equalizerWindowFrame),
-                ("browser", state.plexBrowserWindowFrame),
-                ("projectM", state.projectMWindowFrame),
-                ("equalizerStudio", state.equalizerStudioWindowFrame)
+            let sources: [(String, String?, Bool)] = [
+                ("main", state.mainWindowFrame, true),
+                ("playlist", state.playlistWindowFrame, state.isPlaylistVisible),
+                ("equalizer", state.equalizerWindowFrame, state.isEqualizerVisible),
+                ("browser", state.plexBrowserWindowFrame, state.isPlexBrowserVisible),
+                ("projectM", state.projectMWindowFrame, state.isProjectMVisible),
+                ("equalizerStudio", state.equalizerStudioWindowFrame, state.isEqualizerStudioVisible)
             ] + WindowManager.CenterStackFeature.allCases.map {
-                ($0.stateKey, state[keyPath: $0.savedFrame])
+                ($0.stateKey, state[keyPath: $0.savedFrame], state[keyPath: $0.savedVisibility])
             }
-            for (key, string) in sources {
+            for (key, string, isOpen) in sources {
                 guard let rect = string.flatMap({ NSRectFromString($0) }), rect != .zero else { continue }
                 savedFrames[key] = rect
+                if !isOpen { closedKeys.insert(key) }
             }
         }
 
         // Every family. Only a session with a window whose top-left corner is off every screen is
         // touched, so a window parked mostly past an edge is restored verbatim.
-        let restoredFrames = Self.correctedRestoredFrames(savedFrames, screens: Self.currentScreenFrames())
+        let restoredFrames = Self.correctedRestoredFrames(savedFrames,
+                                                          screens: Self.currentScreenFrames(),
+                                                          closed: closedKeys)
         if restoredFrames != savedFrames {
             NSLog("AppStateManager: restored session was off screen — corrected %d frame(s)",
                   restoredFrames.filter { savedFrames[$0.key] != $0.value }.count)
@@ -1259,9 +1263,20 @@ class AppStateManager {
     ///
     /// Nothing moves unless some frame fails `WindowPlacement.isReachable`, so a session whose
     /// windows are all reachable — parked ones included — comes back exactly as saved.
+    ///
+    /// `closed` names frames remembered for windows that will not open with the session. They are
+    /// not part of the docked group, so each is corrected on its own and never moves an open one.
     static func correctedRestoredFrames(_ frames: [String: NSRect],
-                                        screens: [NSRect]) -> [String: NSRect] {
+                                        screens: [NSRect],
+                                        closed: Set<String> = []) -> [String: NSRect] {
         guard !screens.isEmpty, !frames.isEmpty else { return frames }
+        if !closed.isEmpty {
+            var corrected = correctedRestoredFrames(frames.filter { !closed.contains($0.key) }, screens: screens)
+            for (key, frame) in frames where closed.contains(key) {
+                corrected[key] = correctedRestoredFrames([key: frame], screens: screens)[key]
+            }
+            return corrected
+        }
 
         let stranded = frames.values.contains { !WindowPlacement.isReachable($0, screens: screens) }
         guard stranded else { return frames }
