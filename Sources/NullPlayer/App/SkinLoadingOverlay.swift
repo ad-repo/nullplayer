@@ -39,10 +39,18 @@ final class SkinLoadingOverlay {
         }
     }
 
-    func hold() -> Hold {
+    /// A hold; with `atMost`, released by itself after that many seconds if nothing has released it.
+    func hold(atMost seconds: TimeInterval? = nil) -> Hold {
         show()
-        return Hold()
+        let hold = Hold()
+        if let seconds {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { hold.release() }
+        }
+        return hold
     }
+
+    /// Whether any run or hold has the loader up.
+    var isShowing: Bool { depth > 0 }
 
     func show() {
         depth += 1

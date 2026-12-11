@@ -16,10 +16,10 @@ final class AIMPSkinRenderScaleTests: XCTestCase {
     }
 
     func testAFrameOverTheLimitDrawsAtOneNotBetween() {
-        // 1558 × 1086 at 2 is ~5.6 Mpx, over 4 Mpx: 1, not the 1.54 in between.
-        let izon = CGSize(width: 1558, height: 1086)
-        XCTAssertEqual(AIMPSkinPolicy.renderScale(2, displaySize: izon, cap: cap), 1)
-        XCTAssertEqual(AIMPSkinPolicy.renderScale(1.54, displaySize: izon, cap: cap), 1)
+        // IZOT's 1558 × 1086 at 2 is ~6.8 Mpx, over 4 Mpx: 1, not the 1.54 in between.
+        let izot = CGSize(width: 1558, height: 1086)
+        XCTAssertEqual(AIMPSkinPolicy.renderScale(2, displaySize: izot, cap: cap), 1)
+        XCTAssertEqual(AIMPSkinPolicy.renderScale(1.54, displaySize: izot, cap: cap), 1)
     }
 
     func testTheLimitIsOnTheDeviceFrame() {

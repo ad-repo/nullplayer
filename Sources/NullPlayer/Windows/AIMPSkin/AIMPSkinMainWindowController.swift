@@ -27,8 +27,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private var waveformTask: Task<Void, Never>?
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
-    /// A skin can take seconds to load: the loader shows meanwhile.
-    let skinLoad = SkinLoadTask(showsLoader: true)
+    /// A skin can take seconds to load: the loader shows meanwhile, for at most `loadWait`.
+    let skinLoad = SkinLoadTask(showsLoaderForAtMost: AIMPSkinMainWindowController.loadWait)
+    /// How long the first skin may load before the window shows anyway, saying so: IZOT loads in
+    /// about 5 s, and a load that hangs must not leave the window invisible.
+    static let loadWait: TimeInterval = 30
     /// The skin's level meters: each channel's RMS with VU ballistics, from the stereo tap.
     private let levelModel = PeppyMeterLevelModel(consumerId: "aimpSkinLevels")
     /// The player as this skin session sees it; a file size, the library's scan or a track's
@@ -109,6 +112,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // Unseen until the first skin (or the unskinned panel) is presented: the loader stands in,
         // not the empty panel.
         window.alphaValue = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.loadWait) { [weak self] in
+            guard let self, !self.skinPresented else { return }
+            self.skinView.message = "This AIMP skin is still loading…"
+            self.window?.alphaValue = 1
+        }
         reloadSelectedSkin()
     }
 
@@ -221,11 +229,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
-        let claim = hold ? SkinLoadingOverlay.shared.hold() : nil
+        let claim = hold ? SkinLoadingOverlay.shared.hold(atMost: 10) : nil
         firstFrameHold?.release()
         firstFrameHold = claim
-        guard let claim else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { claim.release() }
     }
 
     /// One skin at a time: the outgoing one stops and its windows go, then the incoming one (none

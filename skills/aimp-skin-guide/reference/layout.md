@@ -27,10 +27,10 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
    playlist laid out last before it (`withScrollBars`).
 3. **Painted.** `AIMPSkinPainter` draws the laid-out tree, pictures layer then controls layer,
    switching once on each control's `Look`, on `AIMPSkinCanvas`'s primitives. All on the CPU, so a
-   frame's cost is its area: it draws at the UI size times the backing scale, capped at 2
-   (`AIMPSkinMainView.renderScale`, decided by `AIMPSkinPolicy.renderScale`), and at 1 when that frame would pass `AIMPSkinPolicy.maximumFramePixels`
-   (4 Mpx), never at a scale in between, which resamples every picture (IZOT: 16 fps at 2, 13 at
-   1.54, 30 at 1). The big photo decks (a natural size over 1 Mpx: most `-4K` decks, Revox, Teac,
+   frame's cost is its area: it draws at the UI size times the backing scale, capped at 2, and at 1
+   when that frame would pass `maximumFramePixels` (4 Mpx), never at a scale in between, which
+   resamples every picture (IZOT: 16 fps at 2, 13 at 1.54, 30 at 1). The decision is
+   `AIMPSkinPolicy.renderScale`, which `AIMPSkinMainView.renderScale` asks. The big photo decks (a natural size over 1 Mpx: most `-4K` decks, Revox, Teac,
    Mayak, IZOT, 44 of the corpus) draw at 1 and are scaled up on screen.
 4. **Read.** The frame's click targets, tooltips, named rects, pointer handlers, gauges and search
    font come from the tree (`AIMPSkinLayout.Tree.offers`), not from drawing. A window's natural
