@@ -2,7 +2,7 @@
 # Reads the live Skins menu, through the app's MCP server, and emits the sweep list as TSV:
 #   system <TAB> submenu <TAB> skin name <TAB> output label
 # Enumerating the menu (rather than the skins folders) is what keeps this correct as skins are
-# added or removed. The skin name is the menu item's title, trimmed: what `mcp_skin` picks by.
+# added or removed. The skin name is the menu item's title, trimmed: what `mcp_pick_row` picks by.
 cd "$(dirname "$0")"
 EXCLUDE_FILE="${1:-../exclude.txt}"
 # The debug build you launched, never the installed app — see `app-control` Rule zero.

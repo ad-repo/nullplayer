@@ -79,7 +79,7 @@ open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2==101' | grep -c .; }
 
 ensure_open() {
   if ! item_open; then
-    mcp window "$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "show": True}))' "$ITEM")" >/dev/null || die "toggle $ITEM"
+    mcp_window_show "$ITEM" >/dev/null || die "toggle $ITEM"
     sleep 5
   fi
   find_window || die "cannot find the $ITEM window"
@@ -166,7 +166,7 @@ $CUR_SKIN|$before"
     skin=$(mcp_current | cut -f2)
   else
     # Returns once the skin has loaded.
-    mcp_skin "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
+    mcp_pick_row "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
     sleep 2
   fi
   CUR_SKIN=${skin:-?$sub}; CUR_SUB=$sub

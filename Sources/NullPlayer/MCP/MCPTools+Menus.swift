@@ -9,7 +9,7 @@ extension MCPTools {
     /// Each menu tool's menu, so a filter in one can point at matches in the others. The tool's
     /// name is set once, here.
     static let windowMenu = MCPMenu.Source(tool: "window", all: {
-        $0.item.tag == ContextMenuBuilder.windowToggleTag && $0.item.action != #selector(MenuActions.toggleMainWindow)
+        WindowToggleItem.isWindowToggle($0.item) && $0.item.action != #selector(MenuActions.toggleMainWindow)
     }) { ContextMenuBuilder.buildMenuBarWindowsMenu() }
     static let skinMenu = MCPMenu.Source(tool: "skin", settle: MCPSkinLoad.settle) { ContextMenuBuilder.buildMenuBarUIMenu() }
     static let visualizationMenu = MCPMenu.Source(tool: "visualization") { ContextMenuBuilder.buildMenuBarVisualsMenu() }
@@ -62,8 +62,9 @@ enum MCPMenu {
     /// view. An ellipsis in the title ("Custom… (1.10×)", "Play File…") means a dialog for a person,
     /// and those, plus `dialogSelectors`, are left out; a skin file's own name is never one (an
     /// Audion face is called "drop...").
+    /// `includeDisabled` also lists the rows that are greyed out (a window shown behind a skin).
     @MainActor
-    static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true) -> [Entry] {
+    static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true, includeDisabled: Bool = false) -> [Entry] {
         menu.delegate?.menuNeedsUpdate?(menu)
         // Only a menu's top level picks a branch (the Skins menu's family on screen); deeper, a
         // ticked submenu means something else (the cube's face in front), and every face is live.
@@ -73,11 +74,12 @@ enum MCPMenu {
             let title = item.title.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { continue }
             if let submenu = item.submenu {
-                result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on))
+                result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on),
+                                  includeDisabled: includeDisabled)
                 continue
             }
-            guard item.isEnabled, item.view == nil,
-                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.picked(item) != nil,
+            guard item.isEnabled || includeDisabled, item.view == nil,
+                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.isSkinPick(item),
                   !excludedTitles.contains(title),
                   let action = item.action, !dialogSelectors.contains(action) else { continue }
             result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
@@ -116,8 +118,14 @@ enum MCPMenu {
         entry.item.state == .on ? "✓ \(entry.path)" : entry.path
     }
 
+    /// Skin and window changes land on the next turns of the main loop.
+    @MainActor
+    static func settleMainLoop() async {
+        try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+
     /// One menu a tool can read: the tool's name, how to build the menu afresh, what a pick waits
-    /// for before it answers (`settle`, a short pause for the main loop when not given), and the rows
+    /// for before it answers (`settle`, `settleMainLoop` when not given), and the rows
     /// `name:"all"` sets at once (`all`; nil when the tool has no such group).
     struct Source {
         let tool: String
@@ -131,8 +139,7 @@ enum MCPMenu {
             self.menu = menu
             self.all = all
             self.settle = settle ?? { _ in
-                // Skin and window changes land on the next turns of the main loop.
-                try? await Task.sleep(nanoseconds: 300_000_000)
+                await MCPMenu.settleMainLoop()
                 return ""
             }
         }
@@ -206,11 +213,16 @@ enum MCPMenu {
         while let entry = entries(menu()).first(where: {
             group($0) && ($0.item.state == .on) != want && !fired.contains($0.path)
         }) {
-            NSApplication.shared.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
-            _ = try await settle(entry)
+            _ = try await fire(entry, menu: menu, settle: settle)
             fired.append(entry.path)
         }
-        return fired.isEmpty ? "Nothing to change." : "Done: \(want ? "showed" : "hid") \(fired.joined(separator: ", "))."
+        // A row greyed out while its window is open (a skin-drawn surface) cannot be changed here.
+        let stuck = entries(menu(), includeDisabled: true).filter {
+            group($0) && ($0.item.state == .on) != want && !$0.item.isEnabled
+        }.map(\.path)
+        var reply = fired.isEmpty ? "Nothing to change." : "Done: \(want ? "showed" : "hid") \(fired.joined(separator: ", "))."
+        if !stuck.isEmpty { reply += " Not changed, disabled while open: \(stuck.joined(separator: ", "))." }
+        return reply
     }
 
     /// The rows whose path contains `filter`; "current" (or ✓) for the live ticked ones.
@@ -227,7 +239,7 @@ enum MCPMenu {
     @MainActor
     static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu,
                      settle: @MainActor (Entry) async throws -> String) async throws -> String {
-        NSApplication.shared.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
+        NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
         let settled = try await settle(entry)
         let after = entries(menu()).first { $0.path == entry.path }
         return "Done: \(entry.path)" + (after.map { $0.item.state == .on ? " ✓" : "" } ?? "") + settled

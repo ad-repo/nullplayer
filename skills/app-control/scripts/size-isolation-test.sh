@@ -102,7 +102,7 @@ resize_analyser() {
 
 # A skin pick returns once the skin has loaded; a family switch returns before the family's own
 # skin has, so it keeps its wait.
-switch_skin() { mcp_skin "Media Player" "$1" >/dev/null || die "Skins > Media Player > $1"; sleep 2; }
+switch_skin() { mcp_pick_row "Media Player" "$1" >/dev/null || die "Skins > Media Player > $1"; sleep 2; }
 switch_mode() { mcp_family "$1" >/dev/null || die "Skins > $1 > Switch to"; sleep 10; }
 
 echo "== launch $A"

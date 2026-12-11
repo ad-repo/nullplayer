@@ -187,8 +187,8 @@ $C play '{"query":"kid a"}'; $C now_playing
   the user's browser. Prefer it to `menu.applescript` for setup.
 - **Scripts source `scripts/lib/mcp.sh`** with `PID` set to the build they launched: `mcp <tool>
   '<json>'` (fails on an error reply, and refuses unless that pid is the one listening on the MCP
-  port, so the installed app is never driven), `mcp_skin <family> <skin>` (an exact row, by ref),
-  `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_windows_off`. `capture.sh`, `enumerate_skins.sh`,
+  port, so the installed app is never driven), `mcp_pick_row <family> <skin>` (an exact row, by ref),
+  `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_window_show`, `mcp_windows_off`. `capture.sh`, `enumerate_skins.sh`,
   `groupshot.py`, `size-isolation-test.sh` and `skin-mode-switch-test.sh` drive the app through it;
   the window census and interaction matrix use it to clear windows, and keep the menu toggles they test.
 - **A skin pick waits for the load.** For a skin file that loads after the click (`.wal`, `.wmz`,

@@ -116,7 +116,7 @@ that skin decided.
 | `reframe.sh` | Centres the visible artwork on the white frame; owns the two framing rules |
 | `makegif.sh` | Assembles the GIF at an exact cycle length |
 | `../../app-control/scripts/winhelper` | Window enumeration, and real `CGEvent` clicks, hovers and drags. Owned by `app-control` |
-| `../../app-control/scripts/lib/mcp.sh` | `mcp_skin`, `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_windows_off` over the app's MCP server, refusing unless the server is the pid you launched. Owned by `app-control` |
+| `../../app-control/scripts/lib/mcp.sh` | `mcp_pick_row`, `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_windows_off` over the app's MCP server, refusing unless the server is the pid you launched. Owned by `app-control` |
 
 `capture.sh` writes `manifest_<stamp>.tsv` next to the images recording, per skin: status, window
 size, artwork size, which framing rule fired, and the output path. **Read the manifest rather than

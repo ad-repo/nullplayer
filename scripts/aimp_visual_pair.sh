@@ -49,11 +49,16 @@ for file in "$@"; do
   id=$("$WH" windows --pid "$PID" | awk -F'\t' '$2 == 0 && $8 == "NullPlayer — AIMP" { print $1; exit }')
   [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
   "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
-  read -r size share bbox < <(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
-    --track "$(basename "${TRACK%.*}")" 2>&1)
+  res=$(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
+    --track "$(basename "${TRACK%.*}")" 2>&1); st=$?
+  # A failed or unexpected run is a broken measurement, never a result: its output goes in the bbox column.
+  if [ "$st" -ne 0 ]; then row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; continue; fi
+  read -r size share bbox <<< "$res"
+  measured='^(same|[0-9]+x[0-9]+/[0-9]+x[0-9]+) [0-9]+\.[0-9]+% (None|\(.*\))$'
   case "$size" in
     unaligned|covered) row "$base" "$ext" "aimp-$size" "$share" ;;
-    *) row "$base" "$ext" ok "$size" "$share" "$bbox" ;;
+    *) if [[ $res =~ $measured ]]; then row "$base" "$ext" ok "$size" "$share" "$bbox"
+       else row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; fi ;;
   esac
 done
 "$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1

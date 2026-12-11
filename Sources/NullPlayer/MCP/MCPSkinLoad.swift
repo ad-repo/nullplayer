@@ -16,8 +16,7 @@ enum MCPSkinLoad {
     @MainActor
     static func settle(_ entry: MCPMenu.Entry) async throws -> String {
         guard let isPicked = picked(entry.item) else {
-            // Changes that land on the next turns of the main loop.
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            await MCPMenu.settleMainLoop()
             return ""
         }
         let deadline = Date().addingTimeInterval(limit)
@@ -30,6 +29,10 @@ enum MCPSkinLoad {
         let onScreen = shown.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "the family's fallback"
         throw MCPToolError("\(entry.path) did not load within \(Int(limit)) s; on screen: \(onScreen).")
     }
+
+    /// Whether `item` is a skin pick whose load `settle` waits for.
+    @MainActor
+    static func isSkinPick(_ item: NSMenuItem) -> Bool { picked(item) != nil }
 
     /// Whether a loaded skin's path is the one `item` picks, for an item whose load can finish after
     /// the click; nil for any other item. The family's Skins menu puts the archive or the skin's name

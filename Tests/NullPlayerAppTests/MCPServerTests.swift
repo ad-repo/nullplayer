@@ -249,6 +249,7 @@ final class MCPServerTests: XCTestCase {
     }
 
     func testAllSetsEveryRowOfTheGroupOnceAndLeavesTheRestAlone() async throws {
+        _ = NSApplication.shared  // fire sends through NSApp, which exists once the application does
         final class Windows: NSObject {
             var shown: [String: Bool] = ["Playlist": true, "EQ": true, "Stuck": true, "Shadows": true]
             @objc func flip(_ sender: NSMenuItem) { if sender.title != "Stuck" { shown[sender.title]?.toggle() } }
@@ -260,18 +261,33 @@ final class MCPServerTests: XCTestCase {
                 let item = NSMenuItem(title: title, action: #selector(Windows.flip(_:)), keyEquivalent: "")
                 item.target = windows
                 item.state = windows.shown[title]! ? .on : .off
-                item.tag = title == "Shadows" ? 0 : ContextMenuBuilder.windowToggleTag
+                item.tag = title == "Shadows" ? 0 : WindowToggleItem.tag
                 menu.addItem(item)
             }
             return menu
         }
-        let reply = try await MCPMenu.setAll({ $0.item.tag == ContextMenuBuilder.windowToggleTag }, to: false,
+        let reply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
                                              menu: menu, settle: { _ in "" })
         XCTAssertEqual(reply, "Done: hid Playlist, EQ, Stuck.", "a row that never changes is fired once, not forever")
         XCTAssertEqual(windows.shown, ["Playlist": false, "EQ": false, "Stuck": true, "Shadows": true])
-        let again = try await MCPMenu.setAll({ $0.item.tag == ContextMenuBuilder.windowToggleTag && $0.item.title != "Stuck" },
+        let again = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) && $0.item.title != "Stuck" },
                                              to: false, menu: menu, settle: { _ in "" })
         XCTAssertEqual(again, "Nothing to change.")
+
+        // A window a skin draws is greyed out while open: the reply names it rather than claiming success.
+        let greyed: @MainActor () -> NSMenu = {
+            let menu = NSMenu()
+            let item = NSMenuItem(title: "Surface", action: #selector(Windows.flip(_:)), keyEquivalent: "")
+            item.target = windows
+            item.tag = WindowToggleItem.tag
+            item.state = .on
+            item.isEnabled = false
+            menu.addItem(item)
+            return menu
+        }
+        let stuckReply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
+                                                  menu: greyed, settle: { _ in "" })
+        XCTAssertEqual(stuckReply, "Nothing to change. Not changed, disabled while open: Surface.")
     }
 
     func testMenuRowsSkipDialogsAndFilterByTextOrTick() {

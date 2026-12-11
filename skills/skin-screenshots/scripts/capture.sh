@@ -83,7 +83,7 @@ while IFS=$'\t' read -r sys sub item label; do
   # skin on screen named: a skin that fails to load leaves the family's fallback up, so it is
   # never shot under this name. A skin that pegs the main thread (211786-Cpro, 2026-10-11) times
   # the call out at 90 s.
-  if ! reply=$(mcp_skin "$sub" "$item" 2>&1); then
+  if ! reply=$(mcp_pick_row "$sub" "$item" 2>&1); then
     case "$reply" in
       *"did not load"*) echo "NOT-LOADED"; rec "$label" "$sys" "$item" not-loaded "" "" "" "" "$want" ;;
       *) echo "PICK-FAIL"; rec "$label" "$sys" "$item" pick-fail "" "" "" "" "$want" ;;
@@ -146,7 +146,7 @@ done < "$LIST"
 # every player window shut. The last skin swept saves only when the app switches away from it, so
 # switch to the skin checked before the run first, and let that save land before clearing.
 if [ -n "$touched" ] && [ -n "$startskin" ]; then
-  mcp_skin "$startfam" "$startskin" >/dev/null 2>&1; sleep 4
+  mcp_pick_row "$startfam" "$startskin" >/dev/null 2>&1; sleep 4
 fi
 cleared=0
 while IFS= read -r sid; do
