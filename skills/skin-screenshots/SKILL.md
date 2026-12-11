@@ -10,7 +10,7 @@ description: Capture one centred main-window screenshot per skin across every sk
 > Sonique (`.sgf`) and AIMP (debug builds): `enumerate_skins.sh` emits every skin in their Skins submenus, and
 > `capture.sh` photographs each entry it emits. To launch, configure, drive,
 > screenshot or test the running app — for any reason other than assembling that GIF — see
-> **`app-control`**. It owns `winhelper` and `menu.applescript`, which this sweep only borrows.
+> **`app-control`**. It owns `winhelper` and `lib/mcp.sh` (the app's MCP server, for scripts), which this sweep only borrows.
 
 Photographs the **main window only**, one frame per skin, across every skin system, centres each
 on an identical white frame, and builds a slideshow GIF whose cycle is exactly the length you ask for.
@@ -51,9 +51,8 @@ and left 50–100 wasted shots plus a frustrated operator. Rules:
   what is still wrong, and ask before any further run. A new quirk is a reason to stop, not to rerun.
 - **Retake only the rows that are wrong**, with `--only` or a short list, never a whole family again.
   Look at each raw shot first: a manifest `ok` can still be the wrong tab or even the wrong skin.
-- **Stopping a sweep:** `pkill -f '\./capture\.sh'; pkill -f menu.applescript` (with or without
-  `--list`), then confirm with
-  `pgrep -fl "capture.sh|menu.applescript"` that nothing is left. The process runs as `./capture.sh`,
+- **Stopping a sweep:** `pkill -f '\./capture\.sh'` (with or without `--list`), then confirm with
+  `pgrep -fl capture.sh` that nothing is left. The process runs as `./capture.sh`,
   so a pattern with the script's path matches nothing, and the "stopped" sweep keeps running beside
   the next one. Two sweeps at once switch skins under each other and save shots under the wrong
   name (`cPro_Relax.png` held HiFi 73).
@@ -67,13 +66,13 @@ main window**, plus their own widgets (Video, Visualization, Browser, BrowserPro
 skin's block of the Windows menu. Detect them by `skin.xml` mentioning `cpro` or `bento`, not by the
 name: Blue_Tech and Gothic_Metal_v2_1 are cPro skins.
 
-- **Never `closeaux` them.** Closing Library/Playlist closes those tabs, and the skin falls back to an
-  empty black **Video** tab. `capture.sh` skips `closeaux` for these skins.
+- **Never close every window on them** (`mcp_windows_off`). Closing Library/Playlist closes those
+  tabs, and the skin falls back to an empty black **Video** tab. `capture.sh` closes nothing for these skins.
 - **Bring the Library tab to the front:** toggling Windows ▸ Library Browser off and on (on if it was
   closed) makes its tab active with every tab kept. `capture.sh` does this before each cPro shot.
   Never photograph the Video tab.
 - `cPro__Contemporary_Vision_1_1_1` pegs the app (~140% CPU) with the library open, and every menu
-  call after it times out (`MENU-FAIL` on the next skins). Shoot it last, on its own.
+  call after it times out (`MENU-FAIL`, now `pick-fail`, on the next skins). Shoot it last, on its own.
 
 ## Window closes are saved per skin
 
@@ -112,12 +111,12 @@ that skin decided.
 | Script | Role |
 |---|---|
 | `preflight.sh` | Blocks a sweep in a known-bad state; prints the four checks only a human can make |
-| `enumerate_skins.sh` | Reads the live Skins menu → `system / submenu / item / label` TSV, minus `../exclude.txt`. So its `.wal` set is the user's installs in `WinampModernSkins/`, not the `.wal` test corpus (`WinampModernCorpus/`, see `winamp-modern-skin-guide/reference/harness.md`). Past 40 skins a list is grouped into A–Z submenus (while **Group Skins Alphabetically** is on, the default), which `menu.applescript` `list`, `current` and `skin` read in place |
+| `enumerate_skins.sh` | Reads the live Skins menu over MCP (`mcp_skin_rows`) → `system / submenu / skin / label` TSV, minus `../exclude.txt`. So its `.wal` set is the user's installs in `WinampModernSkins/`, not the `.wal` test corpus (`WinampModernCorpus/`, see `winamp-modern-skin-guide/reference/harness.md`). Past 40 skins a list is grouped into A–Z submenus (while **Group Skins Alphabetically** is on, the default); a skin row is `Family › Skin` or `Family › <one character> › Skin`, anything else a setting |
 | `capture.sh` | The sweep: mode switch, skin select, settle, capture, reframe, manifest |
 | `reframe.sh` | Centres the visible artwork on the white frame; owns the two framing rules |
 | `makegif.sh` | Assembles the GIF at an exact cycle length |
 | `../../app-control/scripts/winhelper` | Window enumeration, and real `CGEvent` clicks, hovers and drags. Owned by `app-control` |
-| `../../app-control/scripts/menu.applescript` | The `mode` / `skin` / `list` / `current` / `family` / `closeaux` menu verbs, addressed by pid. Owned by `app-control` |
+| `../../app-control/scripts/lib/mcp.sh` | `mcp_pick_row`, `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_windows_off` over the app's MCP server, refusing unless the server is the pid you launched. Owned by `app-control` |
 
 `capture.sh` writes `manifest_<stamp>.tsv` next to the images recording, per skin: status, window
 size, artwork size, which framing rule fired, and the output path. **Read the manifest rather than
@@ -133,8 +132,7 @@ Each one produced a batch of confident-looking wrong images before it was unders
 Clicking a skin name switches into that skin's system when another is on screen, in every family.
 Before 0.31.2 Classic switched only from Original/Metal and Modern never did, and the sweep silently
 re-photographed the previous system's window under the new system's names — 30 frames of
-Original-Metal labelled `modern_*`. Check `menu.applescript family <pid>` names the system you meant
-before capturing.
+Original-Metal labelled `modern_*`. Check `mcp_current` names the family you meant before capturing.
 
 ### 2. Window geometry is not a "skin loaded" signal
 
@@ -142,9 +140,10 @@ A heavy `.wal` leaves the previous window on screen, unchanged, for seconds whil
 for geometry to be *stable* therefore photographs the **old** skin, and reports its size. `Big Bento
 Modern` measured 250×207 — Anexa's size, the skin before it — when it is really 1800×1169.
 
-Wait for the geometry to **change** first (proof the new skin took), then for it to settle, then the
-`--settle` pause. Where the app's log is reachable, `WinampModern surfaces [<file>.wal]` is the
-authoritative per-skin load marker — see `winamp-modern-skin-guide/reference/harness.md`.
+`capture.sh` picks through MCP, whose `skin` reply returns only once the skin on screen is the one
+picked (`MCPSkinLoad`: no load holds the loader, and `WindowManager.hostedSkinIdentity` names the
+file), then sits out the `--settle` pause. A skin that fails to load leaves the fallback up and the
+pick fails after 60 s (`not-loaded`), so it is never shot under its name.
 
 ### 3. Centre the artwork, not the window rect
 
@@ -186,19 +185,18 @@ the sweep makes times out and it restores on the next launch too (2026-10-11).
 
 `capture.sh` matches the main window by its **exact** title for the family (`main_title`), never by
 prefix: `NullPlayer Analyzer`, `NullPlayer Art` and the WMP view windows all start with `NullPlayer`.
-`closeaux` runs before every shot (except cPro/Bento, above); it skips checked-but-disabled toggles,
-which a skin pins open and which otherwise left the Windows menu hanging over the screen.
+`mcp_windows_off` runs before every shot (except cPro/Bento, above): MCP `window {name:"all",
+show:false}` hides every row the Windows menu tags as a window (`ContextMenuBuilder.windowToggleTag`)
+but Main Window, and skips checked-but-disabled ones, which a skin pins open.
 Per row it records `no-main`, `ambiguous` (two windows with the title) or `extra-windows` (anything
-else still on screen after `closeaux`) and does not shoot; the manifest carries the title and window
-id of every row. "Loaded" is the Skins menu naming the skin as checked, plus the log's
-`WinampModern surfaces [...]` line for `.wal`, `SoniqueSkin: loaded` for `.sgf` and `AIMPSkin: loaded` for AIMP (`--log`, default `$NULLPLAYER_LOG` or `/tmp/np.log`).
+else still on screen after that) and does not shoot; the manifest carries the title and window
+id of every row. A pick MCP refuses is `pick-fail`; one that never loads is `not-loaded`.
 `capture.sh` reads `skinWindowShadows` before every shot, records it in the manifest, and **stops the run**
-with `shadows-off` rather than shoot without a shadow. (`closeaux` used to click Window Shadows off
-because it is a checked item in the Windows menu; it now closes window toggles only.)
+with `shadows-off` rather than shoot without a shadow. (The AppleScript `closeaux` this replaced
+once clicked Window Shadows off because it is a checked item in the Windows menu; the window tag
+keeps settings out.)
 Settle after that is per family (0.5 s; Sonique 0 — it does not animate; WMP 15 s; Winamp Modern 13 s), `--settle` overrides it and
 `settle.tsv` (skin, seconds) overrides both for long-intro skins.
-The log is used only when it holds a line from the running pid. A log another launch wrote never
-gains the marker, and every `.wal` sat out the 30 s marker wait on top of the settle (2026-11-04).
 
 **Skins with an accessory window.** A few skins leave a second window on screen by design (2026-10-11:
 `wmp_Jewel` → `remoteView`, `wmp_livin_it_skate` → `displayView`, `modern_Shield_Amp` → a 20x20
@@ -216,8 +214,8 @@ Classic → Original → Original-Metal → Modern → Media Player → Audion F
 ## Audion faces
 
 Panic's archive is 856 faces, so a whole-menu sweep is about two hours of Audion alone; pick a set
-with `--only` or `../exclude.txt`. Face names can start or end with a space (five do), so `list`
-prints one name per line and `enumerate_skins.sh` never trims: trimming made those rows `MENU-FAIL`.
+with `--only` or `../exclude.txt`. Face names can start or end with a space (five do); MCP trims
+menu titles, and picks the trimmed name by its exact row, so `enumerate_skins.sh` emits them trimmed.
 
 ## Sonique skins
 

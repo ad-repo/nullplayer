@@ -8,15 +8,17 @@ extension MCPTools {
 
     /// Each menu tool's menu, so a filter in one can point at matches in the others. The tool's
     /// name is set once, here.
-    static let windowMenu = MCPMenu.Source(tool: "window") { ContextMenuBuilder.buildMenuBarWindowsMenu() }
-    static let skinMenu = MCPMenu.Source(tool: "skin") { ContextMenuBuilder.buildMenuBarUIMenu() }
+    static let windowMenu = MCPMenu.Source(tool: "window", all: {
+        WindowToggleItem.isWindowToggle($0.item) && $0.item.action != #selector(MenuActions.toggleMainWindow)
+    }) { ContextMenuBuilder.buildMenuBarWindowsMenu() }
+    static let skinMenu = MCPMenu.Source(tool: "skin", settle: MCPSkinLoad.settle) { ContextMenuBuilder.buildMenuBarUIMenu() }
     static let visualizationMenu = MCPMenu.Source(tool: "visualization") { ContextMenuBuilder.buildMenuBarVisualsMenu() }
     static let optionMenu = MCPMenu.Source(tool: "option") { ContextMenuBuilder.buildOptionsMenu() }
     static let menuSources = [windowMenu, skinMenu, visualizationMenu, optionMenu]
 
     static let window = MCPMenu.tool(
         menu: windowMenu,
-        description: "Show or hide a window (playlist, equalizer, library, visualizations...). No arguments lists them, ✓ = shown. Example: window {name:\"playlist\", show:true}",
+        description: "Show or hide a window (playlist, equalizer...); name \"all\" is every one but main. ✓ = shown. Example: window {name:\"playlist\", show:true}",
         noun: "window", toggle: "show")
 
     static let skin = MCPMenu.tool(
@@ -58,9 +60,11 @@ enum MCPMenu {
 
     /// The items that do something when chosen: titled, enabled, with an action and no custom
     /// view. An ellipsis in the title ("Custom… (1.10×)", "Play File…") means a dialog for a person,
-    /// and those, plus `dialogSelectors`, are left out.
+    /// and those, plus `dialogSelectors`, are left out; a skin file's own name is never one (an
+    /// Audion face is called "drop...").
+    /// `includeDisabled` also lists the rows that are greyed out (a window shown behind a skin).
     @MainActor
-    static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true) -> [Entry] {
+    static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true, includeDisabled: Bool = false) -> [Entry] {
         menu.delegate?.menuNeedsUpdate?(menu)
         // Only a menu's top level picks a branch (the Skins menu's family on screen); deeper, a
         // ticked submenu means something else (the cube's face in front), and every face is live.
@@ -70,11 +74,13 @@ enum MCPMenu {
             let title = item.title.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { continue }
             if let submenu = item.submenu {
-                result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on))
+                result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on),
+                                  includeDisabled: includeDisabled)
                 continue
             }
-            guard item.isEnabled, item.view == nil,
-                  !title.contains("..."), !title.contains("…"), !excludedTitles.contains(title),
+            guard item.isEnabled || includeDisabled, item.view == nil,
+                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.isSkinRow(item),
+                  !excludedTitles.contains(title),
                   let action = item.action, !dialogSelectors.contains(action) else { continue }
             result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
                                 isCurrent: live && item.state == .on))
@@ -112,10 +118,31 @@ enum MCPMenu {
         entry.item.state == .on ? "✓ \(entry.path)" : entry.path
     }
 
-    /// One menu a tool can read: the tool's name and how to build the menu afresh.
+    /// Skin and window changes land on the next turns of the main loop.
+    @MainActor
+    static func settleMainLoop() async {
+        try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+
+    /// One menu a tool can read: the tool's name, how to build the menu afresh, what a pick waits
+    /// for before it answers (`settle`, `settleMainLoop` when not given), and the rows
+    /// `name:"all"` sets at once (`all`; nil when the tool has no such group).
     struct Source {
         let tool: String
         let menu: @MainActor () -> NSMenu
+        let settle: @MainActor (Entry) async throws -> String
+        let all: (@MainActor (Entry) -> Bool)?
+
+        init(tool: String, settle: (@MainActor (Entry) async throws -> String)? = nil,
+             all: (@MainActor (Entry) -> Bool)? = nil, menu: @escaping @MainActor () -> NSMenu) {
+            self.tool = tool
+            self.menu = menu
+            self.all = all
+            self.settle = settle ?? { _ in
+                await MCPMenu.settleMainLoop()
+                return ""
+            }
+        }
     }
 
     /// A tool over one menu. No `name` lists it. A `name` or `ref` fires the closest item; with
@@ -123,6 +150,8 @@ enum MCPMenu {
     static func tool(menu source: Source, description: String, noun: String, toggle: String?) -> MCPTool {
         let name = source.tool
         let menu = source.menu
+        let settle = source.settle
+        let group = source.all
         var params: [MCPTool.Param] = [
             .init(name: "name", kind: .string, description: "The \(noun), loosely spelled, a ref, or \"random\" (one of filter's rows)"),
             .init(name: "filter", kind: .string, description: "List only rows containing this, or \"current\" for the ✓ ones; changes nothing"),
@@ -140,6 +169,12 @@ enum MCPMenu {
                                             empty: "No \(noun) choices\(args.string("filter").map { " matching \"\($0)\"" } ?? " right now").")
                 return list + elsewhere(args.string("filter"), besides: name)
             }
+            if let group, let toggle, ["all", "every", "everything"].contains(MCPMatch.normalize(typed)) {
+                guard let want = try args.bool(toggle) else {
+                    throw MCPToolError("Say \(toggle):true or \(toggle):false with name \"all\".")
+                }
+                return try await setAll(group, to: want, menu: menu, settle: settle)
+            }
             if ["random", "any", "surprise me", "shuffle"].contains(MCPMatch.normalize(typed)) {
                 // A list of choices (a letter's skins, a face's skins, an engine's presets), never a
                 // short setting group such as cPro-Cube › Size.
@@ -147,7 +182,7 @@ enum MCPMenu {
                 guard let entry = groups.values.filter({ $0.count >= 8 }).joined().filter({ $0.item.state != .on }).randomElement() else {
                     throw MCPToolError("Nothing to pick at random\(args.string("filter").map { " among rows matching \"\($0)\"" } ?? ""). Pass a filter such as \"Face 2\".")
                 }
-                return try await fire(entry, menu: menu)
+                return try await fire(entry, menu: menu, settle: settle)
             }
             var wanted = typed
             if let ref = Int(typed.trimmingCharacters(in: CharacterSet(charactersIn: "# "))) {
@@ -164,8 +199,33 @@ enum MCPMenu {
             if let toggle, let want = try args.bool(toggle), (entry.item.state == .on) == want {
                 return "\(entry.path) is already \(want ? "on" : "off")."
             }
-            return try await fire(entry, menu: menu)
+            return try await fire(entry, menu: menu, settle: settle)
         }
+    }
+
+    /// Fires every enabled row of `group` whose ✓ differs from `want`, one at a time on a fresh
+    /// menu, since one change can move another (a docked window closing with its neighbour). A row
+    /// is fired at most once, so one that never changes cannot hold the loop.
+    @MainActor
+    static func setAll(_ group: @MainActor (Entry) -> Bool, to want: Bool, menu: @MainActor () -> NSMenu,
+                       settle: @MainActor (Entry) async throws -> String) async throws -> String {
+        var fired: [String] = []
+        while let entry = entries(menu()).first(where: {
+            group($0) && ($0.item.state == .on) != want && !fired.contains($0.path)
+        }) {
+            _ = try await fire(entry, menu: menu, settle: settle)
+            fired.append(entry.path)
+        }
+        // A fired row can still be in the wrong state: it never changed, or it is greyed out while its
+        // window is open (a skin-drawn surface). The reply names only the rows that did change.
+        let unchanged = entries(menu(), includeDisabled: true).filter {
+            group($0) && ($0.item.state == .on) != want
+        }.map(\.path)
+        let changed = fired.filter { !unchanged.contains($0) }
+        if changed.isEmpty && unchanged.isEmpty { return "Nothing to change." }
+        var reply = changed.isEmpty ? "Nothing changed." : "Done: \(want ? "showed" : "hid") \(changed.joined(separator: ", "))."
+        if !unchanged.isEmpty { reply += " Not changed: \(unchanged.joined(separator: ", "))." }
+        return reply
     }
 
     /// The rows whose path contains `filter`; "current" (or ✓) for the live ticked ones.
@@ -180,11 +240,11 @@ enum MCPMenu {
     }
 
     @MainActor
-    static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu) async throws -> String {
+    static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu,
+                     settle: @MainActor (Entry) async throws -> String) async throws -> String {
         NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
-        // Skin and window changes land on the next turns of the main loop.
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        let settled = try await settle(entry)
         let after = entries(menu()).first { $0.path == entry.path }
-        return "Done: \(entry.path)" + (after.map { $0.item.state == .on ? " ✓" : "" } ?? "")
+        return "Done: \(entry.path)" + (after.map { $0.item.state == .on ? " ✓" : "" } ?? "") + settled
     }
 }

@@ -121,6 +121,54 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
     fewer).
 
+### Measured against AIMP 5.40 (77–84)
+
+Rows 77–84 come from pairing real AIMP 5.40 with NullPlayer on a 50-skin sample (10 `.acs5`, 12
+`.acs4`, 16 `.acs3`, 12 `.acs`), both playing `tone60.wav` for 10 s: `scripts/aimp_visual_pair.sh`
+(`reference/harness.md` § *Pairing AIMP with NullPlayer*), measured 2026-12-11 on
+`feature/mcp-workflows`. 39 skins paired, 3 had AIMP's main window covered by its own windows, 8
+did not align (row 84). Each figure is from that sample; corpus reach is unmeasured.
+
+77. **The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
+    playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
+    (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
+    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. What AIMP writes past 24 hours
+    (a day field?) is unverified.
+78. **Bitrate is cut, not rounded: 352 kbps where AIMP shows 353.** `tone60.wav` is 22,050 Hz mono
+    16-bit, 352.8 kbps; AIMP 5.40 writes `353 kbps` in every sample skin that shows it (the deck and
+    the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
+    (`estimatedBitrateKbps`), which every skin family reads, so rounding there changes the other
+    families too and needs the maintainer's say; rounding in the AIMP host alone does not.
+79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
+    `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
+    a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
+    `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
+    line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
+    (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
+    taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
+    926). Samples: those four.
+80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
+    the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
+    and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
+    4X, for granny V22.
+81. **The visualization display shows the skin's logo in AIMP, a spectrum in NullPlayer.** On a
+    fresh profile, playing, AIMP 5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's
+    triangle, Dark night's "Aimp", Yellow's "AIMP"); NullPlayer draws its analyser over it.
+    Unclassified: whether AIMP shows the logo because a fresh profile selects no visualization, or
+    always in that display, is not yet known (switch a visualization on in AIMP and pair again).
+82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
+    light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
+    which setting picks the scheme, and its default, is unread. See also Earlier items 3.
+83. **The first-run windows differ.** Xion Default Skin v0.8.7: AIMP docks the Equalizer under the
+    main window, NullPlayer the playlist. Akai GX-R60 & Akai AM-U11 & Speakers: AIMP shows the
+    playlist inside the deck's frame (2428 × 952 at 2×), NullPlayer the deck alone (2428 × 540).
+    Unclassified until the skin's own state for each is read.
+84. **The pairing misses a skin whose main window AIMP covers with its own.** 3 of 50 are
+    `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window opens in front
+    of the main one (Redly's Skin options, Terran's library frame). The 8 first reported
+    `aimp-unaligned` all pair since the capture box counts windows docked at an edge (PR #973).
+    **Done when** the pairing moves or closes the covering window in AIMP before the capture.
+
 ### Earlier items
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never

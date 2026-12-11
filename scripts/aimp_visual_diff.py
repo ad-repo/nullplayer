@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""One AIMP skin's main window as real AIMP draws it beside NullPlayer's, with the difference.
+
+  scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <title>
+
+<aimp windows.txt> is what scripts/aimp_oracle.sh printed for the skin, one line per captured window,
+`<skin> <n> <w> x <h> at <x>,<y> <title>`, with the captures `<skin>_<n>.png` beside it. AIMP's
+main window is the one captioned with the playing track (--track), else the largest.
+
+A Wine window's capture takes in the windows that overlap it: the main window's capture is the
+bounding box of it and every window touching it (an Equalizer docked to the deck). So the main
+window is cropped out of that box by the listed geometry, and the parts of other windows lying over
+it (the playlist on some decks) are masked out of the difference. A capture whose size is not that
+box at a whole backing scale is not compared (`unaligned`), nor is a main window more than half
+covered by others (`covered`).
+
+The sheet is AIMP | NullPlayer | difference (red where a pixel differs by more than TOL on any
+channel, masked areas grey); see-through pixels are composited over magenta on both sides first.
+Prints one line: `<size match> <differing %> <difference bbox>`, where the size match is `same` or
+`AIMPwxh/NPwxh` in pixels. Different sizes are compared over the shared top-left area, since a size
+difference is itself the finding.
+"""
+import argparse, os, re, sys
+from PIL import Image, ImageChops
+
+TOL = 48  # per channel: Wine's and AppKit's text antialiasing differ by less than this
+LINE = re.compile(r'^(\d+) (\d+) x (\d+) at (-?\d+),(-?\d+) (.*)$')
+
+
+def flat(img):
+    """The image over magenta, so a see-through pixel compares as one colour on both sides."""
+    img = img.convert('RGBA')
+    return Image.alpha_composite(Image.new('RGBA', img.size, (255, 0, 255, 255)), img).convert('RGB')
+
+
+def overlaps(a, b):
+    """Positive-area overlap: a window that only touches another is not over it."""
+    return a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h']
+
+
+def touches(a, b):
+    """Overlap or edge contact: a window docked beside another is drawn in its capture box."""
+    return a['x'] <= b['x'] + b['w'] and b['x'] <= a['x'] + a['w'] and a['y'] <= b['y'] + b['h'] and b['y'] <= a['y'] + a['h']
+
+
+def aimp_main(listing, track):
+    """(main window's image, masks in its pixels); prints `unaligned` and exits when it can't crop."""
+    skin = os.path.basename(listing)[:-len('.txt')]
+    wins = []
+    for line in open(listing, encoding='utf-8', errors='replace'):
+        line = line.rstrip('\n')
+        if line.startswith(skin + ' ') and (m := LINE.match(line[len(skin) + 1:])):
+            n, w, h, x, y, title = m.groups()
+            wins.append(dict(n=n, w=int(w), h=int(h), x=int(x), y=int(y), title=title))
+    if not wins:
+        sys.exit(f'no windows listed in {listing}')
+    main = next((v for v in wins if v['title'] == track), None) or max(wins, key=lambda v: v['w'] * v['h'])
+    touching = [v for v in wins if v is main or touches(v, main)]
+    ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
+    uw = max(v['x'] + v['w'] for v in touching) - ux
+    uh = max(v['y'] + v['h'] for v in touching) - uy
+    img = Image.open(os.path.join(os.path.dirname(listing), f"{skin}_{main['n']}.png"))
+    scale = img.width // uw
+    if scale < 1 or img.size != (uw * scale, uh * scale):
+        print(f'unaligned {img.width}x{img.height}px-vs-{uw}x{uh}pt')
+        sys.exit(0)
+    ox, oy = (main['x'] - ux) * scale, (main['y'] - uy) * scale
+    crop = img.crop((ox, oy, ox + main['w'] * scale, oy + main['h'] * scale))
+    # Only windows listed before main are in front of it (the listing is front to back); a window
+    # behind main is hidden where main is opaque, so masking it would hide main's own pixels.
+    front = touching[:next(i for i, v in enumerate(touching) if v is main)]
+    masks = []
+    for v in front:
+        if not overlaps(v, main):
+            continue
+        l, t = max(v['x'], main['x']), max(v['y'], main['y'])
+        r, b = min(v['x'] + v['w'], main['x'] + main['w']), min(v['y'] + v['h'], main['y'] + main['h'])
+        masks.append(((l - main['x']) * scale, (t - main['y']) * scale, (r - main['x']) * scale, (b - main['y']) * scale))
+    return crop, masks
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('out')
+    ap.add_argument('listing')
+    ap.add_argument('nullplayer')
+    ap.add_argument('--track', required=True)
+    a = ap.parse_args()
+    ref_img, masks = aimp_main(a.listing, a.track)
+    ref, ours = flat(ref_img), flat(Image.open(a.nullplayer))
+    w, h = min(ref.width, ours.width), min(ref.height, ours.height)
+    r, g, b = ImageChops.difference(ref.crop((0, 0, w, h)), ours.crop((0, 0, w, h))).split()
+    # A pixel differs when any channel does.
+    hit = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v > TOL else 0)
+    masked = Image.new('L', (w, h), 0)
+    for box in masks:
+        masked.paste(255, box)
+    hit = ImageChops.subtract(hit, masked)
+    counted = w * h - masked.histogram()[255]
+    if counted < w * h / 2:
+        # Another AIMP window covers most of the main one (Skin options, a library frame): nothing to compare.
+        print(f'covered {100 - 100 * counted // (w * h)}%-masked')
+        sys.exit(0)
+    share = 100.0 * hit.histogram()[255] / max(counted, 1)
+    view = ours.crop((0, 0, w, h)).point(lambda v: v // 3)
+    view.paste((255, 0, 0), mask=hit)
+    view.paste((128, 128, 128), mask=masked)
+    sheet = Image.new('RGB', (ref.width + ours.width + w + 24, max(ref.height, ours.height)), 'white')
+    sheet.paste(ref, (0, 0))
+    sheet.paste(ours, (ref.width + 12, 0))
+    sheet.paste(view, (ref.width + ours.width + 24, 0))
+    sheet.save(a.out)
+    size = 'same' if ref.size == ours.size else f'{ref.width}x{ref.height}/{ours.width}x{ours.height}'
+    print(f'{size} {share:.1f}% {hit.getbbox()}')
+
+
+if __name__ == '__main__':
+    main()

@@ -125,16 +125,33 @@ conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `
 reading of the old format, a reference for the `.acs3` importer.
 
 **`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
-writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> <title>`
-for each. It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
+writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> at <x>,<y> <title>`
+for each (points, top-left origin, as `winewins` lists them). `AIMP_PLAY=<file>` plays that file in
+every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
 `Skins/` and then in `Profile/Skins/`. It captures only AIMP.exe's windows (Sonique's, if it is up too,
 are left out), and only windows at least 100 × 60 pixels: a smaller one, such as a 69 × 23 tooltip, is
 not captured, so capture it by hand with `screencapture -l`. The exit status is 1 when a skin is not
 found, a capture fails, or a skin shows no window.
 
-**Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the area that window
-covers, any AIMP window over it included (the Kenwood deck's capture shows its playlist on top). Move
-the other windows away, or hide them, before capturing.
+**Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the bounding box of
+that window and every AIMP window touching it, the others drawn in (the Kenwood deck's capture shows
+its playlist on top; EuphoriaLux's 370 × 310 main window captures as 656 × 310, its Equalizer
+docked beside it). `winewins` lists windows front to back. Crop by the listed geometry, as
+`aimp_visual_diff.py` does, or move the other windows away first.
+
+**Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names
+as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the oracle's
+`tone60.wav`) for the same time (`SETTLE`, default 10 s) in both players: AIMP through
+`aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured alone and
+nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main window (Soot,
+WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies. `scripts/aimp_visual_diff.py` takes AIMP's main window as the one
+captioned with the track, crops it from its capture, masks AIMP windows lying over it, and writes
+an AIMP | NullPlayer | difference sheet. `<outdir>/results.tsv` has a row per skin: `ok` with the
+size match and the share of pixels differing by more than 48 on a channel, `aimp-covered` when
+another AIMP window hides most of the main one (Redly's Skin options, Terran's library frame), or
+`aimp-unaligned`. About 45 s a skin. The share ranks nothing by itself: animation and player state
+(reels caught at another angle, the clock a second apart, the volume) differ in every pair, so read
+the sheets.
 
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
 AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and

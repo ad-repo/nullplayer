@@ -306,6 +306,7 @@ class ContextMenuBuilder {
                                   action: #selector(MenuActions.toggleWinampModernSkinMenuEntry(_:)),
                                   keyEquivalent: "")
             item.target = MenuActions.shared
+            item.tag = WindowToggleItem.tag
             item.representedObject = entry.target
             item.state = entry.isOn ? .on : .off
             item.isEnabled = entry.isEnabled
@@ -738,6 +739,7 @@ class ContextMenuBuilder {
 
     private static func buildWindowItem(_ title: String, visible: Bool, action: Selector, enabled: Bool = true) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.tag = WindowToggleItem.tag
         item.target = MenuActions.shared
         item.state = visible ? .on : .off
         item.isEnabled = enabled

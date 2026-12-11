@@ -185,6 +185,19 @@ $C play '{"query":"kid a"}'; $C now_playing
 - It fires the app's own menu items (`ContextMenuBuilder` → `NSApp.sendAction`), so the action is
   the one a pick runs, with no Accessibility, no frontmost app and no keystroke that can land in
   the user's browser. Prefer it to `menu.applescript` for setup.
+- **Scripts source `scripts/lib/mcp.sh`** with `PID` set to the build they launched: `mcp <tool>
+  '<json>'` (fails on an error reply, and refuses unless that pid is the one listening on the MCP
+  port, so the installed app is never driven), `mcp_pick_row <family> <skin>` (an exact row, by ref),
+  `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_window_show`, `mcp_windows_off`. `capture.sh`, `enumerate_skins.sh`,
+  `groupshot.py`, `size-isolation-test.sh` and `skin-mode-switch-test.sh` drive the app through it;
+  the window census and interaction matrix use it to clear windows, and keep the menu toggles they test.
+- **A skin pick waits for the load.** For a skin file that loads after the click (`.wal`, `.wmz`,
+  Audion, Sonique, AIMP), `skin` returns once no load holds the loader and the skin on screen is
+  the one picked, replying `Done: … ✓ (loaded)`, or fails after 60 s naming what is on screen
+  (`MCPSkinLoad`). A family switch ("Switch to …") does not wait for the family's own skin.
+- **`window {name:"all", show:false}`** hides every window but the main one: the rows the Windows
+  menu tags as windows (`ContextMenuBuilder.windowToggleTag`), never Window Shadows, UI Size or
+  another setting, and never a checked-but-disabled window a skin pins open.
 - It does **not** test the menu or the click. A defect in opening, drawing or hit-testing a menu,
   or anything a gesture causes, is still Route C; and items that open a dialog (titles ending in
   "…": *Load … Skin...*) are not exposed, so `menu.applescript load` stays the way to answer one.

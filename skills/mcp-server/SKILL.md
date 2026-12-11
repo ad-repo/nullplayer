@@ -196,8 +196,19 @@ per-family code. A new menu item reaches models with no change here.
 `MCPMenu.entries` leaves out these items:
 - Disabled items.
 - Custom-view items (the Sonos room checkboxes).
-- Items ending in `...`/`…`, which open a dialog for a person.
+- Items ending in `...`/`…`, which open a dialog for a person, unless the item picks a skin file
+  (an Audion face is called `drop...`).
 - The MCP Server item itself.
+
+Two hooks on `MCPMenu.Source` keep tool-specific behaviour out of the shared menu code:
+- **`settle`**, what a pick waits for before it answers (300 ms when not given). `skin` uses
+  `MCPSkinLoad.settle`: a skin file that loads after the click (`.wal`, `.wmz`, Audion, Sonique,
+  AIMP) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
+  is the file picked, up to 60 s, then `Done: … ✓ (loaded)`; a timeout is an error naming what is on
+  screen. It reads shared state only, so no family's load path changes. A family switch does not wait.
+- **`all`**, the rows `name:"all"` sets at once with the toggle (`setAll`, each row fired at most
+  once on a fresh menu). `window` uses the Windows-menu rows tagged `ContextMenuBuilder.windowToggleTag`
+  except Main Window, so `window {name:"all", show:false}` never touches Window Shadows or UI Size.
 
 ## Adding or changing a tool
 

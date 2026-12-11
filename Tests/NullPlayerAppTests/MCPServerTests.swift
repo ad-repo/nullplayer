@@ -227,6 +227,75 @@ final class MCPServerTests: XCTestCase {
         guard case .failed(500) = MCPStdioBridge.outcome(status: 500, body: nil) else { return XCTFail("500") }
     }
 
+    func testASkinPickWaitsOnlyForASkinFileAndKnowsItByPathOrName() throws {
+        let aimp = NSMenuItem(title: "Black Glass", action: #selector(MenuActions.selectAIMPSkin(_:)), keyEquivalent: "")
+        aimp.representedObject = "Black Glass"
+        let isAIMP = try XCTUnwrap(MCPSkinLoad.picked(aimp))
+        XCTAssertTrue(isAIMP("/Skins/AIMP/black glass.acs5"), "a named family matches the file name, any case")
+        XCTAssertFalse(isAIMP("/Skins/AIMP/Black Glass 2.acs5"))
+        let dotted = NSMenuItem(title: "corona.wmz", action: #selector(MenuActions.selectWMPSkin(_:)), keyEquivalent: "")
+        dotted.representedObject = "corona.wmz"
+        let isDotted = try XCTUnwrap(MCPSkinLoad.picked(dotted))
+        XCTAssertTrue(isDotted("/Skins/corona.wmz.wmz"), "a file named by its stem is the file that carries the dot")
+        XCTAssertFalse(isDotted("/Skins/corona.wmz"), "the first file's own name is not the second file's stem")
+        let face = NSMenuItem(title: "BiPolar 1.0", action: #selector(MenuActions.selectAudionFace(_:)), keyEquivalent: "")
+        face.representedObject = "BiPolar 1.0"
+        XCTAssertTrue(try XCTUnwrap(MCPSkinLoad.picked(face))("/Faces/BiPolar 1.0"), "a face folder's dot is not an extension")
+
+        let wal = NSMenuItem(title: "Bach", action: #selector(MenuActions.selectWinampModernSkin(_:)), keyEquivalent: "")
+        wal.representedObject = URL(fileURLWithPath: "/Skins/Bach.wal")
+        let isWal = try XCTUnwrap(MCPSkinLoad.picked(wal))
+        XCTAssertTrue(isWal("/Skins/Bach.wal"))
+        XCTAssertFalse(isWal("/Other/Bach.wal"), "a .wal is known by its archive path")
+
+        let classic = NSMenuItem(title: "aquamp", action: #selector(MenuActions.selectClassicSkin(_:)), keyEquivalent: "")
+        classic.representedObject = URL(fileURLWithPath: "/Skins/aquamp.wsz")
+        XCTAssertNil(MCPSkinLoad.picked(classic), "a Classic skin has loaded when the click returns")
+    }
+
+    func testAllSetsEveryRowOfTheGroupOnceAndLeavesTheRestAlone() async throws {
+        _ = NSApplication.shared  // fire sends through NSApp, which exists once the application does
+        final class Windows: NSObject {
+            var shown: [String: Bool] = ["Playlist": true, "EQ": true, "Stuck": true, "Shadows": true]
+            @objc func flip(_ sender: NSMenuItem) { if sender.title != "Stuck" { shown[sender.title]?.toggle() } }
+        }
+        let windows = Windows()
+        let menu: @MainActor () -> NSMenu = {
+            let menu = NSMenu()
+            for title in ["Playlist", "EQ", "Stuck", "Shadows"] {
+                let item = NSMenuItem(title: title, action: #selector(Windows.flip(_:)), keyEquivalent: "")
+                item.target = windows
+                item.state = windows.shown[title]! ? .on : .off
+                item.tag = title == "Shadows" ? 0 : WindowToggleItem.tag
+                menu.addItem(item)
+            }
+            return menu
+        }
+        let reply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
+                                             menu: menu, settle: { _ in "" })
+        XCTAssertEqual(reply, "Done: hid Playlist, EQ. Not changed: Stuck.",
+                       "a row that never changes is fired once, and the reply does not claim it")
+        XCTAssertEqual(windows.shown, ["Playlist": false, "EQ": false, "Stuck": true, "Shadows": true])
+        let again = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) && $0.item.title != "Stuck" },
+                                             to: false, menu: menu, settle: { _ in "" })
+        XCTAssertEqual(again, "Nothing to change.")
+
+        // A window a skin draws is greyed out while open: the reply names it rather than claiming success.
+        let greyed: @MainActor () -> NSMenu = {
+            let menu = NSMenu()
+            let item = NSMenuItem(title: "Surface", action: #selector(Windows.flip(_:)), keyEquivalent: "")
+            item.target = windows
+            item.tag = WindowToggleItem.tag
+            item.state = .on
+            item.isEnabled = false
+            menu.addItem(item)
+            return menu
+        }
+        let stuckReply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
+                                                  menu: greyed, settle: { _ in "" })
+        XCTAssertEqual(stuckReply, "Nothing changed. Not changed: Surface.")
+    }
+
     func testMenuRowsSkipDialogsAndFilterByTextOrTick() {
         let menu = NSMenu()
         let skins = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")
@@ -236,14 +305,18 @@ final class MCPServerTests: XCTestCase {
             item.state = on ? .on : .off
             submenu.addItem(item)
         }
+        let face = NSMenuItem(title: "drop...", action: #selector(MenuActions.selectAudionFace(_:)), keyEquivalent: "")
+        face.representedObject = "drop..."
+        submenu.addItem(face)
         skins.submenu = submenu
         menu.addItem(skins)
         let all = MCPMenu.entries(menu)
-        XCTAssertEqual(all.map(\.path), ["Skins › Base Skin", "Skins › Bento"], "a dialog opener is never a row")
+        XCTAssertEqual(all.map(\.path), ["Skins › Base Skin", "Skins › Bento", "Skins › drop..."],
+                       "a dialog opener is never a row; a skin named with an ellipsis is")
         XCTAssertEqual(MCPMenu.filtered(all, by: "current").map(\.path), ["Skins › Base Skin"])
         XCTAssertEqual(MCPMenu.filtered(all, by: "✓").map(\.path), ["Skins › Base Skin"])
         XCTAssertEqual(MCPMenu.filtered(all, by: "bento").map(\.path), ["Skins › Bento"])
-        XCTAssertEqual(MCPMenu.filtered(all, by: nil).count, 2)
+        XCTAssertEqual(MCPMenu.filtered(all, by: nil).count, 3)
     }
 
     func testOnInADebugBuildUntilSwitchedOff() {
