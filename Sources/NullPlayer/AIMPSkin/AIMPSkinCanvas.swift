@@ -183,6 +183,8 @@ struct AIMPSkinCanvas {
     /// A4 Negative slices is one colour) is that colour wherever it is sampled, so the rect is filled
     /// with it: the same pixels without resampling the whole rect, which at a new size (a sizing
     /// drag: a new slicing every frame, `sliced`) was 70% of a frame.
+    // ponytail: the colour is scanned per draw (a fresh CGImage crop each frame, so no identity cache):
+    // up to 9 pieces of at most 4,096 px a frame. Ceiling: a profile shows it; then cache by (source, slice).
     private func drawStretched(_ piece: CGImage, in rect: CGRect) {
         guard let colour = Self.opaqueColour(of: piece) else { return drawUpright(piece, in: rect) }
         context.setFillColor(colour)

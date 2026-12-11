@@ -16,7 +16,7 @@ final class AIMPSkinResizeCostTests: XCTestCase {
         let host = AIMPSkinHostState(player: .probe)
         func draw(_ size: CGSize, content: Int, revealed: Bool) -> Double {
             let input = AIMPSkinFrameScheduler.RenderInput(skin: skin, size: size, form: nil, host: host, state: AIMPSkinState(),
-                                                           interaction: .init(), scale: 2, measures: true, measuresRevealed: revealed,
+                                                           interaction: .init(), scale: 2, measures: true, presentation: revealed ? .settle : .dragStep,
                                                            generation: .init(skin: 1, content: content))
             let began = CACurrentMediaTime()
             _ = AIMPSkinFrameScheduler.draw(input)

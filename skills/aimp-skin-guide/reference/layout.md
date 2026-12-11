@@ -41,7 +41,7 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
 frame of an old size. Shown, it was cropped to the window and scaled over it: stretched shrinking,
 its right and bottom items cut off growing (A4 Negative, ABP Black). A sizing drag's step is drawn
 in place on the main thread (`render(clock:inPlace:)`), as `.wal` draws a new canvas in the
-transaction that sizes its window, measured from its own drawing alone (`measuresRevealed` false:
+transaction that sizes its window, measured from its own drawing alone (`presentation: .dragStep`:
 the two pointer-revealed variants are for the release's frame, which `endResize` asks for). That is
 affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
 colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas

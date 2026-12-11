@@ -363,9 +363,9 @@ final class AIMPSkinWindowTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertEqual(outputs.count, 2, "the two requests made while drawing drew once")
         guard outputs.count == 2 else { return }
-        XCTAssertNil(outputs[0].measured)
+        XCTAssertFalse(outputs[0].measured)
         XCTAssertEqual(outputs[1].generation.content, 2, "the latest")
-        XCTAssertNotNil(outputs[1].measured, "measured, as one of the requests it stands for asked")
+        XCTAssertTrue(outputs[1].measured, "measured, as one of the requests it stands for asked")
     }
 
     /// A hover source a frame draws for the first time (a page turned) counts in its measure though the
@@ -396,13 +396,13 @@ final class AIMPSkinWindowTests: XCTestCase {
                                                        state: AIMPSkinState(), interaction: .init(), measures: true,
                                                        generation: .init(skin: 1, content: 0)))
         XCTAssertNil(output.frame?.drawnBounds, "the pointer anywhere: the panel is hidden")
-        XCTAssertEqual(output.measured?.bounds, CGRect(x: 80, y: 0, width: 20, height: 20), "the pointer away from B: measured")
+        XCTAssertEqual(output.drawnBounds, CGRect(x: 80, y: 0, width: 20, height: 20), "the pointer away from B: measured")
         // A sizing drag's frame measures its own drawing alone: one draw, not three.
         let drag = AIMPSkinFrameScheduler.draw(.init(skin: skin, size: CGSize(width: 100, height: 20), form: nil, host: host,
                                                      state: AIMPSkinState(), interaction: .init(), measures: true,
-                                                     measuresRevealed: false, generation: .init(skin: 1, content: 0)))
-        XCTAssertNotNil(drag.measured)
-        XCTAssertNil(drag.measured?.bounds, "what the pointer reveals is not measured")
+                                                     presentation: .dragStep, generation: .init(skin: 1, content: 0)))
+        XCTAssertTrue(drag.measured)
+        XCTAssertNil(drag.drawnBounds, "what the pointer reveals is not measured")
     }
 
     func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsIt() throws {

@@ -291,7 +291,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
                                                            state: runtime.state, interaction: view.interaction, measures: true,
                                                            generation: view.generation)
             let output = AIMPSkinFrameScheduler.draw(input)
-            XCTAssertNotNil(output.measured)
+            XCTAssertTrue(output.measured)
             view.invalidateContent()
             return output
         }
@@ -348,7 +348,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
                                              revealed: Bool = true) -> AIMPSkinFrameScheduler.RenderOutput {
         let output = AIMPSkinFrameScheduler.draw(.init(skin: runtime.skin, size: size, form: nil, host: runtime.host(drawnBy: view, clock: 0),
                                                        state: runtime.state, interaction: view.interaction, measures: true,
-                                                       measuresRevealed: revealed, generation: view.generation))
+                                                       presentation: revealed ? .settle : .dragStep, generation: view.generation))
         view.invalidateContent()
         return output
     }

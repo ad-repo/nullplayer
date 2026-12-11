@@ -608,7 +608,8 @@ case "resizedrag":
         default: rest.append(a)
         }
     }
-    guard rest.count == 5, let id = Int(rest[0]), let n = Optional(rest.dropFirst().compactMap(Double.init)), n.count == 4, steps > 0 else {
+    let n = rest.dropFirst().compactMap(Double.init)
+    guard rest.count == 5, let id = Int(rest[0]), n.count == 4, steps > 0 else {
         fail("usage: winhelper resizedrag <windowid> <x> <y> <dx> <dy> [--steps n] [--interval ms] [--captures dir] [--every k]")
     }
     requireNullPlayer(at: CGPoint(x: n[0], y: n[1]), verb: "resizedrag")

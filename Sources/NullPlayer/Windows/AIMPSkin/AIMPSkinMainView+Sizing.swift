@@ -25,9 +25,13 @@ extension AIMPSkinMainView {
 
     /// Follows a sizing drag: the window grows from its top-left corner, never below the form's
     /// natural size; each step's frame is drawn in place and its measure refits the window to it.
+    /// Runs on the main thread per drag event, before the event returns: a step at the size it
+    /// already shows draws nothing (the pointer moved less than a skin pixel), so a drag costs one
+    /// draw per size it reaches.
     func resize() {
         guard let size = sizing.dragged(to: NSEvent.mouseLocation, scale: uiScale) else { return }
         search.end()
+        guard size != sizing.canvas else { return }
         sizing.canvas = size
         invalidateContent()
         renderNow(inPlace: true)
