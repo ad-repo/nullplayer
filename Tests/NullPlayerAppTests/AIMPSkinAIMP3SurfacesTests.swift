@@ -94,11 +94,10 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         if case .menu(.managePlaylist?)? = try control("PlsManBtn").input.press {} else { XCTFail("PlsManBtn opens no playlist manager") }
         XCTAssertEqual(try control("SleepBtn").bindings["Action"]?.source, "acOptionShutdown")
         XCTAssertEqual(try control("HelpBtn").bindings["Action"]?.source, "acHelp")
-        for name in ["AIMPOptions", "FileCopy", "FindBtn", "PlsManBtn"] {
+        // The sleep timer, About and the utilities menu: what the maintainer assigned the three
+        // (`docs/aimp/control-assignments.md`).
+        for name in ["AIMPOptions", "FileCopy", "FindBtn", "PlsManBtn", "SleepBtn", "HelpBtn", "Utils"] {
             XCTAssertFalse(AIMPSkinLayout.unavailable(try control(name), index: skin.index), name)
-        }
-        for name in ["SleepBtn", "HelpBtn", "Utils"] {
-            XCTAssertTrue(AIMPSkinLayout.unavailable(try control(name), index: skin.index), name)
         }
     }
 

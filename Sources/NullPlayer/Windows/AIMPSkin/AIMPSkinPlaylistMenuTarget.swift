@@ -114,6 +114,56 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     func reverse(_ sender: Any?) { engine.reversePlaylist() }
     func randomize(_ sender: Any?) { engine.shufflePlaylist() }
 
+    // MARK: What AIMP's actions ask of the selection (the maintainer's choices)
+
+    /// The selected tracks, in playlist order.
+    private var selectedTracks: [Track] {
+        let playlist = engine.playlist
+        return selection.sorted().filter(playlist.indices.contains).map { playlist[$0] }
+    }
+
+    /// AIMP's queue and bookmarks: the selected tracks added to the end (`addToQueue`) or played next.
+    func queueSelected(_ verb: TrackVerb) {
+        let tracks = selectedTracks
+        guard !tracks.isEmpty else { return }
+        verb.perform(tracks)
+    }
+
+    /// The selected tracks' file paths, one a line (a stream's URL).
+    func copySelectedPaths() {
+        let tracks = selectedTracks
+        guard !tracks.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(tracks.map { $0.url.isFileURL ? $0.url.path : $0.url.absoluteString }.joined(separator: "\n"),
+                                       forType: .string)
+    }
+
+    /// The selected local files shown in Finder.
+    func showSelectedInFinder() { Self.showInFinder(selectedTracks) }
+
+    /// `tracks`' local files selected in Finder (AIMP's Show in Finder, for the selection or the
+    /// playing file); a stream has none, and with none Finder is not opened.
+    static func showInFinder(_ tracks: [Track]) {
+        let urls = tracks.map(\.url).filter(\.isFileURL)
+        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+    }
+
+    /// The selected plain local files' tags read again, each row replaced where it still is. A cue
+    /// sheet's track, or a server's, a radio recording or a YouTube download (`playHistorySource`), is
+    /// left alone: read from its file alone it would lose its offsets or its origin. A track holds no library details (rating, play count), so none
+    /// are lost.
+    func reloadSelectedTags() {
+        let files = selectedTracks.filter { $0.playHistorySource == .local && !$0.isCueTrack }.map { (id: $0.id, url: $0.url) }
+        guard !files.isEmpty else { return }
+        Task.detached(priority: .userInitiated) {
+            let reread = files.map { (id: $0.id, track: Track(url: $0.url)) }
+            await MainActor.run {
+                let engine = WindowManager.shared.audioEngine
+                for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
+            }
+        }
+    }
+
     // MARK: File Info
 
     /// NullPlayer's File Info sheet on the skin's window, for the selected row, else the playing

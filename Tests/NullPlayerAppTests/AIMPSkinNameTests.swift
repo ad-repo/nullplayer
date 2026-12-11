@@ -58,12 +58,55 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPAction("acPlayerPlay"), .playerPlay)
         XCTAssertEqual(AIMPAction("acMLAddFiles")?.name, "acMLAddFiles")
         XCTAssertEqual(AIMPAction("acPlayerSeekForward")?.title, "Fast forward")
-        XCTAssertEqual(AIMPAction("acPlayerJumpToTime"), .unknown("acPlayerJumpToTime"))
-        XCTAssertEqual(AIMPAction("acPlayerJumpToTime")?.name, "acPlayerJumpToTime")
+        XCTAssertEqual(AIMPAction("acPlaylistRename"), .unknown("acPlaylistRename"))
+        XCTAssertEqual(AIMPAction("acPlaylistRename")?.name, "acPlaylistRename")
+        XCTAssertEqual(AIMPAction("acPlayerJumpToTime"), .playerJumpToTime)
+        // An alias is its action, under that action's name.
+        XCTAssertEqual(AIMPAction("acPlaylistNext"), .playerNextTrack)
         XCTAssertNil(AIMPAction("prvVolume"))
         for name in ["acPlayerShuffleMode", "acMainDSPManagerEQ", "acPlayableFileShowQTE", "acSearchAdvanced"] {
             XCTAssertEqual(AIMPAction(name)?.name, name)
             XCTAssertNotEqual(AIMPAction(name), .unknown(name))
         }
+    }
+
+    /// The maintainer's assignments for controls NullPlayer had no function for
+    /// (`docs/aimp/control-assignments.md`), read from the names: menus, keys on player pins, the
+    /// WOW effect's knobs, the pins a display reads, and Jump to Time's typed time.
+    @MainActor func testTheAssignedControlsReadByTheirNames() {
+        XCTAssertEqual(AIMPSkinPopup("pmStopOptions"), .sleepTimer)
+        XCTAssertEqual(AIMPSkinPopup("pmDisplay"), .visualization)
+        XCTAssertEqual(AIMPSkinPopup("pmJump"), .jump)
+        XCTAssertEqual(AIMPSkinPopup("pmPlaylistTabs"), .playlist)
+        XCTAssertNil(AIMPSkinPopup("pmQuickOptions"), "the player menu")
+        XCTAssertEqual(AIMPSkinPopup("pmMLTable"), .unavailable, "the library browser's own")
+        typealias Input = AIMPSkinControl.Input
+        XCTAssertEqual(Input.playerKey("prvEqualizer", "Curve"), .action(.mainShowEqualizer))
+        XCTAssertEqual(Input.playerKey("prvVisual", "ContextMenu"), .menu(.visualization))
+        XCTAssertEqual(Input.playerKey("prvBookmarks", "ContextMenu"), .menu(.playlist))
+        XCTAssertNil(Input.playerKey("prvVolume", "Position"))
+        // AIMP reads a pin's name without regard to case.
+        XCTAssertEqual(Input.playerKey("prvEqualizer", "curve"), .action(.mainShowEqualizer))
+        XCTAssertEqual(Input.playerKey("prvVisual", "contextmenu"), .menu(.visualization))
+        // A knob's Position is read in the units its setter takes, so reading it back changes nothing.
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvTrueBass", "Position"), .levelPosition(.trueBass))
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvSpeed", "Position"), .levelPosition(.speed))
+        // Add folder appends; the new-playlist variant replaces.
+        // Every AIMP folder key adds to the playlist but Open Folder in New Playlist, which replaces it.
+        for adds in ["acMainOpenFolder", "acMainAddFolder", "acPlaylistAddFolder"] { XCTAssertEqual(AIMPAction(adds), .playlistAddFolder) }
+        XCTAssertEqual(AIMPAction("acMainOpenFolderInNewPlaylist"), .mainOpenFolderInNewPlaylist)
+        XCTAssertEqual(AIMPAction.mainOpenFolderInNewPlaylist.name, "acMainOpenFolderInNewPlaylist")
+        XCTAssertEqual(AIMPAction("acPlaylistNew"), .playlistClear)
+        XCTAssertEqual(AIMPSkinProvider("prvTrueBass"), .trueBass)
+        XCTAssertEqual(AIMPSkinProvider("prvEnhancer"), .enhancer)
+        XCTAssertFalse(AIMPSkinProvider("prvTrueBass").isSoundEffect, "turns: the WOW effect's TruBass")
+        XCTAssertTrue(AIMPSkinProvider("prvEcho").isSoundEffect, "deferred: row 69")
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvTrueBass", "Progress"), .level(.trueBass))
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvSpeed", "Progress"), .level(.speed))
+        XCTAssertEqual(AIMPSkinFormat.seconds("1:23"), 83)
+        XCTAssertEqual(AIMPSkinFormat.seconds("1:00:05"), 3_605)
+        XCTAssertEqual(AIMPSkinFormat.seconds("90"), 90)
+        XCTAssertNil(AIMPSkinFormat.seconds("1:x"))
+        XCTAssertNil(AIMPSkinFormat.seconds("-5"))
     }
 }

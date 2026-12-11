@@ -24,6 +24,22 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
         XCTAssertEqual(lists.playlistTop, 0)
     }
 
+    /// AIMP's Show Playing (`acPlaylistShowPlayable`): the playing row selected, scrolled into view
+    /// the least, over the rows the quick search shows.
+    func testRevealSelectsTheRowAndScrollsTheLeastThatShowsIt() {
+        var lists = AIMPSkinState.Lists()
+        lists.select(1)
+        lists.reveal(10, shown: all, visible: 3)
+        XCTAssertEqual(lists.playlistSelection, [10])
+        XCTAssertEqual(lists.playlistTop, 8, "row 10 at the bottom")
+        lists.reveal(9, shown: all, visible: 3)
+        XCTAssertEqual(lists.playlistTop, 8, "row 9 already shows")
+        let searched = [2, 5, 7, 20]
+        lists.reveal(3, shown: searched, visible: 2)
+        XCTAssertEqual(lists.playlistSelection, [20], "the shown row's track")
+        XCTAssertEqual(lists.playlistTop, 2, "positions in the shown rows")
+    }
+
     func testShiftExtendsFromTheAnchorAndKeepsGoing() {
         var lists = AIMPSkinState.Lists()
         lists.select(3)

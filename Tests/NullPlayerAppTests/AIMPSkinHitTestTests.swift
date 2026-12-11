@@ -144,7 +144,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
         let display = try XCTUnwrap(frame.target(at: CGPoint(x: 100, y: 20)))
         XCTAssertEqual(display.name, "Display")
         XCTAssertTrue(display.kind.movesWindow, "a press on the panel moves the window")
-        XCTAssertEqual(display.rightClick, .menu(nil), "a menu NullPlayer has none like: the player's")
+        XCTAssertEqual(display.rightClick, .menu(.visualization), "the visualization display's menu, as AIMP 5.40 opens it")
         let artist = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 60)))
         XCTAssertEqual(artist.name, "Artist")
         XCTAssertTrue(artist.kind.movesWindow)

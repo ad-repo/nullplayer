@@ -40,6 +40,8 @@ final class AIMPSkinLayout {
         let hint: String?
         /// A key wired to what NullPlayer does not do: dimmed, and its tooltip says so.
         var unavailable = false
+        /// A key its `Accessibility` turns off: it takes no clicks, a right-click included.
+        var disabled = false
         /// What the window eases from frame to frame, by the id it is eased under: a gauge's needle,
         /// the VU meters' two needles (`AIMPSkinControl.ID.meter`).
         let gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]
@@ -797,10 +799,16 @@ extension AIMPSkinLayout {
             if case .search(_, let font, _) = placed.look { searchFont = font }
             if let name = control.name {
                 namedRects[name] = placed.rect
-                // What a right-click does goes on the control's last target (`ContextMenu`).
+                // What a right-click does goes on the control's last target (`ContextMenu`). A control
+                // with none (a visualization display whose `ContextMenu` is `prvVisual`'s) takes the
+                // right-click as its bare face (`face`), a left press moving the window as before.
                 if let index = targets.lastIndex(where: { $0.control == control.id }) {
                     if let click = input.rightClick { targets[index].rightClick = click }
                     if let wheel = input.wheel { targets[index].wheel = wheel }
+                } else if let click = input.rightClick, !placed.disabled {
+                    var face = AIMPSkinTarget(control: control.id, name: name, kind: .face, rect: placed.rect)
+                    face.rightClick = click
+                    targets += placed.cut.map { Self.clipped([face], to: $0) } ?? [face]
                 }
             }
             // Its tooltip shows only where it draws, within what holds it (`cut`), as its clicks do.

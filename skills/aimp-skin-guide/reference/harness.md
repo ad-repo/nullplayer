@@ -166,8 +166,8 @@ stylised text is missed; a file it cannot read is named on stderr and fails the 
 test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
 does not drive the visualizations the way music does: a spectrum shows one bar, a scope one flat
 wave, level meters sit still, so what a skin's visualization display draws is not exercised. The
-2026-12-11 corpus run still used the tone; its visualization findings (`AIMP_TASKS.md` row 81) are
-to be re-measured with music. Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
+2026-12-11 corpus run still used the tone; its visualization finding was re-measured with music
+(A58). Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
 playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the app-wide row setting),
 and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
@@ -180,9 +180,11 @@ tooltip is a window of its own, titled with its text: hovering Aurorae v1.6's `M
 single move can miss. The wheel turns a knob (`poke scroll`); a drag on IZOT's knobs did nothing.
 Wine's screen is 1800 × 1169 here: window points are Wine's, so a window taller than the Mac's
 screen still takes input along its bottom. AIMP's visualization is **(disabled)** on the oracle's
-profile, so a skin's visualization display shows its picture; right-click the display for the menu
-(Album Art, Analog Meter - Classic or Night) and set it back to (disabled) before quitting, or every
-later capture differs (row 81).
+profile, so a skin's visualization display shows its picture, as NullPlayer's does until a mode is
+picked (A58); right-click the display for the menu (Album Art, Analog Meter - Classic or Night) and
+set it back to (disabled) before quitting, or every later capture differs. A pairing compares
+NullPlayer's display off only while no mode is kept for the skin (`aimpVisualModes` in the
+`NullPlayer` defaults).
 
 ### Rebuilding the oracle install
 
@@ -227,8 +229,10 @@ mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.t
   all answered today), `form` (a window, opened or not) and `load`. AIMP 2 and AIMP 3.0 skins get no
   `form` rows: their readers build the windows from `mainlayout`/`MainFrame`.
 - **`implemented`** is the engine's own predicate: `AIMPAction.isHandled`; a provider whose link
-  resolves to something other than `AIMPSkinSource.value`, that a control moves, or that a display
-  drawing itself takes (spectrum, EQ curve, cover, waveform), never a sound effect;
+  resolves to something other than `AIMPSkinSource.value`, that a control moves, that a display
+  drawing itself takes (spectrum, EQ curve, cover, waveform), or that a key on it acts on
+  (`AIMPSkinControl.Input.playerKey`: the EQ curve, the bookmarks' and visualization's menus), never
+  a sound effect (Echo, Reverb, Flanger, Chorus; True Bass and Enhancer are the WOW effect's);
   `AIMPSkinPopup` (`player-menu` where NullPlayer's own menu opens instead; `no` for a dimmed
   popup that opens nothing); a named `PopupMenu` the control's input never opens is a `no` menu row;
   `AIMPSkinTemplate.knows`, per form (`%Time` a field, `%time(` a call: two rows). A provider whose
@@ -243,12 +247,16 @@ mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.t
   argument refreshes that doc's *Skins* column in place). A decision about a feature (wired, seen in
   AIMP 5.40, its counterpart) goes in that script's `NOTES` table first, so the map is always its
   output. A note applies whether or not the index finds the feature answered, except that a `mapped`
-  note never marks an unanswered feature mapped.
+  note never marks an unanswered feature mapped; name an assignment exactly, as a broad pattern
+  also catches features answered long before it.
 - **The map's inputs are kept** in
   `~/Library/Application Support/NullPlayer/AIMPCorpus/function-map-<rev>/`
-  (`features.tsv`, `test.log`, `demand.tsv`; rev `849f97d1` today): regenerating from them reproduces
-  the map's 422 rows exactly. Nothing writes that directory: a new run's inputs are copied in by the
-  commands above, under the rev it was measured at.
+  (`features.tsv`, `test.log`, `demand.tsv`; rev `36b13f29` today, the map's 421 rows; `849f97d1`'s,
+  the map before the assignments, kept as A56's evidence; `bdf183b0`'s, the assignments as first
+  wired): regenerating from them reproduces the map's rows exactly. Each keeps its first
+  `demand.tsv`, from before the `unanswered` column, as `demand.6col-original.tsv`. Nothing writes
+  that directory: a new run's inputs are copied in by the commands above, under the rev it was
+  measured at.
 - **The controls with no NullPlayer function**, with the maintainer's assignments, are
   `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
   rows. A control is wired only to the function assigned there.
@@ -265,7 +273,7 @@ Re-check one after changing it.
 | `AIMP_DUMP_FILES` `DUMPED n of m` | `m` against the entry count of the same reader | agree on all 272 `.acs5` and `.acs4` loaded; 0 `DUMP_FAIL` over the corpus. A rejected skin is not dumped |
 | Pictures decode only when drawn (`loading.md`, AM0007) | peak memory of a static load | holds: the 10 largest skins (2.73 GB) load in 23 s at 1.55 GB peak, where Mayak-203 alone holds about 1.1 Gpx (4.4 GB decoded) |
 | `AIMP_RENDER_LIVE` "presses every safe control" | `AIMP_RENDER_TARGETS` on Kenwood KX-800 and IZOT | overstated, now corrected above: knobs, sliders and seek bars are never pressed, and the flag needs `AIMP_RENDER_OUT` |
-| Static feature index (`AIMPStaticDemandTests`) | every `ac…`/`prv…`/`pm…` name in the corpus's dumped forms and scripts (`AIMP_DUMP_FILES`), grepped, against the index's names per skin, forms the index lists as never opened left out | first run: 415 skins with names the index lacked. Fixed: form rows read archive names lower-cased, a binding's `pm…` source, skin-built menus' items, AIMP's default running line (`%Chapter`) and the loose `ac` prefix (`Action`) no longer counted, script variables not counted as host calls. Left: 50 skins. 43 only in `Schema.xml` (shared resources); 3 not references (SLIDER's control named `acEQ`, a language key in A4's `Hint`, Soot's routine `acSetState`); and two small misses, not fixed: a `PopupMenu` property on something not walked as a menu key (Eclipse, Trident 3, Revoluted, UrbanStyle, Soot's playlist), and a menu or action name passed as a string to a script call other than `ExecuteAction` (Kenwood KX-4520, Technicss, Astra-205-4K, Denon Classic Style) |
+| Static feature index (`AIMPStaticDemandTests`) | every `ac…`/`prv…`/`pm…` name in the corpus's dumped forms and scripts (`AIMP_DUMP_FILES`), grepped (`scripts/aimp_index_grepcheck.py <dump> <features.tsv>`, rewritten 2026-12-11 after the first copy was lost with a scratch folder; six skins agree at `bdf183b0`, and a name taken out of the index is reported), against the index's names per skin, forms the index lists as never opened left out | first run: 415 skins with names the index lacked. Fixed: form rows read archive names lower-cased, a binding's `pm…` source, skin-built menus' items, AIMP's default running line (`%Chapter`) and the loose `ac` prefix (`Action`) no longer counted, script variables not counted as host calls. Left: 50 skins. 43 only in `Schema.xml` (shared resources); 3 not references (SLIDER's control named `acEQ`, a language key in A4's `Hint`, Soot's routine `acSetState`); and two small misses, not fixed: a `PopupMenu` property on something not walked as a menu key (Eclipse, Trident 3, Revoluted, UrbanStyle, Soot's playlist), and a menu or action name passed as a string to a script call other than `ExecuteAction` (Kenwood KX-4520, Technicss, Astra-205-4K, Denon Classic Style) |
 | The index's `prvVisual.DisplayValue` | the controls behind the links, from the dump | 1,601 `SpectrumDisplay`, 386 `VisualDisplay` and 405 waveform and spectrogram links: drawn by the control kind from NullPlayer's analyzer, so answered; the index counted them unanswered in 358 skins until displays that draw themselves were counted |
 | `hint` rows (AIMP titles an untitled key) | hover in AIMP 5.40, positive control first | IZOT's `ChangeReelL` (a `Hint`) shows "Choosing a tape brand"; `StopBtn` and `PrevBtn` (none) show "Stop playback" and "Previous track (F1)" |
 | IZOT's True Bass knob against the oracle | the wheel over `TrueBassSlider…`, then `[AIMPSoundOut.DSP]` after a clean close | `TrueBass` 0 → 0.100000001490116; `Enhancer=1` left from the Kenwood click |

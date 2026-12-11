@@ -259,6 +259,9 @@ struct AIMPSkinDataflow {
             return itemValue(name, depth: depth)
         case .value(let constant): return constant
         case .player(let pin): return host.value(pin)
+        case .equalizerBand(let aimp):
+            let band = host.player.eqBand(aimp: aimp, aimp5: skin.index.dialect.aimp5Equalizer)
+            return band.map { host.player.eqGains[$0] * 100 } ?? 50
         // Before the list has been drawn, any rows count.
         case .docked(let form): return isDocked(form) ? 1 : 0
         case .playlistScrolls:

@@ -103,11 +103,13 @@ enum AIMPSkinProbe {
         // Every control a click can reach without a dialog, menu, text box or quitting, pressed
         // twice (on, then off), a few frames apart: a skin's mode switches arm the scripts that
         // only then run (GX-77 Grey's intro scan seeks on each track start).
-        let unsafe: Set<String> = ["acMainExit", "acMainOpenFiles", "acMainOpenFolder", "acOptions", "acOptionSkins", "acMainAbout",
-                                   "acMLAddFiles", "acMainMinimize"]
+        // A dialog, panel, Finder or quitting is what `needsUserInput` guards; a menu is the window's.
+        func unsafe(_ action: AIMPAction) -> Bool {
+            action.needsUserInput || action.performer == .windowMenu || [.mainAbout, .mainMinimize, .visualFullScreen].contains(action)
+        }
         let clickable = ([view] + companions).flatMap { owner in (owner.drawnFrame?.targets ?? []).map { (owner, $0) } }.filter { _, target in
             switch target.kind {
-            case .action(let action): return !unsafe.contains(action.name)
+            case .action(let action): return !unsafe(action)
             case .page, .handler, .counter, .toggle, .setValue, .pick: return true
             default: return false
             }

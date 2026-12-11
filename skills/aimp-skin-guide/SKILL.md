@@ -184,12 +184,34 @@ outranks everything*.
 4. **Correct the skill** in the same change when the work shows a claim in it is wrong.
 5. **A control with no NullPlayer function** gets the one the maintainer assigned in
    `docs/aimp/control-assignments.md`; record the decision in `scripts/aimp_function_map.py`'s
-   `notes` and regenerate the map. Visual checks play a music test file, never a tone.
+   `NOTES` and regenerate the map. Visual checks play a music test file, never a tone.
 
 Trust no instrument unchecked: before a number from a harness piece drives a decision, check that
 piece once against an independent route (the files read another way, the oracle, a grep), and record
 the check in `harness.md` § *Harness checks*. The index's first run was off by 415 skins against a
 grep, and an "inert" read-out turned out to be a display that draws itself.
+
+## Assigned controls
+
+The controls NullPlayer had no function for do what the maintainer assigned them
+(`docs/aimp/control-assignments.md`, 2026-12-11); a key's behaviour is the action's table entry or
+alias in `AIMPAction`, done where `AIMPAction.performer` says (the player, or the deck's window),
+and gated by `needsUserInput` when it opens a dialog, a panel or Finder, quits, or changes the
+playlist or clipboard. **Four of the assignments were questioned in the pre-PR review and kept by
+the maintainer; they may need to change**, and only the maintainer changes them:
+
+- `acOptionHotkeys`, `acOptionLangs` and the `pmQuickOptions` key open NullPlayer's whole player
+  menu, where AIMP opens its hotkey and language settings and a quick-options menu. Opening the
+  player menu in place of a menu NullPlayer lacks is what `AIMPSkinPopup.unavailable` was made to
+  avoid.
+- `acMLReloadTagsForAllFiles` and `acPlaylistReloadFromPreimage` rescan the library
+  (`MediaLibrary.rescanWatchFolders`) rather than reading the tags of the files again.
+- `acPlayerRepeatPartAB` toggles NullPlayer's repeat, which is the whole playlist: it has no A–B
+  repeat and no repeat-one. The map calls it mapped.
+- Show in Finder for the selection is the action `acSendToAudioConverter` (AIMP's Send to ▸ Audio
+  Converter, which NullPlayer lacks), so the action trace and the harness print that name for it.
+
+Seven controls are not wired, waiting on the maintainer: `AIMP_TASKS.md` row 88 says what each is.
 
 ## Symptom → file
 

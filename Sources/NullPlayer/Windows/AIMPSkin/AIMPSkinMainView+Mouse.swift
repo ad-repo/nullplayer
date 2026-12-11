@@ -438,6 +438,7 @@ extension AIMPSkinMainView {
             guard let skin = runtime?.skin, let menu = skin.index.customMenus[name] else { return }
             self.menu(menu.items, for: target, at: point).popUp(positioning: nil, at: point, in: self)
         case .menu(.unavailable?): break
+        case .menu(.jump?): perform(.searchQuick, at: point)
         case .menu(let popup):
             (popup.flatMap { delegate?.menu(for: $0, clickedRow: nil, in: window) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
         case .maximize: toggleMaximized()
@@ -474,22 +475,20 @@ extension AIMPSkinMainView {
         return menu
     }
 
-    /// The AIMP actions the window does itself (`perform(_:at:)`), whatever asks for them: a click,
-    /// a held key, a script or a timer (`AIMPSkinRuntime.perform`).
-    static let windowActions: Set<AIMPAction> = [.options, .optionSkins, .visualNext, .visualPrev, .searchQuick, .searchAdvanced]
-
-    /// One of the window's actions a script, timer or held key asks for: done as a click does, a
-    /// menu opening at the pointer.
+    /// One of the window's actions (`AIMPAction.performer`) a script, timer or held key asks for:
+    /// done as a click does, a menu opening at the pointer.
     func perform(_ action: AIMPAction) {
         // A menu opens only over a window on screen (the probe's views have none).
-        if action == .options || action == .optionSkins, window?.isVisible != true { return }
+        if action.performer == .windowMenu, window?.isVisible != true { return }
         perform(action, at: convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
     }
 
-    /// An AIMP action a click asks for. NullPlayer's settings live in its menu, so AIMP's options
-    /// open it; AIMP's skin browser is NullPlayer's AIMP skins menu; the quick search key types into
-    /// the window's search box, when it has one.
+    /// An AIMP action a click asks for: the window's own here (`AIMPAction.performer`), any other
+    /// the player's. NullPlayer's settings live in its menu, so AIMP's options open it; AIMP's skin
+    /// browser is NullPlayer's AIMP skins menu; the quick search key types into the window's search
+    /// box, when it has one; the playlist's actions take the skin's playlist selection.
     private func perform(_ action: AIMPAction, at point: NSPoint) {
+        let commands = delegate?.playlistCommands
         switch action {
         case .options: contextMenu().popUp(positioning: nil, at: point, in: self)
         case .optionSkins: ContextMenuBuilder.buildAIMPSkinsMenu().popUp(positioning: nil, at: point, in: self)
@@ -498,8 +497,30 @@ extension AIMPSkinMainView {
             guard let box = inputFrame?.targets.first(where: { if case .search = $0.kind { true } else { false } }),
                   case .search(let list) = box.kind else { return }
             search.begin(list, in: box.rect)
+        case .optionShutdown: ContextMenuBuilder.buildSleepTimerMenu().popUp(positioning: nil, at: point, in: self)
+        case .optionPlugins: ContextMenuBuilder.buildVisualizationsMenu().popUp(positioning: nil, at: point, in: self)
+        case .soundEffectsMenu: ContextMenuBuilder.buildSRSMenu().popUp(positioning: nil, at: point, in: self)
+        case .playlistShowPlayable: showPlayingRow()
+        case .playlistCrop: commands?.cropSelection(nil)
+        case .playlistSelectAll: commands?.selectAll(nil)
+        case .playlistPlayFocused: commands?.playSelected(nil)
+        case .playlistQueueSelected: commands?.queueSelected(.addToQueue)
+        case .playlistInsertAfterPlaying: commands?.queueSelected(.playNext)
+        case .playlistCopySelected: commands?.copySelectedPaths()
+        case .playlistReloadTags: commands?.reloadSelectedTags()
+        case .playlistShowSelectedFile: commands?.showSelectedInFinder()
         default: runtime?.perform(.action(action))
         }
+    }
+
+    /// AIMP's Show Playing: the skin's playlist selects the playing track and scrolls the least that
+    /// shows it, as a key moving the selection there would.
+    private func showPlayingRow() {
+        guard let rows = shownPlaylistRows else { return }
+        delegate?.playlistCommands.refreshRows?()
+        let shown = host.playlistIndices(matching: skinState.lists.playlistSearch)
+        guard let at = shown.firstIndex(of: host.player.playlistIndex) else { return }
+        skinState.lists.reveal(at, shown: shown, visible: rows.visible)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }

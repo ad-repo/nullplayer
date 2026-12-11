@@ -50,12 +50,15 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     case pitch
     /// A NullPlayer EQ band (`AIMPSkinHostState.eqBand`).
     case equalizerBand(Int)
+    /// AIMP's True Bass and Enhancer: NullPlayer's WOW effect, its TruBass level and its WOW level
+    /// (`WMPWOWController`), as the maintainer assigned them.
+    case trueBass, enhancer
     case named(String)
 
-    /// AIMP's sound effects, which NullPlayer does not have. They read off unless a skin's script sets
-    /// them, as AIMP shows them with its effects off (Hameleon's CHORUS, ECHO, FLANGER and REVERB at
-    /// the left), and their knobs cannot be turned (`AIMPSkinLayout`).
-    static let soundEffects: Set<String> = ["prvTrueBass", "prvReverb", "prvEcho", "prvChorus", "prvFlanger", "prvEnhancer"]
+    /// AIMP's sound effects, which NullPlayer does not have (deferred: `AIMP_TASKS.md` row 69). They
+    /// read off unless a skin's script sets them, as AIMP shows them with its effects off (Hameleon's
+    /// CHORUS, ECHO, FLANGER and REVERB at the left), and their knobs cannot be turned (`AIMPSkinLayout`).
+    static let soundEffects: Set<String> = ["prvReverb", "prvEcho", "prvChorus", "prvFlanger"]
 
     /// One of `soundEffects`.
     var isSoundEffect: Bool {
@@ -70,6 +73,8 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case "prvPlayerState", "prvPlayerPosition", "prvPosition": self = .position
         case "prvSpeed", "prvTempo": self = .speed
         case "prvPitch": self = .pitch
+        case "prvTrueBass": self = .trueBass
+        case "prvEnhancer": self = .enhancer
         default: self = .named(name)
         }
     }
@@ -90,6 +95,8 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .speed: return "prvSpeed"
         case .pitch: return "prvPitch"
         case .equalizerBand(let band): return "prvEqualizer:\(band)"
+        case .trueBass: return "prvTrueBass"
+        case .enhancer: return "prvEnhancer"
         case .named(let name): return name
         }
     }
@@ -104,7 +111,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .speed: return script - 0.5
         // 0, AIMP's middle, is no shift (Kenwood KX-4520's effect reset sets Pitch 0).
         case .pitch: return script + 0.5
-        case .volume, .position, .named: return script
+        case .volume, .position, .trueBass, .enhancer, .named: return script
         }
     }
 
@@ -115,7 +122,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .preamp, .equalizerBand: return value * 24 - 12
         case .speed: return value + 0.5
         case .pitch: return value - 0.5
-        case .volume, .position, .named: return value
+        case .volume, .position, .trueBass, .enhancer, .named: return value
         }
     }
 }
