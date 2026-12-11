@@ -66,6 +66,7 @@ final class AIMPStaticDemandTests: XCTestCase {
             guard let source = link.source else { return }
             if isPlayerName(source, "ac") { action(source) }
             else if isPlayerName(source, "prv") { provider(source, link.pin, read: link.read) }
+            else if isPlayerName(source, "pm") { menu(source, index.menuNames.contains(source) ? .custom(source) : AIMPSkinPopup(source)) }
         }
         func template(_ text: String?) {
             for name in AIMPSkinTemplate.fieldNames(in: text ?? "") where !name.isEmpty {
@@ -102,9 +103,13 @@ final class AIMPStaticDemandTests: XCTestCase {
                 }
             }
             control.gates.forEach(link)
+            // A `PopupMenu` handler's menu; one a binding names is its link's (`link`). A format with no
+            // markup (AIMP 3.0, AIMP 2) keeps only the menu it resolved to.
             let named = control.markup.map { AIMPSkinControl.Input.Handlers($0.node.properties).popupMenu } ?? nil
-            for kind in [control.input.press, control.input.rightClick] {
-                if case .menu(let popup)? = kind { menu(named, popup) }
+            if named != nil || control.markup == nil {
+                for kind in [control.input.press, control.input.rightClick] {
+                    if case .menu(let popup)? = kind { menu(named, popup) }
+                }
             }
             // A key that acts but says nothing when hovered: AIMP's own hint is the action's title.
             if case .action(let action)? = control.input.press, control.input.hint == nil {
@@ -128,6 +133,27 @@ final class AIMPStaticDemandTests: XCTestCase {
         for form in [index.form(nil)] + skin.companions.map({ index.form($0.name) }) {
             form.map(walk)
         }
+        // Each form document, opened or not (the tray mini player, the quick file info card, a
+        // lyrics window): one row for the window, not one for each control in a window never shown.
+        // An `.acs3` of AIMP 3.0 or an AIMP 2 skin has no form documents.
+        // The archive names its entries in lower case.
+        let opened = Set(([AIMPFormRole.mainForm] + skin.companions.map(\.name)).map { $0.lowercased() })
+        for entry in skin.archive.entries.keys where entry.hasSuffix(".xml") {
+            let name = String(entry.dropLast(4))
+            guard name != "schema", !name.contains(".") else { continue }
+            emit(Row(kind: "form", feature: name, implemented: yes(opened.contains(name))))
+        }
+        // The skin's own menus' items, which do what the same binding on a key does.
+        func walk(_ item: AIMPSkinCustomMenu.Item) {
+            switch item.press {
+            case .action(let named)?: action("\(named)")
+            case .menu(let popup)?: menu(nil, popup)
+            default: break
+            }
+            item.state.map(link)
+            item.items.forEach(walk)
+        }
+        index.customMenus.values.forEach { $0.items.forEach(walk) }
         for provider in index.providers.values {
             provider.bindings.links.forEach(link)
             if provider.kind == .concatenator { template(provider.template ?? AIMPSkinIndex.Provider.defaultTemplate) }
