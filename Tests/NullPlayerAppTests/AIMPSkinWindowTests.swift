@@ -397,6 +397,12 @@ final class AIMPSkinWindowTests: XCTestCase {
                                                        generation: .init(skin: 1, content: 0)))
         XCTAssertNil(output.frame?.drawnBounds, "the pointer anywhere: the panel is hidden")
         XCTAssertEqual(output.measured?.bounds, CGRect(x: 80, y: 0, width: 20, height: 20), "the pointer away from B: measured")
+        // A sizing drag's frame measures its own drawing alone: one draw, not three.
+        let drag = AIMPSkinFrameScheduler.draw(.init(skin: skin, size: CGSize(width: 100, height: 20), form: nil, host: host,
+                                                     state: AIMPSkinState(), interaction: .init(), measures: true,
+                                                     measuresRevealed: false, generation: .init(skin: 1, content: 0)))
+        XCTAssertNotNil(drag.measured)
+        XCTAssertNil(drag.measured?.bounds, "what the pointer reveals is not measured")
     }
 
     func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsIt() throws {

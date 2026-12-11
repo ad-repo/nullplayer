@@ -29,6 +29,8 @@ The catalog is <https://www.aimp.ru/?do=catalog>; each skin page links a `*_full
 | `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control, play 2 s, stop, play, next track, pause, press them all again. Runs only with `AIMP_RENDER_OUT` set. "Safe" is a click target of kind action (less `acMainExit`, `acMainOpenFiles`, `acMainOpenFolder`, `acOptions`, `acOptionSkins`, `acMainAbout`, `acMLAddFiles`, `acMainMinimize`), page, handler, counter, toggle, set-value or pick: knobs, sliders, seek bars, lists, menus and search boxes are never pressed. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count); `clicked` counts presses, every safe target once per pass, so twice the safe targets, unless a loop stops the run (`pressAll` then skips the rest, and `clicked` is less): `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
 | `AIMP_RENDER_MAIN` | `1`: two seconds of a playing deck run as the app runs it, in real time: scripts and frames on the AIMP queue, a tick every thirtieth of a second. Prints `MAIN frames= cpu=<ms>/frame`, the main thread's CPU time per frame: what the skin costs the app's main thread. (`LIVE`'s `avg` runs scripts and frames inline, so it measures their work, not main's.) |
 | `AIMP_ACTION_TRACE` | `1`, on the running app (not the probe): log every action a skin asks of the player as `[aimp/action] <action> at <seconds> s` — the quickest way to see whether a key, timer or script reached the engine at all. |
+| `AIMP_RESIZE_TRACE` | `1`, on the running app (debug builds): log each frame a window takes as `[aimp/resize] adopted|dropped frame= settled= window= shown= canvas= drag= draw= measure=` (`AIMPSkinMainView.show`). A frame shown at another size than its window's is an `ERROR mismatch` line; a resize check passes with none. |
+| `AIMP_RESIZE_BENCH` | `1`, with `swift test --filter AIMPSkinResizeCostTests` (skin `AIMP_RESIZE_BENCH_SKIN`, default A4 Negative): the deck drawn at 2× along a drag's sizes and at rest; prints `RESIZE-COST drag|drag-out|drag-back|rest frames= median= p90= max=`. `AIMP_RESIZE_BENCH_LOOPS=n` repeats the drag for a profiler. |
 | `AIMP_RENDER_HIT` | `x,y;x,y…` in skin pixels: print `HIT x,y <target>` for each, through the window's own hit test. |
 | `AIMP_RENDER_SCRIPTS` | `1`: run every compiled script once from a fresh state, on an engine of its own (`AIMPCorpusLoadTests.dryRun`, which the load gate counts too); print `SCRIPTS <ran> of <n>` and `SCRIPT_FAIL <name> <why>` for each that stopped, a script that did not compile as the skin loaded among them. A skin's `except` does not hide an unsupported call. |
 | `AIMP_RENDER_ITEMS` | `1`: print each layout item as `ITEM <name> x,y wxh` while drawing, once per layer (parents first; a window's natural size is measured without drawing and prints nothing), and each shown control as `CONTROL <name> <class> x,y wxh <TargetPin><-<Source>.<SourcePin>[<Expression>]…`. |
@@ -252,6 +254,15 @@ mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.t
 - **The controls with no NullPlayer function**, with the maintainer's assignments, are
   `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
   rows. A control is wired only to the function assigned there.
+
+## Resizing live
+
+`skills/app-control/scripts/winhelper resizedrag <windowid> <x> <y> <dx> <dy> [--steps n]
+[--interval ms] [--captures dir] [--every k]` presses at a window's sizing corner, drags out by
+`dx,dy` and back, and reads the window's frame after every step, from outside the app, so a `.wal`
+skin is measured by the same driver: `SUMMARY lag_pt lag_ms sizes_shown`. Its captures race the
+window and can show it clipped while it grows; judge the picture by the trace's mismatch lines, or
+by a full-screen capture taken right after a step. Run each skin twice: one run can differ by 2×.
 
 ## Harness checks
 

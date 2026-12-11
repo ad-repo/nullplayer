@@ -516,3 +516,12 @@ capture: a floor, since small or stylised text is missed.
 65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
     them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
     matches an AIMP 5.40 capture of the small view.
+92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
+    "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
+    5 ms window-list poll saw the `xctest` process show 60x30 windows at (820,699) and (8,534) for
+    about 150 ms each, plus about 30 more at 0x0 fading in. The user saw them as a small white
+    block flashing around the screen and took it for an app defect. Those tests call `orderFront`
+    on real windows (`AIMPSkinFormWindowMaterializerTests:21`, `AIMPSkinDockingTests:115`,
+    `AIMPSkinLibraryHostTests:68,127`). **Done when** a full AIMP test run shows no `xctest`
+    window on screen, measured the same way: parked off screen at alpha 0, or not ordered in where
+    the test does not need it.

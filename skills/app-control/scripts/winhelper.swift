@@ -329,6 +329,86 @@ func drag(_ points: [CGPoint]) {
     up?.post(tap: .cghidEventTap)
 }
 
+/// A sizing drag, measured from outside the app (the step-0 reference of `aimp-skin-guide`'s
+/// resize work, the same on any family): press at `start` (on the window's sizing corner or edge),
+/// move by `delta` in `steps` steps and back, one step every `interval` seconds, and after each
+/// step read the window's frame. The window's top-left holds, so its bottom-right corner should
+/// follow the pointer at the press's offset. Prints one row per step, `t px py w h lag_pt lag_ms`,
+/// then a summary: the lag behind the pointer (points; and milliseconds, how long ago the pointer
+/// stood where the corner is now), median and p90, and how many distinct sizes the drag showed.
+/// With `captures`, the screen over the window is written every `every` steps (no wait: the
+/// capture lands a few ms after the step it is named for).
+func resizeDrag(window id: Int, start: CGPoint, delta: CGPoint, steps: Int, interval: Double, captures: String?, every: Int) {
+    func frame() -> CGRect? {
+        guard let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(id)) as? [[String: Any]])?.first,
+              let b = info[kCGWindowBounds as String] as? [String: Any],
+              let x = b["X"] as? Double, let y = b["Y"] as? Double,
+              let w = b["Width"] as? Double, let h = b["Height"] as? Double else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+    guard let first = frame() else { fail("window \(id) is not on screen") }
+    let offset = CGPoint(x: start.x - first.maxX, y: start.y - first.maxY)
+    var path: [CGPoint] = []
+    for i in 1...steps { path.append(CGPoint(x: start.x + delta.x * Double(i) / Double(steps), y: start.y + delta.y * Double(i) / Double(steps))) }
+    for i in stride(from: steps - 1, through: 0, by: -1) { path.append(CGPoint(x: start.x + delta.x * Double(i) / Double(steps), y: start.y + delta.y * Double(i) / Double(steps))) }
+    if let captures { try? FileManager.default.createDirectory(atPath: captures, withIntermediateDirectories: true) }
+
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: start, mouseButton: .left)?.post(tap: .cghidEventTap)
+    usleep(150_000)
+    let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left)
+    down?.setIntegerValueField(.mouseEventClickState, value: 1)
+    down?.post(tap: .cghidEventTap)
+    usleep(100_000)
+    let t0 = CFAbsoluteTimeGetCurrent()
+    var pointers: [(t: Double, p: CGPoint)] = [(0, start)]
+    var rows: [(t: Double, p: CGPoint, f: CGRect)] = []
+    // The steps, then half a second held at the start, for the window to settle.
+    let settle = Int(0.5 / interval)
+    for (i, p) in (path + Array(repeating: start, count: settle)).enumerated() {
+        let due = t0 + Double(i + 1) * interval
+        let dragged = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: p, mouseButton: .left)
+        dragged?.setIntegerValueField(.mouseEventClickState, value: 1)
+        dragged?.post(tap: .cghidEventTap)
+        let t = CFAbsoluteTimeGetCurrent() - t0
+        pointers.append((t, p))
+        if let captures, i < path.count, i % every == 0, let f = frame() {
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-R", "\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height))",
+                              String(format: "%@/step-%03d-%dx%d.png", captures, i, Int(f.width), Int(f.height))]
+            try? shot.run()
+        }
+        let wait = due - CFAbsoluteTimeGetCurrent()
+        if wait > 0 { usleep(useconds_t(wait * 1_000_000)) }
+        if let f = frame() { rows.append((CFAbsoluteTimeGetCurrent() - t0, p, f)) }
+    }
+    let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: start, mouseButton: .left)
+    up?.setIntegerValueField(.mouseEventClickState, value: 1)
+    up?.post(tap: .cghidEventTap)
+
+    var lagPoints: [Double] = [], lagTimes: [Double] = [], sizes = Set<String>()
+    for (n, row) in rows.enumerated() {
+        let corner = CGPoint(x: row.f.maxX + offset.x, y: row.f.maxY + offset.y)
+        let lag = hypot(row.p.x - corner.x, row.p.y - corner.y)
+        // How long ago the pointer stood nearest where the corner is now (the latest such moment).
+        let past = pointers.filter { $0.t <= row.t }
+        let nearest = past.map { hypot($0.p.x - corner.x, $0.p.y - corner.y) }.min() ?? 0
+        let when = past.last { hypot($0.p.x - corner.x, $0.p.y - corner.y) <= nearest + 0.5 }?.t ?? row.t
+        sizes.insert("\(Int(row.f.width))x\(Int(row.f.height))")
+        if n < path.count { lagPoints.append(lag); lagTimes.append((row.t - when) * 1000) }
+        print(String(format: "%.1f\t%.0f\t%.0f\t%.0f\t%.0f\t%.1f\t%.0f", row.t * 1000, row.p.x, row.p.y, row.f.width, row.f.height,
+                     lag, (row.t - when) * 1000))
+    }
+    func pct(_ values: [Double], _ q: Double) -> Double {
+        let sorted = values.sorted()
+        return sorted.isEmpty ? 0 : sorted[min(sorted.count - 1, Int(Double(sorted.count - 1) * q + 0.5))]
+    }
+    let end = rows.last.map { "\(Int($0.f.width))x\(Int($0.f.height))" } ?? "-"
+    print(String(format: "SUMMARY steps=%d lag_pt median=%.1f p90=%.1f lag_ms median=%.0f p90=%.0f sizes_shown=%d end=%@ start=%dx%d",
+                 path.count, pct(lagPoints, 0.5), pct(lagPoints, 0.9), pct(lagTimes, 0.5), pct(lagTimes, 0.9), sizes.count, end,
+                 Int(first.width), Int(first.height)))
+}
+
 /// Hover: post `mouseMoved` through a path, pausing between points.
 ///
 /// A hover is not a click with the buttons left out — the app only learns the pointer moved from
@@ -515,8 +595,27 @@ case "drag":
     let points = pairs("drag", args.dropFirst(2), minimum: 4)
     requireNullPlayer(at: points[0], verb: "drag")
     drag(points)
+case "resizedrag":
+    // resizedrag <windowid> <x> <y> <dx> <dy> [--steps n] [--interval ms] [--captures dir] [--every k]
+    var rest: [String] = [], it = args.dropFirst(2).makeIterator()
+    var steps = 60, interval = 8.0, captures: String?, every = 6
+    while let a = it.next() {
+        switch a {
+        case "--steps": steps = Int(it.next() ?? "") ?? steps
+        case "--interval": interval = Double(it.next() ?? "") ?? interval
+        case "--captures": captures = it.next()
+        case "--every": every = max(1, Int(it.next() ?? "") ?? every)
+        default: rest.append(a)
+        }
+    }
+    guard rest.count == 5, let id = Int(rest[0]), let n = Optional(rest.dropFirst().compactMap(Double.init)), n.count == 4, steps > 0 else {
+        fail("usage: winhelper resizedrag <windowid> <x> <y> <dx> <dy> [--steps n] [--interval ms] [--captures dir] [--every k]")
+    }
+    requireNullPlayer(at: CGPoint(x: n[0], y: n[1]), verb: "resizedrag")
+    resizeDrag(window: id, start: CGPoint(x: n[0], y: n[1]), delta: CGPoint(x: n[2], y: n[3]), steps: steps,
+               interval: interval / 1000, captures: captures, every: every)
 default:
     FileHandle.standardError.write(
-        "usage: winhelper windows|screens|raise|park|capture|capture-all|capture-region|click|dblclick|clickdiff|dblclickdiff|scroll|key|move|drag\n".data(using: .utf8)!)
+        "usage: winhelper windows|screens|raise|park|capture|capture-all|capture-region|click|dblclick|clickdiff|dblclickdiff|scroll|key|move|drag|resizedrag\n".data(using: .utf8)!)
     exit(1)
 }

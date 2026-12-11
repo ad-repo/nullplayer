@@ -38,6 +38,9 @@ final class AIMPSkinFrameScheduler {
         var scale: CGFloat = 1
         /// Also measure what the frame draws (its layout moved).
         var measures: Bool
+        /// Measure with what the pointer reveals revealed too (two more draws); false during a
+        /// sizing drag, when the window moves anyway: the frame's own drawn bounds alone.
+        var measuresRevealed = true
         /// Whose frame it is: the view's skin as it asked (`AIMPSkinMainView.Generation`), so a
         /// frame of a skin since replaced, even by one of the same name, is not shown.
         let generation: AIMPSkinMainView.Generation
@@ -46,11 +49,21 @@ final class AIMPSkinFrameScheduler {
     struct RenderOutput: Sendable {
         let generation: AIMPSkinMainView.Generation
         let frame: AIMPSkinFrame?
-        /// The drawn part of the canvas, and whether anything is, when the input asked.
-        let measured: (bounds: CGRect?, size: CGSize)?
+        /// The canvas size it was drawn at (`RenderInput.size`): a window shows only a frame drawn at
+        /// the size it is settled for (`AIMPSkinMainView.show`).
+        let size: CGSize
+        /// The drawn part of the canvas (nil: nothing is), when the input asked.
+        let measured: Measured?
         /// What the window reads back off the frame, read here rather than on the main thread
         /// (`Feedback`); nil with no frame.
         let feedback: Feedback?
+        /// What the draw and the measure took, in seconds (`AIMP_RESIZE_TRACE`).
+        let cost: (draw: Double, measure: Double)
+    }
+
+    /// What a measure found: the drawn part of the canvas, nil when nothing is drawn.
+    struct Measured: Sendable {
+        let bounds: CGRect?
     }
 
     /// What a drawn frame tells its window for the next one: the rects of the items a skin shows or
@@ -136,11 +149,15 @@ final class AIMPSkinFrameScheduler {
     }
 
     nonisolated static func draw(_ input: RenderInput) -> RenderOutput {
+        let start = CACurrentMediaTime()
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
                                            state: input.state, interaction: input.interaction, scale: input.scale)
-        var measured: (bounds: CGRect?, size: CGSize)?
+        let drawn = CACurrentMediaTime()
+        var measured: Measured?
         let feedback = frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) }
-        if input.measures, let frame {
+        if input.measures, let frame, !input.measuresRevealed {
+            measured = Measured(bounds: frame.drawnBounds)
+        } else if input.measures, let frame {
             // Measured with everything a pointer reveals revealed, so the window holds still as it comes
             // and goes; with the pointer outside the window too, so a panel shown only while the
             // pointer is away (an `IsActive` gate's inverse) counts wherever the pointer is now; and
@@ -156,8 +173,9 @@ final class AIMPSkinFrameScheduler {
             }
             let others = hoverRects.isEmpty ? [] : [drawn(pointer: .anywhere), drawn(pointer: .outside)]
             let bounds = ([frame.drawnBounds] + others.map { $0?.drawnBounds }).compactMap { $0 }
-            measured = (bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }, input.size)
+            measured = Measured(bounds: bounds.dropFirst().reduce(bounds.first) { $0?.union($1) })
         }
-        return RenderOutput(generation: input.generation, frame: frame, measured: measured, feedback: feedback)
+        return RenderOutput(generation: input.generation, frame: frame, size: input.size, measured: measured, feedback: feedback,
+                            cost: (drawn - start, CACurrentMediaTime() - drawn))
     }
 }

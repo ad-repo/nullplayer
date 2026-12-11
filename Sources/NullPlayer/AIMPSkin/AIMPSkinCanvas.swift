@@ -163,7 +163,7 @@ struct AIMPSkinCanvas {
             for (sy0, sy1, dy0, dy1) in ys where sy1 > sy0 && dy1 > dy0 {
                 if let piece = source.cropping(to: CGRect(x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0)) {
                     let into = CGRect(x: dx0, y: dy0, width: dx1 - dx0, height: dy1 - dy0)
-                    if tiled { tile(piece, in: into) } else { drawUpright(piece, in: into) }
+                    if tiled { tile(piece, in: into) } else { drawStretched(piece, in: into) }
                 }
             }
         }
@@ -177,6 +177,32 @@ struct AIMPSkinCanvas {
               rect.width >= frame.width, rect.height >= frame.height else { return rect }
         return CGRect(x: (rect.midX - frame.width / 2).rounded(.down), y: (rect.midY - frame.height / 2).rounded(.down),
                       width: frame.width, height: frame.height)
+    }
+
+    /// `piece` stretched over `rect`. A piece of one opaque colour (a panel's middle: every middle
+    /// A4 Negative slices is one colour) is that colour wherever it is sampled, so the rect is filled
+    /// with it: the same pixels without resampling the whole rect, which at a new size (a sizing
+    /// drag: a new slicing every frame, `sliced`) was 70% of a frame.
+    private func drawStretched(_ piece: CGImage, in rect: CGRect) {
+        guard let colour = Self.opaqueColour(of: piece) else { return drawUpright(piece, in: rect) }
+        context.setFillColor(colour)
+        context.fill(rect)
+    }
+
+    /// The one colour every pixel of `image` (a nine-slice piece, small) is, when it is opaque; nil
+    /// when any pixel differs or shows through.
+    private static func opaqueColour(of image: CGImage) -> CGColor? {
+        let width = image.width, height = image.height
+        guard width * height > 1, width * height <= 4_096, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        guard pixels[3] == 255, (1..<(width * height)).allSatisfy({ i in (0..<4).allSatisfy { pixels[i * 4 + $0] == pixels[$0] } }) else {
+            return nil
+        }
+        return CGColor(colorSpace: space, components: [CGFloat(pixels[0]) / 255, CGFloat(pixels[1]) / 255, CGFloat(pixels[2]) / 255, 1])
     }
 
     /// An image upright in the flipped context.
