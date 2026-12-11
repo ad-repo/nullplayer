@@ -163,12 +163,11 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
     main window, NullPlayer the playlist. Akai GX-R60 & Akai AM-U11 & Speakers: AIMP shows the
     playlist inside the deck's frame (2428 × 952 at 2×), NullPlayer the deck alone (2428 × 540).
     Unclassified until the skin's own state for each is read.
-84. **The pairing's own misses.** 8 of 50 skins are `aimp-unaligned` (Kantaris-Teyp,
-    Kantaris-Teyp2-Lite, Red Sensor, S7Reflex, Sunrise, Waingro, hm_Sapphire_Glass, violet_calm):
-    Wine's capture is wider than the windows `aimp_oracle.sh` lists, perhaps from windows under its
-    100 × 60 floor, or from windows touching a touching window. 3 are `aimp-covered` (G.O.A.T.,
-    Redly, Terran). **Done when** the unaligned cases are explained and paired,
-    before any corpus-wide run.
+84. **The pairing misses a skin whose main window AIMP covers with its own.** 3 of 50 are
+    `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window opens in front
+    of the main one (Redly's Skin options, Terran's library frame). The 8 first reported
+    `aimp-unaligned` all pair since the capture box counts windows docked at an edge (PR #973).
+    **Done when** the pairing moves or closes the covering window in AIMP before the capture.
 
 ### Earlier items
 
