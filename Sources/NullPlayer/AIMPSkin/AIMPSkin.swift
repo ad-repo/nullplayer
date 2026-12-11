@@ -360,9 +360,9 @@ enum AIMPSkinLoader {
                     : try AIMPSkinImage(payload, name: entry.name, budget: budget, source: source)
                 // AIMP 2's are cut into frames as its form is read: their frames are checked then.
                 if !generation.isAIMP2 { try Self.checkFrames(of: image, name: entry.name) }
-                guard image.width * image.height <= budget.limit else {
+                guard image.width * image.height <= AIMPSkinPolicy.decodedPixels else {
                     throw AIMPSkinFinding(.pixelBudgetExceeded,
-                                          "\(entry.name) alone has \(image.width * image.height) pixels, more than \(budget.limit).")
+                                          "\(entry.name) alone has \(image.width * image.height) pixels, more than \(AIMPSkinPolicy.decodedPixels).")
                 }
                 images[stem + ".img"] = image
             } catch let finding as AIMPSkinFinding where finding.code == .entryUnreadable {

@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// The decoded pixels of one skin's pictures, never more than `limit` at once
-/// (`AIMPSkinPolicy.decodedPixels`). A picture decodes when it is first drawn, not as the skin
+/// (`AIMPSkinPolicy.residentPixels`). A picture decodes when it is first drawn, not as the skin
 /// loads: the photo-realistic decks carry up to four times the budget in pictures (Mayak-203's
 /// alternative reels, one set shown at a time), of which a window draws a fraction. When a decode
 /// would pass the budget, the pictures drawn longest ago are let go, to decode again if drawn again.
@@ -25,7 +25,7 @@ final class AIMPSkinPixelBudget: @unchecked Sendable {
         let count: Int
     }
 
-    init(limit: Int = AIMPSkinPolicy.decodedPixels) {
+    init(limit: Int = AIMPSkinPolicy.residentPixels) {
         self.limit = limit
     }
 

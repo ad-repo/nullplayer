@@ -101,8 +101,12 @@ final class AIMPSkinMainView: NSView {
     /// Device pixels per skin pixel the frame is drawn at: the UI size times the screen's backing
     /// scale, so text and what NullPlayer draws (the VU meters) are sharp. Capped at 2: a frame's
     /// cost grows with its area, about 3× at 2 and 11× at 4 over the installed skins (A4 3.2, the
-    /// heaviest, past a 30 fps frame at 4); above 2 the frame is scaled up as before.
-    var renderScale: CGFloat { min(Self.maximumRenderScale, max(1, uiScale * (window?.backingScaleFactor ?? 1))) }
+    /// heaviest, past a 30 fps frame at 4); above 2 the frame is scaled up as before. The decision
+    /// is `AIMPSkinPolicy.renderScale`.
+    var renderScale: CGFloat {
+        AIMPSkinPolicy.renderScale(uiScale * (window?.backingScaleFactor ?? 1), canvas: sizing.canvas,
+                                   cap: Self.maximumRenderScale)
+    }
     static let maximumRenderScale: CGFloat = 2
 
     /// What the window shows, in skin pixels.
@@ -147,6 +151,8 @@ final class AIMPSkinMainView: NSView {
 
     /// The frame last drawn, and when and how the next is.
     var drawnFrame: AIMPSkinFrame?
+    /// Told each time a drawn frame shows.
+    var onFrameShown: (() -> Void)?
     /// The bounds the sizing band runs along (`resetCursorRects`, `mouseDown`): the view's, less
     /// the margin a skin draws its soft shadow or glow in (mostly transparent: `isSolid`). Clicks pass
     /// through those pixels to the window behind, so a band measured from the view's own edge
@@ -299,6 +305,7 @@ final class AIMPSkinMainView: NSView {
             refreshVisibleEdges()
         }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
+        if drawnFrame != nil { onFrameShown?() }
     }
 
     /// The size of the frame drawn, in its pixels; nil with none.
@@ -413,7 +420,11 @@ final class AIMPSkinMainView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        guard let frame = drawnFrame else { return drawUnskinned() }
+        guard let frame = drawnFrame else {
+            // With a runtime and no frame yet, nothing is drawn (the loader covers it), not the unskinned panel.
+            if runtime == nil { drawUnskinned() }
+            return
+        }
         let image = frame.image
         context.saveGState()
         context.translateBy(x: 0, y: bounds.height)

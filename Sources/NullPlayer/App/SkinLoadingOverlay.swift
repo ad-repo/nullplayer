@@ -25,6 +25,33 @@ final class SkinLoadingOverlay {
         return try work()
     }
 
+    /// A claim that keeps the loader up until `release()`, for a wait with no synchronous `run` around it.
+    /// Releasing it again does nothing.
+    final class Hold {
+        private var held = true
+
+        fileprivate init() {}
+
+        func release() {
+            guard held else { return }
+            held = false
+            SkinLoadingOverlay.shared.hide()
+        }
+    }
+
+    /// A hold; with `atMost`, released by itself after that many seconds if nothing has released it.
+    func hold(atMost seconds: TimeInterval? = nil) -> Hold {
+        show()
+        let hold = Hold()
+        if let seconds {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { hold.release() }
+        }
+        return hold
+    }
+
+    /// Whether any run or hold has the loader up.
+    var isShowing: Bool { depth > 0 }
+
     func show() {
         depth += 1
         guard depth == 1 else { return }
