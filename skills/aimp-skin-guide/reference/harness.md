@@ -159,7 +159,9 @@ test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wa
 does not drive the visualizations the way music does: a spectrum shows one bar, a scope one flat
 wave, level meters sit still, so what a skin's visualization display draws is not exercised. The
 2026-12-11 corpus run still used the tone; its visualization findings (`AIMP_TASKS.md` row 81) are
-to be re-measured with music.
+to be re-measured with music. Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
+playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the app-wide row setting),
+and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
 AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and

@@ -121,9 +121,9 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
     fewer).
 
-### Measured against AIMP 5.40 (77–87)
+### Measured against AIMP 5.40 (77–86)
 
-Rows 77–87 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
+Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
 `scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
 50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
 sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`). Corpus: 706 paired, 46
@@ -200,15 +200,6 @@ capture: a floor, since small or stylised text is missed.
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
     unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
-87. **With music: the track's length is a second short, and the playlist entry adds the album.**
-    `01-hackbeat.mp3` (242.29 s by `ffprobe`) is `4:03` in AIMP 5.40's playlist and deck, `4:02` in
-    NullPlayer's (`Track.formattedDuration` cuts), in all five skins of the music pairing. Its entry
-    reads `Kevin MacLeod - Hackbeat` in AIMP, `Kevin MacLeod - Hackbeat - Royalty Free` in
-    NullPlayer: the album is the app-wide `PlaylistRowFields` choice, shared by every family, so
-    matching AIMP there is the maintainer's call. Unclassified: 242.29 s is `4:02` cut or rounded,
-    so AIMP either rounds up or takes a longer length from the file (its header's bitrate over its
-    size, iTunSMPB); which is unmeasured.
-
 ### Earlier items
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
