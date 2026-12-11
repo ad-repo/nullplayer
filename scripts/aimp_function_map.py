@@ -26,6 +26,58 @@ for kind, feature, impl, skins, uses, _ in rows:
 S = "seen 5.40"
 # (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins.
 notes = [
+ # Assigned by the maintainer, 2026-12-11 (`docs/aimp/control-assignments.md`): first, so they win.
+ ("action", "acOptionShutdown", ("Sleep Timer menu (`ContextMenuBuilder.buildSleepTimerMenu`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayerStopAtEnd", ("`SleepTimerManager.startEndOfTrack(action: .stop)`", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels")),
+ ("action", "acPlayerPauseOnNextTrack", ("`SleepTimerManager.startEndOfTrack(action: .pause)`", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels")),
+ ("action", "acPlaylist[NP][er]*", ("next / previous track", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist")),
+ ("action", "acPlaylistPlayPrevious", ("previous track", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayerRepeatPartAB", ("Repeat (`AudioEngine.repeatEnabled`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's repeat is the whole playlist; it has no A–B or repeat-one")),
+ ("action", "acHelp", ("the maintainer's assignment (`docs/aimp/control-assignments.md`)bout", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acOptionPlugins", ("Visualizations menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acOption[HL]*", ("NullPlayer's player menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayableFileFind*", ("opens the library (`WindowManager.showMediaLibrary`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track")),
+ ("action", "acPlaylistFindInML", ("opens the library (`WindowManager.showMediaLibrary`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track")),
+ ("action", "acMainDSPManagerSoundEffects", ("SRS menu (WOW, TruBass)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainDSPManagerCrossMixing", ("Sweet Fades on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainDSPManagerSilenceRemover", ("Gapless Playback on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainDSPManagerVolumeNormalization", ("Volume Normalization on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayerCrossMixing", ("Sweet Fades on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayerAutoJumpToNextTrack", ("Gapless Playback on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acUtilsAudioConverter", ("Show in Finder (playing)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlayableFileFolder", ("Show in Finder (playing)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acSendToAudioConverter", ("Show in Finder (selected)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acCopyTo", ("Show in Finder (selected)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "*Bookmark*", ("the maintainer's assignment (`docs/aimp/control-assignments.md`)dd to Queue / the library window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks")),
+ ("action", "acPlayableFileSetMark*", ("`TrackRatingService`", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears")),
+ ("action", "acPlayerJumpToTime", ("a typed time (`AIMPSkinAudioEngineHost.askJumpToTime`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlaylist*", ("the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainOpen*", ("open playlist or folder (`PlaylistMenuBuilder`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainAddPlaylist", ("add a playlist (`PlaylistMenuBuilder.promptLoadPlaylist(replacing: false)`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acQueueManager", ("the playlist window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's queue is the playlist")),
+ ("action", "acML*", ("Refresh Library / play selected", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acVisual[FN]*", ("Visualizations window full screen (`WindowManager.showProjectMFullscreen`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvTrueBass*", ("WOW effect's TruBass (`WMPWOWController.setMenuLevel`)", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40")),
+ ("provider", "prvEnhancer*", ("WOW effect's WOW level (`WMPWOWController.setMenuLevel`)", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40")),
+ ("provider", "prvBookmarks*", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvVisual.ContextMenu", ("Visualizations menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvVisual.FullScreen", ("Visualizations window full screen", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvVisual", ("Visualizations window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvPlaylistManager.Action", ("the playlist window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvEqualizer.Curve", ("opens the Equalizer window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvEqualizer.Preset", ("EQ presets menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); a display of the preset's name reads empty")),
+ ("provider", "prvEqualizer.Auto", ("EQ Profiles on/off (`EQProfileStore.isEnabled`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prvEqualizer.Band*", ("EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("provider", "prv[SPT][a-z]*", ("speed, pitch, tempo, read 0–100", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmStopOptions", ("Sleep Timer menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmPlaylist[TL]*", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist")),
+ ("menu", "pmNewPlaylist", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmPlayingFileBookmarks", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmUtilities", ("Edit Tags…, Show in Finder", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter")),
+ ("menu", "pmJump", ("the window's quick search", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmDisplay", ("Elapsed / Remaining (`ContextMenuBuilder.buildTimerMenu`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmOpenVariants", ("the maintainer's assignment (`docs/aimp/control-assignments.md`)dd Files…, Add Directory…, Open Playlist…", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmQuickOptions", ("NullPlayer's player menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acPlayerPlay", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: starts the deck in both")),
  ("action", "acPlayerStop", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: stops in both")),
  ("action", "acEqualizerSwitch", ("EQ on/off (`AudioEngine`)", "mapped", S, "Kenwood KX-800: AIMP latches the switch, opens no window")),
@@ -113,8 +165,9 @@ notes = [
  ("form", "*", ("—", "gap", "unverified", "")),
 ]
 def note(kind, name):
+    """An unanswered feature's note: never a `mapped` one, which only an answered feature can be."""
     for k, pat, n in notes:
-        if k == kind and fnmatch.fnmatchcase(name, pat): return n
+        if k == kind and n[1] != "mapped" and fnmatch.fnmatchcase(name, pat): return n
     return ("—", "gap", "unverified", "")
 
 def include(kind, name, impl):

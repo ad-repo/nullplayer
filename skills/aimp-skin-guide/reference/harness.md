@@ -212,8 +212,10 @@ scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/referen
   all answered today), `form` (a window, opened or not) and `load`. AIMP 2 and AIMP 3.0 skins get no
   `form` rows: their readers build the windows from `mainlayout`/`MainFrame`.
 - **`implemented`** is the engine's own predicate: `AIMPAction.isHandled`; a provider whose link
-  resolves to something other than `AIMPSkinSource.value`, that a control moves, or that a display
-  drawing itself takes (spectrum, EQ curve, cover, waveform), never a sound effect;
+  resolves to something other than `AIMPSkinSource.value`, that a control moves, that a display
+  drawing itself takes (spectrum, EQ curve, cover, waveform), or that a key on it acts on
+  (`AIMPSkinControl.Input.playerKey`: the EQ curve, the bookmarks' and visualization's menus), never
+  a sound effect (Echo, Reverb, Flanger, Chorus; True Bass and Enhancer are the WOW effect's);
   `AIMPSkinPopup` (`player-menu` where NullPlayer's own menu opens instead; `no` for a dimmed
   popup that opens nothing); a named `PopupMenu` the control's input never opens is a `no` menu row;
   `AIMPSkinTemplate.knows`, per form (`%Time` a field, `%time(` a call: two rows). A provider whose

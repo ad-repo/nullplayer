@@ -75,11 +75,14 @@ final class AIMPStaticDemandTests: XCTestCase {
 
         func action(_ name: String) { emit(Row(kind: "action", feature: name, implemented: yes(AIMPAction(name)?.isHandled ?? false))) }
         // A provider pin is answered when it resolves to something the dataflow models (anything else
-        // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), and is not one of the
-        // sound effects NullPlayer lacks. A sleep timer's time reads 0 (`AIMPSkinHostState`): not answered.
+        // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), or a key on it does
+        // something (`playerKey`), and is not one of the sound effects NullPlayer lacks. A sleep
+        // timer's time reads 0 (`AIMPSkinHostState`): not answered.
         func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false) {
             var answered = moved || pin == "FileInfo"
             if case .value = read {} else if case .player(.sleepTimer) = read {} else { answered = true }
+            // A key on one of the player's pins the maintainer gave a function (`Input.playerKey`).
+            if AIMPSkinControl.Input.playerKey(source, pin) != nil { answered = true }
             if AIMPSkinProvider(source).isSoundEffect { answered = false }
             emit(Row(kind: "provider", feature: pin.map { "\(source).\($0)" } ?? source, implemented: yes(answered)))
         }
