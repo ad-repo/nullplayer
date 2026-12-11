@@ -2,7 +2,7 @@
 
 What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
 row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
-index (`reference/harness.md` § *Corpus measurement*), taken at `57287693` over 797 skins. A row
+index (`reference/harness.md` § *Corpus measurement*), taken at `849f97d1` over 797 skins. A row
 names the gap; how a gap control looks (dimmed, the "Not available in NullPlayer" tooltip) is
 `SKILL.md`'s and stays as it is.
 
