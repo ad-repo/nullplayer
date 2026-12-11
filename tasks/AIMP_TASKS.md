@@ -121,25 +121,29 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
     fewer).
 
-### Measured against AIMP 5.40 (77–84)
+### Measured against AIMP 5.40 (77–86)
 
-Rows 77–84 come from pairing real AIMP 5.40 with NullPlayer on a 50-skin sample (10 `.acs5`, 12
-`.acs4`, 16 `.acs3`, 12 `.acs`), both playing `tone60.wav` for 10 s: `scripts/aimp_visual_pair.sh`
-(`reference/harness.md` § *Pairing AIMP with NullPlayer*), measured 2026-12-11 on
-`feature/mcp-workflows`. 39 skins paired, 3 had AIMP's main window covered by its own windows, 8
-did not align (row 84). Each figure is from that sample; corpus reach is unmeasured.
+Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
+`scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
+50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
+sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`). Corpus: 706 paired, 46
+`aimp-covered`, 26 `aimp-offscreen`, 13 `aimp-unaligned` (row 84), 6 not launched by NullPlayer (the
+four deliberate limits, which AIMP opens, row 49; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
+loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
+capture: a floor, since small or stylised text is missed.
 
 77. **The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
     playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
     (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
-    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. What AIMP writes past 24 hours
-    (a day field?) is unverified.
+    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
+    `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
+    window `0:01:00` in 348 of them. What AIMP writes past 24 hours (a day field?) is unverified.
 78. **Bitrate is cut, not rounded: 352 kbps where AIMP shows 353.** `tone60.wav` is 22,050 Hz mono
     16-bit, 352.8 kbps; AIMP 5.40 writes `353 kbps` in every sample skin that shows it (the deck and
     the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
     (`estimatedBitrateKbps`), which every skin family reads, so rounding there changes the other
     families too and needs the maintainer's say; rounding in the AIMP host alone does not.
-    **Deferred** by the maintainer, 2026-12-11.
+    Corpus (*OCR*): `353` in 647 skins' AIMP captures. **Deferred** by the maintainer, 2026-12-11.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
@@ -147,7 +151,9 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
     line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
     (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
     taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
-    926). Samples: those four.
+    926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
+    header (`1 / 1:00`) in 106 and the `WAV ::` second line in 61; NullPlayer's main window is taller
+    than AIMP's (by more than 8 px) in 117 of the 161 paired.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
@@ -165,12 +171,31 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
 83. **The first-run windows differ.** Xion Default Skin v0.8.7: AIMP docks the Equalizer under the
     main window, NullPlayer the playlist. Akai GX-R60 & Akai AM-U11 & Speakers: AIMP shows the
     playlist inside the deck's frame (2428 × 952 at 2×), NullPlayer the deck alone (2428 × 540).
-    Unclassified until the skin's own state for each is read.
-84. **The pairing misses a skin whose main window AIMP covers with its own.** 3 of 50 are
-    `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window opens in front
-    of the main one (Redly's Skin options, Terran's library frame). The 8 first reported
-    `aimp-unaligned` all pair since the capture box counts windows docked at an edge (PR #973).
-    **Done when** the pairing moves or closes the covering window in AIMP before the capture.
+    Unclassified until the skin's own state for each is read. Corpus: AIMP's main window is 170 px
+    or more taller than NullPlayer's, the width within 28 px, in 11 `.acs4` skins (Onkyo TA-2250 &
+    Onkyo M-5030 & Speakers: the deck at the foot of a taller, see-through window; Kantaris: a
+    visualization panel above the cover; also Sony TC-RX80 & …, Nakamichi BX Black, Teac V-3RX,
+    Fisher Studio Standard, Dual C 846 & …, Onkyo TA-2066 & …, Akai GX-F90 & …, Vkontakte).
+84. **The pairing misses a skin whose main window AIMP covers with its own, or does not list.** 46
+    of 797 are `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window
+    opens in front of the main one (Redly's Skin options, Terran's library frame). 13 are
+    `aimp-unaligned`: the capture takes in a window the oracle's listing lacks, because its own
+    capture failed (Amazonite, CREEX, Genter, Jango, Nesu Mulih, bbm-aio and metrox1.5 list the main
+    window alone; Euphoria_Lux_Compact and -Flo-4K not even that: -Flo-4K's "Flo Quik Guide" opens
+    over its screen-wide bar). 26 are `aimp-offscreen`: the main window reaches past Wine's screen
+    (the 4K decks, Denon_Classic_Style, K-2); a bigger Wine desktop would take them. **Done when**
+    the pairing moves or closes the covering window before the capture and the listing carries every
+    window it captured.
+85. **Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
+    `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
+    (Black)'s `01:00` likewise. Corpus (*OCR*): 52 skins (27 `.acs4`, 22 `.acs3`, 2 `.acs`, 1
+    `.acs5`), among them CYBERWAVE (Calibri Font), Nexus, Singularity, Urania, W8 Dark, Yandex.Music;
+    244 other skins with AIMP's `00:10` show it in NullPlayer too. Unclassified: which read-out or
+    skin key picks two-digit minutes is unread.
+86. **An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
+    album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
+    NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
+    unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
 
 ### Earlier items
 
