@@ -121,9 +121,9 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
     fewer).
 
-### Measured against AIMP 5.40 (77–86)
+### Measured against AIMP 5.40 (77–87)
 
-Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
+Rows 77–87 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
 `scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
 50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
 sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`). Corpus: 706 paired, 46
@@ -158,13 +158,17 @@ capture: a floor, since small or stylised text is missed.
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22.
-81. **The visualization display shows the skin's logo in AIMP, a spectrum in NullPlayer.** On a
-    fresh profile, playing, AIMP 5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's
-    triangle, Dark night's "Aimp", Yellow's "AIMP"); NullPlayer draws its analyser over it.
-    Unclassified: whether AIMP shows the logo because a fresh profile selects no visualization, or
-    always in that display, is not yet known (switch a visualization on in AIMP and pair again).
-    Measured with `tone60.wav`, which does not drive a visualization as music does: re-measure with
-    a music test file (`harness.md` § *Play music, not a tone*) before acting on this row.
+81. **The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
+    5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
+    Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
+    **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
+    picture is what AIMP draws while its visualization is off, and off is its default. The display's
+    right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
+    Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
+    display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
+    (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
+    both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
+    as AIMP, with its analyser as a choice, or the analyser as now.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread. See also Earlier items 3.
@@ -196,6 +200,14 @@ capture: a floor, since small or stylised text is missed.
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
     unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
+87. **With music: the track's length is a second short, and the playlist entry adds the album.**
+    `01-hackbeat.mp3` (242.29 s by `ffprobe`) is `4:03` in AIMP 5.40's playlist and deck, `4:02` in
+    NullPlayer's (`Track.formattedDuration` cuts), in all five skins of the music pairing. Its entry
+    reads `Kevin MacLeod - Hackbeat` in AIMP, `Kevin MacLeod - Hackbeat - Royalty Free` in
+    NullPlayer: the album is the app-wide `PlaylistRowFields` choice, shared by every family, so
+    matching AIMP there is the maintainer's call. Unclassified: 242.29 s is `4:02` cut or rounded,
+    so AIMP either rounds up or takes a longer length from the file (its header's bitrate over its
+    size, iTunSMPB); which is unmeasured.
 
 ### Earlier items
 

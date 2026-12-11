@@ -168,6 +168,9 @@ its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Mai
 pointer twice (a step off, then on) and wait 2.5 s; a single move can miss. The wheel turns a knob
 (`poke scroll`); a drag on IZOT's knobs did nothing. Wine's screen is 1800 × 1169 here: window
 points are Wine's, so a window taller than the Mac's screen still takes input along its bottom.
+AIMP's visualization is **(disabled)** on the oracle's profile, so a skin's visualization display
+shows its picture; right-click the display for the menu (Album Art, Analog Meter - Classic or
+Night) and set it back to (disabled) before quitting, or every later capture differs (row 81).
 
 ### Rebuilding the oracle install
 
