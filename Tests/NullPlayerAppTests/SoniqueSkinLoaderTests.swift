@@ -109,6 +109,8 @@ final class SoniqueSkinLoaderTests: XCTestCase {
     /// A line with nothing before its `=` is no entry.
     func testALineWithNoKeyIsIgnored() {
         XCTAssertEqual(INIFile("[skin]\n=orphan\nversion=105\n")["skin"]?.lines.map(\.key), ["version"])
+        // Not even before the first header, where it would open the unnamed section early.
+        XCTAssertEqual(INIFile("=x\n[]\na=1\n")["", "a"], "1")
     }
 
     // MARK: - Fatal codes, one each

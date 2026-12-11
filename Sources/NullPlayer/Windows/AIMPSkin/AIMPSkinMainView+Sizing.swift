@@ -132,10 +132,11 @@ extension AIMPSkinMainView {
             if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
         case .width, .height:
             let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
-            guard sizing.scripted(side, value, screen: room) else { return }
+            let changed = sizing.scripted(side, value, screen: room)
+            keep(sizing.kept(sizing.scriptedSize ?? sizing.canvas))
+            guard changed else { return }
             invalidateContent()
             renderNow()
-            keep(sizing.kept(sizing.canvas))
         }
     }
 

@@ -253,6 +253,8 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         var offset = records?.offset(window: name) ?? .zero
         if side == .left { offset.x = value - deckPlace.x } else { offset.y = deckPlace.y - value }
         records?.setOffset(offset, window: name)
+        // A form hidden while docked shows where it was docked (`update`), unless a script moved it.
+        windows[name]?.dockedOffset = nil
         guard placed, let window = windows[name]?.window else { return }
         WindowManager.shared.withProgrammaticWindowFrameChange {
             window.setFrameOrigin(Self.origin(of: window, showing: view, at: offset, from: deckCanvas))

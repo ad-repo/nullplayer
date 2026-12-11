@@ -35,7 +35,6 @@ struct INIFile: Sendable {
         fileprivate init(name: String) { self.name = name }
 
         fileprivate mutating func append(_ key: String, written: Substring) {
-            guard !key.isEmpty else { return }
             writtenLines.append((key, String(written)))
             let lower = key.lowercased()
             if first[lower] == nil { first[lower] = Self.trimmingEnd(written) }
@@ -67,12 +66,14 @@ struct INIFile: Sendable {
                 continue
             }
             guard !line.hasPrefix(";"), !line.hasPrefix("//"), let equals = raw.firstIndex(of: "=") else { continue }
+            let key = raw[..<equals].trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty else { continue }
             if !started {
                 current = section(named: "")
                 started = true
             }
             guard let at = current else { continue }
-            sections[at].append(raw[..<equals].trimmingCharacters(in: .whitespaces), written: raw[raw.index(after: equals)...])
+            sections[at].append(key, written: raw[raw.index(after: equals)...])
         }
     }
 

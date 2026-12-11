@@ -38,9 +38,10 @@ struct AIMPSkinSizing {
     private var shownMeasured: [Bool?]?
     /// The height a maximized form fills, for a hold let go while it is maximized.
     private var maximizedHeight: CGFloat?
-    /// The size a script gave a fixed form (`scripted`), which a refit grows from but never below:
-    /// Flo 4K's 24-px bar, widened to the screen.
-    private var scriptedSize: CGSize?
+    /// The size a script gave a fixed form (`scripted`), which a refit grows from but never below,
+    /// each side its natural size until a script sets it: Flo 4K's 24-px bar, widened to the screen.
+    /// What the store keeps of a fixed form a script sized.
+    private(set) var scriptedSize: CGSize?
 
     /// What a window of this form shows of its canvas (`size`), the part anything is drawn in being
     /// `drawn`: a form window the user cannot size shows its whole canvas, as AIMP's window is the
@@ -90,7 +91,8 @@ struct AIMPSkinSizing {
     /// A script set one side of the form (`AIMPSkinCommand.place`), in skin pixels: at least its
     /// natural size, at most the skin's `SizeMaximal` where it gives one, else `screen` (a skin is
     /// untrusted, and a canvas is a bitmap). A fixed form keeps it through refits; a form the user
-    /// sizes takes it as a drag's. False when nothing changed.
+    /// sizes takes it as a drag's. A fixed form keeps the side set even when it is the size shown
+    /// already; the other side's floor is left as it was. False when the canvas did not change.
     mutating func scripted(_ side: AIMPSkinFormSide, _ value: CGFloat, screen: CGSize) -> Bool {
         var size = canvas
         func limited(_ least: CGFloat, _ skinMost: CGFloat?, _ screenMost: CGFloat) -> CGFloat {
@@ -101,8 +103,12 @@ struct AIMPSkinSizing {
         case .height: size.height = collapsedHeight ?? (locksHeight ? minimum.height : limited(minimum.height, skinMaximum?.height, screen.height))
         case .left, .top: return false
         }
+        if edge == nil {
+            var floor = scriptedSize ?? minimum
+            if side == .width { floor.width = size.width } else { floor.height = size.height }
+            scriptedSize = floor
+        }
         guard size != canvas else { return false }
-        if edge == nil { scriptedSize = size }
         canvas = size
         return true
     }

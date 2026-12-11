@@ -283,9 +283,10 @@ reads as cancelled, `ApplySkin` and `Randomize` do nothing, `IsFadingEnabled` is
 
 A form's window is a script's to read and place by `Left`, `Top`, `Width` and `Height` on the form's
 name (`AIMPMainForm` or a companion), in skin pixels on its screen's visible area, of its canvas, as
-AIMP's window is the canvas. `Get` reads the place the window gave when the job started
-(`AIMPSkinHostState.places`; a form with no window yet reads 0), so a `Set` earlier in the job does
-not read back until the next. `Set` asks `AIMPSkinCommand.place`, which the window controller
+AIMP's window is the canvas. `Get` reads the place the window gave when the job was asked for
+(`AIMPSkinHostState.places`, taken with the rest of the host state; a form with no window yet reads
+0), so a `Set` does not read back until a job asked for after the window carried it out: not later
+in the same job, nor in one already waiting on the AIMP queue (`AIMPSkinScriptScheduler`). `Set` asks `AIMPSkinCommand.place`, which the window controller
 carries out, never the player: the deck's view moves the deck (brought back within reach of a
 screen) or sizes it (`AIMPSkinSizing.scripted`: at least its natural size, at most the skin's
 `SizeMaximal`, else the screen, since a canvas is a bitmap; a fixed form keeps the size through

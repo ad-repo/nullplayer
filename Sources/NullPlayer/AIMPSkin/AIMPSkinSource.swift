@@ -138,6 +138,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         // totals are the list's, though the skin names an item after it (Dark Blocks' `Playlist`), as
         // is whether its rows scroll. A pin's name is read without regard to case (`PlayerPin`).
         let listTotal = AIMPSkinList(rawValue: source) != nil && ["count", "duration", "size", "scrolling"].contains(pin.lowercased())
+        // NullPlayer draws a skin pixel as AIMP's at 96 DPI, on every form: Flo 4K divides the
+        // screen's width it keeps by `CurrentDPI / 96`, which read as 0 was a division by zero, and
+        // Soot reads it of each of its forms, companions included (items by name).
+        if pin == "CurrentDPI" { return .value(96) }
         if names.items.contains(source), !listTotal {
             switch pin {
             case "Maximize": return .value(0)
@@ -153,9 +157,6 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         switch (source, pin) {
         case ("Main", "IsActive"), (AIMPFormRole.mainForm, "Visible"), (AIMPFormRole.mainForm, "IsActive"): return .value(1)
         case (AIMPFormRole.mainForm, "StayOnTop"): return .player(.stayOnTop)
-        // NullPlayer draws a skin pixel as AIMP's at 96 DPI: Flo 4K divides the screen's width it
-        // keeps by `CurrentDPI / 96`, which read as 0 was a division by zero.
-        case (_, "CurrentDPI"): return .value(96)
         // AIMP 5: skins hide their speakers and warn below 4.6 (`< 4600`, or `< 460`).
         case ("acMainAbout", "Version"): return .value(5_000)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning

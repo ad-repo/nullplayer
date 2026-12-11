@@ -77,6 +77,10 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertFalse(sizing.apply(.shown(fitted: natural)), "a refit to its natural size keeps the script's")
         XCTAssertTrue(sizing.apply(.shown(fitted: CGSize(width: natural.width, height: natural.height + 30))))
         XCTAssertEqual(sizing.canvas, CGSize(width: 1800, height: natural.height + 30))
+        XCTAssertEqual(sizing.scriptedSize, CGSize(width: 1800, height: natural.height),
+                       "the height a refit grew is not the script's: kept is the width it set")
+        XCTAssertTrue(sizing.scripted(.height, natural.height + 30, screen: screen) == false
+                      && sizing.scriptedSize?.height == natural.height + 30, "a side set to the size shown is still kept")
         var next = AIMPSkinSizing()
         next.load(skin, form: "Speaker", saved: CGSize(width: 1800, height: natural.height))
         XCTAssertEqual(next.canvas, CGSize(width: 1800, height: natural.height))

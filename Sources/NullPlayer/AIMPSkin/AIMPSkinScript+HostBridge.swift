@@ -404,8 +404,8 @@ extension AIMPSkinScript.Run {
     private func get(_ object: HostObject, _ path: String) -> Value {
         let name = object.name
         let property = AIMPSkinScript.Property(path)
-        // A form window's place as the job started: a `Set` of it earlier in the same job is the
-        // window's to do, after the job, so it does not read back until the next.
+        // A form window's place when the job was asked for: a `Set` of it is the window's to do,
+        // after the job, so it reads back only in a job asked for after that.
         if case .place(let side) = property, let place = flow.host.places[name] {
             switch side {
             case .left: return .number(place.minX)

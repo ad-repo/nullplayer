@@ -28,6 +28,10 @@ final class AIMPSkinDataflowTests: XCTestCase {
                        "the list's total, though an item is named after it")
         XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
         XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))
+        // Soot reads `CurrentDPI` of each form, a companion's name among the items.
+        names.items.insert("PlaylistFrame")
+        XCTAssertEqual(AIMPSkinSource("PlaylistFrame", "CurrentDPI", names: names), .value(96))
+        XCTAssertEqual(AIMPSkinSource("PlaylistFrame", "Visible", names: names), .item("PlaylistFrame"))
     }
 
     /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.

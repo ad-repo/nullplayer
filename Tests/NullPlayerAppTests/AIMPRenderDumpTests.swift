@@ -293,7 +293,7 @@ enum AIMPSkinProbe {
             emit("  FORM items=\(nodes.filter { $0.tag == "item" }.count) controls=\(nodes.filter { $0.tag == "control" }.count)")
             for finding in skin.findings { emit("  WARN \(finding)") }
             if let dump = env["AIMP_DUMP_FILES"], !dump.isEmpty {
-                dumpFiles(skin, to: URL(fileURLWithPath: dump).appendingPathComponent(stem))
+                dumpFiles(skin, to: URL(fileURLWithPath: dump).appendingPathComponent(file.lastPathComponent))
             }
             if env["AIMP_RENDER_SCRIPTS"] == "1" {
                 let runs = AIMPCorpusLoadTests.dryRun(skin)
@@ -498,7 +498,9 @@ enum AIMPSkinProbe {
         var written = 0
         for entry in skin.archive.entries.values.sorted(by: { $0.name < $1.name }) {
             if let match, entry.name.range(of: match, options: [.regularExpression, .caseInsensitive]) == nil { continue }
-            let file = entry.name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
+            // One flat name per entry, none two entries share (`a/b` and `a_b` both kept).
+            let file = entry.name.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: "/", with: "%2F")
+                .replacingOccurrences(of: "\\", with: "%5C")
             guard !file.isEmpty, file != ".", file != "..", let data = try? skin.archive.payload(entry) else {
                 emit("  DUMP_FAIL \(entry.name)")
                 continue
@@ -516,7 +518,7 @@ enum AIMPSkinProbe {
     static func xml(_ node: AIMPNode, depth: Int = 0) -> String {
         func escaped(_ text: String) -> String {
             text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: "\"", with: "&quot;")
+                .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
         }
         let pad = String(repeating: "  ", count: depth)
         let attributes = node.attributes.filter { $0.key != "pos" && $0.key != "pos1" }.sorted { $0.key < $1.key }
