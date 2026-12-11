@@ -232,6 +232,7 @@ extension AIMPSkinControl {
             case ("prvBookmarks", "ContextMenu"), ("prvBookmarks", nil): .menu(.playlist)
             case ("prvVisual", "ContextMenu"): .menu(.visualization)
             case ("prvVisual", "FullScreen"): .action(.visualFullScreen)
+            case ("prvVisual", nil): .action(.visualizationShow)
             case ("prvPlaylistManager", "Action"): .action(.mainShowPlaylist)
             default: nil
             }

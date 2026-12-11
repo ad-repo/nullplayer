@@ -27,7 +27,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// AIMP's 0–5 mark of the playing file: NullPlayer's rating, in stars.
     case playableFileSetMark(Int)
     case mainAddPlaylist, mainOpenPlaylist, mainOpenFolderInNewPlaylist
-    case volumeNormalization, soundEffects, crossfade, gapless, compactMode
+    case volumeNormalization, soundEffects, crossfade, gapless
     case visualFullScreen, visualNormal, optionShutdown, optionPlugins, libraryRefresh
     /// EQ Profiles on or off: AIMP's automatic equalizer, which skins bind as `prvEqualizer.Auto`,
     /// not an `ac…` name (`AIMPSkinControl.Input.playerKey`).
@@ -115,7 +115,6 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         (.volumeNormalization, "acMainDSPManagerVolumeNormalization", "Volume normalization"),
         (.soundEffects, "acMainDSPManagerSoundEffects", "Sound effects"),
         (.crossfade, "acMainDSPManagerCrossMixing", "Crossfade"), (.gapless, "acMainDSPManagerSilenceRemover", "Gapless playback"),
-        (.compactMode, "acFormsToggleTrayControlVisibility", "Compact mode"),
         (.visualFullScreen, "acVisualFullScreen", "Full screen visualization"), (.visualNormal, "acVisualNormal", nil),
         (.optionShutdown, "acOptionShutdown", "Sleep timer"), (.optionPlugins, "acOptionPlugins", "Visualizations"),
         (.libraryRefresh, "acPlaylistFindNewFiles", "Refresh library"),
