@@ -2,8 +2,8 @@
 
 What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
 row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
-index (`reference/harness.md` § *Corpus measurement*), taken at `849f97d1` over 797 skins. A row
-names the gap; how a gap control looks (dimmed, the "Not available in NullPlayer" tooltip) is
+index (`reference/harness.md` § *Corpus measurement*), taken at `bdf183b0` over 797 skins, with
+the maintainer's assignments wired (`docs/aimp/control-assignments.md`). A row names the gap; how a gap control looks (dimmed, the "Not available in NullPlayer" tooltip) is
 `SKILL.md`'s and stays as it is.
 
 Two limits on reach. A `form` row counts a window the archive ships, opened or not, so a form's reach
@@ -16,9 +16,9 @@ checks*).
 
 | Status | Meaning |
 |---|---|
-| action | `acPlayerNextTrack` | 791 (1714) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerNextTrack` | 791 (1716) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainExit` | 790 (1489) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlayerPrevTrack` | 790 (1670) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerPrevTrack` | 790 (1672) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerShuffle` | 762 (1934) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerRepeat` | 753 (1939) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerStop` | 702 (2083) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: stops in both |
@@ -29,192 +29,195 @@ checks*).
 | action | `acPlayerPlayPause` | 517 (1183) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acSearchQuick` | 497 (745) | `AIMPSkinMainView.perform` | mapped | unverified | types into the window's search box, when it has one |
 | action | `acSearchAdvanced` | 484 (710) | `AIMPSkinMainView.perform` | mapped | unverified |  |
-| action | `acOptionShutdown` | 465 (998) | `SleepTimerManager` | mappable | unverified | AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down |
+| action | `acOptionShutdown` | 465 (998) | Sleep Timer menu (`ContextMenuBuilder.buildSleepTimerMenu`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainMinimize` | 388 (420) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acOptions` | 385 (770) | `AIMPSkinMainView.perform` | mapped | unverified | opens NullPlayer's menu (`contextMenu()`) |
+| action | `acOptions` | 385 (813) | `AIMPSkinMainView.perform` | mapped | unverified | opens NullPlayer's menu (`contextMenu()`) |
+| action | `acMainShowMusicLibrary` | 345 (352) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPlay` | 343 (733) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: starts the deck in both |
-| action | `acMainShowMusicLibrary` | 340 (343) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPause` | 318 (635) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMLAddFiles` | 266 (291) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMLAddFiles` | 266 (291) | Refresh Library / play selected | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayerSeekForward` | 261 (494) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerSeekBackward` | 260 (520) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerOpenFiles` | 254 (254) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMainOpenFiles` | 219 (488) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainOpenFiles` | 219 (488) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileCopyFileToClipboard` | 199 (278) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acVisualNext` | 170 (406) | `AIMPSkinMainView.perform` | mapped | unverified | steps the visualization screen (`AIMPSkinRuntime.stepVisual`) |
+| action | `acVisualNext` | 170 (406) | Visualizations window full screen (`WindowManager.showProjectMFullscreen`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainDSPManager` | 163 (324) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acVisualPrev` | 160 (393) | `AIMPSkinMainView.perform` | mapped | unverified | steps the visualization screen (`AIMPSkinRuntime.stepVisual`) |
-| action | `acPlaylistShow` | 138 (140) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistNext` | 137 (324) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
-| action | `acPlaylistPrev` | 135 (318) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acPlaylistShow` | 138 (140) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistNext` | 137 (324) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistPrev` | 135 (318) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | action | `acMainDSPManagerEQ` | 132 (227) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlayerRepeatPartAB` | 122 (551) | — | gap | unverified | A–B repeat: NullPlayer has none |
+| action | `acPlayerRepeatPartAB` | 122 (551) | Repeat (`AudioEngine.repeatEnabled`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's repeat is the whole playlist; it has no A–B or repeat-one |
 | action | `acPlayableFileShowFileInfoAtCursor` | 121 (863) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayableFileShowQTE` | 97 (911) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acSendToTagEditor` | 88 (150) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistShowPlayable` | 85 (142) | playlist window | mappable | unverified | scroll the playlist to the playing track |
-| action | `acPlaylistManager` | 70 (193) | one playlist | won't | unverified |  |
+| action | `acPlaylistShowPlayable` | 85 (142) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistManager` | 70 (177) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acOptionSkins` | 62 (168) | `AIMPSkinMainView.perform` | mapped | unverified | opens the AIMP skins menu (`ContextMenuBuilder.buildAIMPSkinsMenu`) |
 | action | `acUtilsTagEditor` | 59 (169) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acHelp` | 58 (163) | — | won't | unverified | AIMP's help file |
-| action | `acPlaylistNew` | 58 (123) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acPlaylistNew` | 57 (109) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acHelp` | 56 (130) | the maintainer's assignment (`docs/aimp/control-assignments.md`)bout | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistOpenFolderWithSelectedFile` | 51 (82) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acVisualizationShow` | 49 (52) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistFocusedItemShowQTE` | 47 (164) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistFocusedItemShowQTE` | 47 (164) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acUtilsAudioLibrary` | 45 (82) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acUtilsAudioConverter` | 41 (94) | — | gap | unverified | Utilities ▸ Audio Converter (seen in AIMP 5.40's main menu) |
+| action | `acUtilsAudioConverter` | 40 (66) | Show in Finder (playing) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileShowFileInfo` | 39 (76) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acVisualFullScreen` | 37 (85) | visualization window (`visualizations`) | mappable | unverified |  |
+| action | `acVisualFullScreen` | 37 (85) | Visualizations window full screen (`WindowManager.showProjectMFullscreen`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileCopyInfoToClipboard` | 34 (58) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMainAbout` | 32 (212) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acSendToAudioConverter` | 31 (73) | — | gap | unverified |  |
-| action | `acPlayerStopAtEnd` | 29 (242) | `SleepTimerManager.startEndOfTrack(action: .stop)` | mappable | unverified |  |
+| action | `acMainAbout` | 32 (245) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSendToAudioConverter` | 31 (73) | Show in Finder (selected) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayerStopAtEnd` | 29 (242) | `SleepTimerManager.startEndOfTrack(action: .stop)` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels |
 | action | `acPlayerVolumeUp` | 29 (56) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistOpenFolderWithSelectedFile` | 29 (48) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerVolumeDown` | 28 (55) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainAddURL` | 23 (75) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acOptionPlugins` | 23 (47) | — | won't | unverified | AIMP plugins |
+| action | `acOptionPlugins` | 23 (47) | Visualizations menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainAddFiles` | 22 (35) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainAddFolder` | 22 (33) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistClose` | 22 (34) | one playlist | won't | unverified |  |
-| action | `acPlaylistSave` | 22 (63) | `PlaylistMenuBuilder` (save playlist) | mappable | unverified |  |
-| action | `acOptionHotkeys` | 21 (52) | — | won't | unverified |  |
-| action | `acOptionLangs` | 19 (50) | — | won't | unverified |  |
-| action | `acPlaylistAddSelectedToBookmarks` | 19 (61) | — | gap | unverified | AIMP bookmarks |
-| action | `acPlaylistSaveAsTrackList` | 19 (42) | `PlaylistMenuBuilder` (save playlist) | mappable | unverified |  |
-| action | `acPlayableFileSetMark0` | 18 (35) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlaylistAddFiles` | 18 (28) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistAddFolder` | 18 (28) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMainAddPlaylist` | 17 (54) | open playlist (`PlaylistMenuBuilder`) | mappable | unverified |  |
-| action | `acPlayableFileSetMark1` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlayableFileSetMark2` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlayableFileSetMark3` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlayableFileSetMark4` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlayableFileSetMark5` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
-| action | `acPlaylistAddURL` | 17 (31) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistFindNewFiles` | 17 (43) | — | gap | unverified |  |
-| action | `acQueueManager` | 15 (40) | play queue (`TrackVerb`) | mappable | unverified |  |
-| action | `acMainOpenFolder` | 13 (19) | add folder (`acMainAddFolder`'s path) | mappable | unverified |  |
-| action | `acPlayableFileFindInML` | 13 (19) | library browser search | mappable | unverified |  |
+| action | `acPlaylistAddFolder` | 22 (32) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistSave` | 22 (84) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistClose` | 21 (33) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acOptionHotkeys` | 20 (30) | NullPlayer's player menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acOptionLangs` | 19 (29) | NullPlayer's player menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayableFileSetMark0` | 18 (35) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlaylistAddFiles` | 18 (28) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistDeleteAll` | 18 (34) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistSaveAsTrackList` | 18 (21) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainAddPlaylist` | 17 (54) | add a playlist (`PlaylistMenuBuilder.promptLoadPlaylist(replacing: false)`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayableFileSetMark1` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlayableFileSetMark2` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlayableFileSetMark3` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlayableFileSetMark4` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlayableFileSetMark5` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
+| action | `acPlaylistAddSelectedToBookmarks` | 17 (58) | the maintainer's assignment (`docs/aimp/control-assignments.md`)dd to Queue / the library window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks |
+| action | `acPlaylistAddURL` | 17 (31) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistFindNewFiles` | 17 (43) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainShowPlaylist` | 15 (22) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayableFileFindInML` | 13 (19) | opens the library (`WindowManager.showMediaLibrary`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track |
+| action | `acQueueManager` | 13 (34) | the playlist window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's queue is the playlist |
 | action | `acPlaylistRename` | 11 (24) | one playlist | won't | unverified |  |
-| action | `acPlaylistReverse` | 11 (24) | — | gap | unverified |  |
-| action | `acMainBookmarksManager` | 10 (16) | — | gap | unverified | AIMP bookmarks |
-| action | `acPlaylistInsertAfterPlayingItem` | 10 (20) | — | gap | unverified |  |
+| action | `acPlaylistReverse` | 11 (24) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistInsertAfterPlayingItem` | 10 (20) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acFormsTogglePlaylistVisibility` | 9 (20) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMainDSPManagerVolumeNormalization` | 9 (16) | ReplayGain (`AudioEngine+TrackEnd`) | mappable | unverified |  |
-| action | `acPlaylistDeleteAll` | 9 (19) | — | gap | unverified |  |
-| action | `acMainDSPManagerSoundEffects` | 8 (12) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
-| action | `acMainOpenFolderInNewPlaylist` | 8 (12) | add folder (`acMainAddFolder`'s path) | mappable | unverified |  |
-| action | `acPlayableFileFolder` | 8 (28) | — | gap | unverified |  |
+| action | `acMainDSPManagerVolumeNormalization` | 9 (16) | Volume Normalization on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainOpenFolder` | 9 (15) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainDSPManagerSoundEffects` | 8 (12) | SRS menu (WOW, TruBass) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainOpenFolderInNewPlaylist` | 8 (12) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayableFileFolder` | 7 (22) | Show in Finder (playing) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | play queue (`TrackVerb`) | mappable | unverified |  |
-| action | `acMainDSPManagerCrossMixing` | 6 (12) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
-| action | `acPlayerJumpToTime` | 6 (6) | — | gap | unverified |  |
-| action | `acPlaylistDeleteNonExists` | 6 (7) | — | gap | unverified |  |
-| action | `acPlaylistNextAndPlay` | 6 (24) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acMainDSPManagerCrossMixing` | 6 (13) | Sweet Fades on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayerJumpToTime` | 6 (6) | a typed time (`AIMPSkinAudioEngineHost.askJumpToTime`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistAddSelectedToQueue` | 6 (10) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistDeleteNonExists` | 6 (7) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistNextAndPlay` | 6 (22) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | action | `acQueueClear` | 6 (13) | play queue (`TrackVerb`) | mappable | unverified |  |
-| action | `acMainOpenPlaylist` | 5 (6) | open playlist (`PlaylistMenuBuilder`) | mappable | unverified |  |
-| action | `acPlaylistPrevAndPlay` | 5 (20) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
-| action | `acPlaylistReloadFromPreimage` | 5 (5) | — | gap | unverified |  |
-| action | `acPlayerPauseOnNextTrack` | 4 (32) | `SleepTimerManager.startEndOfTrack(action: .pause)` | mappable | unverified |  |
-| action | `acPlaylistAddSelectedToQueue` | 4 (7) | play queue (`TrackVerb`) | mappable | unverified |  |
-| action | `acPlaylistPlayFocusedItem` | 4 (4) | — | gap | unverified |  |
+| action | `acMainBookmarksManager` | 5 (7) | the maintainer's assignment (`docs/aimp/control-assignments.md`)dd to Queue / the library window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks |
+| action | `acMainOpenPlaylist` | 5 (6) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistPrevAndPlay` | 5 (18) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistReloadFromPreimage` | 5 (5) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayerPauseOnNextTrack` | 4 (32) | `SleepTimerManager.startEndOfTrack(action: .pause)` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels |
+| action | `acPlaylistPlayFocusedItem` | 4 (4) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayerRadioCaptureSingleTrack` | 3 (9) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
-| action | `acPlaylistPlayPrevious` | 3 (4) | — | gap | unverified |  |
+| action | `acPlaylistDeleteNonSelected` | 3 (3) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistPlayPrevious` | 3 (4) | previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acFormsToggleTrayControlVisibility` | 2 (2) | — | gap | unverified |  |
-| action | `acMainDSPManagerSilenceRemover` | 2 (4) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
-| action | `acPlayableFileAddBookmark` | 2 (10) | — | gap | unverified | AIMP bookmarks |
+| action | `acMainDSPManagerSilenceRemover` | 2 (4) | Gapless Playback on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayableFileAddBookmark` | 2 (10) | the maintainer's assignment (`docs/aimp/control-assignments.md`)dd to Queue / the library window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks |
 | action | `acPlayableFileDeletePhysically` | 2 (2) | — | gap | unverified |  |
-| action | `acPlaylistCopySelectedToClipboard` | 2 (2) | — | gap | unverified |  |
-| action | `acPlaylistDeleteNonSelected` | 2 (2) | — | gap | unverified |  |
-| action | `acPlaylistReloadTags` | 2 (2) | — | gap | unverified |  |
-| action | `acVisualNormal` | 2 (4) | visualization window (`visualizations`) | mappable | unverified |  |
-| action | `acCopyTo` | 1 (1) | — | gap | unverified |  |
+| action | `acPlaylistCopySelectedToClipboard` | 2 (2) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistReloadTags` | 2 (2) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acVisualNormal` | 2 (4) | Visualizations window full screen (`WindowManager.showProjectMFullscreen`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acCopyTo` | 1 (1) | Show in Finder (selected) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMLGroupingTreeDeleteSelected` | 1 (1) | — | gap | unverified |  |
-| action | `acMLPlaySelectedFiles` | 1 (6) | — | gap | unverified |  |
-| action | `acMLReloadTagsForAllFiles` | 1 (1) | — | gap | unverified |  |
-| action | `acPlayerAutoJumpToNextTrack` | 1 (1) | — | gap | unverified |  |
-| action | `acPlayerCrossMixing` | 1 (2) | — | gap | unverified |  |
-| action | `acPlaylistCloseOthers` | 1 (1) | one playlist | won't | unverified |  |
+| action | `acMLPlaySelectedFiles` | 1 (6) | Refresh Library / play selected | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMLReloadTagsForAllFiles` | 1 (1) | Refresh Library / play selected | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayerAutoJumpToNextTrack` | 1 (1) | Gapless Playback on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlayerCrossMixing` | 1 (1) | Sweet Fades on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistDeleteSelectedPhysically` | 1 (1) | — | gap | unverified |  |
-| action | `acPlaylistFindInML` | 1 (2) | library browser search | mappable | unverified |  |
-| action | `acPlaylistSelectAll` | 1 (1) | — | gap | unverified |  |
-| action | `acPlaylistSortByArtist` | 1 (1) | — | gap | unverified |  |
-| action | `acPlaylistSortByFileName` | 1 (1) | — | gap | unverified |  |
+| action | `acPlaylistFindInML` | 1 (2) | opens the library (`WindowManager.showMediaLibrary`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track |
+| action | `acPlaylistSelectAll` | 1 (1) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistSortByArtist` | 1 (1) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistSortByFileName` | 1 (1) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvVolume.Action` | 764 (1197) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState.TrackPosition` | 749 (1321) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState.State` | 632 (4523) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.TrackPosition` | 749 (1321) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayerState.State` | 632 (4523) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Preamp` | 592 (782) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Band16` | 525 (606) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band17` | 525 (603) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band18` | 524 (613) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band2` | 524 (606) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band5` | 524 (603) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band8` | 524 (612) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band10` | 523 (605) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band7` | 523 (601) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band1` | 522 (608) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band15` | 522 (601) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band13` | 521 (599) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band3` | 521 (599) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band4` | 521 (602) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band14` | 520 (601) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band12` | 518 (599) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band6` | 518 (598) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band9` | 518 (601) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band11` | 517 (594) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvBalance.Action` | 430 (601) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayingFileInfo.FileInfo` | 425 (4534) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvBookmarks.ContextMenu` | 366 (427) | — | gap | unverified | AIMP bookmarks |
-| provider | `prvPlayingFileInfo.CoverArt` | 298 (1166) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlaylistManager.Action` | 269 (382) | one playlist | won't | unverified |  |
+| provider | `prvPlayingFileInfo.FileInfo` | 425 (4534) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvBookmarks.ContextMenu` | 366 (427) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayingFileInfo.CoverArt` | 298 (1166) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlaylistManager.Action` | 269 (382) | the playlist window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvMusicLibraryManager.GroupingPresets` | 266 (794) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvMusicLibraryManager.DataSources` | 264 (441) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
-| provider | `prvPlayingFileInfo.SampleRate` | 261 (313) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.SampleRate` | 261 (313) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvMusicLibraryManager.BackgroundTaskCount` | 244 (563) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState.TrackDuration` | 243 (1781) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvVisual.ContextMenu` | 243 (1304) | visualization menu | partial | unverified | a right-click on a skin's visualization opens NullPlayer's player menu; answered elsewhere in 3 skins |
+| provider | `prvPlayerState.TrackDuration` | 243 (1781) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvVisual.ContextMenu` | 243 (1325) | Visualizations menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvVisual.LevelL` | 237 (935) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvMusicLibraryManager.BackgroundTask` | 236 (273) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
-| provider | `prvPlayingFileInfo.Mark` | 233 (343) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.Mark` | 233 (343) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvVisual.LevelR` | 230 (769) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSpeed.Action` | 200 (240) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvEqualizer.Curve` | 174 (285) | — | gap | unverified | sound effects |
-| provider | `prvTrueBass.Action` | 160 (220) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvEqualizer.Curve` | 174 (285) | opens the Equalizer window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPitch.Action` | 169 (205) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvTrueBass.Action` | 160 (220) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
 | provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvEnhancer.Action` | 149 (210) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvTempo.Action` | 158 (210) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEnhancer.Action` | 149 (210) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
 | provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
-| provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSystemTime.Time` | 84 (270) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvVisual.DisplayValue` | 78 (220) | the visualization's on state | mappable | unverified | a key or display shown by it (`Visibility`) reads 0; the displays it feeds draw NullPlayer's own analyzer; answered elsewhere in 358 skins |
-| provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.BitRate` | 77 (124) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Preset` | 73 (182) | — | gap | unverified | sound effects |
-| provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a display of the preset's name reads empty |
+| provider | `prvPlayerState.Progress` | 73 (1746) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvEqualizer` | 53 (112) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band1` | 47 (67) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band8` | 46 (62) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band2` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band3` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band4` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 493 skins |
-| provider | `prvEqualizer.Band5` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
-| provider | `prvEqualizer.Band10` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
-| provider | `prvEqualizer.Band11` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band12` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band13` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band14` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 492 skins |
-| provider | `prvEqualizer.Band15` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
-| provider | `prvEqualizer.Band16` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
-| provider | `prvEqualizer.Band17` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 498 skins |
-| provider | `prvEqualizer.Band18` | 44 (63) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band6` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band7` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band9` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 491 skins |
-| provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayerState.OnTrackStarted` | 41 (43) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |
-| provider | `prvPlayerState.OnTrackFinished` | 36 (38) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Band0` | 37 (53) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Band19` | 37 (53) | EQ bands, read 0–100 (`AIMPSkinSource.equalizerBand`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPlayerState.OnTrackFinished` | 36 (38) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState.TrackBuffering` | 31 (256) | — | gap | unverified |  |
-| provider | `prvSystemTime.Flashing` | 27 (36) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Band0` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
-| provider | `prvEqualizer.Band19` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
+| provider | `prvSystemTime.Flashing` | 27 (36) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | — | gap | unverified |  |
 | provider | `prvBalance` | 22 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEnhancer.Progress` | 21 (33) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvSpeed.Progress` | 21 (29) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
-| provider | `prvTrueBass.Progress` | 21 (31) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvEnhancer.Progress` | 21 (33) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
+| provider | `prvSpeed.Progress` | 21 (29) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvTrueBass.Progress` | 21 (31) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
 | provider | `prvPlayerState.Action` | 20 (53) | — | gap | unverified | answered elsewhere in 432 skins |
-| provider | `prvTempo.Progress` | 20 (24) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
-| provider | `prvEqualizer.Preamp` | 19 (85) | — | gap | unverified | sound effects; answered elsewhere in 591 skins |
-| provider | `prvPitch.Progress` | 19 (23) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
+| provider | `prvTempo.Progress` | 20 (24) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvPitch.Progress` | 19 (23) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects |
 | provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
 | provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects |
@@ -228,69 +231,63 @@ checks*).
 | provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects |
 | provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects |
-| provider | `prvEnhancer` | 10 (10) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEnhancer` | 10 (10) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
 | provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects |
-| provider | `prvPitch` | 10 (10) | — | gap | unverified |  |
+| provider | `prvPitch` | 10 (10) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects |
-| provider | `prvSpeed` | 10 (10) | — | gap | unverified |  |
-| provider | `prvTempo` | 10 (10) | — | gap | unverified |  |
-| provider | `prvTrueBass` | 10 (10) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvSpeed` | 10 (10) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvTempo` | 10 (10) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvTrueBass` | 10 (10) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
 | provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvQFI.ActionEditInfo` | 7 (8) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.Mark` | 5 (6) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.MarkAvailable` | 5 (12) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvLocalization.Name` | 4 (7) | — | won't | unverified |  |
-| provider | `prvPlayingFileInfo.LiveLyricsCurrentLine` | 4 (18) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvVisual.FullScreen` | 4 (5) | visualization window (`visualizations`) | mappable | unverified |  |
-| provider | `prvEqualizer.Auto` | 3 (26) | — | gap | unverified | sound effects |
-| provider | `prvPitch.Action` | 3 (4) | — | gap | unverified | answered elsewhere in 169 skins |
+| provider | `prvPlayingFileInfo.LiveLyricsCurrentLine` | 4 (18) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvVisual.FullScreen` | 4 (5) | Visualizations window full screen | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvEqualizer.Auto` | 3 (26) | EQ Profiles on/off (`EQProfileStore.isEnabled`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState` | 3 (3) | — | gap | unverified | answered elsewhere in 100 skins |
-| provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvScrobbler.TrackWikiTags` | 3 (10) | — | gap | unverified | Last.fm |
-| provider | `prvBookmarks` | 2 (2) | — | gap | unverified | AIMP bookmarks |
+| provider | `prvBookmarks` | 2 (2) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvMusicLibraryManager.ActiveDataSource` | 2 (6) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvQueue.Enabled` | 2 (37) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvQueue.Size` | 2 (17) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvSpeed.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 200 skins |
-| provider | `prvTempo.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 158 skins |
-| provider | `prvVisual` | 2 (3) | visualization window (`visualizations`) | mappable | unverified |  |
+| provider | `prvVisual` | 2 (3) | Visualizations window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvButonSizeVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS1vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS2vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCustomVolume.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Enabled` | 1 (2) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Enabled` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvMusicLibraryManager` | 1 (1) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
-| provider | `prvPlayingFileInfo.Duration` | 1 (6) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvProgbarVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.Duration` | 1 (6) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvProgbarVis.Result` | 1 (2) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvScrobbler.Settings` | 1 (2) | — | gap | unverified | Last.fm |
 | provider | `prvScrobbler.TrackIsLiked` | 1 (15) | — | gap | unverified | Last.fm |
 | provider | `prvScrobbler.WikiArtist` | 1 (1) | — | gap | unverified | Last.fm |
 | provider | `prvScrobbler.WikiTrack` | 1 (1) | — | gap | unverified | Last.fm |
-| provider | `prvSourceLF1.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSourceLF2.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSourceLF2p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSourceRad1.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSourceRad2.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSourseLF1p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourceLF1.Result` | 1 (2) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSourceLF2.Result` | 1 (2) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSourceLF2p.Result` | 1 (1) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSourceRad1.Result` | 1 (2) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSourceRad2.Result` | 1 (2) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| provider | `prvSourseLF1p.Result` | 1 (1) | speed, pitch, tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTCSourceLF2p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvTCSourseLF1p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| menu | `pmMainMenu` | 429 (860) | NullPlayer's player menu (`contextMenu()`) | partial | seen 5.40 | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit |
-| menu | `pmPlaylistTabs` | 420 (600) | one playlist | won't | unverified |  |
+| menu | `pmMainMenu` | 429 (858) | NullPlayer's player menu (`contextMenu()`) | partial | seen 5.40 | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit; answered elsewhere in 2 skins |
+| menu | `pmPlaylistTabs` | 420 (600) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | menu | `pmSorting` | 418 (545) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmAdd` | 412 (495) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmDelete` | 408 (476) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmJump` | 391 (818) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place |
 | menu | `pmManagePlaylist` | 362 (492) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `(unnamed)` | 356 (360) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
-| menu | `pmDisplay` | 355 (2779) | NullPlayer's player menu | partial | unverified |  |
+| menu | `(unnamed)` | 357 (549) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
+| menu | `pmDisplay` | 355 (2779) | Elapsed / Remaining (`ContextMenuBuilder.buildTimerMenu`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmPlaylistList` | 324 (459) | one playlist | won't | unverified |  |
-| menu | `pmQuickOptions` | 313 (598) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place |
-| menu | `unavailable` | 287 (532) | — | won't | unverified | an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like |
-| menu | `pmEqualizer` | 269 (518) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmQuickOptions` | 313 (598) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place; answered elsewhere in 1 skins |
+| menu | `pmEqualizer` | 269 (525) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLGroupingPresets` | 266 (559) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLTable` | 266 (295) | library browser's own | won't | unverified | review round 4, open item 1 |
@@ -298,15 +295,13 @@ checks*).
 | menu | `pmMLMisc` | 264 (289) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLMainMenu` | 222 (254) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmUtilities` | 138 (208) | tag editor (`EditTagsPanel`) | mappable | seen 5.40 | AIMP's: Tag Editor, Audio Converter |
-| menu | `pmStopOptions` | 113 (186) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |
-| menu | `pmEQPresets` | 82 (166) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmOpenVariants` | 19 (24) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmUtilities` | 138 (208) | Edit Tags…, Show in Finder | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter |
+| menu | `pmEQPresets` | 82 (177) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pm_EQMenu` | 7 (11) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmEQMenu` | 6 (6) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `EqualiserToneControlMenu` | 5 (9) | — | gap | unverified | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) |
 | menu | `pmMLTabs` | 3 (8) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmNewPlaylist` | 3 (8) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmNewPlaylist` | 3 (8) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | menu | `pmTray` | 3 (4) | NullPlayer's player menu | partial | unverified |  |
 | menu | `pmSkinOptions` | 2 (3) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pm_Rewind` | 2 (2) | `AIMPSkinPopup` | mapped | unverified |  |
@@ -316,6 +311,7 @@ checks*).
 | menu | `pmBoxesOptions` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmCoverOption` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmDisplayMode` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmJump` | 1 (1) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place; answered elsewhere in 390 skins |
 | menu | `pmJump2` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmLyricMain` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmLyricNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
@@ -324,9 +320,12 @@ checks*).
 | menu | `pmMisc` | 1 (1) | `AIMPSkinPopup` | partial | unverified | not opened where a `ContextMenu` action takes the control's right click; answered elsewhere in 404 skins |
 | menu | `pmNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmNull` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmPlayingFileBookmarks` | 1 (1) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmOpenVariants` | 1 (1) | NullPlayer's player menu | partial | unverified | answered elsewhere in 18 skins |
+| menu | `pmPlayingFileBookmarks` | 1 (1) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| menu | `pmPlaylistList` | 1 (3) | one playlist | won't | unverified | answered elsewhere in 323 skins |
 | menu | `pmPowerMode` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmSource` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmStopOptions` | 1 (1) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today; answered elsewhere in 112 skins |
 | menu | `pm_Rewind_Speed` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pm_SkinMainMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pm_SkinMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
