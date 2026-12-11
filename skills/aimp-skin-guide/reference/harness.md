@@ -139,29 +139,28 @@ its playlist on top; EuphoriaLux's 370 × 310 main window captures as 656 × 310
 docked beside it). `winewins` lists windows front to back. Crop by the listed geometry, as
 `aimp_visual_diff.py` does, or move the other windows away first.
 
-**Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names
-as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
+**Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names as
+in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
 `01-hackbeat.mp3`, see below) for the same time (`SETTLE`, default 10 s) in both players: AIMP
-through `aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured
-alone and nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main
-window (Soot, WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies.
-`scripts/aimp_visual_diff.py` takes AIMP's main window as the one captioned with the track
-("artist - title" from its tags, by `ffprobe`, else the file name), crops it from its capture,
-masks AIMP windows lying over it, and writes an AIMP | NullPlayer | difference sheet.
-`<outdir>/results.tsv` has a row per skin: `ok` with the size match and the share of pixels
-differing by more than 48 on a channel, `aimp-covered` when another AIMP window hides most of the
-main one (Redly's Skin options, Terran's library frame), `aimp-no-main` when no AIMP window carries
-the caption (-Flo-4K's Quick Guide, Euphoria_Lux_Compact's Skin options; the largest window is not
-guessed), `aimp-unaligned` when the capture's size fits no one set of nearby windows, or
-`aimp-offscreen` when AIMP's main window reaches past Wine's screen (the main display) and its
-capture is clipped (4K skins). About 45 s a skin. The share ranks nothing by itself: animation and
-player state (reels caught at another angle, the clock a second apart, the volume) differ in every
-pair, so read the sheets. The 797-skin run of 2026-12-11 is kept in
-`AIMPOracle/pairs/2026-12-11-corpus/` (`results.tsv`, the sheets, `aimp/` and `np/` captures,
-`ocr-v2.tsv`, counted by `ocr_counts.py`; the first `ocr.tsv`, 286 of its lines split by parallel
-workers, is kept beside them); `AIMP_TASKS.md` rows 77–86 come from it. Text in the captures is counted with
-`scripts/capture_ocr.swift` (Vision; a floor, as small or stylised text is missed; a file it
-cannot read is named on stderr and fails the run).
+through `aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured alone
+and nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main window
+(Soot, WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies.
+`scripts/aimp_visual_diff.py` takes AIMP's main window as the one captioned with the track ("artist
+- title" from its tags, by `ffprobe`, else the file name), crops it from its capture, masks AIMP
+windows lying over it, and writes an AIMP | NullPlayer | difference sheet. `<outdir>/results.tsv`
+has a row per skin: `ok` with the size match and the share of pixels differing by more than 48 on a
+channel, `aimp-covered` when another AIMP window hides most of the main one (Redly's Skin options,
+Terran's library frame), `aimp-no-main` when no AIMP window carries the caption (-Flo-4K's Quick
+Guide, Euphoria_Lux_Compact's Skin options; the largest window is not guessed), `aimp-unaligned`
+when the capture's size fits no one set of nearby windows, or `aimp-offscreen` when AIMP's main
+window reaches past Wine's screen (the main display) and its capture is clipped (4K skins). About 45
+s a skin. The share ranks nothing by itself: animation and player state (reels caught at another
+angle, the clock a second apart, the volume) differ in every pair, so read the sheets. The 797-skin
+run of 2026-12-11 is kept in `AIMPOracle/pairs/2026-12-11-corpus/` (`results.tsv`, the sheets,
+`aimp/` and `np/` captures, `ocr-v2.tsv`, counted by `ocr_counts.py`; the first `ocr.tsv`, 286 of
+its lines split by parallel workers, is kept beside them); `AIMP_TASKS.md` rows 77–86 come from it.
+Text in the captures is counted with `scripts/capture_ocr.swift` (Vision; a floor, as small or
+stylised text is missed; a file it cannot read is named on stderr and fails the run).
 
 **Play music, not a tone.** A pairing or any visual check plays one of the established music
 test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
