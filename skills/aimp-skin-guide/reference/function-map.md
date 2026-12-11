@@ -1,0 +1,448 @@
+# AIMP function map
+
+What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
+row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
+index (`reference/harness.md` § *Corpus measurement*), taken at `e475dfbc` over 797 skins. A row
+names the gap; how a gap control looks (dimmed, the "Not available in NullPlayer" tooltip) is
+`SKILL.md`'s and stays as it is.
+
+| Status | Meaning |
+|---|---|
+| `mapped` | answered. An action is traced to its case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform` (none of the corpus's reaches the `default:`) |
+| `mappable` | NullPlayer has the counterpart; no binding reaches it yet |
+| `partial` | answered in part, or by something else (NullPlayer's player menu for AIMP's main menu) |
+| `gap` | NullPlayer has nothing to answer it with |
+| `won't` | out of scope: NullPlayer's one playlist, AIMP's plugins and languages, a library menu the browser replaces (review round 4) |
+
+*Oracle* is `seen 5.40` where AIMP 5.40 under Wine was observed doing it (`reference/harness.md`
+§ *The oracle*), else `unverified`. Channels are the index's kinds: `action` (`ac…`),
+`provider` (a `prv…` pin, or a bare `prv…` name a script finds), `menu` (`pm…`), `field`
+(a template's `%field`), `form` (a window). Scripts are not listed: every host call and member
+the corpus's scripts make is answered. A name may end in `*`.
+
+Re-measure, then guard, after a change that answers a feature or adds skins:
+
+```bash
+scripts/aimp_feature_index.sh /tmp/aimp-features
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv > /tmp/aimp-demand.tsv
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
+```
+
+| Channel | AIMP name | Reach | NullPlayer counterpart | Status | Oracle | Note |
+|---|---|---|---|---|---|---|
+| action | `acPlayerNextTrack` | 791 (1714) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainExit` | 790 (1489) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerPrevTrack` | 790 (1670) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerShuffle` | 762 (1934) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerRepeat` | 753 (1939) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerStop` | 702 (2083) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: stops in both |
+| action | `acEqualizerSwitch` | 652 (1720) | EQ on/off (`AudioEngine`) | mapped | seen 5.40 | Kenwood KX-800: AIMP latches the switch, opens no window |
+| action | `acMainStayOnTop` | 632 (1139) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerRadioCapture` | 599 (2371) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
+| action | `acPlayerVolumeMute` | 582 (1426) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerPlayPause` | 517 (1183) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSearchQuick` | 497 (745) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSearchAdvanced` | 484 (710) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acOptionShutdown` | 465 (998) | `SleepTimerManager` | mappable | unverified | AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down |
+| action | `acMainMinimize` | 388 (420) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acOptions` | 385 (770) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerPlay` | 343 (733) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: starts the deck in both |
+| action | `acMainShowMusicLibrary` | 340 (343) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerPause` | 318 (635) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMLAddFiles` | 266 (291) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerSeekForward` | 261 (494) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerSeekBackward` | 260 (520) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerOpenFiles` | 254 (254) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainOpenFiles` | 219 (488) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayableFileCopyFileToClipboard` | 199 (278) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acVisualNext` | 170 (406) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainDSPManager` | 163 (324) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acVisualPrev` | 160 (393) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistShow` | 138 (140) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistNext` | 137 (324) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acPlaylistPrev` | 135 (318) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acMainDSPManagerEQ` | 132 (227) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerRepeatPartAB` | 122 (551) | — | gap | unverified | A–B repeat: NullPlayer has none |
+| action | `acPlayableFileShowFileInfoAtCursor` | 121 (863) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayableFileShowQTE` | 97 (911) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSendToTagEditor` | 88 (150) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistShowPlayable` | 85 (142) | playlist window | mappable | unverified | scroll the playlist to the playing track |
+| action | `acPlaylistManager` | 70 (193) | one playlist | won't | unverified |  |
+| action | `acOptionSkins` | 62 (168) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acUtilsTagEditor` | 59 (169) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acHelp` | 58 (163) | — | won't | unverified | AIMP's help file |
+| action | `acPlaylistNew` | 58 (123) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acVisualizationShow` | 49 (52) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistFocusedItemShowQTE` | 47 (164) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acUtilsAudioLibrary` | 45 (82) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acUtilsAudioConverter` | 41 (94) | — | gap | unverified | Utilities ▸ Audio Converter (seen in AIMP 5.40's main menu) |
+| action | `acPlayableFileShowFileInfo` | 39 (76) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acVisualFullScreen` | 37 (85) | visualization window (`visualizations`) | mappable | unverified |  |
+| action | `acPlayableFileCopyInfoToClipboard` | 34 (58) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainAbout` | 32 (212) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSendToAudioConverter` | 31 (73) | — | gap | unverified |  |
+| action | `acPlayerStopAtEnd` | 29 (242) | `SleepTimerManager.startEndOfTrack(action: .stop)` | mappable | unverified |  |
+| action | `acPlayerVolumeUp` | 29 (56) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistOpenFolderWithSelectedFile` | 29 (48) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlayerVolumeDown` | 28 (55) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainAddURL` | 23 (75) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acOptionPlugins` | 23 (47) | — | won't | unverified | AIMP plugins |
+| action | `acMainAddFiles` | 22 (35) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainAddFolder` | 22 (33) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistClose` | 22 (34) | one playlist | won't | unverified |  |
+| action | `acPlaylistSave` | 22 (63) | `PlaylistMenuBuilder` (save playlist) | mappable | unverified |  |
+| action | `acOptionHotkeys` | 21 (52) | — | won't | unverified |  |
+| action | `acOptionLangs` | 19 (50) | — | won't | unverified |  |
+| action | `acPlaylistAddSelectedToBookmarks` | 19 (61) | — | gap | unverified | AIMP bookmarks |
+| action | `acPlaylistSaveAsTrackList` | 19 (42) | `PlaylistMenuBuilder` (save playlist) | mappable | unverified |  |
+| action | `acPlayableFileSetMark0` | 18 (35) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlaylistAddFiles` | 18 (28) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistAddFolder` | 18 (28) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainAddPlaylist` | 17 (54) | open playlist (`PlaylistMenuBuilder`) | mappable | unverified |  |
+| action | `acPlayableFileSetMark1` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlayableFileSetMark2` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlayableFileSetMark3` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlayableFileSetMark4` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlayableFileSetMark5` | 17 (33) | library ratings | mappable | unverified | AIMP's 0–5 mark of the playing file |
+| action | `acPlaylistAddURL` | 17 (31) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acPlaylistFindNewFiles` | 17 (43) | — | gap | unverified |  |
+| action | `acQueueManager` | 15 (40) | play queue (`TrackVerb`) | mappable | unverified |  |
+| action | `acMainOpenFolder` | 13 (19) | add folder (`acMainAddFolder`'s path) | mappable | unverified |  |
+| action | `acPlayableFileFindInML` | 13 (19) | library browser search | mappable | unverified |  |
+| action | `acPlaylistRename` | 11 (24) | one playlist | won't | unverified |  |
+| action | `acPlaylistReverse` | 11 (24) | — | gap | unverified |  |
+| action | `acMainBookmarksManager` | 10 (16) | — | gap | unverified | AIMP bookmarks |
+| action | `acPlaylistInsertAfterPlayingItem` | 10 (20) | — | gap | unverified |  |
+| action | `acFormsTogglePlaylistVisibility` | 9 (20) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainDSPManagerVolumeNormalization` | 9 (16) | ReplayGain (`AudioEngine+TrackEnd`) | mappable | unverified |  |
+| action | `acPlaylistDeleteAll` | 9 (19) | — | gap | unverified |  |
+| action | `acMainDSPManagerSoundEffects` | 8 (12) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
+| action | `acMainOpenFolderInNewPlaylist` | 8 (12) | add folder (`acMainAddFolder`'s path) | mappable | unverified |  |
+| action | `acPlayableFileFolder` | 8 (28) | — | gap | unverified |  |
+| action | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | play queue (`TrackVerb`) | mappable | unverified |  |
+| action | `acMainDSPManagerCrossMixing` | 6 (12) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
+| action | `acPlayerJumpToTime` | 6 (6) | — | gap | unverified |  |
+| action | `acPlaylistDeleteNonExists` | 6 (7) | — | gap | unverified |  |
+| action | `acPlaylistNextAndPlay` | 6 (24) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acQueueClear` | 6 (13) | play queue (`TrackVerb`) | mappable | unverified |  |
+| action | `acMainOpenPlaylist` | 5 (6) | open playlist (`PlaylistMenuBuilder`) | mappable | unverified |  |
+| action | `acPlaylistPrevAndPlay` | 5 (20) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
+| action | `acPlaylistReloadFromPreimage` | 5 (5) | — | gap | unverified |  |
+| action | `acPlayerPauseOnNextTrack` | 4 (32) | `SleepTimerManager.startEndOfTrack(action: .pause)` | mappable | unverified |  |
+| action | `acPlaylistAddSelectedToQueue` | 4 (7) | play queue (`TrackVerb`) | mappable | unverified |  |
+| action | `acPlaylistPlayFocusedItem` | 4 (4) | — | gap | unverified |  |
+| action | `acPlayerRadioCaptureSingleTrack` | 3 (9) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
+| action | `acPlaylistPlayPrevious` | 3 (4) | — | gap | unverified |  |
+| action | `acFormsToggleTrayControlVisibility` | 2 (2) | — | gap | unverified |  |
+| action | `acMainDSPManagerSilenceRemover` | 2 (4) | — | gap | unverified | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) |
+| action | `acPlayableFileAddBookmark` | 2 (10) | — | gap | unverified | AIMP bookmarks |
+| action | `acPlayableFileDeletePhysically` | 2 (2) | — | gap | unverified |  |
+| action | `acPlaylistCopySelectedToClipboard` | 2 (2) | — | gap | unverified |  |
+| action | `acPlaylistDeleteNonSelected` | 2 (2) | — | gap | unverified |  |
+| action | `acPlaylistReloadTags` | 2 (2) | — | gap | unverified |  |
+| action | `acVisualNormal` | 2 (4) | visualization window (`visualizations`) | mappable | unverified |  |
+| action | `acCopyTo` | 1 (1) | — | gap | unverified |  |
+| action | `acMLGroupingTreeDeleteSelected` | 1 (1) | — | gap | unverified |  |
+| action | `acMLPlaySelectedFiles` | 1 (6) | — | gap | unverified |  |
+| action | `acMLReloadTagsForAllFiles` | 1 (1) | — | gap | unverified |  |
+| action | `acPlayerAutoJumpToNextTrack` | 1 (1) | — | gap | unverified |  |
+| action | `acPlayerCrossMixing` | 1 (2) | — | gap | unverified |  |
+| action | `acPlaylistCloseOthers` | 1 (1) | one playlist | won't | unverified |  |
+| action | `acPlaylistDeleteSelectedPhysically` | 1 (1) | — | gap | unverified |  |
+| action | `acPlaylistFindInML` | 1 (2) | library browser search | mappable | unverified |  |
+| action | `acPlaylistSelectAll` | 1 (1) | — | gap | unverified |  |
+| action | `acPlaylistSortByArtist` | 1 (1) | — | gap | unverified |  |
+| action | `acPlaylistSortByFileName` | 1 (1) | — | gap | unverified |  |
+| provider | `prvVolume.Action` | 764 (1197) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.TrackPosition` | 749 (1321) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.State` | 632 (4523) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Preamp` | 610 (782) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band17` | 542 (603) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band5` | 542 (603) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band8` | 542 (612) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band1` | 541 (608) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band16` | 541 (606) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band2` | 541 (606) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band18` | 540 (613) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band7` | 540 (601) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band10` | 539 (605) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band15` | 539 (601) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band3` | 539 (599) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band13` | 538 (599) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band4` | 538 (602) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band14` | 536 (601) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band9` | 535 (601) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band11` | 534 (594) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band12` | 534 (599) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band6` | 534 (598) | — | gap | unverified | sound effects |
+| provider | `prvPlayerState.Action` | 452 (1056) | — | gap | unverified |  |
+| provider | `prvBalance.Action` | 430 (601) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.FileInfo` | 425 (4534) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvBookmarks.ContextMenu` | 366 (427) | — | gap | unverified | AIMP bookmarks |
+| provider | `prvVisual.DisplayValue` | 358 (2259) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvPlayingFileInfo.CoverArt` | 298 (1166) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlaylistManager.Action` | 269 (382) | one playlist | won't | unverified |  |
+| provider | `prvMusicLibraryManager.GroupingPresets` | 266 (794) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvMusicLibraryManager.DataSources` | 264 (441) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
+| provider | `prvPlayingFileInfo.SampleRate` | 261 (313) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvMusicLibraryManager.BackgroundTaskCount` | 244 (563) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.TrackDuration` | 243 (1781) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvVisual.ContextMenu` | 243 (1325) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvVisual.LevelL` | 237 (935) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvMusicLibraryManager.BackgroundTask` | 236 (273) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
+| provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
+| provider | `prvPlayingFileInfo.Mark` | 233 (343) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvVisual.LevelR` | 230 (769) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSpeed.Action` | 202 (240) | — | gap | unverified |  |
+| provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSleepTime.Time` | 197 (609) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEqualizer.Curve` | 174 (285) | — | gap | unverified | sound effects |
+| provider | `prvPitch.Action` | 172 (205) | — | gap | unverified |  |
+| provider | `prvPlayingFileInfo.Waveform` | 168 (258) | — | gap | unverified |  |
+| provider | `prvTempo.Action` | 160 (210) | — | gap | unverified |  |
+| provider | `prvTrueBass.Action` | 160 (220) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00 (`PlayerPin.sleepTimer`) |
+| provider | `prvEnhancer.Action` | 149 (210) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState` | 103 (587) | — | gap | unverified |  |
+| provider | `prvPlayingFileInfo.Source` | 101 (351) | — | gap | unverified |  |
+| provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Preset` | 73 (182) | — | gap | unverified | sound effects |
+| provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer` | 53 (112) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band0` | 45 (53) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band19` | 45 (53) | — | gap | unverified | sound effects |
+| provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |
+| provider | `prvPlayerState.OnTrackFinished` | 36 (38) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.TrackBuffering` | 31 (256) | — | gap | unverified |  |
+| provider | `prvSystemTime.Flashing` | 27 (36) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | — | gap | unverified |  |
+| provider | `prvBalance` | 22 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEnhancer.Progress` | 21 (33) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvSpeed.Progress` | 21 (29) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
+| provider | `prvTrueBass.Progress` | 21 (31) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvTempo.Progress` | 20 (24) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
+| provider | `prvPitch.Progress` | 19 (23) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
+| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects |
+| provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
+| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects |
+| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects |
+| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects |
+| provider | `prvVolume` | 18 (26) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
+| provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
+| provider | `prvScheduler.Time` | 11 (41) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvEnhancer` | 10 (10) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvPitch` | 10 (10) | — | gap | unverified |  |
+| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvSpeed` | 10 (10) | — | gap | unverified |  |
+| provider | `prvTempo` | 10 (10) | — | gap | unverified |  |
+| provider | `prvTrueBass` | 10 (10) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvQFI.ActionEditInfo` | 7 (8) | the QFI form is not opened | won't | unverified |  |
+| provider | `prvQFI.Mark` | 5 (6) | the QFI form is not opened | won't | unverified |  |
+| provider | `prvQFI.MarkAvailable` | 5 (12) | the QFI form is not opened | won't | unverified |  |
+| provider | `prvLocalization.Name` | 4 (7) | — | won't | unverified |  |
+| provider | `prvPlayingFileInfo.LiveLyricsCurrentLine` | 4 (18) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvVisual.FullScreen` | 4 (5) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvEqualizer.Auto` | 3 (26) | — | gap | unverified | sound effects |
+| provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvScrobbler.TrackWikiTags` | 3 (10) | — | gap | unverified | Last.fm |
+| provider | `prvBookmarks` | 2 (2) | — | gap | unverified | AIMP bookmarks |
+| provider | `prvMusicLibraryManager.ActiveDataSource` | 2 (6) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
+| provider | `prvQueue.Enabled` | 2 (37) | play queue (`TrackVerb`) | mappable | unverified |  |
+| provider | `prvQueue.Size` | 2 (17) | play queue (`TrackVerb`) | mappable | unverified |  |
+| provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvVisual` | 2 (3) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvButonSizeVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvCS1vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvCS2vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvCustomVolume.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Enabled` | 1 (2) | — | gap | unverified | sound effects |
+| provider | `prvMusicLibraryManager` | 1 (1) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
+| provider | `prvPlayingFileInfo.Duration` | 1 (6) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvProgbarVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvScrobbler.Settings` | 1 (2) | — | gap | unverified | Last.fm |
+| provider | `prvScrobbler.TrackIsLiked` | 1 (15) | — | gap | unverified | Last.fm |
+| provider | `prvScrobbler.WikiArtist` | 1 (1) | — | gap | unverified | Last.fm |
+| provider | `prvScrobbler.WikiTrack` | 1 (1) | — | gap | unverified | Last.fm |
+| provider | `prvSourceLF1.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourceLF2.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourceLF2p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourceRad1.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourceRad2.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSourseLF1p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvTCSourceLF2p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvTCSourseLF1p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| menu | `pmMainMenu` | 429 (860) | NullPlayer's player menu (`contextMenu()`) | partial | seen 5.40 | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit |
+| menu | `pmPlaylistTabs` | 420 (600) | one playlist | won't | unverified |  |
+| menu | `pmSorting` | 418 (545) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmAdd` | 412 (495) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmDelete` | 408 (476) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMisc` | 404 (477) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmJump` | 390 (817) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmManagePlaylist` | 362 (492) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `(unnamed)` | 356 (360) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
+| menu | `pmDisplay` | 355 (2779) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmPlaylistList` | 323 (456) | one playlist | won't | unverified |  |
+| menu | `pmQuickOptions` | 313 (598) | NullPlayer's player menu | partial | unverified |  |
+| menu | `unavailable` | 287 (532) | — | won't | unverified | an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like |
+| menu | `pmEqualizer` | 269 (518) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLGroupingPresets` | 266 (559) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLTable` | 266 (295) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLDelete` | 264 (285) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLMisc` | 264 (289) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLMainMenu` | 222 (254) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmUtilities` | 138 (208) | tag editor (`EditTagsPanel`) | mappable | seen 5.40 | AIMP's: Tag Editor, Audio Converter |
+| menu | `pmStopOptions` | 112 (185) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |
+| menu | `pmEQPresets` | 82 (166) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmOpenVariants` | 18 (23) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pm_EQMenu` | 7 (11) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmEQMenu` | 6 (6) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLTabs` | 3 (8) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmNewPlaylist` | 3 (8) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmTray` | 3 (4) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmSkinOptions` | 2 (3) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pm_Rewind` | 2 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmBoxesOptions` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmCoverOption` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmDisplayMode` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmJump2` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmLyricMain` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmLyricNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMainVisualizations` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmNull` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmPlayingFileBookmarks` | 1 (1) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmPowerMode` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmSource` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pm_Rewind_Speed` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pm_SkinMainMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pm_SkinMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| field | `F` | 42 (85) | — | gap | unverified | reads empty |
+| field | `D` | 27 (41) | — | gap | unverified | reads empty |
+| field | `v` | 23 (39) | — | gap | unverified | reads empty |
+| field | `Publisher` | 8 (13) | — | gap | unverified | reads empty |
+| field | `BPM` | 5 (8) | — | gap | unverified | reads empty |
+| field | `Comment` | 5 (8) | — | gap | unverified | reads empty |
+| field | `Composer` | 5 (9) | — | gap | unverified | reads empty |
+| field | `r` | 4 (8) | — | gap | unverified | reads empty |
+| field | `M` | 3 (6) | — | gap | unverified | reads empty |
+| field | `PD` | 3 (3) | — | gap | unverified | reads empty |
+| field | `e` | 3 (4) | — | gap | unverified | reads empty |
+| field | `Caps` | 2 (2) | — | gap | unverified | reads empty |
+| field | `Link` | 2 (2) | — | gap | unverified | reads empty |
+| field | `index` | 2 (2) | — | gap | unverified | reads empty |
+| field | `t` | 2 (5) | — | gap | unverified | reads empty |
+| field | `Catalog` | 1 (2) | — | gap | unverified | reads empty |
+| field | `Copyright` | 1 (2) | — | gap | unverified | reads empty |
+| field | `ISRC` | 1 (2) | — | gap | unverified | reads empty |
+| field | `Index` | 1 (1) | — | gap | unverified | reads empty |
+| field | `Lyrics` | 1 (3) | — | gap | unverified | reads empty |
+| field | `bpm` | 1 (3) | — | gap | unverified | reads empty |
+| field | `comment` | 1 (2) | — | gap | unverified | reads empty |
+| field | `composer` | 1 (3) | — | gap | unverified | reads empty |
+| field | `h` | 1 (2) | — | gap | unverified | reads empty |
+| field | `link` | 1 (1) | — | gap | unverified | reads empty |
+| field | `publisher` | 1 (3) | — | gap | unverified | reads empty |
+| form | `dropwheel` | 434 (434) | — | gap | unverified | AIMP's drag-and-drop wheel |
+| form | `qfi` | 434 (434) | — | gap | unverified | AIMP's quick file info card |
+| form | `traycontrol` | 434 (434) | — | gap | unverified | the tray mini player |
+| form | `traycontrolflow` | 212 (212) | — | gap | unverified | the tray mini player |
+| form | `lyricsframe` | 114 (114) | — | gap | unverified | lyrics window |
+| form | `equalizerframe` | 109 (109) | — | gap | unverified |  |
+| form | `contextmenu` | 60 (60) | — | won't | unverified | a skinned context menu; NullPlayer's menus are the system's |
+| form | `visualizationframe` | 47 (47) | — | gap | unverified |  |
+| form | `infoframe` | 25 (25) | — | gap | unverified |  |
+| form | `infoboxwindow` | 20 (20) | — | gap | unverified |  |
+| form | `visualizationwindow` | 10 (10) | — | gap | unverified |  |
+| form | `newform` | 9 (9) | — | gap | unverified |  |
+| form | `tcfh` | 8 (8) | — | gap | unverified |  |
+| form | `tcfv` | 7 (7) | — | gap | unverified |  |
+| form | `lyrics` | 5 (5) | — | gap | unverified | lyrics window |
+| form | `newform1` | 5 (5) | — | gap | unverified |  |
+| form | `visualizations` | 4 (4) | — | gap | unverified |  |
+| form | `skin_info` | 3 (3) | — | gap | unverified |  |
+| form | `vis` | 3 (3) | — | gap | unverified |  |
+| form | `lyricswindow` | 2 (2) | — | gap | unverified | lyrics window |
+| form | `menu` | 2 (2) | — | gap | unverified |  |
+| form | `tcctrl1` | 2 (2) | — | gap | unverified |  |
+| form | `tcf` | 2 (2) | — | gap | unverified |  |
+| form | `visualization` | 2 (2) | — | gap | unverified |  |
+| form | `visualizationform` | 2 (2) | — | gap | unverified |  |
+| form | `af90_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `albumcover02` | 1 (1) | — | gap | unverified |  |
+| form | `cart` | 1 (1) | — | gap | unverified |  |
+| form | `cov` | 1 (1) | — | gap | unverified |  |
+| form | `coverviewtray` | 1 (1) | — | gap | unverified |  |
+| form | `customqfi` | 1 (1) | — | gap | unverified |  |
+| form | `dual_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `eko` | 1 (1) | — | gap | unverified |  |
+| form | `fulllyricswindow` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `info1window` | 1 (1) | — | gap | unverified |  |
+| form | `info2window` | 1 (1) | — | gap | unverified |  |
+| form | `infobox` | 1 (1) | — | gap | unverified |  |
+| form | `lyricstry` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `menegeroftabs` | 1 (1) | — | gap | unverified |  |
+| form | `mineqfi` | 1 (1) | — | gap | unverified |  |
+| form | `qfi_artwindow` | 1 (1) | — | gap | unverified |  |
+| form | `r60_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `rl` | 1 (1) | — | gap | unverified |  |
+| form | `rx80_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `ta2066_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `ta2250_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `tab` | 1 (1) | — | gap | unverified |  |
+| form | `tc2` | 1 (1) | — | gap | unverified |  |
+| form | `tc2frame` | 1 (1) | — | gap | unverified |  |
+| form | `tcaimp2childwindow` | 1 (1) | — | gap | unverified |  |
+| form | `tcartwindow` | 1 (1) | — | gap | unverified |  |
+| form | `tcnormalwindow` | 1 (1) | — | gap | unverified |  |
+| form | `tcwinampwindow` | 1 (1) | — | gap | unverified |  |
+| form | `tcwmprevertwindow` | 1 (1) | — | gap | unverified |  |
+| form | `tech2_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `tray_playlist` | 1 (1) | — | gap | unverified |  |
+| form | `traycontrol2` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrol_2_frame` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrol_flow` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrolalbumcover` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontroldefault` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrolflowh` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrolflowv` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrolmodern` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycontrolvertical` | 1 (1) | — | gap | unverified | the tray mini player |
+| form | `traycoverflow` | 1 (1) | — | gap | unverified |  |
+| form | `traydisplay` | 1 (1) | — | gap | unverified |  |
+| form | `traylyricswindow` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `traypl` | 1 (1) | — | gap | unverified |  |
+| form | `traysettingsframe` | 1 (1) | — | gap | unverified |  |
+| form | `traysettingspectrum` | 1 (1) | — | gap | unverified |  |
+| form | `trayspectrumframe` | 1 (1) | — | gap | unverified |  |
+| form | `trayunderframe` | 1 (1) | — | gap | unverified |  |
+| form | `trayvisualisator` | 1 (1) | — | gap | unverified |  |
+| form | `trayvolume` | 1 (1) | — | gap | unverified |  |
+| form | `visualization1` | 1 (1) | — | gap | unverified |  |
+| form | `visualization2` | 1 (1) | — | gap | unverified |  |
+| form | `visualization_main` | 1 (1) | — | gap | unverified |  |
+| form | `visualization_tray` | 1 (1) | — | gap | unverified |  |
+| form | `window_conf` | 1 (1) | — | gap | unverified |  |
