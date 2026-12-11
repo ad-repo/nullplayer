@@ -58,18 +58,7 @@ beside the 46 installed, plus 46 duplicates, 67 non-skin records, 3 RAR, 3 faile
 By format: 175 `.acs4`, 169 `.acs3`, 168 AIMP 3.0 `.acs3` (`ACS3 02`), 67 `.acs5`, **166 `ACSP`**.
 
 Load + script census of the 579 AIMP 3–5 skins (probe, no render): **508 load (88%)**, scripts
-**3,044 of 3,250 run (93.7%)**. Ranked gaps:
-
-1. ~~**`ACSP` (166, 21% of the catalog): AIMP 2's package.**~~ Done (A17): 165 of 166 render.
-2. ~~**`.acs3` keys (50)**~~: done (A15).
-3. ~~**Image budget (10 `.acs5`)**~~: 9 done (A16). Left: Reloop RP-7000 GLD 4K,
-   whose tone-arm strip alone is 493 Mpx (299,625 × 1,646, frames side by side); it would need
-   frames decoded one at a time.
-4. ~~**`.acs4` without a zlib stream after the preview (7)**, **`.acs5` entry counts read as garbage
-   (4)**~~: done (A15): the metadata length, and UTF-16LE strings.
-5. ~~**Scripts (206 failures at the census)**~~: all run (A14; docking verbs with A13). Were: `try` statements 19,
-   `StrToInt64` 18, `TASEBindings.Create` 17, `IsLoaded` 17, `Copy` 11, `ColorToARGB` 10, `Now` 8,
-   `Self` 6, `ExecuteAction(ActionOnHold)` 6, `PLDock.Parent` 6.
+**3,044 of 3,250 run (93.7%)**. Its ranked gaps closed as A13–A17.
 
 Not yet measured: renders of the crawled corpus (sizes run to 600 MB a skin).
 
@@ -86,8 +75,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
 3. **Modern skins** (Soot): `AutoHide`, `LayoutSplitView`, `BlurredGlass`, colouration.
-4. ~~**Streaming sources in the skin's library window**~~: done by hosting NullPlayer's library
-   browser (review round 4).
 5. **Scripts moving controls** (`PlaceInfo.Margins.*`: Technics' music-light lamps shuffle,
    speakers' `MagnetRectOffsets`), `RunningLine` scrolling.
 6. **Docking at run time:** `Dock`, `Undock` (a form into and out of the site that names it) and
@@ -102,8 +89,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     - `AIMPSkinAudioEngineHost.snapshot()` counting track starts by sampling (belongs in
       `updateTrackInfo`);
     - round 2 left: a picture's `stretchColumns` as a type (in `AIMPSkinImage`), a non-optional
-      runtime for the skinned view. (The skin playlist's menu through `PlaylistMenuBuilder`, finding
-      14, is done: review round 4.)
+      runtime for the skinned view.
 9. **A form's own `Visibility` binding** (`Schema.xml`, 41 forms): bound to a counter it is read
     (A39); on a tab page (Romantik 304's playlist) or a commutator (Denon Classic Style's units) it is
     not: those windows follow their `Visible` keys only. AIMP's evidence (RealPlayer's EQ key
@@ -190,10 +176,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-31. ~~**FLAT DARK track info**~~ fixed (live pass 5, 2026-11-30): `FileInfo` visibility links,
-    `ARGBToColor`/`ColorToARGB` four- and five-argument forms, scripts reading `Color`/`Font.Color`,
-    `AutoSize` `csWidth`, `TextDisplayEx` fills. Its player bar's title page shows only while the
-    pointer is off the bar; the probe reads `IsActive` on, so no render covers it.
 32. **Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
     key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
     transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
@@ -212,21 +194,12 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
     margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
     it; keys inset by it as read. Read them signed and triage the renders.
-36. ~~**Flat font style bits**~~ (live pass 5; settled 2026-11-30): measured in AIMP 5.40 under
-    Wine with a test skin (`Tahoma,…,17,n`, n = 1, 2, 4, 8): 1 italic, 2 bold, 4 underline,
-    8 strikeout, for every flat `name,colour,height,style` font (AIMP 3.0 `main.ini` and XML layouts
-    alike). NullPlayer now draws italic, bold and underline; strikeout is not drawn yet. Mac OS X
-    Style's style-2 rows look plain in AIMP because its bundled Lucida Grande has no bold under
-    Wine; NullPlayer draws them bold.
 37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
     now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
     in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
 38. **Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
     of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
     Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.
-39. ~~**Sony ES-Style Silver 2's VU / PM1 / PM2 keys**~~ (live pass 2026-11-30): done, no bug. They
-    turn the `Indicator` group's page and move the green lamp, in NullPlayer and in AIMP 5.40; the
-    user confirmed the lamp moves. The meter pages look nearly alike, so the switch is easy to miss.
 40. **K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
     pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
     capture.
@@ -246,17 +219,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
     when a case can be checked against AIMP 5.40.
-44. ~~**Unsquareable's small view**~~ (live pass 2026-11-30): done. Checked in AIMP 5.40 under
-    Wine (light and dark, after its caption's back arrow). (a) A centre-drawn slider track sits
-    across the slider where its slice margins put it: equal (or none) centre it, Unsquareable's
-    10×3 text-strip line sliced 0 above and 1 below sits at the strip's top edge, its red progress
-    with it; the lit frame of a centred track now runs its lane as the track does
-    (`AIMPSkinPainter.drawSlider`). (b) A key's picture bigger than the key every way, with no slice
-    margins, draws at its own size, the key grown from its anchored sides (from the middle on a side
-    anchored both ways or neither): Unsquareable's 31×31 repeat/shuffle frames on floating 13×13
-    keys; Sharp GF-777's edit key, Groover's menu glyph, Terran's library key, RealPlayer 10's logo
-    match AIMP the same way (`AIMPSkinPainter.drawKey`). Left open: AIMP places Unsquareable's
-    floating repeat/shuffle keys about 17 px further in than NullPlayer (anchors 0,0,0,0).
 45. **Unsquareable opens light, in its small view, on its playlist page** (live pass 2026-11-30;
     AIMP 5.40 under Wine, fresh skin state): AIMP opens it on `ChangeViewGroup`'s page 0 (the
     "playing now" page, `LayoutContainer54`, saved hidden, `AlignmentLevel` 0), dark, and its page 1
@@ -286,19 +248,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
     shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
     `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
-47. ~~**Bold where AIMP draws regular**~~ (review of the style-bit round, 2026-11-30; settled the same
-    day). (a) Not a rule: a controlled test in AIMP 5.40 under Wine (Koyna v4.1's row font swapped
-    between `Arial,…,13,2`, `Tahoma,…,13,2`, `Verdana,…,13,2` and `Arial,…,13,0`; style 5 too) draws
-    style 2 bold every time, style 5 italic and underlined. Wine has none of Arial, Verdana or
-    Segoe UI and draws their bold in a narrow fallback face, which read as "regular" beside our Mac
-    bold in the captures of Light WMP12 Aero, Waingro, OREN, Dreaminess, Origami, Vkmini, MI-SK and
-    Experience; on Windows those are bold, as we draw them. (b) Done: a bold ask on a face the skin
-    ships only in regular, not one Windows has a bold of, draws that face emboldened (stroked in
-    its own colour, a pixel apart) where it fell to the Mac's bold system face: Karo Block's Segoe
-    Print labels, iMac Dark Mod's Droid Serif header, Arctur's, 8-bit's, GT's and Koyna's digital
-    faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
-    Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
-    captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.
 48. **AIMP 3.0 deck surfaces, leftovers** (ad-repo/nullplayer#851, 2026-11-30). The deck's `MainDock`
     now follows its playlist site, its playlist key hides and shows that site (the deck shrinks to
     it, 415x288 for Crysis 2 Nanosuite), and an `EqFrame.xml` no dock site names is a window of its
@@ -427,3 +376,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance (EQ off, flat) show
     the curve as a dotted line; NullPlayer draws it solid. **Done when** an `EqualizerDisplay`
     draws as AIMP 5.40 does in both states, checked on a skin captured with the equalizer on.
+64. **Strikeout is not drawn** (left from A51 and A54, 2026-11-30): AIMP 5.40 under Wine draws font
+    style bit 8 as strikeout (a test skin, `Tahoma,…,17,8`); NullPlayer draws italic, bold and
+    underline only. **Done when** a flat font with bit 8 draws struck through, checked against that
+    test skin.
+65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
+    them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
+    matches an AIMP 5.40 capture of the small view.
