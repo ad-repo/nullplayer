@@ -39,6 +39,16 @@ enum AIMPSkinTemplate {
         return names
     }
 
+    /// Whether a name `fieldNames(in:)` gives is a field or call this engine reads, or a text
+    /// provider's input (`%Value1`, `%TextValue1`); one it does not reads empty (the static demand
+    /// index's `field` rows).
+    static func knows(_ name: String) -> Bool {
+        let lowered = name.lowercased()
+        if lowered.range(of: "^(text)?value[0-9]+$", options: .regularExpression) != nil { return true }
+        let parser = Parser(chars: [], host: AIMPSkinHostState(), variables: [:], value: nil)
+        return parser.value(of: name) != nil || parser.call(lowered, []) != nil
+    }
+
     /// The name of a field or call starting at `at`, which moves past it: its letters and digits.
     private static func name(in chars: [Character], at: inout Int) -> String {
         var name = ""
@@ -74,7 +84,7 @@ enum AIMPSkinTemplate {
         mutating func field() -> String {
             at += 1  // %
             let name = AIMPSkinTemplate.name(in: chars, at: &at)
-            guard at < chars.count, chars[at] == "(" else { return value(of: name) }
+            guard at < chars.count, chars[at] == "(" else { return value(of: name) ?? "" }
             // Calls nested past 64 are no skin's, and each one is a frame of the stack: the rest of
             // the template reads empty.
             guard depth < 64 else { at = chars.count; return "" }
@@ -89,13 +99,15 @@ enum AIMPSkinTemplate {
                 at += 1
                 if c == ")" { break }
             }
-            return call(name.lowercased(), args)
+            // A call AIMP does not have reads as its first argument.
+            return call(name.lowercased(), args) ?? args.first ?? ""
         }
 
         /// Short fields (`%T`) and long ones (`%Title`) both occur. Short ones are case-sensitive
         /// (`%a` is the artist, `%A` the album), except `%IN`, which AIMP reads in any case (Dark
-        /// v1.7's `%in`); long ones are not (`%playcount`, `%PlayCount`).
-        func value(of field: String) -> String {
+        /// v1.7's `%in`); long ones are not (`%playcount`, `%PlayCount`). Nil for a field it does not
+        /// know, which reads empty (`AIMPSkinTemplate.knows`).
+        func value(of field: String) -> String? {
             if let variable = variables[field.lowercased()] { return variable }
             let player = host.player
             switch field {
@@ -165,7 +177,7 @@ enum AIMPSkinTemplate {
             // title line, the artist then the title.
             case let user where user.hasPrefix("usertemplate"):
                 return player.artist.isEmpty ? player.title : player.artist + " - " + player.title
-            default: return ""
+            default: return nil
             }
         }
 
@@ -209,7 +221,8 @@ enum AIMPSkinTemplate {
             i < args.count ? AIMPSkinFormat.integer(Double(args[i].trimmingCharacters(in: .whitespaces)) ?? 0) : 0
         }
 
-        func call(_ name: String, _ args: [String]) -> String {
+        /// Nil for a call it does not know (`AIMPSkinTemplate.knows`).
+        func call(_ name: String, _ args: [String]) -> String? {
             switch name {
             // Empty is false, and so is a zero: a counter's `%Value4` reads "0" until it is pressed
             // (Terran's timer shows the track's time, not the sleep timer, until it is clicked; AIMP
@@ -276,7 +289,7 @@ enum AIMPSkinTemplate {
                     ? [String(seconds / 3_600), String(format: "%02d", seconds / 60 % 60), String(format: "%02d", seconds % 60)]
                     : [String(seconds / 60), String(format: "%02d", seconds % 60)]
                 return fields.joined(separator: separator)
-            default: return args.first ?? ""
+            default: return nil
             }
         }
     }

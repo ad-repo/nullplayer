@@ -76,6 +76,19 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "no fields"), [])
     }
 
+    /// A field or call the parser reads, a text provider's input, or neither (which reads empty, as
+    /// a known field with nothing to show also does).
+    func testKnowsTheFieldsAndCallsItReads() {
+        for name in ["T", "TN", "in", "PlayCount", "Lyricist", "UserTemplate2", "IF", "ifequal", "time", "TextValue3", "Value1"] {
+            XCTAssertTrue(AIMPSkinTemplate.knows(name), name)
+        }
+        for name in ["Chapter", "Info", "t", "Value"] {
+            XCTAssertFalse(AIMPSkinTemplate.knows(name), name)
+        }
+        let host = AIMPSkinHostState()
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Chapter][%Nope(x,y)]", host: host), "[][x]", "unknown fields read empty, unknown calls their first argument")
+    }
+
     func testTextTemplatesSplitAndMeasureAsAIMPCounts() {
         let host = AIMPSkinHostState()
         // Soot's off and on labels, split from one language string.
