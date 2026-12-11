@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One AIMP skin's main window as real AIMP draws it beside NullPlayer's, with the difference.
 
-  scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <title>
+  scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <title> --screen <w>x<h>
 
 <aimp windows.txt> is what scripts/aimp_oracle.sh printed for the skin, one line per captured window,
 `<skin> <n> <w> x <h> at <x>,<y> <title>`, with the captures `<skin>_<n>.png` beside it. AIMP's
@@ -12,7 +12,8 @@ bounding box of it and every window touching it (an Equalizer docked to the deck
 window is cropped out of that box by the listed geometry, and the parts of other windows lying over
 it (the playlist on some decks) are masked out of the difference. A capture whose size is not that
 box at a whole backing scale is not compared (`unaligned`), nor is a main window more than half
-covered by others (`covered`).
+covered by others (`covered`), nor one reaching past the screen (`offscreen`, --screen in points):
+Wine clips it there, so its capture is cut off (the 4K decks, wider than a laptop screen).
 
 The sheet is AIMP | NullPlayer | difference (red where a pixel differs by more than TOL on any
 channel, masked areas grey); see-through pixels are composited over magenta on both sides first.
@@ -43,7 +44,7 @@ def touches(a, b):
     return a['x'] <= b['x'] + b['w'] and b['x'] <= a['x'] + a['w'] and a['y'] <= b['y'] + b['h'] and b['y'] <= a['y'] + a['h']
 
 
-def aimp_main(listing, track):
+def aimp_main(listing, track, screen):
     """(main window's image, masks in its pixels); prints `unaligned` and exits when it can't crop."""
     skin = os.path.basename(listing)[:-len('.txt')]
     wins = []
@@ -55,6 +56,10 @@ def aimp_main(listing, track):
     if not wins:
         sys.exit(f'no windows listed in {listing}')
     main = next((v for v in wins if v['title'] == track), None) or max(wins, key=lambda v: v['w'] * v['h'])
+    sw, sh = screen
+    if main['x'] < 0 or main['y'] < 0 or main['x'] + main['w'] > sw or main['y'] + main['h'] > sh:
+        print(f"offscreen {main['w']}x{main['h']}pt-at-{main['x']},{main['y']}")
+        sys.exit(0)
     touching = [v for v in wins if v is main or touches(v, main)]
     ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
     uw = max(v['x'] + v['w'] for v in touching) - ux
@@ -85,8 +90,9 @@ def main():
     ap.add_argument('listing')
     ap.add_argument('nullplayer')
     ap.add_argument('--track', required=True)
+    ap.add_argument('--screen', required=True, type=lambda v: tuple(int(n) for n in v.split('x')))
     a = ap.parse_args()
-    ref_img, masks = aimp_main(a.listing, a.track)
+    ref_img, masks = aimp_main(a.listing, a.track, a.screen)
     ref, ours = flat(ref_img), flat(Image.open(a.nullplayer))
     w, h = min(ref.width, ours.width), min(ref.height, ours.height)
     r, g, b = ImageChops.difference(ref.crop((0, 0, w, h)), ours.crop((0, 0, w, h))).split()

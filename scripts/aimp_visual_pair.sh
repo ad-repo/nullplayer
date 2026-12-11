@@ -20,6 +20,8 @@ SKINS="$HOME/Library/Application Support/NullPlayer/AIMPSkins"
 WH="$REPO/skills/app-control/scripts/winhelper"
 SETTLE=${SETTLE:-10}
 TRACK=${AIMP_PLAY:-"$ORACLE/prefix/drive_c/test/tone60.wav"}
+# Wine's screen is the main display, in points: a window reaching past it is clipped in its capture.
+SCREEN=$(swift -e 'import AppKit; let f = NSScreen.screens[0].frame; print("\(Int(f.width))x\(Int(f.height))")' 2>/dev/null)
 [ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 2; }
 [ -f "$TRACK" ] || { echo "no track $TRACK" >&2; exit 1; }
 out=$1; shift
@@ -29,6 +31,8 @@ mkdir -p "$out/aimp" "$out/np" "$ORACLE/sources" || exit 1
 row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
 
 for file in "$@"; do
+  # The last skin's NullPlayer goes first: left open, it plays on beside AIMP's next skin.
+  [ -n "$PID" ] && kill "$PID" 2>/dev/null; PID=""
   file=$(basename -- "$file"); base=${file%.*}; ext=${file##*.}
   [ -f "$SKINS/$file" ] || { row "$base" "$ext" no-skin-file; continue; }
   # The oracle's copy of the skin, and AIMP's .acs5 conversion of it, are reused only while the
@@ -64,13 +68,13 @@ for file in "$@"; do
   [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
   "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
   res=$(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
-    --track "$(basename "${TRACK%.*}")" 2>&1); st=$?
+    --track "$(basename "${TRACK%.*}")" --screen "$SCREEN" 2>&1); st=$?
   # A failed or unexpected run is a broken measurement, never a result: its output goes in the bbox column.
   if [ "$st" -ne 0 ]; then row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; continue; fi
   read -r size share bbox <<< "$res"
   measured='^(same|[0-9]+x[0-9]+/[0-9]+x[0-9]+) [0-9]+\.[0-9]+% (None|\(.*\))$'
   case "$size" in
-    unaligned|covered) row "$base" "$ext" "aimp-$size" "$share" ;;
+    unaligned|covered|offscreen) row "$base" "$ext" "aimp-$size" "$share" ;;
     *) if [[ $res =~ $measured ]]; then row "$base" "$ext" ok "$size" "$share" "$bbox"
        else row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; fi ;;
   esac
