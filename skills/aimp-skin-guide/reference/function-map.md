@@ -16,6 +16,29 @@ checks*).
 
 | Status | Meaning |
 |---|---|
+| `mapped` | answered. An action is traced to its case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform` (none of the corpus's reaches the `default:`) |
+| `mappable` | NullPlayer has the counterpart; no binding reaches it yet |
+| `partial` | answered in part, or by something else (NullPlayer's player menu for AIMP's main menu) |
+| `gap` | NullPlayer has nothing to answer it with |
+| `won't` | out of scope: NullPlayer's one playlist, AIMP's plugins and languages, a library menu the browser replaces (review round 4) |
+
+*Oracle* is `seen 5.40` where AIMP 5.40 under Wine was observed doing it (`reference/harness.md`
+§ *The oracle*), else `unverified`. Channels are the index's kinds: `action` (`ac…`),
+`provider` (a `prv…` pin, or a bare `prv…` name a script finds), `menu` (`pm…`), `field`
+(a template's `%field`), `form` (a window). Scripts are not listed: every host call and member
+the corpus's scripts make is answered. A name may end in `*`.
+
+Re-measure, then guard, after a change that answers a feature or adds skins:
+
+```bash
+scripts/aimp_feature_index.sh /tmp/aimp-features
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv > /tmp/aimp-demand.tsv
+scripts/aimp_function_map.py /tmp/aimp-demand.tsv /tmp/aimp-rows.md docs/aimp/control-assignments.md  # paste the rows over the table below
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
+```
+
+| Channel | AIMP name | Reach | NullPlayer counterpart | Status | Oracle | Note |
+|---|---|---|---|---|---|---|
 | action | `acPlayerNextTrack` | 791 (1714) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainExit` | 790 (1489) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPrevTrack` | 790 (1670) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -295,8 +318,8 @@ checks*).
 | menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLTable` | 266 (295) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLDelete` | 264 (285) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmMLMisc` | 264 (289) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmMLMainMenu` | 222 (254) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLMisc` | 264 (289) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLMainMenu` | 222 (254) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmUtilities` | 138 (208) | tag editor (`EditTagsPanel`) | mappable | seen 5.40 | AIMP's: Tag Editor, Audio Converter |
 | menu | `pmStopOptions` | 113 (186) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |

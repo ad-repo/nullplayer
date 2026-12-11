@@ -1,31 +1,33 @@
 #!/usr/bin/env python3
 """The function map's rows from aimp_demand.sh's output.
 
-  scripts/aimp_function_map.py <demand.tsv> <rows.md>
+  scripts/aimp_function_map.py <demand.tsv> <rows.md> [docs/aimp/control-assignments.md]
 
 Writes one table row per feature (kind, name, reach, NullPlayer counterpart, status, oracle, note)
-for skills/aimp-skin-guide/reference/function-map.md, ordered by kind then reach. Each row's
-counterpart, status, oracle and note come from `notes` below, matched by fnmatch on (kind, name),
-first match wins: a decision about a feature (wired, checked in AIMP 5.40) is recorded there, then
-the map regenerated. Paste the output over the map's rows; aimp_demand.sh --check guards them.
+for skills/aimp-skin-guide/reference/function-map.md, ordered by kind then reach. A row's
+counterpart, status, oracle and note are the first of `NOTES` below whose (kind, fnmatch pattern)
+matches it, whatever the feature's measured state: a decision about a feature (wired, checked in
+AIMP 5.40, answered only in part) is recorded there, then the map regenerated. Two exceptions: a
+`mapped` note says NullPlayer answers the feature, so it never applies to one the index finds
+unanswered; and a feature no note matches takes its kind's default, `HOME` (mapped) when answered,
+`UNANSWERED` when not. Paste the output over the map's rows; aimp_demand.sh --check guards them.
+
+Given the control-assignments doc, its measured column (*Skins*, the map's reach) is rewritten in
+place from the same input; its other columns are the maintainer's decisions and are left alone.
 """
-import sys, fnmatch
-from collections import defaultdict
-demand, out = sys.argv[1], sys.argv[2]
-rows = [l.rstrip("\n").split("\t") for l in list(open(demand, encoding="utf-8"))[1:]]
-# (kind, feature) -> skins, uses, implemented, skins where answered. A feature answered in some
-# skins and not others is listed by the skins where it is not.
-reach = {}
-for kind, feature, impl, skins, uses, _ in rows:
-    r = reach.setdefault((kind, feature), [0, 0, "yes", 0])
-    if impl == "yes": r[3] = int(skins)
-    if impl == "yes" and r[2] != "yes": continue
-    if impl != "yes" and r[2] == "yes": r[0] = r[1] = 0
-    r[0] += int(skins); r[1] += int(uses); r[2] = impl
+import fnmatch, sys
 
 S = "seen 5.40"
+# Where an answered feature with no note of its own is answered.
+HOME = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}
 # (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins.
-notes = [
+NOTES = [
+ # Answered, and named by a broader pattern below that describes its unanswered neighbours.
+ *[(k, n, (HOME[k], "mapped", "unverified", "")) for k, n in [
+   ("action", "acMainDSPManager"), ("action", "acMainDSPManagerEQ"),
+   ("provider", "prvMusicLibraryManager.GroupingPresets"), ("provider", "prvMusicLibraryManager.BackgroundTaskCount"),
+   ("provider", "prvVisual.LevelL"), ("provider", "prvVisual.LevelR"), ("provider", "prvPlayerState.Progress"),
+   ("provider", "prvPlaylistManager.ActivePlaylistName"), ("provider", "prvQFI.FileInfo"), ("provider", "prvCustomVolume.Result")]],
  ("action", "acPlayerPlay", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: starts the deck in both")),
  ("action", "acPlayerStop", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: stops in both")),
  ("action", "acEqualizerSwitch", ("EQ on/off (`AudioEngine`)", "mapped", S, "Kenwood KX-800: AIMP latches the switch, opens no window")),
@@ -66,7 +68,6 @@ notes = [
  ("action", "acMainDSPManagerVolumeNormalization", ("ReplayGain (`AudioEngine+TrackEnd`)", "mappable", "unverified", "")),
  ("action", "acMainDSPManager*", ("—", "gap", "unverified", "DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover)")),
  ("action", "*Bookmark*", ("—", "gap", "unverified", "AIMP bookmarks")),
- ("action", "*", ("—", "gap", "unverified", "")),
  ("provider", "prvBookmarks*", ("—", "gap", "unverified", "AIMP bookmarks")),
  ("provider", "prvVisual.DisplayValue", ("the visualization's on state", "mappable", "unverified", "a key or display shown by it (`Visibility`) reads 0; the displays it feeds draw NullPlayer's own analyzer")),
  ("provider", "prvVisual.ContextMenu", ("visualization menu", "partial", "unverified", "a right-click on a skin's visualization opens NullPlayer's player menu")),
@@ -89,7 +90,6 @@ notes = [
  ("provider", "prv[SPT][a-z]*.Progress", ("speed, pitch, tempo", "partial", "unverified", "the knob moves them; `Progress` read as a value reads 0")),
  ("provider", "prvLocalization*", ("—", "won't", "unverified", "")),
  ("provider", "prvScrobbler*", ("—", "gap", "unverified", "Last.fm")),
- ("provider", "*", ("—", "gap", "unverified", "")),
  ("menu", "pmMainMenu", ("NullPlayer's player menu (`contextMenu()`)", "partial", S, "AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit")),
  ("menu", "pmStopOptions", ("sleep timer menu (`ContextMenuBuilder`)", "mappable", "unverified", "opens the player menu today")),
  ("menu", "pmPlaylist[TL]*", ("one playlist", "won't", "unverified", "")),
@@ -101,7 +101,6 @@ notes = [
  ("menu", "pmQuickOptions", ("—", "gap", "unverified", "a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place")),
  ("menu", "unavailable", ("—", "won't", "unverified", "an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like")),
  ("menu", "(unnamed)", ("NullPlayer's player menu", "partial", "unverified", "an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu")),
- ("menu", "*", ("NullPlayer's player menu", "partial", "unverified", "")),
  ("field", "*()", ("—", "gap", "unverified", "a call AIMP does not have: it reads as its first argument")),
  ("field", "*", ("—", "gap", "unverified", "reads empty")),
  ("script-member", "copytoclipboard", ("—", "gap", "unverified", "the host bridge drops `CopyToClipboard` (`AIMPSkinScript+HostBridge`): a script's copy does nothing")),
@@ -110,37 +109,63 @@ notes = [
  ("form", "dropwheel", ("—", "gap", "unverified", "AIMP's drag-and-drop wheel")),
  ("form", "*lyrics*", ("—", "gap", "unverified", "lyrics window")),
  ("form", "contextmenu", ("—", "won't", "unverified", "a skinned context menu; NullPlayer's menus are the system's")),
- ("form", "*", ("—", "gap", "unverified", "")),
 ]
-def note(kind, name):
-    for k, pat, n in notes:
-        if k == kind and fnmatch.fnmatchcase(name, pat): return n
-    return ("—", "gap", "unverified", "")
+UNANSWERED = {
+ "menu": ("NullPlayer's player menu", "partial", "unverified", ""),
+}
+ORDER = ["action", "provider", "menu", "field", "form", "script-member"]
 
-def include(kind, name, impl):
+
+def lookup(kind, name, answered):
+    for k, pat, n in NOTES:
+        if k == kind and fnmatch.fnmatchcase(name, pat) and (answered or n[1] != "mapped"):
+            return n
+    return (HOME[kind], "mapped", "unverified", "") if answered else UNANSWERED.get(kind, ("—", "gap", "unverified", ""))
+
+
+def include(kind, name, answered):
     if kind in ("hint", "load", "host-call"): return False
-    if impl != "yes": return True
+    if not answered: return True
     return kind in ("action", "provider") or (kind == "menu" and name.startswith("pm"))
 
-order = ["action", "provider", "menu", "field", "form", "script-member"]
-# A name some skins use and NullPlayer answers, and other skins name without answering: partial.
-unanswered_names = {}
-for line in open(demand, encoding="utf-8").read().splitlines()[1:]:
-    kind, name, impl, skins, _uses, _samples = line.split("\t")
-    if impl == "no": unanswered_names[(kind, name)] = int(skins)
-items = sorted((k for k in reach if include(k[0], k[1], reach[k][2])), key=lambda k: (order.index(k[0]), -reach[k][0], k[1]))
+
+demand, out = sys.argv[1], sys.argv[2]
+with open(demand, encoding="utf-8") as f:
+    rows = [line.rstrip("\n").split("\t") for line in f][1:]
+# A feature's rows, one per implemented state (yes, no, player-menu). One answered in some skins and
+# not in others is listed by the skins where it is not, with the others counted as answered elsewhere.
+states = {}
+for kind, name, impl, skins, uses, _samples in rows:
+    states.setdefault((kind, name), []).append((impl, int(skins), int(uses)))
+features = []  # (kind, name, answered, skins, uses, skins answered elsewhere)
+for (kind, name), st in states.items():
+    yes = [(s, u) for i, s, u in st if i == "yes"]
+    no = [(s, u) for i, s, u in st if i != "yes"]
+    if not include(kind, name, not no): continue
+    if kind not in ORDER: sys.exit(f"{kind}: a kind of feature the map does not order; add it to ORDER")
+    skins, uses = map(sum, zip(*(no or yes)))
+    features.append((kind, name, not no, skins, uses, sum(s for s, u in yes) if no else 0))
 lines = []
-for kind, name in items:
-    skins, uses, impl, answered = reach[(kind, name)]
-    if impl == "yes" and (kind, name) in unanswered_names:
-        home = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}[kind]
-        cp, st, orc, nt = home, "partial", "unverified", f"named but not opened in {unanswered_names[(kind, name)]} skins (a `ContextMenu` action takes the right click)"
-    elif impl == "yes":
-        home = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}[kind]
-        cp, st, orc, nt = next((n for k, p, n in notes if k == kind and fnmatch.fnmatchcase(name, p) and n[1] == "mapped"), (home, "mapped", "unverified", ""))
-    else:
-        cp, st, orc, nt = note(kind, name)
-    if impl != "yes" and answered: nt = (nt + "; " if nt else "") + f"answered elsewhere in {answered} skins"
+for kind, name, answered, skins, uses, elsewhere in sorted(features, key=lambda f: (ORDER.index(f[0]), -f[3], f[1])):
+    cp, st, orc, nt = lookup(kind, name, answered)
+    if elsewhere: nt = (nt + "; " if nt else "") + f"answered elsewhere in {elsewhere} skins"
     lines.append(f"| {kind} | `{name}` | {skins} ({uses}) | {cp} | {st} | {orc} | {nt} |")
-open(out, "w").write("\n".join(lines) + "\n")
+with open(out, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines) + "\n")
 print(len(lines), "rows")
+
+if len(sys.argv) > 3:
+    reach = {}
+    for kind, name, answered, skins, uses, elsewhere in features:
+        reach.setdefault(name, f"{skins} ({uses})")
+    with open(sys.argv[3], encoding="utf-8") as f:
+        doc = f.read().split("\n")
+    for i, line in enumerate(doc):
+        cells = line.split(" | ")
+        if line.startswith("| `") and len(cells) > 2:
+            name = cells[0][3:-1]
+            if name in reach: cells[1] = reach[name]
+            else: print(f"{sys.argv[3]}: `{name}` is no longer in the corpus's demand", file=sys.stderr)
+            doc[i] = " | ".join(cells)
+    with open(sys.argv[3], "w", encoding="utf-8") as f:
+        f.write("\n".join(doc))

@@ -4,7 +4,9 @@ Every button, knob, slider and menu key that AIMP skins in the corpus carry and 
 does not answer, or answers only in part. **The *Assign to* column is the maintainer's to fill**;
 nothing here proposes a mapping. Taken from `skills/aimp-skin-guide/reference/function-map.md`
 (797 skins, rows whose status is not `mapped`), 2026-12-11. *Skins* is how many skins carry the
-control (uses in brackets). *Today* is what NullPlayer does now: `nothing` (drawn but inert or
+control (uses in brackets); it is measured, and `scripts/aimp_function_map.py` rewrites it whenever
+it regenerates the map (`reference/harness.md` § *Corpus measurement*). Every other column is the
+record of the decision and is edited by hand. *Today* is what NullPlayer does now: `nothing` (drawn but inert or
 dimmed) or `partly` (see the note). Read-outs and visibility gates are left out: they show a
 value and take no click.
 
