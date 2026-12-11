@@ -94,7 +94,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.delegate = self
         window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
-        skinView.onFrameShown = { [weak self] in self?.holdLoaderUntilFirstFrame(false) }  // per frame: a no-op after the first
+        skinView.onFrameShown = { [weak self] in self?.firstFrameShown() }  // per frame: a no-op after the first
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
@@ -113,9 +113,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // not the empty panel.
         window.alphaValue = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.loadWait) { [weak self] in
-            guard let self, !self.skinPresented else { return }
+            guard let self, !self.windowRevealed else { return }
             self.skinView.message = "This AIMP skin is still loading…"
-            self.window?.alphaValue = 1
+            self.revealWindow()
         }
         reloadSelectedSkin()
     }
@@ -214,7 +214,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
-        window?.alphaValue = 1
+        // A skin's window shows at its first frame (`firstFrameShown`); with none, now.
+        if shown == nil { revealWindow() }
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)
@@ -226,12 +227,27 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// The loader while a skin's first frame is pending; released by `onFrameShown`.
     private var firstFrameHold: SkinLoadingOverlay.Hold?
+    /// Whether the window has been shown: at a skin's first frame, or at once for no skin or an error.
+    /// Until then it is transparent, so the dark unskinned panel never shows during a load.
+    private var windowRevealed = false
 
     /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
         let claim = hold ? SkinLoadingOverlay.shared.hold(atMost: 10) : nil
         firstFrameHold?.release()
         firstFrameHold = claim
+    }
+
+    /// A frame of the skin is on screen: the loader comes down, and the window shows if it has not.
+    private func firstFrameShown() {
+        holdLoaderUntilFirstFrame(false)
+        revealWindow()
+    }
+
+    private func revealWindow() {
+        guard !windowRevealed else { return }
+        windowRevealed = true
+        window?.alphaValue = 1
     }
 
     /// One skin at a time: the outgoing one stops and its windows go, then the incoming one (none

@@ -78,11 +78,12 @@ extension AIMPSkinPolicy {
     static let listGrowthCeiling: CGFloat = 800
 
     /// The scale a form's frame is drawn at: `wanted` (UI size times the screen's backing scale) capped at
-    /// `cap`, and at 1 when the frame at that scale would pass `maximumFramePixels`. Not at a scale in
-    /// between, which resamples every picture: 13 fps at 1.54 on IZOT.
-    static func renderScale(_ wanted: CGFloat, displaySize: CGSize, cap: CGFloat) -> CGFloat {
+    /// `cap`, and at 1 when the frame at that scale would pass `maximumFramePixels`. `canvas` is the
+    /// whole canvas the frame is drawn over, not the part shown: that is what is rendered. Not at a scale
+    /// in between, which resamples every picture: 13 fps at 1.54 on IZOT.
+    static func renderScale(_ wanted: CGFloat, canvas: CGSize, cap: CGFloat) -> CGFloat {
         let scale = min(cap, max(1, wanted))
-        return scale * scale * displaySize.width * displaySize.height > maximumFramePixels ? 1 : scale
+        return scale * scale * canvas.width * canvas.height > maximumFramePixels ? 1 : scale
     }
 
     /// Whether `image` is a picture a window is sized by (`pictureSide`).

@@ -104,7 +104,7 @@ final class AIMPSkinMainView: NSView {
     /// heaviest, past a 30 fps frame at 4); above 2 the frame is scaled up as before. The decision
     /// is `AIMPSkinPolicy.renderScale`.
     var renderScale: CGFloat {
-        AIMPSkinPolicy.renderScale(uiScale * (window?.backingScaleFactor ?? 1), displaySize: displaySize,
+        AIMPSkinPolicy.renderScale(uiScale * (window?.backingScaleFactor ?? 1), canvas: sizing.canvas,
                                    cap: Self.maximumRenderScale)
     }
     static let maximumRenderScale: CGFloat = 2
@@ -305,7 +305,7 @@ final class AIMPSkinMainView: NSView {
             refreshVisibleEdges()
         }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
-        onFrameShown?()
+        if drawnFrame != nil { onFrameShown?() }
     }
 
     /// The size of the frame drawn, in its pixels; nil with none.
