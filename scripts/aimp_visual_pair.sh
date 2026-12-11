@@ -10,8 +10,9 @@
 # difference, from aimp_visual_diff.py) and a row in <outdir>/results.tsv:
 #   skin  format  status  size match  differing %  difference bbox
 # aimp_visual_diff.py picks AIMP's main window, crops it out of its capture and masks other AIMP
-# windows lying over it. AIMP_PLAY (default: the oracle's tone60.wav) is the track; both sides play it for
-# SETTLE seconds (default 10) before the capture. Quits both players at the end.
+# windows lying over it. AIMP_PLAY (default: the first music test file; never a tone, which does not
+# drive the visualizations, harness.md) is the track; both sides play it for SETTLE seconds
+# (default 10) before the capture. Quits both players at the end.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
 ORACLE=${AIMP_ORACLE:-"$HOME/Library/Application Support/NullPlayer/AIMPOracle"}
@@ -19,13 +20,18 @@ OAPP="$ORACLE/prefix/drive_c/AIMP"
 SKINS="$HOME/Library/Application Support/NullPlayer/AIMPSkins"
 WH="$REPO/skills/app-control/scripts/winhelper"
 SETTLE=${SETTLE:-10}
-TRACK=${AIMP_PLAY:-"$ORACLE/prefix/drive_c/test/tone60.wav"}
+TRACK=${AIMP_PLAY:-"$("$REPO/scripts/testdata.sh" path music)/01-hackbeat.mp3"}
 # Wine's screen is the main display, in points: a window reaching past it is clipped in its capture.
 SCREEN=$(swift -e 'import AppKit; let f = NSScreen.screens[0].frame; print("\(Int(f.width))x\(Int(f.height))")' 2>/dev/null)
 [ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 2; }
 [ -f "$TRACK" ] || { echo "no track $TRACK" >&2; exit 1; }
+# AIMP captions its main window "artist - title" from the track's tags, else the file name.
+tag() { ffprobe -v quiet -show_entries "format_tags=$1" -of default=nw=1:nk=1 "$TRACK"; }
+artist=$(tag artist); title=$(tag title); CAPTION=${title:-$(basename "${TRACK%.*}")}
+[ -n "$title" ] && [ -n "$artist" ] && CAPTION="$artist - $title"
 out=$1; shift
 PID=""  # only the process of the current NullPlayer launch, never one inherited from the caller
+trap '[ -n "$PID" ] && kill "$PID" 2>/dev/null' EXIT  # the last skin's NullPlayer, however the run ends
 mkdir -p "$out/aimp" "$out/np" "$ORACLE/sources" || exit 1
 [ -f "$out/results.tsv" ] || printf 'skin\tformat\tstatus\tsize\tdiffering\tbbox\n' > "$out/results.tsv"
 row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
@@ -68,7 +74,7 @@ for file in "$@"; do
   [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
   "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
   res=$(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
-    --track "$(basename "${TRACK%.*}")" --screen "$SCREEN" 2>&1); st=$?
+    --track "$CAPTION" --screen "$SCREEN" 2>&1); st=$?
   # A failed or unexpected run is a broken measurement, never a result: its output goes in the bbox column.
   if [ "$st" -ne 0 ]; then row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; continue; fi
   read -r size share bbox <<< "$res"
@@ -80,5 +86,4 @@ for file in "$@"; do
   esac
 done
 "$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1
-[ -n "${PID:-}" ] && kill "$PID" 2>/dev/null
 exit 0
