@@ -61,7 +61,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acMainDSPManagerVolumeNormalization` | 9 (16) | nothing |  | toggle Volume Normalization | default | wired |
 | `acPlaylistDeleteAll` | 18 (34) | nothing |  | Clear playlist | default | wired |
 | `acMainDSPManagerSoundEffects` | 8 (12) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | open the WOW/TruBass (SRS) settings | default | wired |
-| `acMainOpenFolderInNewPlaylist` | 8 (12) | nothing |  | Add folder… replacing the playlist | default | wired |
+| `acMainOpenFolderInNewPlaylist` | 7 (10) | nothing |  | Add folder… replacing the playlist | default | wired |
 | `acPlayableFileFolder` | 7 (22) | nothing |  | Show in Finder (playing) | default | wired |
 | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | nothing |  | leave dimmed (no separate queue) | default | left dimmed, as proposed |
 | `acMainDSPManagerCrossMixing` | 6 (13) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | toggle Sweet Fades (crossfade) | default | wired |

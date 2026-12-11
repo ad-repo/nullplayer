@@ -2,7 +2,7 @@
 
 What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
 row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
-index (`reference/harness.md` § *Corpus measurement*), taken at `bdf183b0` over 797 skins, with the
+index (`reference/harness.md` § *Corpus measurement*), taken at `36b13f29` over 797 skins, with the
 maintainer's assignments wired (`docs/aimp/control-assignments.md`). A row names the gap; how a gap
 control looks (dimmed, the "Not available in NullPlayer" tooltip) is `SKILL.md`'s and stays as it
 is.
@@ -95,9 +95,9 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayerVolumeDown` | 28 (55) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainAddURL` | 23 (75) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acOptionPlugins` | 23 (47) | Visualizations menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistAddFolder` | 23 (34) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainAddFiles` | 22 (35) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainAddFolder` | 22 (33) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistAddFolder` | 22 (32) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlaylistSave` | 22 (84) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistClose` | 21 (33) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acOptionHotkeys` | 20 (30) | NullPlayer's player menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
@@ -125,7 +125,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acMainDSPManagerVolumeNormalization` | 9 (16) | Volume Normalization on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainOpenFolder` | 9 (15) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainDSPManagerSoundEffects` | 8 (12) | SRS menu (WOW, TruBass) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acMainOpenFolderInNewPlaylist` | 8 (12) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainOpenFolderInNewPlaylist` | 7 (10) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileFolder` | 7 (22) | Show in Finder (playing) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | play queue (`TrackVerb`) | mappable | unverified |  |
 | action | `acMainDSPManagerCrossMixing` | 6 (13) | Sweet Fades on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |

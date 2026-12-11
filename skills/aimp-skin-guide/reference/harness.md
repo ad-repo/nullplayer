@@ -242,8 +242,8 @@ scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/referen
   also catches features answered long before it.
 - **The map's inputs are kept** in
   `~/Library/Application Support/NullPlayer/AIMPCorpus/function-map-<rev>/`
-  (`features.tsv`, `demand.tsv`; rev `bdf183b0` today, the map's 421 rows; `849f97d1`'s, the map
-  before the assignments, kept as A56's evidence): regenerating from them reproduces the map's rows
+  (`features.tsv`, `demand.tsv`; rev `36b13f29` today, the map's 421 rows; `849f97d1`'s, the map
+  before the assignments, kept as A56's evidence; `bdf183b0`'s, the assignments as first wired): regenerating from them reproduces the map's rows
   exactly. A new run of the index goes in a folder of its own rev.
 - **The controls with no NullPlayer function**, with the maintainer's assignments, are
   `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
