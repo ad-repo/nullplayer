@@ -139,6 +139,7 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
     the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
     (`estimatedBitrateKbps`), which every skin family reads, so rounding there changes the other
     families too and needs the maintainer's say; rounding in the AIMP host alone does not.
+    **Deferred** by the maintainer, 2026-12-11.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in

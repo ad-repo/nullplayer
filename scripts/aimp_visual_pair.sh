@@ -29,7 +29,7 @@ mkdir -p "$out/aimp" "$out/np" "$ORACLE/sources" || exit 1
 row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
 
 for file in "$@"; do
-  file=$(basename "$file"); base=${file%.*}; ext=${file##*.}
+  file=$(basename -- "$file"); base=${file%.*}; ext=${file##*.}
   [ -f "$SKINS/$file" ] || { row "$base" "$ext" no-skin-file; continue; }
   # The oracle's copy of the skin, and AIMP's .acs5 conversion of it, are reused only while the
   # installed file is the one they came from: a re-import replaces the file, and the reference follows.
