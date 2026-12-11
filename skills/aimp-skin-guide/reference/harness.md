@@ -166,8 +166,8 @@ cannot read is named on stderr and fails the run).
 test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
 does not drive the visualizations the way music does: a spectrum shows one bar, a scope one flat
 wave, level meters sit still, so what a skin's visualization display draws is not exercised. The
-2026-12-11 corpus run still used the tone; its visualization findings (`AIMP_TASKS.md` row 81) are
-to be re-measured with music. Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
+2026-12-11 corpus run still used the tone; its visualization finding was re-measured with music
+(A58). Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
 playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the app-wide row setting),
 and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
@@ -180,9 +180,11 @@ tooltip is a window of its own, titled with its text: hovering Aurorae v1.6's `M
 single move can miss. The wheel turns a knob (`poke scroll`); a drag on IZOT's knobs did nothing.
 Wine's screen is 1800 × 1169 here: window points are Wine's, so a window taller than the Mac's
 screen still takes input along its bottom. AIMP's visualization is **(disabled)** on the oracle's
-profile, so a skin's visualization display shows its picture; right-click the display for the menu
-(Album Art, Analog Meter - Classic or Night) and set it back to (disabled) before quitting, or every
-later capture differs (row 81).
+profile, so a skin's visualization display shows its picture, as NullPlayer's does until a mode is
+picked (A58); right-click the display for the menu (Album Art, Analog Meter - Classic or Night) and
+set it back to (disabled) before quitting, or every later capture differs. A pairing compares
+NullPlayer's display off only while no mode is kept for the skin (`aimpVisualModes` in the
+`NullPlayer` defaults).
 
 ### Rebuilding the oracle install
 

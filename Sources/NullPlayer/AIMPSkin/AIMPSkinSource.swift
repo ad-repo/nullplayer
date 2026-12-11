@@ -57,9 +57,11 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case sleepTimer
         case levelL, levelR
         case nightMode, shuffle, repeatAll, stayOnTop, muted, equalizerOn
-        /// The values a knob moves, read by a display or another provider (`prvSpeed.Progress`,
-        /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`), and EQ Profiles on (`prvEqualizer.Auto`).
-        case speed, pitch, trueBass, enhancer, preamp, equalizerAuto
+        /// A value a knob moves, read by a display or another provider (`prvSpeed.Progress`,
+        /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`): the provider's 0–1 on AIMP's 0–100.
+        case level(AIMPSkinProvider)
+        /// EQ Profiles on (`prvEqualizer.Auto`).
+        case equalizerAuto
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
         /// An action's `Action` read as a value: whether it can be taken now. 1, but for radio
@@ -108,11 +110,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
-            case ("prvSpeed", _), ("prvTempo", _): self = .speed
-            case ("prvPitch", _): self = .pitch
-            case ("prvTrueBass", _): self = .trueBass
-            case ("prvEnhancer", _): self = .enhancer
-            case ("prvEqualizer", "preamp"): self = .preamp
+            case ("prvSpeed", _), ("prvTempo", _), ("prvPitch", _), ("prvTrueBass", _), ("prvEnhancer", _):
+                guard let provider = AIMPSkinProvider(player: source) else { return nil }
+                self = .level(provider)
+            case ("prvEqualizer", "preamp"): self = .level(.preamp)
             case ("prvEqualizer", "enabled"): self = .equalizerOn
             case ("prvEqualizer", "auto"): self = .equalizerAuto
             case (AIMPFormRole.mainForm, "nightmode"): self = .nightMode

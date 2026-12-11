@@ -90,11 +90,7 @@ struct AIMPSkinHostState: Sendable {
         case .equalizerOn: return player.eqEnabled ? 1 : 0
         case .equalizerAuto: return player.eqProfiles ? 1 : 0
         // AIMP's providers count 0–100 as bindings read them.
-        case .speed: return player.speed * 100
-        case .pitch: return player.pitch * 100
-        case .trueBass: return player.trueBass * 100
-        case .enhancer: return player.enhancer * 100
-        case .preamp: return player.preamp * 100
+        case .level(let provider): return player.value(for: provider) * 100
         case .window(let role): return role.isOpen(in: player) ? 1 : 0
         }
     }

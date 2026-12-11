@@ -36,6 +36,18 @@ enum AIMPSkinFormat {
     /// low bits.
     static func minutes(_ seconds: Int) -> String { "\(seconds / 60):" + String(format: "%02d", seconds % 60) }
 
+    /// A typed time, `m:ss`, `h:mm:ss` or plain seconds, as seconds; nil for anything else.
+    static func seconds(_ text: String) -> TimeInterval? {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+        guard (1...3).contains(parts.count) else { return nil }
+        var total = 0.0
+        for part in parts {
+            guard let value = Double(part), value >= 0, value.isFinite else { return nil }
+            total = total * 60 + value
+        }
+        return total
+    }
+
     /// `h:mm:ss`, the hours uncapped.
     static func hours(_ seconds: Int) -> String { "\(seconds / 3_600):" + String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60) }
 

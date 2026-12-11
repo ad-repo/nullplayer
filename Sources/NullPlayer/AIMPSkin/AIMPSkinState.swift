@@ -28,7 +28,7 @@ struct AIMPSkinState: Equatable, Sendable {
         /// Resource aliases a script repointed (`Skin.BodyFace_` → `Skin.BodyFace_7`).
         var resourceLinks: [String: String] = [:]
         /// What the visualization screen shows (`acVisualNext` / `acVisualPrev` step it).
-        var visualMode = AIMPVisualMode.spectrum
+        var visualMode = AIMPVisualMode.off
         /// What scripts stored with `ConfigSet`.
         var config: [String: String] = [:]
         /// The skin's variables a script has written (`AIMPSkinIndex.variables`), by lowercased name.

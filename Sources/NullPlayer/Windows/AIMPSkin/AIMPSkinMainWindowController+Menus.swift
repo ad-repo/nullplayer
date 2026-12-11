@@ -31,7 +31,7 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
         case .custom, .unavailable, .jump: return nil
         case .sleepTimer: return ContextMenuBuilder.buildSleepTimerMenu()
-        case .visualization: return ContextMenuBuilder.buildVisualizationsMenu()
+        case .visualization: return visualizationMenu(playlist.runtime)
         case .timeDisplay: return ContextMenuBuilder.buildTimerMenu()
         case .openVariants:
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
@@ -54,6 +54,22 @@ extension AIMPSkinMainWindowController {
                     if !engine.isEQEnabled() { engine.setEQEnabled(true) }
                 })
             }
+        }
+        return menu
+    }
+
+    /// A skin's visualization display's right-click menu: what the display draws, off (the skin's
+    /// own picture, AIMP 5.40's default, its "(disabled)") or one of NullPlayer's analysers, then
+    /// NullPlayer's Visualizations menu (the maintainer's assignment for `prvVisual.ContextMenu`).
+    @MainActor private static func visualizationMenu(_ runtime: AIMPSkinRuntime?) -> NSMenu {
+        let menu = ContextMenuBuilder.buildVisualizationsMenu()
+        guard let runtime else { return menu }
+        let modes: [(AIMPVisualMode, String)] = [(.off, "(disabled)"), (.spectrum, "Spectrum"), (.scope, "Oscilloscope"), (.vu, "VU Meters")]
+        menu.insertItem(.separator(), at: 0)
+        for (mode, title) in modes.reversed() {
+            let item = ClosureMenuItem(title: title) { [weak runtime] in runtime?.setVisual(mode) }
+            item.state = runtime.state.script.visualMode == mode ? .on : .off
+            menu.insertItem(item, at: 0)
         }
         return menu
     }

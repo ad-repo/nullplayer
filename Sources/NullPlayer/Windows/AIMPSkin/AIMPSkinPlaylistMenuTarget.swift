@@ -139,22 +139,27 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     }
 
     /// The selected local files shown in Finder.
-    func showSelectedInFinder() {
-        let urls = selectedTracks.map(\.url).filter(\.isFileURL)
+    func showSelectedInFinder() { Self.showInFinder(selectedTracks) }
+
+    /// `tracks`' local files selected in Finder (AIMP's Show in Finder, for the selection or the
+    /// playing file); a stream has none, and with none Finder is not opened.
+    static func showInFinder(_ tracks: [Track]) {
+        let urls = tracks.map(\.url).filter(\.isFileURL)
         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
     }
 
-    /// The selected local files' tags read again, each row replaced where it still is.
+    /// The selected plain local files' tags read again, each row replaced where it still is. A cue
+    /// sheet's track, or a server's, a radio recording or a YouTube download (`playHistorySource`), is
+    /// left alone: read from its file alone it would lose its offsets or its origin. A track holds no library details (rating, play count), so none
+    /// are lost.
     func reloadSelectedTags() {
-        let tracks = selectedTracks.filter { $0.url.isFileURL }
-        guard !tracks.isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let reread = tracks.map { (id: $0.id, track: Track(url: $0.url)) }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    let engine = WindowManager.shared.audioEngine
-                    for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
-                }
+        let files = selectedTracks.filter { $0.playHistorySource == .local && !$0.isCueTrack }.map { (id: $0.id, url: $0.url) }
+        guard !files.isEmpty else { return }
+        Task.detached(priority: .userInitiated) {
+            let reread = files.map { (id: $0.id, track: Track(url: $0.url)) }
+            await MainActor.run {
+                let engine = WindowManager.shared.audioEngine
+                for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
             }
         }
     }

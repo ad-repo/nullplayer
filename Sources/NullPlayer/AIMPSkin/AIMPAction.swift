@@ -26,8 +26,11 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     case playableFileFindInLibrary, playableFileQueue
     /// AIMP's 0–5 mark of the playing file: NullPlayer's rating, in stars.
     case playableFileSetMark(Int)
-    case mainAddPlaylist, mainOpenPlaylist, mainOpenFolderInNewPlaylist
-    case volumeNormalization, soundEffects, crossfade, gapless
+    case mainAddPlaylist, mainOpenPlaylist
+    /// AIMP's DSP manager's sound effects page: NullPlayer's SRS menu (WOW, TruBass). Not
+    /// `AIMPSkinProvider.soundEffects`, AIMP's effects NullPlayer does not have.
+    case soundEffectsMenu
+    case volumeNormalization, crossfade, gapless
     case visualFullScreen, visualNormal, optionShutdown, optionPlugins, libraryRefresh
     /// EQ Profiles on or off: AIMP's automatic equalizer, which skins bind as `prvEqualizer.Auto`,
     /// not an `ac…` name (`AIMPSkinControl.Input.playerKey`).
@@ -35,17 +38,46 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// A name NullPlayer has no counterpart for, as the skin wrote it.
     case unknown(String)
 
-    /// Whether NullPlayer does something for it: the player's actions (`AIMPSkinAudioEngineHost`'s
-    /// `perform`) and the window's own (`AIMPSkinMainView.perform`). A key for one it does not do
-    /// is dimmed and says so (`AIMPSkinLayout.unavailable`).
-    /// An action only a press of the user's may ask for: quitting, writing to the clipboard, and
-    /// taking tracks out of the playlist. A skin's frame, timer and load scripts run unasked, and may not; nor may the
-    /// handlers the pointer runs passing over a control (entering, moving, leaving).
+    /// An action only a press of the user's may ask for: quitting, writing to the clipboard, taking
+    /// tracks out of the playlist or adding them to it, and opening a dialog, a panel or Finder. A
+    /// skin's frame, timer and load scripts run unasked, and may not, or a timer could open a panel
+    /// on every tick; nor may the handlers the pointer runs passing over a control (entering,
+    /// moving, leaving).
     var needsUserInput: Bool {
-        [.mainExit, .playableFileCopyInfoToClipboard, .playableFileCopyFileToClipboard, .playlistCopySelected,
-         .playlistClear, .playlistCrop, .playlistDeleteDead].contains(self)
+        switch self {
+        case .mainExit, .playableFileCopyInfoToClipboard, .playableFileCopyFileToClipboard, .playlistCopySelected,
+             .playlistClear, .playlistCrop, .playlistDeleteDead,
+             .playlistQueueSelected, .playlistInsertAfterPlaying, .playableFileQueue,
+             .playerJumpToTime, .playlistSave, .mainAddPlaylist, .mainOpenPlaylist, .playlistShowSelectedFile,
+             .playerOpenFiles, .playerOpen, .mainOpenFiles, .playlistAddFiles, .playlistAddFolder, .playlistAddURL,
+             .musicLibraryAddFiles, .playlistOpenFolderWithSelectedFile: true
+        default: false
+        }
     }
 
+    /// Where it is done. The player does most (`AIMPSkinAudioEngineHost.perform`); the deck's window
+    /// does the ones the skin's playlist selection or the pointer's place decides
+    /// (`AIMPSkinMainView.perform`), whatever asks for them: a click, a held key, a script or a
+    /// timer (`AIMPSkinRuntime.perform`).
+    enum Performer {
+        case player
+        case window
+        /// A menu the window opens at the pointer: only over a window on screen.
+        case windowMenu
+    }
+
+    var performer: Performer {
+        switch self {
+        case .options, .optionSkins, .optionShutdown, .optionPlugins, .soundEffectsMenu: .windowMenu
+        case .visualNext, .visualPrev, .searchQuick, .searchAdvanced,
+             .playlistCrop, .playlistSelectAll, .playlistPlayFocused, .playlistShowPlayable, .playlistQueueSelected,
+             .playlistInsertAfterPlaying, .playlistCopySelected, .playlistReloadTags, .playlistShowSelectedFile: .window
+        default: .player
+        }
+    }
+
+    /// Whether NullPlayer does something for it (`performer`). A key for one it does not do is
+    /// dimmed and says so (`AIMPSkinLayout.unavailable`).
     var isHandled: Bool {
         switch self {
         case .playerRadioCapture, .unknown: false
@@ -111,9 +143,8 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         (.playableFileSetMark(3), "acPlayableFileSetMark3", "Rate 3"), (.playableFileSetMark(4), "acPlayableFileSetMark4", "Rate 4"),
         (.playableFileSetMark(5), "acPlayableFileSetMark5", "Rate 5"),
         (.mainAddPlaylist, "acMainAddPlaylist", "Add playlist"), (.mainOpenPlaylist, "acMainOpenPlaylist", "Open playlist"),
-        (.mainOpenFolderInNewPlaylist, "acMainOpenFolderInNewPlaylist", "Open folder"),
         (.volumeNormalization, "acMainDSPManagerVolumeNormalization", "Volume normalization"),
-        (.soundEffects, "acMainDSPManagerSoundEffects", "Sound effects"),
+        (.soundEffectsMenu, "acMainDSPManagerSoundEffects", "Sound effects"),
         (.crossfade, "acMainDSPManagerCrossMixing", "Crossfade"), (.gapless, "acMainDSPManagerSilenceRemover", "Gapless playback"),
         (.visualFullScreen, "acVisualFullScreen", "Full screen visualization"), (.visualNormal, "acVisualNormal", nil),
         (.optionShutdown, "acOptionShutdown", "Sleep timer"), (.optionPlugins, "acOptionPlugins", "Visualizations"),
@@ -151,7 +182,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         "acCopyTo": .playlistShowSelectedFile, "acMLPlaySelectedFiles": .playlistPlayFocused,
         "acPlaylistAddSelectedToBookmarks": .playlistQueueSelected, "acMainBookmarksManager": .mainShowMusicLibrary,
         "acMLReloadTagsForAllFiles": .libraryRefresh, "acPlaylistReloadFromPreimage": .libraryRefresh,
-        "acMainOpenFolder": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
+        "acMainOpenFolder": .playlistAddFolder, "acMainOpenFolderInNewPlaylist": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
         "acOptionHotkeys": .options, "acOptionLangs": .options,
     ]
 

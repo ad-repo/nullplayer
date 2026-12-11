@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A58.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A59.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -449,3 +449,19 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-11: wired as the maintainer assigned them (`docs/aimp/control-assignments.md`,
   `feature/aimp-control-defaults`); the queue removes stay dimmed, as assigned (NullPlayer's queue
   is the playlist). The function map has 238 mapped rows, from 122.
+- **A58. The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
+  5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
+  Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
+  **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
+  picture is what AIMP draws while its visualization is off, and off is its default. The display's
+  right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
+  Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
+  display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
+  (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
+  both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
+  as AIMP, with its analyser as a choice, or the analyser as now.
+  Closed 2026-12-11: the maintainer chose AIMP's behaviour. A skin's visualization display is off
+  until chosen (`AIMPSkinRuntime`: `.off` where no choice is kept for the skin), so it shows the
+  skin's picture; its right-click menu lists (disabled), Spectrum, Oscilloscope and VU Meters, the
+  one in use ticked and kept per skin, above NullPlayer's Visualizations menu
+  (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`).

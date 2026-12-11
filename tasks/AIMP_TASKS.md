@@ -103,7 +103,8 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
 71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
-    `Visibility` reads 0 (78 skins; the displays it feeds draw NullPlayer's analyzer, 358 skins).
+    `Visibility` reads 0 (78 skins), which matches AIMP 5.40's default, its visualization off (A58);
+    a mode chosen from the display's menu does not raise it yet.
     Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
     a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
     Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.
@@ -157,17 +158,6 @@ capture: a floor, since small or stylised text is missed.
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22.
-81. **The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
-    5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
-    Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
-    **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
-    picture is what AIMP draws while its visualization is off, and off is its default. The display's
-    right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
-    Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
-    display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
-    (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
-    both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
-    as AIMP, with its analyser as a choice, or the analyser as now.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread. See also Earlier items 3.
@@ -199,6 +189,23 @@ capture: a floor, since small or stylised text is missed.
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
     unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
+88. **Seven controls with no function yet, deferred until the maintainer knows what they are**
+    (2026-12-11; *not wired* in `docs/aimp/control-assignments.md`). What each is, as far as read:
+    - `acFormsToggleTrayControlVisibility` (2 skins: GrooveM2, Soot): AIMP's key that shows or
+      hides its tray control, the small player window (the `traycontrol` form) AIMP opens by the
+      Windows taskbar's tray. Its proposed default, Compact Mode, does not apply to AIMP skins.
+    - `prvEqualizer`, named bare (53 skins, 112 uses: -Flo-4K, AIMPshield, Akai GX-77 Grey): the
+      equalizer provider with no pin, read by the skins' scripts; what a script expects from it
+      (a switch, a preset, an object) is unread.
+    - `prvPlayerState.Action` (20 skins, 53 uses: AimpModern, Akai GX-635D, Golden Lady v1.0):
+      answered as a key in 432 skins; in these 20 it gates a control's `Visibility` (the play
+      state read as a value), not a key, so play/pause, its proposed default, has nothing to press.
+    - The tone controls' menus, `EqualiserToneControlMenu` (5 skins: Mayak-203 (205), PM-207C,
+      Romantik-304), `EqualiserTone2ControlMenu` and `EqualiserTone5ControlMenu` (Comet-225) and
+      `ToneControlMenu` (IZOT): a skin's own `PopupMenu` on a bass or treble knob, which the knob's
+      `ContextMenu` action takes before it opens; what AIMP lists in them is unread.
+    **Done when** each is read in its skins and in AIMP 5.40 under Wine, and the maintainer assigns
+    a function, or none.
 ### Earlier items
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
