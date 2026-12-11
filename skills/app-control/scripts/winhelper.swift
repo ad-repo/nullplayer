@@ -609,7 +609,8 @@ case "resizedrag":
         }
     }
     let n = rest.dropFirst().compactMap(Double.init)
-    guard rest.count == 5, let id = Int(rest[0]), n.count == 4, steps > 0 else {
+    // Bounded so `0.5 / interval` and the sample count stay finite and representable.
+    guard rest.count == 5, let id = Int(rest[0]), n.count == 4, steps > 0, (1...10_000).contains(interval) else {
         fail("usage: winhelper resizedrag <windowid> <x> <y> <dx> <dy> [--steps n] [--interval ms] [--captures dir] [--every k]")
     }
     requireNullPlayer(at: CGPoint(x: n[0], y: n[1]), verb: "resizedrag")

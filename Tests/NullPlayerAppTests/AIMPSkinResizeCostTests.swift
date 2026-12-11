@@ -5,7 +5,9 @@ import XCTest
 /// What a sizing drag's frame costs against the same deck at rest (`AIMP_RESIZE_BENCH=1`; the skin
 /// `AIMP_RESIZE_BENCH_SKIN`, A4 Negative by default): the deck drawn at 2× along a drag's sizes, out
 /// by 300×200 skin pixels in 30 steps and back, each frame measured as a drag's is (its own drawn
-/// bounds), then 30 frames at one size, measured as at rest. Prints `RESIZE-COST` lines, median,
+/// bounds), then 30 frames at one size measured the same way (`same-size`): the nearest the bench
+/// comes to a frame at rest, which the window draws without measuring at all, and not a settle,
+/// whose pointer-revealed draws run only when the layout moved. Prints `RESIZE-COST` lines, median,
 /// p90 and max in ms (`aimp-skin-guide/reference/harness.md` § *Resizing*).
 final class AIMPSkinResizeCostTests: XCTestCase {
     func testADragsFramesCostWhatFramesAtRestDo() throws {
@@ -36,7 +38,7 @@ final class AIMPSkinResizeCostTests: XCTestCase {
                          content: i + 1, revealed: false)
             }
         }
-        let rest = (0..<steps).map { _ in draw(start, content: 0, revealed: false) }
+        let sameSize = (0..<steps).map { _ in draw(start, content: 0, revealed: false) }
         func line(_ name: String, _ times: [Double]) -> String {
             let sorted = times.sorted()
             return String(format: "RESIZE-COST %@ frames=%d median=%.1fms p90=%.1fms max=%.1fms", name, times.count,
@@ -45,6 +47,6 @@ final class AIMPSkinResizeCostTests: XCTestCase {
         print(line("drag", drag))
         print(line("drag-out", Array(drag.prefix(steps))))
         print(line("drag-back", Array(drag.suffix(steps))))
-        print(line("rest", rest))
+        print(line("same-size", sameSize))
     }
 }

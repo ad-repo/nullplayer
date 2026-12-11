@@ -46,7 +46,7 @@ the two pointer-revealed variants are for the release's frame, which `endResize`
 affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
 colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas
 .drawStretched`), pixel for pixel the same; slicing was 70% of a drag frame. A4 Negative at 2×,
-debug: 31 → 17.6 ms a drag frame, 6 at rest. On the same drag driver it now trails the pointer
+debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails the pointer
 less than cPro Bento does (48–96 ms median against 135).
 
 `AIMPSkinDataflow` is what layout and painter both read of one frame: what bindings read, and

@@ -315,7 +315,7 @@ final class AIMPSkinMainView: NSView {
         shadowFrameSize = drawnFrameSize
         if settles {
             settledCanvas = output.size
-            settleContent(output, latest: latest)
+            settleContent(output)
         }
         // Against the crop this frame settled: reported against the one before, lists moved with
         // the crop fell outside it, and the browser came down and back up.
@@ -355,8 +355,9 @@ final class AIMPSkinMainView: NSView {
     /// held size draw, and those land out of date). A frame drawn at an older size does not refit
     /// it: it would refit it to a size already replaced (`contentDirty` keeps the next one measuring).
     /// Called by `show` only for a settling frame (`settles`), which is the one decision.
-    private func settleContent(_ output: AIMPSkinFrameScheduler.RenderOutput, latest: Bool) {
-        if latest, output.measured || output.frame == nil { contentDirty = false }
+    private func settleContent(_ output: AIMPSkinFrameScheduler.RenderOutput) {
+        // Checked again, after the feedback: what it moved (`AutoHide`) invalidates the content.
+        if output.generation.content == generation.content, output.measured || output.frame == nil { contentDirty = false }
         guard output.measured else { return }
         // The size first: a form's window opened on the content change is fitted and placed at it.
         let drawn = output.drawnBounds ?? CGRect(origin: .zero, size: output.size)
