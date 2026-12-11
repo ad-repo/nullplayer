@@ -110,8 +110,14 @@ keeps its profile in `drive_c/AIMP/Profile/`. Before launch, write `Skin=<file n
 `Skin=28_Kenwood_KX-800.acs3`) in the `[Skins]` section of `Profile/AIMP.ini`, and AIMP opens on that
 skin. The file is UTF-16LE with a BOM and CRLF line ends. Each skin's own state (window positions,
 script state such as IZOT's `[ToneControlScript] Position`) is in `Profile/Skins/<skin name>.ini`:
-delete it for a first-run state. AIMP writes `Profile/AIMP.ini` only on a clean exit (its own close
-button), not on `wineserver -k`.
+delete it for a first-run state. AIMP writes `Profile/AIMP.ini` and the skin's file only on a clean
+exit: its own close button, or `WINEPREFIX=<AIMPOracle>/prefix <wine> taskkill /im AIMP.exe` (no
+`/f`: Wine sends the close message). `wineserver -k`, and so `aimp_oracle.sh --quit`, saves nothing.
+
+**Reading state back.** What a control set is in the saved profile, which makes it a check
+independent of the screen: the sound effects are `[AIMPSoundOut.DSP]` (`TrueBass`, `Enhancer`,
+`Reverb`, `EchoDelay`, `Chorus`, `Flanger`; 0 is off), each window's bounds are `[<form>] Position`
+in the skin's file. Copy the section, act, close cleanly, diff.
 
 **Older skins are converted.** The first time AIMP opens an `.acs3` skin it writes its own `.acs5`
 conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `Skins/` into
@@ -130,7 +136,10 @@ the other windows away, or hide them, before capturing.
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
 AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and
 `winhelper click` refuses any window but NullPlayer's. A tooltip is a window of its own, titled with
-its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Main menu`.
+its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Main menu`. Move the
+pointer twice (a step off, then on) and wait 2.5 s; a single move can miss. The wheel turns a knob
+(`poke scroll`); a drag on IZOT's knobs did nothing. Wine's screen is 1800 × 1169 here: window
+points are Wine's, so a window taller than the Mac's screen still takes input along its bottom.
 
 ### Rebuilding the oracle install
 
@@ -148,6 +157,34 @@ its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Mai
 **Use the 64-bit build.** The 32-bit one (`_w32_no-installer.zip`) starts under Wine 11.18 but never
 shows a window, logging `err:virtual:virtual_setup_exception nested exception on signal stack`.
 
+## Corpus measurement
+
+What every skin asks of the player, and what NullPlayer answers, without opening a window:
+
+```bash
+scripts/aimp_feature_index.sh <out> [--corpus <dir>] [--allow-dirty]   # <out>/features.tsv, ~2 min
+scripts/aimp_demand.sh <out>/features.tsv > demand.tsv                  # ranked by reach
+scripts/aimp_demand.sh <out>/features.tsv --check reference/function-map.md
+```
+
+- **`AIMPStaticDemandTests`** (opt-in, `AIMP_FEATURES_OUT`) loads each skin, walks its controls,
+  links, gates, skin-built menus and compiled scripts, and writes one row per use: `skin`,
+  `sha256`, `load_ms`, `kind`, `feature`, `implemented`, `count`. Kinds: `action`, `provider`
+  (`prv….Pin`), `menu`, `field` (a template's `%field`), `hint` (an action key with no `Hint`:
+  AIMP titles it by the action, NullPlayer shows nothing), `host-call` and `script-member` (both
+  all answered today), `form` (a window, opened or not) and `load`. AIMP 2 and AIMP 3.0 skins get no
+  `form` rows: their readers build the windows from `mainlayout`/`MainFrame`.
+- **`implemented`** is the engine's own predicate: `AIMPAction.isHandled`; a provider whose link
+  resolves to something other than `AIMPSkinSource.value`, that a control moves, or that a display
+  drawing itself takes (spectrum, EQ curve, cover, waveform), never a sound effect;
+  `AIMPSkinPopup` (`player-menu` where NullPlayer's own menu opens instead);
+  `AIMPSkinTemplate.knows`. An action's `isHandled` is an upper bound: the map's `mapped` rows are
+  each traced to their case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform`.
+- **`aimp_feature_index.sh`** refuses a dirty tree unless `--allow-dirty`, and checks every archive
+  has a `load` row. **`aimp_demand.sh --check`** fails on an unanswered feature with no map row, or a
+  `mapped` row the index finds unanswered; run it after answering a feature or adding skins, and
+  regenerate the map's rows from `demand.tsv`.
+
 ## Harness checks
 
 Each instrument checked once against an independent route (2026-12-10, `feature/aimp-function-map`).
@@ -160,6 +197,10 @@ Re-check one after changing it.
 | `AIMP_DUMP_FILES` `DUMPED n of m` | `m` against the entry count of the same reader | agree on all 272 `.acs5` and `.acs4` loaded; 0 `DUMP_FAIL` over the corpus. A rejected skin is not dumped |
 | Pictures decode only when drawn (`loading.md`, AM0007) | peak memory of a static load | holds: the 10 largest skins (2.73 GB) load in 23 s at 1.55 GB peak, where Mayak-203 alone holds about 1.1 Gpx (4.4 GB decoded) |
 | `AIMP_RENDER_LIVE` "presses every safe control" | `AIMP_RENDER_TARGETS` on Kenwood KX-800 and IZOT | overstated, now corrected above: knobs, sliders and seek bars are never pressed, and the flag needs `AIMP_RENDER_OUT` |
+| Static feature index (`AIMPStaticDemandTests`) | every `ac…`/`prv…`/`pm…` name in the corpus's dumped forms and scripts (`AIMP_DUMP_FILES`), grepped, against the index's names per skin, forms the index lists as never opened left out | first run: 415 skins with names the index lacked. Fixed: form rows read archive names lower-cased, a binding's `pm…` source, skin-built menus' items, AIMP's default running line (`%Chapter`) and the loose `ac` prefix (`Action`) no longer counted, script variables not counted as host calls. Left: 50 skins. 43 only in `Schema.xml` (shared resources); 3 not references (SLIDER's control named `acEQ`, a language key in A4's `Hint`, Soot's routine `acSetState`); and two small misses, not fixed: a `PopupMenu` property on something not walked as a menu key (Eclipse, Trident 3, Revoluted, UrbanStyle, Soot's playlist), and a menu or action name passed as a string to a script call other than `ExecuteAction` (Kenwood KX-4520, Technicss, Astra-205-4K, Denon Classic Style) |
+| The index's `prvVisual.DisplayValue` | the controls behind the links, from the dump | 1,601 `SpectrumDisplay`, 386 `VisualDisplay` and 405 waveform and spectrogram links: drawn by the control kind from NullPlayer's analyzer, so answered; the index counted them unanswered in 358 skins until displays that draw themselves were counted |
+| `hint` rows (AIMP titles an untitled key) | hover in AIMP 5.40, positive control first | IZOT's `ChangeReelL` (a `Hint`) shows "Choosing a tape brand"; `StopBtn` and `PrevBtn` (none) show "Stop playback" and "Previous track (F1)" |
+| IZOT's True Bass knob against the oracle | the wheel over `TrueBassSlider…`, then `[AIMPSoundOut.DSP]` after a clean close | `TrueBass` 0 → 0.100000001490116; `Enhancer=1` left from the Kenwood click |
 | Kenwood KX-800's keys against the oracle | clicks in AIMP 5.40, window captures before and after | play and stop agree (`acPlayerPlay`, `acPlayerStop`); the EQ switch latches its own picture and opens no window, as `acEqualizerSwitch`; `Btn_Menu` opens AIMP's main menu (About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit); the `Enhancer` knob (`prvEnhancer`) turns on a click in AIMP and is inert in NullPlayer (`AIMPSkinLayout+Controls.swift`, sound effects drawn but locked) |
 
 ## Render diffs from review round 4

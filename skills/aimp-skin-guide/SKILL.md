@@ -171,6 +171,23 @@ outranks everything*.
   with the one control swapped in, driven with test tones and clicks (no AIMP code read or
   decompiled).
 
+## How AIMP work is done
+
+1. **Measure the corpus first.** How many skins ask for the feature, and whether NullPlayer answers
+   it: `reference/function-map.md`, re-measured with `scripts/aimp_feature_index.sh` and
+   `scripts/aimp_demand.sh` (`reference/harness.md` § *Corpus measurement*). A count in a row or a
+   doc is a measurement with its date, not a guess.
+2. **Check AIMP 5.40 under Wine** before deciding what the skin means (`harness.md` § *The oracle*):
+   a capture, a hover, a click, or the profile it saves.
+3. **Log a row** in `tasks/AIMP_TASKS.md` with that evidence, then **triage and fix** it
+   (`skin-triage`).
+4. **Correct the skill** in the same change when the work shows a claim in it is wrong.
+
+Trust no instrument unchecked: before a number from a harness piece drives a decision, check that
+piece once against an independent route (the files read another way, the oracle, a grep), and record
+the check in `harness.md` § *Harness checks*. The index's first run was off by 415 skins against a
+grep, and an "inert" read-out turned out to be a display that draws itself.
+
 ## Symptom → file
 
 | Symptom | Read |
@@ -178,7 +195,8 @@ outranks everything*.
 | A skin fails to load, or an `AM####` code | `reference/loading.md` |
 | A container, image or document decodes wrong | `reference/format.md` |
 | Something drawn in the wrong place or not at all | `reference/layout.md` |
-| Any measurement: a probe flag, the load gate, the census | `reference/harness.md` |
+| Any measurement: a probe flag, the load gate, the census, the feature index | `reference/harness.md` |
+| A skin's key or read-out does nothing: does NullPlayer answer it, and how many skins ask | `reference/function-map.md` |
 | An engine-wide change, or a named skin | `reference/skins/README.md` |
 | What to build next | `tasks/AIMP_TASKS.md` |
 
