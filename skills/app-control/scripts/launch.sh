@@ -161,7 +161,8 @@ confirmed() {
     modern)       grep -F "ModernSkinLoader: Loaded skin '" "$LOG" | grep -qF "/$NAME" ;;
     metal)        grep -qF "Loaded built-in metal skin '$NAME'" "$LOG" ;;
     audion)       grep -qF "AudionFace: loaded '$NAME'" "$LOG" ;;
-    aimp)         grep -qF "AIMPSkin: loaded '$(basename "$FILE")'" "$LOG" ;;
+    # The log writes the name decomposed (NFD: Pure Black (пульсирующий TC)); the argument is NFC.
+    aimp)         iconv -f UTF-8-MAC -t UTF-8 "$LOG" | grep -qF "AIMPSkin: loaded '$(basename -- "$FILE")'" ;;
     sonique)      grep -qF "SoniqueSkin: loaded '$NAME.sgf'" "$LOG" ;;
     # All six faces: a cube with a face missing (a skin not installed) is not a passing launch.
     cube)         grep -qF "Cube: loaded 6 faces" "$LOG" ;;

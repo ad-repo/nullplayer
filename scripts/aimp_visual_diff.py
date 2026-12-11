@@ -8,7 +8,8 @@
 main window is the one captioned with the playing track (--track), else the largest.
 
 A Wine window's capture takes in the windows that overlap it: the main window's capture is the
-bounding box of it and every window touching it (an Equalizer docked to the deck). So the main
+bounding box of it and every window touching it (an Equalizer docked to the deck), or within a
+few points of it. So the main
 window is cropped out of that box by the listed geometry, and the parts of other windows lying over
 it (the playlist on some decks) are masked out of the difference. A capture whose size is not that
 box at a whole backing scale is not compared (`unaligned`), nor is a main window more than half
@@ -39,9 +40,25 @@ def overlaps(a, b):
     return a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h']
 
 
-def touches(a, b):
-    """Overlap or edge contact: a window docked beside another is drawn in its capture box."""
-    return a['x'] <= b['x'] + b['w'] and b['x'] <= a['x'] + a['w'] and a['y'] <= b['y'] + b['h'] and b['y'] <= a['y'] + a['h']
+def touches(a, b, gap):
+    """Overlap, edge contact or a gap of at most `gap` points: a window docked beside another is drawn
+    in its capture box, and so is one a few points off it (Breeze's, AiREX's Equalizer, 2 and 4 pt)."""
+    return (a['x'] <= b['x'] + b['w'] + gap and b['x'] <= a['x'] + a['w'] + gap
+            and a['y'] <= b['y'] + b['h'] + gap and b['y'] <= a['y'] + a['h'] + gap)
+
+
+def capture_box(wins, main, img):
+    """(windows in main's capture, its box x, y, w, h, backing scale), or None when no gap aligns.
+    The nearest windows that make the box match the capture's size are the ones in it."""
+    for gap in range(9):  # ponytail: how far off Wine still counts a window is measured to 4 pt, not known
+        touching = [v for v in wins if v is main or touches(v, main, gap)]
+        ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
+        uw = max(v['x'] + v['w'] for v in touching) - ux
+        uh = max(v['y'] + v['h'] for v in touching) - uy
+        scale = img.width // uw
+        if scale >= 1 and img.size == (uw * scale, uh * scale):
+            return touching, ux, uy, uw, uh, scale
+    return None
 
 
 def aimp_main(listing, track, screen):
@@ -60,15 +77,12 @@ def aimp_main(listing, track, screen):
     if main['x'] < 0 or main['y'] < 0 or main['x'] + main['w'] > sw or main['y'] + main['h'] > sh:
         print(f"offscreen {main['w']}x{main['h']}pt-at-{main['x']},{main['y']}")
         sys.exit(0)
-    touching = [v for v in wins if v is main or touches(v, main)]
-    ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
-    uw = max(v['x'] + v['w'] for v in touching) - ux
-    uh = max(v['y'] + v['h'] for v in touching) - uy
     img = Image.open(os.path.join(os.path.dirname(listing), f"{skin}_{main['n']}.png"))
-    scale = img.width // uw
-    if scale < 1 or img.size != (uw * scale, uh * scale):
-        print(f'unaligned {img.width}x{img.height}px-vs-{uw}x{uh}pt')
+    box = capture_box(wins, main, img)
+    if box is None:
+        print(f"unaligned {img.width}x{img.height}px-vs-{main['w']}x{main['h']}pt")
         sys.exit(0)
+    touching, ux, uy, uw, uh, scale = box
     ox, oy = (main['x'] - ux) * scale, (main['y'] - uy) * scale
     crop = img.crop((ox, oy, ox + main['w'] * scale, oy + main['h'] * scale))
     # Only windows listed before main are in front of it (the listing is front to back); a window

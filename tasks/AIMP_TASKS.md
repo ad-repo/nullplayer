@@ -372,7 +372,7 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
     runs over by default (moved there from `AIMPCorpus/skins`, 2026-12-01): `793/797 loaded, 4
     rejected, 751 unranked`, every script running (4,022 of 4,022). Census kept at
     `AIMPCorpus/census-c20baa3c.tsv` (`scripts/aimp_skin_census.sh <out> --corpus <folder>`). The 4 rejections are deliberate limits: `AM0002` ASC AS6002S
-    (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. **Done when**
+    (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. AIMP 5.40 opens all four (the 2026-12-11 pairing, `harness.md`). **Done when**
     the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
     to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
 51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
