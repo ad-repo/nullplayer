@@ -133,20 +133,22 @@ Corpus: 706 paired, 46 `aimp-covered`, 26 `aimp-offscreen`, 11 `aimp-unaligned` 
 `aimp-no-main` (row 84), 6 not launched by NullPlayer (the
 four deliberate limits, which AIMP opens, row 49; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
 loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
-capture: a floor, since small or stylised text is missed.
+capture (`ocr-v2.tsv`, run one file per batch, counted by `ocr_counts.py`, both beside the run): a
+floor, since small or stylised text is missed. The first `ocr.tsv`, kept beside them, has 286 lines
+split by parallel workers sharing one file.
 
 77. **The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
     playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
     (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
     Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
     `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
-    window `0:01:00` in 348 of them. What AIMP writes past 24 hours (a day field?) is unverified.
+    window `0:01:00` in 349 of them. What AIMP writes past 24 hours (a day field?) is unverified.
 78. **Bitrate is cut, not rounded: 352 kbps where AIMP shows 353.** `tone60.wav` is 22,050 Hz mono
     16-bit, 352.8 kbps; AIMP 5.40 writes `353 kbps` in every sample skin that shows it (the deck and
     the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
     (`estimatedBitrateKbps`), which every skin family reads, so rounding there changes the other
     families too and needs the maintainer's say; rounding in the AIMP host alone does not.
-    Corpus (*OCR*): `353` in 647 skins' AIMP captures. **Deferred** by the maintainer, 2026-12-11.
+    Corpus (*OCR*): `353` in 646 skins' AIMP captures. **Deferred** by the maintainer, 2026-12-11.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
@@ -155,7 +157,7 @@ capture: a floor, since small or stylised text is missed.
     (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
     taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
     926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 106 and the `WAV ::` second line in 61; NullPlayer's main window is taller
+    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
     than AIMP's (by more than 8 px) in 117 of the 161 paired.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
@@ -197,10 +199,11 @@ capture: a floor, since small or stylised text is missed.
     window it captured.
 85. **Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
     `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
-    (Black)'s `01:00` likewise. Corpus (*OCR*): 52 skins (27 `.acs4`, 22 `.acs3`, 2 `.acs`, 1
-    `.acs5`), among them CYBERWAVE (Calibri Font), Nexus, Singularity, Urania, W8 Dark, Yandex.Music;
-    244 other skins with AIMP's `00:10` show it in NullPlayer too. Unclassified: which read-out or
-    skin key picks two-digit minutes is unread.
+    (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
+    two-digit minutes in AIMP and one-digit in NullPlayer's main window (the same time, a second
+    either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
+    Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
+    which read-out or skin key picks two-digit minutes is unread.
 86. **An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is

@@ -158,7 +158,8 @@ capture is clipped (4K skins). About 45 s a skin. The share ranks nothing by its
 player state (reels caught at another angle, the clock a second apart, the volume) differ in every
 pair, so read the sheets. The 797-skin run of 2026-12-11 is kept in
 `AIMPOracle/pairs/2026-12-11-corpus/` (`results.tsv`, the sheets, `aimp/` and `np/` captures,
-`ocr.tsv`); `AIMP_TASKS.md` rows 77–86 come from it. Text in the captures is counted with
+`ocr-v2.tsv`, counted by `ocr_counts.py`; the first `ocr.tsv`, 286 of its lines split by parallel
+workers, is kept beside them); `AIMP_TASKS.md` rows 77–86 come from it. Text in the captures is counted with
 `scripts/capture_ocr.swift` (Vision; a floor, as small or stylised text is missed; a file it
 cannot read is named on stderr and fails the run).
 
