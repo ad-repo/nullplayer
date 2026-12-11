@@ -27,7 +27,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private var waveformTask: Task<Void, Never>?
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
-    let skinLoad = SkinLoadTask()
+    /// A skin can take seconds to load: the loader shows meanwhile.
+    let skinLoad = SkinLoadTask(showsLoader: true)
     /// The skin's level meters: each channel's RMS with VU ballistics, from the stereo tap.
     private let levelModel = PeppyMeterLevelModel(consumerId: "aimpSkinLevels")
     /// The player as this skin session sees it; a file size, the library's scan or a track's
@@ -90,6 +91,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.delegate = self
         window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
+        skinView.onFrameShown = { [weak self] in self?.holdLoaderUntilFirstFrame(false) }
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
@@ -104,6 +106,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             let floor = self.levelModel.floorDB
             self.runtime?.levels = (AIMPSkinAudioEngineHost.meterLevel(left, floor: floor), AIMPSkinAudioEngineHost.meterLevel(right, floor: floor))
         }
+        // Unseen until the first skin (or the unskinned panel) is presented: the loader stands in,
+        // not the empty panel.
+        window.alphaValue = 0
         reloadSelectedSkin()
     }
 
@@ -171,6 +176,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     // MARK: - Presenting
 
     func present(_ shown: (skin: AIMPSkin, url: URL)?, error: Error?) {
+        // A skin's first frame is drawn off the main thread, seconds later for a large one: the
+        // loader stays up until it shows (`skinView.onFrameShown`).
+        holdLoaderUntilFirstFrame(shown != nil)
         if let shown {
             NSLog("AIMPSkin: loaded '%@' (%d findings)", shown.url.lastPathComponent, shown.skin.findings.count)
         }
@@ -198,12 +206,30 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
+        window?.alphaValue = 1
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
         if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible {
             WindowManager.shared.showEqualizer()
+        }
+    }
+
+    private var holdsLoader = false
+    private var loaderHolds = 0
+
+    /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
+    private func holdLoaderUntilFirstFrame(_ hold: Bool) {
+        guard hold != holdsLoader else { return }
+        holdsLoader = hold
+        guard hold else { return SkinLoadingOverlay.shared.hide() }
+        SkinLoadingOverlay.shared.show()
+        loaderHolds += 1
+        let current = loaderHolds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, self.loaderHolds == current else { return }
+            self.holdLoaderUntilFirstFrame(false)
         }
     }
 
@@ -525,6 +551,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         libraryHost.teardown()
         levelModel.stop()
         skinLoad.cancel()
+        holdLoaderUntilFirstFrame(false)
         artworkTask?.cancel()
         waveformTask?.cancel()
     }
