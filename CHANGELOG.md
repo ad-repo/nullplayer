@@ -45,9 +45,6 @@
   "lone - Wind in mind" draw instead of black or a still picture, and "justin - fireworks
   kaliadascope mk 2", which only ever showed black, is no longer included.
 - **Goom's 2k4 effect no longer draws the "GooM" logo.**
-- **An AIMP skin shows the loader while it loads, not a black window.**
-- **Large AIMP tape decks animate smoothly.** IZOT, the 4K Teac, Akai and Pioneer decks and other
-  big photo-style skins played their reels at around 15 frames a second; they now run at 30.
 
 ## 0.36.0
 
