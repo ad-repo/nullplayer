@@ -10,9 +10,17 @@ import CoreGraphics
 import Foundation
 
 let a = CommandLine.arguments
-guard a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) else {
+func usage() -> Never {
     FileHandle.standardError.write("usage: oracle_poke move|click|rclick|scroll|drag <x> <y> [<lines> | <dx> <dy>]\n".data(using: .utf8)!)
     exit(2)
+}
+// Every argument is checked before the pointer moves.
+guard a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) else { usage() }
+let extra = a.dropFirst(4).map { Double($0) }
+guard !extra.contains(nil) else { usage() }
+switch (a[1], extra.count) {
+case ("move", 0), ("click", 0), ("rclick", 0), ("scroll", 0), ("scroll", 1), ("drag", 2): break
+default: usage()
 }
 let p = CGPoint(x: x, y: y)
 func post(_ type: CGEventType, at q: CGPoint? = nil, button: CGMouseButton = .left) {
@@ -27,12 +35,12 @@ case "move": break
 case "click": post(.leftMouseDown); usleep(90_000); post(.leftMouseUp)
 case "rclick": post(.rightMouseDown, button: .right); usleep(90_000); post(.rightMouseUp, button: .right)
 case "scroll":
-    CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(a.count > 4 ? a[4] : "1") ?? 1,
+    CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(extra.first.map { $0! } ?? 1),
             wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
 case "drag":
-    let dx = Double(a[4])!, dy = Double(a[5])!
+    let dx = extra[0]!, dy = extra[1]!
     post(.leftMouseDown); usleep(90_000)
     for i in 1...20 { post(.leftMouseDragged, at: CGPoint(x: x + dx * Double(i) / 20, y: y + dy * Double(i) / 20)); usleep(30_000) }
     post(.leftMouseUp, at: CGPoint(x: x + dx, y: y + dy))
-default: exit(2)
+default: break  // checked above
 }
