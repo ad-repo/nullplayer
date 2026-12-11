@@ -16,6 +16,30 @@ checks*).
 
 | Status | Meaning |
 |---|---|
+| `mapped` | answered. An action is traced to its case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform` (none of the corpus's reaches the `default:`) |
+| `mappable` | NullPlayer has the counterpart; no binding reaches it yet |
+| `partial` | answered in part, or by something else (NullPlayer's player menu for AIMP's main menu) |
+| `gap` | NullPlayer has nothing to answer it with |
+| `won't` | out of scope: NullPlayer's one playlist, AIMP's plugins and languages, a library menu the browser replaces (review round 4) |
+
+*Oracle* is `seen 5.40` where AIMP 5.40 under Wine was observed doing it (`reference/harness.md`
+§ *The oracle*), else `unverified`. Channels are the index's kinds: `action` (`ac…`),
+`provider` (a `prv…` pin, or a bare `prv…` name a script finds), `menu` (`pm…`), `field`
+(a template's `%field`), `form` (a window). Scripts are not listed unless a member is unanswered: the host calls and members the corpus's
+scripts make that NullPlayer answers are omitted, and an unsupported one stays listed (`script-member`
+`copytoclipboard`, a gap: the host bridge drops it). A name may end in `*`.
+
+Re-measure, then guard, after a change that answers a feature or adds skins:
+
+```bash
+scripts/aimp_feature_index.sh /tmp/aimp-features
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv > /tmp/aimp-demand.tsv
+scripts/aimp_function_map.py /tmp/aimp-demand.tsv /tmp/aimp-rows.md docs/aimp/control-assignments.md  # paste the rows over the table below
+scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
+```
+
+| Channel | AIMP name | Reach | NullPlayer counterpart | Status | Oracle | Note |
+|---|---|---|---|---|---|---|
 | action | `acPlayerNextTrack` | 791 (1714) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainExit` | 790 (1489) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPrevTrack` | 790 (1670) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -158,54 +182,54 @@ checks*).
 | provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvPlayingFileInfo.Mark` | 233 (343) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvVisual.LevelR` | 230 (769) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvEqualizer.Curve` | 174 (285) | — | gap | unverified | sound effects |
+| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEqualizer.Curve` | 174 (285) | EQ bands | partial | unverified | an `EqualizerDisplay` draws NullPlayer's curve; its `Action` link to the curve is not followed |
 | provider | `prvTrueBass.Action` | 160 (220) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
 | provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvEnhancer.Action` | 149 (210) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvVisual.DisplayValue` | 78 (220) | the visualization's on state | mappable | unverified | a key or display shown by it (`Visibility`) reads 0; the displays it feeds draw NullPlayer's own analyzer; answered elsewhere in 358 skins |
 | provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Preset` | 73 (182) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Preset` | 73 (182) | EQ profiles (`eq-profiles`) | mappable | unverified |  |
 | provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer` | 53 (112) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band1` | 47 (67) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band8` | 46 (62) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band2` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band3` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band4` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 493 skins |
-| provider | `prvEqualizer.Band5` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
-| provider | `prvEqualizer.Band10` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
-| provider | `prvEqualizer.Band11` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band12` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band13` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
-| provider | `prvEqualizer.Band14` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 492 skins |
-| provider | `prvEqualizer.Band15` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
-| provider | `prvEqualizer.Band16` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
-| provider | `prvEqualizer.Band17` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 498 skins |
-| provider | `prvEqualizer.Band18` | 44 (63) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band6` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
-| provider | `prvEqualizer.Band7` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
-| provider | `prvEqualizer.Band9` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 491 skins |
+| provider | `prvEqualizer` | 53 (112) | EQ (`Audio/`) | partial | unverified | preamp, auto and enabled read as values give 0 |
+| provider | `prvEqualizer.Band1` | 47 (67) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band8` | 46 (62) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band2` | 45 (56) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band3` | 45 (56) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band4` | 45 (56) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 493 skins |
+| provider | `prvEqualizer.Band5` | 45 (56) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 497 skins |
+| provider | `prvEqualizer.Band10` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 495 skins |
+| provider | `prvEqualizer.Band11` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band12` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band13` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band14` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 492 skins |
+| provider | `prvEqualizer.Band15` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 495 skins |
+| provider | `prvEqualizer.Band16` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 497 skins |
+| provider | `prvEqualizer.Band17` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 498 skins |
+| provider | `prvEqualizer.Band18` | 44 (63) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band6` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band7` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band9` | 44 (55) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 491 skins |
 | provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |
 | provider | `prvPlayerState.OnTrackFinished` | 36 (38) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackBuffering` | 31 (256) | — | gap | unverified |  |
 | provider | `prvSystemTime.Flashing` | 27 (36) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Band0` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
-| provider | `prvEqualizer.Band19` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
+| provider | `prvEqualizer.Band0` | 25 (29) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 20 skins |
+| provider | `prvEqualizer.Band19` | 25 (29) | EQ bands (`AIMPSkinHostState.eqBand`) | partial | unverified | a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0; answered elsewhere in 20 skins |
 | provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | — | gap | unverified |  |
 | provider | `prvBalance` | 22 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEnhancer.Progress` | 21 (33) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
@@ -213,25 +237,25 @@ checks*).
 | provider | `prvTrueBass.Progress` | 21 (31) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
 | provider | `prvPlayerState.Action` | 20 (53) | — | gap | unverified | answered elsewhere in 432 skins |
 | provider | `prvTempo.Progress` | 20 (24) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
-| provider | `prvEqualizer.Preamp` | 19 (85) | — | gap | unverified | sound effects; answered elsewhere in 591 skins |
+| provider | `prvEqualizer.Preamp` | 19 (85) | EQ (`Audio/`) | partial | unverified | preamp, auto and enabled read as values give 0; answered elsewhere in 591 skins |
 | provider | `prvPitch.Progress` | 19 (23) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
-| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects |
+| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
-| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects |
-| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects |
-| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects |
+| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume` | 18 (26) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Waveform` | 13 (13) | — | gap | unverified | answered elsewhere in 155 skins |
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects |
-| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvEnhancer` | 10 (10) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvPitch` | 10 (10) | — | gap | unverified |  |
-| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvSpeed` | 10 (10) | — | gap | unverified |  |
 | provider | `prvTempo` | 10 (10) | — | gap | unverified |  |
 | provider | `prvTrueBass` | 10 (10) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
@@ -242,7 +266,7 @@ checks*).
 | provider | `prvLocalization.Name` | 4 (7) | — | won't | unverified |  |
 | provider | `prvPlayingFileInfo.LiveLyricsCurrentLine` | 4 (18) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvVisual.FullScreen` | 4 (5) | visualization window (`visualizations`) | mappable | unverified |  |
-| provider | `prvEqualizer.Auto` | 3 (26) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Auto` | 3 (26) | EQ (`Audio/`) | partial | unverified | preamp, auto and enabled read as values give 0 |
 | provider | `prvPitch.Action` | 3 (4) | — | gap | unverified | answered elsewhere in 169 skins |
 | provider | `prvPlayerState` | 3 (3) | — | gap | unverified | answered elsewhere in 100 skins |
 | provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -261,7 +285,7 @@ checks*).
 | provider | `prvCS1vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS2vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCustomVolume.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Enabled` | 1 (2) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Enabled` | 1 (2) | EQ (`Audio/`) | partial | unverified | preamp, auto and enabled read as values give 0 |
 | provider | `prvMusicLibraryManager` | 1 (1) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvPlayingFileInfo.Duration` | 1 (6) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvProgbarVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -295,8 +319,8 @@ checks*).
 | menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLTable` | 266 (295) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLDelete` | 264 (285) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmMLMisc` | 264 (289) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmMLMainMenu` | 222 (254) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMLMisc` | 264 (289) | library menu (`AIMPSkinMainWindowController.popupMenu`) | partial | unverified | adds files or folders, and rescans the library; AIMP's menu has more |
+| menu | `pmMLMainMenu` | 222 (254) | library menu (`AIMPSkinMainWindowController.popupMenu`) | partial | unverified | adds files or folders, and rescans the library; AIMP's menu has more |
 | menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmUtilities` | 138 (208) | tag editor (`EditTagsPanel`) | mappable | seen 5.40 | AIMP's: Tag Editor, Audio Converter |
 | menu | `pmStopOptions` | 113 (186) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |

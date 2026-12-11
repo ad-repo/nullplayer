@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
 """One AIMP skin's main window as real AIMP draws it beside NullPlayer's, with the difference.
 
-  scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <title>
+  scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <file> --screen <w>x<h>
 
 <aimp windows.txt> is what scripts/aimp_oracle.sh printed for the skin, one line per captured window,
 `<skin> <n> <w> x <h> at <x>,<y> <title>`, with the captures `<skin>_<n>.png` beside it. AIMP's
-main window is the one captioned with the playing track (--track), else the largest.
+main window is the one captioned with the playing track: "artist - title" from --track's tags (read
+by ffprobe, which must be installed), else the file name without its extension. A skin with no window
+so captioned is not compared (`no-main`): guessing one would measure the wrong window.
 
 A Wine window's capture takes in the windows that overlap it: the main window's capture is the
-bounding box of it and every window touching it (an Equalizer docked to the deck). So the main
-window is cropped out of that box by the listed geometry, and the parts of other windows lying over
-it (the playlist on some decks) are masked out of the difference. A capture whose size is not that
-box at a whole backing scale is not compared (`unaligned`), nor is a main window more than half
-covered by others (`covered`).
+bounding box of it and every window touching it (an Equalizer docked to the deck), or within a few
+points of it. So the main window is cropped out of that box by the listed geometry, and the parts of
+other windows lying over it (the playlist on some decks) are masked out of the difference. A capture
+whose size is not that box at a whole backing scale, for exactly one gap, is not compared
+(`unaligned`), nor is a main window more than half covered by others (`covered`), nor one reaching
+past the screen (`offscreen`, --screen in points): Wine clips it there, so its capture is cut off
+(the 4K decks, wider than a laptop screen).
 
 The sheet is AIMP | NullPlayer | difference (red where a pixel differs by more than TOL on any
 channel, masked areas grey); see-through pixels are composited over magenta on both sides first.
-Prints one line: `<size match> <differing %> <difference bbox>`, where the size match is `same` or
-`AIMPwxh/NPwxh` in pixels. Different sizes are compared over the shared top-left area, since a size
+Prints one line, `ok <size match> <differing %> <difference bbox>`, where the size match is `same`
+or `AIMPwxh/NPwxh` in pixels, or `<no-main|unaligned|covered|offscreen> <detail>`. Different sizes are compared over the shared top-left area, since a size
 difference is itself the finding.
 """
-import argparse, os, re, sys
+import argparse, os, re, subprocess, sys
 from PIL import Image, ImageChops
 
 TOL = 48  # per channel: Wine's and AppKit's text antialiasing differ by less than this
@@ -38,13 +42,42 @@ def overlaps(a, b):
     return a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h']
 
 
-def touches(a, b):
-    """Overlap or edge contact: a window docked beside another is drawn in its capture box."""
-    return a['x'] <= b['x'] + b['w'] and b['x'] <= a['x'] + a['w'] and a['y'] <= b['y'] + b['h'] and b['y'] <= a['y'] + a['h']
+def touches(a, b, gap):
+    """Overlap, edge contact or a gap of at most `gap` points: a window docked beside another is drawn
+    in its capture box, and so is one a few points off it (Breeze's, AiREX's Equalizer, 2 and 4 pt)."""
+    return (a['x'] <= b['x'] + b['w'] + gap and b['x'] <= a['x'] + a['w'] + gap
+            and a['y'] <= b['y'] + b['h'] + gap and b['y'] <= a['y'] + a['h'] + gap)
 
 
-def aimp_main(listing, track):
-    """(main window's image, masks in its pixels); prints `unaligned` and exits when it can't crop."""
+def capture_box(wins, main, img):
+    """(windows in main's capture, its box x, y, w, h, backing scale), or None when no set of windows
+    within 0-8 points of main makes a box of the capture's size, or two different sets do: a match
+    that is not unique may be a coincidence, so it is not compared."""
+    boxes = {}
+    for gap in range(9):  # ponytail: how far off Wine still counts a window is measured to 4 pt, not known
+        touching = [v for v in wins if v is main or touches(v, main, gap)]
+        ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
+        uw = max(v['x'] + v['w'] for v in touching) - ux
+        uh = max(v['y'] + v['h'] for v in touching) - uy
+        scale = img.width // uw
+        if scale >= 1 and img.size == (uw * scale, uh * scale):
+            boxes[tuple(v['n'] for v in touching)] = (touching, ux, uy, uw, uh, scale)
+    return next(iter(boxes.values())) if len(boxes) == 1 else None
+
+
+def caption(track):
+    """AIMP's caption for the track: "artist - title" from its tags, else the file name's stem."""
+    def tag(name):
+        return subprocess.run(['ffprobe', '-v', 'quiet', '-show_entries', f'format_tags={name}', '-of',
+                               'default=nw=1:nk=1', track], capture_output=True, text=True, check=True).stdout.strip()
+    artist, title = tag('artist'), tag('title')
+    if artist and title:
+        return f'{artist} - {title}'
+    return title or os.path.splitext(os.path.basename(track))[0]
+
+
+def aimp_main(listing, track, screen):
+    """(main window's image, masks in its pixels); prints the reason and exits when it can't crop."""
     skin = os.path.basename(listing)[:-len('.txt')]
     wins = []
     for line in open(listing, encoding='utf-8', errors='replace'):
@@ -54,16 +87,20 @@ def aimp_main(listing, track):
             wins.append(dict(n=n, w=int(w), h=int(h), x=int(x), y=int(y), title=title))
     if not wins:
         sys.exit(f'no windows listed in {listing}')
-    main = next((v for v in wins if v['title'] == track), None) or max(wins, key=lambda v: v['w'] * v['h'])
-    touching = [v for v in wins if v is main or touches(v, main)]
-    ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
-    uw = max(v['x'] + v['w'] for v in touching) - ux
-    uh = max(v['y'] + v['h'] for v in touching) - uy
-    img = Image.open(os.path.join(os.path.dirname(listing), f"{skin}_{main['n']}.png"))
-    scale = img.width // uw
-    if scale < 1 or img.size != (uw * scale, uh * scale):
-        print(f'unaligned {img.width}x{img.height}px-vs-{uw}x{uh}pt')
+    main = next((v for v in wins if v['title'] == track), None)
+    if main is None:
+        print(f"no-main no-window-captioned-{track.replace(' ', '_')}")
         sys.exit(0)
+    sw, sh = screen
+    if main['x'] < 0 or main['y'] < 0 or main['x'] + main['w'] > sw or main['y'] + main['h'] > sh:
+        print(f"offscreen {main['w']}x{main['h']}pt-at-{main['x']},{main['y']}")
+        sys.exit(0)
+    img = Image.open(os.path.join(os.path.dirname(listing), f"{skin}_{main['n']}.png"))
+    box = capture_box(wins, main, img)
+    if box is None:
+        print(f"unaligned {img.width}x{img.height}px-vs-{main['w']}x{main['h']}pt")
+        sys.exit(0)
+    touching, ux, uy, uw, uh, scale = box
     ox, oy = (main['x'] - ux) * scale, (main['y'] - uy) * scale
     crop = img.crop((ox, oy, ox + main['w'] * scale, oy + main['h'] * scale))
     # Only windows listed before main are in front of it (the listing is front to back); a window
@@ -84,9 +121,10 @@ def main():
     ap.add_argument('out')
     ap.add_argument('listing')
     ap.add_argument('nullplayer')
-    ap.add_argument('--track', required=True)
+    ap.add_argument('--track', required=True, help='the playing file')
+    ap.add_argument('--screen', required=True, type=lambda v: tuple(int(n) for n in v.split('x')))
     a = ap.parse_args()
-    ref_img, masks = aimp_main(a.listing, a.track)
+    ref_img, masks = aimp_main(a.listing, caption(a.track), a.screen)
     ref, ours = flat(ref_img), flat(Image.open(a.nullplayer))
     w, h = min(ref.width, ours.width), min(ref.height, ours.height)
     r, g, b = ImageChops.difference(ref.crop((0, 0, w, h)), ours.crop((0, 0, w, h))).split()
@@ -111,7 +149,7 @@ def main():
     sheet.paste(view, (ref.width + ours.width + 24, 0))
     sheet.save(a.out)
     size = 'same' if ref.size == ours.size else f'{ref.width}x{ref.height}/{ours.width}x{ours.height}'
-    print(f'{size} {share:.1f}% {hit.getbbox()}')
+    print(f'ok {size} {share:.1f}% {hit.getbbox()}')
 
 
 if __name__ == '__main__':

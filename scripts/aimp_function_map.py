@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""The function map's rows from aimp_demand.sh's output.
+
+  scripts/aimp_function_map.py <demand.tsv> <rows.md> [docs/aimp/control-assignments.md]
+
+Writes one table row per feature (kind, name, reach, NullPlayer counterpart, status, oracle, note)
+for skills/aimp-skin-guide/reference/function-map.md, ordered by kind then reach. A row's
+counterpart, status, oracle and note are the first of `NOTES` below whose (kind, fnmatch pattern)
+matches it, whatever the feature's measured state: a decision about a feature (wired, checked in
+AIMP 5.40, answered only in part) is recorded there, then the map regenerated. Two exceptions: a
+`mapped` note says NullPlayer answers the feature, so it never applies to one the index finds
+unanswered; and a feature no note matches takes its kind's default, `HOME` (mapped) when answered,
+`UNANSWERED` when not. Paste the output over the map's rows; aimp_demand.sh --check guards them.
+
+Given the control-assignments doc, its measured column (*Skins*, the map's reach) is rewritten in
+place from the same input; its other columns are the maintainer's decisions and are left alone.
+"""
+import fnmatch, sys
+
+S = "seen 5.40"
+# Where an answered feature with no note of its own is answered.
+HOME = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}
+# (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins.
+NOTES = [
+ # Answered, and named by a broader pattern below that describes its unanswered neighbours.
+ *[(k, n, (HOME[k], "mapped", "unverified", "")) for k, n in [
+   ("action", "acMainDSPManager"), ("action", "acMainDSPManagerEQ"),
+   ("provider", "prvMusicLibraryManager.GroupingPresets"), ("provider", "prvMusicLibraryManager.BackgroundTaskCount"),
+   ("provider", "prvVisual.LevelL"), ("provider", "prvVisual.LevelR"), ("provider", "prvPlayerState.Progress"),
+   ("provider", "prvPlaylistManager.ActivePlaylistName"), ("provider", "prvQFI.FileInfo"), ("provider", "prvCustomVolume.Result")]],
+ ("action", "acPlayerPlay", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: starts the deck in both")),
+ ("action", "acPlayerStop", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: stops in both")),
+ ("action", "acEqualizerSwitch", ("EQ on/off (`AudioEngine`)", "mapped", S, "Kenwood KX-800: AIMP latches the switch, opens no window")),
+ ("action", "acSearchQuick", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "types into the window's search box, when it has one")),
+ ("action", "acSearchAdvanced", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "")),
+ ("action", "acOptions", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "opens NullPlayer's menu (`contextMenu()`)")),
+ ("action", "acOptionSkins", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "opens the AIMP skins menu (`ContextMenuBuilder.buildAIMPSkinsMenu`)")),
+ ("action", "acVisualNext", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "steps the visualization screen (`AIMPSkinRuntime.stepVisual`)")),
+ ("action", "acVisualPrev", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "steps the visualization screen (`AIMPSkinRuntime.stepVisual`)")),
+ ("action", "acPlayerRadioCapture*", ("`StreamRipper/` (the seam)", "gap", "unverified", "records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`)")),
+ ("action", "acOptionShutdown", ("`SleepTimerManager`", "mappable", "unverified", "AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down")),
+ ("action", "acPlayerStopAtEnd", ("`SleepTimerManager.startEndOfTrack(action: .stop)`", "mappable", "unverified", "")),
+ ("action", "acPlayerPauseOnNextTrack", ("`SleepTimerManager.startEndOfTrack(action: .pause)`", "mappable", "unverified", "")),
+ ("action", "acPlaylist[NP][er]*", ("one playlist", "won't", "unverified", "next/previous playlist tab: NullPlayer has one playlist")),
+ ("action", "acPlaylistManager", ("one playlist", "won't", "unverified", "")),
+ ("action", "acPlaylistNew", ("one playlist", "won't", "unverified", "")),
+ ("action", "acPlaylistClose*", ("one playlist", "won't", "unverified", "")),
+ ("action", "acPlaylistRename", ("one playlist", "won't", "unverified", "")),
+ ("action", "acPlaylistSave*", ("`PlaylistMenuBuilder` (save playlist)", "mappable", "unverified", "")),
+ ("action", "acMainAddPlaylist", ("open playlist (`PlaylistMenuBuilder`)", "mappable", "unverified", "")),
+ ("action", "acMainOpenPlaylist", ("open playlist (`PlaylistMenuBuilder`)", "mappable", "unverified", "")),
+ ("action", "acPlayerRepeatPartAB", ("—", "gap", "unverified", "A–B repeat: NullPlayer has none")),
+ ("action", "acPlaylistShowPlayable", ("playlist window", "mappable", "unverified", "scroll the playlist to the playing track")),
+ ("action", "acHelp", ("—", "won't", "unverified", "AIMP's help file")),
+ ("action", "acUtilsAudioConverter", ("—", "gap", "unverified", "Utilities ▸ Audio Converter (seen in AIMP 5.40's main menu)")),
+ ("action", "acSendToAudioConverter", ("—", "gap", "unverified", "")),
+ ("action", "acVisualFullScreen", ("visualization window (`visualizations`)", "mappable", "unverified", "")),
+ ("action", "acVisualNormal", ("visualization window (`visualizations`)", "mappable", "unverified", "")),
+ ("action", "acOptionPlugins", ("—", "won't", "unverified", "AIMP plugins")),
+ ("action", "acOptionHotkeys", ("—", "won't", "unverified", "")),
+ ("action", "acOptionLangs", ("—", "won't", "unverified", "")),
+ ("action", "acPlayableFileSetMark*", ("library ratings", "mappable", "unverified", "AIMP's 0–5 mark of the playing file")),
+ ("action", "acQueue*", ("play queue (`TrackVerb`)", "mappable", "unverified", "")),
+ ("action", "acPlaylist*Queue", ("play queue (`TrackVerb`)", "mappable", "unverified", "")),
+ ("action", "acMainOpenFolder*", ("add folder (`acMainAddFolder`'s path)", "mappable", "unverified", "")),
+ ("action", "acPlayableFileFindInML", ("library browser search", "mappable", "unverified", "")),
+ ("action", "acPlaylistFindInML", ("library browser search", "mappable", "unverified", "")),
+ ("action", "acMainDSPManagerVolumeNormalization", ("ReplayGain (`AudioEngine+TrackEnd`)", "mappable", "unverified", "")),
+ ("action", "acMainDSPManager*", ("—", "gap", "unverified", "DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover)")),
+ ("action", "*Bookmark*", ("—", "gap", "unverified", "AIMP bookmarks")),
+ ("provider", "prvBookmarks*", ("—", "gap", "unverified", "AIMP bookmarks")),
+ ("provider", "prvVisual.DisplayValue", ("the visualization's on state", "mappable", "unverified", "a key or display shown by it (`Visibility`) reads 0; the displays it feeds draw NullPlayer's own analyzer")),
+ ("provider", "prvVisual.ContextMenu", ("visualization menu", "partial", "unverified", "a right-click on a skin's visualization opens NullPlayer's player menu")),
+ ("provider", "prvVisual*", ("visualization window (`visualizations`)", "mappable", "unverified", "")),
+ ("provider", "prvPlayingFileInfo.Source", ("the track's source (file, stream)", "mappable", "unverified", "keys and displays shown by it (`Visibility`) read 0")),
+ ("provider", "prvPlaylistManager*", ("one playlist", "won't", "unverified", "")),
+ ("provider", "prvMusicLibraryManager*", ("`LocalFileDiscovery` scanning", "partial", "unverified", "the browser shows its own sources and scan state")),
+ ("provider", "prvEnhancer*", ("—", "gap", S, "Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`)")),
+ ("provider", "prvTrueBass*", ("—", "gap", S, "the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked")),
+ # Named one by one: a broad pattern would also catch prvEqualizer.* (E), which the EQ rows below answer.
+ *[("provider", f"prv{e}*", ("—", "gap", "unverified", f"sound effects ({e.lower()}): drawn, locked (`AIMPSkinLayout+Controls.swift`)")) for e in ("Reverb", "Echo", "Chorus", "Flanger")],
+ ("provider", "prvEqualizer.Band*", ("EQ bands (`AIMPSkinHostState.eqBand`)", "partial", "unverified", "a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0")),
+ ("provider", "prvEqualizer.Preset", ("EQ profiles (`eq-profiles`)", "mappable", "unverified", "")),
+ ("provider", "prvEqualizer.Curve", ("EQ bands", "partial", "unverified", "an `EqualizerDisplay` draws NullPlayer's curve; its `Action` link to the curve is not followed")),
+ ("provider", "prvEqualizer*", ("EQ (`Audio/`)", "partial", "unverified", "preamp, auto and enabled read as values give 0")),
+ ("provider", "prvSleepTime*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0)")),
+ ("provider", "prvScheduler*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0)")),
+ ("provider", "prvQueue*", ("play queue (`TrackVerb`)", "mappable", "unverified", "")),
+ ("provider", "prvQFI*", ("the QFI form is not opened", "won't", "unverified", "")),
+ ("provider", "prv[SPT][a-z]*.Progress", ("speed, pitch, tempo", "partial", "unverified", "the knob moves them; `Progress` read as a value reads 0")),
+ ("provider", "prvLocalization*", ("—", "won't", "unverified", "")),
+ ("provider", "prvScrobbler*", ("—", "gap", "unverified", "Last.fm")),
+ ("menu", "pmMainMenu", ("NullPlayer's player menu (`contextMenu()`)", "partial", S, "AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit")),
+ ("menu", "pmStopOptions", ("sleep timer menu (`ContextMenuBuilder`)", "mappable", "unverified", "opens the player menu today")),
+ ("menu", "pmPlaylist[TL]*", ("one playlist", "won't", "unverified", "")),
+ # Answered by the library menu NullPlayer opens (`AIMPSkinMainWindowController.popupMenu`, `.library`): two of
+ # AIMP's items. Before the broad pattern, which marks the library browser's own menus won't.
+ ("menu", "pmMLMisc", ("library menu (`AIMPSkinMainWindowController.popupMenu`)", "partial", "unverified", "adds files or folders, and rescans the library; AIMP's menu has more")),
+ ("menu", "pmMLMainMenu", ("library menu (`AIMPSkinMainWindowController.popupMenu`)", "partial", "unverified", "adds files or folders, and rescans the library; AIMP's menu has more")),
+ ("menu", "pmML*", ("library browser's own", "won't", "unverified", "review round 4, open item 1")),
+ ("menu", "pmUtilities", ("tag editor (`EditTagsPanel`)", "mappable", S, "AIMP's: Tag Editor, Audio Converter")),
+ ("menu", "*ControlMenu", ("—", "gap", "unverified", "a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`)")),
+ ("menu", "pmMisc", ("`AIMPSkinPopup`", "partial", "unverified", "not opened where a `ContextMenu` action takes the control's right click")),
+ ("menu", "pmJump", ("—", "gap", "unverified", "a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place")),
+ ("menu", "pmQuickOptions", ("—", "gap", "unverified", "a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place")),
+ ("menu", "unavailable", ("—", "won't", "unverified", "an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like")),
+ ("menu", "(unnamed)", ("NullPlayer's player menu", "partial", "unverified", "an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu")),
+ ("field", "*()", ("—", "gap", "unverified", "a call AIMP does not have: it reads as its first argument")),
+ ("field", "*", ("—", "gap", "unverified", "reads empty")),
+ ("script-member", "copytoclipboard", ("—", "gap", "unverified", "the host bridge drops `CopyToClipboard` (`AIMPSkinScript+HostBridge`): a script's copy does nothing")),
+ ("form", "qfi", ("—", "gap", "unverified", "AIMP's quick file info card")),
+ ("form", "traycontrol*", ("—", "gap", "unverified", "the tray mini player")),
+ ("form", "dropwheel", ("—", "gap", "unverified", "AIMP's drag-and-drop wheel")),
+ ("form", "*lyrics*", ("—", "gap", "unverified", "lyrics window")),
+ ("form", "contextmenu", ("—", "won't", "unverified", "a skinned context menu; NullPlayer's menus are the system's")),
+]
+UNANSWERED = {
+ "menu": ("NullPlayer's player menu", "partial", "unverified", ""),
+}
+ORDER = ["action", "provider", "menu", "field", "form", "script-member"]
+
+
+def lookup(kind, name, answered):
+    for k, pat, n in NOTES:
+        if k == kind and fnmatch.fnmatchcase(name, pat) and (answered or n[1] != "mapped"):
+            return n
+    return (HOME[kind], "mapped", "unverified", "") if answered else UNANSWERED.get(kind, ("—", "gap", "unverified", ""))
+
+
+def include(kind, name, answered):
+    if kind in ("hint", "load", "host-call"): return False
+    if not answered: return True
+    return kind in ("action", "provider") or (kind == "menu" and name.startswith("pm"))
+
+
+demand, out = sys.argv[1], sys.argv[2]
+with open(demand, encoding="utf-8") as f:
+    rows = [line.rstrip("\n").split("\t") for line in f][1:]
+# A feature's rows, one per implemented state (yes, no, player-menu). One answered in some skins and
+# not in others is listed by the skins where it is not, with the others counted as answered elsewhere.
+states = {}
+for kind, name, impl, skins, uses, unanswered, _samples in rows:
+    states.setdefault((kind, name), []).append((impl, int(skins), int(uses), int(unanswered)))
+features = []  # (kind, name, answered, skins, uses, skins answered elsewhere)
+for (kind, name), st in states.items():
+    yes = [(s, u) for i, s, u, _ in st if i == "yes"]
+    no = [(s, u) for i, s, u, _ in st if i != "yes"]
+    if not include(kind, name, not no): continue
+    if kind not in ORDER: sys.exit(f"{kind}: a kind of feature the map does not order; add it to ORDER")
+    # A skin can leave a feature unanswered in two states (no, player-menu): demand.tsv's union counts it once.
+    skins = next((n for i, _, _, n in st if i != "yes"), 0) if no else yes[0][0]
+    uses = sum(u for _, u in (no or yes))
+    features.append((kind, name, not no, skins, uses, sum(s for s, u in yes) if no else 0))
+lines = []
+for kind, name, answered, skins, uses, elsewhere in sorted(features, key=lambda f: (ORDER.index(f[0]), -f[3], f[1])):
+    cp, st, orc, nt = lookup(kind, name, answered)
+    if elsewhere: nt = (nt + "; " if nt else "") + f"answered elsewhere in {elsewhere} skins"
+    lines.append(f"| {kind} | `{name}` | {skins} ({uses}) | {cp} | {st} | {orc} | {nt} |")
+with open(out, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines) + "\n")
+print(len(lines), "rows")
+
+if len(sys.argv) > 3:
+    reach = {}
+    for kind, name, answered, skins, uses, elsewhere in features:
+        reach.setdefault(name, f"{skins} ({uses})")
+    with open(sys.argv[3], encoding="utf-8") as f:
+        doc = f.read().split("\n")
+    for i, line in enumerate(doc):
+        cells = line.split(" | ")
+        if line.startswith("| `") and len(cells) > 2:
+            name = cells[0][3:-1]
+            if name in reach: cells[1] = reach[name]
+            else: print(f"{sys.argv[3]}: `{name}` is no longer in the corpus's demand", file=sys.stderr)
+            doc[i] = " | ".join(cells)
+    with open(sys.argv[3], "w", encoding="utf-8") as f:
+        f.write("\n".join(doc))

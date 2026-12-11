@@ -182,6 +182,9 @@ outranks everything*.
 3. **Log a row** in `tasks/AIMP_TASKS.md` with that evidence, then **triage and fix** it
    (`skin-triage`).
 4. **Correct the skill** in the same change when the work shows a claim in it is wrong.
+5. **A control with no NullPlayer function** gets the one the maintainer assigned in
+   `docs/aimp/control-assignments.md`; record the decision in `scripts/aimp_function_map.py`'s
+   `notes` and regenerate the map. Visual checks play a music test file, never a tone.
 
 Trust no instrument unchecked: before a number from a harness piece drives a decision, check that
 piece once against an independent route (the files read another way, the oracle, a grep), and record
@@ -197,6 +200,8 @@ grep, and an "inert" read-out turned out to be a display that draws itself.
 | Something drawn in the wrong place or not at all | `reference/layout.md` |
 | Any measurement: a probe flag, the load gate, the census, the feature index | `reference/harness.md` |
 | A skin's key or read-out does nothing: does NullPlayer answer it, and how many skins ask | `reference/function-map.md` |
+| Which NullPlayer function a control with none should get | `docs/aimp/control-assignments.md`: the maintainer assigns, never the agent |
+| How a skin looks in AIMP 5.40 against NullPlayer, corpus-wide | `reference/harness.md` § *Pairing AIMP with NullPlayer* (797-skin run kept in `AIMPOracle/pairs/2026-12-11-corpus`) |
 | An engine-wide change, or a named skin | `reference/skins/README.md` |
 | What to build next | `tasks/AIMP_TASKS.md` |
 

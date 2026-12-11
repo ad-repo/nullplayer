@@ -61,7 +61,7 @@ if [ -n "$PLAY" ]; then
 fi
 failed=0
 for skin in "$@"; do
-  skin=$(basename "$skin"); base=${skin%.*}
+  skin=$(basename -- "$skin"); base=${skin%.*}
   # AIMP converts an older skin to .acs5 on first use and moves it into Profile/Skins
   # (the original kept as .bak). A name AIMP can't find would open some other skin, which reads
   # as a real capture.

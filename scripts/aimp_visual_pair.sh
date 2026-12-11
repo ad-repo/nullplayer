@@ -9,9 +9,11 @@
 # main window and hiding Playlist Editor blanks it), <outdir>/<skin>.png (AIMP | NullPlayer |
 # difference, from aimp_visual_diff.py) and a row in <outdir>/results.tsv:
 #   skin  format  status  size match  differing %  difference bbox
-# aimp_visual_diff.py picks AIMP's main window, crops it out of its capture and masks other AIMP
-# windows lying over it. AIMP_PLAY (default: the oracle's tone60.wav) is the track; both sides play it for
-# SETTLE seconds (default 10) before the capture. Quits both players at the end.
+# aimp_visual_diff.py picks AIMP's main window (the one captioned with the track), crops it out of
+# its capture and masks other AIMP windows lying over it. AIMP_PLAY (default: the first music test
+# file; never a tone, which does not drive the visualizations, harness.md) is the track; both sides
+# play it for SETTLE seconds (default 10) before the capture. Quits both players at the end. Needs
+# ffprobe (the track's tags give AIMP's caption).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
 ORACLE=${AIMP_ORACLE:-"$HOME/Library/Application Support/NullPlayer/AIMPOracle"}
@@ -19,17 +21,24 @@ OAPP="$ORACLE/prefix/drive_c/AIMP"
 SKINS="$HOME/Library/Application Support/NullPlayer/AIMPSkins"
 WH="$REPO/skills/app-control/scripts/winhelper"
 SETTLE=${SETTLE:-10}
-TRACK=${AIMP_PLAY:-"$ORACLE/prefix/drive_c/test/tone60.wav"}
-[ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 2; }
+TRACK=${AIMP_PLAY:-"$("$REPO/scripts/testdata.sh" path music)/01-hackbeat.mp3"}
+[ $# -ge 2 ] || { sed -n '2,16p' "$0"; exit 2; }
 [ -f "$TRACK" ] || { echo "no track $TRACK" >&2; exit 1; }
+command -v ffprobe >/dev/null || { echo "needs ffprobe (brew install ffmpeg)" >&2; exit 1; }
+# Wine's screen is the main display, in points: a window reaching past it is clipped in its capture.
+SCREEN=$(swift -e 'import AppKit; let f = NSScreen.screens[0].frame; print("\(Int(f.width))x\(Int(f.height))")')
+[[ $SCREEN =~ ^[0-9]+x[0-9]+$ ]] || { echo "could not read the screen size: '$SCREEN'" >&2; exit 1; }
 out=$1; shift
 PID=""  # only the process of the current NullPlayer launch, never one inherited from the caller
+trap '[ -n "$PID" ] && kill "$PID" 2>/dev/null' EXIT  # the last skin's NullPlayer, however the run ends
 mkdir -p "$out/aimp" "$out/np" "$ORACLE/sources" || exit 1
 [ -f "$out/results.tsv" ] || printf 'skin\tformat\tstatus\tsize\tdiffering\tbbox\n' > "$out/results.tsv"
 row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
 
 for file in "$@"; do
-  file=$(basename "$file"); base=${file%.*}; ext=${file##*.}
+  # The last skin's NullPlayer goes first: left open, it plays on beside AIMP's next skin.
+  [ -n "$PID" ] && kill "$PID" 2>/dev/null; PID=""
+  file=$(basename -- "$file"); base=${file%.*}; ext=${file##*.}
   [ -f "$SKINS/$file" ] || { row "$base" "$ext" no-skin-file; continue; }
   # The oracle's copy of the skin, and AIMP's .acs5 conversion of it, are reused only while the
   # installed file is the one they came from: a re-import replaces the file, and the reference follows.
@@ -64,17 +73,16 @@ for file in "$@"; do
   [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
   "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
   res=$(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
-    --track "$(basename "${TRACK%.*}")" 2>&1); st=$?
+    --track "$TRACK" --screen "$SCREEN" 2>&1); st=$?
   # A failed or unexpected run is a broken measurement, never a result: its output goes in the bbox column.
   if [ "$st" -ne 0 ]; then row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; continue; fi
-  read -r size share bbox <<< "$res"
-  measured='^(same|[0-9]+x[0-9]+/[0-9]+x[0-9]+) [0-9]+\.[0-9]+% (None|\(.*\))$'
-  case "$size" in
-    unaligned|covered) row "$base" "$ext" "aimp-$size" "$share" ;;
-    *) if [[ $res =~ $measured ]]; then row "$base" "$ext" ok "$size" "$share" "$bbox"
+  read -r status detail <<< "$res"
+  measured='^ok (same|[0-9]+x[0-9]+/[0-9]+x[0-9]+) [0-9]+\.[0-9]+% (None|\(.*\))$'
+  case "$status" in
+    no-main|unaligned|covered|offscreen) row "$base" "$ext" "aimp-$status" "$detail" ;;
+    *) if [[ $res =~ $measured ]]; then read -r size share bbox <<< "$detail"; row "$base" "$ext" ok "$size" "$share" "$bbox"
        else row "$base" "$ext" diff-error "" "" "$(tr '\t\n' '  ' <<< "$res" | cut -c1-200)"; fi ;;
   esac
 done
 "$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1
-[ -n "${PID:-}" ] && kill "$PID" 2>/dev/null
 exit 0

@@ -140,26 +140,49 @@ docked beside it). `winewins` lists windows front to back. Crop by the listed ge
 `aimp_visual_diff.py` does, or move the other windows away first.
 
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names
-as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the oracle's
-`tone60.wav`) for the same time (`SETTLE`, default 10 s) in both players: AIMP through
-`aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured alone and
-nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main window (Soot,
-WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies. `scripts/aimp_visual_diff.py` takes AIMP's main window as the one
-captioned with the track, crops it from its capture, masks AIMP windows lying over it, and writes
-an AIMP | NullPlayer | difference sheet. `<outdir>/results.tsv` has a row per skin: `ok` with the
-size match and the share of pixels differing by more than 48 on a channel, `aimp-covered` when
-another AIMP window hides most of the main one (Redly's Skin options, Terran's library frame), or
-`aimp-unaligned`. About 45 s a skin. The share ranks nothing by itself: animation and player state
-(reels caught at another angle, the clock a second apart, the volume) differ in every pair, so read
-the sheets.
+as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
+`01-hackbeat.mp3`, see below) for the same time (`SETTLE`, default 10 s) in both players: AIMP
+through `aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured
+alone and nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main
+window (Soot, WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies.
+`scripts/aimp_visual_diff.py` takes AIMP's main window as the one captioned with the track
+("artist - title" from its tags, by `ffprobe`, else the file name), crops it from its capture,
+masks AIMP windows lying over it, and writes an AIMP | NullPlayer | difference sheet.
+`<outdir>/results.tsv` has a row per skin: `ok` with the size match and the share of pixels
+differing by more than 48 on a channel, `aimp-covered` when another AIMP window hides most of the
+main one (Redly's Skin options, Terran's library frame), `aimp-no-main` when no AIMP window carries
+the caption (-Flo-4K's Quick Guide, Euphoria_Lux_Compact's Skin options; the largest window is not
+guessed), `aimp-unaligned` when the capture's size fits no one set of nearby windows, or
+`aimp-offscreen` when AIMP's main window reaches past Wine's screen (the main display) and its
+capture is clipped (4K skins). About 45 s a skin. The share ranks nothing by itself: animation and
+player state (reels caught at another angle, the clock a second apart, the volume) differ in every
+pair, so read the sheets. The 797-skin run of 2026-12-11 is kept in
+`AIMPOracle/pairs/2026-12-11-corpus/` (`results.tsv`, the sheets, `aimp/` and `np/` captures,
+`ocr.tsv`); `AIMP_TASKS.md` rows 77–86 come from it. Text in the captures is counted with
+`scripts/capture_ocr.swift` (Vision; a floor, as small or stylised text is missed; a file it
+cannot read is named on stderr and fails the run).
+
+**Play music, not a tone.** A pairing or any visual check plays one of the established music
+test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
+does not drive the visualizations the way music does: a spectrum shows one bar, a scope one flat
+wave, level meters sit still, so what a skin's visualization display draws is not exercised. The
+2026-12-11 corpus run still used the tone; its visualization findings (`AIMP_TASKS.md` row 81) are
+to be re-measured with music. Accepted by the maintainer, not to be logged (2026-12-11): NullPlayer's
+playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the app-wide row setting),
+and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
-AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and
-`winhelper click` refuses any window but NullPlayer's. A tooltip is a window of its own, titled with
-its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Main menu`. Move the
-pointer twice (a step off, then on) and wait 2.5 s; a single move can miss. The wheel turns a knob
-(`poke scroll`); a drag on IZOT's knobs did nothing. Wine's screen is 1800 × 1169 here: window
-points are Wine's, so a window taller than the Mac's screen still takes input along its bottom.
+AIMP.exe>`), then post `CGEvent`s at screen points with `scripts/oracle_poke.swift` (`poke
+move|click|rclick|scroll|drag <x> <y>`; build it into `AIMPOracle/poke`, as its header says): Wine
+takes input only while frontmost, and `winhelper click` refuses any window but NullPlayer's. A
+tooltip is a window of its own, titled with its text: hovering Aurorae v1.6's `MenuBtn` makes
+`winewins` list `… 69 23 Main menu`. Move the pointer twice (a step off, then on) and wait 2.5 s; a
+single move can miss. The wheel turns a knob (`poke scroll`); a drag on IZOT's knobs did nothing.
+Wine's screen is 1800 × 1169 here: window points are Wine's, so a window taller than the Mac's
+screen still takes input along its bottom. AIMP's visualization is **(disabled)** on the oracle's
+profile, so a skin's visualization display shows its picture; right-click the display for the menu
+(Album Art, Analog Meter - Classic or Night) and set it back to (disabled) before quitting, or every
+later capture differs (row 81).
 
 ### Rebuilding the oracle install
 
@@ -187,6 +210,15 @@ scripts/aimp_demand.sh <out>/features.tsv > demand.tsv                  # ranked
 scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
 ```
 
+The index writes only under `<out>`; nothing keeps the inputs. To retain them under the measured
+revision (the map's inputs, below), copy them after the run:
+
+```bash
+rev=$(git rev-parse --short HEAD)   # as the index prints it
+kept="$HOME/Library/Application Support/NullPlayer/AIMPCorpus/function-map-$rev"
+mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.tsv "$kept"/demand.tsv
+```
+
 - **`AIMPStaticDemandTests`** (opt-in, `AIMP_FEATURES_OUT`) loads each skin, walks its controls,
   links, gates, skin-built menus and compiled scripts, and writes one row per use: `skin`,
   `sha256`, `load_ms`, `kind`, `feature`, `implemented`, `count`. Kinds: `action`, `provider`
@@ -206,7 +238,20 @@ scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/referen
 - **`aimp_feature_index.sh`** refuses a dirty tree unless `--allow-dirty`, and checks every archive
   has a `load` row. **`aimp_demand.sh --check`** fails on an unanswered feature with no map row, or a
   `mapped` row the index finds unanswered; run it after answering a feature or adding skins, and
-  regenerate the map's rows from `demand.tsv`.
+  regenerate the map's rows from `demand.tsv` with **`scripts/aimp_function_map.py <demand.tsv>
+  <rows.md> docs/aimp/control-assignments.md`** and paste them over the map's table (the third
+  argument refreshes that doc's *Skins* column in place). A decision about a feature (wired, seen in
+  AIMP 5.40, its counterpart) goes in that script's `NOTES` table first, so the map is always its
+  output. A note applies whether or not the index finds the feature answered, except that a `mapped`
+  note never marks an unanswered feature mapped.
+- **The map's inputs are kept** in
+  `~/Library/Application Support/NullPlayer/AIMPCorpus/function-map-<rev>/`
+  (`features.tsv`, `test.log`, `demand.tsv`; rev `849f97d1` today): regenerating from them reproduces
+  the map's 422 rows exactly. Nothing writes that directory: a new run's inputs are copied in by the
+  commands above, under the rev it was measured at.
+- **The controls with no NullPlayer function**, with the maintainer's assignments, are
+  `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
+  rows. A control is wired only to the function assigned there.
 
 ## Harness checks
 
