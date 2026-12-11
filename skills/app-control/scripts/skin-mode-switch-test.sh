@@ -73,7 +73,9 @@ find_window() {
   ROW=""; return 1
 }
 size_of() { echo "$ROW" | awk -F'\t' '{print $5"x"$6}'; }
-open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2!=0' | grep -c .; }
+# Menus only (the pop-up menu layer, 101): a skin's own floating window is not a menu (cPro's
+# 219x80 layer-3 window opens about 3 s after the skin loads).
+open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2==101' | grep -c .; }
 
 ensure_open() {
   if ! item_open; then

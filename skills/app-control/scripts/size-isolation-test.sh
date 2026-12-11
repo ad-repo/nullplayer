@@ -60,7 +60,9 @@ stored() {  # the interior saved for the analyser under a `.wmz` skin, as WxH, o
     | tr -d ' ;\n' | sed -E 's/.*h=([0-9.]+).*w=([0-9.]+).*/\2x\1/; s/^\{\}$//' | grep . || echo none
 }
 all_keys() { defaults read NullPlayer 2>/dev/null | grep -o '"hostedInteriorSize3[^"]*"' | sort | tr '\n' ' '; }
-open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2!=0' | grep -c .; }
+# Menus only (the pop-up menu layer, 101): a skin's own floating window is not a menu (cPro's
+# 219x80 layer-3 window opens about 3 s after the skin loads).
+open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2==101' | grep -c .; }
 check_no_menu() { check "$1: menus left open" "$(open_menus)" 0; }
 
 # The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.

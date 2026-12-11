@@ -20,8 +20,12 @@ export NULLPLAYER_MCP_PORT="$MCP_PORT"
 mcp_arg() { python3 -c 'import json,sys; print(json.dumps({sys.argv[1]: sys.argv[2]}))' "$1" "$2"; }
 
 mcp() {
-  local listener reply
-  listener=$(lsof -nP -iTCP:"$MCP_PORT" -sTCP:LISTEN -t 2>/dev/null | head -1)
+  local listener reply i
+  # A fresh launch answers LAUNCH PASS before its server listens: wait for it, briefly.
+  for i in $(seq 30); do
+    listener=$(lsof -nP -iTCP:"$MCP_PORT" -sTCP:LISTEN -t 2>/dev/null | head -1)
+    [ -n "$listener" ] && break; sleep 0.5
+  done
   if [ -z "${PID:-}" ] || [ "$listener" != "$PID" ]; then
     echo "mcp: port $MCP_PORT is served by pid '${listener:-nobody}', not the debug build PID=${PID:-unset}" >&2
     return 2
