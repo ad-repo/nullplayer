@@ -6,8 +6,12 @@
 // tasks/AIMP_TASKS.md rows 77–85). Small or stylised text is missed, so a count is a floor. A file
 // that cannot be read or recognised is named on stderr and the exit status is 1, so a failed image
 // is never counted as one with no text; a path holding a tab or newline is refused (it would break
-// the TSV). About 4 s an image; run several at once:
-//   find <dir> -name '*.png' -print0 | xargs -0 -n 20 -P 8 <bin>
+// the TSV). About 4 s an image; run several at once, each batch to its own file: parallel workers
+// sharing one output file can split a row, since stdio flushes in blocks, and POSIX does not make
+// their writes to the file atomic. Then merge the parts:
+//   mkdir ocr-parts && find <dir> -name '*.png' -print0 | xargs -0 -n 20 -P 8 sh -c \
+//     '<bin> "$@" > "$(mktemp ocr-parts/XXXXXX)"' sh
+//   cat ocr-parts/* > ocr.tsv
 // Build: swiftc -O scripts/capture_ocr.swift -o "$HOME/Library/Application Support/NullPlayer/AIMPOracle/ocr"
 import AppKit
 import Vision

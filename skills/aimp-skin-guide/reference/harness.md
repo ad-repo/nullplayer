@@ -212,6 +212,15 @@ scripts/aimp_demand.sh <out>/features.tsv > demand.tsv                  # ranked
 scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
 ```
 
+The index writes only under `<out>`; nothing keeps the inputs. To retain them under the measured
+revision (the map's inputs, below), copy them after the run:
+
+```bash
+rev=$(git rev-parse --short HEAD)   # as the index prints it
+kept="$HOME/Library/Application Support/NullPlayer/AIMPCorpus/function-map-$rev"
+mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.tsv "$kept"/demand.tsv
+```
+
 - **`AIMPStaticDemandTests`** (opt-in, `AIMP_FEATURES_OUT`) loads each skin, walks its controls,
   links, gates, skin-built menus and compiled scripts, and writes one row per use: `skin`,
   `sha256`, `load_ms`, `kind`, `feature`, `implemented`, `count`. Kinds: `action`, `provider`
@@ -242,9 +251,12 @@ scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/referen
   also catches features answered long before it.
 - **The map's inputs are kept** in
   `~/Library/Application Support/NullPlayer/AIMPCorpus/function-map-<rev>/`
-  (`features.tsv`, `demand.tsv`; rev `36b13f29` today, the map's 421 rows; `849f97d1`'s, the map
-  before the assignments, kept as A56's evidence; `bdf183b0`'s, the assignments as first wired): regenerating from them reproduces the map's rows
-  exactly. A new run of the index goes in a folder of its own rev.
+  (`features.tsv`, `test.log`, `demand.tsv`; rev `36b13f29` today, the map's 421 rows; `849f97d1`'s,
+  the map before the assignments, kept as A56's evidence; `bdf183b0`'s, the assignments as first
+  wired): regenerating from them reproduces the map's rows exactly. Each keeps its first
+  `demand.tsv`, from before the `unanswered` column, as `demand.6col-original.tsv`. Nothing writes
+  that directory: a new run's inputs are copied in by the commands above, under the rev it was
+  measured at.
 - **The controls with no NullPlayer function**, with the maintainer's assignments, are
   `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
   rows. A control is wired only to the function assigned there.

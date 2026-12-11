@@ -139,12 +139,12 @@ NOTES = [
  ("provider", "prvMusicLibraryManager*", ("`LocalFileDiscovery` scanning", "partial", "unverified", "the browser shows its own sources and scan state")),
  ("provider", "prvEnhancer*", ("—", "gap", S, "Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`)")),
  ("provider", "prvTrueBass*", ("—", "gap", S, "the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked")),
- ("provider", "prv[RECF][a-z]*.Action", ("—", "gap", "unverified", "sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`)")),
- ("provider", "prv[RECF][a-z]*", ("—", "gap", "unverified", "sound effects")),
+ # Named one by one: a broad pattern would also catch prvEqualizer.* (E), which the EQ rows below answer.
+ *[("provider", f"prv{e}*", ("—", "gap", "unverified", f"sound effects ({e.lower()}): drawn, locked (`AIMPSkinLayout+Controls.swift`)")) for e in ("Reverb", "Echo", "Chorus", "Flanger")],
  ("provider", "prvEqualizer.Band*", ("EQ bands (`AIMPSkinHostState.eqBand`)", "partial", "unverified", "a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0")),
  ("provider", "prvEqualizer.Preset", ("EQ profiles (`eq-profiles`)", "mappable", "unverified", "")),
  ("provider", "prvEqualizer.Curve", ("EQ bands", "partial", "unverified", "an `EqualizerDisplay` draws NullPlayer's curve; its `Action` link to the curve is not followed")),
- ("provider", "prvEqualizer*", ("EQ (`Audio/`)", "partial", "unverified", "preamp, auto and enabled read as values give 0")),
+ ("provider", "prvEqualizer*", ("EQ (`Audio/`)", "partial", "unverified", "the bare name scripts read; what they expect is unread (`AIMP_TASKS.md` row 88)")),
  ("provider", "prvSleepTime*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0)")),
  ("provider", "prvScheduler*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0)")),
  ("provider", "prvQueue*", ("play queue (`TrackVerb`)", "mappable", "unverified", "")),
@@ -155,6 +155,10 @@ NOTES = [
  ("menu", "pmMainMenu", ("NullPlayer's player menu (`contextMenu()`)", "partial", S, "AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit")),
  ("menu", "pmStopOptions", ("sleep timer menu (`ContextMenuBuilder`)", "mappable", "unverified", "opens the player menu today")),
  ("menu", "pmPlaylist[TL]*", ("one playlist", "won't", "unverified", "")),
+ # Answered by the library menu NullPlayer opens (`AIMPSkinMainWindowController.popupMenu`, `.library`): two of
+ # AIMP's items. Before the broad pattern, which marks the library browser's own menus won't.
+ ("menu", "pmMLMisc", ("library menu (`AIMPSkinMainWindowController.popupMenu`)", "partial", "unverified", "adds files or folders, and rescans the library; AIMP's menu has more")),
+ ("menu", "pmMLMainMenu", ("library menu (`AIMPSkinMainWindowController.popupMenu`)", "partial", "unverified", "adds files or folders, and rescans the library; AIMP's menu has more")),
  ("menu", "pmML*", ("library browser's own", "won't", "unverified", "review round 4, open item 1")),
  ("menu", "pmUtilities", ("tag editor (`EditTagsPanel`)", "mappable", S, "AIMP's: Tag Editor, Audio Converter")),
  ("menu", "*ControlMenu", ("—", "gap", "unverified", "a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`)")),
@@ -197,15 +201,17 @@ with open(demand, encoding="utf-8") as f:
 # A feature's rows, one per implemented state (yes, no, player-menu). One answered in some skins and
 # not in others is listed by the skins where it is not, with the others counted as answered elsewhere.
 states = {}
-for kind, name, impl, skins, uses, _samples in rows:
-    states.setdefault((kind, name), []).append((impl, int(skins), int(uses)))
+for kind, name, impl, skins, uses, unanswered, _samples in rows:
+    states.setdefault((kind, name), []).append((impl, int(skins), int(uses), int(unanswered)))
 features = []  # (kind, name, answered, skins, uses, skins answered elsewhere)
 for (kind, name), st in states.items():
-    yes = [(s, u) for i, s, u in st if i == "yes"]
-    no = [(s, u) for i, s, u in st if i != "yes"]
+    yes = [(s, u) for i, s, u, _ in st if i == "yes"]
+    no = [(s, u) for i, s, u, _ in st if i != "yes"]
     if not include(kind, name, not no): continue
     if kind not in ORDER: sys.exit(f"{kind}: a kind of feature the map does not order; add it to ORDER")
-    skins, uses = map(sum, zip(*(no or yes)))
+    # A skin can leave a feature unanswered in two states (no, player-menu): demand.tsv's union counts it once.
+    skins = next((n for i, _, _, n in st if i != "yes"), 0) if no else yes[0][0]
+    uses = sum(u for _, u in (no or yes))
     features.append((kind, name, not no, skins, uses, sum(s for s, u in yes) if no else 0))
 lines = []
 for kind, name, answered, skins, uses, elsewhere in sorted(features, key=lambda f: (ORDER.index(f[0]), -f[3], f[1])):

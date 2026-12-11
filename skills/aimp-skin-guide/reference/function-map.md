@@ -24,8 +24,10 @@ checks*).
 *Oracle* is `seen 5.40` where AIMP 5.40 under Wine was observed doing it (`reference/harness.md`
 § *The oracle*), else `unverified`. Channels are the index's kinds: `action` (`ac…`),
 `provider` (a `prv…` pin, or a bare `prv…` name a script finds), `menu` (`pm…`), `field`
-(a template's `%field`), `form` (a window). Scripts are not listed: every host call and member
-the corpus's scripts make is answered. A name may end in `*`.
+(a template's `%field`), `form` (a window). Scripts are not listed unless a member is unanswered:
+the host calls and members the corpus's scripts make that NullPlayer answers are omitted, and an
+unsupported one stays listed (`script-member` `copytoclipboard`, a gap: the host bridge drops it). A
+name may end in `*`.
 
 Re-measure, then guard, after a change that answers a feature or adds skins:
 
@@ -199,21 +201,21 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvPlayingFileInfo.Mark` | 233 (343) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvVisual.LevelR` | 230 (769) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSpeed.Action` | 200 (240) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvEqualizer.Curve` | 174 (285) | opens the Equalizer window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPitch.Action` | 169 (205) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass.Action` | 160 (220) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
 | provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvTempo.Action` | 158 (210) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvEnhancer.Action` | 149 (210) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
-| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -223,7 +225,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a display of the preset's name reads empty |
 | provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer` | 53 (112) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer` | 53 (112) | EQ (`Audio/`) | partial | unverified | the bare name scripts read; what they expect is unread (`AIMP_TASKS.md` row 88) |
 | provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |
@@ -240,23 +242,23 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayerState.Action` | 20 (53) | — | gap | unverified | answered elsewhere in 432 skins |
 | provider | `prvTempo.Progress` | 20 (24) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPitch.Progress` | 19 (23) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects |
+| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
-| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects |
-| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects |
-| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects |
+| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume` | 18 (26) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Waveform` | 13 (13) | — | gap | unverified | answered elsewhere in 155 skins |
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects |
-| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvEnhancer` | 10 (10) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
-| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvPitch` | 10 (10) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects |
+| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvSpeed` | 10 (10) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTempo` | 10 (10) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass` | 10 (10) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
@@ -314,8 +316,8 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLTable` | 266 (295) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLDelete` | 264 (285) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmMLMisc` | 264 (289) | library browser's own | won't | unverified | review round 4, open item 1 |
-| menu | `pmMLMainMenu` | 222 (254) | library browser's own | won't | unverified | review round 4, open item 1 |
+| menu | `pmMLMisc` | 264 (289) | library menu (`AIMPSkinMainWindowController.popupMenu`) | partial | unverified | adds files or folders, and rescans the library; AIMP's menu has more |
+| menu | `pmMLMainMenu` | 222 (254) | library menu (`AIMPSkinMainWindowController.popupMenu`) | partial | unverified | adds files or folders, and rescans the library; AIMP's menu has more |
 | menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmUtilities` | 138 (208) | Edit Tags…, Show in Finder | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter |
 | menu | `pmEQPresets` | 82 (177) | `AIMPSkinPopup` | mapped | unverified |  |
