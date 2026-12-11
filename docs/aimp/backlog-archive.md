@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A56.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A57.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -431,3 +431,12 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Wine 11.18), `scripts/aimp_oracle.sh` opens a skin by writing `[Skins] Skin=` in the portable
   profile's `AIMP.ini` before launch. Reproduced: hovering Aurorae v1.6's `MenuBtn` shows AIMP's
   tooltip "Main menu", as `menuHints` has it.
+- **A56. The function map can't be regenerated from the repository** (PR #971 CodeRabbit round,
+  2026-12-11). `reference/function-map.md`'s rows were generated from `aimp_demand.sh`'s output
+  by a script kept outside the repository, whose `notes` table holds each row's counterpart,
+  status, oracle and note. After a re-measure, rows can only be edited by hand, and
+  `aimp_demand.sh --check` guards coverage, not the reach column. **Done when** the generator is
+  checked in under `scripts/` with its notes, and the map's rows are its output.
+  Closed 2026-12-11: `scripts/aimp_function_map.py` (the generator, its `notes` table) regenerates
+  the map's 422 rows byte-identical from the kept inputs (`AIMPCorpus/function-map-849f97d1/`);
+  `reference/harness.md` § *Corpus measurement* says how.

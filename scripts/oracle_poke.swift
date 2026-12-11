@@ -1,0 +1,38 @@
+// Input for an oracle running under Wine (AIMP, Sonique), which takes posted CGEvents only while
+// frontmost: raise it first (skills/app-control/scripts/winhelper raise <pid>).
+//
+//   oracle_poke move|click|rclick|scroll|drag <x> <y> [<lines> | <dx> <dy>]
+//
+// Points are screen points, top-left origin (Wine's window coordinates). The pointer moves a step
+// off the point and back first: a single move can miss a hover. Needs Accessibility permission.
+// Build: swiftc -O scripts/oracle_poke.swift -o "$HOME/Library/Application Support/NullPlayer/AIMPOracle/poke"
+import CoreGraphics
+import Foundation
+
+let a = CommandLine.arguments
+guard a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) else {
+    FileHandle.standardError.write("usage: oracle_poke move|click|rclick|scroll|drag <x> <y> [<lines> | <dx> <dy>]\n".data(using: .utf8)!)
+    exit(2)
+}
+let p = CGPoint(x: x, y: y)
+func post(_ type: CGEventType, at q: CGPoint? = nil, button: CGMouseButton = .left) {
+    let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: q ?? p, mouseButton: button)
+    e?.setIntegerValueField(.mouseEventClickState, value: 1)  // without it, no click is synthesised
+    e?.post(tap: .cghidEventTap)
+}
+post(.mouseMoved, at: CGPoint(x: x - 4, y: y - 4)); usleep(200_000)
+post(.mouseMoved); usleep(300_000)
+switch a[1] {
+case "move": break
+case "click": post(.leftMouseDown); usleep(90_000); post(.leftMouseUp)
+case "rclick": post(.rightMouseDown, button: .right); usleep(90_000); post(.rightMouseUp, button: .right)
+case "scroll":
+    CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(a.count > 4 ? a[4] : "1") ?? 1,
+            wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
+case "drag":
+    let dx = Double(a[4])!, dy = Double(a[5])!
+    post(.leftMouseDown); usleep(90_000)
+    for i in 1...20 { post(.leftMouseDragged, at: CGPoint(x: x + dx * Double(i) / 20, y: y + dy * Double(i) / 20)); usleep(30_000) }
+    post(.leftMouseUp, at: CGPoint(x: x + dx, y: y + dy))
+default: exit(2)
+}

@@ -152,7 +152,10 @@ another AIMP window hides most of the main one (Redly's Skin options, Terran's l
 `aimp-unaligned`, or `aimp-offscreen` when AIMP's main window reaches past Wine's screen (the
 main display) and its capture is clipped (4K skins). About 45 s a skin. The share ranks nothing by itself: animation and player state
 (reels caught at another angle, the clock a second apart, the volume) differ in every pair, so read
-the sheets.
+the sheets. The 797-skin run of 2026-12-11 is kept in
+`AIMPOracle/pairs/2026-12-11-corpus/` (`results.tsv`, the sheets, `aimp/` and `np/` captures,
+`ocr.tsv`); `AIMP_TASKS.md` rows 77–86 come from it. Text in the captures is counted with
+`scripts/capture_ocr.swift` (Vision; a floor, as small or stylised text is missed).
 
 **Play music, not a tone.** A pairing or any visual check plays one of the established music
 test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
@@ -164,7 +167,8 @@ playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the ap
 and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
-AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and
+AIMP.exe>`), then post `CGEvent`s at screen points with `scripts/oracle_poke.swift` (`poke
+move|click|rclick|scroll|drag <x> <y>`; build it into `AIMPOracle/poke`, as its header says): Wine takes input only while frontmost, and
 `winhelper click` refuses any window but NullPlayer's. A tooltip is a window of its own, titled with
 its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Main menu`. Move the
 pointer twice (a step off, then on) and wait 2.5 s; a single move can miss. The wheel turns a knob
@@ -219,7 +223,15 @@ scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/referen
 - **`aimp_feature_index.sh`** refuses a dirty tree unless `--allow-dirty`, and checks every archive
   has a `load` row. **`aimp_demand.sh --check`** fails on an unanswered feature with no map row, or a
   `mapped` row the index finds unanswered; run it after answering a feature or adding skins, and
-  regenerate the map's rows from `demand.tsv`.
+  regenerate the map's rows from `demand.tsv` with **`scripts/aimp_function_map.py <demand.tsv>
+  <rows.md>`** and paste them over the map's table. A decision about a feature (wired, seen in AIMP
+  5.40, its counterpart) goes in that script's `notes` table first, so the map is always its output.
+- **The map's inputs are kept** in `~/Library/Application Support/NullPlayer/AIMPCorpus/function-map-<rev>/`
+  (`features.tsv`, `demand.tsv`; rev `849f97d1` today): regenerating from them reproduces the
+  map's 422 rows exactly. A new run of the index replaces them under its own rev.
+- **The controls with no NullPlayer function**, with the maintainer's assignments, are
+  `docs/aimp/control-assignments.md`: the map's unmapped `action`, `menu` and control `provider`
+  rows. A control is wired only to the function assigned there.
 
 ## Harness checks
 
