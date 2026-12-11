@@ -26,7 +26,7 @@ The catalog is <https://www.aimp.ru/?do=catalog>; each skin page links a `*_full
 | `AIMP_RENDER_TARGETS` | `1`: print every click target as `TARGET <name> <kind> x,y wxh [right=<kind>]`, topmost last; `right=` is what a right-click does. |
 | `AIMP_RENDER_CLICK` | A control name: print what a click on it does: `CLICK <name> handler=<h> actions=[…]` for script handlers, `down=[…] held=[…] up=[…]` for press-and-hold handlers, and for counters the actions of the scripts that react. |
 | `AIMP_RENDER_WHEEL` | `<control>:<notches>;…` (an empty control: the form's bare face): turn the wheel through a real `AIMPSkinMainView` and print `WHEEL <name> <n>: <kind> asked=[provider=value…, actions] counters=[name old->new] pages=[group->page]`. |
-| `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control (no menus, dialogs, search, quit), play 2 s, stop, play, next track, pause, press them all again. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count): `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
+| `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control, play 2 s, stop, play, next track, pause, press them all again. Runs only with `AIMP_RENDER_OUT` set. "Safe" is a click target of kind action (less `acMainExit`, `acMainOpenFiles`, `acMainOpenFolder`, `acOptions`, `acOptionSkins`, `acMainAbout`, `acMLAddFiles`, `acMainMinimize`), page, handler, counter, toggle, set-value or pick: knobs, sliders, seek bars, lists, menus and search boxes are never pressed. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count); `clicked` counts presses, every safe target once per pass, so twice the safe targets: `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
 | `AIMP_RENDER_MAIN` | `1`: two seconds of a playing deck run as the app runs it, in real time: scripts and frames on the AIMP queue, a tick every thirtieth of a second. Prints `MAIN frames= cpu=<ms>/frame`, the main thread's CPU time per frame: what the skin costs the app's main thread. (`LIVE`'s `avg` runs scripts and frames inline, so it measures their work, not main's.) |
 | `AIMP_ACTION_TRACE` | `1`, on the running app (not the probe): log every action a skin asks of the player as `[aimp/action] <action> at <seconds> s` — the quickest way to see whether a key, timer or script reached the engine at all. |
 | `AIMP_RENDER_HIT` | `x,y;x,y…` in skin pixels: print `HIT x,y <target>` for each, through the window's own hit test. |
@@ -147,6 +147,20 @@ its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Mai
 
 **Use the 64-bit build.** The 32-bit one (`_w32_no-installer.zip`) starts under Wine 11.18 but never
 shows a window, logging `err:virtual:virtual_setup_exception nested exception on signal stack`.
+
+## Harness checks
+
+Each instrument checked once against an independent route (2026-12-10, `feature/aimp-function-map`).
+Re-check one after changing it.
+
+| Instrument | Independent route | Result |
+|---|---|---|
+| Load census (`aimp_skin_census.sh`, `AIMPCorpusLoadTests`) | re-run over `AIMPSkins`, diffed with `AIMPCorpus/census-c20baa3c.tsv` | identical: 797 skins, 793 loaded, 4,022 of 4,022 scripts; 178 s wall time |
+| The four rejections | the files, read by a reader written from `format.md` alone | agree. `ASC_AS6002S` 3.25 GB (AM0002, 1 GiB); `JD_Vifaru`'s `SliderMasked.Skin.myimg` 1 × 85,536 px, its pixel bytes 342,144 = 1 × 85,536 × 4 (AM0006, 16,384 a side); `Reloop-RP-7000-GLD-4K`'s `Tonarm.Skin` 299,625 × 1,646 px, 235 frames (AM0007, 268,435,456 px); `Dark Lagoon v2.3.acs3` is `ACSP` version 0x20 (AM0011) |
+| `AIMP_DUMP_FILES` `DUMPED n of m` | `m` against the entry count of the same reader | agree on all 272 `.acs5` and `.acs4` loaded; 0 `DUMP_FAIL` over the corpus. A rejected skin is not dumped |
+| Pictures decode only when drawn (`loading.md`, AM0007) | peak memory of a static load | holds: the 10 largest skins (2.73 GB) load in 23 s at 1.55 GB peak, where Mayak-203 alone holds about 1.1 Gpx (4.4 GB decoded) |
+| `AIMP_RENDER_LIVE` "presses every safe control" | `AIMP_RENDER_TARGETS` on Kenwood KX-800 and IZOT | overstated, now corrected above: knobs, sliders and seek bars are never pressed, and the flag needs `AIMP_RENDER_OUT` |
+| Kenwood KX-800's keys against the oracle | clicks in AIMP 5.40, window captures before and after | play and stop agree (`acPlayerPlay`, `acPlayerStop`); the EQ switch latches its own picture and opens no window, as `acEqualizerSwitch`; `Btn_Menu` opens AIMP's main menu (About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit); the `Enhancer` knob (`prvEnhancer`) turns on a click in AIMP and is inert in NullPlayer (`AIMPSkinLayout+Controls.swift`, sound effects drawn but locked) |
 
 ## Render diffs from review round 4
 
