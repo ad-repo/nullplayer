@@ -142,8 +142,9 @@ docked beside it). `winewins` lists windows front to back. Crop by the listed ge
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names
 as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the oracle's
 `tone60.wav`) for the same time (`SETTLE`, default 10 s) in both players: AIMP through
-`aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>` with every other window hidden over
-MCP (`mcp_windows_off`). `scripts/aimp_visual_diff.py` takes AIMP's main window as the one
+`aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured alone and
+nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main window (Soot,
+WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies. `scripts/aimp_visual_diff.py` takes AIMP's main window as the one
 captioned with the track, crops it from its capture, masks AIMP windows lying over it, and writes
 an AIMP | NullPlayer | difference sheet. `<outdir>/results.tsv` has a row per skin: `ok` with the
 size match and the share of pixels differing by more than 48 on a channel, `aimp-covered` when

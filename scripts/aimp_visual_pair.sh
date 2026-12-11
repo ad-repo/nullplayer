@@ -5,7 +5,8 @@
 # usage: aimp_visual_pair.sh <outdir> <skin file>...   file names as in NullPlayer's AIMPSkins folder
 #
 # Per skin: <outdir>/aimp/<skin>_<n>.png (every AIMP window), <outdir>/np/<skin>.png (NullPlayer's
-# main window, every other window hidden through MCP), <outdir>/<skin>.png (AIMP | NullPlayer |
+# main window as launched: other windows are left alone, since a skin may draw its playlist inside the
+# main window and hiding Playlist Editor blanks it), <outdir>/<skin>.png (AIMP | NullPlayer |
 # difference, from aimp_visual_diff.py) and a row in <outdir>/results.tsv:
 #   skin  format  status  size match  differing %  difference bbox
 # aimp_visual_diff.py picks AIMP's main window, crops it out of its capture and masks other AIMP
@@ -45,7 +46,6 @@ for file in "$@"; do
   case "$launch" in "LAUNCH PASS:"*) ;; *) row "$base" "$ext" np-launch-failed; continue ;; esac
   PID=$(sed -n 's/.* pid \([0-9]*\) .*/\1/p' <<< "$launch")
   sleep "$SETTLE"
-  ( . "$REPO/skills/app-control/scripts/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1; sleep 1
   id=$("$WH" windows --pid "$PID" | awk -F'\t' '$2 == 0 && $8 == "NullPlayer — AIMP" { print $1; exit }')
   [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
   "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
