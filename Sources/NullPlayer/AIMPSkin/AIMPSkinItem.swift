@@ -30,6 +30,9 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     let writtenMargins: [Double]
     let bindings: AIMPSkinBindings
     let gates: [AIMPSkinLink]
+    /// A client (`laClient`, room `shares`) whose own `Visibility` binding decides whether it shows: its
+    /// `AutoHide` threshold does not hide it (`AIMPSkinLayout.autoHides`). A bound side panel is not one.
+    var decidesOwnVisibility: Bool { layout.room == .shares && !gates.isEmpty }
     let savedShown: Bool
     /// An `item`, not the form's root.
     let isItem: Bool

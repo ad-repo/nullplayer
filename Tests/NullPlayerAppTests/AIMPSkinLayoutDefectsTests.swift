@@ -291,7 +291,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
                                                            state: runtime.state, interaction: view.interaction, measures: true,
                                                            generation: view.generation)
             let output = AIMPSkinFrameScheduler.draw(input)
-            XCTAssertNotNil(output.measured)
+            XCTAssertTrue(output.measured)
             view.invalidateContent()
             return output
         }
@@ -299,8 +299,101 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         view.sizing.canvas = CGSize(width: 260, height: 80)
         view.show(try lateFrame(at: CGSize(width: 260, height: 80)), clock: 0)
         XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 80), "drawn at the window's size: its crop")
+        let shown = view.drawnFrame?.image
         view.show(try lateFrame(at: CGSize(width: 260, height: 300)), clock: 0)
         XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 80), "drawn at a size since replaced: not")
+        XCTAssertTrue(view.drawnFrame?.image === shown, "nor shown: its top 80 rows are another layout")
+    }
+
+    /// A client whose own `Visibility` binding decides it is not hidden by its `AutoHide` threshold:
+    /// AIMP 5.40 shows A4 Negative's compact player under 800 px (460, 751, 830 measured), where
+    /// NullPlayer left the deck's player blank. The full player still takes over from 1000.
+    func testA4NegativesCompactPlayerShowsBelowItsThreshold() throws {
+        let skin = try AIMPCorpusSkin.load("A4 Negative.acs4")
+        // Drawn twice, as the window draws: bindings read what `AutoHide` hid from the next frame on.
+        func frame(_ width: CGFloat) throws -> AIMPSkinFrame {
+            let size = CGSize(width: width, height: 670)
+            let first = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(), state: AIMPSkinState()))
+            var state = AIMPSkinState()
+            state.script.autoHidden = first.autoHidden
+            return try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(), state: state))
+        }
+        for width in [460.0, 793, 830] {
+            let shown = try frame(width)
+            XCTAssertFalse(shown.autoHidden.contains("liPlaybackControl"), "\(width)")
+            XCTAssertNotNil(shown.namedRects["liPlaybackControl"], "\(width): laid out")
+            XCTAssertNil(shown.namedRects["liPlaybackControlFull"], "\(width)")
+        }
+        let wide = try frame(1100)
+        XCTAssertNil(wide.namedRects["liPlaybackControl"], "the full player takes over from 1000")
+        XCTAssertNotNil(wide.namedRects["liPlaybackControlFull"])
+    }
+
+    /// A window settled at a size, and a view showing a skin the user sizes, drawn there.
+    @MainActor private static func settledView(at size: CGSize) throws -> (AIMPSkinMainView, AIMPSkinRuntime) {
+        let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: size))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try heldSkin(), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        view.sizing.canvas = size
+        view.invalidateContent()
+        view.renderNow()
+        XCTAssertEqual(view.settledCanvas, size)
+        return (view, runtime)
+    }
+
+    /// A measured frame drawn at `size` for `view`, landing after the content moved on.
+    @MainActor private static func lateFrame(at size: CGSize, for view: AIMPSkinMainView, _ runtime: AIMPSkinRuntime,
+                                             revealed: Bool = true) -> AIMPSkinFrameScheduler.RenderOutput {
+        let output = AIMPSkinFrameScheduler.draw(.init(skin: runtime.skin, size: size, form: nil, host: runtime.host(drawnBy: view, clock: 0),
+                                                       state: runtime.state, interaction: view.interaction, measures: true,
+                                                       presentation: revealed ? .settle : .dragStep, generation: view.generation))
+        view.invalidateContent()
+        return output
+    }
+
+    /// Outside a drag, a frame that lands out of date at a size other than the window's, bigger or
+    /// smaller, is dropped whole: shown, it was cropped to the window's size (growing: its right and
+    /// bottom cut off) or scaled up over it (shrinking: stretched).
+    @MainActor func testAFrameAtAnotherSizeThanTheWindowsIsDropped() throws {
+        let (view, runtime) = try Self.settledView(at: CGSize(width: 260, height: 300))
+        let shown = view.drawnFrame?.image, rects = view.hoverRects
+        for size in [CGSize(width: 320, height: 360), CGSize(width: 220, height: 200)] {
+            view.show(Self.lateFrame(at: size, for: view, runtime), clock: 0)
+            XCTAssertTrue(view.drawnFrame?.image === shown, "\(size): not shown")
+            XCTAssertEqual(view.hoverRects, rects, "\(size): its feedback not taken")
+            XCTAssertEqual(view.displaySize, CGSize(width: 260, height: 300))
+            XCTAssertEqual(view.settledCanvas, CGSize(width: 260, height: 300))
+        }
+    }
+
+    /// A sizing drag's step is drawn in place: the window takes the pointer's size before the next
+    /// event, and a frame still on its way from before, of a size the pointer has left, is dropped as
+    /// it lands, during the drag and after the release.
+    @MainActor func testADragsStepsShowAtThePointersSizeAndStragglersAreDropped() throws {
+        let (view, runtime) = try Self.settledView(at: CGSize(width: 260, height: 300))
+        view.scheduler.timing = .window
+        view.sizing.drag = (.zero, view.sizing.canvas, true, true)
+        let straggler = Self.lateFrame(at: CGSize(width: 280, height: 320), for: view, runtime, revealed: false)
+        view.sizing.canvas = CGSize(width: 300, height: 340)
+        view.invalidateContent()
+        view.renderNow(inPlace: true)
+        XCTAssertEqual(view.displaySize, CGSize(width: 300, height: 340), "the pointer's size, drawn before returning")
+        let step = view.drawnFrame?.image
+        view.show(straggler, clock: 0)
+        XCTAssertEqual(view.displaySize, CGSize(width: 300, height: 340), "a straggler does not pull it back")
+        XCTAssertTrue(view.drawnFrame?.image === step)
+
+        let late = Self.lateFrame(at: CGSize(width: 290, height: 330), for: view, runtime, revealed: false)
+        view.scheduler.timing = .probe(clock: nil)
+        view.endResize()
+        XCTAssertNil(view.sizing.drag)
+        XCTAssertEqual(view.displaySize, CGSize(width: 300, height: 340), "the release's frame")
+        let final = view.drawnFrame?.image
+        view.show(late, clock: 0)
+        XCTAssertEqual(view.displaySize, CGSize(width: 300, height: 340))
+        XCTAssertTrue(view.drawnFrame?.image === final)
     }
 
     /// A caption over a client, sizable, for the hold tests: `Body` is its client, `Panel` a bar.

@@ -12,9 +12,12 @@ enum AIMPSkinTrace {
     static let visualize = environment["AIMP_RENDER_VISUALIZE"] != nil
     /// `AIMP_ACTION_TRACE=1`: the running app logs every action a skin asks of the player.
     static let actions = environment["AIMP_ACTION_TRACE"] == "1"
+    /// `AIMP_RESIZE_TRACE=1`: each window logs every frame that lands (`AIMPSkinMainView.show`).
+    static let resize = environment["AIMP_RESIZE_TRACE"] == "1"
     #else
     static let items = false
     static let visualize = false
     static let actions = false
+    static let resize = false
     #endif
 }
