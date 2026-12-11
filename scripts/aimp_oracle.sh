@@ -10,6 +10,7 @@
 # See skills/aimp-skin-guide/reference/harness.md § The oracle.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+source "$HERE/lib/oracle.sh"
 ORACLE=${AIMP_ORACLE:-"$HOME/Library/Application Support/NullPlayer/AIMPOracle"}
 WINE=${AIMP_WINE:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wine"}
 export WINEPREFIX="$ORACLE/prefix" WINEDEBUG=-all
@@ -17,12 +18,15 @@ APP="$WINEPREFIX/drive_c/AIMP"
 INI="$APP/Profile/AIMP.ini"
 WINEWINS="$ORACLE/winewins"
 
-nap() { perl -e "select(undef,undef,undef,$1)"; }
-quit() { "$(dirname "$WINE")/wineserver" -k 2>/dev/null; while pgrep -qf 'C:\\AIMP\\AIMP.exe'; do nap 0.3; done; }
+quit() {
+  "$(dirname "$WINE")/wineserver" -k 2>/dev/null
+  for _ in $(seq 1 100); do pgrep -qf 'C:\\AIMP\\AIMP.exe' || return 0; nap 0.3; done
+  echo "AIMP still running 30 s after wineserver -k; quit it by hand" >&2; return 1
+}
 
 [ -x "$WINE" ] || { echo "no Wine at $WINE (see reference/harness.md § The oracle)" >&2; exit 1; }
 [ -f "$APP/AIMP.exe" ] || { echo "no AIMP install in $WINEPREFIX" >&2; exit 1; }
-if [ "${1:-}" = --quit ]; then quit; exit 0; fi
+if [ "${1:-}" = --quit ]; then quit || exit 1; exit 0; fi
 [ $# -ge 2 ] || { echo "usage: $0 <outdir> <skin file>... | --quit" >&2; exit 2; }
 [ -f "$INI" ] || { echo "no $INI: run AIMP once and quit it from its close button" >&2; exit 1; }
 [ -x "$WINEWINS" ] || swiftc -O "$HERE/sonique_winewins.swift" -o "$WINEWINS" || exit 1
@@ -42,7 +46,7 @@ for skin in "$@"; do
   # (the original kept as .bak). A name AIMP can't find would open some other skin, which reads
   # as a real capture.
   [ -f "$APP/Skins/$skin" ] || [ -f "$APP/Profile/Skins/$skin" ] || { echo "$skin not in Skins or Profile/Skins" >&2; continue; }
-  quit
+  quit || exit 1
   set_skin "$skin" || exit 1
   rm -f "$APP/Profile/Skins/$base.ini"
   (cd "$APP" && "$WINE" 'C:\AIMP\AIMP.exe' >/dev/null 2>&1 &)

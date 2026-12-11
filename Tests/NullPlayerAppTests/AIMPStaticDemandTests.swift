@@ -5,8 +5,12 @@ import XCTest
 /// running it, one row per (skin, kind, feature) with whether NullPlayer answers it. Opt-in through
 /// `AIMP_FEATURES_OUT`, so a plain `swift test` does not load the corpus a second time; run it through
 /// `scripts/aimp_feature_index.sh` (`skills/aimp-skin-guide/reference/harness.md` § *Corpus
-/// measurement*). Every `implemented` is the engine's own predicate, never a copy of its tables.
-/// Static demand is an upper bound: a feature a skin names may never be reached.
+/// measurement*). `implemented` calls the engine where it has the answer (`AIMPAction.isHandled`,
+/// `AIMPSkinPopup`, `AIMPSkinTemplate.knows`, a link's resolved `AIMPSkinSource`); the rest are this
+/// index's own rules, each naming the app code it follows (which displays draw themselves, what a
+/// moved control answers, which forms open), checked against the corpus and the oracle in
+/// `harness.md` § *Harness checks*, not by the compiler. Static demand is an upper bound: a feature
+/// a skin names may never be reached.
 final class AIMPStaticDemandTests: XCTestCase {
     struct Row: Hashable {
         let kind: String

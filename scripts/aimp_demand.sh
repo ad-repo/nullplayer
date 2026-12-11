@@ -23,7 +23,7 @@ usage() { echo "usage: aimp_demand.sh <features.tsv> [--check <function-map.md>]
 [ $# -eq 1 ] || { [ "$2" = --check ] && [ -f "$3" ]; } || usage
 
 python3 -I - "$@" <<'PYDEMAND'
-import fnmatch, sys
+import fnmatch, re, sys
 from collections import defaultdict
 
 index, check = sys.argv[1], (sys.argv[3] if len(sys.argv) > 3 else None)
@@ -42,10 +42,12 @@ if check is None:
         print("\t".join(key) + f"\t{len(skins[key])}\t{uses[key]}\t{samples}")
     sys.exit(0)
 
-# The map's table rows: | channel | AIMP name | reach | counterpart | status | oracle |
+# The map's table rows: | channel | AIMP name | reach | counterpart | status | oracle |. A cell may hold
+# an escaped pipe (`\|`), which is not a separator.
 rows = []
 for line in open(check, encoding="utf-8"):
-    cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+    cells = [cell.strip().strip("`").replace("\\|", "|")
+             for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
     if line.startswith("|") and len(cells) >= 5 and cells[0] not in ("Channel", "") and not set(cells[0]) <= set("-:"):
         rows.append((cells[0], cells[1], cells[4]))
 

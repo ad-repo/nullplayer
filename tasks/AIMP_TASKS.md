@@ -69,6 +69,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
+### Measured by the static index (66–75)
+
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
 § *Corpus measurement*); each figure is skins (uses), and every name is a row of
 `reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
@@ -118,6 +120,9 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     AIMP 5.40's Utilities menu), the library's sources and scan task (`prvMusicLibraryManager.*` 264;
     the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
     fewer).
+
+### Earlier items
+
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI`, `TrayControl` and `DropWheel` 434 skins each, `TrayControlFlow` 212,
    `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
