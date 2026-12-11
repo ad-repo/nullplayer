@@ -47,6 +47,13 @@ final class AIMPStaticDemandTests: XCTestCase {
         name.hasPrefix(prefix) && name.dropFirst(prefix.count).first?.isUppercase == true
     }
 
+    private static func drawsItself(_ kind: AIMPControlClass) -> Bool {
+        switch kind {
+        case .spectrum, .visualization, .waveForm, .waveform, .equalizer, .coverArt, .spectrogram: true
+        default: false
+        }
+    }
+
     /// Each feature use in `skin`, once per control, link, provider or script call that names it.
     static func features(of skin: AIMPSkin, _ emit: @escaping (Row) -> Void) {
         let index = skin.index
@@ -98,6 +105,10 @@ final class AIMPStaticDemandTests: XCTestCase {
                 } else if each.target == "Waveform", each.source == "prvPlayingFileInfo" {
                     // A seek bar drawing the track's waveform (`AIMPSkinLayout+Controls`).
                     provider("prvPlayingFileInfo", each.pin, read: each.read, moved: true)
+                } else if each.target == "DisplayValue", drawsItself(control.kind), let source = each.source, isPlayerName(source, "prv") {
+                    // A display NullPlayer draws from its own player (a spectrum, the EQ curve, the
+                    // cover): what its `DisplayValue` link names is answered by the control.
+                    provider(source, each.pin, read: each.read, moved: true)
                 } else {
                     link(each)
                 }

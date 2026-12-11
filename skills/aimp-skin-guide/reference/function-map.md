@@ -156,30 +156,9 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvVolume.Action` | 764 (1197) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackPosition` | 749 (1321) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.State` | 632 (4523) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Preamp` | 610 (782) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band17` | 542 (603) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band5` | 542 (603) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band8` | 542 (612) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band1` | 541 (608) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band16` | 541 (606) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band2` | 541 (606) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band18` | 540 (613) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band7` | 540 (601) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band10` | 539 (605) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band15` | 539 (601) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band3` | 539 (599) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band13` | 538 (599) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band4` | 538 (602) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band14` | 536 (601) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band9` | 535 (601) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band11` | 534 (594) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band12` | 534 (599) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band6` | 534 (598) | — | gap | unverified | sound effects |
-| provider | `prvPlayerState.Action` | 452 (1056) | — | gap | unverified |  |
 | provider | `prvBalance.Action` | 430 (601) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.FileInfo` | 425 (4534) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBookmarks.ContextMenu` | 366 (427) | — | gap | unverified | AIMP bookmarks |
-| provider | `prvVisual.DisplayValue` | 358 (2259) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
 | provider | `prvPlayingFileInfo.CoverArt` | 298 (1166) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.Action` | 269 (382) | one playlist | won't | unverified |  |
 | provider | `prvMusicLibraryManager.GroupingPresets` | 266 (794) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -187,7 +166,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayingFileInfo.SampleRate` | 261 (313) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvMusicLibraryManager.BackgroundTaskCount` | 244 (563) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackDuration` | 243 (1781) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvVisual.ContextMenu` | 243 (1325) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvVisual.ContextMenu` | 243 (1304) | visualization menu | partial | unverified | a right-click on a skin's visualization opens NullPlayer's player menu; answered elsewhere in 3 skins |
 | provider | `prvVisual.LevelL` | 237 (935) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvMusicLibraryManager.BackgroundTask` | 236 (273) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
@@ -196,43 +175,59 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSpeed.Action` | 202 (240) | — | gap | unverified |  |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSleepTime.Time` | 197 (609) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvEqualizer.Curve` | 174 (285) | — | gap | unverified | sound effects |
-| provider | `prvPitch.Action` | 172 (205) | — | gap | unverified |  |
-| provider | `prvPlayingFileInfo.Waveform` | 168 (258) | — | gap | unverified |  |
-| provider | `prvTempo.Action` | 160 (210) | — | gap | unverified |  |
 | provider | `prvTrueBass.Action` | 160 (220) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
 | provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00 (`PlayerPin.sleepTimer`) |
 | provider | `prvEnhancer.Action` | 149 (210) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayerState` | 103 (587) | — | gap | unverified |  |
-| provider | `prvPlayingFileInfo.Source` | 101 (351) | — | gap | unverified |  |
+| provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvVisual.DisplayValue` | 78 (220) | the visualization's on state | mappable | unverified | a key or display shown by it (`Visibility`) reads 0; the displays it feeds draw NullPlayer's own analyzer; answered elsewhere in 358 skins |
 | provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEqualizer.Preset` | 73 (182) | — | gap | unverified | sound effects |
 | provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEqualizer` | 53 (112) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band0` | 45 (53) | — | gap | unverified | sound effects |
-| provider | `prvEqualizer.Band19` | 45 (53) | — | gap | unverified | sound effects |
+| provider | `prvEqualizer.Band1` | 47 (67) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band8` | 46 (62) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band2` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band3` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band4` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 493 skins |
+| provider | `prvEqualizer.Band5` | 45 (56) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
+| provider | `prvEqualizer.Band10` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
+| provider | `prvEqualizer.Band11` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band12` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band13` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 494 skins |
+| provider | `prvEqualizer.Band14` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 492 skins |
+| provider | `prvEqualizer.Band15` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 495 skins |
+| provider | `prvEqualizer.Band16` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 497 skins |
+| provider | `prvEqualizer.Band17` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 498 skins |
+| provider | `prvEqualizer.Band18` | 44 (63) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band6` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 490 skins |
+| provider | `prvEqualizer.Band7` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 496 skins |
+| provider | `prvEqualizer.Band9` | 44 (55) | — | gap | unverified | sound effects; answered elsewhere in 491 skins |
 | provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |
 | provider | `prvPlayerState.OnTrackFinished` | 36 (38) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackBuffering` | 31 (256) | — | gap | unverified |  |
 | provider | `prvSystemTime.Flashing` | 27 (36) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvEqualizer.Band0` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
+| provider | `prvEqualizer.Band19` | 25 (29) | — | gap | unverified | sound effects; answered elsewhere in 20 skins |
 | provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | — | gap | unverified |  |
 | provider | `prvBalance` | 22 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEnhancer.Progress` | 21 (33) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvSpeed.Progress` | 21 (29) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
 | provider | `prvTrueBass.Progress` | 21 (31) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
+| provider | `prvPlayerState.Action` | 20 (53) | — | gap | unverified | answered elsewhere in 432 skins |
 | provider | `prvTempo.Progress` | 20 (24) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
+| provider | `prvEqualizer.Preamp` | 19 (85) | — | gap | unverified | sound effects; answered elsewhere in 591 skins |
 | provider | `prvPitch.Progress` | 19 (23) | speed, pitch, tempo | partial | unverified | the knob moves them; `Progress` read as a value reads 0 |
 | provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects |
 | provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
@@ -240,6 +235,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects |
 | provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects |
 | provider | `prvVolume` | 18 (26) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvPlayingFileInfo.Waveform` | 13 (13) | — | gap | unverified | answered elsewhere in 155 skins |
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
@@ -259,8 +255,10 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvQFI.MarkAvailable` | 5 (12) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvLocalization.Name` | 4 (7) | — | won't | unverified |  |
 | provider | `prvPlayingFileInfo.LiveLyricsCurrentLine` | 4 (18) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvVisual.FullScreen` | 4 (5) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvVisual.FullScreen` | 4 (5) | visualization window (`visualizations`) | mappable | unverified |  |
 | provider | `prvEqualizer.Auto` | 3 (26) | — | gap | unverified | sound effects |
+| provider | `prvPitch.Action` | 3 (4) | — | gap | unverified | answered elsewhere in 169 skins |
+| provider | `prvPlayerState` | 3 (3) | — | gap | unverified | answered elsewhere in 100 skins |
 | provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified |  |
 | provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified |  |
@@ -270,7 +268,9 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvQueue.Enabled` | 2 (37) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvQueue.Size` | 2 (17) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified |  |
-| provider | `prvVisual` | 2 (3) | main-window visualization (`main-window-visualization`) | mappable | unverified | a skin's own visualization display reads 0, so it draws nothing |
+| provider | `prvSpeed.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 200 skins |
+| provider | `prvTempo.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 158 skins |
+| provider | `prvVisual` | 2 (3) | visualization window (`visualizations`) | mappable | unverified |  |
 | provider | `prvButonSizeVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS1vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS2vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -371,26 +371,22 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `traycontrol` | 434 (434) | — | gap | unverified | the tray mini player |
 | form | `traycontrolflow` | 212 (212) | — | gap | unverified | the tray mini player |
 | form | `lyricsframe` | 114 (114) | — | gap | unverified | lyrics window |
-| form | `equalizerframe` | 109 (109) | — | gap | unverified |  |
 | form | `contextmenu` | 60 (60) | — | won't | unverified | a skinned context menu; NullPlayer's menus are the system's |
 | form | `visualizationframe` | 47 (47) | — | gap | unverified |  |
 | form | `infoframe` | 25 (25) | — | gap | unverified |  |
-| form | `infoboxwindow` | 20 (20) | — | gap | unverified |  |
-| form | `visualizationwindow` | 10 (10) | — | gap | unverified |  |
-| form | `newform` | 9 (9) | — | gap | unverified |  |
+| form | `infoboxwindow` | 19 (19) | — | gap | unverified | answered elsewhere in 1 skins |
+| form | `visualizationwindow` | 9 (9) | — | gap | unverified | answered elsewhere in 1 skins |
 | form | `tcfh` | 8 (8) | — | gap | unverified |  |
 | form | `tcfv` | 7 (7) | — | gap | unverified |  |
 | form | `lyrics` | 5 (5) | — | gap | unverified | lyrics window |
-| form | `newform1` | 5 (5) | — | gap | unverified |  |
 | form | `visualizations` | 4 (4) | — | gap | unverified |  |
-| form | `skin_info` | 3 (3) | — | gap | unverified |  |
-| form | `vis` | 3 (3) | — | gap | unverified |  |
 | form | `lyricswindow` | 2 (2) | — | gap | unverified | lyrics window |
 | form | `menu` | 2 (2) | — | gap | unverified |  |
+| form | `newform` | 2 (2) | — | gap | unverified | answered elsewhere in 7 skins |
+| form | `newform1` | 2 (2) | — | gap | unverified | answered elsewhere in 3 skins |
 | form | `tcctrl1` | 2 (2) | — | gap | unverified |  |
 | form | `tcf` | 2 (2) | — | gap | unverified |  |
 | form | `visualization` | 2 (2) | — | gap | unverified |  |
-| form | `visualizationform` | 2 (2) | — | gap | unverified |  |
 | form | `af90_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `albumcover02` | 1 (1) | — | gap | unverified |  |
 | form | `cart` | 1 (1) | — | gap | unverified |  |
@@ -399,6 +395,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `customqfi` | 1 (1) | — | gap | unverified |  |
 | form | `dual_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `eko` | 1 (1) | — | gap | unverified |  |
+| form | `equalizerframe` | 1 (1) | — | gap | unverified | answered elsewhere in 108 skins |
 | form | `fulllyricswindow` | 1 (1) | — | gap | unverified | lyrics window |
 | form | `info1window` | 1 (1) | — | gap | unverified |  |
 | form | `info2window` | 1 (1) | — | gap | unverified |  |
@@ -410,6 +407,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `r60_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `rl` | 1 (1) | — | gap | unverified |  |
 | form | `rx80_infoframe` | 1 (1) | — | gap | unverified |  |
+| form | `skin_info` | 1 (1) | — | gap | unverified | answered elsewhere in 2 skins |
 | form | `ta2066_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `ta2250_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `tab` | 1 (1) | — | gap | unverified |  |
@@ -441,8 +439,10 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `trayunderframe` | 1 (1) | — | gap | unverified |  |
 | form | `trayvisualisator` | 1 (1) | — | gap | unverified |  |
 | form | `trayvolume` | 1 (1) | — | gap | unverified |  |
+| form | `vis` | 1 (1) | — | gap | unverified | answered elsewhere in 2 skins |
 | form | `visualization1` | 1 (1) | — | gap | unverified |  |
 | form | `visualization2` | 1 (1) | — | gap | unverified |  |
 | form | `visualization_main` | 1 (1) | — | gap | unverified |  |
 | form | `visualization_tray` | 1 (1) | — | gap | unverified |  |
+| form | `visualizationform` | 1 (1) | — | gap | unverified | answered elsewhere in 1 skins |
 | form | `window_conf` | 1 (1) | — | gap | unverified |  |
