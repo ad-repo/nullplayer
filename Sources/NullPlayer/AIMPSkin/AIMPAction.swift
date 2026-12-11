@@ -27,6 +27,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// AIMP's 0–5 mark of the playing file: NullPlayer's rating, in stars.
     case playableFileSetMark(Int)
     case mainAddPlaylist, mainOpenPlaylist
+    /// AIMP's Open Folder in New Playlist: NullPlayer's Open Folder, which replaces the playlist.
+    /// Every other AIMP folder key adds (`playlistAddFolder`).
+    case mainOpenFolderInNewPlaylist
     /// AIMP's DSP manager's sound effects page: NullPlayer's SRS menu (WOW, TruBass). Not
     /// `AIMPSkinProvider.soundEffects`, AIMP's effects NullPlayer does not have.
     case soundEffectsMenu
@@ -49,7 +52,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
              .playlistClear, .playlistCrop, .playlistDeleteDead,
              .playlistQueueSelected, .playlistInsertAfterPlaying, .playableFileQueue,
              .playerJumpToTime, .playlistSave, .mainAddPlaylist, .mainOpenPlaylist, .playlistShowSelectedFile,
-             .playerOpenFiles, .playerOpen, .mainOpenFiles, .playlistAddFiles, .playlistAddFolder, .playlistAddURL,
+             .playerOpenFiles, .playerOpen, .mainOpenFiles, .playlistAddFiles, .playlistAddFolder, .mainOpenFolderInNewPlaylist, .playlistAddURL,
              .musicLibraryAddFiles, .playlistOpenFolderWithSelectedFile: true
         default: false
         }
@@ -143,6 +146,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         (.playableFileSetMark(3), "acPlayableFileSetMark3", "Rate 3"), (.playableFileSetMark(4), "acPlayableFileSetMark4", "Rate 4"),
         (.playableFileSetMark(5), "acPlayableFileSetMark5", "Rate 5"),
         (.mainAddPlaylist, "acMainAddPlaylist", "Add playlist"), (.mainOpenPlaylist, "acMainOpenPlaylist", "Open playlist"),
+        (.mainOpenFolderInNewPlaylist, "acMainOpenFolderInNewPlaylist", "Open folder"),
         (.volumeNormalization, "acMainDSPManagerVolumeNormalization", "Volume normalization"),
         (.soundEffectsMenu, "acMainDSPManagerSoundEffects", "Sound effects"),
         (.crossfade, "acMainDSPManagerCrossMixing", "Crossfade"), (.gapless, "acMainDSPManagerSilenceRemover", "Gapless playback"),
@@ -182,7 +186,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         "acCopyTo": .playlistShowSelectedFile, "acMLPlaySelectedFiles": .playlistPlayFocused,
         "acPlaylistAddSelectedToBookmarks": .playlistQueueSelected, "acMainBookmarksManager": .mainShowMusicLibrary,
         "acMLReloadTagsForAllFiles": .libraryRefresh, "acPlaylistReloadFromPreimage": .libraryRefresh,
-        "acMainOpenFolder": .playlistAddFolder, "acMainOpenFolderInNewPlaylist": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
+        "acMainOpenFolder": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
         "acOptionHotkeys": .options, "acOptionLangs": .options,
     ]
 

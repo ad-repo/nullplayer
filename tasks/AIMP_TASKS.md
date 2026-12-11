@@ -211,6 +211,23 @@ capture: a floor, since small or stylised text is missed.
       `ContextMenu` action takes before it opens; what AIMP lists in them is unread.
     **Done when** each is read in its skins and in AIMP 5.40 under Wine, and the maintainer assigns
     a function, or none.
+89. **Find in Music Library opens the library but does not select the playing track** (CodeRabbit
+    on #979; `acPlayableFileFindInML` 13 skins, `acPlaylistFindInML` 1). The key opens the library
+    (`WindowManager.showMediaLibrary`, `AIMPSkinAudioEngineHost+Assigned`) and stops there, so the
+    playing track is not shown in it. The assignment is partly met (`docs/aimp/control-assignments.md`).
+    **Done when** the library browser can be pointed at one track and the key does so, checked
+    against AIMP 5.40 under Wine.
+90. **Show Playing from a companion-window playlist does nothing** (CodeRabbit on #979; 2026-12-11).
+    The key on the main deck reaches `showPlayingRow` on the deck, which has no playlist, so the
+    companion playlist stays where it was (`AIMPSkinMainView+Mouse`; `AIMPSkinRuntime.perform` sends
+    the action to the deck). **Done when** the key selects and scrolls to the playing row in the view
+    that holds the playlist, with that view's row metrics; the embedded playlist is unchanged.
+91. **Show Playing's scroll ignores group headers** (CodeRabbit on #979; 2026-12-11).
+    `Lists.reveal` (`AIMPSkinState.swift`) places the playing row with the viewport's visible row
+    count, so a group header above it can leave the row mostly hidden (32-px rows, a 26-px header,
+    a 128-px viewport: 6 px of the row shows). Keyboard movement uses the same approximation.
+    **Done when** placement uses the destination's row and header heights, for both.
+
 ### Earlier items
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never

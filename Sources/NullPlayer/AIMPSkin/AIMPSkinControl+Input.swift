@@ -224,16 +224,17 @@ extension AIMPSkinControl {
         /// playlist's, the visualization's the Visualizations menu; `FullScreen` the visualization
         /// window full screen; the playlist manager the playlist window. Nil for any other pin.
         static func playerKey(_ source: String, _ pin: String?) -> AIMPSkinTarget.Kind? {
-            switch (source, pin) {
-            case ("prvEqualizer", "Curve"): .action(.mainShowEqualizer)
-            case ("prvEqualizer", "Preset"): .menu(.equalizer)
-            case ("prvEqualizer", "Enabled"): .action(.equalizerSwitch)
-            case ("prvEqualizer", "Auto"): .action(.equalizerAuto)
-            case ("prvBookmarks", "ContextMenu"), ("prvBookmarks", nil): .menu(.playlist)
-            case ("prvVisual", "ContextMenu"): .menu(.visualization)
-            case ("prvVisual", "FullScreen"): .action(.visualFullScreen)
+            // AIMP reads a pin's name without regard to case, as `AIMPSkinHostState.pin` does.
+            switch (source, pin?.lowercased()) {
+            case ("prvEqualizer", "curve"): .action(.mainShowEqualizer)
+            case ("prvEqualizer", "preset"): .menu(.equalizer)
+            case ("prvEqualizer", "enabled"): .action(.equalizerSwitch)
+            case ("prvEqualizer", "auto"): .action(.equalizerAuto)
+            case ("prvBookmarks", "contextmenu"), ("prvBookmarks", nil): .menu(.playlist)
+            case ("prvVisual", "contextmenu"): .menu(.visualization)
+            case ("prvVisual", "fullscreen"): .action(.visualFullScreen)
             case ("prvVisual", nil): .action(.visualizationShow)
-            case ("prvPlaylistManager", "Action"): .action(.mainShowPlaylist)
+            case ("prvPlaylistManager", "action"): .action(.mainShowPlaylist)
             default: nil
             }
         }

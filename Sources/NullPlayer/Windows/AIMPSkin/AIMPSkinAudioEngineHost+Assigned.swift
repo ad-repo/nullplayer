@@ -23,6 +23,8 @@ extension AIMPSkinAudioEngineHost {
         case .playableFileSetMark(let stars): rate(stars)
         case .mainAddPlaylist: _ = PlaylistMenuBuilder.promptAddPlaylist()
         case .mainOpenPlaylist: _ = PlaylistMenuBuilder.promptLoadPlaylist()
+        // NullPlayer's Open Folder: the folder's tracks replace the playlist.
+        case .mainOpenFolderInNewPlaylist: MenuActions.shared.openFolder()
         case .volumeNormalization: engine.volumeNormalizationEnabled.toggle()
         case .crossfade: engine.sweetFadeEnabled.toggle()
         case .gapless: engine.gaplessPlaybackEnabled.toggle()
@@ -51,7 +53,11 @@ extension AIMPSkinAudioEngineHost {
     private func rate(_ stars: Int) {
         guard let track = engine.currentTrack else { return }
         Task {
-            do { try await TrackRatingService.shared.setRating(stars > 0 ? stars * 2 : nil, for: track) } catch {
+            do {
+                try await TrackRatingService.shared.setRating(stars > 0 ? stars * 2 : nil, for: track)
+                // The skin's mark is the library's, read once per track: read it again, if it is still playing.
+                if engine.currentTrack?.id == track.id { reloadPlayingDetails() }
+            } catch {
                 NSLog("AIMPSkin: rating '%@' failed: %@", track.displayTitle, String(describing: error))
             }
         }

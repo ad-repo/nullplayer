@@ -25,6 +25,7 @@ final class AIMPSkinAudioEngineHost {
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
+    private var eqProfilesObserver: NSObjectProtocol?
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -100,6 +101,11 @@ final class AIMPSkinAudioEngineHost {
                                                                    queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
+        // EQ Profiles switched from its menu or the Studio while stopped: the EQ Profiles key follows.
+        eqProfilesObserver = NotificationCenter.default.addObserver(forName: .eqProfilesDidChange, object: nil,
+                                                                    queue: .main) { _ in
+            MainActor.assumeIsolated { onBackgroundUpdate() }
+        }
         // The session begins with whatever is playing: a track already playing has started.
         playbackDidChange()
     }
@@ -110,6 +116,8 @@ final class AIMPSkinAudioEngineHost {
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
         equalizerObserver = nil
+        eqProfilesObserver.map(NotificationCenter.default.removeObserver)
+        eqProfilesObserver = nil
         appearanceObserver = nil
     }
 
@@ -233,6 +241,12 @@ final class AIMPSkinAudioEngineHost {
                 }
             }
         }
+    }
+
+    /// The playing track's library details are looked up again, after its rating changed.
+    func reloadPlayingDetails() {
+        detailsTrack = nil
+        playbackDidChange()
     }
 
     /// A library lookup for the playing track that found nothing is made again (`playbackDidChange`).
@@ -394,7 +408,8 @@ final class AIMPSkinAudioEngineHost {
         // choice; questioned in review: `SKILL.md` § *Assigned controls*).
         case .playerRepeat, .playerRepeatPlaylist, .playerRepeatTrack, .playerRepeatPartAB: engine.repeatEnabled.toggle()
         case .playerOpenFiles, .playlistAddFiles, .playerOpen: MenuActions.shared.openFile()
-        case .playlistAddFolder: MenuActions.shared.openFolder()
+        // A folder's tracks added to the end, as the playlist's Add Directory… does.
+        case .playlistAddFolder: PlaylistMenuBuilder.promptAddDirectory {}
         case .playlistAddURL: _ = PlaylistMenuBuilder.promptAddURL()
         case .mainExit: NSApp.terminate(nil)
         case .mainAbout: (NSApp.delegate as? AppDelegate)?.showAbout()
@@ -515,8 +530,13 @@ final class AIMPSkinAudioEngineHost {
         case .preamp: engine.setPreamp(Float(value * 24 - 12))
         case .equalizerBand(let band): engine.setEQBand(band, gain: Float(value * 24 - 12))
         // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
-        case .trueBass: engine.wmpWOWController.setMenuLevel(value * 100, wow: false)
-        case .enhancer: engine.wmpWOWController.setMenuLevel(value * 100, wow: true)
+        // A zero write to an effect that is off is no change: it reads 0 while off (`snapshot`), and
+        // the controller would switch on the other effect at its retained level.
+        case .trueBass where value > 0 || engine.wmpWOWController.enabled:
+            engine.wmpWOWController.setMenuLevel(value * 100, wow: false)
+        case .enhancer where value > 0 || engine.wmpWOWController.enabled:
+            engine.wmpWOWController.setMenuLevel(value * 100, wow: true)
+        case .trueBass, .enhancer: break
         case .named(let name): otherValues[name] = value
         case .position: seek(to: value)
         }

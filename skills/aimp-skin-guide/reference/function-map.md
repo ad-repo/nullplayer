@@ -69,8 +69,8 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acMainDSPManager` | 163 (324) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acVisualPrev` | 160 (393) | `AIMPSkinMainView.perform` | mapped | unverified | steps the visualization screen (`AIMPSkinRuntime.stepVisual`) |
 | action | `acPlaylistShow` | 138 (140) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistNext` | 137 (324) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
-| action | `acPlaylistPrev` | 135 (318) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistNext` | 137 (324) | next track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistPrev` | 135 (318) | previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | action | `acMainDSPManagerEQ` | 132 (227) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerRepeatPartAB` | 122 (551) | Repeat (`AudioEngine.repeatEnabled`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's repeat is the whole playlist; it has no A–B or repeat-one; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | action | `acPlayableFileShowFileInfoAtCursor` | 121 (863) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -80,7 +80,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlaylistManager` | 70 (177) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acOptionSkins` | 62 (168) | `AIMPSkinMainView.perform` | mapped | unverified | opens the AIMP skins menu (`ContextMenuBuilder.buildAIMPSkinsMenu`) |
 | action | `acUtilsTagEditor` | 59 (169) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistNew` | 57 (109) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistNew` | 57 (109) | clear playlist (`AudioEngine.clearPlaylist`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acHelp` | 56 (130) | About nullPlayer (`AppDelegate.showAbout`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistOpenFolderWithSelectedFile` | 51 (82) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acVisualizationShow` | 49 (52) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -125,20 +125,20 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlaylistInsertAfterPlayingItem` | 10 (20) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acFormsTogglePlaylistVisibility` | 9 (20) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainDSPManagerVolumeNormalization` | 9 (16) | Volume Normalization on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acMainOpenFolder` | 9 (15) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainOpenFolder` | 9 (15) | the playlist's Add Directory… (`PlaylistMenuBuilder.promptAddDirectory`): adds | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainDSPManagerSoundEffects` | 8 (12) | SRS menu (WOW, TruBass) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acMainOpenFolderInNewPlaylist` | 7 (10) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainOpenFolderInNewPlaylist` | 7 (10) | NullPlayer's Open Folder: replaces the playlist | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileFolder` | 7 (22) | Show in Finder (playing) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | play queue (`TrackVerb`) | mappable | unverified |  |
 | action | `acMainDSPManagerCrossMixing` | 6 (13) | Sweet Fades on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayerJumpToTime` | 6 (6) | a typed time (`AIMPSkinAudioEngineHost.askJumpToTime`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistAddSelectedToQueue` | 6 (10) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistDeleteNonExists` | 6 (7) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acPlaylistNextAndPlay` | 6 (22) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acPlaylistNextAndPlay` | 6 (22) | next track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | action | `acQueueClear` | 6 (13) | play queue (`TrackVerb`) | mappable | unverified |  |
 | action | `acMainBookmarksManager` | 5 (7) | Add to Queue / the library window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks |
-| action | `acMainOpenPlaylist` | 5 (6) | open playlist or folder (`PlaylistMenuBuilder`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acPlaylistPrevAndPlay` | 5 (18) | next / previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| action | `acMainOpenPlaylist` | 5 (6) | open playlist (`PlaylistMenuBuilder.promptLoadPlaylist`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistPrevAndPlay` | 5 (18) | previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
 | action | `acPlaylistReloadFromPreimage` | 5 (5) | library rescan (`MediaLibrary.rescanWatchFolders`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | action | `acPlayerPauseOnNextTrack` | 4 (32) | `SleepTimerManager.startEndOfTrack(action: .pause)` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels |
 | action | `acPlaylistPlayFocusedItem` | 4 (4) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
@@ -310,7 +310,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `(unnamed)` | 357 (549) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
 | menu | `pmDisplay` | 355 (2779) | the visualization display's menu: its modes, then Visualizations | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`), 2026-12-11, corrected: the `PopupMenu` of a skin's `VisualDisplay` and level meters, AIMP 5.40's visualization menu on 4X |
 | menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmQuickOptions` | 313 (598) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place; answered elsewhere in 1 skins |
+| menu | `pmQuickOptions` | 313 (598) | NullPlayer's player menu (`contextMenu()`) | partial | unverified | where the key is live it opens NullPlayer's player menu; a dimmed key opens nothing (`AIMPSkinPopup.unavailable`); answered elsewhere in 1 skins |
 | menu | `pmEqualizer` | 269 (525) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLGroupingPresets` | 266 (559) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLGroupingTree` | 266 (269) | library browser's own | won't | unverified | review round 4, open item 1 |

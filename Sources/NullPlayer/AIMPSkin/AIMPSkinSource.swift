@@ -60,6 +60,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         /// A value a knob moves, read by a display or another provider (`prvSpeed.Progress`,
         /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`): the provider's 0–1 on AIMP's 0–100.
         case level(AIMPSkinProvider)
+        /// A knob's `Position`, in the units its setter takes (`AIMPSkinProvider.script(value:)`), so
+        /// a script that reads it and writes it back changes nothing.
+        case levelPosition(AIMPSkinProvider)
         /// EQ Profiles on (`prvEqualizer.Auto`).
         case equalizerAuto
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
@@ -110,6 +113,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
+            case ("prvSpeed", "position"), ("prvTempo", "position"), ("prvPitch", "position"), ("prvTrueBass", "position"), ("prvEnhancer", "position"):
+                guard let provider = AIMPSkinProvider(player: source) else { return nil }
+                self = .levelPosition(provider)
             case ("prvSpeed", _), ("prvTempo", _), ("prvPitch", _), ("prvTrueBass", _), ("prvEnhancer", _):
                 guard let provider = AIMPSkinProvider(player: source) else { return nil }
                 self = .level(provider)

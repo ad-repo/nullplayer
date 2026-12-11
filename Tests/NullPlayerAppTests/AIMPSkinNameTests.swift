@@ -85,6 +85,18 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(Input.playerKey("prvVisual", "ContextMenu"), .menu(.visualization))
         XCTAssertEqual(Input.playerKey("prvBookmarks", "ContextMenu"), .menu(.playlist))
         XCTAssertNil(Input.playerKey("prvVolume", "Position"))
+        // AIMP reads a pin's name without regard to case.
+        XCTAssertEqual(Input.playerKey("prvEqualizer", "curve"), .action(.mainShowEqualizer))
+        XCTAssertEqual(Input.playerKey("prvVisual", "contextmenu"), .menu(.visualization))
+        // A knob's Position is read in the units its setter takes, so reading it back changes nothing.
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvTrueBass", "Position"), .levelPosition(.trueBass))
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvSpeed", "Position"), .levelPosition(.speed))
+        // Add folder appends; the new-playlist variant replaces.
+        // Every AIMP folder key adds to the playlist but Open Folder in New Playlist, which replaces it.
+        for adds in ["acMainOpenFolder", "acMainAddFolder", "acPlaylistAddFolder"] { XCTAssertEqual(AIMPAction(adds), .playlistAddFolder) }
+        XCTAssertEqual(AIMPAction("acMainOpenFolderInNewPlaylist"), .mainOpenFolderInNewPlaylist)
+        XCTAssertEqual(AIMPAction.mainOpenFolderInNewPlaylist.name, "acMainOpenFolderInNewPlaylist")
+        XCTAssertEqual(AIMPAction("acPlaylistNew"), .playlistClear)
         XCTAssertEqual(AIMPSkinProvider("prvTrueBass"), .trueBass)
         XCTAssertEqual(AIMPSkinProvider("prvEnhancer"), .enhancer)
         XCTAssertFalse(AIMPSkinProvider("prvTrueBass").isSoundEffect, "turns: the WOW effect's TruBass")

@@ -279,11 +279,13 @@ enum PlaylistMenuBuilder {
     }
 
     /// Pick an `.m3u`/`.m3u8` and add its tracks to the end of the queue (an AIMP skin's Add
-    /// Playlist). True when the queue changed.
+    /// Playlist). True when the queue changed: none of its tracks may exist.
     static func promptAddPlaylist() -> Bool {
         guard let urls = promptPlaylistTracks() else { return false }
-        WindowManager.shared.audioEngine.appendFiles(urls)
-        return true
+        let engine = WindowManager.shared.audioEngine
+        let before = engine.playlist.count
+        engine.appendFiles(urls)
+        return engine.playlist.count > before
     }
 
     /// The tracks of an `.m3u`/`.m3u8` the user picks; nil when cancelled or empty.

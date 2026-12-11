@@ -17,6 +17,15 @@ from collections import defaultdict
 NAME = re.compile(r'(?<![A-Za-z0-9_])((?:ac|prv|pm)[A-Z][A-Za-z0-9_]*)')
 # The forms, scripts and texts a dump decodes; pictures and fonts hold byte noise that reads as names.
 TEXT = {'.xml', '.fsxml', '.script', '.txt', '.lng', '.ini'}
+# A language or INI file is UTF-16 as AIMP writes it (`INIFile+AIMP`): little-endian unless marked.
+UTF16 = {'.lng', '.ini'}
+
+
+def decode(data, ext):
+    if ext in UTF16:
+        if data[:2] in (b'\xff\xfe', b'\xfe\xff'): return data.decode('utf-16', errors='replace')
+        if data[1:2] == b'\x00': return data.decode('utf-16-le', errors='replace')
+    return data.decode('utf-8', errors='replace')
 
 
 def main():
@@ -43,8 +52,8 @@ def main():
                 stem, ext = os.path.splitext(name)
                 if ext.lower() not in TEXT or stem.lower() in unopened[skin]:
                     continue
-                with open(os.path.join(root, name), encoding='utf-8', errors='replace') as f:
-                    found.update(NAME.findall(f.read()))
+                with open(os.path.join(root, name), 'rb') as f:
+                    found.update(NAME.findall(decode(f.read(), ext.lower())))
         missing = sorted(found - indexed[skin])
         if missing:
             differing += 1
