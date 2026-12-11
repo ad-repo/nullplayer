@@ -23,7 +23,7 @@ out="" corpus="$HOME/Library/Application Support/NullPlayer/AIMPSkins" allow_dir
 while [ $# -gt 0 ]; do
     case "$1" in
         --allow-dirty) allow_dirty=1; shift ;;
-        --corpus) corpus="${2:-}"; shift 2 ;;
+        --corpus) [ $# -ge 2 ] || usage; corpus="$2"; shift 2 ;;
         -*) echo "unknown option: $1" >&2; usage ;;
         *) [ -n "$out" ] && usage; out="$1"; shift ;;
     esac
@@ -33,8 +33,7 @@ done
 
 wal_require_clean_tree aimp_feature_index "$allow_dirty" || exit 1
 
-mkdir -p "$out"
-out=$(cd "$out" && pwd)
+mkdir -p "$out" && out=$(cd "$out" && pwd) || { echo "aimp_feature_index: cannot use $out as the output directory" >&2; exit 1; }
 rm -f "$out/features.tsv"
 echo "aimp_feature_index: $corpus -> $out (rev $(git rev-parse --short HEAD 2>/dev/null || echo unknown))"
 
@@ -43,23 +42,28 @@ started=$(date +%s)
 AIMP_CORPUS_PATH="$corpus" AIMP_FEATURES_OUT="$out/features.tsv" \
     swift test ${SWIFTPM_ARGS[@]+"${SWIFTPM_ARGS[@]}"} --filter AIMPStaticDemandTests > "$out/test.log" 2>&1
 status=$?
-if [ ! -s "$out/features.tsv" ]; then
-    echo "aimp_feature_index: no features.tsv (swift test exit $status); see $out/test.log" >&2
+# A failed test process is a failed run even with a complete TSV. An archive that fails to load is a
+# `load failed` row, not a failed process.
+if [ "$status" -ne 0 ] || [ ! -s "$out/features.tsv" ]; then
+    echo "aimp_feature_index: swift test exit $status, features.tsv $([ -s "$out/features.tsv" ] && echo present || echo missing); see $out/test.log" >&2
     tail -30 "$out/test.log" >&2
     exit 1
 fi
 
 python3 -I - "$corpus" "$out/features.tsv" "$(( $(date +%s) - started ))" <<'PYCHECK'
-import os, sys
+import os, re, sys
 
 corpus, features, seconds = sys.argv[1], sys.argv[2], int(sys.argv[3])
-# AIMPSkinImporter.fileExtensions, any case, files only.
+# The test's own selection (AIMPCorpusLoadTests.installedSkins): AIMPSkinImporter.fileExtensions, any case,
+# regular files, hidden ones skipped, and a name needs its extension after a dot.
 archives = {name for name in os.listdir(corpus)
-            if name.rsplit(".", 1)[-1].lower() in ("acs5", "acs4", "acs3", "acs")
+            if not name.startswith(".") and "." in name and name.rsplit(".", 1)[-1].lower() in ("acs5", "acs4", "acs3", "acs")
             and os.path.isfile(os.path.join(corpus, name))}
 loads, slowest = {}, {}
 for line in list(open(features, encoding="utf-8"))[1:]:
     skin, _, ms, kind, feature, _, _ = line.rstrip("\n").split("\t")
+    # The test escapes a backslash, tab and newline in the name (`\\`, `\t`, `\n`).
+    skin = re.sub(r"\\(.)", lambda m: {"t": "\t", "n": "\n"}.get(m.group(1), m.group(1)), skin)
     slowest[skin] = int(ms)
     if kind == "load":
         loads[skin] = feature

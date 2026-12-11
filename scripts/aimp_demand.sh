@@ -23,16 +23,20 @@ usage() { echo "usage: aimp_demand.sh <features.tsv> [--check <function-map.md>]
 [ $# -eq 1 ] || { [ "$2" = --check ] && [ -f "$3" ]; } || usage
 
 python3 -I - "$@" <<'PYDEMAND'
-import fnmatch, re, sys
+import re, sys
 from collections import defaultdict
 
 index, check = sys.argv[1], (sys.argv[3] if len(sys.argv) > 3 else None)
 skins, uses, names = defaultdict(set), defaultdict(int), defaultdict(set)
+counted = set()
 for line in list(open(index, encoding="utf-8"))[1:]:
     skin, digest, _, kind, feature, implemented, count = line.rstrip("\n").split("\t")
     key = (kind, feature, implemented)
     skins[key].add(digest)
-    uses[key] += int(count)
+    # Two file names with one digest are one skin: its uses count once.
+    if (key, digest) not in counted:
+        counted.add((key, digest))
+        uses[key] += int(count)
     names[key].add(skin)
 
 if check is None:
@@ -52,7 +56,9 @@ for line in open(check, encoding="utf-8"):
         rows.append((cells[0], cells[1], cells[4]))
 
 def mapped(kind, feature):
-    return [status for channel, name, status in rows if channel == kind and fnmatch.fnmatchcase(feature, name)]
+    # A name is literal, except a trailing `*` (`prvEqualizer.Band*`): brackets are not wildcards.
+    return [status for channel, name, status in rows
+            if channel == kind and (feature.startswith(name[:-1]) if name.endswith("*") else feature == name)]
 
 problems = []
 for kind, feature, implemented in sorted(skins):

@@ -29,7 +29,15 @@ quit() {
 if [ "${1:-}" = --quit ]; then quit || exit 1; exit 0; fi
 [ $# -ge 2 ] || { echo "usage: $0 <outdir> <skin file>... | --quit" >&2; exit 2; }
 [ -f "$INI" ] || { echo "no $INI: run AIMP once and quit it from its close button" >&2; exit 1; }
-[ -x "$WINEWINS" ] || swiftc -O "$HERE/sonique_winewins.swift" -o "$WINEWINS" || exit 1
+# Rebuilt when the lister's source is newer, so a binary from before its pid filter is not used.
+[ -x "$WINEWINS" ] && [ "$WINEWINS" -nt "$HERE/sonique_winewins.swift" ] || swiftc -O "$HERE/sonique_winewins.swift" -o "$WINEWINS" || exit 1
+
+# AIMP's windows only: the Wine windows of the AIMP.exe processes (Sonique's, when it is up too, are not AIMP's).
+aimp_windows() {
+  local pids
+  pids=$(pgrep -f 'C:\\AIMP\\AIMP.exe') || return 0
+  "$WINEWINS" $pids
+}
 
 # AIMP.ini is UTF-16LE with a BOM and CRLF ends; AIMP reads [Skins] Skin= at startup.
 set_skin() {
@@ -39,24 +47,30 @@ set_skin() {
   { printf '\xff\xfe'; printf '%s\n' "$body" | iconv -f UTF-8 -t UTF-16LE; } > "$INI.new" && mv "$INI.new" "$INI"
 }
 
-out=$1; shift; mkdir -p "$out"
+out=$1; shift; mkdir -p "$out" || exit 1
+failed=0
 for skin in "$@"; do
   skin=$(basename "$skin"); base=${skin%.*}
   # AIMP converts an older skin to .acs5 on first use and moves it into Profile/Skins
   # (the original kept as .bak). A name AIMP can't find would open some other skin, which reads
   # as a real capture.
-  [ -f "$APP/Skins/$skin" ] || [ -f "$APP/Profile/Skins/$skin" ] || { echo "$skin not in Skins or Profile/Skins" >&2; continue; }
+  [ -f "$APP/Skins/$skin" ] || [ -f "$APP/Profile/Skins/$skin" ] || { echo "$skin not in Skins or Profile/Skins" >&2; failed=1; continue; }
   quit || exit 1
   set_skin "$skin" || exit 1
   rm -f "$APP/Profile/Skins/$base.ini"
   (cd "$APP" && "$WINE" 'C:\AIMP\AIMP.exe' >/dev/null 2>&1 &)
-  for _ in $(seq 1 60); do "$WINEWINS" | awk '$4>=100 && $5>=60' | grep -q . && break; nap 1; done
+  for _ in $(seq 1 60); do aimp_windows | awk '$4>=100 && $5>=60' | grep -q . && break; nap 1; done
   nap 3  # scripts and animations settle
   n=0
   while read -r id _ _ w h title; do
     [ "$w" -ge 100 ] && [ "$h" -ge 60 ] || continue
-    screencapture -x -o -l "$id" "$out/${base}_$n.png" && echo "$base $n $w x $h $title"
-    n=$((n + 1))
-  done < <("$WINEWINS")
-  [ "$n" -gt 0 ] || echo "$base no window" >&2
+    # A capture counts only when screencapture wrote it.
+    if screencapture -x -o -l "$id" "$out/${base}_$n.png"; then
+      echo "$base $n $w x $h $title"; n=$((n + 1))
+    else
+      echo "$base: screencapture failed for window $id" >&2; failed=1
+    fi
+  done < <(aimp_windows)
+  [ "$n" -gt 0 ] || { echo "$base no window" >&2; failed=1; }
 done
+exit "$failed"

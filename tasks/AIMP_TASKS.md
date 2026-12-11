@@ -432,3 +432,9 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
 65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
     them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
     matches an AIMP 5.40 capture of the small view.
+76. **The function map can't be regenerated from the repository** (PR #971 CodeRabbit round,
+    2026-12-11). `reference/function-map.md`'s rows were generated from `aimp_demand.sh`'s output
+    by a script kept outside the repository, whose `notes` table holds each row's counterpart,
+    status, oracle and note. After a re-measure, rows can only be edited by hand, and
+    `aimp_demand.sh --check` guards coverage, not the reach column. **Done when** the generator is
+    checked in under `scripts/` with its notes, and the map's rows are its output.

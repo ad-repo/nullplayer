@@ -26,11 +26,17 @@ final class AIMPStaticDemandTests: XCTestCase {
         // with wal_run_shards if the corpus grows past a quarter-hour run.
         var lines = ["skin\tsha256\tload_ms\tkind\tfeature\timplemented\tcount"]
         for url in try AIMPCorpusLoadTests.installedSkins() {
-            let digest = try AIMPCorpusLoadTests.sha256(of: url)
+            // One read: the digest names the bytes the load reads, not a file replaced after hashing.
+            let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+            let digest = data.map { AIMPCorpusLoadTests.sha256($0) } ?? "unreadable"
             let started = Date()
             var counts: [Row: Int] = [:]
             do {
-                let skin = try AIMPSkinLoader.load(contentsOf: url)
+                guard let data else { throw AIMPSkinFinding(.notAnArchive, "'\(url.lastPathComponent)' cannot be read.") }
+                guard data.count <= AIMPSkinPolicy.fileBytes else {
+                    throw AIMPSkinFinding(.fileTooLarge, "\(data.count) bytes, more than \(AIMPSkinPolicy.fileBytes).")
+                }
+                let skin = try AIMPSkinLoader.load(data: data)
                 counts[Row(kind: "load", feature: "ok", implemented: "yes"), default: 0] += 1
                 Self.features(of: skin) { counts[$0, default: 0] += 1 }
             } catch {
@@ -38,9 +44,13 @@ final class AIMPStaticDemandTests: XCTestCase {
             }
             let ms = Int(Date().timeIntervalSince(started) * 1_000)
             let clean = { (text: String) in text.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ") }
+            // The archive's name is escaped (`\\`, `\t`, `\n`) so a name with a tab stays one field;
+            // scripts/aimp_feature_index.sh decodes it.
+            let name = url.lastPathComponent.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\t", with: "\\t").replacingOccurrences(of: "\n", with: "\\n")
             for (row, count) in counts.sorted(by: { ($0.key.kind, $0.key.feature) < ($1.key.kind, $1.key.feature) }) {
-                lines.append([url.lastPathComponent, digest, String(ms), row.kind, row.feature, row.implemented, String(count)]
-                    .map(clean).joined(separator: "\t"))
+                lines.append(([name] + [digest, String(ms), row.kind, row.feature, row.implemented, String(count)].map(clean))
+                    .joined(separator: "\t"))
             }
         }
         try (lines.joined(separator: "\n") + "\n").write(toFile: out, atomically: true, encoding: .utf8)
@@ -66,10 +76,10 @@ final class AIMPStaticDemandTests: XCTestCase {
         func action(_ name: String) { emit(Row(kind: "action", feature: name, implemented: yes(AIMPAction(name)?.isHandled ?? false))) }
         // A provider pin is answered when it resolves to something the dataflow models (anything else
         // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), and is not one of the
-        // sound effects NullPlayer lacks.
+        // sound effects NullPlayer lacks. A sleep timer's time reads 0 (`AIMPSkinHostState`): not answered.
         func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false) {
             var answered = moved || pin == "FileInfo"
-            if case .value = read {} else { answered = true }
+            if case .value = read {} else if case .player(.sleepTimer) = read {} else { answered = true }
             if AIMPSkinProvider(source).isSoundEffect { answered = false }
             emit(Row(kind: "provider", feature: pin.map { "\(source).\($0)" } ?? source, implemented: yes(answered)))
         }
@@ -79,9 +89,10 @@ final class AIMPStaticDemandTests: XCTestCase {
             else if isPlayerName(source, "prv") { provider(source, link.pin, read: link.read) }
             else if isPlayerName(source, "pm") { menu(source, index.menuNames.contains(source) ? .custom(source) : AIMPSkinPopup(source)) }
         }
+        // A call is named with its `()`, so `%Time` (a field) and `%time(…)` (a call) are two rows.
         func template(_ text: String?) {
-            for name in AIMPSkinTemplate.fieldNames(in: text ?? "") where !name.isEmpty {
-                emit(Row(kind: "field", feature: name, implemented: yes(AIMPSkinTemplate.knows(name))))
+            for field in AIMPSkinTemplate.fieldNames(in: text ?? "") where !field.name.isEmpty {
+                emit(Row(kind: "field", feature: field.isCall ? "\(field.name)()" : field.name, implemented: yes(AIMPSkinTemplate.knows(field))))
             }
         }
         func menu(_ name: String?, _ popup: AIMPSkinPopup?) {
@@ -96,16 +107,12 @@ final class AIMPStaticDemandTests: XCTestCase {
         }
 
         func walk(_ control: AIMPSkinControl) {
-            for each in control.bindings.links {
-                // A knob's, slider's or EQ band's `Action` link is the provider it moves.
-                if each.target == "Action", let moves = control.input.moves, let source = each.source, isPlayerName(source, "prv") {
-                    // A named provider it does not model (`.named`) moves nothing.
-                    let moved: Bool = switch moves {
-                    case .provider(let moved?): if case .named = moved { false } else { true }
-                    case .provider(nil): false
-                    case .equalizerBand: true
-                    }
-                    provider(source, each.pin, read: each.read, moved: moved)
+            // A knob's, slider's or EQ band's `Action` link is the provider it moves, and only the first
+            // `Action` link is: `Input` reads its movement from that one (`bindings["Action"]`).
+            let movesLink = control.bindings.links.firstIndex { $0.target == "Action" }
+            for (position, each) in control.bindings.links.enumerated() {
+                if each.target == "Action", let source = each.source, isPlayerName(source, "prv") {
+                    provider(source, each.pin, read: each.read, moved: position == movesLink && Self.moves(control.input.moves))
                 } else if each.target == "Waveform", each.source == "prvPlayingFileInfo" {
                     // A seek bar drawing the track's waveform (`AIMPSkinLayout+Controls`).
                     provider("prvPlayingFileInfo", each.pin, read: each.read, moved: true)
@@ -121,17 +128,25 @@ final class AIMPStaticDemandTests: XCTestCase {
             // A `PopupMenu` handler's menu; one a binding names is its link's (`link`). A format with no
             // markup (AIMP 3.0, AIMP 2) keeps only the menu it resolved to.
             let named = control.markup.map { AIMPSkinControl.Input.Handlers($0.node.properties).popupMenu } ?? nil
+            var opened = false
             if named != nil || control.markup == nil {
                 for kind in [control.input.press, control.input.rightClick] {
-                    if case .menu(let popup)? = kind { menu(named, popup) }
+                    if case .menu(let popup)? = kind { menu(named, popup); opened = true }
                 }
             }
+            // A named `PopupMenu` the input does not open (a `ContextMenu` action takes the right click)
+            // is still a menu the skin names, and NullPlayer does not open it.
+            if let named, !opened { emit(Row(kind: "menu", feature: named, implemented: "no")) }
             // A key that acts but says nothing when hovered: AIMP's own hint is the action's title.
             if case .action(let action)? = control.input.press, control.input.hint == nil {
                 emit(Row(kind: "hint", feature: "\(action)", implemented: "no"))
             }
             switch control.text.display {
-            case .template(let text), .file(let text), .concatenation(_, let text): template(text)
+            case .template(let text), .file(let text): template(text)
+            case .concatenation(_, let text):
+                // Without a template of its own a concatenator shows its first input (`%TextValue1`), a default
+                // no skin wrote: only an authored template counts.
+                if control.bindings["DisplayValue"]?.source.flatMap({ index.providers[$0]?.template }) != nil { template(text) }
             case .number(_, let text): template(text)
             case .caption, .none: break
             }
@@ -173,14 +188,26 @@ final class AIMPStaticDemandTests: XCTestCase {
         index.customMenus.values.forEach { $0.items.forEach(walk) }
         for provider in index.providers.values {
             provider.bindings.links.forEach(link)
-            if provider.kind == .concatenator { template(provider.template ?? AIMPSkinIndex.Provider.defaultTemplate) }
+            // A concatenator's default template (`%TextValue1`, `AIMPSkinIndex.Provider.defaultTemplate`) is no skin's.
+            if provider.kind == .concatenator, let text = provider.template { template(text) }
         }
         // A skin's scripts share their globals (Soot's `g_ScalingMain`) and `Schema.xml`'s variables
         // (its `gc_Shadows`), so a bare name any of them declares is a variable in all.
-        let declared = ScriptWalk.constants.union(index.variables.keys.map { $0.lowercased() })
-        let variables = skin.scripts.programs.values.reduce(into: declared) { $0.formUnion(ScriptWalk.variables(of: $1)) }
+        let shared = skin.scripts.programs.values.reduce(into: ScriptWalk.constants.union(index.variables.keys.map { $0.lowercased() })) {
+            $0.formUnion(ScriptWalk.variables(of: $1))
+        }
         for program in skin.scripts.programs.values {
-            ScriptWalk(skin: skin, program: program, variables: variables, action: action, provider: { provider($0, $1, read: $2) }, emit: emit).run()
+            ScriptWalk.run(skin: skin, program: program, shared: shared, action: action, provider: { provider($0, $1, read: $2) },
+                           template: { template($0) }, emit: emit)
+        }
+    }
+
+    /// Whether a knob's `moves` moves a provider NullPlayer models: a named one it does not (`.named`) moves nothing.
+    static func moves(_ moves: AIMPSkinControl.Input.Moves?) -> Bool {
+        switch moves {
+        case .provider(let moved?)?: if case .named = moved { false } else { true }
+        case .provider(nil)?, nil: false
+        case .equalizerBand?: true
         }
     }
 }
@@ -192,18 +219,23 @@ private struct ScriptWalk {
     typealias Script = AIMPSkinScript
     let skin: AIMPSkin
     let program: Script.Program
+    /// The bare names this scope can read as variables: the shared ones, and its own and its callers'
+    /// (scopes are dynamic: a routine reads its caller's locals), so a call is one only when none binds it.
     let variables: Set<String>
     let action: (String) -> Void
     let provider: (String, String?, AIMPSkinSource) -> Void
+    let template: (String) -> Void
+    /// A routine this scope calls, by its index in `program.routines`.
+    let called: (Int) -> Void
     let emit: (AIMPStaticDemandTests.Row) -> Void
 
     /// FastScript's constants, which compile as names.
     static let constants: Set<String> = ["true", "false", "nil"]
 
-    /// Every name `program` declares, assigns or loops over: a bare one of these is a variable, not
-    /// a call (scopes are dynamic, so any routine's counts).
-    static func variables(of program: Script.Program) -> Set<String> {
-        var names: Set<String> = [program.stateName]
+    /// Every name a scope declares, assigns or loops over, its declarations and body: a bare one of these
+    /// is a variable, not a call.
+    private static func variables(declared: [Script.Declaration], body: Script.Statement?) -> Set<String> {
+        var names: Set<String> = []
         func declare(_ declaration: Script.Declaration) {
             switch declaration {
             case .variables(let list, _, _): names.formUnion(list.map { $0.lowercased() })
@@ -222,17 +254,59 @@ private struct ScriptWalk {
             case .assignProperty, .call, .exit: break
             }
         }
-        program.declarations.forEach(declare)
-        program.block.map(statement)
-        for routine in program.routines {
-            names.formUnion(routine.parameters.map { $0.name.lowercased() })
-            routine.declarations.forEach(declare)
-            routine.body.map(statement)
-        }
+        declared.forEach(declare)
+        body.map(statement)
         return names
     }
 
-    func run() {
+    /// The names a program declares at its level, its `Execute` state name included.
+    static func variables(of program: Script.Program) -> Set<String> {
+        variables(declared: program.declarations, body: program.block).union([program.stateName])
+    }
+
+    /// The names a routine declares or reads as its own: its parameters, declarations and body.
+    static func variables(of routine: Script.Routine) -> Set<String> {
+        variables(declared: routine.declarations, body: routine.body)
+            .union(routine.parameters.map { $0.name.lowercased() })
+    }
+
+    /// Walks the program's block and each routine. A routine sees the shared names, its own, and those of
+    /// every routine that can call it (transitively): a name none of them binds is an unresolved call.
+    static func run(skin: AIMPSkin, program: Script.Program, shared: Set<String>, action: @escaping (String) -> Void,
+                    provider: @escaping (String, String?, AIMPSkinSource) -> Void, template: @escaping (String) -> Void,
+                    emit: @escaping (AIMPStaticDemandTests.Row) -> Void) {
+        // The routines each routine calls, from a pass that emits nothing.
+        var callees: [Set<Int>] = []
+        for routine in program.routines.indices {
+            var found: Set<Int> = []
+            ScriptWalk(skin: skin, program: program, variables: [], action: { _ in }, provider: { _, _, _ in },
+                       template: { _ in }, called: { found.insert($0) }, emit: { _ in }).run(routine)
+            callees.append(found)
+        }
+        func visible(_ routine: Int?) -> Set<String> {
+            guard let routine else { return shared }
+            var names = shared, pending = [routine], seen: Set<Int> = []
+            while let current = pending.popLast() {
+                guard seen.insert(current).inserted else { continue }
+                names.formUnion(variables(of: program.routines[current]))
+                pending += program.routines.indices.filter { callees[$0].contains(current) }
+            }
+            return names
+        }
+        for scope in [nil] + program.routines.indices.map(Optional.some) {
+            ScriptWalk(skin: skin, program: program, variables: visible(scope), action: action, provider: provider,
+                       template: template, called: { _ in }, emit: emit).run(scope)
+        }
+    }
+
+    /// Whether a member the census reads as answered: a `with`-less `CopyToClipboard` is a no-op the bridge
+    /// drops (`AIMPSkinScript+HostBridge`), and batching changes nothing NullPlayer draws.
+    static func answered(_ member: Script.Member) -> Bool {
+        !isOther(member) && member != .copyToClipboard
+    }
+
+    /// One scope: its declarations' initializers and its body, the routine's or the program's block.
+    private func run(_ scope: Int?) {
         func expression(_ e: Script.Expression, inWith: Bool) {
             switch e {
             case .number, .string: break
@@ -274,6 +348,11 @@ private struct ScriptWalk {
                     if let source = first, AIMPStaticDemandTests.isPlayerName(source, "prv") {
                         let pin = call.arguments.count > 1 ? literal(call.arguments[1].value) : nil
                         provider(source, pin, AIMPSkinSource(source, pin ?? "", names: skin.index.names))
+                        // A FileInfo text's format is the fourth argument, a template (`%Chapter`) the host formats;
+                        // a format held in a variable is not known here, and is left out.
+                        if host == .dataAsText3, pin == "FileInfo", call.arguments.count > 3, let format = literal(call.arguments[3].value) {
+                            template(format)
+                        }
                     }
                 default: break
                 }
@@ -281,24 +360,37 @@ private struct ScriptWalk {
                 break  // a variable
             case .unresolved where inWith:
                 // A method of the `with` object, as `Run.call` takes it.
-                scriptMember(call.name, known: !Self.isOther(Script.Member(call.name)))
+                let member = Script.Member(call.name)
+                scriptMember(call.name, known: Self.answered(member))
             case .unresolved:
                 emit(.init(kind: "host-call", feature: call.key, implemented: "no"))
-            case .routine, .builtin: break
+            case .routine(let index): called(index)
+            case .builtin: break
             }
             for selector in d.selectors {
                 switch selector {
                 case .member(let m, let arguments, let subscripts):
                     (arguments + (subscripts ?? [])).forEach { expression($0, inWith: inWith) }
-                    scriptMember(Self.name(m), known: !Self.isOther(m))
+                    scriptMember(Self.name(m), known: Self.answered(m))
                     if m == .executeAction, let name = literal(arguments.first), AIMPStaticDemandTests.isPlayerName(name, "ac") { action(name) }
                 case .index(let e): expression(e, inWith: inWith)
                 }
             }
         }
+        func declaration(_ d: Script.Declaration, inWith: Bool) {
+            switch d {
+            case .variables(_, let initial?, _): expression(initial, inWith: inWith)
+            case .variables(_, nil, _): break
+            case .constant(_, let value): expression(value, inWith: inWith)
+            }
+        }
         func statement(_ s: Script.Statement, inWith: Bool) {
             switch s {
-            case .block(let body), .repeatLoop(let body, _): body.forEach { statement($0, inWith: inWith) }
+            case .block(let body): body.forEach { statement($0, inWith: inWith) }
+            case .repeatLoop(let body, let condition):
+                // The `until` condition runs after each pass, so it is walked as the body is.
+                body.forEach { statement($0, inWith: inWith) }
+                expression(condition, inWith: inWith)
             case .assign(_, let e): expression(e, inWith: inWith)
             case .assignElement(_, let i, let e): expression(i, inWith: inWith); expression(e, inWith: inWith)
             case .assignProperty(let d, _, let e): designator(d, inWith: inWith); expression(e, inWith: inWith)
@@ -307,7 +399,11 @@ private struct ScriptWalk {
                 (body + (except ?? []) + (finally ?? [])).forEach { statement($0, inWith: inWith) }
             case .select(let e, let branches, let otherwise):
                 expression(e, inWith: inWith)
-                branches.flatMap(\.body).forEach { statement($0, inWith: inWith) }
+                // A branch's labels are expressions the runtime evaluates when it reaches the branch.
+                for branch in branches {
+                    branch.labels.forEach { member($0, inWith: inWith) }
+                    branch.body.forEach { statement($0, inWith: inWith) }
+                }
                 otherwise.map { statement($0, inWith: inWith) }
             case .conditional(let e, let then, let otherwise):
                 expression(e, inWith: inWith)
@@ -318,12 +414,15 @@ private struct ScriptWalk {
                 body.forEach { statement($0, inWith: inWith) }
             case .whileLoop(let e, let body): expression(e, inWith: inWith); body.forEach { statement($0, inWith: inWith) }
             case .with(let d, let body): designator(d, inWith: inWith); body.forEach { statement($0, inWith: true) }
-            case .declare(.variables(_, let initial?, _)), .declare(.constant(_, let initial)): expression(initial, inWith: inWith)
-            case .declare, .exit: break
+            case .declare(let d): declaration(d, inWith: inWith)
+            case .exit: break
             }
         }
-        program.block.map { statement($0, inWith: false) }
-        for routine in program.routines { routine.body.map { statement($0, inWith: false) } }
+        // Declarations' initializers run in their scope, as statements do.
+        let declarations = scope.map { program.routines[$0].declarations } ?? program.declarations
+        let body = scope.map { program.routines[$0].body } ?? program.block
+        declarations.forEach { declaration($0, inWith: false) }
+        body.map { statement($0, inWith: false) }
     }
 
     static func isOther(_ m: Script.Member) -> Bool {

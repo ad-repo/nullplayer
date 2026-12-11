@@ -2,34 +2,20 @@
 
 What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
 row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
-index (`reference/harness.md` § *Corpus measurement*), taken at `99afa43f` over 797 skins. A row
+index (`reference/harness.md` § *Corpus measurement*), taken at `57287693` over 797 skins. A row
 names the gap; how a gap control looks (dimmed, the "Not available in NullPlayer" tooltip) is
 `SKILL.md`'s and stays as it is.
 
+Two limits on reach. A `form` row counts a window the archive ships, opened or not, so a form's reach
+is the archives that carry it, not the skins that open it: it is not observed use. And the index is
+incomplete for nine skins whose menu or action names it does not see (a `PopupMenu` on something the
+census does not walk: Eclipse, Trident 3, Revoluted, UrbanStyle, Soot's playlist; a menu or action name
+passed as a string to a script call other than `ExecuteAction`: Kenwood KX-4520, Technicss, Astra-205-4K,
+Denon Classic Style), so the reach of those names is undercounted (`reference/harness.md` § *Harness
+checks*).
+
 | Status | Meaning |
 |---|---|
-| `mapped` | answered. An action is traced to its case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform` (none of the corpus's reaches the `default:`) |
-| `mappable` | NullPlayer has the counterpart; no binding reaches it yet |
-| `partial` | answered in part, or by something else (NullPlayer's player menu for AIMP's main menu) |
-| `gap` | NullPlayer has nothing to answer it with |
-| `won't` | out of scope: NullPlayer's one playlist, AIMP's plugins and languages, a library menu the browser replaces (review round 4) |
-
-*Oracle* is `seen 5.40` where AIMP 5.40 under Wine was observed doing it (`reference/harness.md`
-§ *The oracle*), else `unverified`. Channels are the index's kinds: `action` (`ac…`),
-`provider` (a `prv…` pin, or a bare `prv…` name a script finds), `menu` (`pm…`), `field`
-(a template's `%field`), `form` (a window). Scripts are not listed: every host call and member
-the corpus's scripts make is answered. A name may end in `*`.
-
-Re-measure, then guard, after a change that answers a feature or adds skins:
-
-```bash
-scripts/aimp_feature_index.sh /tmp/aimp-features
-scripts/aimp_demand.sh /tmp/aimp-features/features.tsv > /tmp/aimp-demand.tsv
-scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
-```
-
-| Channel | AIMP name | Reach | NullPlayer counterpart | Status | Oracle | Note |
-|---|---|---|---|---|---|---|
 | action | `acPlayerNextTrack` | 791 (1714) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainExit` | 790 (1489) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPrevTrack` | 790 (1670) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -41,11 +27,11 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayerRadioCapture` | 599 (2371) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
 | action | `acPlayerVolumeMute` | 582 (1426) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPlayPause` | 517 (1183) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acSearchQuick` | 497 (745) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acSearchAdvanced` | 484 (710) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acSearchQuick` | 497 (745) | `AIMPSkinMainView.perform` | mapped | unverified | types into the window's search box, when it has one |
+| action | `acSearchAdvanced` | 484 (710) | `AIMPSkinMainView.perform` | mapped | unverified |  |
 | action | `acOptionShutdown` | 465 (998) | `SleepTimerManager` | mappable | unverified | AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down |
 | action | `acMainMinimize` | 388 (420) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acOptions` | 385 (770) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acOptions` | 385 (770) | `AIMPSkinMainView.perform` | mapped | unverified | opens NullPlayer's menu (`contextMenu()`) |
 | action | `acPlayerPlay` | 343 (733) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: starts the deck in both |
 | action | `acMainShowMusicLibrary` | 340 (343) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPause` | 318 (635) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
@@ -55,9 +41,9 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayerOpenFiles` | 254 (254) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainOpenFiles` | 219 (488) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayableFileCopyFileToClipboard` | 199 (278) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acVisualNext` | 170 (406) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acVisualNext` | 170 (406) | `AIMPSkinMainView.perform` | mapped | unverified | steps the visualization screen (`AIMPSkinRuntime.stepVisual`) |
 | action | `acMainDSPManager` | 163 (324) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acVisualPrev` | 160 (393) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acVisualPrev` | 160 (393) | `AIMPSkinMainView.perform` | mapped | unverified | steps the visualization screen (`AIMPSkinRuntime.stepVisual`) |
 | action | `acPlaylistShow` | 138 (140) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlaylistNext` | 137 (324) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
 | action | `acPlaylistPrev` | 135 (318) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
@@ -68,7 +54,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acSendToTagEditor` | 88 (150) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlaylistShowPlayable` | 85 (142) | playlist window | mappable | unverified | scroll the playlist to the playing track |
 | action | `acPlaylistManager` | 70 (193) | one playlist | won't | unverified |  |
-| action | `acOptionSkins` | 62 (168) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acOptionSkins` | 62 (168) | `AIMPSkinMainView.perform` | mapped | unverified | opens the AIMP skins menu (`ContextMenuBuilder.buildAIMPSkinsMenu`) |
 | action | `acUtilsTagEditor` | 59 (169) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acHelp` | 58 (163) | — | won't | unverified | AIMP's help file |
 | action | `acPlaylistNew` | 58 (123) | one playlist | won't | unverified | next/previous playlist tab: NullPlayer has one playlist |
@@ -177,11 +163,11 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSleepTime.Time` | 197 (609) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvEqualizer.Curve` | 174 (285) | — | gap | unverified | sound effects |
 | provider | `prvTrueBass.Action` | 160 (220) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
-| provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00 (`PlayerPin.sleepTimer`) |
+| provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvEnhancer.Action` | 149 (210) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -239,7 +225,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
-| provider | `prvScheduler.Time` | 11 (41) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
+| provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects |
 | provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects |
 | provider | `prvEnhancer` | 10 (10) | — | gap | seen 5.40 | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) |
@@ -249,7 +235,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvSpeed` | 10 (10) | — | gap | unverified |  |
 | provider | `prvTempo` | 10 (10) | — | gap | unverified |  |
 | provider | `prvTrueBass` | 10 (10) | — | gap | seen 5.40 | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked |
-| provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvQFI.ActionEditInfo` | 7 (8) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.Mark` | 5 (6) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.MarkAvailable` | 5 (12) | the QFI form is not opened | won't | unverified |  |
@@ -260,14 +246,14 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPitch.Action` | 3 (4) | — | gap | unverified | answered elsewhere in 169 skins |
 | provider | `prvPlayerState` | 3 (3) | — | gap | unverified | answered elsewhere in 100 skins |
 | provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified |  |
-| provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvScrobbler.TrackWikiTags` | 3 (10) | — | gap | unverified | Last.fm |
 | provider | `prvBookmarks` | 2 (2) | — | gap | unverified | AIMP bookmarks |
 | provider | `prvMusicLibraryManager.ActiveDataSource` | 2 (6) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvQueue.Enabled` | 2 (37) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvQueue.Size` | 2 (17) | play queue (`TrackVerb`) | mappable | unverified |  |
-| provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified |  |
+| provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvSpeed.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 200 skins |
 | provider | `prvTempo.Action` | 2 (3) | — | gap | unverified | answered elsewhere in 158 skins |
 | provider | `prvVisual` | 2 (3) | visualization window (`visualizations`) | mappable | unverified |  |
@@ -296,14 +282,13 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmSorting` | 418 (545) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmAdd` | 412 (495) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmDelete` | 408 (476) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmMisc` | 404 (477) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmJump` | 390 (817) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmJump` | 391 (818) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place |
 | menu | `pmManagePlaylist` | 362 (492) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `(unnamed)` | 356 (360) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
 | menu | `pmDisplay` | 355 (2779) | NullPlayer's player menu | partial | unverified |  |
 | menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmPlaylistList` | 323 (456) | one playlist | won't | unverified |  |
-| menu | `pmQuickOptions` | 313 (598) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmPlaylistList` | 324 (459) | one playlist | won't | unverified |  |
+| menu | `pmQuickOptions` | 313 (598) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place |
 | menu | `unavailable` | 287 (532) | — | won't | unverified | an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like |
 | menu | `pmEqualizer` | 269 (518) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLGroupingPresets` | 266 (559) | library browser's own | won't | unverified | review round 4, open item 1 |
@@ -314,16 +299,20 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmMLMainMenu` | 222 (254) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLTableViews` | 217 (307) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmUtilities` | 138 (208) | tag editor (`EditTagsPanel`) | mappable | seen 5.40 | AIMP's: Tag Editor, Audio Converter |
-| menu | `pmStopOptions` | 112 (185) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |
+| menu | `pmStopOptions` | 113 (186) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today |
 | menu | `pmEQPresets` | 82 (166) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmOpenVariants` | 18 (23) | NullPlayer's player menu | partial | unverified |  |
+| menu | `pmOpenVariants` | 19 (24) | NullPlayer's player menu | partial | unverified |  |
 | menu | `pm_EQMenu` | 7 (11) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmEQMenu` | 6 (6) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `EqualiserToneControlMenu` | 5 (9) | — | gap | unverified | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) |
 | menu | `pmMLTabs` | 3 (8) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmNewPlaylist` | 3 (8) | NullPlayer's player menu | partial | unverified |  |
 | menu | `pmTray` | 3 (4) | NullPlayer's player menu | partial | unverified |  |
 | menu | `pmSkinOptions` | 2 (3) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pm_Rewind` | 2 (2) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `EqualiserTone2ControlMenu` | 1 (2) | — | gap | unverified | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) |
+| menu | `EqualiserTone5ControlMenu` | 1 (2) | — | gap | unverified | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) |
+| menu | `ToneControlMenu` | 1 (2) | — | gap | unverified | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`); answered elsewhere in 1 skins |
 | menu | `pmBoxesOptions` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmCoverOption` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmDisplayMode` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
@@ -332,6 +321,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmLyricNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMainVisualizations` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMenu` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmMisc` | 1 (1) | `AIMPSkinPopup` | partial | unverified | not opened where a `ContextMenu` action takes the control's right click; answered elsewhere in 404 skins |
 | menu | `pmNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmNull` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmPlayingFileBookmarks` | 1 (1) | NullPlayer's player menu | partial | unverified |  |
@@ -351,12 +341,13 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | field | `M` | 3 (6) | — | gap | unverified | reads empty |
 | field | `PD` | 3 (3) | — | gap | unverified | reads empty |
 | field | `e` | 3 (4) | — | gap | unverified | reads empty |
-| field | `Caps` | 2 (2) | — | gap | unverified | reads empty |
+| field | `Caps()` | 2 (2) | — | gap | unverified | a call AIMP does not have: it reads as its first argument |
 | field | `Link` | 2 (2) | — | gap | unverified | reads empty |
 | field | `index` | 2 (2) | — | gap | unverified | reads empty |
 | field | `t` | 2 (5) | — | gap | unverified | reads empty |
 | field | `Catalog` | 1 (2) | — | gap | unverified | reads empty |
 | field | `Copyright` | 1 (2) | — | gap | unverified | reads empty |
+| field | `FileDir()` | 1 (1) | — | gap | unverified | a call AIMP does not have: it reads as its first argument |
 | field | `ISRC` | 1 (2) | — | gap | unverified | reads empty |
 | field | `Index` | 1 (1) | — | gap | unverified | reads empty |
 | field | `Lyrics` | 1 (3) | — | gap | unverified | reads empty |
@@ -446,3 +437,4 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `visualization_tray` | 1 (1) | — | gap | unverified |  |
 | form | `visualizationform` | 1 (1) | — | gap | unverified | answered elsewhere in 1 skins |
 | form | `window_conf` | 1 (1) | — | gap | unverified |  |
+| script-member | `copytoclipboard` | 23 (34) | — | gap | unverified | the host bridge drops `CopyToClipboard` (`AIMPSkinScript+HostBridge`): a script's copy does nothing |

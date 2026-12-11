@@ -28,25 +28,34 @@ enum AIMPSkinTemplate {
         return parser.text(until: [])
     }
 
-    /// The fields and calls `template` names, as the parser reads them (`IN` of `%IN.`, `IF` of
-    /// `%IF(…)`), nested ones too.
-    static func fieldNames(in template: String) -> Set<String> {
-        let chars = Array(template)
-        var names: Set<String> = [], at = 0
-        while at < chars.count {
-            if chars[at] == "%" { at += 1; names.insert(name(in: chars, at: &at)) } else { at += 1 }
-        }
-        return names
+    /// A field (`%IN`, `%T`) or a call (`%IF(`) a template names, as the parser reads it.
+    struct Field: Hashable {
+        let name: String
+        let isCall: Bool
     }
 
-    /// Whether a name `fieldNames(in:)` gives is a field or call this engine reads, or a text
-    /// provider's input (`%Value1`, `%TextValue1`); one it does not reads empty (the static demand
-    /// index's `field` rows).
-    static func knows(_ name: String) -> Bool {
-        let lowered = name.lowercased()
-        if lowered.range(of: "^(text)?value[0-9]+$", options: .regularExpression) != nil { return true }
+    /// The fields and calls `template` names, as the parser reads them (`IN` of `%IN.`, `IF` of
+    /// `%IF(…)`), nested ones too.
+    static func fieldNames(in template: String) -> Set<Field> {
+        let chars = Array(template)
+        var fields: Set<Field> = [], at = 0
+        while at < chars.count {
+            if chars[at] == "%" {
+                at += 1
+                let field = name(in: chars, at: &at)
+                fields.insert(Field(name: field, isCall: at < chars.count && chars[at] == "("))
+            } else { at += 1 }
+        }
+        return fields
+    }
+
+    /// Whether `field` is one this engine reads: a field's value, a text provider's input (`%Value1`,
+    /// `%TextValue1`), or a call. One it does not reads empty (the static demand index's `field` rows).
+    static func knows(_ field: Field) -> Bool {
+        let lowered = field.name.lowercased()
+        if !field.isCall, lowered.range(of: "^(text)?value[0-9]+$", options: .regularExpression) != nil { return true }
         let parser = Parser(chars: [], host: AIMPSkinHostState(), variables: [:], value: nil)
-        return parser.value(of: name) != nil || parser.call(lowered, []) != nil
+        return field.isCall ? parser.call(lowered, []) != nil : parser.value(of: field.name) != nil
     }
 
     /// The name of a field or call starting at `at`, which moves past it: its letters and digits.

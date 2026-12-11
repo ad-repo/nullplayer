@@ -134,9 +134,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     func templateFingerprint(_ template: String) -> Int {
         var hasher = Hasher()
         let fields = AIMPSkinTemplate.fieldNames(in: template)
-        if fields.contains(where: { $0.lowercased() == "in" }) { hasher.combine(playlistIndex) }
-        if fields.contains("TC") { hasher.combine(timeOfDay) }
-        if fields.contains("DC") {
+        if fields.contains(where: { $0.name.lowercased() == "in" }) { hasher.combine(playlistIndex) }
+        if fields.contains(where: { $0.name == "TC" }) { hasher.combine(timeOfDay) }
+        if fields.contains(where: { $0.name == "DC" }) {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
         }
         for text in [title, artist, album, genre, fileType, fileName, fileDirectory] { hasher.combine(text) }

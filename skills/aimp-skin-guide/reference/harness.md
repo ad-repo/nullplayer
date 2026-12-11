@@ -26,7 +26,7 @@ The catalog is <https://www.aimp.ru/?do=catalog>; each skin page links a `*_full
 | `AIMP_RENDER_TARGETS` | `1`: print every click target as `TARGET <name> <kind> x,y wxh [right=<kind>]`, topmost last; `right=` is what a right-click does. |
 | `AIMP_RENDER_CLICK` | A control name: print what a click on it does: `CLICK <name> handler=<h> actions=[…]` for script handlers, `down=[…] held=[…] up=[…]` for press-and-hold handlers, and for counters the actions of the scripts that react. |
 | `AIMP_RENDER_WHEEL` | `<control>:<notches>;…` (an empty control: the form's bare face): turn the wheel through a real `AIMPSkinMainView` and print `WHEEL <name> <n>: <kind> asked=[provider=value…, actions] counters=[name old->new] pages=[group->page]`. |
-| `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control, play 2 s, stop, play, next track, pause, press them all again. Runs only with `AIMP_RENDER_OUT` set. "Safe" is a click target of kind action (less `acMainExit`, `acMainOpenFiles`, `acMainOpenFolder`, `acOptions`, `acOptionSkins`, `acMainAbout`, `acMLAddFiles`, `acMainMinimize`), page, handler, counter, toggle, set-value or pick: knobs, sliders, seek bars, lists, menus and search boxes are never pressed. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count); `clicked` counts presses, every safe target once per pass, so twice the safe targets: `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
+| `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control, play 2 s, stop, play, next track, pause, press them all again. Runs only with `AIMP_RENDER_OUT` set. "Safe" is a click target of kind action (less `acMainExit`, `acMainOpenFiles`, `acMainOpenFolder`, `acOptions`, `acOptionSkins`, `acMainAbout`, `acMLAddFiles`, `acMainMinimize`), page, handler, counter, toggle, set-value or pick: knobs, sliders, seek bars, lists, menus and search boxes are never pressed. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count); `clicked` counts presses, every safe target once per pass, so twice the safe targets, unless a loop stops the run (`pressAll` then skips the rest, and `clicked` is less): `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
 | `AIMP_RENDER_MAIN` | `1`: two seconds of a playing deck run as the app runs it, in real time: scripts and frames on the AIMP queue, a tick every thirtieth of a second. Prints `MAIN frames= cpu=<ms>/frame`, the main thread's CPU time per frame: what the skin costs the app's main thread. (`LIVE`'s `avg` runs scripts and frames inline, so it measures their work, not main's.) |
 | `AIMP_ACTION_TRACE` | `1`, on the running app (not the probe): log every action a skin asks of the player as `[aimp/action] <action> at <seconds> s` — the quickest way to see whether a key, timer or script reached the engine at all. |
 | `AIMP_RENDER_HIT` | `x,y;x,y…` in skin pixels: print `HIT x,y <target>` for each, through the window's own hit test. |
@@ -103,7 +103,7 @@ black-box only: no AIMP code is read or decompiled. Capture its windows, never t
 | `downloads/aimp_5.40.2731_w64_no-installer.zip` | the build: v5.40.2731 (12.11.2026), 64-bit, no installer. sha256 `46eefcf1aaf62b50aecc9fc31552775897f2b952918d2c13d677ca2d1cd7b681`. aimp.ru publishes hashes for its installers only, so this one was taken at download (2026-12-10) |
 | `aimp-pristine/` | the unpacked zip, untouched |
 | `prefix/` | the Wine prefix; AIMP in `drive_c/AIMP`, test skins in `drive_c/AIMP/Skins` |
-| `winewins` | `scripts/sonique_winewins.swift` compiled unchanged: it lists every window owned by Wine (`id x y w h title`) |
+| `winewins` | `scripts/sonique_winewins.swift` compiled: it lists every window owned by Wine (`id x y w h title`), or with process ids as arguments only those processes' windows (`aimp_oracle.sh` passes AIMP.exe's) |
 
 **Applying a skin.** AIMP has no command line for it. The portable build (`AIMP.ini`'s `UserMode=0`)
 keeps its profile in `drive_c/AIMP/Profile/`. Before launch, write `Skin=<file name>` (for example
@@ -127,7 +127,10 @@ reading of the old format, a reference for the `.acs3` importer.
 **`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
 writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> <title>`
 for each. It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
-`Skins/` and then in `Profile/Skins/`.
+`Skins/` and then in `Profile/Skins/`. It captures only AIMP.exe's windows (Sonique's, if it is up too,
+are left out), and only windows at least 100 × 60 pixels: a smaller one, such as a 69 × 23 tooltip, is
+not captured, so capture it by hand with `screencapture -l`. The exit status is 1 when a skin is not
+found, a capture fails, or a skin shows no window.
 
 **Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the area that window
 covers, any AIMP window over it included (the Kenwood deck's capture shows its playlist on top). Move
@@ -164,7 +167,7 @@ What every skin asks of the player, and what NullPlayer answers, without opening
 ```bash
 scripts/aimp_feature_index.sh <out> [--corpus <dir>] [--allow-dirty]   # <out>/features.tsv, ~2 min
 scripts/aimp_demand.sh <out>/features.tsv > demand.tsv                  # ranked by reach
-scripts/aimp_demand.sh <out>/features.tsv --check reference/function-map.md
+scripts/aimp_demand.sh <out>/features.tsv --check skills/aimp-skin-guide/reference/function-map.md
 ```
 
 - **`AIMPStaticDemandTests`** (opt-in, `AIMP_FEATURES_OUT`) loads each skin, walks its controls,
@@ -177,8 +180,11 @@ scripts/aimp_demand.sh <out>/features.tsv --check reference/function-map.md
 - **`implemented`** is the engine's own predicate: `AIMPAction.isHandled`; a provider whose link
   resolves to something other than `AIMPSkinSource.value`, that a control moves, or that a display
   drawing itself takes (spectrum, EQ curve, cover, waveform), never a sound effect;
-  `AIMPSkinPopup` (`player-menu` where NullPlayer's own menu opens instead);
-  `AIMPSkinTemplate.knows`. An action's `isHandled` is an upper bound: the map's `mapped` rows are
+  `AIMPSkinPopup` (`player-menu` where NullPlayer's own menu opens instead; `no` for a dimmed
+  popup that opens nothing); a named `PopupMenu` the control's input never opens is a `no` menu row;
+  `AIMPSkinTemplate.knows`, per form (`%Time` a field, `%time(` a call: two rows). A provider whose
+  source is the sleep timer reads 0 and is `no`; `CopyToClipboard` is a `script-member` `no`, since the
+  bridge drops it (batching calls are answered: they change nothing NullPlayer draws). An action's `isHandled` is an upper bound: the map's `mapped` rows are
   each traced to their case in `AIMPSkinAudioEngineHost.perform` or `AIMPSkinMainView.perform`.
 - **`aimp_feature_index.sh`** refuses a dirty tree unless `--allow-dirty`, and checks every archive
   has a `load` row. **`aimp_demand.sh --check`** fails on an unanswered feature with no map row, or a
