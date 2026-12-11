@@ -227,6 +227,50 @@ final class MCPServerTests: XCTestCase {
         guard case .failed(500) = MCPStdioBridge.outcome(status: 500, body: nil) else { return XCTFail("500") }
     }
 
+    func testASkinPickWaitsOnlyForASkinFileAndKnowsItByPathOrName() throws {
+        let aimp = NSMenuItem(title: "Black Glass", action: #selector(MenuActions.selectAIMPSkin(_:)), keyEquivalent: "")
+        aimp.representedObject = "Black Glass"
+        let isAIMP = try XCTUnwrap(MCPSkinLoad.picked(aimp))
+        XCTAssertTrue(isAIMP("/Skins/AIMP/black glass.acs5"), "a named family matches the file name, any case")
+        XCTAssertFalse(isAIMP("/Skins/AIMP/Black Glass 2.acs5"))
+
+        let wal = NSMenuItem(title: "Bach", action: #selector(MenuActions.selectWinampModernSkin(_:)), keyEquivalent: "")
+        wal.representedObject = URL(fileURLWithPath: "/Skins/Bach.wal")
+        let isWal = try XCTUnwrap(MCPSkinLoad.picked(wal))
+        XCTAssertTrue(isWal("/Skins/Bach.wal"))
+        XCTAssertFalse(isWal("/Other/Bach.wal"), "a .wal is known by its archive path")
+
+        let classic = NSMenuItem(title: "aquamp", action: #selector(MenuActions.selectClassicSkin(_:)), keyEquivalent: "")
+        classic.representedObject = URL(fileURLWithPath: "/Skins/aquamp.wsz")
+        XCTAssertNil(MCPSkinLoad.picked(classic), "a Classic skin has loaded when the click returns")
+    }
+
+    func testAllSetsEveryRowOfTheGroupOnceAndLeavesTheRestAlone() async throws {
+        final class Windows: NSObject {
+            var shown: [String: Bool] = ["Playlist": true, "EQ": true, "Stuck": true, "Shadows": true]
+            @objc func flip(_ sender: NSMenuItem) { if sender.title != "Stuck" { shown[sender.title]?.toggle() } }
+        }
+        let windows = Windows()
+        let menu: @MainActor () -> NSMenu = {
+            let menu = NSMenu()
+            for title in ["Playlist", "EQ", "Stuck", "Shadows"] {
+                let item = NSMenuItem(title: title, action: #selector(Windows.flip(_:)), keyEquivalent: "")
+                item.target = windows
+                item.state = windows.shown[title]! ? .on : .off
+                item.tag = title == "Shadows" ? 0 : ContextMenuBuilder.windowToggleTag
+                menu.addItem(item)
+            }
+            return menu
+        }
+        let reply = try await MCPMenu.setAll({ $0.item.tag == ContextMenuBuilder.windowToggleTag }, to: false,
+                                             menu: menu, settle: { _ in "" })
+        XCTAssertEqual(reply, "Done: hid Playlist, EQ, Stuck.", "a row that never changes is fired once, not forever")
+        XCTAssertEqual(windows.shown, ["Playlist": false, "EQ": false, "Stuck": true, "Shadows": true])
+        let again = try await MCPMenu.setAll({ $0.item.tag == ContextMenuBuilder.windowToggleTag && $0.item.title != "Stuck" },
+                                             to: false, menu: menu, settle: { _ in "" })
+        XCTAssertEqual(again, "Nothing to change.")
+    }
+
     func testMenuRowsSkipDialogsAndFilterByTextOrTick() {
         let menu = NSMenu()
         let skins = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")

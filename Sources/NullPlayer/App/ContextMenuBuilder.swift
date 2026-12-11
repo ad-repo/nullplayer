@@ -306,6 +306,7 @@ class ContextMenuBuilder {
                                   action: #selector(MenuActions.toggleWinampModernSkinMenuEntry(_:)),
                                   keyEquivalent: "")
             item.target = MenuActions.shared
+            item.tag = windowToggleTag
             item.representedObject = entry.target
             item.state = entry.isOn ? .on : .off
             item.isEnabled = entry.isEnabled
@@ -736,8 +737,13 @@ class ContextMenuBuilder {
         return buildWindowItem(title, visible: onScreen, action: action, enabled: !onScreen)
     }
 
+    /// The tag every Windows-menu row that shows or hides a window carries, so a reader of the menu
+    /// (the MCP `window` tool) tells windows from the settings that share the menu.
+    static let windowToggleTag = 0x57494E
+
     private static func buildWindowItem(_ title: String, visible: Bool, action: Selector, enabled: Bool = true) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.tag = windowToggleTag
         item.target = MenuActions.shared
         item.state = visible ? .on : .off
         item.isEnabled = enabled
