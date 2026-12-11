@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A55.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A56.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done. Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -419,3 +419,15 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
   Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
   captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.
+- **A55. The AIMP 5.40 oracle can't be rebuilt** (tooling review, 2026-12-01). The skill and rows 20,
+  23, 27, 44–47 cite measurements made in AIMP 5.40 under Wine. No install exists on this machine,
+  and nothing documents one. Wine itself is here (`~/Applications/Wine Devel.app`, the Sonique
+  oracle's). **Done when** `reference/harness.md` has a § *Rebuilding the oracle install* like
+  `sonique-skin-guide/reference/harness.md`'s (its own prefix under
+  `Application Support/NullPlayer/AIMPOracle`, the AIMP 5.40 installer, the skins folder) and one
+  earlier measurement is reproduced from it.
+  Closed 2026-12-10: `reference/harness.md` § *The oracle* and § *Rebuilding the oracle install*
+  (AIMP v5.40.2731, the 64-bit no-installer zip: no wizard; the 32-bit build shows no window under
+  Wine 11.18), `scripts/aimp_oracle.sh` opens a skin by writing `[Skins] Skin=` in the portable
+  profile's `AIMP.ini` before launch. Reproduced: hovering Aurorae v1.6's `MenuBtn` shows AIMP's
+  tooltip "Main menu", as `menuHints` has it.

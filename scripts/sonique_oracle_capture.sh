@@ -8,12 +8,12 @@
 # (never the full screen). Sonique windows appear over the user's screen while this runs.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+source "$HERE/lib/oracle.sh"
 ORACLE=${SONIQUE_ORACLE:-"$HOME/Library/Application Support/NullPlayer/SoniqueOracle"}
 WINE=${SONIQUE_WINE:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wine"}
 export WINEPREFIX="$ORACLE/prefix" WINEDEBUG=-all
 WINEWINS="$ORACLE/winewins"
 
-nap() { perl -e "select(undef,undef,undef,$1)"; }
 sq() { "$WINE" 'C:\Sonique\Sonique.exe' "$@" >/dev/null 2>&1; }
 
 [ -x "$WINE" ] || { echo "no Wine at $WINE (see reference/harness.md § The oracle)" >&2; exit 1; }

@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  A50 (the archive keeps the count).
+  kept in the archive (A56 when this was written).
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
@@ -18,7 +18,8 @@ is decided here.
    browser, which has its own tabs, search and row menus. These skin controls are left inert:
    - `pmMLGroupingPresets` (AIMP's grouping presets) and `pmMLDelete` (remove from library), and the
      tree's and table's own right-click menus (`pmMLGroupingTree`, `pmMLTable`): a key naming one
-     is dimmed, shows the "Not available in NullPlayer" tooltip, and opens nothing;
+     is dimmed, shows the "Not available in NullPlayer" tooltip, and opens nothing. Measured: 266,
+     264, 266 and 266 skins (and `pmMLTableViews` 217; `function-map.md`);
    - a skin search box bound to `MLTable` or `MLGroupingTree`: drawn empty, takes no click;
    - read-outs of `MLTable` `Count`/`Duration`/`Size` and of `GroupingPresets`: read nothing, so
      a library window's status line shows `0 / 0:00:00 / 0.00 MB` and its grouping caption is
@@ -68,10 +69,63 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-1. **Actions with no NullPlayer equivalent:** record (`acPlayerRadioCapture`, 28 skins), A–B repeat
-   (8), tag editor, converter, the TrueBass/reverb/echo/chorus/flanger/enhancer knobs. Stay
-   no-ops unless NullPlayer gains them.
-2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. TC-MR2's skin-drawn
+### Measured by the static index (66–75)
+
+Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+§ *Corpus measurement*); each figure is skins (uses), and every name is a row of
+`reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
+
+66. **Keys with no `Hint` show no tooltip** (777 skins; 74 actions). AIMP 5.40 titles such a key by
+    its action, hotkey included: IZOT's `StopBtn` shows "Stop playback", its `PrevBtn` "Previous
+    track (F1)" (`harness.md` § *The oracle*, hover). `AIMPSkinDataflow.hint` returns nil without a
+    `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
+    459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
+    220V AIO v1.0.0, 3,5''.
+67. **Recording the playing stream** (`acPlayerRadioCapture`, 599 skins (2,371); `…SingleTrack` 3),
+    the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
+    keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
+    Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
+68. **AIMP's scheduler as the sleep timer** (mappable to `SleepTimerManager`): `acOptionShutdown` 465
+    (998), `prvSleepTime.Flashing` 158, `pmStopOptions` 112 (opens the player menu),
+    `acPlayerStopAtEnd` 29, `acPlayerPauseOnNextTrack` 4; the timer's read-out reads 0
+    (`AIMPSkinHostState`). What `acOptionShutdown` opens in AIMP is unverified. Samples: 220V AIO
+    v1.0.0, 4X, 8-bit v21.
+69. **The sound-effect knobs** (gap): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvTrueBass`
+    160, `prvEnhancer` 149, `prvChorus` 138 (their `Action` pins). Seen in AIMP 5.40: the wheel over
+    IZOT's `TrueBassSlider…` sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1, and Kenwood KX-800's ENHANCER
+    knob sets `Enhancer`. NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait
+    on effects in the audio engine.
+70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
+    and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
+    Negative, A4.
+71. **The visualization's state and menu**: `prvVisual.DisplayValue` gating a key's or display's
+    `Visibility` reads 0 (78 skins; the displays it feeds draw NullPlayer's analyzer, 358 skins);
+    `prvVisual.ContextMenu` (243) opens the player menu, not a visualization menu. Samples: -Flo-4K,
+    A4, Ace of Hz; 4X, 7themes.
+72. **EQ values a skin reads**: `prvEqualizer.Curve` 174 (an `EqualizerDisplay`'s `Action`, not
+    followed; the curve is drawn), `prvEqualizer.Preset` 73 (EQ profiles), a band read as a value
+    ~47 (moving it works), `Preamp` 19. Samples: 4X, 8-bit v21; 7themes, AIMP Bento.
+73. **Smaller mappable actions**, by reach: `acPlaylistShowPlayable` 85 (scroll to the playing
+    track), `acVisualFullScreen` 37, playlist save and open (`acPlaylistSave` 22,
+    `acPlaylistSaveAsTrackList` 19, `acMainAddPlaylist` 17, `acMainOpenPlaylist` 5), ratings
+    (`acPlayableFileSetMark0`–`5`, 18), the queue (`acQueueManager` 15,
+    `acPlaylistRemoveSelectedFromQueue` 7, `acQueueClear` 6, `acPlaylistAddSelectedToQueue` 4),
+    `acMainOpenFolder` 13, `acPlayableFileFindInML` 13, `acMainDSPManagerVolumeNormalization` 9.
+74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
+    `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
+    unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
+75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands):
+    bookmarks (`prvBookmarks.ContextMenu` 366), A–B repeat (`acPlayerRepeatPartAB` 122, the old
+    Next 1's "8"), the audio converter (`acUtilsAudioConverter` 41, `acSendToAudioConverter` 31; in
+    AIMP 5.40's Utilities menu), the library's sources and scan task (`prvMusicLibraryManager.*` 264;
+    the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
+    fewer).
+
+### Earlier items
+
+2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
+   opened): `QFI`, `TrayControl` and `DropWheel` 434 skins each, `TrayControlFlow` 212,
+   `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
 3. **Modern skins** (Soot): `AutoHide`, `LayoutSplitView`, `BlurredGlass`, colouration.
@@ -83,6 +137,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
    which of A4 3.2's layouts, Telos, Fantasy, M5 and Red Bias still need it.
 7. **Corpus gaps** (`Corpus survey` above): AIMP's own dialogs (`ApplySkin` and
    `ExecuteColorPicker` finish as no-ops: a colour picker and switching to another AIMP skin by name).
+   Measured: one skin uses each, Red Bias.
  8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
     - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
       `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
@@ -112,8 +167,9 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     NullPlayer draws it untinted. M5 (1246) shows its light panels behind its dark-theme text, so the
     info window's title and the bottom bar's icons vanish.
 14. **Captions a script sets:** Telos's options form shows `@Lng:48;`, `@Lng:49;`, `@Lng:1;`; text a
-    script assigns does not go through the `@Lng:` expander. Bliss AIO's status line lacks its
-    `%Bitrate` (a template field not resolved).
+    script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
+    AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
+    finds `%Bitrate` known (`AIMPSkinTemplate.knows`), so recheck that half on screen.
 15. **Sizing left from review round 3 (C1):** `AIMPSkinRenderer`'s natural-size search, the AIMP 3.0
     translator's synthetic `SizeMinimal` and the list-growth loop are still separate from the one
     measure; Arctur (×3) leaves the natural size before a docked form's minimum is applied.
@@ -268,13 +324,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. **Done when**
     the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
     to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
-50. **The AIMP 5.40 oracle can't be rebuilt** (tooling review, 2026-12-01). The skill and rows 20,
-    23, 27, 44–47 cite measurements made in AIMP 5.40 under Wine. No install exists on this machine,
-    and nothing documents one. Wine itself is here (`~/Applications/Wine Devel.app`, the Sonique
-    oracle's). **Done when** `reference/harness.md` has a § *Rebuilding the oracle install* like
-    `sonique-skin-guide/reference/harness.md`'s (its own prefix under
-    `Application Support/NullPlayer/AIMPOracle`, the AIMP 5.40 installer, the skins folder) and one
-    earlier measurement is reproduced from it.
 51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
     corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
     download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
@@ -290,7 +339,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     importing `Minimal.zip` (catalog id 504) installs and shows the skin.
 53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
     `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
-    matrix over about 20 skins; and check them against AIMP 5.40 (needs row 50). Playlist navigation
+    matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
     already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
     Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
     confirmed defect is a row of its own.
@@ -308,7 +357,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     shadow's outside where the rim looks like the edge (Gravity – New Year AIO, Vega AIO,
     WMP12Basit/BS, Rubin, MG_1.1; today's rule snaps past the rim). **Done when** Crysis docks band
     to band and every other moved window is checked against its catalog screenshot or AIMP 5.40
-    (row 50).
+    (`reference/harness.md` § *The oracle*).
 55. **A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
     picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
     but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the
@@ -383,3 +432,9 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
     them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
     matches an AIMP 5.40 capture of the small view.
+76. **The function map can't be regenerated from the repository** (PR #971 CodeRabbit round,
+    2026-12-11). `reference/function-map.md`'s rows were generated from `aimp_demand.sh`'s output
+    by a script kept outside the repository, whose `notes` table holds each row's counterpart,
+    status, oracle and note. After a re-measure, rows can only be edited by hand, and
+    `aimp_demand.sh --check` guards coverage, not the reach column. **Done when** the generator is
+    checked in under `scripts/` with its notes, and the map's rows are its output.

@@ -130,8 +130,11 @@ final class AIMPCorpusLoadTests: XCTestCase {
     static func format(_ url: URL) -> String { url.pathExtension.lowercased() }
 
     static func sha256(of url: URL) throws -> String {
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        sha256(try Data(contentsOf: url, options: .mappedIfSafe))
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     static func baseline() throws -> [String: (outcome: Outcome, scriptsRan: Int)] {

@@ -70,10 +70,36 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("a[%TN]i[%IN]c[%DC]", host: host), "a[]i[101]c[]", "untagged reads empty")
     }
 
-    /// The fields a template names, read as the parser reads them: letters and digits, nested too.
+    /// The fields a template names, read as the parser reads them: letters and digits, nested too, a
+    /// call marked by the `(` after it.
     func testFieldNamesAreReadAsTheParserReadsThem() {
-        XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "%in. %IF(%TC,%Info,)%IN2 %DC"), ["in", "IF", "TC", "Info", "IN2", "DC"])
+        typealias Field = AIMPSkinTemplate.Field
+        XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "%in. %IF(%TC,%Info,)%IN2 %DC"), [
+            Field(name: "in", isCall: false), Field(name: "IF", isCall: true), Field(name: "TC", isCall: false),
+            Field(name: "Info", isCall: false), Field(name: "IN2", isCall: false), Field(name: "DC", isCall: false),
+        ])
         XCTAssertEqual(AIMPSkinTemplate.fieldNames(in: "no fields"), [])
+    }
+
+    /// A field or call the parser reads, a text provider's input, or neither (which reads empty, as
+    /// a known field with nothing to show also does). A bare name is a field, not the call of that name.
+    func testKnowsTheFieldsAndCallsItReads() {
+        typealias Field = AIMPSkinTemplate.Field
+        for name in ["T", "TN", "in", "PlayCount", "Lyricist", "UserTemplate2", "TextValue3", "Value1"] {
+            XCTAssertTrue(AIMPSkinTemplate.knows(Field(name: name, isCall: false)), name)
+        }
+        for name in ["IF", "ifequal", "replace"] {
+            XCTAssertTrue(AIMPSkinTemplate.knows(Field(name: name, isCall: true)), name)
+        }
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "time", isCall: false)), "time is a call, not a field")
+        XCTAssertTrue(AIMPSkinTemplate.knows(Field(name: "time", isCall: true)))
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "Title", isCall: true)), "a field read as a call reads its argument")
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "Chapter", isCall: false)))
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "Info", isCall: false)))
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "t", isCall: false)))
+        XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "Value", isCall: false)))
+        let host = AIMPSkinHostState()
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Chapter][%Nope(x,y)]", host: host), "[][x]", "unknown fields read empty, unknown calls their first argument")
     }
 
     func testTextTemplatesSplitAndMeasureAsAIMPCounts() {

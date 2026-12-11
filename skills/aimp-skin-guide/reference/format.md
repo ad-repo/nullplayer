@@ -26,6 +26,8 @@ after the block.
 | `.acs4proj` | `ACSJ`, as `.acs4` with the marker in plain text | none | `u32` count, then inline entries `{ name, u32 size, bytes }` |
 | `.acs` (AIMP 2) | `ACSP`, `u8` version (2 or 3), name (32 bytes) and author (35), NUL-padded, Windows-1251; `u32` entry count at `0x48` | none | no metadata block; one zlib stream from `0x4C`: entries back to back, `{ name, u32 size, bytes }`, the name 32 NUL-padded bytes (version 2) or a `u8` length and the name (version 3) |
 
+The `.acs4` zlib stream's Adler-32 trailer matches its data in only 49 of the corpus's 193 `.acs4`: read the stream as raw DEFLATE after its 2-byte header and ignore the trailer.
+
 Readers before 2026-11-02 read the strings as big-endian from one byte earlier, which matches for
 Latin-1 text under 256 characters only: Cyrillic names and long descriptions broke it.
 
