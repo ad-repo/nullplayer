@@ -85,42 +85,41 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
     keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
     Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
-68. **AIMP's scheduler as the sleep timer** (mappable to `SleepTimerManager`): `acOptionShutdown` 465
-    (998), `prvSleepTime.Flashing` 158, `pmStopOptions` 112 (opens the player menu),
-    `acPlayerStopAtEnd` 29, `acPlayerPauseOnNextTrack` 4; the timer's read-out reads 0
-    (`AIMPSkinHostState`). What `acOptionShutdown` opens in AIMP is unverified. Samples: 220V AIO
+68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
+    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
+    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
+    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
+    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
     v1.0.0, 4X, 8-bit v21.
-69. **The sound-effect knobs** (gap): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvTrueBass`
-    160, `prvEnhancer` 149, `prvChorus` 138 (their `Action` pins). Seen in AIMP 5.40: the wheel over
-    IZOT's `TrueBassSlider…` sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1, and Kenwood KX-800's ENHANCER
-    knob sets `Enhancer`. NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait
-    on effects in the audio engine.
+69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap, **deferred** by the maintainer,
+    2026-12-11): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvChorus` 138 (their `Action`
+    pins). NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait on effects in
+    the audio engine. True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and Kenwood
+    KX-800) are the WOW effect's TruBass and WOW levels now (the maintainer's assignment,
+    2026-12-11, `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+    `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
-71. **The visualization's state and menu**: `prvVisual.DisplayValue` gating a key's or display's
-    `Visibility` reads 0 (78 skins; the displays it feeds draw NullPlayer's analyzer, 358 skins);
-    `prvVisual.ContextMenu` (243) opens the player menu, not a visualization menu. Samples: -Flo-4K,
-    A4, Ace of Hz; 4X, 7themes.
-72. **EQ values a skin reads**: `prvEqualizer.Curve` 174 (an `EqualizerDisplay`'s `Action`, not
-    followed; the curve is drawn), `prvEqualizer.Preset` 73 (EQ profiles), a band read as a value
-    ~47 (moving it works), `Preamp` 19. Samples: 4X, 8-bit v21; 7themes, AIMP Bento.
-73. **Smaller mappable actions**, by reach: `acPlaylistShowPlayable` 85 (scroll to the playing
-    track), `acVisualFullScreen` 37, playlist save and open (`acPlaylistSave` 22,
-    `acPlaylistSaveAsTrackList` 19, `acMainAddPlaylist` 17, `acMainOpenPlaylist` 5), ratings
-    (`acPlayableFileSetMark0`–`5`, 18), the queue (`acQueueManager` 15,
-    `acPlaylistRemoveSelectedFromQueue` 7, `acQueueClear` 6, `acPlaylistAddSelectedToQueue` 4),
-    `acMainOpenFolder` 13, `acPlayableFileFindInML` 13, `acMainDSPManagerVolumeNormalization` 9.
+71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
+    `Visibility` reads 0 (78 skins; the displays it feeds draw NullPlayer's analyzer, 358 skins).
+    Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
+    a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
+    Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.
+72. **The EQ preset's name reads empty** (`prvEqualizer.Preset` as a `DisplayValue`, 60 uses): a
+    skin's preset label shows nothing. The rest of the row is wired (the maintainer's assignment,
+    2026-12-11, `docs/aimp/control-assignments.md`): the curve's `Action` opens the Equalizer, the
+    preset key opens the presets menu, `Auto` switches EQ Profiles, and bands and preamp read as
+    values (0–100). Samples: 7themes, AIMP Bento.
 74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
     `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
     unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
-75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands):
-    bookmarks (`prvBookmarks.ContextMenu` 366), A–B repeat (`acPlayerRepeatPartAB` 122, the old
-    Next 1's "8"), the audio converter (`acUtilsAudioConverter` 41, `acSendToAudioConverter` 31; in
-    AIMP 5.40's Utilities menu), the library's sources and scan task (`prvMusicLibraryManager.*` 264;
-    the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
-    fewer).
-
+75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
+    library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
+    Last.fm (`prvScrobbler.*` 19), recording (row 67), four sound effects (row 69). Bookmarks, A–B
+    repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
 ### Measured against AIMP 5.40 (77–86)
 
 Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
