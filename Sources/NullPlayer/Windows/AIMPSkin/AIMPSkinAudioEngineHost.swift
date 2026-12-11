@@ -364,6 +364,8 @@ final class AIMPSkinAudioEngineHost {
         case .playRow(let index):
             if engine.playlist.indices.contains(index) { engine.playTrack(at: index) }
         case .set(let provider, let value): set(provider, to: value)
+        // The window controller places forms itself (`AIMPSkinMainWindowController.makeRuntime`); none reaches here.
+        case .place: break
         }
     }
 

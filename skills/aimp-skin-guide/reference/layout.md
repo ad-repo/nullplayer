@@ -281,6 +281,24 @@ Bias's `Execute(var ALayout: Integer)`). `var X: T = v` and parameter defaults (
 start at their value. Host calls for things NullPlayer lacks finish neutrally: `ExecuteColorPicker`
 reads as cancelled, `ApplySkin` and `Randomize` do nothing, `IsFadingEnabled` is false.
 
+A form's window is a script's to read and place by `Left`, `Top`, `Width` and `Height` on the form's
+name (`AIMPMainForm` or a companion), in skin pixels on its screen's visible area, of its canvas, as
+AIMP's window is the canvas. `Get` reads the place the window gave when the job was asked for
+(`AIMPSkinHostState.places`, taken with the rest of the host state; a form with no window yet reads
+0), so a `Set` does not read back until a job asked for after the window carried it out: not later
+in the same job, nor in one already waiting on the AIMP queue (`AIMPSkinScriptScheduler`). `Set` asks `AIMPSkinCommand.place`, which the window controller
+carries out, never the player: the deck's view moves the deck (brought back within reach of a
+screen) or sizes it (`AIMPSkinSizing.scripted`: at least its natural size, at most the skin's
+`SizeMaximal`, else the screen, since a canvas is a bitmap; a fixed form keeps the size through
+refits and the store keeps it), and a companion's move is kept as its place from the deck
+(`AIMPSkinFormWindowMaterializer.place`), so a form not shown yet opens there. Of anything that is no
+form, these four are properties as any other. Flo 4K widens its 24-px bar to the screen this way
+(`(Left + Width / 2) * 2` of the bar its first show centres, kept with `ConfigSet`); Pioneer RT-707
+and its family set their playlist over the deck at load (the deck's corner +423, +87); the size
+setters of Soot, M5, Red Bias and A4 run on their theme and restore keys. `CurrentDPI` reads 96: a
+skin pixel is AIMP's at 96 DPI (Flo divides by `CurrentDPI / 96`). How AIMP counts these on a
+multi-monitor desktop is unmeasured.
+
 A script's operators are a binding expression's (`AIMPSkinExpression.Operator.apply`), with
 text on top: `+` joins text, `in` tests a set, and a comparison compares text unless a number
 meets a number or text that reads as one (`'1.0' = 1`), as Delphi's variants do. A zero divisor

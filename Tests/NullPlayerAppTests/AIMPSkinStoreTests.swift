@@ -49,4 +49,17 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertEqual(AIMPSkinStore(defaults: defaults).skin("Deck").offset(window: "Speaker"), CGPoint(x: 1, y: -2))
         XCTAssertEqual(defaults.dictionary(forKey: "aimpFormCanvasPlaces") as? [String: [Double]], ["4:deck|speaker": [1, -2]])
     }
+
+    /// What a skin's scripts keep with `ConfigSet` is kept per skin, as AIMP keeps it; a skin's first
+    /// show is told once.
+    func testScriptConfigAndTheFirstShowArePerSkin() {
+        let store = AIMPSkinStore(defaults: scopedDefaults())
+        XCTAssertEqual(store.skin("Flo").config, [:])
+        store.skin("Flo").setConfig(["Display_Ok": "1", "Display_Width": "1800"])
+        XCTAssertEqual(store.skin("Flo").config, ["Display_Ok": "1", "Display_Width": "1800"])
+        XCTAssertEqual(store.skin("Other").config, [:])
+        XCTAssertTrue(store.skin("Flo").takeFirstShow())
+        XCTAssertFalse(store.skin("Flo").takeFirstShow())
+        XCTAssertTrue(store.skin("Other").takeFirstShow())
+    }
 }

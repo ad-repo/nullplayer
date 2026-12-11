@@ -35,7 +35,7 @@ struct AIMPSkinStore {
             setRecord(values, Keys.visibility, SkinWindowStore.skinKey(name))
         }
 
-        /// The size the user last gave form `form` (nil: the main form), in skin pixels.
+        /// The size the user last gave form `form` (nil: the main form), or a script a fixed one, in skin pixels.
         func size(form: String?) -> CGSize? {
             (record(Keys.sizes, SkinWindowStore.windowKey(name, form ?? "")) as String?).map(NSSizeFromString)
                 .flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
@@ -51,6 +51,20 @@ struct AIMPSkinStore {
         }
 
         func setVisualMode(_ mode: AIMPVisualMode) { setRecord(mode.rawValue, Keys.visualModes, SkinWindowStore.skinKey(name)) }
+
+        /// What the skin's scripts keep with `ConfigSet`, as AIMP keeps it from one session to the
+        /// next: Flo 4K works the screen's width out once, under its own `Display_Ok`, and reads it back.
+        var config: [String: String] { record(Keys.config, SkinWindowStore.skinKey(name)) ?? [:] }
+
+        func setConfig(_ config: [String: String]) { setRecord(config, Keys.config, SkinWindowStore.skinKey(name)) }
+
+        /// True the first time the skin is shown, and from then on false: AIMP opens a skin's main form
+        /// centred on its screen then, which Flo 4K's load script works the screen's width out from.
+        func takeFirstShow() -> Bool {
+            guard (record(Keys.shown, SkinWindowStore.skinKey(name)) as Bool?) != true else { return false }
+            setRecord(true, Keys.shown, SkinWindowStore.skinKey(name))
+            return true
+        }
 
         private func record<Value>(_ key: String, _ id: String) -> Value? {
             defaults.dictionary(forKey: key)?[id] as? Value
@@ -68,6 +82,8 @@ struct AIMPSkinStore {
         static let visibility = "aimpWindowVisibility"
         static let sizes = "aimpSkinSizes"
         static let visualModes = "aimpVisualModes"
+        static let config = "aimpScriptConfig"
+        static let shown = "aimpSkinsShown"
     }
 }
 

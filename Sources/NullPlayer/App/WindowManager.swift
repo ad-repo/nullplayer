@@ -1189,6 +1189,16 @@ class WindowManager {
         return true
     }
 
+    /// The show of a surface NullPlayer also draws: the skin's own copy when it draws one, else held
+    /// until the skin has said whether it does (`deferUntilSkinLoads`), so NullPlayer's window does not
+    /// open first and close again. True when the show is taken; the caller opens NullPlayer's window
+    /// only on false.
+    private func showSkinSurfaceOrHold(_ surface: SkinSurface, restoredFrame: NSRect?, reopen: @escaping () -> Void) -> Bool {
+        if routeSkinSurface(surface, toggle: false, restoredFrame: restoredFrame) { return true }
+        // Asked after a failed route: a `.wmz` at launch flashed ours beside the held player.
+        return skinSurfaceRouter?.deferUntilSkinLoads(surface, reopen) == true
+    }
+
     /// Whether the skin's copy of `surface` is on screen, or nil when the skin does not draw it.
     private func skinSurfaceVisibility(_ surface: SkinSurface) -> Bool? {
         guard let router = skinSurfaceRouter, router.drawsSurface(surface) else { return nil }
@@ -1527,8 +1537,10 @@ class WindowManager {
     /// is the classic width anyway, and an Original skin's `window.scale` sizes its player and its
     /// stack together — a fixed width there left the stack misaligned with the player and the EQ.
     var nativeWindowDefaultWidth: CGFloat {
-        let matches = matchesMainWindowWidth && uiMode.controllerFamily.offersMatchMainWindowWidth
-        if matches || !uiMode.controllerFamily.hostsForeignSkin,
+        // Audion and Sonique do not offer the item, but follow the setting as they always have.
+        let family = uiMode.controllerFamily
+        let matches = matchesMainWindowWidth && family != .cube && family != .aimp
+        if matches || !family.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
         }
@@ -2140,11 +2152,7 @@ class WindowManager {
     }
 
     func showPlaylist(at restoredFrame: NSRect? = nil) {
-        if routeSkinSurface(.playlist, toggle: false, restoredFrame: restoredFrame) { return }
-        // Asked after a failed route: a `.wmz` at launch flashed ours beside the held player.
-        if skinSurfaceRouter?.deferUntilSkinLoads(.playlist, { [weak self] in self?.showPlaylist(at: restoredFrame) }) == true {
-            return
-        }
+        if showSkinSurfaceOrHold(.playlist, restoredFrame: restoredFrame, reopen: { [weak self] in self?.showPlaylist(at: restoredFrame) }) { return }
         let isNewWindow = playlistWindowController == nil
         if isNewWindow {
             switch auxiliaryControllerStyle {
@@ -2211,11 +2219,7 @@ class WindowManager {
     }
     
     func showEqualizer(at restoredFrame: NSRect? = nil) {
-        if routeSkinSurface(.equalizer, toggle: false, restoredFrame: restoredFrame) { return }
-        // Asked after a failed route: a `.wmz` at launch flashed ours beside the held player.
-        if skinSurfaceRouter?.deferUntilSkinLoads(.equalizer, { [weak self] in self?.showEqualizer(at: restoredFrame) }) == true {
-            return
-        }
+        if showSkinSurfaceOrHold(.equalizer, restoredFrame: restoredFrame, reopen: { [weak self] in self?.showEqualizer(at: restoredFrame) }) { return }
         // The skin owns no equalizer, so NullPlayer's goes inside the skin's own frame when one
         // qualifies (B55) and into the standalone window below when none does.
         if routeWinampModernHostedWindow(.equalizer, toggle: false, restoredFrame: restoredFrame) { return }
@@ -2591,10 +2595,7 @@ class WindowManager {
     // MARK: - Plex Browser Window
     
     func showPlexBrowser(at restoredFrame: NSRect? = nil) {
-        if routeSkinSurface(.library, toggle: false, restoredFrame: restoredFrame) { return }
-        if skinSurfaceRouter?.deferUntilSkinLoads(.library, { [weak self] in self?.showPlexBrowser(at: restoredFrame) }) == true {
-            return
-        }
+        if showSkinSurfaceOrHold(.library, restoredFrame: restoredFrame, reopen: { [weak self] in self?.showPlexBrowser(at: restoredFrame) }) { return }
         let isNewWindow = plexBrowserWindowController == nil
         if isNewWindow {
             createPlexBrowserWindowController()
@@ -4504,9 +4505,11 @@ class WindowManager {
             window.setContentSize(nativeWindowDefaultSize(for: window) ?? defaultSize)
             if isRunningModernUI { applyDefaultCenterStackFrameForCurrentHT(window, kind: kind) }
             positionSubWindow(window)
-        } else if !window.isVisible, controller.wasDockedWhenHidden || uiMode.controllerFamily.hostsForeignSkin {
+        } else if !window.isVisible, controller.wasDockedWhenHidden
+                    || uiMode.controllerFamily.hostsForeignSkin && ![.audion, .sonique].contains(uiMode.controllerFamily) {
             // Here `keepsLeftFrame` is false, so a foreign-skin window is unregistered: a skin switch
             // forgot it, and it takes the placement beside the skin, docked or detached alike.
+            // Audion and Sonique keep the old rule (only a window hidden docked is re-placed).
             positionSubWindow(window)
         }
         presizeHostedWindow(window)
@@ -7111,9 +7114,10 @@ class WindowManager {
         if let screen = window.screen ?? NSScreen.main {
             var maxAllowedY = screen.visibleFrame.maxY + topOverhang(window) - window.frame.height
             for dockedWindow in dockedWindowsToMove {
-                // Every carried window, below too: AIMP windows' top margins differ, so one carried
-                // below the dragged window can still stand past the top.
-                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)] {
+                // In AIMP every carried window, below too: AIMP windows' top margins differ, so one
+                // carried below the dragged window can still stand past the top.
+                if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)],
+                   offset.y > 0 || uiMode.controllerFamily == .aimp {
                     let clampForDocked = screen.visibleFrame.maxY + topOverhang(dockedWindow)
                         - offset.y - dockedWindow.frame.height
                     maxAllowedY = min(maxAllowedY, clampForDocked)

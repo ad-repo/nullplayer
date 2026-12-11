@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A49.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A55.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48 closed 2026-12-10 (the pre-main gap fixes). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done. Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -341,6 +341,10 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   and the Windows menu had no Match Main Window Width item. Audion and Sonique read the same way.
   **Done when** AIMP mode either offers the toggle or ignores the preference, the menu and
   `nativeWindowDefaultWidth` agreeing on one family list. Closed 2026-12-10: `PlayerUIControllerFamily.offersMatchMainWindowWidth` (`.wal`, `.wmz`) is the one list the menu and `nativeWindowDefaultWidth` read; live, with the preference on, A simple series' Analyzer opened 344 (classic) with no menu item, and corona's opened 596 with the item shown.
+  Narrowed the same day (second pre-PR review, family isolation): Audion and Sonique follow the
+  preference again as before, so for them the menu (`offersMatchMainWindowWidth`) and
+  `nativeWindowDefaultWidth` still disagree; the width reads `family != .cube && family != .aimp`.
+  Making the two agree in Audion and Sonique needs the maintainer's OK for those families.
 - A47 **NullPlayer's side windows take their default height from the AIMP deck** (family-gap audit,
   2026-12-10). `WindowManager.defaultSideWindowHeight` measures from classic's 145-pt strip for
   `.wal`, the cube and `.wmz` (`walEngineController != nil || is WMPMainWindowController`), whose
@@ -361,3 +365,57 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   from a load that was cancelled, whatever it threw; `SkinLoadTaskTests` fails without the guard
   (the superseded load's `failed` ran) and passes with it. Row 42's (c), the same defect from
   CodeRabbit round 9, closed with it.
+- **A49. A script cannot read or set a form window's place and size** (ad-repo/nullplayer#957,
+  2026-12-10). `FindObject('<form>').Get/Set('Left'|'Top'|'Width'|'Height')` reads 0 and moves
+  nothing, so -Flo- 4K v2.13, a bar its `OnLoaded` script widens to the screen (AIMP 5.40: 3840×21
+  on a 3840-px display), stays at its 24×22 minimum: the render sweep prints `RENDER 24x22` for
+  `-Flo-4K-acs5.png`. 23 catalogue skins script these properties (the issue lists them). How AIMP
+  counts them (screen pixels, which display, the frame or the drawn part) is unmeasured. **Done
+  when** `Get` and `Set` follow AIMP 5.40 for Flo 4K and one playlist-placing skin (Pioneer
+  RT-707), held to the form's `SizeMinimal`/`SizeMaximal`.
+  Closed 2026-12-10: `Get` reads each form window's place (`AIMPSkinHostState.places`, of its
+  canvas, in skin pixels on its screen's visible area), `Set` places it through the window
+  controller (`AIMPSkinCommand.place`: the deck moved or sized, a companion's move kept as its place
+  from the deck, so one not shown yet opens there), a fixed form keeps a scripted size through
+  refits and across launches, `ConfigSet` is kept per skin, `CurrentDPI` reads 96, and a skin's
+  first show opens its deck centred (inferred from Flo's script, not measured). Live on an 1800-pt
+  screen: Flo 4K opens 1800×22 and keeps it on relaunch; Pioneer RT-707's playlist opens at the
+  deck's corner +423, +87. Ten of the 16 placing skins open at the same sizes with and without the
+  change (an A/B switch in one build). How AIMP counts these across monitors is unmeasured.
+- **A50. FLAT DARK track info** fixed (live pass 5, 2026-11-30): `FileInfo` visibility links,
+  `ARGBToColor`/`ColorToARGB` four- and five-argument forms, scripts reading `Color`/`Font.Color`,
+  `AutoSize` `csWidth`, `TextDisplayEx` fills. Its player bar's title page shows only while the
+  pointer is off the bar; the probe reads `IsActive` on, so no render covers it.
+- **A51. Flat font style bits** (live pass 5; settled 2026-11-30): measured in AIMP 5.40 under
+  Wine with a test skin (`Tahoma,…,17,n`, n = 1, 2, 4, 8): 1 italic, 2 bold, 4 underline,
+  8 strikeout, for every flat `name,colour,height,style` font (AIMP 3.0 `main.ini` and XML layouts
+  alike). NullPlayer now draws italic, bold and underline; strikeout is not drawn yet. Mac OS X
+  Style's style-2 rows look plain in AIMP because its bundled Lucida Grande has no bold under
+  Wine; NullPlayer draws them bold.
+- **A52. Sony ES-Style Silver 2's VU / PM1 / PM2 keys** (live pass 2026-11-30): done, no bug. They
+  turn the `Indicator` group's page and move the green lamp, in NullPlayer and in AIMP 5.40; the
+  user confirmed the lamp moves. The meter pages look nearly alike, so the switch is easy to miss.
+- **A53. Unsquareable's small view** (live pass 2026-11-30): done. Checked in AIMP 5.40 under
+  Wine (light and dark, after its caption's back arrow). (a) A centre-drawn slider track sits
+  across the slider where its slice margins put it: equal (or none) centre it, Unsquareable's
+  10×3 text-strip line sliced 0 above and 1 below sits at the strip's top edge, its red progress
+  with it; the lit frame of a centred track now runs its lane as the track does
+  (`AIMPSkinPainter.drawSlider`). (b) A key's picture bigger than the key every way, with no slice
+  margins, draws at its own size, the key grown from its anchored sides (from the middle on a side
+  anchored both ways or neither): Unsquareable's 31×31 repeat/shuffle frames on floating 13×13
+  keys; Sharp GF-777's edit key, Groover's menu glyph, Terran's library key, RealPlayer 10's logo
+  match AIMP the same way (`AIMPSkinPainter.drawKey`). Left open: AIMP places Unsquareable's
+  floating repeat/shuffle keys about 17 px further in than NullPlayer (anchors 0,0,0,0).
+- **A54. Bold where AIMP draws regular** (review of the style-bit round, 2026-11-30; settled the same
+  day). (a) Not a rule: a controlled test in AIMP 5.40 under Wine (Koyna v4.1's row font swapped
+  between `Arial,…,13,2`, `Tahoma,…,13,2`, `Verdana,…,13,2` and `Arial,…,13,0`; style 5 too) draws
+  style 2 bold every time, style 5 italic and underlined. Wine has none of Arial, Verdana or
+  Segoe UI and draws their bold in a narrow fallback face, which read as "regular" beside our Mac
+  bold in the captures of Light WMP12 Aero, Waingro, OREN, Dreaminess, Origami, Vkmini, MI-SK and
+  Experience; on Windows those are bold, as we draw them. (b) Done: a bold ask on a face the skin
+  ships only in regular, not one Windows has a bold of, draws that face emboldened (stroked in
+  its own colour, a pixel apart) where it fell to the Mac's bold system face: Karo Block's Segoe
+  Print labels, iMac Dark Mod's Droid Serif header, Arctur's, 8-bit's, GT's and Koyna's digital
+  faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
+  Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
+  captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.

@@ -238,6 +238,29 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         (window.contentView as? AIMPSkinWindowContent)?.skin
     }
 
+    /// A script placed the form (`AIMPSkinCommand.place`), in skin pixels on the deck's screen: sized by
+    /// its view; moved as its place from the deck's canvas, kept as the user's is, so a form not shown
+    /// yet opens there (Pioneer RT-707 sets its playlist over its deck as it loads) and a shown one
+    /// moves now. An axis the script leaves keeps the form's place, or the deck's line with none.
+    func place(_ name: String, _ side: AIMPSkinFormSide, _ value: Double, deck: NSWindow) {
+        guard let view = views[name] else { return }
+        guard side == .left || side == .top else { return view.place(side, value) }
+        guard let screen = (deck.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let placed = windows[name]?.hasBeenPlaced == true
+        if placed { recordPlace(of: name) }
+        let deckCanvas = Self.canvasTopLeft(of: deck)
+        let deckPlace = AIMPSkinMainView.skinPixels(of: deckCanvas, on: screen, scale: view.uiScale)
+        var offset = records?.offset(window: name) ?? .zero
+        if side == .left { offset.x = value - deckPlace.x } else { offset.y = deckPlace.y - value }
+        records?.setOffset(offset, window: name)
+        // A form hidden while docked shows where it was docked (`update`), unless a script moved it.
+        windows[name]?.dockedOffset = nil
+        guard placed, let window = windows[name]?.window else { return }
+        WindowManager.shared.withProgrammaticWindowFrameChange {
+            window.setFrameOrigin(Self.origin(of: window, showing: view, at: offset, from: deckCanvas))
+        }
+    }
+
     /// Keeps where the form's window stands as the user's place: its canvas from the deck's canvas,
     /// in skin pixels, so it reopens there at any UI scale.
     private func recordPlace(of name: String) {

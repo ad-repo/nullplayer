@@ -25,93 +25,104 @@ enum PlayerUIControllerFamily: CaseIterable {
     case aimp
     case cube
 
+    /// The traits a family declares. Every family's row is one case of `traits` below, so a new
+    /// family is one row, and each trait's doc comment (on the property that reads it) says what it means.
+    private struct Traits {
+        let hostsForeignSkin: Bool
+        let bringsOwnRuntime: Bool
+        let isSingleCanvas: Bool
+        let hasSkinOwnedWindows: Bool
+        let offersMatchMainWindowWidth: Bool
+        let runsWalEngine: Bool
+        let sizesOwnMainWindow: Bool
+        let placeTrace: PlaceTrace
+    }
+
+    private static let walPlaceTrace = PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
+
+    private var traits: Traits {
+        switch self {
+        case .classic:
+            return Traits(hostsForeignSkin: false, bringsOwnRuntime: false, isSingleCanvas: false,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace)
+        case .nullPlayerModern:
+            return Traits(hostsForeignSkin: false, bringsOwnRuntime: false, isSingleCanvas: false,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace)
+        case .winampModern:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: false,
+                          hasSkinOwnedWindows: true, offersMatchMainWindowWidth: true, runsWalEngine: true,
+                          sizesOwnMainWindow: true, placeTrace: Self.walPlaceTrace)
+        case .wmp:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
+                          hasSkinOwnedWindows: true, offersMatchMainWindowWidth: true, runsWalEngine: false,
+                          sizesOwnMainWindow: true, placeTrace: PlaceTrace(flag: "WMP_PLACE_TRACE", tag: "wmp"))
+        case .audion:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: false, placeTrace: PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion"))
+        case .sonique:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: false, placeTrace: PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique"))
+        case .aimp:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
+                          hasSkinOwnedWindows: true, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: true, placeTrace: PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp"))
+        // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback:
+        // it brings no runtime of its own.
+        case .cube:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: true,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: true,
+                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace)
+        }
+    }
+
     /// Draws a third-party skin format (`.wal`, `.wmz`, an Audion face), so the skin owns the player
     /// and NullPlayer's own windows float free beside it rather than in Classic's centre stack: tiled
     /// on first show, reopened where they were left, recovered when off screen, never slid up or
     /// refit to a stack, and with none of NullPlayer's compact or inline-visualization alternatives.
     /// Its main window is the skin's own canvas, so its width is never a classic zoom.
-    var hostsForeignSkin: Bool {
-        switch self {
-        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
-        case .classic, .nullPlayerModern: return false
-        }
-    }
+    var hostsForeignSkin: Bool { traits.hostsForeignSkin }
 
     /// Brings its own player runtime, app-authored fallback included (`.wmz`, Audion, Sonique). Nothing built
     /// on the Classic/Original skin engines runs beside it: no default skin load, no Compact Mode or
     /// Compact Window, no Classic stack size floor. `.wal` hosts a Classic skin beneath its own, so it
     /// is not one.
-    var bringsOwnRuntime: Bool {
-        switch self {
-        case .wmp, .audion, .sonique, .aimp: return true
-        // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback.
-        case .classic, .nullPlayerModern, .winampModern, .cube: return false
-        }
-    }
+    var bringsOwnRuntime: Bool { traits.bringsOwnRuntime }
 
     /// The skin is one borderless canvas and nothing else (an Audion face, a Sonique skin): no
     /// windows of its own beside the player, and no column for NullPlayer's centre stack to hang off.
     /// `.wal`, `.wmz` and AIMP declare windows of their own, so they are not.
-    var isSingleCanvas: Bool {
-        switch self {
-        case .audion, .sonique, .cube: return true
-        case .classic, .nullPlayerModern, .winampModern, .wmp, .aimp: return false
-        }
-    }
+    var isSingleCanvas: Bool { traits.isSingleCanvas }
 
     /// The skin opens top-level windows of its own beside the player (`.wmz` views, `.wal`
     /// containers, AIMP forms), which its controller hands `WindowManager` through
     /// `SkinOwnedWindowsProviding`. A single-canvas family (`isSingleCanvas`) has none.
-    var hasSkinOwnedWindows: Bool {
-        switch self {
-        case .wmp, .winampModern, .aimp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique, .cube: return false
-        }
-    }
+    var hasSkinOwnedWindows: Bool { traits.hasSkinOwnedWindows }
 
-    /// Offers Match Main Window Width, and so applies it (`WindowManager.nativeWindowDefaultWidth`):
-    /// one list for the Windows menu and the width. `.wal` and `.wmz` only. Classic and Original always
-    /// match; the cube's window is its turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an Audion
-    /// face and a Sonique skin are arbitrary canvases whose width is no width for a window beside them.
-    var offersMatchMainWindowWidth: Bool {
-        switch self {
-        case .winampModern, .wmp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique, .aimp, .cube: return false
-        }
-    }
+    /// Offers Match Main Window Width in the Windows menu. `.wal` and `.wmz` only. Classic and Original
+    /// always match; the cube's window is its turning square; an AIMP deck (Denon-DR-F2-4K is 2682pt), an
+    /// Audion face and a Sonique skin are arbitrary canvases whose width is no width for a window beside
+    /// them. Audion and Sonique still follow a setting made in another family
+    /// (`WindowManager.nativeWindowDefaultWidth`), as they did before AIMP.
+    var offersMatchMainWindowWidth: Bool { traits.offersMatchMainWindowWidth }
 
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
     /// own, or the cube's front face.
-    var runsWalEngine: Bool {
-        switch self {
-        case .winampModern, .cube: return true
-        case .classic, .nullPlayerModern, .wmp, .audion, .sonique, .aimp: return false
-        }
-    }
+    var runsWalEngine: Bool { traits.runsWalEngine }
 
     /// The skin enforces its own least main-window size (`.wal`'s `minimum_w`/`minimum_h`, `.wmz`'s
     /// `WMPResizeLimits`, an AIMP form's layout), so `WindowManager` never pins the window's
     /// `minSize` to its current size.
-    var sizesOwnMainWindow: Bool {
-        switch self {
-        case .winampModern, .wmp, .aimp: return true
-        case .classic, .nullPlayerModern, .audion, .sonique, .cube: return false
-        }
-    }
+    var sizesOwnMainWindow: Bool { traits.sizesOwnMainWindow }
 
     /// The environment flag that logs where this family's windows are placed (`<flag>=1`), and the
     /// tag its own lines carry. Classic and Original have no flag of their own: their placements log
     /// under `.wal`'s, as they did before the families had one each.
-    var placeTrace: PlaceTrace {
-        switch self {
-        case .wmp: return PlaceTrace(flag: "WMP_PLACE_TRACE", tag: "wmp")
-        case .audion: return PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion")
-        case .sonique: return PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique")
-        case .aimp: return PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp")
-        case .winampModern, .cube, .classic, .nullPlayerModern: return PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
-        }
-    }
+    var placeTrace: PlaceTrace { traits.placeTrace }
 
     /// A family's placement log: its environment flag and the tag its lines carry.
     struct PlaceTrace {

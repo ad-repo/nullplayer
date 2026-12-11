@@ -74,8 +74,9 @@ enum PlaylistDrop {
         return true
     }
 
-    /// Where drops' cue sheets are read: one queue, so drops of cue sheets alone are delivered in the
-    /// order they were dropped, a later drop's queue never replaced by an earlier one's.
+    /// Where drops' cue sheets are read: one serial queue, so drops of cue sheets alone reach `deliver`
+    /// in the order they were dropped. A mixed drop is delivered after `discoverMediaURLsAsync`, which is
+    /// not on this queue, so it has no such order.
     private static let reading = DispatchQueue(label: "PlaylistDrop.reading", qos: .userInitiated)
 
     /// The tracks a drop names itself, then the media its other items hold, without the ones named.

@@ -68,7 +68,12 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     Sharp GF-777's antenna folds inside a window that holds still); the deck's and sizable forms'
     show the part drawn. The
     store also keeps, per skin, whether each form other than the playlist and library was last
-    shown, seeded before the load scripts run, a sizable form's size and the visualization mode. When the deck grows in place,
+    shown, seeded before the load scripts run, a sizable form's size (and the size a script gave a
+    fixed one), the visualization mode, what the scripts keep with `ConfigSet` (AIMP's config store,
+    restored before they run: Flo 4K works the screen's width out once, under `Display_Ok`), and
+    whether the skin has been shown: its first show opens the deck centred on its screen, as AIMP
+    opens a skin, before the load scripts read where it is (inferred from Flo 4K's script, not yet
+    measured against AIMP under Wine); after that the deck stays where it was left. When the deck grows in place,
     `WindowManager.carryWindowsDockedBelow` moves what hangs under it. The controller presents skins
     and wires them. Popup menus are `AIMPSkinPopup`.
   - One `AIMPSkinAudioEngineHost` per window controller maps AIMP actions and providers to the
@@ -80,8 +85,10 @@ controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_REN
     clicks (`reference/layout.md` § *Playlist and library windows*).
   - A frame reads `AIMPSkinHostState`: the player's snapshot (the runtime's latest), the drawing
     window's feedback (`AIMPSkinFrameFeedback`: clock, meters, pointer, last frame's rows and
-    gauges) and the quick search's matches (the runtime's cache). A script run outside a frame (a
-    click's handler) reads no window's feedback. The runtime compares snapshots by value, the
+    gauges), the quick search's matches (the runtime's cache), and each form window's place
+    (`places`: its canvas's corner on its screen's visible area and its size, in skin pixels, for a
+    script's `Get('Left'|'Top'|'Width'|'Height')`). A script run outside a frame (a click's handler)
+    reads no window's feedback, but does read the places. The runtime compares snapshots by value, the
     playlist by its build (`Playlist.generation`).
   - What a press, drag or wheel notch does is the target's (`AIMPSkinTarget`): `Kind.isDraggable`,
     `Kind.passesDragsThrough`, `Kind.movesWindow` (a display's or panel's `PopupMenu` is its

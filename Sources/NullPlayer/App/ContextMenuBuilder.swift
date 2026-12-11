@@ -240,8 +240,8 @@ class ContextMenuBuilder {
         menu.addItem(alwaysOnTop)
 
         // Where NullPlayer's own windows open: the classic width, or the width of whatever player
-        // the skin draws. A default only — a size saved for the skin still wins. Offered exactly
-        // where `nativeWindowDefaultWidth` applies it (`PlayerUIControllerFamily.offersMatchMainWindowWidth`).
+        // the skin draws. A default only — a size saved for the skin still wins
+        // (`PlayerUIControllerFamily.offersMatchMainWindowWidth`).
         if wm.uiMode.controllerFamily.offersMatchMainWindowWidth {
             let matchWidth = NSMenuItem(title: "Match Main Window Width", action: #selector(MenuActions.toggleMatchMainWindowWidth), keyEquivalent: "")
             matchWidth.target = MenuActions.shared
