@@ -4203,16 +4203,19 @@ class MenuActions: NSObject {
     @objc func setSRSWOWLevel(_ sender: NSMenuItem) {
         guard let level = sender.representedObject as? Double else { return }
         WindowManager.shared.audioEngine.wmpWOWController.setMenuLevel(level, wow: true)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     @objc func setSRSTruBassLevel(_ sender: NSMenuItem) {
         guard let level = sender.representedObject as? Double else { return }
         WindowManager.shared.audioEngine.wmpWOWController.setMenuLevel(level, wow: false)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     @objc func toggleSRSHeadphones() {
         let srs = WindowManager.shared.audioEngine.wmpWOWController
         srs.setSpeakerSize(srs.speakerSize == 0 ? 1 : 0)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     // MARK: - Reference Tuning

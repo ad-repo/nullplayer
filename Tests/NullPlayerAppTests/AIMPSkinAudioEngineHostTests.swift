@@ -97,6 +97,29 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertGreaterThan(refreshed, before, "the skin refreshes")
     }
 
+    /// SRS changed from Playback Options ▸ SRS while stopped: the skin's True Bass and Enhancer knobs
+    /// follow (`.srsSettingsDidChange`), as the EQ does.
+    func testAnSRSMenuLevelRefreshesTheSkinWhileStopped() {
+        _ = NSApplication.shared
+        let engine = WindowManager.shared.audioEngine
+        let wow = engine.wmpWOWController
+        let (enabled, level, bass) = (wow.enabled, wow.level, wow.bassLevel)
+        defer {
+            wow.setMenuLevel(enabled ? bass : 0, wow: false)
+            wow.setMenuLevel(enabled ? level : 0, wow: true)
+        }
+        XCTAssertNotEqual(engine.state, .playing, "nothing playing: no tick redraws the skin")
+        var refreshed = 0
+        let host = AIMPSkinAudioEngineHost(engine: engine) { refreshed += 1 }
+        defer { host.stop() }
+        let item = NSMenuItem()
+        item.representedObject = 50.0
+        let before = refreshed
+        MenuActions.shared.setSRSTruBassLevel(item)
+        XCTAssertGreaterThan(refreshed, before, "the skin refreshes")
+        XCTAssertEqual(host.snapshot().trueBass, 0.5, accuracy: 0.001, "and reads the new level")
+    }
+
     /// A preset picked from an AIMP skin's EQ menu shows in NullPlayer's EQ window open beside it:
     /// the window keeps its own copy of the gains, which the preset's engine writes did not reach.
     func testAnAIMPEQMenuPresetShowsInTheEQWindow() throws {

@@ -25,7 +25,8 @@ final class AIMPSkinAudioEngineHost {
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
-    private var eqProfilesObserver: NSObjectProtocol?
+    /// EQ Profiles and the SRS effect, switched outside the skin.
+    private var effectObservers: [NSObjectProtocol] = []
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -101,10 +102,12 @@ final class AIMPSkinAudioEngineHost {
                                                                    queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
-        // EQ Profiles switched from its menu or the Studio while stopped: the EQ Profiles key follows.
-        eqProfilesObserver = NotificationCenter.default.addObserver(forName: .eqProfilesDidChange, object: nil,
-                                                                    queue: .main) { _ in
-            MainActor.assumeIsolated { onBackgroundUpdate() }
+        // EQ Profiles switched from its menu or the Studio, or SRS from Playback Options, while
+        // stopped: the EQ Profiles key and the True Bass and Enhancer knobs follow.
+        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { onBackgroundUpdate() }
+            }
         }
         // The session begins with whatever is playing: a track already playing has started.
         playbackDidChange()
@@ -116,8 +119,8 @@ final class AIMPSkinAudioEngineHost {
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
         equalizerObserver = nil
-        eqProfilesObserver.map(NotificationCenter.default.removeObserver)
-        eqProfilesObserver = nil
+        effectObservers.forEach(NotificationCenter.default.removeObserver)
+        effectObservers = []
         appearanceObserver = nil
     }
 
