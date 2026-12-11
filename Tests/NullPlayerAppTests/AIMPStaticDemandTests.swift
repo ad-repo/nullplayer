@@ -135,10 +135,12 @@ final class AIMPStaticDemandTests: XCTestCase {
         }
         // Each form document, opened or not (the tray mini player, the quick file info card, a
         // lyrics window): one row for the window, not one for each control in a window never shown.
-        // An `.acs3` of AIMP 3.0 or an AIMP 2 skin has no form documents.
+        // AIMP 2 skins and AIMP 3.0's `.acs3` (a `main.ini`) have their own readers, which build the
+        // windows from their documents (`mainlayout`, `MainFrame`): no form rows for them.
         // The archive names its entries in lower case.
         let opened = Set(([AIMPFormRole.mainForm] + skin.companions.map(\.name)).map { $0.lowercased() })
-        for entry in skin.archive.entries.keys where entry.hasSuffix(".xml") {
+        let formsAreMarkup = skin.archive.format != .acsp && skin.archive.entries["main.ini"] == nil
+        for entry in skin.archive.entries.keys where formsAreMarkup && entry.hasSuffix(".xml") {
             let name = String(entry.dropLast(4))
             guard name != "schema", !name.contains(".") else { continue }
             emit(Row(kind: "form", feature: name, implemented: yes(opened.contains(name))))
