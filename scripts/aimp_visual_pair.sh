@@ -1,0 +1,61 @@
+#!/bin/bash
+# Each AIMP skin's main window in real AIMP 5.40 (the oracle, under Wine) beside NullPlayer's, both
+# playing the same track for the same time, with a difference sheet.
+#
+# usage: aimp_visual_pair.sh <outdir> <skin file>...   file names as in NullPlayer's AIMPSkins folder
+#
+# Per skin: <outdir>/aimp/<skin>_<n>.png (every AIMP window), <outdir>/np/<skin>.png (NullPlayer's
+# main window, every other window hidden through MCP), <outdir>/<skin>.png (AIMP | NullPlayer |
+# difference, from aimp_visual_diff.py) and a row in <outdir>/results.tsv:
+#   skin  format  status  size match  differing %  difference bbox
+# aimp_visual_diff.py picks AIMP's main window, crops it out of its capture and masks other AIMP
+# windows lying over it. AIMP_PLAY (default: the oracle's tone60.wav) is the track; both sides play it for
+# SETTLE seconds (default 10) before the capture. Quits both players at the end.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
+ORACLE=${AIMP_ORACLE:-"$HOME/Library/Application Support/NullPlayer/AIMPOracle"}
+OAPP="$ORACLE/prefix/drive_c/AIMP"
+SKINS="$HOME/Library/Application Support/NullPlayer/AIMPSkins"
+WH="$REPO/skills/app-control/scripts/winhelper"
+SETTLE=${SETTLE:-10}
+TRACK=${AIMP_PLAY:-"$ORACLE/prefix/drive_c/test/tone60.wav"}
+[ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 2; }
+[ -f "$TRACK" ] || { echo "no track $TRACK" >&2; exit 1; }
+out=$1; shift
+mkdir -p "$out/aimp" "$out/np" || exit 1
+[ -f "$out/results.tsv" ] || printf 'skin\tformat\tstatus\tsize\tdiffering\tbbox\n' > "$out/results.tsv"
+row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
+
+for file in "$@"; do
+  file=$(basename "$file"); base=${file%.*}; ext=${file##*.}
+  [ -f "$SKINS/$file" ] || { row "$base" "$ext" no-skin-file; continue; }
+  # The oracle converts an older skin to .acs5 in Profile/Skins on first use.
+  if [ -f "$OAPP/Skins/$file" ] || [ -f "$OAPP/Profile/Skins/$file" ]; then name=$file
+  elif [ -f "$OAPP/Profile/Skins/$base.acs5" ]; then name=$base.acs5
+  else cp "$SKINS/$file" "$OAPP/Skins/" || exit 1; name=$file; fi
+
+  # AIMP first. Its window list is kept beside the captures, for aimp_visual_diff.py and for audit.
+  listing="$out/aimp/${name%.*}.txt"
+  AIMP_PLAY="$TRACK" AIMP_SETTLE="$SETTLE" "$HERE/aimp_oracle.sh" "$out/aimp" "$name" > "$listing" 2>&1
+  "$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1
+  grep -q " at " "$listing" || { row "$base" "$ext" aimp-no-window; continue; }
+
+  # NullPlayer, on the same skin and track for the same time.
+  launch=$(NULLPLAYER_PLAY="$TRACK" "$REPO/skills/app-control/scripts/launch.sh" "aimp:$base" 2>&1 | tail -1)
+  case "$launch" in "LAUNCH PASS:"*) ;; *) row "$base" "$ext" np-launch-failed; continue ;; esac
+  PID=$(sed -n 's/.* pid \([0-9]*\) .*/\1/p' <<< "$launch")
+  sleep "$SETTLE"
+  ( . "$REPO/skills/app-control/scripts/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1; sleep 1
+  id=$("$WH" windows --pid "$PID" | awk -F'\t' '$2 == 0 && $8 == "NullPlayer — AIMP" { print $1; exit }')
+  [ -n "$id" ] || { row "$base" "$ext" np-no-main; continue; }
+  "$WH" capture "$id" "$out/np/$base.png" --pid "$PID" >/dev/null 2>&1 || { row "$base" "$ext" np-capture-failed; continue; }
+  read -r size share bbox < <(python3 "$HERE/aimp_visual_diff.py" "$out/$base.png" "$listing" "$out/np/$base.png" \
+    --track "$(basename "${TRACK%.*}")" 2>&1)
+  case "$size" in
+    unaligned|covered) row "$base" "$ext" "aimp-$size" "$share" ;;
+    *) row "$base" "$ext" ok "$size" "$share" "$bbox" ;;
+  esac
+done
+"$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1
+[ -n "${PID:-}" ] && kill "$PID" 2>/dev/null
+exit 0

@@ -7,6 +7,9 @@
 # Each skin starts AIMP afresh on that skin, in its first-run state (its Profile/Skins/<skin>.ini
 # deleted), and writes <outdir>/<skin>_<n>.png, one per visible AIMP window, window-only (never the
 # full screen). AIMP is left running on the last skin, for observation by hand.
+# AIMP_PLAY=<file> plays that file in every skin (copied into the prefix, passed on AIMP's command
+# line), as NULLPLAYER_PLAY does for NullPlayer, so both are captured on the same track.
+# AIMP_SETTLE=<seconds> is the wait between the first window and the capture (default 3).
 # See skills/aimp-skin-guide/reference/harness.md § The oracle.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -16,6 +19,7 @@ WINE=${AIMP_WINE:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin
 export WINEPREFIX="$ORACLE/prefix" WINEDEBUG=-all
 APP="$WINEPREFIX/drive_c/AIMP"
 INI="$APP/Profile/AIMP.ini"
+PLAY=${AIMP_PLAY:-}; SETTLE=${AIMP_SETTLE:-3}; TRACK=()
 WINEWINS="$ORACLE/winewins"
 
 quit() {
@@ -48,6 +52,13 @@ set_skin() {
 }
 
 out=$1; shift; mkdir -p "$out" || exit 1
+if [ -n "$PLAY" ]; then
+  [ -f "$PLAY" ] || { echo "AIMP_PLAY: no file $PLAY" >&2; exit 1; }
+  dest="$WINEPREFIX/drive_c/test/$(basename "$PLAY")"
+  mkdir -p "$WINEPREFIX/drive_c/test" || exit 1
+  [ "$PLAY" -ef "$dest" ] || cp -f "$PLAY" "$dest" || exit 1
+  TRACK=("C:\\test\\$(basename "$PLAY")")
+fi
 failed=0
 for skin in "$@"; do
   skin=$(basename "$skin"); base=${skin%.*}
@@ -58,15 +69,17 @@ for skin in "$@"; do
   quit || exit 1
   set_skin "$skin" || exit 1
   rm -f "$APP/Profile/Skins/$base.ini"
-  (cd "$APP" && "$WINE" 'C:\AIMP\AIMP.exe' >/dev/null 2>&1 &)
+  # The whole job is redirected, not only Wine: the shell running `cd && wine` holds whatever
+  # stdout it inherited until AIMP quits, so a caller's `$(aimp_oracle.sh ...)` never returned.
+  (cd "$APP" && exec "$WINE" 'C:\AIMP\AIMP.exe' ${TRACK[@]+"${TRACK[@]}"}) </dev/null >/dev/null 2>&1 &
   for _ in $(seq 1 60); do aimp_windows | awk '$4>=100 && $5>=60' | grep -q . && break; nap 1; done
-  nap 3  # scripts and animations settle
+  nap "$SETTLE"  # scripts, animations and the track's first seconds settle
   n=0
-  while read -r id _ _ w h title; do
+  while read -r id x y w h title; do
     [ "$w" -ge 100 ] && [ "$h" -ge 60 ] || continue
     # A capture counts only when screencapture wrote it.
     if screencapture -x -o -l "$id" "$out/${base}_$n.png"; then
-      echo "$base $n $w x $h $title"; n=$((n + 1))
+      echo "$base $n $w x $h at $x,$y $title"; n=$((n + 1))
     else
       echo "$base: screencapture failed for window $id" >&2; failed=1
     fi
