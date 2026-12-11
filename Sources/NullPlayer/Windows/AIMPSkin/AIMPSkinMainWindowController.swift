@@ -91,7 +91,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.delegate = self
         window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
-        skinView.onFrameShown = { [weak self] in self?.holdLoaderUntilFirstFrame(false) }
+        skinView.onFrameShown = { [weak self] in self?.holdLoaderUntilFirstFrame(false) }  // per frame: a no-op after the first
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
@@ -216,21 +216,16 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
     }
 
-    private var holdsLoader = false
-    private var loaderHolds = 0
+    /// The loader while a skin's first frame is pending; released by `onFrameShown`.
+    private var firstFrameHold: SkinLoadingOverlay.Hold?
 
     /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
-        guard hold != holdsLoader else { return }
-        holdsLoader = hold
-        guard hold else { return SkinLoadingOverlay.shared.hide() }
-        SkinLoadingOverlay.shared.show()
-        loaderHolds += 1
-        let current = loaderHolds
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            guard let self, self.loaderHolds == current else { return }
-            self.holdLoaderUntilFirstFrame(false)
-        }
+        let claim = hold ? SkinLoadingOverlay.shared.hold() : nil
+        firstFrameHold?.release()
+        firstFrameHold = claim
+        guard let claim else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { claim.release() }
     }
 
     /// One skin at a time: the outgoing one stops and its windows go, then the incoming one (none

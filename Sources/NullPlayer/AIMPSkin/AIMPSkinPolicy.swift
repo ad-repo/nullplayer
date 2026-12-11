@@ -33,6 +33,9 @@ enum AIMPSkinPolicy {
     /// at most `decodedPixels`. The window holds a form to four times its natural size
     /// (`AIMPSkinSizing`), but the renderer is the engine's own entry and does not rely on it.
     static let frameSide = 32_768
+    /// The most device pixels a form's frame may have to be drawn at a retina scale (`renderScale`): past
+    /// it the frame draws at 1 (IZOT's 1558×1086 deck drew 16 fps at 2 and 30 at 1).
+    static let maximumFramePixels: CGFloat = 4_000_000
     /// The font files one skin's shelf holds together (`AIMPSkinFonts.shelf`): M5's three families
     /// are a few MB, so a skin whose fonts sum past this is a bomb, not a type specimen. The ones past
     /// it are left out.
@@ -73,6 +76,14 @@ extension AIMPSkinPolicy {
     static let listGrowthSteps = 4
     static let listGrowthFactor: CGFloat = 3
     static let listGrowthCeiling: CGFloat = 800
+
+    /// The scale a form's frame is drawn at: `wanted` (UI size times the screen's backing scale) capped at
+    /// `cap`, and at 1 when the frame at that scale would pass `maximumFramePixels`. Not at a scale in
+    /// between, which resamples every picture: 13 fps at 1.54 on IZOT.
+    static func renderScale(_ wanted: CGFloat, displaySize: CGSize, cap: CGFloat) -> CGFloat {
+        let scale = min(cap, max(1, wanted))
+        return scale * scale * displaySize.width * displaySize.height > maximumFramePixels ? 1 : scale
+    }
 
     /// Whether `image` is a picture a window is sized by (`pictureSide`).
     static func isPicture(_ image: AIMPSkinImage) -> Bool {

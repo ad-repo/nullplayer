@@ -7,9 +7,8 @@ final class SkinLoadTask {
     /// Whether `SkinLoadingOverlay` shows while a load runs: a load off the main thread is not
     /// covered by the overlay's synchronous `run` the `.wal` switch uses.
     private let showsLoader: Bool
-    private var loaderShown = false
-    /// Which `run` is the latest, so a `done` that started another load leaves the loader up.
-    private var generation = 0
+    /// The latest load's claim on the loader, released when that load ends or a newer one replaces it.
+    private var loaderHold: SkinLoadingOverlay.Hold?
 
     init(showsLoader: Bool = false) {
         self.showsLoader = showsLoader
@@ -18,33 +17,30 @@ final class SkinLoadTask {
     func cancel() {
         task?.cancel()
         task = nil
-        setLoaderShown(false)
+        loaderHold?.release()
+        loaderHold = nil
     }
 
     func run<Value>(_ work: @escaping () async throws -> Value, done: @escaping @MainActor (Value) -> Void,
                     failed: @escaping @MainActor (Error) -> Void) {
         task?.cancel()
-        generation += 1
-        let current = generation
-        setLoaderShown(true)
+        // Taken before the last is released, so the loader does not drop out between two loads.
+        let hold = showsLoader ? SkinLoadingOverlay.shared.hold() : nil
+        loaderHold?.release()
+        loaderHold = hold
         task = Task { @MainActor in
             do {
                 let value = try await work()
                 try Task.checkCancellation()
                 done(value)
-                if self.generation == current { self.setLoaderShown(false) }
+                // Released after `done`, which may start a load of its own: that one's claim is not this one's.
+                hold?.release()
             } catch {
                 guard !(error is CancellationError), !Task.isCancelled else { return }
                 // Before `failed`, which may put up an alert.
-                self.setLoaderShown(false)
+                hold?.release()
                 failed(error)
             }
         }
-    }
-
-    private func setLoaderShown(_ shown: Bool) {
-        guard showsLoader, shown != loaderShown else { return }
-        loaderShown = shown
-        shown ? SkinLoadingOverlay.shared.show() : SkinLoadingOverlay.shared.hide()
     }
 }

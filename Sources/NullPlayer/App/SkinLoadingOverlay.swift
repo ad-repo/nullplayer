@@ -25,6 +25,25 @@ final class SkinLoadingOverlay {
         return try work()
     }
 
+    /// A claim that keeps the loader up until `release()`, for a wait with no synchronous `run` around it.
+    /// Releasing it again does nothing.
+    final class Hold {
+        private var held = true
+
+        fileprivate init() {}
+
+        func release() {
+            guard held else { return }
+            held = false
+            SkinLoadingOverlay.shared.hide()
+        }
+    }
+
+    func hold() -> Hold {
+        show()
+        return Hold()
+    }
+
     func show() {
         depth += 1
         guard depth == 1 else { return }
