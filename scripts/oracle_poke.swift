@@ -19,7 +19,10 @@ guard a.count >= 4, let x = Double(a[2]), let y = Double(a[3]) else { usage() }
 let extra = a.dropFirst(4).map { Double($0) }
 guard !extra.contains(nil) else { usage() }
 switch (a[1], extra.count) {
-case ("move", 0), ("click", 0), ("rclick", 0), ("scroll", 0), ("scroll", 1), ("drag", 2): break
+case ("move", 0), ("click", 0), ("rclick", 0), ("scroll", 0): break
+// A scroll count is posted as an Int32: a larger one would trap in the conversion below.
+case ("scroll", 1) where (Double(Int32.min)...Double(Int32.max)).contains(extra[0]!): break
+case ("drag", 2): break
 default: usage()
 }
 let p = CGPoint(x: x, y: y)

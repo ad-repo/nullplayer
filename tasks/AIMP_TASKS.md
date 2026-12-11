@@ -126,8 +126,11 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
 Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
 `scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
 50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
-sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`). Corpus: 706 paired, 46
-`aimp-covered`, 26 `aimp-offscreen`, 13 `aimp-unaligned` (row 84), 6 not launched by NullPlayer (the
+sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`; the statuses are the current
+`aimp_visual_diff.py`'s on the saved listings and captures, as `results.tsv` predates its `no-main`
+rule; Pure Black (пульсирующий TC) is scored against the music run its listing comes from).
+Corpus: 706 paired, 46 `aimp-covered`, 26 `aimp-offscreen`, 11 `aimp-unaligned` and 2
+`aimp-no-main` (row 84), 6 not launched by NullPlayer (the
 four deliberate limits, which AIMP opens, row 49; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
 loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
 capture: a floor, since small or stylised text is missed.
@@ -182,11 +185,13 @@ capture: a floor, since small or stylised text is missed.
     Fisher Studio Standard, Dual C 846 & …, Onkyo TA-2066 & …, Akai GX-F90 & …, Vkontakte).
 84. **The pairing misses a skin whose main window AIMP covers with its own, or does not list.** 46
     of 797 are `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window
-    opens in front of the main one (Redly's Skin options, Terran's library frame). 13 are
+    opens in front of the main one (Redly's Skin options, Terran's library frame). 11 are
     `aimp-unaligned`: the capture takes in a window the oracle's listing lacks, because its own
     capture failed (Amazonite, CREEX, Genter, Jango, Nesu Mulih, bbm-aio and metrox1.5 list the main
-    window alone; Euphoria_Lux_Compact and -Flo-4K not even that: -Flo-4K's "Flo Quik Guide" opens
-    over its screen-wide bar). 26 are `aimp-offscreen`: the main window reaches past Wine's screen
+    window alone; AIMPshield, MMD3, Premiere v1.1 and Trident 3 list others too). 2 are
+    `aimp-no-main`: no AIMP window carries the track's caption. Euphoria_Lux_Compact's listing has no
+    main window (its Skin options and playlist), and -Flo-4K's only its "Flo Quik Guide", which opens
+    over its screen-wide bar. 26 are `aimp-offscreen`: the main window reaches past Wine's screen
     (the 4K decks, Denon_Classic_Style, K-2); a bigger Wine desktop would take them. **Done when**
     the pairing moves or closes the covering window before the capture and the listing carries every
     window it captured.

@@ -6,8 +6,9 @@
 #   scripts/aimp_demand.sh <features.tsv> --check skills/aimp-skin-guide/reference/function-map.md
 #
 # demand.tsv: one row per (kind, feature, implemented) with the skins that use it (counted by
-# sha256, so a skin added twice counts once), its uses across them, and up to three sample skins
-# (by file name). Ordered by skins, then kind and feature, so the output is a pure function of
+# sha256, so a skin added twice counts once), its uses across them, the skins that leave the feature
+# unanswered in any state (`unanswered`, the same on each of its rows: a skin in two unanswered states
+# counts once), and up to three sample skins (by file name). Ordered by skins, then kind and feature, so the output is a pure function of
 # the index. AIMP has no tier manifest, unlike scripts/wal_demand.sh.
 #
 # --check fails when the function map has drifted from the index: a feature some skin uses that
@@ -28,11 +29,13 @@ from collections import defaultdict
 
 index, check = sys.argv[1], (sys.argv[3] if len(sys.argv) > 3 else None)
 skins, uses, names = defaultdict(set), defaultdict(int), defaultdict(set)
+unanswered = defaultdict(set)  # (kind, feature) -> skins with it in a state other than yes
 counted = set()
 for line in list(open(index, encoding="utf-8"))[1:]:
     skin, digest, _, kind, feature, implemented, count = line.rstrip("\n").split("\t")
     key = (kind, feature, implemented)
     skins[key].add(digest)
+    if implemented != "yes": unanswered[(kind, feature)].add(digest)
     # Two file names with one digest are one skin: its uses count once.
     if (key, digest) not in counted:
         counted.add((key, digest))
@@ -40,10 +43,10 @@ for line in list(open(index, encoding="utf-8"))[1:]:
     names[key].add(skin)
 
 if check is None:
-    print("kind\tfeature\timplemented\tskins\tuses\tsamples")
+    print("kind\tfeature\timplemented\tskins\tuses\tunanswered\tsamples")
     for key in sorted(skins, key=lambda k: (-len(skins[k]), k)):
         samples = ", ".join(sorted(names[key], key=str.lower)[:3])
-        print("\t".join(key) + f"\t{len(skins[key])}\t{uses[key]}\t{samples}")
+        print("\t".join(key) + f"\t{len(skins[key])}\t{uses[key]}\t{len(unanswered[key[:2]])}\t{samples}")
     sys.exit(0)
 
 # The map's table rows: | channel | AIMP name | reach | counterpart | status | oracle |. A cell may hold
