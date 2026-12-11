@@ -79,7 +79,7 @@ enum MCPMenu {
                 continue
             }
             guard item.isEnabled || includeDisabled, item.view == nil,
-                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.isSkinPick(item),
+                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.isSkinRow(item),
                   !excludedTitles.contains(title),
                   let action = item.action, !dialogSelectors.contains(action) else { continue }
             result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
@@ -216,12 +216,15 @@ enum MCPMenu {
             _ = try await fire(entry, menu: menu, settle: settle)
             fired.append(entry.path)
         }
-        // A row greyed out while its window is open (a skin-drawn surface) cannot be changed here.
-        let stuck = entries(menu(), includeDisabled: true).filter {
-            group($0) && ($0.item.state == .on) != want && !$0.item.isEnabled
+        // A fired row can still be in the wrong state: it never changed, or it is greyed out while its
+        // window is open (a skin-drawn surface). The reply names only the rows that did change.
+        let unchanged = entries(menu(), includeDisabled: true).filter {
+            group($0) && ($0.item.state == .on) != want
         }.map(\.path)
-        var reply = fired.isEmpty ? "Nothing to change." : "Done: \(want ? "showed" : "hid") \(fired.joined(separator: ", "))."
-        if !stuck.isEmpty { reply += " Not changed, disabled while open: \(stuck.joined(separator: ", "))." }
+        let changed = fired.filter { !unchanged.contains($0) }
+        if changed.isEmpty && unchanged.isEmpty { return "Nothing to change." }
+        var reply = changed.isEmpty ? "Nothing changed." : "Done: \(want ? "showed" : "hid") \(changed.joined(separator: ", "))."
+        if !unchanged.isEmpty { reply += " Not changed: \(unchanged.joined(separator: ", "))." }
         return reply
     }
 

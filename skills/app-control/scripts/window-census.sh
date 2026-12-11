@@ -202,7 +202,12 @@ for SKIN in "${SKINS[@]}"; do
   PID=$(sed -n 's/.* pid \([0-9]*\) .*/\1/p' <<<"$LINE")
 
   "$WH" raise "$PID" >/dev/null
-  ( . "$HERE/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1
+  # A baseline with auxiliary windows still open would file their first toggle as open-at-baseline.
+  if ! CLEAN=$( ( . "$HERE/lib/mcp.sh"; mcp_windows_off ) 2>&1 ); then
+    echo "CENSUS $SKIN: could not close auxiliary windows — $(clean "$CLEAN")"; FAILED=1
+    printf '%s\t%s\t\t0\t\t\t\t\t\t\t\t\t\t\t\t%s\n' "$RUN" "$SKIN" "$(clean "$CLEAN")" >>"$SKN"
+    continue
+  fi
   # Skins cross-fade and fill their texts from timers; a shot before ~10 s of playback catches
   # placeholders and half-faded strings (skills/skin-intake, B301/B302).
   [ "$SHOTS" = 1 ] && sleep 10

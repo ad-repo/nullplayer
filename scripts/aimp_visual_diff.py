@@ -34,7 +34,13 @@ def flat(img):
 
 
 def overlaps(a, b):
+    """Positive-area overlap: a window that only touches another is not over it."""
     return a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h']
+
+
+def touches(a, b):
+    """Overlap or edge contact: a window docked beside another is drawn in its capture box."""
+    return a['x'] <= b['x'] + b['w'] and b['x'] <= a['x'] + a['w'] and a['y'] <= b['y'] + b['h'] and b['y'] <= a['y'] + a['h']
 
 
 def aimp_main(listing, track):
@@ -49,7 +55,7 @@ def aimp_main(listing, track):
     if not wins:
         sys.exit(f'no windows listed in {listing}')
     main = next((v for v in wins if v['title'] == track), None) or max(wins, key=lambda v: v['w'] * v['h'])
-    touching = [v for v in wins if v is main or overlaps(v, main)]
+    touching = [v for v in wins if v is main or touches(v, main)]
     ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
     uw = max(v['x'] + v['w'] for v in touching) - ux
     uh = max(v['y'] + v['h'] for v in touching) - uy
@@ -60,9 +66,12 @@ def aimp_main(listing, track):
         sys.exit(0)
     ox, oy = (main['x'] - ux) * scale, (main['y'] - uy) * scale
     crop = img.crop((ox, oy, ox + main['w'] * scale, oy + main['h'] * scale))
+    # Only windows listed before main are in front of it (the listing is front to back); a window
+    # behind main is hidden where main is opaque, so masking it would hide main's own pixels.
+    front = touching[:next(i for i, v in enumerate(touching) if v is main)]
     masks = []
-    for v in touching:
-        if v is main:
+    for v in front:
+        if not overlaps(v, main):
             continue
         l, t = max(v['x'], main['x']), max(v['y'], main['y'])
         r, b = min(v['x'] + v['w'], main['x'] + main['w']), min(v['y'] + v['h'], main['y'] + main['h'])

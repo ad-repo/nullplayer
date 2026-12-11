@@ -46,7 +46,14 @@ row() { "$WH" windows --pid "$PID" </dev/null 2>/dev/null | awk -F'\t' -v id="$1
 title() { "$WH" windows --pid "$PID" </dev/null 2>/dev/null | awk -F'\t' -v id="$1" '$1==id{print $8}'; }
 raise() { "$WH" move 100 100 >/dev/null 2>&1 </dev/null; "$WH" raise "$PID" >/dev/null 2>&1 </dev/null; }
 # Every window but main, through the app's MCP server (settings that share the menu are untouched).
-closeaux() { ( . "$R/skills/app-control/scripts/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1 </dev/null; sleep 1; }
+# A failed cleanup stops this skin: later toggles would read windows that were never closed as NO-WINDOW.
+closeaux() {
+  if ! ( . "$R/skills/app-control/scripts/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1 </dev/null; then
+    emit - close close-failed "mcp_windows_off failed; the matrix stopped here"
+    echo "MATRIX $SKIN$TAG: could not close the auxiliary windows; stopped"; exit 1
+  fi
+  sleep 1
+}
 checked() { osascript "$MENU" windowitems "$PID" 2>/dev/null </dev/null | awk -F'|' -v n="$1" '$2==n{print $4}'; }
 ax() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to $1" 2>/dev/null </dev/null; }
 minimized() { ax "get value of attribute \"AXMinimized\" of (every window whose name is \"$1\")" | grep -q true; }

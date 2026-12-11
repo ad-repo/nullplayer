@@ -34,6 +34,18 @@ enum MCPSkinLoad {
     @MainActor
     static func isSkinPick(_ item: NSMenuItem) -> Bool { picked(item) != nil }
 
+    /// Whether `item` picks a skin, whether its load is waited for or not. Its title is then the
+    /// skin's own name, so an ellipsis in it is no dialog ("drop...." is a Classic skin's menu title).
+    @MainActor
+    static func isSkinRow(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(MenuActions.selectClassicSkin(_:)), #selector(MenuActions.selectModernFamilySkin(_:)):
+            return true
+        default:
+            return isSkinPick(item)
+        }
+    }
+
     /// Whether a loaded skin's path is the one `item` picks, for an item whose load can finish after
     /// the click; nil for any other item. The family's Skins menu puts the archive or the skin's name
     /// on the item (`ContextMenuBuilder+SkinFamilies`).
@@ -43,16 +55,16 @@ enum MCPSkinLoad {
         case #selector(MenuActions.selectWinampModernSkin(_:)):
             guard let archive = item.representedObject as? URL else { return nil }
             return { $0 == archive.path }
-        case #selector(MenuActions.selectWMPSkin(_:)), #selector(MenuActions.selectAudionFace(_:)),
-             #selector(MenuActions.selectSoniqueSkin(_:)), #selector(MenuActions.selectAIMPSkin(_:)):
+        case #selector(MenuActions.selectAudionFace(_:)):
             guard let name = item.representedObject as? String else { return nil }
-            // The file's name, with or without its extension: an Audion face is a folder whose name
-            // can end in what reads as one ("BiPolar 1.0").
-            return { path in
-                let file = URL(fileURLWithPath: path)
-                return [file.lastPathComponent, file.deletingPathExtension().lastPathComponent]
-                    .contains { $0.caseInsensitiveCompare(name) == .orderedSame }
-            }
+            // A face is a folder named in full: its dot is not an extension ("BiPolar 1.0").
+            return { URL(fileURLWithPath: $0).lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
+        case #selector(MenuActions.selectWMPSkin(_:)), #selector(MenuActions.selectSoniqueSkin(_:)),
+             #selector(MenuActions.selectAIMPSkin(_:)):
+            guard let name = item.representedObject as? String else { return nil }
+            // Named by its file without the extension, so "corona.wmz.wmz" is "corona.wmz": matching
+            // the full file name too would take corona.wmz's own file for that pick.
+            return { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
         default:
             return nil
         }

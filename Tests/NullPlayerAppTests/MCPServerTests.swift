@@ -233,6 +233,11 @@ final class MCPServerTests: XCTestCase {
         let isAIMP = try XCTUnwrap(MCPSkinLoad.picked(aimp))
         XCTAssertTrue(isAIMP("/Skins/AIMP/black glass.acs5"), "a named family matches the file name, any case")
         XCTAssertFalse(isAIMP("/Skins/AIMP/Black Glass 2.acs5"))
+        let dotted = NSMenuItem(title: "corona.wmz", action: #selector(MenuActions.selectWMPSkin(_:)), keyEquivalent: "")
+        dotted.representedObject = "corona.wmz"
+        let isDotted = try XCTUnwrap(MCPSkinLoad.picked(dotted))
+        XCTAssertTrue(isDotted("/Skins/corona.wmz.wmz"), "a file named by its stem is the file that carries the dot")
+        XCTAssertFalse(isDotted("/Skins/corona.wmz"), "the first file's own name is not the second file's stem")
         let face = NSMenuItem(title: "BiPolar 1.0", action: #selector(MenuActions.selectAudionFace(_:)), keyEquivalent: "")
         face.representedObject = "BiPolar 1.0"
         XCTAssertTrue(try XCTUnwrap(MCPSkinLoad.picked(face))("/Faces/BiPolar 1.0"), "a face folder's dot is not an extension")
@@ -268,7 +273,8 @@ final class MCPServerTests: XCTestCase {
         }
         let reply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
                                              menu: menu, settle: { _ in "" })
-        XCTAssertEqual(reply, "Done: hid Playlist, EQ, Stuck.", "a row that never changes is fired once, not forever")
+        XCTAssertEqual(reply, "Done: hid Playlist, EQ. Not changed: Stuck.",
+                       "a row that never changes is fired once, and the reply does not claim it")
         XCTAssertEqual(windows.shown, ["Playlist": false, "EQ": false, "Stuck": true, "Shadows": true])
         let again = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) && $0.item.title != "Stuck" },
                                              to: false, menu: menu, settle: { _ in "" })
@@ -287,7 +293,7 @@ final class MCPServerTests: XCTestCase {
         }
         let stuckReply = try await MCPMenu.setAll({ WindowToggleItem.isWindowToggle($0.item) }, to: false,
                                                   menu: greyed, settle: { _ in "" })
-        XCTAssertEqual(stuckReply, "Nothing to change. Not changed, disabled while open: Surface.")
+        XCTAssertEqual(stuckReply, "Nothing changed. Not changed: Surface.")
     }
 
     func testMenuRowsSkipDialogsAndFilterByTextOrTick() {

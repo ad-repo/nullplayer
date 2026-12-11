@@ -90,6 +90,12 @@ while IFS=$'\t' read -r sys sub item label; do
     esac
     continue
   fi
+  # Only the file-backed families are checked for their load (MCPSkinLoad); a Classic or Original
+  # pick answers before anything loads, so the skin must be the ticked row or it failed to load.
+  case "$sys" in
+    modern|wmp|audion|sonique|aimp) ;;
+    *) mcp_is_current "$sub" "$item" || { echo "NOT-LOADED"; rec "$label" "$sys" "$item" not-loaded "" "" "" "" "$want"; continue; } ;;
+  esac
   sleep "$(settle_for "$sys" "$item")"
 
   # Nothing but the main window may be on screen: screencapture -l returns a docked group as
