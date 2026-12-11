@@ -225,7 +225,11 @@ struct AIMPSkinState: Equatable, Sendable {
                     target = min(max(0, playlistTop), last)
                 }
             }
-            let at = min(max(0, target), last)
+            reveal(min(max(0, target), last), extending: extending, shown: shown, visible: visible)
+        }
+
+        /// Selects the row at `at` in `shown` and scrolls the least that shows it.
+        mutating func reveal(_ at: Int, extending: Bool = false, shown: [Int], visible: Int) {
             select(shown[at], extending: extending, shown: shown)
             playlistTop = PlayingRowPlacement.edge.firstRow(showing: at, visibleRows: max(1, visible),
                                                             firstRow: playlistTop, rowCount: shown.count)

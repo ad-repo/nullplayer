@@ -184,6 +184,10 @@ final class AIMPSkinAudioEngineHost {
         player.preamp = Double(engine.getPreamp() + 12) / 24
         player.speed = Double(engine.playbackSpeed) - 0.5
         player.pitch = min(1, max(0, engine.tuningController.appliedCents / Self.pitchSpan + 0.5))
+        let wow = engine.wmpWOWController
+        player.trueBass = wow.enabled ? wow.bassLevel / 100 : 0
+        player.enhancer = wow.enabled ? wow.level / 100 : 0
+        player.eqProfiles = EQProfileStore.shared.isEnabled
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
         player.libraryScanning = MediaLibrary.shared.isScanning
@@ -386,7 +390,8 @@ final class AIMPSkinAudioEngineHost {
         case .playerPrevTrack: engine.previous()
         case .playerNextTrack: engine.next()
         case .playerShuffle, .playerShuffleMode: engine.shuffleEnabled.toggle()
-        case .playerRepeat, .playerRepeatPlaylist, .playerRepeatTrack: engine.repeatEnabled.toggle()
+        // NullPlayer's repeat is the whole playlist: AIMP's A–B repeat is it too (the maintainer's choice).
+        case .playerRepeat, .playerRepeatPlaylist, .playerRepeatTrack, .playerRepeatPartAB: engine.repeatEnabled.toggle()
         case .playerOpenFiles, .playlistAddFiles, .playerOpen: MenuActions.shared.openFile()
         case .playlistAddFolder: MenuActions.shared.openFolder()
         case .playlistAddURL: _ = PlaylistMenuBuilder.promptAddURL()
@@ -454,7 +459,97 @@ final class AIMPSkinAudioEngineHost {
                 engine.volume = 0
             }
         default:
-            if unmapped.insert(action).inserted { NSLog("AIMPSkin: no NullPlayer action for '%@'", action.name) }
+            if !performAssigned(action), unmapped.insert(action).inserted {
+                NSLog("AIMPSkin: no NullPlayer action for '%@'", action.name)
+            }
+        }
+    }
+
+    /// The AIMP actions NullPlayer had no counterpart for, done as the maintainer assigned them
+    /// (`docs/aimp/control-assignments.md`); false for any other. The ones a selection or the
+    /// pointer's place decides are the window's (`AIMPSkinMainView.windowActions`).
+    private func performAssigned(_ action: AIMPAction) -> Bool {
+        let wm = WindowManager.shared
+        switch action {
+        case .playerStopAtEnd: toggleEndOfTrack(.stop)
+        case .playerPauseOnNextTrack: toggleEndOfTrack(.pause)
+        case .playerJumpToTime: askJumpToTime()
+        case .playlistSave: PlaylistMenuBuilder.promptSaveQueue()
+        case .playlistClear: engine.clearPlaylist()
+        case .playlistReverse: engine.reversePlaylist()
+        case .playlistSortByArtist: engine.sortPlaylist(by: .artist)
+        case .playlistSortByFileName: engine.sortPlaylist(by: .filename)
+        case .playlistDeleteDead: PlaylistMenuBuilder.removeDeadFiles()
+        // NullPlayer's browser cannot yet be pointed at one track: the library opens.
+        case .playlistFindInLibrary, .playableFileFindInLibrary: wm.showMediaLibrary()
+        case .playableFileQueue: if let track = engine.currentTrack { engine.appendTracks([track]) }
+        case .playableFileSetMark(let stars):
+            guard let track = engine.currentTrack else { break }
+            // NullPlayer rates 0–10, two to a star; AIMP's 0 clears the mark.
+            Task { try? await TrackRatingService.shared.setRating(stars > 0 ? stars * 2 : nil, for: track) }
+        case .mainAddPlaylist: _ = PlaylistMenuBuilder.promptLoadPlaylist(replacing: false)
+        case .mainOpenPlaylist: _ = PlaylistMenuBuilder.promptLoadPlaylist()
+        case .mainOpenFolderInNewPlaylist: Self.openFolderReplacingPlaylist()
+        case .volumeNormalization: engine.volumeNormalizationEnabled.toggle()
+        case .crossfade: engine.sweetFadeEnabled.toggle()
+        case .gapless: engine.gaplessPlaybackEnabled.toggle()
+        case .visualFullScreen: wm.showProjectMFullscreen()
+        case .visualNormal: if wm.isProjectMFullscreen { wm.toggleProjectMFullscreen() }
+        case .libraryRefresh: MediaLibrary.shared.rescanWatchFolders()
+        case .equalizerAuto: EQProfileStore.shared.isEnabled.toggle()
+        default: return false
+        }
+        return true
+    }
+
+    /// AIMP's stop (or pause) after the current track, as a switch: on, NullPlayer's sleep timer
+    /// at the end of the track; again, or with that timer already running, off.
+    private func toggleEndOfTrack(_ timerAction: SleepTimerManager.Action) {
+        let timer = SleepTimerManager.shared
+        if let state = timer.state, state.mode == .endOfTrack, state.action == timerAction { return timer.cancel() }
+        guard engine.currentTrack != nil else { return }
+        timer.startEndOfTrack(action: timerAction)
+    }
+
+    /// AIMP's Jump to Time: a time typed as `m:ss` (or seconds) seeks the playing track there.
+    private func askJumpToTime() {
+        guard engine.duration.isFinite, engine.duration > 0 else { return }
+        let alert = NSAlert()
+        alert.messageText = "Jump to Time"
+        alert.informativeText = "Minutes and seconds (m:ss) into the track."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
+        field.stringValue = AIMPSkinFormat.minutes(Int(engine.currentTime))
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Jump")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn, let seconds = Self.seconds(field.stringValue) else { return }
+        seek(toSeconds: seconds)
+    }
+
+    /// `m:ss`, `h:mm:ss` or plain seconds as seconds; nil for anything else.
+    static func seconds(_ text: String) -> TimeInterval? {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+        guard (1...3).contains(parts.count) else { return nil }
+        var total = 0.0
+        for part in parts {
+            guard let value = Double(part), value >= 0, value.isFinite else { return nil }
+            total = total * 60 + value
+        }
+        return total
+    }
+
+    /// A folder chosen, its media replace the playlist; cancelling changes nothing.
+    private static func openFolderReplacingPlaylist() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        LocalFileDiscovery.discoverMediaURLsAsync(from: [url], includeVideo: true) { urls in
+            guard !urls.isEmpty else { return }
+            let engine = WindowManager.shared.audioEngine
+            engine.clearPlaylist()
+            engine.loadFiles(urls)
         }
     }
 
@@ -507,6 +602,9 @@ final class AIMPSkinAudioEngineHost {
             if abs(cents) < 15 { engine.setTuningPreset(.off) } else { engine.setTuningOffsetCents(cents) }
         case .preamp: engine.setPreamp(Float(value * 24 - 12))
         case .equalizerBand(let band): engine.setEQBand(band, gain: Float(value * 24 - 12))
+        // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
+        case .trueBass: engine.wmpWOWController.setMenuLevel(value * 100, wow: false)
+        case .enhancer: engine.wmpWOWController.setMenuLevel(value * 100, wow: true)
         case .named(let name): otherValues[name] = value
         case .position: seek(to: value)
         }

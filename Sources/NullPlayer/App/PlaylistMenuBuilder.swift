@@ -269,8 +269,9 @@ enum PlaylistMenuBuilder {
         }
     }
 
-    /// Pick an `.m3u`/`.m3u8` and replace the queue with it. True when the queue was replaced.
-    static func promptLoadPlaylist() -> Bool {
+    /// Pick an `.m3u`/`.m3u8` and replace the queue with it, or add it to the end (`replacing`
+    /// false: an AIMP skin's Add Playlist). True when the queue changed.
+    static func promptLoadPlaylist(replacing: Bool = true) -> Bool {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.init(filenameExtension: "m3u")!, .init(filenameExtension: "m3u8")!]
         // `Playlist.load` resolves a relative entry against the playlist's folder; a local
@@ -278,6 +279,10 @@ enum PlaylistMenuBuilder {
         guard panel.runModal() == .OK, let url = panel.url,
               let urls = Playlist.load(from: url)?.trackURLs, !urls.isEmpty else { return false }
         let engine = WindowManager.shared.audioEngine
+        guard replacing else {
+            engine.appendFiles(urls)
+            return true
+        }
         engine.clearPlaylist()
         engine.loadFiles(urls)
         return true

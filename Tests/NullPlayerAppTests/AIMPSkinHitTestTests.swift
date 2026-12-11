@@ -144,7 +144,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
         let display = try XCTUnwrap(frame.target(at: CGPoint(x: 100, y: 20)))
         XCTAssertEqual(display.name, "Display")
         XCTAssertTrue(display.kind.movesWindow, "a press on the panel moves the window")
-        XCTAssertEqual(display.rightClick, .menu(nil), "a menu NullPlayer has none like: the player's")
+        XCTAssertEqual(display.rightClick, .menu(.timeDisplay), "the time display's menu: elapsed or remaining")
         let artist = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 60)))
         XCTAssertEqual(artist.name, "Artist")
         XCTAssertTrue(artist.kind.movesWindow)

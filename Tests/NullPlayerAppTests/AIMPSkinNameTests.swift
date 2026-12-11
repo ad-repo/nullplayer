@@ -58,12 +58,43 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPAction("acPlayerPlay"), .playerPlay)
         XCTAssertEqual(AIMPAction("acMLAddFiles")?.name, "acMLAddFiles")
         XCTAssertEqual(AIMPAction("acPlayerSeekForward")?.title, "Fast forward")
-        XCTAssertEqual(AIMPAction("acPlayerJumpToTime"), .unknown("acPlayerJumpToTime"))
-        XCTAssertEqual(AIMPAction("acPlayerJumpToTime")?.name, "acPlayerJumpToTime")
+        XCTAssertEqual(AIMPAction("acPlaylistRename"), .unknown("acPlaylistRename"))
+        XCTAssertEqual(AIMPAction("acPlaylistRename")?.name, "acPlaylistRename")
+        XCTAssertEqual(AIMPAction("acPlayerJumpToTime"), .playerJumpToTime)
+        // An alias is its action, under that action's name.
+        XCTAssertEqual(AIMPAction("acPlaylistNext"), .playerNextTrack)
         XCTAssertNil(AIMPAction("prvVolume"))
         for name in ["acPlayerShuffleMode", "acMainDSPManagerEQ", "acPlayableFileShowQTE", "acSearchAdvanced"] {
             XCTAssertEqual(AIMPAction(name)?.name, name)
             XCTAssertNotEqual(AIMPAction(name), .unknown(name))
         }
+    }
+
+    /// The maintainer's assignments for controls NullPlayer had no function for
+    /// (`docs/aimp/control-assignments.md`), read from the names: menus, keys on player pins, the
+    /// WOW effect's knobs, the pins a display reads, and Jump to Time's typed time.
+    @MainActor func testTheAssignedControlsReadByTheirNames() {
+        XCTAssertEqual(AIMPSkinPopup("pmStopOptions"), .sleepTimer)
+        XCTAssertEqual(AIMPSkinPopup("pmDisplay"), .timeDisplay)
+        XCTAssertEqual(AIMPSkinPopup("pmJump"), .jump)
+        XCTAssertEqual(AIMPSkinPopup("pmPlaylistTabs"), .playlist)
+        XCTAssertNil(AIMPSkinPopup("pmQuickOptions"), "the player menu")
+        XCTAssertEqual(AIMPSkinPopup("pmMLTable"), .unavailable, "the library browser's own")
+        typealias Input = AIMPSkinControl.Input
+        XCTAssertEqual(Input.playerKey("prvEqualizer", "Curve"), .action(.mainShowEqualizer))
+        XCTAssertEqual(Input.playerKey("prvVisual", "ContextMenu"), .menu(.visualization))
+        XCTAssertEqual(Input.playerKey("prvBookmarks", "ContextMenu"), .menu(.playlist))
+        XCTAssertNil(Input.playerKey("prvVolume", "Position"))
+        XCTAssertEqual(AIMPSkinProvider("prvTrueBass"), .trueBass)
+        XCTAssertEqual(AIMPSkinProvider("prvEnhancer"), .enhancer)
+        XCTAssertFalse(AIMPSkinProvider("prvTrueBass").isSoundEffect, "turns: the WOW effect's TruBass")
+        XCTAssertTrue(AIMPSkinProvider("prvEcho").isSoundEffect, "deferred: row 69")
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvTrueBass", "Progress"), .trueBass)
+        XCTAssertEqual(AIMPSkinSource.PlayerPin("prvSpeed", "Progress"), .speed)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seconds("1:23"), 83)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seconds("1:00:05"), 3_605)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seconds("90"), 90)
+        XCTAssertNil(AIMPSkinAudioEngineHost.seconds("1:x"))
+        XCTAssertNil(AIMPSkinAudioEngineHost.seconds("-5"))
     }
 }

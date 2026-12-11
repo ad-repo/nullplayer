@@ -169,11 +169,11 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
     func testTheSectionMenusComeFromTheBuilder() throws {
         let (target, runtime) = try make(tracks: 2)
         runtime.state.lists.playlistSelection = []
-        let remove = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.remove, playlist: target, clickedRow: nil))
+        let remove = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.remove, playlist: target, clickedRow: nil, perform: { _ in }))
         XCTAssertEqual(remove.items.map(\.title), ["Remove Selected", "Crop Selection", "Remove All", "Remove Dead Files"])
         XCTAssertFalse(try XCTUnwrap(remove.items.first).isEnabled, "nothing selected")
-        let misc = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.sort, playlist: target, clickedRow: nil))
-        XCTAssertNil(AIMPSkinMainWindowController.popupMenu(.unavailable, playlist: target, clickedRow: nil), "no stand-in: no menu")
+        let misc = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.sort, playlist: target, clickedRow: nil, perform: { _ in }))
+        XCTAssertNil(AIMPSkinMainWindowController.popupMenu(.unavailable, playlist: target, clickedRow: nil, perform: { _ in }), "no stand-in: no menu")
         XCTAssertNotNil(misc.item(withTitle: "Sort")?.submenu)
         XCTAssertTrue(try XCTUnwrap(misc.item(withTitle: "File Info...")).target === target)
     }

@@ -88,6 +88,13 @@ struct AIMPSkinHostState: Sendable {
         case .stayOnTop: return player.stayOnTop ? 1 : 0
         case .muted: return player.muted ? 1 : 0
         case .equalizerOn: return player.eqEnabled ? 1 : 0
+        case .equalizerAuto: return player.eqProfiles ? 1 : 0
+        // AIMP's providers count 0–100 as bindings read them.
+        case .speed: return player.speed * 100
+        case .pitch: return player.pitch * 100
+        case .trueBass: return player.trueBass * 100
+        case .enhancer: return player.enhancer * 100
+        case .preamp: return player.preamp * 100
         case .window(let role): return role.isOpen(in: player) ? 1 : 0
         }
     }
@@ -196,6 +203,11 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var speed = 0.5
     /// The pitch shift, 0–1 over ±1,200 cents, 0.5 none.
     var pitch = 0.5
+    /// The WOW effect's TruBass and WOW levels, 0–1, 0 while it is off (AIMP's True Bass and Enhancer).
+    var trueBass = 0.0
+    var enhancer = 0.0
+    /// Whether EQ Profiles apply (AIMP's automatic equalizer).
+    var eqProfiles = false
     /// The playing track's artwork, for cover-art displays (SL-1200's record label).
     var coverArt: CGImage?
     /// The playing track's waveform, its peaks in columns (`AIMPSkinMainWindowController`); empty
@@ -265,6 +277,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         case .preamp: return preamp
         case .speed: return speed
         case .pitch: return pitch
+        case .trueBass: return trueBass
+        case .enhancer: return enhancer
         case .equalizerBand(let band): return eqGains.indices.contains(band) ? eqGains[band] : 0.5
         case .named(let name): return otherValues[name] ?? (AIMPSkinProvider.soundEffects.contains(name) ? 0 : Self.otherValue)
         case nil: return Self.otherValue

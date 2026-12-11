@@ -114,6 +114,51 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     func reverse(_ sender: Any?) { engine.reversePlaylist() }
     func randomize(_ sender: Any?) { engine.shufflePlaylist() }
 
+    // MARK: What AIMP's actions ask of the selection (the maintainer's choices)
+
+    /// The selected tracks, in playlist order.
+    private var selectedTracks: [Track] {
+        let playlist = engine.playlist
+        return selection.sorted().filter(playlist.indices.contains).map { playlist[$0] }
+    }
+
+    /// AIMP's queue and bookmarks: the selected tracks added to the end (`addToQueue`) or played next.
+    func queueSelected(_ verb: TrackVerb) {
+        let tracks = selectedTracks
+        guard !tracks.isEmpty else { return }
+        verb.perform(tracks)
+    }
+
+    /// The selected tracks' file paths, one a line (a stream's URL).
+    func copySelectedPaths() {
+        let tracks = selectedTracks
+        guard !tracks.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(tracks.map { $0.url.isFileURL ? $0.url.path : $0.url.absoluteString }.joined(separator: "\n"),
+                                       forType: .string)
+    }
+
+    /// The selected local files shown in Finder.
+    func showSelectedInFinder() {
+        let urls = selectedTracks.map(\.url).filter(\.isFileURL)
+        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+    }
+
+    /// The selected local files' tags read again, each row replaced where it still is.
+    func reloadSelectedTags() {
+        let tracks = selectedTracks.filter { $0.url.isFileURL }
+        guard !tracks.isEmpty else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let reread = tracks.map { (id: $0.id, track: Track(url: $0.url)) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let engine = WindowManager.shared.audioEngine
+                    for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
+                }
+            }
+        }
+    }
+
     // MARK: File Info
 
     /// NullPlayer's File Info sheet on the skin's window, for the selected row, else the playing

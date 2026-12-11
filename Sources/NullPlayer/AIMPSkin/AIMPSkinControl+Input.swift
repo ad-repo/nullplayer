@@ -151,6 +151,7 @@ extension AIMPSkinControl {
                 let declared = index.providers[source] != nil || index.groups[source] != nil
                     || index.names.items.contains(source) || index.byName[source] != nil
                 if !declared, let action = AIMPAction(source) { return .action(action) }
+                if !declared, let kind = Self.playerKey(source, link.pin) { return kind }
                 // AIMP providers count 0–100.
                 if !declared, let provider = AIMPSkinProvider(player: source), let fixed = Self.fixedValue(link.expression) {
                     return .setValue(provider: provider, value: fixed)
@@ -200,6 +201,7 @@ extension AIMPSkinControl {
         /// the balance keys to centre, an action.
         private static func rightClick(_ bindings: AIMPSkinBindings, index: AIMPSkinIndex) -> AIMPSkinTarget.Kind? {
             guard let link = bindings["ContextMenu"], let source = link.source else { return nil }
+            if let kind = Self.playerKey(source, link.pin) { return kind }
             if let fixed = link.expression.flatMap(Double.init) {
                 // A reset no `Int` holds (`1e300`, `inf`) is none.
                 if index.counterModule(source) != nil {
@@ -214,6 +216,25 @@ extension AIMPSkinControl {
             }
             if let action = AIMPAction(source), link.pin == "Action" { return .action(action) }
             return nil
+        }
+
+        /// What a key bound to one of the player's pins does, as the maintainer assigned it
+        /// (`docs/aimp/control-assignments.md`): the EQ curve opens the equalizer, its preset pin the
+        /// presets, its `Enabled` and `Auto` switch the EQ and EQ Profiles; the bookmarks' menu is the
+        /// playlist's, the visualization's the Visualizations menu; `FullScreen` the visualization
+        /// window full screen; the playlist manager the playlist window. Nil for any other pin.
+        static func playerKey(_ source: String, _ pin: String?) -> AIMPSkinTarget.Kind? {
+            switch (source, pin) {
+            case ("prvEqualizer", "Curve"): .action(.mainShowEqualizer)
+            case ("prvEqualizer", "Preset"): .menu(.equalizer)
+            case ("prvEqualizer", "Enabled"): .action(.equalizerSwitch)
+            case ("prvEqualizer", "Auto"): .action(.equalizerAuto)
+            case ("prvBookmarks", "ContextMenu"), ("prvBookmarks", nil): .menu(.playlist)
+            case ("prvVisual", "ContextMenu"): .menu(.visualization)
+            case ("prvVisual", "FullScreen"): .action(.visualFullScreen)
+            case ("prvPlaylistManager", "Action"): .action(.mainShowPlaylist)
+            default: nil
+            }
         }
 
         /// A key with no hint of its own that runs an AIMP action AIMP names (AIMP 2's VisPrev and

@@ -38,6 +38,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     case commutator(String)
     case concatenator(String)
     case counter(String)
+    /// An equalizer band as another provider reads it (`prvEqualizer.Band7` into a commutator's
+    /// `Value1`), 0–100: AIMP's band `aimp`, found on NullPlayer's scale by the skin's dialect.
+    case equalizerBand(aimp: Int)
 
     enum TablePin: Sendable { case count, duration, size }
 
@@ -54,6 +57,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case sleepTimer
         case levelL, levelR
         case nightMode, shuffle, repeatAll, stayOnTop, muted, equalizerOn
+        /// The values a knob moves, read by a display or another provider (`prvSpeed.Progress`,
+        /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`), and EQ Profiles on (`prvEqualizer.Auto`).
+        case speed, pitch, trueBass, enhancer, preamp, equalizerAuto
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
         /// An action's `Action` read as a value: whether it can be taken now. 1, but for radio
@@ -102,6 +108,13 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
+            case ("prvSpeed", _), ("prvTempo", _): self = .speed
+            case ("prvPitch", _): self = .pitch
+            case ("prvTrueBass", _): self = .trueBass
+            case ("prvEnhancer", _): self = .enhancer
+            case ("prvEqualizer", "preamp"): self = .preamp
+            case ("prvEqualizer", "enabled"): self = .equalizerOn
+            case ("prvEqualizer", "auto"): self = .equalizerAuto
             case (AIMPFormRole.mainForm, "nightmode"): self = .nightMode
             case ("acPlayerShuffle", "state"), ("acPlayerShuffleMode", "state"): self = .shuffle
             case ("acPlayerRepeat", "state"), ("acPlayerRepeatPlaylist", "state"): self = .repeatAll
@@ -172,6 +185,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         default: break
         }
         if let player = PlayerPin(source, pin) { return .player(player) }
+        if source == "prvEqualizer", pin.lowercased().hasPrefix("band"), let band = Int(pin.dropFirst(4)) {
+            return .equalizerBand(aimp: band)
+        }
         switch (names.providers[source], pin) {
         case (.commutator?, "Result"), (.multiplexer?, "Result"): return .commutator(source)
         case (.concatenator?, "Result"): return .concatenator(source)

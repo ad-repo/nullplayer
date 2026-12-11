@@ -193,22 +193,38 @@ enum AIMPSkinPopup: Sendable, Equatable {
     case custom(String)
     /// Managing playlists (`pmManagePlaylist`): loading one, saving this one.
     case managePlaylist
-    /// One of AIMP's own playlist and library menus NullPlayer has nothing like (quick options,
-    /// jumping, the library table's views and grouping, the playlist list): its key is dimmed and
-    /// opens nothing (`AIMPSkinLayout.unavailable`), not the player menu in its place (WMP12 SB's
-    /// toolbar, where five keys opened that one menu).
+    /// What the maintainer assigned AIMP's menus NullPlayer had none for
+    /// (`docs/aimp/control-assignments.md`): stopping after a track (`pmStopOptions`) is the sleep
+    /// timer; the utilities (`pmUtilities`) are the tag editor and Finder; the open variants
+    /// (`pmOpenVariants`) add files, a folder or a playlist; the time display's (`pmDisplay`) is
+    /// elapsed or remaining.
+    case sleepTimer, utilities, openVariants, timeDisplay
+    /// The visualization's menu (`prvVisual.ContextMenu`): NullPlayer's Visualizations menu.
+    case visualization
+    /// Jumping to a track (`pmJump`): the window's quick search, as `acSearchQuick`.
+    case jump
+    /// One of AIMP's library menus NullPlayer has nothing like (the library table's views and
+    /// grouping, removing from it): NullPlayer's library browser over the lists has its own, so the
+    /// key is dimmed and opens nothing (`AIMPSkinLayout.unavailable`), not the player menu in its
+    /// place (WMP12 SB's toolbar, where five keys opened that one menu).
     case unavailable
 
     static let unavailableNames: Set<String> = [
-        "pmQuickOptions", "pmJump", "pmMLTable", "pmMLTableViews", "pmMLDelete", "pmMLGroupingPresets",
-        "pmMLGroupingTree", "pmPlaylistList", "pmPlaylistTabs", "pmUtilities",
+        "pmMLTable", "pmMLTableViews", "pmMLDelete", "pmMLGroupingPresets", "pmMLGroupingTree",
     ]
 
     init?(_ name: String) {
         if Self.unavailableNames.contains(name) { self = .unavailable; return }
         switch name {
         case "pmManagePlaylist": self = .managePlaylist
-        case "pmPlaylistMain", "pmMisc": self = .playlist
+        // NullPlayer has one playlist: AIMP's playlist tabs, list and bookmarks menus are its menu.
+        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmPlaylistList", "pmNewPlaylist", "pmPlayingFileBookmarks":
+            self = .playlist
+        case "pmStopOptions": self = .sleepTimer
+        case "pmUtilities": self = .utilities
+        case "pmOpenVariants": self = .openVariants
+        case "pmDisplay": self = .timeDisplay
+        case "pmJump": self = .jump
         case "pmAdd": self = .add
         case "pmDelete": self = .remove
         case "pmSorting", "pmSort": self = .sort
