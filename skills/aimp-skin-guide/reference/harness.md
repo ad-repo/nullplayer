@@ -141,7 +141,7 @@ docked beside it). `winewins` lists windows front to back. Crop by the listed ge
 
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names
 as in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the oracle's
-`tone60.wav`) for the same time (`SETTLE`, default 10 s) in both players: AIMP through
+`tone60.wav`; pass a music file instead, see below) for the same time (`SETTLE`, default 10 s) in both players: AIMP through
 `aimp_oracle.sh`, NullPlayer through `launch.sh aimp:<skin>`, its main window captured alone and
 nothing hidden: hiding Playlist Editor blanks a playlist the skin draws inside its main window (Soot,
 WMP8, EuphoriaLux2), which a first 50-skin run mistook for see-through bodies. `scripts/aimp_visual_diff.py` takes AIMP's main window as the one
@@ -152,6 +152,14 @@ another AIMP window hides most of the main one (Redly's Skin options, Terran's l
 `aimp-unaligned`. About 45 s a skin. The share ranks nothing by itself: animation and player state
 (reels caught at another angle, the clock a second apart, the volume) differ in every pair, so read
 the sheets.
+
+**Play music, not a tone.** A pairing or any visual check plays one of the established music
+test files (`scripts/testdata.sh path music`: six real tracks), never `tone60.wav`. A steady sine
+does not drive the visualizations the way music does: a spectrum shows one bar, a scope one flat
+wave, level meters sit still, so what a skin's visualization display draws is not exercised. The
+2026-12-11 corpus run still used the tone; its visualization findings (`AIMP_TASKS.md` row 81) are
+to be re-measured with music, and the script's default is to change to a music file, checked
+against AIMP's caption (the main window is found by the track's title).
 
 **Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
 AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and

@@ -157,6 +157,8 @@ did not align (row 84). Each figure is from that sample; corpus reach is unmeasu
     triangle, Dark night's "Aimp", Yellow's "AIMP"); NullPlayer draws its analyser over it.
     Unclassified: whether AIMP shows the logo because a fresh profile selects no visualization, or
     always in that display, is not yet known (switch a visualization on in AIMP and pair again).
+    Measured with `tone60.wav`, which does not drive a visualization as music does: re-measure with
+    a music test file (`harness.md` § *Play music, not a tone*) before acting on this row.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread. See also Earlier items 3.
