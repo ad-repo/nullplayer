@@ -32,7 +32,6 @@ extension AIMPSkinMainWindowController {
         case .custom, .unavailable, .jump: return nil
         case .sleepTimer: return ContextMenuBuilder.buildSleepTimerMenu()
         case .visualization: return visualizationMenu(playlist.runtime)
-        case .timeDisplay: return ContextMenuBuilder.buildTimerMenu()
         case .openVariants:
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
             menu.addItem(ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} })
@@ -58,7 +57,7 @@ extension AIMPSkinMainWindowController {
         return menu
     }
 
-    /// A skin's visualization display's right-click menu: what the display draws, off (the skin's
+    /// A skin's visualization display's right-click menu (`pmDisplay`, `prvVisual.ContextMenu`): what the display draws, off (the skin's
     /// own picture, AIMP 5.40's default, its "(disabled)") or one of NullPlayer's analysers, then
     /// NullPlayer's Visualizations menu (the maintainer's assignment for `prvVisual.ContextMenu`).
     @MainActor private static func visualizationMenu(_ runtime: AIMPSkinRuntime?) -> NSMenu {

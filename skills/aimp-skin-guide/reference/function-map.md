@@ -306,7 +306,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmDelete` | 408 (476) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmManagePlaylist` | 362 (492) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `(unnamed)` | 357 (549) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
-| menu | `pmDisplay` | 355 (2779) | Elapsed / Remaining (`ContextMenuBuilder.buildTimerMenu`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| menu | `pmDisplay` | 355 (2779) | the visualization display's menu: its modes, then Visualizations | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`), 2026-12-11, corrected: the `PopupMenu` of a skin's `VisualDisplay` and level meters, AIMP 5.40's visualization menu on 4X |
 | menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmQuickOptions` | 313 (598) | — | gap | unverified | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place; answered elsewhere in 1 skins |
 | menu | `pmEqualizer` | 269 (525) | `AIMPSkinPopup` | mapped | unverified |  |

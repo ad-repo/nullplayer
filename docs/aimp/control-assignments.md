@@ -172,7 +172,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `pmPlaylistTabs` | 420 (600) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
 | `pmJump` | 1 (1) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | jump to track: the playlist's search field (new) | default | wired |
 | `(unnamed)` | 357 (549) | partly | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
-| `pmDisplay` | 355 (2779) | partly |  | time display menu: Elapsed / Remaining (exists in the player menu) | default | wired |
+| `pmDisplay` | 355 (2779) | partly |  | time display menu: Elapsed / Remaining (exists in the player menu) | the visualization display's menu (2026-12-11: the proposal misread the name) | wired: `pmDisplay` is the `PopupMenu` of a skin's `VisualDisplay` and level meters (4X, -Flo-4K, Kenwood KX-800), and AIMP 5.40 opens its visualization menu there; it opens the display's modes, then NullPlayer's Visualizations menu |
 | `pmPlaylistList` | 1 (3) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
 | `pmQuickOptions` | 313 (598) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | NullPlayer's player menu | default | wired; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | `unavailable` | 287 (532) | nothing (marked won't) | an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like | NullPlayer's player menu | default | wired |

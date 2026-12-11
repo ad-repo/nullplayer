@@ -1344,8 +1344,7 @@ class ContextMenuBuilder {
         return item
     }
 
-    /// Internal, not private: an AIMP skin's time display menu (`pmDisplay`) is this one.
-    static func buildTimerMenu() -> NSMenu {
+    private static func buildTimerMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
 

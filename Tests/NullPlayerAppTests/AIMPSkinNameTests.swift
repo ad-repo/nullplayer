@@ -75,7 +75,7 @@ final class AIMPSkinNameTests: XCTestCase {
     /// WOW effect's knobs, the pins a display reads, and Jump to Time's typed time.
     @MainActor func testTheAssignedControlsReadByTheirNames() {
         XCTAssertEqual(AIMPSkinPopup("pmStopOptions"), .sleepTimer)
-        XCTAssertEqual(AIMPSkinPopup("pmDisplay"), .timeDisplay)
+        XCTAssertEqual(AIMPSkinPopup("pmDisplay"), .visualization)
         XCTAssertEqual(AIMPSkinPopup("pmJump"), .jump)
         XCTAssertEqual(AIMPSkinPopup("pmPlaylistTabs"), .playlist)
         XCTAssertNil(AIMPSkinPopup("pmQuickOptions"), "the player menu")

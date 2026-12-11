@@ -464,4 +464,6 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   until chosen (`AIMPSkinRuntime`: `.off` where no choice is kept for the skin), so it shows the
   skin's picture; its right-click menu lists (disabled), Spectrum, Oscilloscope and VU Meters, the
   one in use ticked and kept per skin, above NullPlayer's Visualizations menu
-  (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`).
+  (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`). The display's own
+  `PopupMenu`, `pmDisplay`, opens that menu, as AIMP 5.40's does (corrected from Elapsed / Remaining,
+  a misreading of the name, at the maintainer's word).

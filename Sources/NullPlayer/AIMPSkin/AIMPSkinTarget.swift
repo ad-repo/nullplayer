@@ -196,10 +196,12 @@ enum AIMPSkinPopup: Sendable, Equatable {
     /// What the maintainer assigned AIMP's menus NullPlayer had none for
     /// (`docs/aimp/control-assignments.md`): stopping after a track (`pmStopOptions`) is the sleep
     /// timer; the utilities (`pmUtilities`) are the tag editor and Finder; the open variants
-    /// (`pmOpenVariants`) add files, a folder or a playlist; the time display's (`pmDisplay`) is
-    /// elapsed or remaining.
-    case sleepTimer, utilities, openVariants, timeDisplay
-    /// The visualization's menu (`prvVisual.ContextMenu`): NullPlayer's Visualizations menu.
+    /// (`pmOpenVariants`) add files, a folder or a playlist.
+    case sleepTimer, utilities, openVariants
+    /// The visualization display's menu: `pmDisplay`, the `PopupMenu` of a skin's `VisualDisplay`
+    /// and level meters (4X, -Flo-4K, Kenwood KX-800), which AIMP 5.40 opens as its visualization
+    /// menu, and `prvVisual.ContextMenu`. The display's modes, then NullPlayer's Visualizations menu
+    /// (`AIMPSkinMainWindowController.visualizationMenu`).
     case visualization
     /// Jumping to a track (`pmJump`): the window's quick search, as `acSearchQuick`.
     case jump
@@ -223,7 +225,7 @@ enum AIMPSkinPopup: Sendable, Equatable {
         case "pmStopOptions": self = .sleepTimer
         case "pmUtilities": self = .utilities
         case "pmOpenVariants": self = .openVariants
-        case "pmDisplay": self = .timeDisplay
+        case "pmDisplay": self = .visualization
         case "pmJump": self = .jump
         case "pmAdd": self = .add
         case "pmDelete": self = .remove
