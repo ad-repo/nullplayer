@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  A50 (the archive keeps the count).
+  kept in the archive (A56 when this was written).
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
@@ -268,13 +268,6 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. **Done when**
     the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
     to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
-50. **The AIMP 5.40 oracle can't be rebuilt** (tooling review, 2026-12-01). The skill and rows 20,
-    23, 27, 44–47 cite measurements made in AIMP 5.40 under Wine. No install exists on this machine,
-    and nothing documents one. Wine itself is here (`~/Applications/Wine Devel.app`, the Sonique
-    oracle's). **Done when** `reference/harness.md` has a § *Rebuilding the oracle install* like
-    `sonique-skin-guide/reference/harness.md`'s (its own prefix under
-    `Application Support/NullPlayer/AIMPOracle`, the AIMP 5.40 installer, the skins folder) and one
-    earlier measurement is reproduced from it.
 51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
     corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
     download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
@@ -290,7 +283,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     importing `Minimal.zip` (catalog id 504) installs and shows the skin.
 53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
     `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
-    matrix over about 20 skins; and check them against AIMP 5.40 (needs row 50). Playlist navigation
+    matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
     already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
     Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
     confirmed defect is a row of its own.
@@ -308,7 +301,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
     shadow's outside where the rim looks like the edge (Gravity – New Year AIO, Vega AIO,
     WMP12Basit/BS, Rubin, MG_1.1; today's rule snaps past the rim). **Done when** Crysis docks band
     to band and every other moved window is checked against its catalog screenshot or AIMP 5.40
-    (row 50).
+    (`reference/harness.md` § *The oracle*).
 55. **A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
     picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
     but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the

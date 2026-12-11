@@ -1,0 +1,58 @@
+#!/bin/bash
+# Open skins in real AIMP 5.40 (under Wine) and capture its windows.
+#
+# usage: aimp_oracle.sh <outdir> <skin file>...   skin file names as in the oracle's Skins folder
+#        aimp_oracle.sh --quit
+#
+# Each skin starts AIMP afresh on that skin, in its first-run state (its Profile/Skins/<skin>.ini
+# deleted), and writes <outdir>/<skin>_<n>.png, one per visible AIMP window, window-only (never the
+# full screen). AIMP is left running on the last skin, for observation by hand.
+# See skills/aimp-skin-guide/reference/harness.md § The oracle.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+ORACLE=${AIMP_ORACLE:-"$HOME/Library/Application Support/NullPlayer/AIMPOracle"}
+WINE=${AIMP_WINE:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wine"}
+export WINEPREFIX="$ORACLE/prefix" WINEDEBUG=-all
+APP="$WINEPREFIX/drive_c/AIMP"
+INI="$APP/Profile/AIMP.ini"
+WINEWINS="$ORACLE/winewins"
+
+nap() { perl -e "select(undef,undef,undef,$1)"; }
+quit() { "$(dirname "$WINE")/wineserver" -k 2>/dev/null; while pgrep -qf 'C:\\AIMP\\AIMP.exe'; do nap 0.3; done; }
+
+[ -x "$WINE" ] || { echo "no Wine at $WINE (see reference/harness.md § The oracle)" >&2; exit 1; }
+[ -f "$APP/AIMP.exe" ] || { echo "no AIMP install in $WINEPREFIX" >&2; exit 1; }
+if [ "${1:-}" = --quit ]; then quit; exit 0; fi
+[ $# -ge 2 ] || { echo "usage: $0 <outdir> <skin file>... | --quit" >&2; exit 2; }
+[ -f "$INI" ] || { echo "no $INI: run AIMP once and quit it from its close button" >&2; exit 1; }
+[ -x "$WINEWINS" ] || swiftc -O "$HERE/sonique_winewins.swift" -o "$WINEWINS" || exit 1
+
+# AIMP.ini is UTF-16LE with a BOM and CRLF ends; AIMP reads [Skins] Skin= at startup.
+set_skin() {
+  local body
+  body=$(iconv -f UTF-16 -t UTF-8 "$INI" | SKIN=$1 awk '/^Skin=/ { print "Skin=" ENVIRON["SKIN"] "\r"; next } 1') || return 1
+  grep -qxF "Skin=$1"$'\r' <<<"$body" || { echo "no Skin= line in $INI" >&2; return 1; }
+  { printf '\xff\xfe'; printf '%s\n' "$body" | iconv -f UTF-8 -t UTF-16LE; } > "$INI.new" && mv "$INI.new" "$INI"
+}
+
+out=$1; shift; mkdir -p "$out"
+for skin in "$@"; do
+  skin=$(basename "$skin"); base=${skin%.*}
+  # AIMP converts an older skin to .acs5 on first use and moves it into Profile/Skins
+  # (the original kept as .bak). A name AIMP can't find would open some other skin, which reads
+  # as a real capture.
+  [ -f "$APP/Skins/$skin" ] || [ -f "$APP/Profile/Skins/$skin" ] || { echo "$skin not in Skins or Profile/Skins" >&2; continue; }
+  quit
+  set_skin "$skin" || exit 1
+  rm -f "$APP/Profile/Skins/$base.ini"
+  (cd "$APP" && "$WINE" 'C:\AIMP\AIMP.exe' >/dev/null 2>&1 &)
+  for _ in $(seq 1 60); do "$WINEWINS" | awk '$4>=100 && $5>=60' | grep -q . && break; nap 1; done
+  nap 3  # scripts and animations settle
+  n=0
+  while read -r id _ _ w h title; do
+    [ "$w" -ge 100 ] && [ "$h" -ge 60 ] || continue
+    screencapture -x -o -l "$id" "$out/${base}_$n.png" && echo "$base $n $w x $h $title"
+    n=$((n + 1))
+  done < <("$WINEWINS")
+  [ "$n" -gt 0 ] || echo "$base no window" >&2
+done

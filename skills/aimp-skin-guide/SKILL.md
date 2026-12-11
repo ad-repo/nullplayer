@@ -164,11 +164,12 @@ outranks everything*.
   is bindings with expressions, providers, and FastScript (Pascal) scripts.
 - **Bitmap skins** (tape decks) are layout and state; **modern skins** (Soot) depend on scripts,
   `AutoHide` and cover art.
-- **No oracle.** AIMP is Windows-only. The reference is the skin's catalog screenshot; a diff against
-  it is evidence, not ground truth (blueprint § *A sweep diff is unclassified*). A rule a doc
-  comment credits to "AIMP 5.40" was measured black-box in real AIMP 5.40 under Wine: a test skin
-  made from a corpus skin with the one control swapped in, driven with test tones and clicks (no
-  AIMP code read or decompiled).
+- **The oracle is real AIMP 5.40 under Wine** (`reference/harness.md` § *The oracle*: the install,
+  how a skin is applied, how to rebuild it). A diff against a skin's catalog screenshot is evidence,
+  not ground truth (blueprint § *A sweep diff is unclassified*); AIMP's own rendering is. A rule a doc
+  comment credits to "AIMP 5.40" was measured black-box there: a test skin made from a corpus skin
+  with the one control swapped in, driven with test tones and clicks (no AIMP code read or
+  decompiled).
 
 ## Symptom → file
 

@@ -93,6 +93,61 @@ Without the last two flags the probe draws the default state: its sample player
 tabbed group. Either way it first runs the skin's load scripts (`AIMPSkinScript.Engine.loaded`), as the
 window does when the skin is shown.
 
+## The oracle
+
+Real AIMP 5.40 under Wine, in `~/Library/Application Support/NullPlayer/AIMPOracle`. Observe it
+black-box only: no AIMP code is read or decompiled. Capture its windows, never the full screen.
+
+| Path | What |
+|---|---|
+| `downloads/aimp_5.40.2731_w64_no-installer.zip` | the build: v5.40.2731 (12.11.2026), 64-bit, no installer. sha256 `46eefcf1aaf62b50aecc9fc31552775897f2b952918d2c13d677ca2d1cd7b681`. aimp.ru publishes hashes for its installers only, so this one was taken at download (2026-12-10) |
+| `aimp-pristine/` | the unpacked zip, untouched |
+| `prefix/` | the Wine prefix; AIMP in `drive_c/AIMP`, test skins in `drive_c/AIMP/Skins` |
+| `winewins` | `scripts/sonique_winewins.swift` compiled unchanged: it lists every window owned by Wine (`id x y w h title`) |
+
+**Applying a skin.** AIMP has no command line for it. The portable build (`AIMP.ini`'s `UserMode=0`)
+keeps its profile in `drive_c/AIMP/Profile/`. Before launch, write `Skin=<file name>` (for example
+`Skin=28_Kenwood_KX-800.acs3`) in the `[Skins]` section of `Profile/AIMP.ini`, and AIMP opens on that
+skin. The file is UTF-16LE with a BOM and CRLF line ends. Each skin's own state (window positions,
+script state such as IZOT's `[ToneControlScript] Position`) is in `Profile/Skins/<skin name>.ini`:
+delete it for a first-run state. AIMP writes `Profile/AIMP.ini` only on a clean exit (its own close
+button), not on `wineserver -k`.
+
+**Older skins are converted.** The first time AIMP opens an `.acs3` skin it writes its own `.acs5`
+conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `Skins/` into
+`Profile/Skins/`. Open it again by its new name (`Skin=Tunes.acs5`). The conversion is AIMP's own
+reading of the old format, a reference for the `.acs3` importer.
+
+**`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
+writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> <title>`
+for each. It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
+`Skins/` and then in `Profile/Skins/`.
+
+**Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the area that window
+covers, any AIMP window over it included (the Kenwood deck's capture shows its playlist on top). Move
+the other windows away, or hide them, before capturing.
+
+**Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
+AIMP.exe>`), then post `CGEvent`s at screen points: Wine takes input only while frontmost, and
+`winhelper click` refuses any window but NullPlayer's. A tooltip is a window of its own, titled with
+its text: hovering Aurorae v1.6's `MenuBtn` makes `winewins` list `… 69 23 Main menu`.
+
+### Rebuilding the oracle install
+
+1. Download `https://aimp.ru/files/desktop/builds/aimp_5.40.2731_w64_no-installer.zip` (the "build
+   without the installer" link on aimp.ru's download page; older builds are under Old Versions) into
+   `downloads/` and check the sha256 above.
+2. `WINEPREFIX=<AIMPOracle>/prefix "$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wineboot" -i`
+3. Unzip into `aimp-pristine/` and copy its `AIMP/` folder to `prefix/drive_c/AIMP`. No installer and
+   no wizard: the zip is the program.
+4. Copy test skins into `drive_c/AIMP/Skins/`.
+5. Start it: `cd prefix/drive_c/AIMP; WINEPREFIX=<AIMPOracle>/prefix WINEDEBUG=-all <wine> 'C:\AIMP\AIMP.exe'`.
+   On first run AIMP shows its "Skin Settings" dialog (the built-in skin's Classic / Standard /
+   Modern layout); close it. Quit it from its own close button once, so `Profile/AIMP.ini` exists.
+
+**Use the 64-bit build.** The 32-bit one (`_w32_no-installer.zip`) starts under Wine 11.18 but never
+shows a window, logging `err:virtual:virtual_setup_exception nested exception on signal stack`.
+
 ## Render diffs from review round 4
 
 Hosting NullPlayer's library browser changed what the probe draws for a skin's library lists: a
