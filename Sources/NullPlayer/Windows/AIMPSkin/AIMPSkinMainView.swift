@@ -101,9 +101,15 @@ final class AIMPSkinMainView: NSView {
     /// Device pixels per skin pixel the frame is drawn at: the UI size times the screen's backing
     /// scale, so text and what NullPlayer draws (the VU meters) are sharp. Capped at 2: a frame's
     /// cost grows with its area, about 3× at 2 and 11× at 4 over the installed skins (A4 3.2, the
-    /// heaviest, past a 30 fps frame at 4); above 2 the frame is scaled up as before.
-    var renderScale: CGFloat { min(Self.maximumRenderScale, max(1, uiScale * (window?.backingScaleFactor ?? 1))) }
+    /// heaviest, past a 30 fps frame at 4); above 2 the frame is scaled up as before. A frame past
+    /// `maximumFramePixels` draws at 1: IZOT's 1558×1086 deck drew 16 fps at 2 and 30 at 1. Not at
+    /// a scale in between, which resamples every picture: 13 fps at 1.54.
+    var renderScale: CGFloat {
+        let scale = min(Self.maximumRenderScale, max(1, uiScale * (window?.backingScaleFactor ?? 1)))
+        return scale * scale * displaySize.width * displaySize.height > Self.maximumFramePixels ? 1 : scale
+    }
     static let maximumRenderScale: CGFloat = 2
+    static let maximumFramePixels: CGFloat = 4_000_000
 
     /// What the window shows, in skin pixels.
     var displaySize: CGSize { shownRect.size }

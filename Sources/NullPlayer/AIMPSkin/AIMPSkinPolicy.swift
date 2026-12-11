@@ -21,11 +21,14 @@ enum AIMPSkinPolicy {
     /// AM0006, per frame: animation filmstrips are wide by design (Vega MP-120's tape reel is
     /// 58,580 px of 182 px frames). Memory is AM0007's job.
     static let imageSide = 16_384
-    /// AM0007: the decoded pixels a skin holds at once (`AIMPSkinPixelBudget`), 1 GB of RGBA; one
-    /// image over it does not load. Pictures decode when first drawn and the least recently drawn
-    /// go first, so a skin's pictures may sum past it (Mayak-203's 1.1 Gpx, alternative reels of
-    /// which one set shows; its window draws ~240 Mpx).
+    /// AM0007: the most decoded pixels one image may have, 1 GB of RGBA; one over it does not load.
     static let decodedPixels = 256 * 1_024 * 1_024
+    /// The decoded pixels a skin holds at once (`AIMPSkinPixelBudget`), 2 GB of RGBA. Pictures decode
+    /// when first drawn and the least recently drawn go first, so a skin's pictures may sum past it
+    /// (Mayak-203's 1.1 Gpx, alternative reels of which one set shows). It holds a whole playing frame:
+    /// IZOT's reel, its shadow and its tape roll draw ~295 Mpx, and under `decodedPixels` each frame
+    /// decoded them all again.
+    static let residentPixels = 512 * 1_024 * 1_024
     /// The largest frame `AIMPSkinRenderer.frame` draws, in device pixels: each side, and the whole
     /// at most `decodedPixels`. The window holds a form to four times its natural size
     /// (`AIMPSkinSizing`), but the renderer is the engine's own entry and does not rely on it.
