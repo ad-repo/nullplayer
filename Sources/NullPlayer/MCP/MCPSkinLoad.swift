@@ -43,7 +43,13 @@ enum MCPSkinLoad {
         case #selector(MenuActions.selectWMPSkin(_:)), #selector(MenuActions.selectAudionFace(_:)),
              #selector(MenuActions.selectSoniqueSkin(_:)), #selector(MenuActions.selectAIMPSkin(_:)):
             guard let name = item.representedObject as? String else { return nil }
-            return { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
+            // The file's name, with or without its extension: an Audion face is a folder whose name
+            // can end in what reads as one ("BiPolar 1.0").
+            return { path in
+                let file = URL(fileURLWithPath: path)
+                return [file.lastPathComponent, file.deletingPathExtension().lastPathComponent]
+                    .contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+            }
         default:
             return nil
         }

@@ -60,7 +60,8 @@ enum MCPMenu {
 
     /// The items that do something when chosen: titled, enabled, with an action and no custom
     /// view. An ellipsis in the title ("Custom… (1.10×)", "Play File…") means a dialog for a person,
-    /// and those, plus `dialogSelectors`, are left out.
+    /// and those, plus `dialogSelectors`, are left out; a skin file's own name is never one (an
+    /// Audion face is called "drop...").
     @MainActor
     static func entries(_ menu: NSMenu, prefix: [String] = [], live: Bool = true) -> [Entry] {
         menu.delegate?.menuNeedsUpdate?(menu)
@@ -76,7 +77,8 @@ enum MCPMenu {
                 continue
             }
             guard item.isEnabled, item.view == nil,
-                  !title.contains("..."), !title.contains("…"), !excludedTitles.contains(title),
+                  !(title.contains("...") || title.contains("…")) || MCPSkinLoad.picked(item) != nil,
+                  !excludedTitles.contains(title),
                   let action = item.action, !dialogSelectors.contains(action) else { continue }
             result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
                                 isCurrent: live && item.state == .on))

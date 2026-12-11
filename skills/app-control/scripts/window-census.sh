@@ -202,17 +202,17 @@ for SKIN in "${SKINS[@]}"; do
   PID=$(sed -n 's/.* pid \([0-9]*\) .*/\1/p' <<<"$LINE")
 
   "$WH" raise "$PID" >/dev/null
-  osascript "$MENU" closeaux "$PID" >/dev/null 2>&1
+  ( . "$HERE/lib/mcp.sh"; mcp_windows_off ) >/dev/null 2>&1
   # Skins cross-fade and fill their texts from timers; a shot before ~10 s of playback catches
   # placeholders and half-faded strings (skills/skin-intake, B301/B302).
   [ "$SHOTS" = 1 ] && sleep 10
   wait_stable "$TMP/base"
-  # Main is the largest baseline row. The baseline may hold more than main when closeaux gives up
+  # Main is the largest baseline row. The baseline may hold more than main when a window won't close
   # (a fixed EQ, a .wmz in-view surface); main only anchors the overlaps-main figure.
   read -r MID MX MY MW MH < <(awk -F'\t' '{print $5*$6, $1, $3, $4, $5, $6}' "$TMP/base" | sort -rn | head -1 | cut -d' ' -f2-)
   ITEMS=$(osascript "$MENU" windowitems "$PID" 2>&1)
 
-  # Baseline rows: main, plus anything closeaux could not close.
+  # Baseline rows: main, plus anything that would not close.
   while IFS=$'\t' read -r id _ x y w h _ t; do
     role=baseline; [ "$id" = "$MID" ] && role=main
     SHOT=""

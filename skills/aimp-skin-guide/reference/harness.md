@@ -125,8 +125,9 @@ conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `
 reading of the old format, a reference for the `.acs3` importer.
 
 **`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
-writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> <title>`
-for each. It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
+writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> at <x>,<y> <title>`
+for each (points, top-left origin, as `winewins` lists them). `AIMP_PLAY=<file>` plays that file in
+every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
 `Skins/` and then in `Profile/Skins/`. It captures only AIMP.exe's windows (Sonique's, if it is up too,
 are left out), and only windows at least 100 × 60 pixels: a smaller one, such as a 69 × 23 tooltip, is
 not captured, so capture it by hand with `screencapture -l`. The exit status is 1 when a skin is not

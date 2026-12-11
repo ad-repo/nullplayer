@@ -23,7 +23,6 @@
 # `NullPlayer` defaults domain.
 cd "$(dirname "$0")/../../.." || exit 1
 WH=skills/app-control/scripts/winhelper
-MA=skills/app-control/scripts/menu.applescript
 ITEM=${1:?usage: skin-mode-switch-test.sh \"<Windows menu item>\" [--expected <census windows.tsv>...]}
 shift
 # Optional: `window-census.sh` windows.tsv files for the chain's skins. A switch into another mode must
@@ -52,7 +51,9 @@ defaults export NullPlayer "$BASE" || { echo "SWITCH-TEST FAIL: could not save t
 trap 'quit_debug; restore_defaults' EXIT
 die() { echo "ABORT: $*" >&2; echo "SWITCH-TEST FAIL (aborted)"; exit 1; }
 
-item_field() { osascript $MA windowitems "$PID" | awk -F'|' -v n="$ITEM" -v f="$1" '$2==n{print $f}'; }
+# The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.
+. skills/app-control/scripts/lib/mcp.sh
+item_open() { mcp window '{"filter":"current"}' 2>/dev/null | grep -qF "✓ $ITEM"; }
 is_main() { [[ "$1" == "NullPlayer" || "$1" == "NullPlayer — "* ]]; }
 title_re() {
   case "$ITEM" in
@@ -75,8 +76,8 @@ size_of() { echo "$ROW" | awk -F'\t' '{print $5"x"$6}'; }
 open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2!=0' | grep -c .; }
 
 ensure_open() {
-  if [ "$(item_field 4)" != "1" ]; then
-    osascript $MA toggle "$PID" "$(item_field 1)" "$ITEM" >/dev/null || die "toggle $ITEM"
+  if ! item_open; then
+    mcp window "$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "show": True}))' "$ITEM")" >/dev/null || die "toggle $ITEM"
     sleep 5
   fi
   find_window || die "cannot find the $ITEM window"
@@ -158,12 +159,13 @@ switch() {  # switch <label> <mode> <expect> <kind: skin|mode> <submenu> [<skin>
 $CUR_SKIN|$before"
   local mark; mark=$(wc -l < "$LOG")
   if [ "$kind" = mode ]; then
-    osascript $MA mode "$PID" "$sub" >/dev/null || die "Skins > $sub > Switch to"
+    mcp_family "$sub" >/dev/null || die "Skins > $sub > Switch to"
     sleep 10
-    skin=$(osascript $MA current "$PID" "$sub")
+    skin=$(mcp_current | cut -f2)
   else
-    osascript $MA skin "$PID" "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
-    sleep 8
+    # Returns once the skin has loaded.
+    mcp_skin "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
+    sleep 2
   fi
   CUR_SKIN=${skin:-?$sub}; CUR_SUB=$sub
   # An AIMP skin that fails to load leaves the unskinned panel, whose size proves nothing.
@@ -182,7 +184,7 @@ echo "== $ITEM"
 skills/app-control/scripts/launch.sh Ice.wmz --log "$LOG" | tail -1 | grep -q PASS || die "launch Ice"
 PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "no debug pid"
 for k in $(defaults read NullPlayer | grep -o '"hostedInteriorSize3[^"]*"' | tr -d '"'); do defaults delete NullPlayer "$k"; done
-osascript $MA closeaux "$PID" >/dev/null
+mcp_windows_off >/dev/null
 CUR_SKIN=Ice; CUR_SUB="Media Player"
 ensure_open
 row "switch" "before" "after" "result"

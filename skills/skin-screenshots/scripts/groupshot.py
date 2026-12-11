@@ -10,8 +10,10 @@ image origin is its frame origin minus pad, with pad = (image points - frame poi
 import subprocess, sys, time, os, tempfile
 pid, sub, item, label, settle, outdir = sys.argv[1:7]
 SC = 2  # backing scale, from `winhelper screens`
-base = os.path.expanduser("~/Projects/nullplayer/skills/app-control/scripts")
-subprocess.run(["osascript", f"{base}/menu.applescript", "skin", pid, sub, item], check=True, timeout=60)
+base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app-control/scripts")
+# Through the app's MCP server: returns once the skin on screen is the one picked.
+subprocess.run(["bash", "-c", '. "$0/lib/mcp.sh"; PID=$1; mcp_skin "$2" "$3"', base, pid, sub, item],
+               check=True, timeout=120)
 time.sleep(float(settle))
 
 def windows():

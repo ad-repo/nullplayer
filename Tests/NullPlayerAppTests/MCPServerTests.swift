@@ -233,6 +233,9 @@ final class MCPServerTests: XCTestCase {
         let isAIMP = try XCTUnwrap(MCPSkinLoad.picked(aimp))
         XCTAssertTrue(isAIMP("/Skins/AIMP/black glass.acs5"), "a named family matches the file name, any case")
         XCTAssertFalse(isAIMP("/Skins/AIMP/Black Glass 2.acs5"))
+        let face = NSMenuItem(title: "BiPolar 1.0", action: #selector(MenuActions.selectAudionFace(_:)), keyEquivalent: "")
+        face.representedObject = "BiPolar 1.0"
+        XCTAssertTrue(try XCTUnwrap(MCPSkinLoad.picked(face))("/Faces/BiPolar 1.0"), "a face folder's dot is not an extension")
 
         let wal = NSMenuItem(title: "Bach", action: #selector(MenuActions.selectWinampModernSkin(_:)), keyEquivalent: "")
         wal.representedObject = URL(fileURLWithPath: "/Skins/Bach.wal")
@@ -280,14 +283,18 @@ final class MCPServerTests: XCTestCase {
             item.state = on ? .on : .off
             submenu.addItem(item)
         }
+        let face = NSMenuItem(title: "drop...", action: #selector(MenuActions.selectAudionFace(_:)), keyEquivalent: "")
+        face.representedObject = "drop..."
+        submenu.addItem(face)
         skins.submenu = submenu
         menu.addItem(skins)
         let all = MCPMenu.entries(menu)
-        XCTAssertEqual(all.map(\.path), ["Skins › Base Skin", "Skins › Bento"], "a dialog opener is never a row")
+        XCTAssertEqual(all.map(\.path), ["Skins › Base Skin", "Skins › Bento", "Skins › drop..."],
+                       "a dialog opener is never a row; a skin named with an ellipsis is")
         XCTAssertEqual(MCPMenu.filtered(all, by: "current").map(\.path), ["Skins › Base Skin"])
         XCTAssertEqual(MCPMenu.filtered(all, by: "✓").map(\.path), ["Skins › Base Skin"])
         XCTAssertEqual(MCPMenu.filtered(all, by: "bento").map(\.path), ["Skins › Bento"])
-        XCTAssertEqual(MCPMenu.filtered(all, by: nil).count, 2)
+        XCTAssertEqual(MCPMenu.filtered(all, by: nil).count, 3)
     }
 
     func testOnInADebugBuildUntilSwitchedOff() {
