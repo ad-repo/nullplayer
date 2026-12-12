@@ -327,6 +327,8 @@ class AudioEngine {
     /// Reference Tuning controller. Owns the pitch-shift nodes used in both the
     /// local AVAudioEngine graph and the AudioStreaming graph.
     let tuningController = PitchTuningController()
+    /// Echo, reverb, flanger and chorus (Playback ▸ Effects), between the EQ and WOW.
+    let soundEffectsController = SoundEffectsController(defaults: .standard)
     let wmpWOWController = WMPWOWController(defaults: .standard)
     /// EQ profiles: the current track's assigned curve (or the Studio's edit), before pitch and EQ.
     let eqProfileController = EQProfileController()

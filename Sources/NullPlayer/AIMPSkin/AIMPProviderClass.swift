@@ -40,8 +40,7 @@ enum AIMPProviderClass: Equatable, Sendable {
 }
 
 /// What a slider, knob or value key moves: one of the player's values, or a value only the skin
-/// keeps (an effect NullPlayer lacks, `prvReverb`; a skin counter a knob turns). Parsed once from
-/// the control's binding.
+/// keeps (a skin counter a knob turns). Parsed once from the control's binding.
 enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     case volume, balance, position, preamp
     /// AIMP's speed and tempo, both NullPlayer's (tempo-preserving) speed.
@@ -53,18 +52,10 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     /// AIMP's True Bass and Enhancer: NullPlayer's WOW effect, its TruBass level and its WOW level
     /// (`WMPWOWController`), as the maintainer assigned them.
     case trueBass, enhancer
+    /// AIMP's echo, reverb, flanger and chorus: NullPlayer's (Playback ▸ Effects), the knob as the
+    /// effect's mix, 0 off (`SoundEffectsController.setMix`), as the maintainer assigned them.
+    case soundEffect(SoundEffect)
     case named(String)
-
-    /// AIMP's sound effects, which NullPlayer does not have (deferred: `AIMP_TASKS.md` row 69). They
-    /// read off unless a skin's script sets them, as AIMP shows them with its effects off (Hameleon's
-    /// CHORUS, ECHO, FLANGER and REVERB at the left), and their knobs cannot be turned (`AIMPSkinLayout`).
-    static let soundEffects: Set<String> = ["prvReverb", "prvEcho", "prvChorus", "prvFlanger"]
-
-    /// One of `soundEffects`.
-    var isSoundEffect: Bool {
-        if case .named(let name) = self { return Self.soundEffects.contains(name) }
-        return false
-    }
 
     init(_ name: String) {
         switch name {
@@ -75,7 +66,8 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case "prvPitch": self = .pitch
         case "prvTrueBass": self = .trueBass
         case "prvEnhancer": self = .enhancer
-        default: self = .named(name)
+        default:
+            if let effect = SoundEffect(wireName: name) { self = .soundEffect(effect) } else { self = .named(name) }
         }
     }
 
@@ -84,6 +76,15 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     init?(player name: String) {
         guard name.hasPrefix("prv") else { return nil }
         self.init(name)
+    }
+
+    /// A player knob a skin may declare and drive under its own name: speed, pitch, bass, enhancer
+    /// and the four sound effects. Not the EQ, nor volume and balance, which are read as the player's.
+    static func isPlayerKnob(_ name: String) -> Bool {
+        switch AIMPSkinProvider(player: name) {
+        case .speed?, .pitch?, .trueBass?, .enhancer?, .soundEffect?: true
+        default: false
+        }
     }
 
     var description: String {
@@ -97,6 +98,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .equalizerBand(let band): return "prvEqualizer:\(band)"
         case .trueBass: return "prvTrueBass"
         case .enhancer: return "prvEnhancer"
+        case .soundEffect(let effect): return effect.wireName
         case .named(let name): return name
         }
     }
@@ -111,7 +113,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .speed: return script - 0.5
         // 0, AIMP's middle, is no shift (Kenwood KX-4520's effect reset sets Pitch 0).
         case .pitch: return script + 0.5
-        case .volume, .position, .trueBass, .enhancer, .named: return script
+        case .volume, .position, .trueBass, .enhancer, .soundEffect, .named: return script
         }
     }
 
@@ -122,7 +124,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .preamp, .equalizerBand: return value * 24 - 12
         case .speed: return value + 0.5
         case .pitch: return value - 0.5
-        case .volume, .position, .trueBass, .enhancer, .named: return value
+        case .volume, .position, .trueBass, .enhancer, .soundEffect, .named: return value
         }
     }
 }

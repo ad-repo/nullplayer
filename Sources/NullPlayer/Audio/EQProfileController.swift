@@ -7,8 +7,8 @@ import AVFoundation
 /// ponytail: every node follows `currentTrack`, so a Sweet Fades overlap hears the incoming track's
 /// profile on both sides; per-player curves if anyone notices.
 final class EQProfileController {
-    private lazy var nodes = AudioUnitFanout<EQProfileAudioUnit>(makeNode: EQProfileAudioUnit.makeNode) {
-        [unowned self] unit in unit.setCurve(appliedCurve)
+    private lazy var nodes: AudioUnitFanout<AVAudioUnitEffect> = AudioUnitFanout(unitNode: EQProfileAudioUnit.makeNode) {
+        [unowned self] (unit: EQProfileAudioUnit) in unit.setCurve(appliedCurve)
     }
     private var track: Track?
     /// Kept current by track changes and store changes, whether or not the Studio is open.

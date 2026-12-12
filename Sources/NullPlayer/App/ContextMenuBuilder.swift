@@ -50,6 +50,10 @@ class ContextMenuBuilder {
             menu.addItem(NSMenuItem.separator())
         }
 
+        // The signal processing options, as in the Playback menu, in every family.
+        menu.addItem(buildEffectsMenuItem())
+        menu.addItem(NSMenuItem.separator())
+
         // Output Devices submenu
         if includeOutputDevices {
             menu.addItem(buildOutputDevicesMenuItem())
@@ -1246,52 +1250,16 @@ class ContextMenuBuilder {
         gaplessItem.state = engine.gaplessPlaybackEnabled ? .on : .off
         optionsMenu.addItem(gaplessItem)
         
-        let normalizeItem = NSMenuItem(title: "Volume Normalization", action: #selector(MenuActions.toggleVolumeNormalization), keyEquivalent: "")
-        normalizeItem.target = MenuActions.shared
-        normalizeItem.state = engine.volumeNormalizationEnabled ? .on : .off
-        optionsMenu.addItem(normalizeItem)
+        // Everything that processes the signal: EQ Profiles, SRS, tuning, speed, normalization and the
+        // sound effects.
+        optionsMenu.addItem(buildEffectsMenuItem())
 
-        // Reference Tuning submenu
-        let tuningRoot = NSMenuItem(title: "Reference Tuning", action: nil, keyEquivalent: "")
-        tuningRoot.submenu = buildReferenceTuningMenu()
-        if engine.isAnyCastingActive {
-            tuningRoot.isEnabled = false
-            tuningRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(tuningRoot)
-
-        // Playback Speed submenu
-        let speedRoot = NSMenuItem(title: "Playback Speed", action: nil, keyEquivalent: "")
-        speedRoot.submenu = buildPlaybackSpeedMenu()
-        if engine.isAnyCastingActive {
-            speedRoot.isEnabled = false
-            speedRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(speedRoot)
-
-        // Balance submenu
-        let balanceRoot = NSMenuItem(
-            title: "Balance: \(balanceDisplayName(engine.balance))",
-            action: nil,
-            keyEquivalent: ""
-        )
-        balanceRoot.submenu = buildBalanceMenu()
+        let balanceRoot = submenuItem("Balance: \(balanceDisplayName(engine.balance))", buildBalanceMenu())
         if engine.isAnyCastingActive {
             balanceRoot.isEnabled = false
             balanceRoot.toolTip = "Not available while casting"
         }
         optionsMenu.addItem(balanceRoot)
-
-        // SRS submenu: WOW Effect, TruBass and Headphones
-        let srsRoot = NSMenuItem(title: "SRS", action: nil, keyEquivalent: "")
-        srsRoot.submenu = buildSRSMenu()
-        if engine.isAnyCastingActive {
-            srsRoot.isEnabled = false
-            srsRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(srsRoot)
-
-        MainActor.assumeIsolated { optionsMenu.addItem(EQProfileMenu.playbackOptionsItem(castingActive: engine.isAnyCastingActive)) }
 
         optionsMenu.addItem(NSMenuItem.separator())
 

@@ -14,7 +14,6 @@ enum AIMPSkinCommand: Hashable, Sendable, CustomStringConvertible {
     /// provider has: 0–1, as a control bound to it reads it back (`AIMPSkinPlayerSnapshot.value(for:)`).
     /// The host turns it into the engine's (dB, −1…1, a speed multiplier, a fraction of the track).
     /// A script's own units are turned into it where the script sets them (`AIMPSkinProvider.value(script:)`).
-    /// An effect NullPlayer lacks (`prvReverb`…) is kept so its knob reads it back.
     case set(AIMPSkinProvider, Double)
     /// A row of the skin's own playlist, double-clicked or entered in its quick search.
     case playRow(Int)

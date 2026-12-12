@@ -114,7 +114,9 @@ extension AIMPSkinControl {
                     moves = pin == "Preamp" ? .provider(.preamp)
                         : pin.hasPrefix("Band") ? Int(pin.dropFirst(4)).map { .equalizerBand(aimp: $0) } ?? .provider(nil) : .provider(nil)
                 } else {
-                    moves = .provider(AIMPSkinProvider(source))
+                    // A declared counter is the skin's own value, even under a `prv…` name: its drag moves
+                    // the counter (`counter(of:)` takes only `.named`), not the player's effect.
+                    moves = .provider(index.counterModule(source) != nil ? .named(source) : AIMPSkinProvider(source))
                 }
             } else {
                 moves = nil
@@ -283,11 +285,14 @@ extension AIMPSkinControl {
         ]
 
         /// The player values a hint may name, as AIMP's own menus call them.
-        static let valueNames = [
-            "prvVolume": "Volume", "prvBalance": "Balance", "prvSpeed": "Speed", "prvTempo": "Tempo",
-            "prvPitch": "Pitch", "prvEcho": "Echo", "prvReverb": "Reverb", "prvFlanger": "Flanger",
-            "prvChorus": "Chorus", "prvTrueBass": "Bass", "prvEnhancer": "Enhancer",
-        ]
+        static let valueNames: [String: String] = {
+            var names = [
+                "prvVolume": "Volume", "prvBalance": "Balance", "prvSpeed": "Speed", "prvTempo": "Tempo",
+                "prvPitch": "Pitch", "prvTrueBass": "Bass", "prvEnhancer": "Enhancer",
+            ]
+            for effect in SoundEffect.allCases { names[effect.wireName] = effect.title }
+            return names
+        }()
 
         private static func hint(_ bindings: AIMPSkinBindings, text: String?, strings: [String: String]) -> Hint? {
             if let link = bindings["Hint"], let source = link.source {

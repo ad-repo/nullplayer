@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A73.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A74.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -688,3 +688,99 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
       keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
       Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
+- **A73. The sound effects: Echo, Reverb, Flanger, Chorus** (row 69). Closed 2026-12-12, the
+  maintainer's assignment. `SoundEffectsController` (`Audio/SoundEffects.swift`) runs Apple's
+  `AVAudioUnitDelay` and `AVAudioUnitReverb` and NullPlayer's own `ModulationAudioUnit` (flanger, then
+  chorus, one swept-delay kernel) between the EQ and WOW, in the local graph and every streaming
+  player, through `AudioUnitFanout` (now generic over the node, so Apple's units fan out as NullPlayer's
+  do). AIMP's `prvEcho`, `prvReverb`, `prvFlanger` and `prvChorus` are typed providers
+  (`AIMPSkinProvider.soundEffect`): a knob or slider is the effect's Mix, 0 off; their read-outs and a
+  script's `Position` read and set the same; nothing is locked. One **Effects ▸** submenu of the
+  Playback menu (and of the player's right-click menu, every family) gathers EQ Profiles, SRS,
+  Reference Tuning, Playback Speed, Volume Normalization and the four effects (Balance stays in the
+  Playback menu: the maintainer, 2026-12-12, after the row's sketch had moved it);
+  `acMainDSPManagerSoundEffects` opens it. The MCP `option` tool's paths gain `Effects ›`; a row's
+  title names its group where two groups share a choice (`Flanger › Depth Low`, `Feedback Low`). Not done, with the reason: a
+  key that toggles an effect by its `Action` — the 163 dumpable corpus skins with an effect have
+  none (their effect controls are 589 sliders and animators; 12 keys name one only as a `Hint`).
+  Kenwood KX-800 names no effect (True Bass and Enhancer only), so the live check used WMP8
+  (`.acs4`), whose EQUALIZER form has all four sliders. Checked live, 2026-12-12: dragging each
+  slider turned its effect on (the menu ticked it); Effects ▸ Echo ▸ On off sent Echo's slider back
+  to 0, and Chorus dragged to 0 turned it off; Kenwood KX-4520's effect reset (each effect's
+  `Position` set to 0) did not run on load, and the effects stayed on; they carried across AIMP →
+  Classic (aquamp) → `.wal` (cPro Bento), where the menu set Echo's Mix and Delay, Reverb's Room and
+  Flanger's Feedback. Recorded with WMP8's Record key (`AudioRecorder`) over 440 Hz tone bursts
+  (0.2 s on, 0.3 s off): dry, the gaps' level is 0.001 of the bursts' and a burst's level spreads
+  0.001; Echo fills the gaps to 0.235 and Reverb to 0.096; Flanger spreads a burst's level 0.274 and
+  Chorus 0.199; each back to 0.001–0.002 once off. `SoundEffectsTests` renders the same chain
+  offline.
+  The row as it stood: 69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap; **assigned** by the maintainer
+      2026-12-12, after being deferred 2026-12-11). Reach, from the 797-skin feature index
+      (`function-map-429ff81e`): `prvEcho` 215 skins, `prvReverb` 212, `prvFlanger` 189, `prvChorus` 142;
+      230 skins have at least one, 137 all four. NullPlayer draws them locked
+      (`AIMPSkinLayout+Controls.swift`). True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and
+      Kenwood KX-800) are already the WOW effect's TruBass and WOW levels (2026-12-11,
+      `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+      `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
+      - **Engine (decided):** no new package.
+        - **Echo:** `AVAudioUnitDelay` (delay time, feedback, wet/dry, low-pass on the repeats).
+        - **Reverb:** `AVAudioUnitReverb` (a factory preset and wet/dry). Port Freeverb (public
+          domain) as a kernel only if the presets sound too canned.
+        - **Flanger and chorus:** one modulated-delay kernel of NullPlayer's own (a delay line swept by
+          a slow LFO): a flanger is 1–10 ms with feedback, a chorus 15–30 ms, slower and deeper, with
+          none. Same shape as `WMPWOWKernel`/`WMPWOWAudioUnit`.
+        - All four reach the local engine and every streaming player through `AudioUnitFanout`, as
+          WOW and EQ Profiles do. VLC's video audio bypasses both engines, as for the EQ.
+        - Rejected: AudioKit's SoundpipeAudioKit (a large dependency for two small effects) and
+          ffmpeg's `aecho`/`flanger`/`chorus` (offline only).
+      - **The skin's knobs:** each knob is its effect's **Mix**, 0 = off, so turning one up from 0
+        switches the effect on. A key bound to an effect's `Action` toggles it.
+      - **Menu (decided: one Effects menu, every setting of each effect, compact):** every playback
+        signal-processing option moves into one **Effects ▸** submenu of the Playback menu
+        (`ContextMenuBuilder.buildOptionsMenu`), with submenus from there (the maintainer, 2026-12-12).
+        The four new effects each get one submenu, their settings inline as labelled groups (section
+        headers), so nothing is deeper than two levels below Effects:
+        ```
+        Effects ▸   EQ Profiles ▸            (moved from the Playback menu)
+                    SRS ▸                    (moved: WOW, TruBass)
+                    Reference Tuning ▸       (moved)
+                    Playback Speed ▸         (moved)
+                    Balance ▸                (moved)
+                    Volume Normalization     (moved)
+                    ───
+                    Echo ▸      ✓ On
+                                Mix       25% · 50% · 75%
+                                Delay     50 · 125 · 250 · 500 ms
+                                Feedback  Low · Medium · High
+                    Reverb ▸    ✓ On
+                                Mix       25% · 50% · 75%
+                                Room      Small Room · Medium Hall · Large Hall · Cathedral
+                    Flanger ▸   ✓ On
+                                Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
+                    Chorus ▸    ✓ On
+                                Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
+                    ───
+                    Sound Effects Off        (the four above)
+        ```
+        Rooms are Apple's presets only; none is made up (no Bathroom: Apple has no such preset).
+        A knob's Mix and the menu's Mix are the same setting. Each effect's submenu title carries a
+        check while it is on.
+        - **Stays out of Effects:** Gapless Playback, Sweet Fades and Fade on Pause/Resume shape track
+          changes, not the signal; Repeat, Shuffle, Radio, Timer and Sleep Timer are not processing.
+          Recording keeps its own menu (its Cassette Effect and Remove Hiss act on the file, not on
+          playback).
+        - **Follows from the move:** the MCP server's `option` tool lists these items from
+          `buildOptionsMenu` (`MCPTools+Menus.swift`), so their paths gain `Effects ›`: update
+          `skills/mcp-server` and its tests. AIMP's `acMainDSPManagerSoundEffects` (`.soundEffectsMenu`,
+          `AIMPSkinMainView+Mouse.swift`) opens the Effects menu instead of SRS alone.
+      - **In every family (the maintainer's decision and cross-family permission, 2026-12-12):** the
+        Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
+        right-click menu (`ContextMenuBuilder`) for Classic, Original, `.wal`, `.wmz`, Audion, Sonique
+        and AIMP alike, and the effects play in all of them. AIMP's knobs are one more way to set
+        them. An effect stays as it was left across skin and family switches; nothing turns it off
+        but its own setting. Every effect is off (Mix 0) until the user turns one on, so no family
+        sounds different by default.
+      - **Done when** the four knobs turn their effects on and set their Mix, live (Kenwood KX-800 and
+        one skin with all four), the Effects menu above holds every option it lists and sets every parameter in every family (checked in
+        Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
+        shows it applied.

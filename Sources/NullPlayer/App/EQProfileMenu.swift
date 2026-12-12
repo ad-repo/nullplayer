@@ -45,7 +45,7 @@ enum EQProfileMenu {
         menu.addItem(item)
     }
 
-    /// Playback Options ▸ **EQ Profiles ▸** — the global toggle and the bulk cleanups. The cleanups
+    /// Playback ▸ Effects ▸ **EQ Profiles ▸** — the global toggle and the bulk cleanups. The cleanups
     /// stay enabled while casting: `EQCastCache` re-prefetches on `.eqProfilesDidChange`.
     static func playbackOptionsItem(castingActive: Bool) -> NSMenuItem {
         let store = EQProfileStore.shared

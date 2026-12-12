@@ -82,19 +82,19 @@ final class AIMPStaticDemandTests: XCTestCase {
     }
 
     /// A script's `FindObject('prvEqualizer')` is the script bridge's equalizer object, answered; a
-    /// provider NullPlayer lacks (`prvReverb`), found the same way, is not.
+    /// provider NullPlayer lacks (`prvScrobbler`), found the same way, is not.
     @MainActor func testAScriptsEqualizerObjectIsCredited() throws {
         let skin = try AIMPSkinScriptTests.skin(scripts: ["Tone": """
         <program><procedure><name text="Execute"/><compoundstmt>
           \(AIMPSkinScriptTests.set("prvEqualizer", "BandValue1", "6"))
-          \(AIMPSkinScriptTests.set("prvReverb", "Position", "6"))
+          \(AIMPSkinScriptTests.set("prvScrobbler", "Position", "6"))
         </compoundstmt></procedure></program>
         """])
         var rows: [Row] = []
         Self.features(of: skin) { rows.append($0) }
         XCTAssertEqual(rows.filter { $0.kind == "provider" }.sorted { $0.feature < $1.feature },
                        [Row(kind: "provider", feature: "prvEqualizer", implemented: "yes"),
-                        Row(kind: "provider", feature: "prvReverb", implemented: "no")])
+                        Row(kind: "provider", feature: "prvScrobbler", implemented: "no")])
     }
 
     /// `ac…` and `prv…` names, AIMP's actions and providers: the prefix, then a capital.
@@ -117,15 +117,13 @@ final class AIMPStaticDemandTests: XCTestCase {
         func action(_ name: String) { emit(Row(kind: "action", feature: name, implemented: yes(AIMPAction(name)?.isHandled ?? false))) }
         // A provider pin is answered when it resolves to something the dataflow models (anything else
         // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), or a key on it does
-        // something (`keyed`), and is not one of the sound effects NullPlayer lacks. A sleep
-        // timer's time reads 0 (`AIMPSkinHostState`): not answered.
+        // something (`keyed`). A sleep timer's time reads 0 (`AIMPSkinHostState`): not answered.
         func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false, keyed: Bool = false) {
             var answered = moved || pin == "FileInfo"
             if case .value = read {} else if case .player(.sleepTimer) = read {} else { answered = true }
             // A key on one of the player's pins the maintainer gave a function, where the control's input
             // uses it (`Input.playerKey`): a read-only link or a script's read of the pin does not.
             if keyed { answered = true }
-            if AIMPSkinProvider(source).isSoundEffect { answered = false }
             emit(Row(kind: "provider", feature: pin.map { "\(source).\($0)" } ?? source, implemented: yes(answered)))
         }
         func link(_ link: AIMPSkinLink, keyed: Bool = false) {

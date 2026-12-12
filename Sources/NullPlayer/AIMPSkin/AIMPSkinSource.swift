@@ -112,10 +112,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
-            case ("prvSpeed", "position"), ("prvTempo", "position"), ("prvPitch", "position"), ("prvTrueBass", "position"), ("prvEnhancer", "position"):
+            case (let knob, "position") where AIMPSkinProvider.isPlayerKnob(knob):
                 guard let provider = AIMPSkinProvider(player: source) else { return nil }
                 self = .levelPosition(provider)
-            case ("prvSpeed", _), ("prvTempo", _), ("prvPitch", _), ("prvTrueBass", _), ("prvEnhancer", _):
+            case (let knob, _) where AIMPSkinProvider.isPlayerKnob(knob):
                 guard let provider = AIMPSkinProvider(player: source) else { return nil }
                 self = .level(provider)
             case ("prvEqualizer", "preamp"): self = .level(.preamp)
@@ -153,7 +153,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     }
 
     /// The player's knobs and EQ pins a skin may declare under the same name (`PlayerPin`).
-    private static let playerKnobs: Set<String> = ["prvSpeed", "prvTempo", "prvPitch", "prvTrueBass", "prvEnhancer", "prvEqualizer"]
+    private static func isPlayerKnobOrEqualizer(_ name: String) -> Bool {
+        name == "prvEqualizer" || AIMPSkinProvider.isPlayerKnob(name)
+    }
 
     private static func rest(_ source: String, _ pin: String, names: AIMPSkinIndex.Names) -> AIMPSkinSource {
         // A form's window is not maximized (Sony Media Tower Reborn's restore glyph showed). A list's
@@ -196,7 +198,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         default: break
         }
         // A knob's provider the skin declares is the skin's own counter: its pins are read below.
-        let declaredKnob = names.providers[source] != nil && Self.playerKnobs.contains(source)
+        let declaredKnob = names.providers[source] != nil && Self.isPlayerKnobOrEqualizer(source)
         if !declaredKnob, let player = PlayerPin(source, pin) { return .player(player) }
         if source == "prvEqualizer", pin.lowercased().hasPrefix("band"), let band = Int(pin.dropFirst(4)) {
             return .equalizerBand(aimp: band)

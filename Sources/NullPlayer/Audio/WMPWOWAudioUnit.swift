@@ -50,19 +50,13 @@ struct WMPWOWKernel {
 
 /// One instance per graph. Control writes use a lock; rendering only tries it and
 /// keeps its previous target on contention, never waiting on the UI thread.
-final class WMPWOWAudioUnit: AUAudioUnit, @unchecked Sendable {
+final class WMPWOWAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Sendable {
     static let component = AudioComponentDescription(componentType: kAudioUnitType_Effect,
         componentSubType: 0x6e77776f, componentManufacturer: 0x4e756c6c,
         componentFlags: 0, componentFlagsMask: 0)
-    private static let registration: Void = {
-        AUAudioUnit.registerSubclass(WMPWOWAudioUnit.self, as: component,
-                                     name: "NullPlayer: WMP WOW", version: 1)
-    }()
+    static let displayName = "NullPlayer: WMP WOW"
 
-    static func makeNode() -> AVAudioUnitEffect {
-        _ = registration
-        return AVAudioUnitEffect(audioComponentDescription: component)
-    }
+    static func makeNode() -> AVAudioUnitEffect { HostedEffectNode.make(Self.self) }
 
     private var input: AUAudioUnitBus!
     private var output: AUAudioUnitBus!
@@ -164,7 +158,7 @@ final class WMPWOWAudioUnit: AUAudioUnit, @unchecked Sendable {
 
 /// Mirrors PitchTuningController's ownership: independent nodes for primary and
 /// crossfade streams, driven from one state, with no changes to the ordinary EQ.
-/// A global playback option: Playback Options ▸ SRS and a `.wmz`'s SRS controls
+/// A global playback option: Playback ▸ Effects ▸ SRS and a `.wmz`'s SRS controls
 /// drive the same state, which persists when the controller is given defaults.
 final class WMPWOWController {
     /// Side gain at WOW 100 is `1 + maximumWidening`. FFmpeg's `extrastereo` ships
@@ -177,8 +171,8 @@ final class WMPWOWController {
         static let bassLevel = "srsTruBassLevel", speakerSize = "srsSpeakerSize"
     }
 
-    private lazy var nodes = AudioUnitFanout<WMPWOWAudioUnit>(makeNode: WMPWOWAudioUnit.makeNode) {
-        [unowned self] unit in
+    private lazy var nodes: AudioUnitFanout<AVAudioUnitEffect> = AudioUnitFanout(unitNode: WMPWOWAudioUnit.makeNode) {
+        [unowned self] (unit: WMPWOWAudioUnit) in
         unit.setAmount(enabled ? Float(level / 100 * Double(Self.maximumWidening)) : 0,
                        bass: enabled ? Float(bassLevel / 100) : 0, speaker: speakerSize)
     }
@@ -220,7 +214,7 @@ final class WMPWOWController {
         guard (0...2).contains(value) else { return }
         speakerSize = value; apply()
     }
-    /// Playback Options ▸ SRS. One enable flag gates both effects (WMP's `eq.enhancedAudio`), so
+    /// Playback ▸ Effects ▸ SRS. One enable flag gates both effects (WMP's `eq.enhancedAudio`), so
     /// turning one on from Off zeroes the other rather than waking it at a level the menu showed
     /// as Off, and the flag follows whether either level is above zero.
     func setMenuLevel(_ value: Double, wow: Bool) {

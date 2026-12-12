@@ -116,7 +116,7 @@ that selection onto the playing row, and an assignment only repaints (`.eqProfil
 it. The re-base itself is the queue views': `winamp-modern-skin-guide/reference/components.md`,
 `wmp-skin-guide/reference/windows/native-windows.md`.
 
-**Playback ▸ EQ Profiles ▸** (`EQProfileMenu.playbackOptionsItem`) holds the other two writes, both
+**Playback ▸ Effects ▸ EQ Profiles ▸** (`EQProfileMenu.playbackOptionsItem`) holds the other two writes, both
 by profile rather than by scope: **Unassign Profile ▸** lists each profile with assignment rows
 (`assignmentCounts()`, Off rows not counted) and `unassign(_:)` deletes every row naming it, at
 every level and source, as Inherit would; **Remove All Assignments…** runs `removeAllAssignments()`,
@@ -285,5 +285,5 @@ processing: open the Studio, raise a preamp to +12, and the snapshot's `mainMixe
 launch prune; silent when nothing was gone. `[eqprofile] assign <Inherit|Off|profile> at <level>
 level to <n> scope(s) from <n> track(s): <first titles>` is every Assign pick, in release builds
 too; `[eqprofile] unassign <menu item title> from all scopes` and `[eqprofile] remove all assignments` are
-the Playback ▸ EQ Profiles writes. A count above one at track level from a single click is a menu acting on a whole selection. To
+the Playback ▸ Effects ▸ EQ Profiles writes. A count above one at track level from a single click is a menu acting on a whole selection. To
 drive a pick without the user, use `winhelper rclick` and Accessibility (`app-control`, Route C).

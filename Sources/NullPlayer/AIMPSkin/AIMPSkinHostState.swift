@@ -207,6 +207,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// The WOW effect's TruBass and WOW levels, 0–1, 0 while it is off (AIMP's True Bass and Enhancer).
     var trueBass = 0.0
     var enhancer = 0.0
+    /// Each sound effect's level, 0 while off (`SoundEffectSettings.level`).
+    var soundEffects: [SoundEffect: Double] = [:]
     /// Whether EQ Profiles apply (AIMP's automatic equalizer).
     var eqProfiles = false
     /// The playing track's artwork, for cover-art displays (SL-1200's record label).
@@ -280,8 +282,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         case .pitch: return pitch
         case .trueBass: return trueBass
         case .enhancer: return enhancer
+        case .soundEffect(let effect): return soundEffects[effect] ?? 0
         case .equalizerBand(let band): return eqGains.indices.contains(band) ? eqGains[band] : 0.5
-        case .named(let name): return otherValues[name] ?? (AIMPSkinProvider.soundEffects.contains(name) ? 0 : Self.otherValue)
+        case .named(let name): return otherValues[name] ?? Self.otherValue
         case nil: return Self.otherValue
         }
     }

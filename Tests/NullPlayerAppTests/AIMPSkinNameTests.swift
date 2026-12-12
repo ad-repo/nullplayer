@@ -49,7 +49,7 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPSkinCommand.action(.playerPlay).description, "acPlayerPlay")
         XCTAssertEqual(AIMPSkinCommand.seek(seconds: 0).description, "seek:0.0")
         XCTAssertEqual(AIMPSkinCommand.set(.equalizerBand(3), 0.25).description, "set:prvEqualizer:3:0.25")
-        XCTAssertEqual(AIMPSkinCommand.set(.named("prvReverb"), 0.5).description, "set:prvReverb:0.5")
+        XCTAssertEqual(AIMPSkinCommand.set(.soundEffect(.reverb), 0.5).description, "set:prvReverb:0.5")
     }
 
     /// An action reads once from its AIMP name and prints back as that name; one NullPlayer lacks
@@ -110,8 +110,14 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPAction("acPlaylistNew"), .playlistClear)
         XCTAssertEqual(AIMPSkinProvider("prvTrueBass"), .trueBass)
         XCTAssertEqual(AIMPSkinProvider("prvEnhancer"), .enhancer)
-        XCTAssertFalse(AIMPSkinProvider("prvTrueBass").isSoundEffect, "turns: the WOW effect's TruBass")
-        XCTAssertTrue(AIMPSkinProvider("prvEcho").isSoundEffect, "deferred: row 69")
+        // AIMP's four sound effects are NullPlayer's, read and set as the knob's level.
+        for effect in SoundEffect.allCases {
+            let name = "prv" + effect.title
+            XCTAssertEqual(AIMPSkinProvider(name), .soundEffect(effect))
+            XCTAssertEqual(AIMPSkinProvider.soundEffect(effect).description, name)
+            XCTAssertEqual(AIMPSkinSource.PlayerPin(name, "Progress"), .level(.soundEffect(effect)))
+            XCTAssertEqual(AIMPSkinSource.PlayerPin(name, "Position"), .levelPosition(.soundEffect(effect)))
+        }
         XCTAssertEqual(AIMPSkinSource.PlayerPin("prvTrueBass", "Progress"), .level(.trueBass))
         XCTAssertEqual(AIMPSkinSource.PlayerPin("prvSpeed", "Progress"), .level(.speed))
         XCTAssertEqual(AIMPSkinFormat.seconds("1:23"), 83)

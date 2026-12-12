@@ -117,7 +117,7 @@ only with a measured reason.
 | `window` | list, show or hide windows | **Windows menu** |
 | `skin` | list or switch skins and families, next or previous | **Skins menu** |
 | `visualization` | every visual choice for every window | **Visuals menu** |
-| `option` | gapless, crossfade, normalization… | **Options menu** |
+| `option` | gapless, crossfade, and under `Effects ›` normalization, SRS, the sound effects… | **Options menu** |
 
 Every menu tool takes `filter`: the rows whose path contains it, or `filter:"current"` for the ticked
 rows on the live branch (`MCPMenu.Entry.isCurrent`). The Skins menu ticks the family on screen *and*

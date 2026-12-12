@@ -201,8 +201,8 @@ extension AIMPSkinAIMP3.Shape {
                                    "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch"]
     private static let sliders = ["volumebar": "prvVolume", "balanceslider": "prvBalance", "speedslider": "prvSpeed",
                                   "temposlider": "prvTempo", "pitchslider": "prvPitch"]
-    /// AIMP's sound-effect sliders, which have no NullPlayer counterpart.
-    private static let effects = ["chorus": "prvChorus", "flanger": "prvFlanger", "echo": "prvEcho", "reverb": "prvReverb"]
+    /// AIMP's sound-effect sliders: NullPlayer's effects (`AIMPSkinProvider.soundEffect`).
+    private static let effects = Dictionary(uniqueKeysWithValues: SoundEffect.allCases.map { ($0.rawValue, $0.wireName) })
     private static let menus = ["menubtn": "pmMainMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
                                 "miscbtn": "pmMisc", "plsmanbtn": "pmManagePlaylist",
                                 // As AIMP 5.40 opens them under Vega AIO's two keys: the playback

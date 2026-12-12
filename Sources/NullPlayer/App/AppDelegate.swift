@@ -321,6 +321,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationWillTerminate(_ notification: Notification) {
         windowManager.audioEngine.flushActiveRadioSession()
+        // A knob turned in the last half second is saved now rather than lost.
+        windowManager.audioEngine.soundEffectsController.savePending()
 
         // No rip or YouTube download outlives the app (an orphaned ffmpeg keeps encoding for hours).
         RipJobCenter.shared.terminateAll()

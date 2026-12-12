@@ -107,10 +107,11 @@ final class AIMPSkinAudioEngineHost {
                                                                    queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
-        // EQ Profiles switched from its menu or the Studio, or SRS from Playback Options, while
-        // stopped: the EQ Profiles key and the True Bass and Enhancer knobs follow. A recording's
+        // EQ Profiles switched from its menu or the Studio, or SRS or a sound effect from Playback ▸
+        // Effects, while stopped: the EQ Profiles key and the effects' knobs follow. A recording's
         // start lands after the permission prompt: the Record key follows.
-        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .audioRecorderStateChanged].map { name in
+        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .soundEffectsDidChange,
+                           .audioRecorderStateChanged].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { onBackgroundUpdate() }
             }
@@ -218,6 +219,8 @@ final class AIMPSkinAudioEngineHost {
         let wow = engine.wmpWOWController
         player.trueBass = wow.enabled ? wow.bassLevel / 100 : 0
         player.enhancer = wow.enabled ? wow.level / 100 : 0
+        let effects = engine.soundEffectsController.settings
+        player.soundEffects = Dictionary(uniqueKeysWithValues: SoundEffect.allCases.map { ($0, effects.level(of: $0)) })
         player.eqProfiles = EQProfileStore.shared.isEnabled
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
@@ -573,7 +576,7 @@ final class AIMPSkinAudioEngineHost {
         case .equalizerBand(let band):
             engine.setEQBand(band, gain: Float(value * 24 - 12))
             announceEQChange()
-        // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
+        // The WOW effect's own switch follows its levels, as Playback ▸ Effects ▸ SRS sets it.
         // A zero write to an effect that is off is no change: it reads 0 while off (`snapshot`), and
         // the controller would switch on the other effect at its retained level.
         case .trueBass where value > 0 || engine.wmpWOWController.enabled:
@@ -581,6 +584,7 @@ final class AIMPSkinAudioEngineHost {
         case .enhancer where value > 0 || engine.wmpWOWController.enabled:
             engine.wmpWOWController.setMenuLevel(value * 100, wow: true)
         case .trueBass, .enhancer: break
+        case .soundEffect(let effect): engine.soundEffectsController.setMix(effect, value)
         case .named(let name): otherValues[name] = value
         case .position: seek(to: value)
         }

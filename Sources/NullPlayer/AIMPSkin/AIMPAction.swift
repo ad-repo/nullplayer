@@ -30,8 +30,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// AIMP's Open Folder in New Playlist: NullPlayer's Open Folder, which replaces the playlist.
     /// Every other AIMP folder key adds (`playlistAddFolder`).
     case mainOpenFolderInNewPlaylist
-    /// AIMP's DSP manager's sound effects page: NullPlayer's SRS menu (WOW, TruBass). Not
-    /// `AIMPSkinProvider.soundEffects`, AIMP's effects NullPlayer does not have.
+    /// AIMP's DSP manager's sound effects page: NullPlayer's Playback ▸ Effects menu.
     case soundEffectsMenu
     case volumeNormalization, crossfade, gapless
     case visualFullScreen, visualNormal, optionShutdown, optionPlugins, libraryRefresh

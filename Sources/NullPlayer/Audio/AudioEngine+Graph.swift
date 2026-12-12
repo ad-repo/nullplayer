@@ -10,13 +10,14 @@ extension AudioEngine {
     /// one entry here.
     ///
     ///     playerNode ─┐
-    ///                 ├─► mixerNode ─► EQ profile ─► pitch ─► EQ ─► WMP enhancements ─► main mixer
+    ///                 ├─► mixerNode ─► EQ profile ─► pitch ─► EQ ─► sound effects ─► WMP enhancements ─► main mixer
     ///     crossfade ──┘
     ///
     /// Pitch sits AFTER the mixer so a single instance handles both player + crossfade, and the
     /// spectrum tap on mixerNode keeps capturing pre-profile, pre-pitch (source) frequencies.
     private var localEffectChain: [AVAudioNode] {
-        [mixerNode, eqProfileController.localNode, tuningController.localPitchNode, eqNode, wmpWOWController.localNode]
+        [mixerNode, eqProfileController.localNode, tuningController.localPitchNode, eqNode]
+            + soundEffectsController.localNodes + [wmpWOWController.localNode]
     }
 
     var localGraphNodes: [AVAudioNode] { [playerNode, crossfadePlayerNode] + localEffectChain }
