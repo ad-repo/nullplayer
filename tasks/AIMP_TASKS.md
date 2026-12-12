@@ -69,11 +69,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-### Not ranked by reach (92–101)
+### Not ranked by reach (92–102)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
 not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
-96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 is closed (A64); 100's reach is not measured; 101 was seen on Soot while closing A64. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
+96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 is closed (A64); 100's reach is not measured; 101 was seen on Soot while closing A64; 102 is the user's report, its reach not measured. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -136,6 +136,13 @@ assigned.
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
     checked on Soot against that capture (the placeholder text is row 46).
+102. **ABP Black's bottom-left spectrum is drawn upside down, and maybe mirrored** (the user's
+    report on ABP Black AIO v.1.3 (`.acs3`), 2026-12-12; seen on other skins too, not named). The
+    bars hang from the top of the display instead of rising from its bottom, and may run high to low
+    frequency left to right. Suspected: a coordinate flip (a skin's top-left origin against macOS's
+    bottom-left) in the spectrum's drawing for this skin's form. Not yet measured. **Done when** the
+    display is checked against AIMP 5.40 under Wine on ABP Black playing music, NullPlayer draws it
+    the same way up and the same way round, and the other skins showing it are found and match.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
