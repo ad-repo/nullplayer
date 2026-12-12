@@ -18,19 +18,27 @@ extension AudioEngine {
         let preamp = getPreamp()
         let gains = (0..<eqConfiguration.bandCount).map { getEQBand($0) }
         return EQPreset.allPresets.first { preset in
-            abs(preamp - max(-12, min(12, preset.preamp))) < 0.05
-                && zip(EQBandRemapper.remap(gains: preset.bands.map { max(-12, min(12, $0)) }, from: .classic10, to: eqConfiguration), gains)
-                    .allSatisfy { abs($0 - $1) < 0.05 }
+            abs(preamp - preset.clampedPreamp) < 0.05
+                && zip(preset.engineBands(for: eqConfiguration), gains).allSatisfy { abs($0 - $1) < 0.05 }
         }
     }
 }
 
 extension EQPreset {
+    /// The preamp clamped to ±12 dB, as the engine takes it.
+    var clampedPreamp: Float { Float(max(-12, min(12, preamp))) }
+
+    /// The bands clamped to ±12 dB and remapped from the classic ten onto `configuration`'s bands,
+    /// as the engine holds them.
+    func engineBands(for configuration: EQConfiguration) -> [Float] {
+        EQBandRemapper.remap(gains: bands.map { max(-12, min(12, $0)) }, from: .classic10, to: configuration)
+    }
+
     /// Sets `engine` to this preset: its preamp, clamped to ±12 dB, and its bands, read as the classic
     /// ten (`AudioEngine.setClassicEQ`). For a skin whose script or menu picks a preset by index (WMP's
     /// `eq.currentPreset`); turning the EQ on is the caller's.
     func apply(to engine: AudioEngine) {
-        engine.setPreamp(Float(max(-12, min(12, preamp))))
+        engine.setPreamp(clampedPreamp)
         engine.setClassicEQ(bands: bands)
     }
 }

@@ -63,7 +63,7 @@ extension AIMPSkinScriptTests {
         var playing = AIMPSkinPlayerSnapshot.probe
         playing.elapsedSeconds = 73
         XCTAssertEqual(try read("prvPlayerPosition", "Position", player: playing),
-                       AIMPSkinDataflow.text(of: 73, read: .player(.elapsed), player: .init()), "as a time display shows it")
+                       AIMPSkinDataflow.text(of: 73, read: .player(.elapsed)), "as a time display shows it")
         XCTAssertNotEqual(try read("prvPlayerPosition", "Position", player: playing), "73")
     }
 

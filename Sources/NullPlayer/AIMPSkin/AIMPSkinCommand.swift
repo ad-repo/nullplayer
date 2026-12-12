@@ -36,6 +36,6 @@ enum AIMPSkinCommand: Hashable, Sendable, CustomStringConvertible {
 
 /// One side of a form window's place a script reads and sets by AIMP's name for it: its top-left
 /// corner on its screen's visible area (`Left`, `Top`) and its size (`Width`, `Height`).
-enum AIMPSkinFormSide: String, Hashable, Sendable {
+enum AIMPSkinFormSide: String, CaseIterable, Hashable, Sendable {
     case left = "Left", top = "Top", width = "Width", height = "Height"
 }

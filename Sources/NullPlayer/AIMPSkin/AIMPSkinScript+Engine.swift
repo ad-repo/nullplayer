@@ -354,15 +354,10 @@ extension AIMPSkinScript {
         /// AIMP's EQ band `aimp`, 0–1, on NullPlayer band `band`: the band is asked for once, at the
         /// mean of the AIMP bands written to it.
         func setEqualizer(band: Int, aimp: Int, to value: Double) {
-            // A ten-band EQ has no band between two of AIMP's: where a control of the skin moves the
-            // other AIMP band NullPlayer's `band` holds, a script's write to this one (an in-between
-            // band it works out from the sliders around it) is that control's band, not a new value.
-            // -Flo-4K's sliders on AIMP's bands 0, 3, 5…19 and its script filling 1, 2, 4…18: averaged
-            // in, each slider's band sank towards its neighbours on every run.
-            let controlled = skin.index.controlledBands
-            if !controlled.contains(aimp), controlled.contains(where: {
-                flow.host.player.eqBand(aimp: $0, aimp5: skin.index.dialect.aimp5Equalizer) == band
-            }) { return }
+            // A ten-band EQ has no band between two of AIMP's, so a script's write to one held by a
+            // control of the skin is that control's (-Flo-4K's sliders on AIMP's bands 0, 3, 5…19 and
+            // its script filling 1, 2, 4…18: averaged in, each slider's band sank on every run).
+            if skin.index.isBandHeldByControl(band, writtenAs: aimp, player: flow.host.player) { return }
             eqWrites[band, default: [:]][aimp] = value
             let values = eqWrites[band]?.values.map { $0 } ?? []
             replace(.equalizerBand(band), with: values.reduce(0, +) / Double(values.count))

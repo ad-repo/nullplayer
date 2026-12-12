@@ -263,8 +263,10 @@ struct AIMPSkinIndex: Sendable {
                 order[name] = order.count
                 if let parent { parentOf[name] = parent }
             }
-            if case .control(let control) = element, control.animator != nil { animatorList.append(control) }
-            if case .control(let control) = element, case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
+            if case .control(let control) = element {
+                if control.animator != nil { animatorList.append(control) }
+                if case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
+            }
             held(element, in: name ?? parent)
         }
         func held(_ element: Element, in holder: String?) {
@@ -294,11 +296,19 @@ struct AIMPSkinIndex: Sendable {
             }
             if gates.contains(where: { !$0.isEmpty }) { pageGates[group] = gates }
         }
-        foldedNames = Dictionary((Array(providers.keys) + Array(byName.keys)).map { ($0.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        foldedNames = Dictionary((Array(providers.keys) + Array(byName.keys)).map { ($0.lowercased(), $0) },
+                                 uniquingKeysWith: { first, _ in first })
     }
 
     /// The AIMP equalizer bands a control moves itself (a slider bound to `prvEqualizer.Band<n>`).
     private(set) var controlledBands: Set<Int> = []
+
+    /// Whether a script's write to AIMP band `aimp` lands on NullPlayer band `band` only as a band a
+    /// control holds: the in-between band the script works out is that control's, not a new value.
+    func isBandHeldByControl(_ band: Int, writtenAs aimp: Int, player: AIMPSkinPlayerSnapshot) -> Bool {
+        !controlledBands.contains(aimp)
+            && controlledBands.contains { player.eqBand(aimp: $0, aimp5: dialect.aimp5Equalizer) == band }
+    }
 
     /// Every provider's and named element's name by its lowercase, for `objectName`.
     private(set) var foldedNames: [String: String] = [:]
@@ -307,7 +317,7 @@ struct AIMPSkinIndex: Sendable {
     /// exactly, as AIMP 5.40's `FindObject` finds it: Himera 1.1's middle tone slider reads `'L_Low'`
     /// for its `L_low` counter. Anything the skin does not declare stays as given.
     func objectName(_ name: String) -> String {
-        byName[name] != nil || providers[name] != nil ? name : foldedNames[name.lowercased()] ?? name
+        (byName[name] != nil || providers[name] != nil) ? name : (foldedNames[name.lowercased()] ?? name)
     }
 
     /// `loopReads` and `loopItems`: the items each one's `Visibility` bindings read directly (a

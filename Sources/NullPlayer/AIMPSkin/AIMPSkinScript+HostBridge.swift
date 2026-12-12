@@ -110,7 +110,7 @@ extension AIMPSkinScript {
             case "preampvalue": self = .preamp
             case "expression": self = .expression
             default:
-                if let side = [AIMPSkinFormSide.left, .top, .width, .height].first(where: { $0.rawValue.lowercased() == name }) {
+                if let side = AIMPSkinFormSide.allCases.first(where: { $0.rawValue.lowercased() == name }) {
                     self = .place(side)
                 } else if name.hasPrefix(Self.marginPrefix) {
                     self = .margin(["left", "top", "right", "bottom"].firstIndex(of: String(name.dropFirst(Self.marginPrefix.count))))

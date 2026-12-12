@@ -87,6 +87,25 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertEqual(host.snapshot().eqPreset, "Custom")
     }
 
+    /// A script's tick writes every band it moves; the open Equalizer window reloads once for the
+    /// batch, not once per band.
+    func testABatchOfSkinBandWritesIsAnnouncedOnce() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        var announced = 0
+        let token = NotificationCenter.default.addObserver(forName: .eqChangedOutsideEqualizer, object: engine, queue: nil) { _ in
+            announced += 1
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        for band in 0..<5 { host.perform(.set(.equalizerBand(band), 0.6), window: nil) }
+        let drained = expectation(description: "the queued announcement")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 2)
+        XCTAssertEqual(announced, 1, "five band writes, one announcement")
+    }
+
     /// A preset picked from an AIMP skin's EQ menu, the EQ already on and nothing playing, moves the
     /// skin's sliders and curve at once: no playing tick would redraw them (Loreen's presets seemed
     /// to do nothing until playback started).

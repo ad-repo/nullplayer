@@ -135,7 +135,7 @@ extension AIMPSkinScript.Run {
         if let text = engine.state.script[source].text { return text }
         if case .concatenator(let name) = link.read { return flow.concatenatorText(name) }
         let number = flow.value(of: link)
-        return AIMPSkinDataflow.formatted(number, read: link.read, player: engine.host.player) ?? Value.number(number).string
+        return flow.hostFormatted(number, read: link.read) ?? Value.number(number).string
     }
 
     /// A link to `source`'s `pin` (`BindingsGetDataAsText3`), with its `Expression` when it has one.

@@ -69,11 +69,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-### Not ranked by reach (92–99)
+### Not ranked by reach (92–100)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
 not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
-96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 was seen on Himera's running line. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
+96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 was seen on Himera's running line; 100's reach is not measured. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -132,6 +132,14 @@ assigned.
     glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
     at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
     those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
+100. **`Length` of a sparse array reads short** (the tone-control sweep, 2026-12-12). The script
+    engine counts an array's set elements (`AIMPSkinScript+Builtins.swift`, `.length`), so an array
+    declared `array[0..9]` with only some slots written reads its written count, where AIMP 5.40
+    reads the declared bounds (unverified). Sirius-REM-228S fills every slot before it reads, so
+    the sweep's 53 skins are unaffected; no corpus script is known to read a sparse array.
+    **Done when** AIMP 5.40's `Length` of a part-filled array is measured under Wine and the engine
+    keeps the declared bounds if AIMP reads them, or the row closes if a grep of the dumped
+    corpus scripts finds no `Length` read of an array before every slot is set.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`

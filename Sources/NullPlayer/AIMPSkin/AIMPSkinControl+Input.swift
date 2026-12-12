@@ -142,8 +142,8 @@ extension AIMPSkinControl {
         /// - a tab's `Visibility`: show that tab (Vega's program keys);
         /// - the main form's `Minimize`, the playlist's or library's `Visible`.
         /// A button a script drives names its action on its `Hint` binding instead (Vega MP-120's
-        /// transport), unless it has a `PopupMenu`; a `PopupMenu` opens the menu it names: one the skin builds (`AIMPSkinCustomMenu`),
-        /// NullPlayer's like it, else the player menu.
+        /// transport), unless it has a `PopupMenu`. A `PopupMenu` opens the menu it names: one the
+        /// skin builds (`AIMPSkinCustomMenu`), NullPlayer's like it, else the player menu.
         static func press(_ bindings: AIMPSkinBindings, handlers: Handlers, index: AIMPSkinIndex) -> AIMPSkinTarget.Kind? {
             if let link = bindings["Action"], let source = link.source {
                 // What the skin declares under a name comes first: its own counter `acMode`, its page
@@ -186,6 +186,7 @@ extension AIMPSkinControl {
             // Not on a key with a `PopupMenu`: there the `Hint` is only its tooltip, and a left click
             // opens the menu (AIMP 5.40: Mayak-203's tone key, hinted "Equalizer [On]", and RealPlayer
             // 11's search key, hinted `acSearchAdvanced`, each open their menu and take no action).
+            // A `Hint` is only the tooltip where a `PopupMenu` takes the click, hence the guard.
             if handlers.popupMenu == nil, let hint = bindings.all("Hint").lazy.compactMap({ $0.source.flatMap(AIMPAction.init) }).first {
                 return .action(hint)
             }
