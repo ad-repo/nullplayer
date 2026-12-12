@@ -21,7 +21,7 @@ final class AIMPRenderDumpTests: XCTestCase {
 
 /// The probe itself: a census block per skin, renders and the state-aware flags.
 enum AIMPSkinProbe {
-    static let extensions: Set<String> = ["acs5", "acs4", "acs3", "acs", "acs4proj"]
+    static let extensions: Set<String> = ["acs5", "acs4", "acs3", "acs", "acs2", "acs4proj"]
 
     @MainActor private static func live(_ skin: AIMPSkin, canvas: CGSize, player start: AIMPSkinPlayerSnapshot) {
         let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: canvas))

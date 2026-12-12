@@ -57,7 +57,7 @@ corpus, features, seconds = sys.argv[1], sys.argv[2], int(sys.argv[3])
 # The test's own selection (AIMPCorpusLoadTests.installedSkins): AIMPSkinImporter.fileExtensions, any case,
 # regular files, hidden ones skipped, and a name needs its extension after a dot.
 archives = {name for name in os.listdir(corpus)
-            if not name.startswith(".") and "." in name and name.rsplit(".", 1)[-1].lower() in ("acs5", "acs4", "acs3", "acs")
+            if not name.startswith(".") and "." in name and name.rsplit(".", 1)[-1].lower() in ("acs5", "acs4", "acs3", "acs", "acs2")
             and os.path.isfile(os.path.join(corpus, name))}
 loads, slowest = {}, {}
 for line in list(open(features, encoding="utf-8"))[1:]:
