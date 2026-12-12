@@ -90,7 +90,7 @@ extension AIMPSkinPainter {
         let device = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
         let pixels = device.intersection(CGRect(x: 0, y: 0, width: context.width, height: context.height)).integral
         guard pixels.width > 1, pixels.height > 1, let backdrop = canvas.drawnSoFar(in: pixels) else { return }
-        let glass = AIMPSkinCanvas.blurred(backdrop, level: (blur ?? 50) * scale) ?? backdrop
+        let glass = AIMPSkinCanvas.blurred(backdrop, level: blur ?? 50, scale: scale) ?? backdrop
         let drawn = CGRect(x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale)
         // The mask frame names where the glass is; a picture without one is the shape itself.
         context.saveGState()

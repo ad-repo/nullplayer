@@ -274,6 +274,14 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
     }
 
+    /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
+    /// `BlurLevel` 8 meter glasses 0.7, W10's `BlurLevel` 100 glass 3 (a linear map gave 1.5, 2 and 25).
+    func testAGlassBlursAsAIMPs() {
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 6), 0.6, accuracy: 0.05)
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 8), 0.7, accuracy: 0.05)
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 100), 3, accuracy: 0.05)
+    }
+
     /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
     /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
     /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.

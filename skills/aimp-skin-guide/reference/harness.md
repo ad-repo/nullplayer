@@ -34,7 +34,8 @@ Counts measured 2026-12-11 on the maintainer's machine, under
   13 GB by `du -sh`. Rebuilt per § *Rebuilding the oracle install*: Gcenx Wine Devel 11.18 and the
   zip from aimp.ru, checked against the sha256 recorded there.
 - **Pairing runs**: `AIMPOracle/pairs/2026-12-11-corpus/` (1.0 GB) and `2026-12-11-vis-music/`
-  (2.7 MB). Local only; their findings are the backlog's rows. A re-run takes about 10 hours
+  (2.7 MB), and `2026-12-12-glass/` (AIMP alone: W10, Soot and Mei Music playing
+  `03-funkorama.mp3`, the music test file with cover art; A64). Local only; their findings are the backlog's rows. A re-run takes about 10 hours
   (`aimp_visual_pair.sh`, about 45 s a skin) and needs the oracle and the corpus. Kept evidence is not
   deleted; a new run goes in a new folder beside the old.
 - **`.wal` parity reference**: `WinampModernSkins/2222-cPro__Bento.wal`, installed, not committed;
@@ -172,7 +173,10 @@ found, a capture fails, or a skin shows no window.
 that window and every AIMP window touching it, the others drawn in (the Kenwood deck's capture shows
 its playlist on top; EuphoriaLux's 370 × 310 main window captures as 656 × 310, its Equalizer
 docked beside it). `winewins` lists windows front to back. Crop by the listed geometry, as
-`aimp_visual_diff.py` does, or move the other windows away first.
+`aimp_visual_diff.py` does, or move the other windows away first. Wine draws at 96 DPI and the capture is
+that 1× frame doubled pixel for pixel (every 2 × 2 block one colour; checked on Himera 1.1, A64):
+take every second pixel to compare with NullPlayer per skin pixel, since NullPlayer draws at 2×
+natively and an edge measured per device pixel is then not like for like.
 
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names as
 in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
