@@ -224,13 +224,59 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
     track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
     v1.0.0, 4X, 8-bit v21.
-69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap, **deferred** by the maintainer,
-    2026-12-11): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvChorus` 138 (their `Action`
-    pins). NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait on effects in
-    the audio engine. True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and Kenwood
-    KX-800) are the WOW effect's TruBass and WOW levels now (the maintainer's assignment,
-    2026-12-11, `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap; **assigned** by the maintainer
+    2026-12-12, after being deferred 2026-12-11). Reach, from the 797-skin feature index
+    (`function-map-429ff81e`): `prvEcho` 215 skins, `prvReverb` 212, `prvFlanger` 189, `prvChorus` 142;
+    230 skins have at least one, 137 all four. NullPlayer draws them locked
+    (`AIMPSkinLayout+Controls.swift`). True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and
+    Kenwood KX-800) are already the WOW effect's TruBass and WOW levels (2026-12-11,
+    `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
     `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
+    - **Engine (decided):** no new package.
+      - **Echo:** `AVAudioUnitDelay` (delay time, feedback, wet/dry, low-pass on the repeats).
+      - **Reverb:** `AVAudioUnitReverb` (a factory preset and wet/dry). Port Freeverb (public
+        domain) as a kernel only if the presets sound too canned.
+      - **Flanger and chorus:** one modulated-delay kernel of NullPlayer's own (a delay line swept by
+        a slow LFO): a flanger is 1–10 ms with feedback, a chorus 15–30 ms, slower and deeper, with
+        none. Same shape as `WMPWOWKernel`/`WMPWOWAudioUnit`.
+      - All four reach the local engine and every streaming player through `AudioUnitFanout`, as
+        WOW and EQ Profiles do. VLC's video audio bypasses both engines, as for the EQ.
+      - Rejected: AudioKit's SoundpipeAudioKit (a large dependency for two small effects) and
+        ffmpeg's `aecho`/`flanger`/`chorus` (offline only).
+    - **The skin's knobs:** each knob is its effect's **Mix**, 0 = off, so turning one up from 0
+      switches the effect on. A key bound to an effect's `Action` toggles it.
+    - **Menu (decided: every setting of each effect, compact):** one **Sound Effects ▸** submenu.
+      Each effect is one submenu, its settings inline as labelled groups (section headers), so
+      nothing is deeper than two levels:
+      ```
+      Sound Effects ▸   Echo ▸      ✓ On
+                                    Mix       25% · 50% · 75%
+                                    Delay     50 · 125 · 250 · 500 ms
+                                    Feedback  Low · Medium · High
+                        Reverb ▸    ✓ On
+                                    Mix       25% · 50% · 75%
+                                    Room      Small Room · Medium Hall · Large Hall · Cathedral
+                        Flanger ▸   ✓ On
+                                    Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
+                        Chorus ▸    ✓ On
+                                    Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
+                        ───
+                        All Effects Off
+      ```
+      Rooms are Apple's presets only; none is made up (no Bathroom: Apple has no such preset).
+      A knob's Mix and the menu's Mix are the same setting. Each effect's submenu title carries a
+      check while it is on.
+    - **In every family (the maintainer's decision and cross-family permission, 2026-12-12):** the
+      Sound Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
+      right-click menu (`ContextMenuBuilder`) for Classic, Original, `.wal`, `.wmz`, Audion, Sonique
+      and AIMP alike, and the effects play in all of them. AIMP's knobs are one more way to set
+      them. An effect stays as it was left across skin and family switches; nothing turns it off
+      but its own setting. Every effect is off (Mix 0) until the user turns one on, so no family
+      sounds different by default.
+    - **Done when** the four knobs turn their effects on and set their Mix, live (Kenwood KX-800 and
+      one skin with all four), the menu above sets every parameter in every family (checked in
+      Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
+      shows it applied.
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.

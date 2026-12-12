@@ -14,8 +14,9 @@ take no click.
 *Proposed default* is a suggestion only; the maintainer decides. **Assigned 2026-12-11: the
 maintainer took every proposed default** ("your proposals work for me"); *Status* is what the wiring
 did with each (`feature/aimp-control-defaults`). A row marked **not wired** waits on a decision or a
-measurement, as its status says. The four sound effects (Echo, Reverb, Flanger, Chorus) are
-deferred as backlog row 69. Recording, deferred as row 67, was assigned 2026-12-12: Record records
+measurement, as its status says. The four sound effects (Echo, Reverb, Flanger, Chorus), deferred
+2026-12-11, were assigned 2026-12-12 (row 69: Apple's delay and reverb units, one flanger/chorus
+kernel, a Sound Effects menu); not yet wired. Recording, deferred as row 67, was assigned 2026-12-12: Record records
 whatever NullPlayer plays, after the EQ and effects, and Stop opens the tag dialog (A72). True Bass and Enhancer reuse the existing WOW unit
 (`WMPWOWController`: TruBass level and WOW level). A default marked *(new)* needed a small
 NullPlayer feature that did not exist yet; every other default uses one that does.
@@ -106,13 +107,13 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `prvBookmarks.ContextMenu` | 366 (427) | nothing | AIMP bookmarks | playlist menu | default | wired |
 | `prvPlaylistManager.Action` | 269 (382) | nothing (marked won't) |  | show/hide the Playlist window | default | wired |
 | `prvVisual.ContextMenu` | 243 (1325) | partly | a right-click on a skin's visualization opens NullPlayer's player menu; answered elsewhere in 3 skins | open the Visualizations menu (engine, presets) | default | wired |
-| `prvEcho.Action` | 211 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvReverb.Action` | 208 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvFlanger.Action` | 185 (219) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | default | deferred: row 69 |
+| `prvEcho.Action` | 211 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvReverb.Action` | 208 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvFlanger.Action` | 185 (219) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
 | `prvEqualizer.Curve` | 174 (285) | nothing | sound effects | open the Equalizer window | default | wired |
 | `prvTrueBass.Action` | 160 (220) | nothing | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked | WOW **TruBass** level (`WMPWOWController.setBassLevel`) | default | wired |
 | `prvEnhancer.Action` | 149 (210) | nothing | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) | WOW level (`WMPWOWController.setLevel`) | default | wired |
-| `prvChorus.Action` | 138 (168) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | default | deferred: row 69 |
+| `prvChorus.Action` | 138 (168) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
 | `prvEqualizer.Preset` | 73 (182) | nothing | sound effects | EQ preset menu | default | wired as a key (the preset menu); a display of the preset's name still reads empty |
 | `prvEqualizer` | 53 (112) | nothing | sound effects | EQ on/off | default | no assignment needed (2026-12-11, A63): an index miscount, fixed in A66; scripts' `FindObject('prvEqualizer')` and its `Curve`/`Preset` keys are answered |
 | `prvEqualizer.Band1` | 522 (608) | nothing | sound effects; answered elsewhere in 494 skins | NullPlayer EQ band (as the skins that already bind `prvEqualizer.Band1`) | default | wired: read by other providers (0–100) |
@@ -142,16 +143,16 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `prvTempo.Progress` | 20 (24) | partly | the knob moves them; `Progress` read as a value reads 0 | Playback Speed (tempo) | default | wired |
 | `prvEqualizer.Preamp` | 592 (782) | nothing | sound effects; answered elsewhere in 591 skins | EQ preamp | default | wired |
 | `prvPitch.Progress` | 19 (23) | partly | the knob moves them; `Progress` read as a value reads 0 | pitch (`PitchTuningController`) | default | wired |
-| `prvReverb.Progress` | 19 (30) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvChorus.Progress` | 18 (27) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvEcho.Progress` | 18 (29) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvFlanger.Progress` | 18 (29) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvChorus` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
-| `prvEcho` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
+| `prvReverb.Progress` | 19 (30) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvChorus.Progress` | 18 (27) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvEcho.Progress` | 18 (29) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvFlanger.Progress` | 18 (29) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvChorus` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
+| `prvEcho` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
 | `prvEnhancer` | 10 (10) | nothing | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) | WOW level (`WMPWOWController.setLevel`) | default | wired |
-| `prvFlanger` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
+| `prvFlanger` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
 | `prvPitch` | 10 (10) | nothing |  | pitch (`PitchTuningController`) | default | wired |
-| `prvReverb` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | default | deferred: row 69 |
+| `prvReverb` | 10 (10) | nothing | sound effects | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | assigned, not wired: row 69 |
 | `prvSpeed` | 10 (10) | nothing |  | Playback Speed | default | wired |
 | `prvTempo` | 10 (10) | nothing |  | Playback Speed (tempo) | default | wired |
 | `prvTrueBass` | 10 (10) | nothing | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked | WOW **TruBass** level (`WMPWOWController.setBassLevel`) | default | wired |
