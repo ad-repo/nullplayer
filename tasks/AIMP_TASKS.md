@@ -28,9 +28,6 @@ is decided here.
    - skin keys drawn over a list (Chroma's add/remove/sort buttons on its table) sit under the
      opaque browser and cannot be reached; a glass layer over the list (Alchemy) blurs only the
      fill.
-2. **The library browser's tab is not kept across launches in AIMP mode.**
-   `WindowManager.plexBrowserBrowseMode` reads `.wal`'s embedded surface only; the routing series
-   skipped S3 (`embeddedLibrary` on `SkinSurfaceRouter`), which would let AIMP's host answer too.
 3. **Behaviour changes in the skin playlist's menus** (follow-up 11): `pmSorting` now opens the
    builder's Misc section (Sort ▸, File Info, EQ profile, row fields) instead of AIMP's flat sort
    list (which had By Duration and Shuffle); `pmAdd` uses the builder's URL / folder / files prompts.
@@ -61,20 +58,63 @@ By format: 175 `.acs4`, 169 `.acs3`, 168 AIMP 3.0 `.acs3` (`ACS3 02`), 67 `.acs5
 Load + script census of the 579 AIMP 3–5 skins (probe, no render): **508 load (88%)**, scripts
 **3,044 of 3,250 run (93.7%)**. Its ranked gaps closed as A13–A17.
 
-Not yet measured: renders of the crawled corpus (sizes run to 600 MB a skin).
-
 Re-census after A13–A19 (2026-11-03, all 745 crawled skins incl. AIMP 2): **742 load**, scripts
 **3,489 of 3,489 run**. Left: Reloop RP-7000 GLD 4K (one 493-Mpx strip), JD_Vifaru (an 85,536-px
 slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
+
+## Groupings
+
+Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
+one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
+item n of *Open for the maintainer*. Blocks 1–4 are cheap and independent; 8 and 9 each close on one
+corpus render sweep for the whole batch, not one sweep per row.
+
+1. **Tooling and tests** (`scripts/`, `Tests/`; no app behaviour): 92 (test windows on screen),
+   97 (feature index), 49 (baseline), 51 (crawler), 52 (`.acs2` import, one list entry), 84
+   (pairing misses), 17 (certification). Do first: 49 and 84 sharpen every later sweep.
+2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): 77
+   (`00:00:01:00`, 394 skins), 85 (`mm:ss`), 74 (empty template fields), 14 (script captions'
+   `@Lng:`). One oracle read of AIMP's formats (past 24 h, `%F`/`%D`/`%v`, two-digit minutes)
+   settles all four.
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
+   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 71 (visualization on
+   state), 96 (`prvPlayerState.Action`). Same pin table, same test shape; 66 is the widest row in
+   the file.
+4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
+   one capture.
+5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
+   (script dock/undock), 89 (Find in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
+   M1 needs the maintainer's call first; the rest can go ahead.
+6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
+   with headers), 79 (AIMP 2 playlists), 53 (hotkey matrix: its keyboard movement is 91's), M7.
+7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
+   45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
+   scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
+8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
+   55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
+   land them together behind one sweep.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 21, 22, 56,
+   29, 34, 35, 60, 13 (tint), 64 (strikeout), 19, 38, 40, 32, 86, 102 (upside-down spectrum, a user
+   report: take it first). One synthetic Wine test skin covers 22, 56, 34 and 64.
+10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
+    one seam), 54, 57, M4.
+11. **First-run windows and skin-owned frames**: 83, 48, 2, 3 (Soot's modern features).
+12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
+13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 69 and 67
+    and 75 (no engine feature), M3, M5, M6, 42, 24.
+14. **Code quality, ridden along with the block that touches the file**: 8, 16.
+
+**One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
+under Wine: 20, 27, 32, 38, 40, 57, 85, 86, 96, 100, 102 and the synthetic-skin rows of block 9.
+Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
 
 ## Next
 
 ### Not ranked by reach (92–102)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
-96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 is closed (A64); 100's reach is not measured; 101 was seen on Soot while closing A64; 102 is the user's report, its reach not measured. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
-assigned.
+not a skin); 93's, 95's, 100's and 102's reach is not measured; 96 and 97 are what A63 left; 98 is
+what the tone-control sweep left; 101 was seen on Soot while closing A64.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
     "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
@@ -298,10 +338,7 @@ split by parallel workers sharing one file.
  8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
     - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
       `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
-    - `AIMPSkinAudioEngineHost.snapshot()` counting track starts by sampling (belongs in
-      `updateTrackInfo`);
-    - round 2 left: a picture's `stretchColumns` as a type (in `AIMPSkinImage`), a non-optional
-      runtime for the skinned view.
+    - round 2 left: a non-optional runtime for the skinned view.
 9. **A form's own `Visibility` binding** (`Schema.xml`, 41 forms): bound to a counter it is read
     (A39); on a tab page (Romantik 304's playlist) or a commutator (Denon Classic Style's units) it is
     not: those windows follow their `Visible` keys only. AIMP's evidence (RealPlayer's EQ key
