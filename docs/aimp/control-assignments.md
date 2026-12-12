@@ -16,7 +16,7 @@ maintainer took every proposed default** ("your proposals work for me"); *Status
 did with each (`feature/aimp-control-defaults`). A row marked **not wired** waits on a decision or a
 measurement, as its status says. The four sound effects (Echo, Reverb, Flanger, Chorus), deferred
 2026-12-11, were assigned 2026-12-12 (row 69: Apple's delay and reverb units, one flanger/chorus
-kernel, a Sound Effects menu); not yet wired. Recording, deferred as row 67, was assigned 2026-12-12: Record records
+kernel, one Effects menu gathering the playback processing options); not yet wired. Recording, deferred as row 67, was assigned 2026-12-12: Record records
 whatever NullPlayer plays, after the EQ and effects, and Stop opens the tag dialog (A72). True Bass and Enhancer reuse the existing WOW unit
 (`WMPWOWController`: TruBass level and WOW level). A default marked *(new)* needed a small
 NullPlayer feature that did not exist yet; every other default uses one that does.

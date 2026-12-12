@@ -245,36 +245,53 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
         ffmpeg's `aecho`/`flanger`/`chorus` (offline only).
     - **The skin's knobs:** each knob is its effect's **Mix**, 0 = off, so turning one up from 0
       switches the effect on. A key bound to an effect's `Action` toggles it.
-    - **Menu (decided: every setting of each effect, compact):** one **Sound Effects ▸** submenu.
-      Each effect is one submenu, its settings inline as labelled groups (section headers), so
-      nothing is deeper than two levels:
+    - **Menu (decided: one Effects menu, every setting of each effect, compact):** every playback
+      signal-processing option moves into one **Effects ▸** submenu of the Playback menu
+      (`ContextMenuBuilder.buildOptionsMenu`), with submenus from there (the maintainer, 2026-12-12).
+      The four new effects each get one submenu, their settings inline as labelled groups (section
+      headers), so nothing is deeper than two levels below Effects:
       ```
-      Sound Effects ▸   Echo ▸      ✓ On
-                                    Mix       25% · 50% · 75%
-                                    Delay     50 · 125 · 250 · 500 ms
-                                    Feedback  Low · Medium · High
-                        Reverb ▸    ✓ On
-                                    Mix       25% · 50% · 75%
-                                    Room      Small Room · Medium Hall · Large Hall · Cathedral
-                        Flanger ▸   ✓ On
-                                    Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
-                        Chorus ▸    ✓ On
-                                    Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
-                        ───
-                        All Effects Off
+      Effects ▸   EQ Profiles ▸            (moved from the Playback menu)
+                  SRS ▸                    (moved: WOW, TruBass)
+                  Reference Tuning ▸       (moved)
+                  Playback Speed ▸         (moved)
+                  Balance ▸                (moved)
+                  Volume Normalization     (moved)
+                  ───
+                  Echo ▸      ✓ On
+                              Mix       25% · 50% · 75%
+                              Delay     50 · 125 · 250 · 500 ms
+                              Feedback  Low · Medium · High
+                  Reverb ▸    ✓ On
+                              Mix       25% · 50% · 75%
+                              Room      Small Room · Medium Hall · Large Hall · Cathedral
+                  Flanger ▸   ✓ On
+                              Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
+                  Chorus ▸    ✓ On
+                              Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
+                  ───
+                  Sound Effects Off        (the four above)
       ```
       Rooms are Apple's presets only; none is made up (no Bathroom: Apple has no such preset).
       A knob's Mix and the menu's Mix are the same setting. Each effect's submenu title carries a
       check while it is on.
+      - **Stays out of Effects:** Gapless Playback, Sweet Fades and Fade on Pause/Resume shape track
+        changes, not the signal; Repeat, Shuffle, Radio, Timer and Sleep Timer are not processing.
+        Recording keeps its own menu (its Cassette Effect and Remove Hiss act on the file, not on
+        playback).
+      - **Follows from the move:** the MCP server's `option` tool lists these items from
+        `buildOptionsMenu` (`MCPTools+Menus.swift`), so their paths gain `Effects ›`: update
+        `skills/mcp-server` and its tests. AIMP's `acMainDSPManagerSoundEffects` (`.soundEffectsMenu`,
+        `AIMPSkinMainView+Mouse.swift`) opens the Effects menu instead of SRS alone.
     - **In every family (the maintainer's decision and cross-family permission, 2026-12-12):** the
-      Sound Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
+      Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
       right-click menu (`ContextMenuBuilder`) for Classic, Original, `.wal`, `.wmz`, Audion, Sonique
       and AIMP alike, and the effects play in all of them. AIMP's knobs are one more way to set
       them. An effect stays as it was left across skin and family switches; nothing turns it off
       but its own setting. Every effect is off (Mix 0) until the user turns one on, so no family
       sounds different by default.
     - **Done when** the four knobs turn their effects on and set their Mix, live (Kenwood KX-800 and
-      one skin with all four), the menu above sets every parameter in every family (checked in
+      one skin with all four), the Effects menu above holds every option it lists and sets every parameter in every family (checked in
       Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
       shows it applied.
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
