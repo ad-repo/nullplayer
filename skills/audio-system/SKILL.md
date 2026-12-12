@@ -783,9 +783,18 @@ AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever t
   (`AudioRecorder.Event`: not started, kept as CAF, encoded). `AudioRecorderUI.present` shows it:
   an alert, or `RipTagsPanel` with its Add to Library box. Without ffmpeg, or if it fails, the CAF
   is kept and the alert says where. A quit leaves the CAF.
-- **Threads:** `RecordingSession` keeps the file and the gain behind one lock that the IO thread
-  holds through each write; `finish()` takes the file out under it before closing it, so nothing
-  relies on `AudioDeviceStop` waiting for a running IO proc (its header does not promise that).
+- **Threads:** the IO proc retains a `RecordingWriter` (file, gain, scratch buffers, first write
+  error, behind one lock it holds through each write), never the `RecordingSession`, so nothing it
+  touches is freed under it whatever order the HAL stops and destroys in; `finish()` takes the file
+  out under the lock before closing it. The gain is set before the tap starts, so no buffer is
+  written at the wrong level.
+- **Failures:** `ExtAudioFileWriteAsync` and the close report errors late; the first is kept. The
+  50 ms timer stops a failed recording (the Record key goes dark) and reports
+  `Event.failed`: "Recording Incomplete", the partial CAF kept, not encoded.
+- **Names:** `Recording yyyy-MM-dd HH.mm.ss.SSS`, to the millisecond, so two starts never share a
+  CAF; the encoded file keeps the name.
+- **Who ends it:** Record again, the user's Stop, leaving AIMP mode, or a quit (left as CAF). A
+  skin script's or timer's Stop stops playback but not a recording (`AIMPSkinRuntime.perform(_:byUser:)`).
 - **Effects** (`RecordingEffects`, ffmpeg filters only, no new dependency): Cassette Effect at
   three strengths (head bump, low-pass at 15/12.5/9 kHz, tanh soft clip, `vibrato` wow at 0.6 Hz
   and flutter at 7 Hz, pink hiss about 71/65/57 dB down mixed in as a second `lavfi` input), and

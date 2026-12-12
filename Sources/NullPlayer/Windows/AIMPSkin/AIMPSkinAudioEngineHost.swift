@@ -417,8 +417,6 @@ final class AIMPSkinAudioEngineHost {
 
     /// One of AIMP's named actions.
     private func perform(_ action: AIMPAction, window: NSWindow?) {
-        // Stop ends a recording too, a video's included, as a deck's Stop does.
-        if action == .playerStop { AudioRecorder.shared.stop() }
         // While a video is the active playback, the transport keys act on it, as NullPlayer's own
         // windows' do (`WindowManager.perform`): they started or paused the audio beside it.
         if WindowManager.shared.isVideoActivePlayback, let transport = Self.videoTransport(action) {

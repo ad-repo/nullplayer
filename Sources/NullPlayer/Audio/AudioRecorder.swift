@@ -43,6 +43,8 @@ final class AudioRecorder {
         case keptAsCAF(URL)
         /// It stopped and was encoded to this file.
         case encoded(URL)
+        /// A write or the close failed, so the recording is incomplete: the CAF so far is kept, not encoded.
+        case failed(URL, OSStatus)
     }
 
     private var session: AnyObject?
@@ -77,12 +79,15 @@ final class AudioRecorder {
         starting = true
         let myGeneration = generation
         let folder = Self.folder
+        // To the millisecond: two starts in one second must not share a CAF (or its encoded output),
+        // and two presses are always milliseconds apart.
         let name = "Recording \(Self.stamp.string(from: Date())).caf"
+        let initialGain = gain()
         // The first tap shows macOS's System Audio Recording prompt and blocks about 5 s; the folder is made there too.
         Task.detached {
             let result = Result { () throws -> RecordingSession in
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                return try RecordingSession(file: folder.appendingPathComponent(name))
+                return try RecordingSession(file: folder.appendingPathComponent(name), gain: initialGain)
             }
             await MainActor.run { AudioRecorder.shared.started(result, generation: myGeneration, gain: gain) }
         }
@@ -100,11 +105,13 @@ final class AudioRecorder {
             }
             starting = false
             session = recording
-            recording.gain = gain()
             // ponytail: the volume is polled; a level step can be heard while the knob moves, or
-            // as playback passes between a video and audio.
+            // as playback passes between a video and audio. A write failure ends the recording here,
+            // so the Record key goes dark and the caller hears why.
             volumeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
-                MainActor.assumeIsolated { recording.gain = gain() }
+                MainActor.assumeIsolated {
+                    if recording.failure != nil { AudioRecorder.shared.stop() } else { recording.writer.gain = gain() }
+                }
             }
         case .failure(let error):
             guard generation == myGeneration else { return }
@@ -127,10 +134,14 @@ final class AudioRecorder {
         session = nil
         volumeTimer?.invalidate()
         volumeTimer = nil
-        recording.finish()
+        let failure = recording.finish()
         NotificationCenter.default.post(name: .audioRecorderStateChanged, object: nil)
         guard showDialog else { return }
         let caf = recording.file, format = RecordingFormat.saved, effects = RecordingEffects.saved, report = report
+        if let failure {
+            report?(.failed(caf, failure))
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             let encoded = Self.encode(caf, to: format, effects: effects)
             Task { @MainActor in report?(encoded.map(Event.encoded) ?? .keptAsCAF(caf)) }
@@ -155,7 +166,7 @@ final class AudioRecorder {
     private static let stamp: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss.SSS"
         return formatter
     }()
 }

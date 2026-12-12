@@ -12,6 +12,8 @@ enum AudioRecorderUI {
         case .notStarted(let reason): alert("Recording Not Started", reason)
         case .keptAsCAF(let caf):
             alert("Recording Kept as CAF", "It could not be encoded (is ffmpeg installed?), so it is still at \(caf.path).")
+        case .failed(let caf, let status):
+            alert("Recording Incomplete", "Writing failed (Core Audio error \(status)), so it stopped early. What was written is still at \(caf.path).")
         case .encoded(let file):
             // The checkbox's setting is kept when the tags are saved, and a ticked file joins the library.
             let addToLibrary = NSButton(checkboxWithTitle: "Add to Library", target: nil, action: nil)
