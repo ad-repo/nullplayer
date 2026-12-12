@@ -16,8 +16,8 @@ Base 2 skin", "use the rock eq preset"): every ask was done in **one** NullPlaye
 
 ## Turning it on
 
-- **nullPlayer ▸ MCP Server** in the app menu, and **Options ▸ MCP Server** (also under the
-  menu-bar Playback menu): one checkbox (`ContextMenuBuilder.mcpServerItem`), stored as
+- **nullPlayer ▸ MCP Server** in the app menu, and only there (not in the Playback menu since
+  2026-12-12, which made it a duplicate): one checkbox (`ContextMenuBuilder.mcpServerItem`), stored as
   `mcpServerEnabled`. Off until switched on in a release build; **on in a debug build** until
   switched off (`MCPServer.isEnabledPreference`), so agents can drive any debug launch. The
   `option` tool never lists it, so a model cannot switch itself off.
@@ -154,7 +154,7 @@ the artist, local first.
 
 Taste says what the user likes; the **Model Analysis Index** says what they have, across every
 enabled library on every source. It is part of serving MCP: `MCPServer.start` brings it up to date
-in the background, and Options ▸ Model Analysis Index shows its status and has Sync Now and a
+in the background, and nullPlayer ▸ Model Analysis Index shows its status and has Sync Now and a
 checkbox per library. A friend's shared Plex library is listed there unticked.
 
 - `browse {kind:"collection"}` gives the counts plus the genre and decade spread, with how much of
