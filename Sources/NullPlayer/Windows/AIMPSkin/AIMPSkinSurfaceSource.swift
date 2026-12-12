@@ -15,17 +15,19 @@ enum AIMPSkinSurfaceSource {
     /// The skin draws none: NullPlayer's window serves.
     case none
 
-    init(_ surface: SkinSurface, of skin: AIMPSkin?) {
-        guard let skin else { self = .none; return }
+    /// `flow` is the skin's live state, so a library form a script docks or undocks changes the answer.
+    init(_ surface: SkinSurface, flow: AIMPSkinDataflow?) {
+        guard let flow else { self = .none; return }
+        let skin = flow.skin
         switch surface {
         case .playlist:
             let own = skin.companions(.playlist)
             if !own.isEmpty { self = .forms(own); return }
             self = Self.deckPlaylist(skin).map { .deck(site: $0) } ?? .none
-        // A library form is the skin's only while docked in the deck (it never opens a window of its
-        // own, `AIMPSkin`): one whose site starts it undocked leaves NullPlayer's window to serve.
+        // A library form is the skin's only while it is docked in the deck now (it never opens a window
+        // of its own, `AIMPSkin`): undocked, by its site or a script's `Undock`, NullPlayer's window serves.
         case .library:
-            let own = skin.companions(.library).filter { skin.index.startsDocked($0.name) }
+            let own = skin.companions(.library).filter { flow.isDocked($0.name) }
             self = own.isEmpty ? .none : .forms(own)
         // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
         // to show, NullPlayer's window beside them.

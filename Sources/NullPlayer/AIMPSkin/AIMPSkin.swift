@@ -464,12 +464,14 @@ enum AIMPSkinLoader {
             let entry = schema?.child("forms")?.children("form").first {
                 $0["name"]?.caseInsensitiveCompare(name) == .orderedSame
             }
-            var companion = AIMPSkin.Companion(name: name, title: AIMPFormRole.title(ofForm: name, role: role),
+            // Named as `Schema.xml` names it, whatever the site spells: the dock lookups are exact.
+            let spelt = entry?["name"] ?? name
+            var companion = AIMPSkin.Companion(name: spelt, title: AIMPFormRole.title(ofForm: spelt, role: role),
                                                initiallyVisible: entry?.properties["InitialVisible"]?["value"] != "False", role: role)
             companion.opensWindow = false
             companions.append(companion)
-            forms[name] = form
-            return (name, form)
+            forms[spelt] = form
+            return (spelt, form)
         }
         let companionNames = Set(companions.map(\.name))
         let unopened = (schema?.child("forms")?.children("form") ?? []).compactMap { entry -> (name: String, form: AIMPNode?)? in

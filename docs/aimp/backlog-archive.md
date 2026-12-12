@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A60.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A61.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
 A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default). Check this file before reusing any number: the live
@@ -476,3 +476,15 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   quick search key go to the window that draws the playlist (`AIMPSkinRuntime.showPlayingRow(except:)`,
   `beginPlaylistSearch(except:)`); `AIMPSkinCrossWindowKeysTests` fails without it. Its scroll still
   ignores group headers: row 91.
+- **A60. A library form a script docks at runtime was still read as undocked** (left from the
+  library-window change, 2026-12-11). Closed 2026-12-11: the library surface reads the form's live dock state
+  (`AIMPSkinSurfaceSource(_:flow:)`, `AIMPSkinDataflow.isDocked`), so a script's `Dock` or `Undock` moves it;
+  `AIMPSkinLibraryFormTests` runs `FindObject(...).Dock`/`.Undock` through the script engine and fails without it.
+  The row as it stood (left from the library-window change, 2026-12-11): A skin's library form never opens a window of its own;
+    `AIMPSkinSurfaceSource` counts it as the skin's only where its dock site starts it docked
+    (`AIMPSkinIndex.startsDocked`, the static `InitialDocked`). A library site that starts undocked
+    and that a script then docks (`FindObject(...).Dock`, the `ThemeSettingLayout` pattern) shows the
+    skin's library in the deck, while the library key and the View menu still open NullPlayer's
+    window beside it. Seen by reading the code, not yet on a corpus skin. **Done when** the library
+    surface follows the form's live dock state (`AIMPSkinDataflow.isDocked`), checked with a test
+    skin whose script docks its library.
