@@ -5,6 +5,11 @@ The only place AIMP probe flags are documented. The harness is the test target's
 (the load gate, on by default). Trace switches the app itself reads (`AIMPSkinTrace`) exist in debug
 builds only.
 
+Every instrument here is used under the measuring budget (`SKILL.md` § *Do not over-measure*,
+`skin-triage` § *Measuring has a budget; fixing starts early*): a reported defect is checked by
+looking at the fix on its skin before any sweep, and a measurement is run only when its answer
+would change the next step.
+
 ## Corpus
 
 Skins are never committed. Keep them in `~/Library/Application Support/NullPlayer/AIMPSkins` or any
