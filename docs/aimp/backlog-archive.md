@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A64.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A65.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -553,3 +553,32 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       shape (RealPlayer 11's `FindBtn`) is clicked in AIMP too.
       **Done when** Mayak-203's tone key opens its menu as AIMP's does, with the 16 skins' keys checked
       against AIMP, and AimpModern's tray seek bar shows and hides as AIMP's does, stopped and playing.
+- **A64. `BlurredGlass` blurred far more than AIMP's: Himera's running line was unreadable**
+  (row 99). Closed 2026-12-12. Wine's captures are AIMP's 1× frame doubled pixel for pixel, so they
+  were read back at 1× and NullPlayer's 2× captures averaged down to compare per skin px. Three
+  points, each against AIMP 5.40: Himera 1.1's running line (`BlurLevel` 6), from the 2026-12-11
+  pairing, sigma 0.6 skin px (the 95th-percentile step of its text's edges, 0.462 of the text's
+  contrast per skin px, is what AIMP's own unglassed time text blurred at 0.6 gives, 0.464); its two
+  meter glasses (`BlurLevel` 8), 0.7, fitted over their LEDs with the probe rendering the glass at
+  forced sigmas; and W10's glass over the cover behind its icon bar (`BlurLevel` 100), 3.0, captured
+  anew playing `03-funkorama.mp3` (the one music test file with cover art;
+  `AIMPOracle/pairs/2026-12-12-glass`) and matched against the live debug build at forced sigmas
+  (mean error 5.0 at 3, 5.6 at 2 and 4, 15.8 at the old 25). `AIMPSkinCanvas.blurSigma` is now
+  3 · (level / 100)^0.57 skin px (6 → 0.60, 8 → 0.71, 50 → 2.0, 100 → 3.0), the device scale
+  multiplying the sigma rather than the level; `AIMPSkinImageTests.testAGlassBlursAsAIMPs`. It
+  replaces `level / 4`, whose 100 → 25 the engine started with, unmeasured. In the live debug build
+  Himera's running line reads 0.508 per skin px against AIMP's 0.462 (0.215 before). The same curve
+  blurs a `CoverArtDisplay`: Soot's `BlurLevel` 100 backdrop, captured in AIMP on the same track,
+  is as light as NullPlayer's now. Levels between 8 and 100 are the curve's, not measured: the one
+  level-50 glass over a cover in the captures (Mei Music's) is hidden in that skin's default style.
+  The row as it stood: 99. **A light `BlurredGlass` blurs far more than AIMP's: Himera's running line is unreadable**
+      (2026-12-12, the user's report on Himera 1.1). Himera lays `razm_runningline`, a `BlurredGlass`
+      with `BlurLevel` 6 and no picture, exactly over its `RunningLine`. NullPlayer blurs at sigma
+      `BlurLevel / 4` skin px (1.5, calibrated at `BlurLevel` 100 on W10), so the text smears. AIMP 5.40
+      under Wine (`AIMPOracle/pairs/2026-12-11-corpus/aimp/Himera 1.1_0.png`) leaves it nearly crisp:
+      the steepest edge rises 0.50 of the text's contrast per device pixel, against 0.61 for Himera's
+      unglassed artist line and 0.13 in NullPlayer's capture of the same pair. So AIMP's blur is not
+      linear in `BlurLevel` at the low end, or a glass with no picture does less. Himera's two meter
+      glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
+      at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
+      those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.

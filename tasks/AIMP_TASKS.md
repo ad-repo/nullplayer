@@ -69,11 +69,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-### Not ranked by reach (92–100)
+### Not ranked by reach (92–101)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
 not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
-96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 was seen on Himera's running line; 100's reach is not measured. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
+96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 is closed (A64); 100's reach is not measured; 101 was seen on Soot while closing A64. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -121,17 +121,6 @@ assigned.
     frequencies (Fantasy labels 31, 43, 63, 87… Hz), yet a script writing both bands of a pair
     averages the in-between one in. **Done when** the maintainer decides the range, and a full turn
     of IZOT's bass reaches what AIMP 5.40 saves for it.
-99. **A light `BlurredGlass` blurs far more than AIMP's: Himera's running line is unreadable**
-    (2026-12-12, the user's report on Himera 1.1). Himera lays `razm_runningline`, a `BlurredGlass`
-    with `BlurLevel` 6 and no picture, exactly over its `RunningLine`. NullPlayer blurs at sigma
-    `BlurLevel / 4` skin px (1.5, calibrated at `BlurLevel` 100 on W10), so the text smears. AIMP 5.40
-    under Wine (`AIMPOracle/pairs/2026-12-11-corpus/aimp/Himera 1.1_0.png`) leaves it nearly crisp:
-    the steepest edge rises 0.50 of the text's contrast per device pixel, against 0.61 for Himera's
-    unglassed artist line and 0.13 in NullPlayer's capture of the same pair. So AIMP's blur is not
-    linear in `BlurLevel` at the low end, or a glass with no picture does less. Himera's two meter
-    glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
-    at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
-    those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
 100. **`Length` of a sparse array reads short** (the tone-control sweep, 2026-12-12). The script
     engine counts an array's set elements (`AIMPSkinScript+Builtins.swift`, `.length`), so an array
     declared `array[0..9]` with only some slots written reads its written count, where AIMP 5.40
@@ -140,6 +129,13 @@ assigned.
     **Done when** AIMP 5.40's `Length` of a part-filled array is measured under Wine and the engine
     keeps the declared bounds if AIMP reads them, or the row closes if a grep of the dumped
     corpus scripts finds no `Length` read of an array before every slot is set.
+101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
+    `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
+    `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
+    the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
+    where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
+    alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
+    checked on Soot against that capture (the placeholder text is row 46).
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`

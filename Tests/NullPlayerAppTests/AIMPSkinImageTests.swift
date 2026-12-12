@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import XCTest
 @testable import NullPlayer
@@ -272,6 +273,39 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([0, 4].map(blue), [10, 10], "the top five rows keep their size")
         XCTAssertEqual([5, 30, 47].map(blue), [20, 20, 20], "the stretched rows and what lies between take the rest")
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
+    }
+
+    /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
+    /// `BlurLevel` 8 meter glasses 0.7, W10's `BlurLevel` 100 glass 3 (a linear map gave 1.5, 2 and 25).
+    func testAGlassBlursAsAIMPs() {
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 6), 0.6, accuracy: 0.05)
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 8), 0.7, accuracy: 0.05)
+        XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 100), 3, accuracy: 0.05)
+    }
+
+    /// `blurred` blurs by `blurSigma(level:) * scale` pixels of the image: at scale 2 it matches a
+    /// Core Image Gaussian of twice the sigma, pixel for pixel (a cover at scale 1 is the same curve).
+    func testAGlassBlurIsItsSigmaTimesItsScale() throws {
+        func pixels(_ image: CGImage) throws -> [UInt8] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                                  bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return Array(UnsafeBufferPointer(start: bytes, count: image.width * image.height * 4))
+        }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 32, y: 0, width: 32, height: 8))
+        let edge = try XCTUnwrap(context.makeImage())
+        let source = CIImage(cgImage: edge)
+        let direct = source.clampedToExtent().applyingGaussianBlur(sigma: AIMPSkinCanvas.blurSigma(level: 20) * 2)
+            .cropped(to: source.extent)
+        let expected = try XCTUnwrap(AIMPSkinCanvas.blurContext.createCGImage(direct, from: source.extent))
+        let actual = try XCTUnwrap(AIMPSkinCanvas.blurred(edge, level: 20, scale: 2))
+        XCTAssertEqual(try pixels(actual), try pixels(expected), "scale 2 blurs by twice the skin sigma")
     }
 
     /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
