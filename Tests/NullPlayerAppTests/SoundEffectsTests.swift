@@ -114,4 +114,34 @@ final class SoundEffectsTests: XCTestCase {
         XCTAssertEqual(Set(paths).count, paths.count)
         XCTAssertTrue(paths.contains { $0.hasSuffix("Depth Low") })
     }
+
+    /// The flanger at its slowest and shallowest, 48 kHz: its read wraps past the line's start within
+    /// the first frames (a Float wrap rounded onto the line's end and trapped).
+    func testFlangerAtSlowSpeedAndLowDepthStaysInItsLine() {
+        var kernel = ModulatedDelayKernel()
+        kernel.prepare(sampleRate: 48000, channels: 2)
+        let shape = ModulatedDelayKernel.Shape(mix: 0.5, base: Float(SoundEffectSettings.flangerBase), depth: 0.003,
+                                               rate: 0.15, feedback: 0.3)
+        var left = tone(4096), right = tone(4096)
+        left.withUnsafeMutableBufferPointer { l in
+            right.withUnsafeMutableBufferPointer { r in
+                kernel.process([l.baseAddress!, r.baseAddress!], frames: 4096, target: shape)
+            }
+        }
+        XCTAssertTrue(left.allSatisfy { $0.isFinite })
+    }
+
+    /// A reset empties the lines: a delayed tone rings on as silence-in is still heard, and after
+    /// `clear()` the same silence-in gives silence-out.
+    func testClearedLinesRingNoMoreEcho() {
+        var kernel = ModulatedDelayKernel()
+        kernel.prepare(sampleRate: 48000, channels: 1)
+        let shape = ModulatedDelayKernel.Shape(mix: 1, base: 0.001, depth: 0.001, rate: 0.25, feedback: 0.6)
+        var loud = tone(2048)
+        loud.withUnsafeMutableBufferPointer { buffer in kernel.process([buffer.baseAddress!], frames: 2048, target: shape) }
+        kernel.clear()
+        var silence = [Float](repeating: 0, count: 2048)
+        silence.withUnsafeMutableBufferPointer { buffer in kernel.process([buffer.baseAddress!], frames: 2048, target: shape) }
+        XCTAssertEqual(silence.map(abs).max() ?? 0, 0, accuracy: 0.000001)
+    }
 }

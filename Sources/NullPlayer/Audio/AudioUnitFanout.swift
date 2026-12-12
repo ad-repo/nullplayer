@@ -35,6 +35,13 @@ final class AudioUnitFanout<Node: AVAudioUnitEffect> {
         return node
     }
 
+    /// Clears the internal state of every live node, so no delay or reverb tail rings on.
+    func resetAll() {
+        localNode.reset()
+        streams.removeAll { $0.node == nil }
+        for entry in streams { entry.node?.reset() }
+    }
+
     /// Run `configure` again on every live node, after the state it reads changed.
     func configureAll() {
         configure(localNode)

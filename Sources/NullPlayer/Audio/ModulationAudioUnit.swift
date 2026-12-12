@@ -36,11 +36,16 @@ struct ModulatedDelayKernel {
 
     var isDry: Bool { mix == 0 }
 
+    /// Empties the lines, so a reset leaves no echo to ring on.
+    mutating func clear() {
+        for index in lines.indices { lines[index].withUnsafeMutableBufferPointer { $0.update(repeating: 0) } }
+    }
+
     mutating func process(_ channels: [UnsafeMutablePointer<Float>], frames: Int, target: Shape) {
         guard !lines.isEmpty, channels.count <= lines.count else { return }
         if mix == 0, target.mix == 0 { return }
         if mix == 0 { // waking: no stale echo from the last time it ran
-            for index in lines.indices { lines[index].withUnsafeMutableBufferPointer { $0.update(repeating: 0) } }
+            clear()
             base = target.base
             depth = target.depth
         }
@@ -56,10 +61,11 @@ struct ModulatedDelayKernel {
             for channel in channels.indices {
                 let lfo = 0.5 - 0.5 * cos(2 * Float.pi * (phase + target.spread * Float(channel)))
                 let delay = min(Float(length - 2), (base + depth * lfo) * sampleRate)
-                var read = Float(write) - delay
-                if read < 0 { read += Float(length) }
+                // Double: a Float read a hair under 0 plus the length rounds up to the length itself.
+                var read = Double(write) - Double(delay)
+                if read < 0 { read += Double(length) }
                 let index = Int(read)
-                let fraction = read - Float(index)
+                let fraction = Float(read - Double(index))
                 let wet = lines[channel][index] + fraction * (lines[channel][(index + 1) % length] - lines[channel][index])
                 let dry = channels[channel][frame]
                 lines[channel][write] = dry + feedback * wet
@@ -84,7 +90,13 @@ final class ModulationAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Senda
 
     static func makeNode() -> AVAudioUnitEffect { HostedEffectNode.make(Self.self) }
 
-    private struct Shapes { var flanger = ModulatedDelayKernel.Shape(); var chorus = ModulatedDelayKernel.Shape() }
+    /// The shapes the control thread wrote, and how many resets it asked for: a render that sees a new
+    /// count clears its lines.
+    private struct Shapes {
+        var flanger = ModulatedDelayKernel.Shape()
+        var chorus = ModulatedDelayKernel.Shape()
+        var resets = 0
+    }
     private var input: AUAudioUnitBus!
     private var output: AUAudioUnitBus!
     private var inputs: AUAudioUnitBusArray!
@@ -92,12 +104,19 @@ final class ModulationAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Senda
     private var scratch: AVAudioPCMBuffer?
     private let control = OSAllocatedUnfairLock(initialState: Shapes())
     private var renderTarget = Shapes()
+    private var renderResets = 0
     private var flanger = ModulatedDelayKernel()
     private var chorus = ModulatedDelayKernel()
     private var channelPointers: [UnsafeMutablePointer<Float>] = []
 
     func setShapes(flanger: ModulatedDelayKernel.Shape, chorus: ModulatedDelayKernel.Shape) {
-        control.withLock { $0 = Shapes(flanger: flanger, chorus: chorus) }
+        control.withLock { $0.flanger = flanger; $0.chorus = chorus }
+    }
+
+    /// Clears both lines on the next render, so no echo rings on after a stop.
+    override func reset() {
+        super.reset()
+        control.withLock { $0.resets += 1 }
     }
 
     override init(componentDescription: AudioComponentDescription,
@@ -150,7 +169,14 @@ final class ModulationAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Senda
             }
             let status = pull(flags, timestamp, frames, 0, data)
             guard status == noErr else { return status }
-            if let value = control.withLockIfAvailable({ $0 }) { renderTarget = value }
+            if let value = control.withLockIfAvailable({ $0 }) {
+                renderTarget = value
+                if value.resets != renderResets {
+                    renderResets = value.resets
+                    flanger.clear()
+                    chorus.clear()
+                }
+            }
             // Both dry: nothing to write, so the output stays the input and no pointers are gathered.
             if renderTarget.flanger.mix == 0, renderTarget.chorus.mix == 0, flanger.isDry, chorus.isDry { return noErr }
             channelPointers.removeAll(keepingCapacity: true)

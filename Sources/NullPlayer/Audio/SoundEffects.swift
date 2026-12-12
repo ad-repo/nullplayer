@@ -153,6 +153,14 @@ final class SoundEffectsController {
         reverb.replaceLocalNode()
     }
 
+    /// Empties every effect's tail, local and streaming: a stop silences the echo and room that are
+    /// still ringing, not only the players feeding them.
+    func resetTails() {
+        modulation.resetAll()
+        echo.resetAll()
+        reverb.resetAll()
+    }
+
     func makeStreamingNodes() -> [AVAudioUnitEffect] {
         [modulation.makeStreamingNode(), echo.makeStreamingNode(), reverb.makeStreamingNode()]
     }

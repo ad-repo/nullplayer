@@ -509,9 +509,9 @@ Equalizer window never changes a profile, and a profile never changes it.
 - **Seeing it:** a queue row whose track has a profile running shows **∿** before its title — as
   does a Library row (track, album, artist, station or downloaded video) whose every track runs one — and
   **File Info** ends with an *EQ Profile:* line (e.g. `Warm (album)`, `Off (track)`, `None`).
-- **Turning it off — Playback ▸ EQ Profiles ▸ Enabled** (on by default): off, no assigned profile
+- **Turning it off — Playback ▸ Effects ▸ EQ Profiles ▸ Enabled** (on by default): off, no assigned profile
   is applied; assignments are kept. The Studio still plays its edit while open.
-- **Clearing assignments — Playback ▸ EQ Profiles:** **Unassign Profile ▸** lists each assigned
+- **Clearing assignments — Playback ▸ Effects ▸ EQ Profiles:** **Unassign Profile ▸** lists each assigned
   profile with what it is set on (`Warm — 1 artist, 2 albums, 5 tracks`; an album counts once, Off
   is not listed) and, after a confirm, removes it everywhere. **Remove All Assignments…** clears
   every assignment, Off included. Both keep the profiles, cannot be undone, and stay available

@@ -114,7 +114,9 @@ extension AIMPSkinControl {
                     moves = pin == "Preamp" ? .provider(.preamp)
                         : pin.hasPrefix("Band") ? Int(pin.dropFirst(4)).map { .equalizerBand(aimp: $0) } ?? .provider(nil) : .provider(nil)
                 } else {
-                    moves = .provider(AIMPSkinProvider(source))
+                    // A declared counter is the skin's own value, even under a `prv…` name: its drag moves
+                    // the counter (`counter(of:)` takes only `.named`), not the player's effect.
+                    moves = .provider(index.counterModule(source) != nil ? .named(source) : AIMPSkinProvider(source))
                 }
             } else {
                 moves = nil
