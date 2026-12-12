@@ -71,8 +71,9 @@ extension AIMPSkinScript {
         var list: AIMPSkinList? { AIMPSkinList(rawValue: name) }
     }
 
-    /// A property a script sets or reads with `Set(name, value)` and `Get(name)`. Names are matched
-    /// as AIMP writes them: a skin's `'position'` is some other property of its own.
+    /// A property a script sets or reads with `Set(name, value)` and `Get(name)`, its name read without
+    /// regard to case, as AIMP 5.40 reads it: Himera 1.1's tone sliders write `'bandvalue1'`…, and AIMP
+    /// saved the curve they make (2026-12-11, `[AIMPSoundOut.DSP] FFTEqualizer.Bands`).
     enum Property {
         case activePage, position, state, visible, enabled, interval, template, opacity, frameIndex, parent, name, tag
         /// A control's text as shown (`DisplayText`).
@@ -88,30 +89,31 @@ extension AIMPSkinScript {
         case place(AIMPSkinFormSide)
         case other
 
-        private static let marginPrefix = "PlaceInfo.Margins.", bandPrefix = "BandValue"
+        private static let marginPrefix = "placeinfo.margins.", bandPrefix = "bandvalue"
 
         init(_ name: String) {
+            let name = name.lowercased()
             switch name {
-            case "ActivePage": self = .activePage
-            case "Position": self = .position
-            case "State": self = .state
-            case "Visible": self = .visible
-            case "Enabled": self = .enabled
-            case "Interval": self = .interval
-            case "Template": self = .template
-            case "BlendingModeOpacity": self = .opacity
-            case "FrameIndex": self = .frameIndex
-            case "Parent": self = .parent
-            case "Name": self = .name
-            case "Tag": self = .tag
-            case "DisplayText": self = .displayText
-            case "PreampValue": self = .preamp
-            case "Expression": self = .expression
+            case "activepage": self = .activePage
+            case "position": self = .position
+            case "state": self = .state
+            case "visible": self = .visible
+            case "enabled": self = .enabled
+            case "interval": self = .interval
+            case "template": self = .template
+            case "blendingmodeopacity": self = .opacity
+            case "frameindex": self = .frameIndex
+            case "parent": self = .parent
+            case "name": self = .name
+            case "tag": self = .tag
+            case "displaytext": self = .displayText
+            case "preampvalue": self = .preamp
+            case "expression": self = .expression
             default:
-                if let side = AIMPSkinFormSide(rawValue: name) {
+                if let side = [AIMPSkinFormSide.left, .top, .width, .height].first(where: { $0.rawValue.lowercased() == name }) {
                     self = .place(side)
                 } else if name.hasPrefix(Self.marginPrefix) {
-                    self = .margin(["Left", "Top", "Right", "Bottom"].firstIndex(of: String(name.dropFirst(Self.marginPrefix.count))))
+                    self = .margin(["left", "top", "right", "bottom"].firstIndex(of: String(name.dropFirst(Self.marginPrefix.count))))
                 } else if name.hasPrefix(Self.bandPrefix), let band = Int(name.dropFirst(Self.bandPrefix.count)) {
                     self = .band(band)
                 } else {
@@ -159,7 +161,7 @@ extension AIMPSkinScript.Run {
             engine.state.script.config[key] = text
             return .none
         case .findObject:
-            return .object(HostObject(args.first?.string ?? "", in: skin))
+            return .object(HostObject(skin.index.objectName(args.first?.string ?? ""), in: skin))
         case .current:
             return lookup("sender") ?? .none
         }

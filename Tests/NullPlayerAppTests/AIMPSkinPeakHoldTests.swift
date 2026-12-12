@@ -21,10 +21,11 @@ final class AIMPSkinPeakHoldTests: XCTestCase {
         return engine.state
     }
 
-    /// The marker rises with the level and falls back at its own pace, a frame each 100 ms, so it
-    /// stands above a level that dropped. (Its hold timer is looked up as `HoldTimeleft_Counter`,
-    /// declared `HoldTimeLeft_Counter`: AIMP's `FindObject` matches case, so it never holds.)
-    func testThePeakMarkerFallsBackAboveTheLevel() throws {
+    /// The marker rises with the level, holds there a while, then falls back at its own pace, a
+    /// frame each 100 ms, so it stands above a level that dropped. Its hold timer is looked up as
+    /// `HoldTimeleft_Counter`, declared `HoldTimeLeft_Counter`: AIMP 5.40's `FindObject` finds a name
+    /// in any case (Himera 1.1's `'L_Low'`, measured), so the left marker holds as the right one does.
+    func testThePeakMarkerHoldsThenFallsBackAboveTheLevel() throws {
         let skin = try AIMPCorpusSkin.load("Kenwood_KX-4520.acs5")
         var state = AIMPSkinState()
         state.script["DisplayMode_Counter"].counter = 1
@@ -39,9 +40,10 @@ final class AIMPSkinPeakHoldTests: XCTestCase {
         let peak = try XCTUnwrap(state.animation["PeakHold_L"].frame)
         XCTAssertGreaterThan(peak, 4)
         run(9, level: 0.05)
+        XCTAssertEqual(state.animation["PeakHold_L"].frame, peak, "held")
+        run(60, level: 0.05)
         let falling = try XCTUnwrap(state.animation["PeakHold_L"].frame)
-        XCTAssertLessThan(falling, peak, "falling")
-        XCTAssertGreaterThan(falling, peak - 5, "a frame each 100 ms, not at once to the level")
+        XCTAssertLessThan(falling, peak, "falling once the hold is over")
         run(90, level: 0.05)
         XCTAssertLessThan(state.animation["PeakHold_L"].frame ?? 0, falling, "still falling")
     }

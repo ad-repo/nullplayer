@@ -188,6 +188,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         "acMLReloadTagsForAllFiles": .libraryRefresh, "acPlaylistReloadFromPreimage": .libraryRefresh,
         "acMainOpenFolder": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
         "acOptionHotkeys": .options, "acOptionLangs": .options,
+        // AIMP's Minimize to tray (GrooveM2's menu item, Soot's key): Minimize All, the maintainer's
+        // choice (2026-12-11); menu-bar Compact Mode stays off under AIMP skins.
+        "acFormsToggleTrayControlVisibility": .mainMinimize,
     ]
 
     /// The name as AIMP writes it, which the action trace and the harness print.

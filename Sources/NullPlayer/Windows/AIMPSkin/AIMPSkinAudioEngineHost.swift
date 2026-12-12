@@ -194,6 +194,7 @@ final class AIMPSkinAudioEngineHost {
         player.tracksFinished = tracksFinished
         player.eqGains = (0..<engine.eqConfiguration.bandCount).map { Double(engine.getEQBand($0) + 12) / 24 }
         player.preamp = Double(engine.getPreamp() + 12) / 24
+        player.eqPreset = engine.matchingEQPreset()?.name ?? "Custom"
         player.speed = Double(engine.playbackSpeed) - 0.5
         player.pitch = min(1, max(0, engine.tuningController.appliedCents / Self.pitchSpan + 0.5))
         let wow = engine.wmpWOWController
@@ -532,7 +533,10 @@ final class AIMPSkinAudioEngineHost {
             let cents = (value - 0.5) * Self.pitchSpan
             if abs(cents) < 15 { engine.setTuningPreset(.off) } else { engine.setTuningOffsetCents(cents) }
         case .preamp: engine.setPreamp(Float(value * 24 - 12))
-        case .equalizerBand(let band): engine.setEQBand(band, gain: Float(value * 24 - 12))
+        // A band set from the skin: NullPlayer's open Equalizer window follows it, as it does a preset.
+        case .equalizerBand(let band):
+            engine.setEQBand(band, gain: Float(value * 24 - 12))
+            NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: engine)
         // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
         // A zero write to an effect that is off is no change: it reads 0 while off (`snapshot`), and
         // the controller would switch on the other effect at its retained level.

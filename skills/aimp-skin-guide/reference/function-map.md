@@ -222,10 +222,10 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvVisual.DisplayValue` | 78 (220) | the visualization's on state | mappable | unverified | a key or display shown by it (`Visibility`) reads 0, as with AIMP's default, its visualization off; a mode picked from the display's menu does not raise it (`AIMP_TASKS.md` row 71); answered elsewhere in 358 skins |
 | provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a display of the preset's name reads empty |
+| provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu; read as text, the preset the EQ is set to (`AudioEngine.matchingEQPreset`, else "Custom") | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP 5.40 names its flat default "General", NullPlayer "Flat" |
 | provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer` | 53 (112) | EQ (`Audio/`) | partial | unverified | the bare name scripts read; what they expect is unread (`AIMP_TASKS.md` row 88) |
+| provider | `prvEqualizer` | 53 (112) | EQ (`Audio/`) | partial | unverified | an index miscount: scripts' `FindObject('prvEqualizer')` (`BandValue<n>`, `PreampValue`, the script bridge) and the `Curve`/`Preset` keys, all answered (`AIMP_TASKS.md` row 97) |
 | provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |

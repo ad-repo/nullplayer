@@ -78,7 +78,7 @@ struct AIMPSkinHostState: Sendable {
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
         case .remaining: return Double(max(0, player.durationSeconds - player.elapsedSeconds))
-        case .sleepTimer: return 0
+        case .sleepTimer, .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).
         case .levelL: return feedback.levelL * 145
         case .levelR: return feedback.levelR * 145
@@ -196,6 +196,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// sliders are spread over the bands (`eqBand`).
     var eqGains = Array(repeating: 0.5, count: 10)
     var preamp = 0.5
+    /// The name of the preset the EQ is set to, "Custom" for a curve no preset makes
+    /// (`prvEqualizer.Preset`; AIMP 5.40 names its flat default "General"). Flat at rest.
+    var eqPreset = "Flat"
     /// The playback speed, 0…1 over 0.5×…1.5×: the middle is normal speed.
     var speed = 0.5
     /// The pitch shift, 0–1 over ±1,200 cents, 0.5 none.

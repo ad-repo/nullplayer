@@ -70,6 +70,23 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertEqual(refreshed, settled)
     }
 
+    /// A skin's band slider tells NullPlayer's Equalizer window, as a preset does; the skin's preset
+    /// read-out (`prvEqualizer.Preset`) names the preset the EQ is set to, "Custom" once a band moves.
+    func testASkinBandWriteIsAnnouncedAndThePresetNameFollows() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        let rock = EQPreset.rock
+        rock.apply(to: engine)
+        XCTAssertEqual(host.snapshot().eqPreset, rock.name)
+
+        let announced = expectation(forNotification: .eqChangedOutsideEqualizer, object: engine)
+        host.perform(.set(.equalizerBand(0), 0.1), window: nil)
+        wait(for: [announced], timeout: 2)
+        XCTAssertEqual(host.snapshot().eqPreset, "Custom")
+    }
+
     /// A preset picked from an AIMP skin's EQ menu, the EQ already on and nothing playing, moves the
     /// skin's sliders and curve at once: no playing tick would redraw them (Loreen's presets seemed
     /// to do nothing until playback started).

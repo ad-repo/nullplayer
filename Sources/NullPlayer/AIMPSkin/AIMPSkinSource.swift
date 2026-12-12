@@ -65,6 +65,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case levelPosition(AIMPSkinProvider)
         /// EQ Profiles on (`prvEqualizer.Auto`).
         case equalizerAuto
+        /// The EQ preset's name (`prvEqualizer.Preset`): a text, 0 as a number (`AIMPSkinDataflow.formatted`).
+        case equalizerPreset
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
         /// An action's `Action` read as a value: whether it can be taken now. 1, but for radio
@@ -122,6 +124,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvEqualizer", "preamp"): self = .level(.preamp)
             case ("prvEqualizer", "enabled"): self = .equalizerOn
             case ("prvEqualizer", "auto"): self = .equalizerAuto
+            case ("prvEqualizer", "preset"): self = .equalizerPreset
             case (AIMPFormRole.mainForm, "nightmode"): self = .nightMode
             case ("acPlayerShuffle", "state"), ("acPlayerShuffleMode", "state"): self = .shuffle
             case ("acPlayerRepeat", "state"), ("acPlayerRepeatPlaylist", "state"): self = .repeatAll
@@ -200,10 +203,12 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         if source == "prvEqualizer", pin.lowercased().hasPrefix("band"), let band = Int(pin.dropFirst(4)) {
             return .equalizerBand(aimp: band)
         }
-        switch (names.providers[source], pin) {
-        case (.commutator?, "Result"), (.multiplexer?, "Result"): return .commutator(source)
-        case (.concatenator?, "Result"): return .concatenator(source)
-        case (.counter?, "Position"): return .counter(source)
+        // Without regard to case, as AIMP reads them: Himera 1.1's tone scripts read their sliders'
+        // counters as `Get('position')`, and AIMP 5.40's curve counts the middle one at its 15.
+        switch (names.providers[source], pin.lowercased()) {
+        case (.commutator?, "result"), (.multiplexer?, "result"): return .commutator(source)
+        case (.concatenator?, "result"): return .concatenator(source)
+        case (.counter?, "position"): return .counter(source)
         default: return .value(0)
         }
     }

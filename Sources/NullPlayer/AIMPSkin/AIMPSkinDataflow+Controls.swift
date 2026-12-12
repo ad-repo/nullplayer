@@ -77,7 +77,7 @@ extension AIMPSkinDataflow {
         case .number(let link, let template):
             let value = value(of: link)
             if let template { return AIMPSkinTemplate.format(template, host: host, value: value) }
-            return Self.text(of: value, read: link.read)
+            return Self.text(of: value, read: link.read, player: host.player)
         }
     }
 
@@ -107,7 +107,7 @@ extension AIMPSkinDataflow {
             // (`shapedFileText`); every other input's text is of its shaped value already.
             variables["Text" + target] = input.pin == "FileInfo"
                 ? Self.shapedFileText(AIMPSkinTemplate.format(input.textFormat ?? "%T", host: host), through: input)
-                : Self.text(of: number, read: input.read)
+                : Self.text(of: number, read: input.read, player: host.player)
         }
         return AIMPSkinTemplate.format(template, host: host, variables: variables)
     }
@@ -134,13 +134,13 @@ extension AIMPSkinDataflow {
     /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes
     /// and seconds, the playlist's length as hours, minutes and seconds and its size in MB; else
     /// the number (Technics' hue and saturation knobs read out their counters).
-    static func text(of value: Double, read: AIMPSkinSource) -> String {
-        formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
+    static func text(of value: Double, read: AIMPSkinSource, player: AIMPSkinPlayerSnapshot) -> String {
+        formatted(value, read: read, player: player) ?? String(AIMPSkinFormat.integer(value.rounded()))
     }
 
-    /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:)`): the
-    /// clock, a time, a length or size, a text; nil for a plain number.
-    static func formatted(_ value: Double, read: AIMPSkinSource) -> String? {
+    /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:player:)`):
+    /// the clock, a time, a length or size, a text (`player`'s EQ preset); nil for a plain number.
+    static func formatted(_ value: Double, read: AIMPSkinSource, player: AIMPSkinPlayerSnapshot) -> String? {
         switch read {
         case .player(.timeOfDay):
             return String(format: "%02d:%02d", AIMPSkinFormat.integer(value) / 3_600 % 24, AIMPSkinFormat.integer(value) / 60 % 60)
@@ -150,6 +150,7 @@ extension AIMPSkinDataflow {
             return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
+        case .player(.equalizerPreset): return player.eqPreset
         case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count),
              .libraryScanning, .commutator, .concatenator, .counter, .equalizerBand:
             return nil

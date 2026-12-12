@@ -264,6 +264,7 @@ struct AIMPSkinIndex: Sendable {
                 if let parent { parentOf[name] = parent }
             }
             if case .control(let control) = element, control.animator != nil { animatorList.append(control) }
+            if case .control(let control) = element, case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
             held(element, in: name ?? parent)
         }
         func held(_ element: Element, in holder: String?) {
@@ -293,6 +294,20 @@ struct AIMPSkinIndex: Sendable {
             }
             if gates.contains(where: { !$0.isEmpty }) { pageGates[group] = gates }
         }
+        foldedNames = Dictionary((Array(providers.keys) + Array(byName.keys)).map { ($0.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The AIMP equalizer bands a control moves itself (a slider bound to `prvEqualizer.Band<n>`).
+    private(set) var controlledBands: Set<Int> = []
+
+    /// Every provider's and named element's name by its lowercase, for `objectName`.
+    private(set) var foldedNames: [String: String] = [:]
+
+    /// The name the skin declares for `name`, found without regard to case where no name matches it
+    /// exactly, as AIMP 5.40's `FindObject` finds it: Himera 1.1's middle tone slider reads `'L_Low'`
+    /// for its `L_low` counter. Anything the skin does not declare stays as given.
+    func objectName(_ name: String) -> String {
+        byName[name] != nil || providers[name] != nil ? name : foldedNames[name.lowercased()] ?? name
     }
 
     /// `loopReads` and `loopItems`: the items each one's `Visibility` bindings read directly (a

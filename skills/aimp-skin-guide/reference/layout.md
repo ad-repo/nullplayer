@@ -321,6 +321,20 @@ setters of Soot, M5, Red Bias and A4 run on their theme and restore keys. `Curre
 skin pixel is AIMP's at 96 DPI (Flo divides by `CurrentDPI / 96`). How AIMP counts these on a
 multi-monitor desktop is unmeasured.
 
+Names are read without regard to case, as AIMP 5.40 reads them: `FindObject`'s object
+(`AIMPSkinIndex.objectName`), a `Set`/`Get` property (`AIMPSkinScript.Property`) and a provider's
+pin (`Result`, `Position`). Measured on Himera 1.1 under Wine (2026-12-11): its tone sliders write
+`'bandvalue1'`… and read `'position'`, its middle one finds its low one as `'L_Low'` for `L_low`, and
+the curve AIMP saved (`[AIMPSoundOut.DSP] FFTEqualizer.Bands`) matches the script only so. A
+script's `BandValue<n>` is AIMP's band n folded into NullPlayer's ten (`AIMPSkinPlayerSnapshot.eqBand`,
+AIMP 5's even bands on NullPlayer's frequencies, as Fantasy's band picker labels them: 31, 43, 63, 87…
+Hz): a job's writes to one NullPlayer band average, except that a band a control of the skin moves
+itself keeps its value over a script's write to the AIMP band beside it in the same NullPlayer band
+(`AIMPSkinIndex.controlledBands`; -Flo-4K's script fills the bands between its sliders, and
+averaged in, each slider sank towards its neighbours on every run). `Length` of an array is its
+element count. `AIMPToneControlTests` checks one skin per tone-script variant, and its opt-in sweep
+(`AIMP_EQ_SWEEP=1`) every skin whose scripts write the EQ.
+
 A script's operators are a binding expression's (`AIMPSkinExpression.Operator.apply`), with
 text on top: `+` joins text, `in` tests a set, and a comparison compares text unless a number
 meets a number or text that reads as one (`'1.0' = 1`), as Delphi's variants do. A zero divisor

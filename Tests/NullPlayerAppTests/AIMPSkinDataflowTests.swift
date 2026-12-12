@@ -10,7 +10,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// volume's `Position` is a number, not a time.
     func testDisplayNumbersFormatByWhatTheLinkReads() {
         func text(_ value: Double, _ source: String, _ pin: String) -> String {
-            AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()))
+            AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()), player: .init())
         }
         XCTAssertEqual(text(1, "prvVolume", "Position"), "1")
         XCTAssertEqual(text(75, "prvPlayerState", "TrackPosition"), "1:15")
@@ -22,9 +22,13 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(text(0, "Playlist", "Size"), "0 B")
         XCTAssertEqual(text(42.4, "prvBalance", "Position"), "42")
         XCTAssertEqual(text(0, "prvSleepTime", "Time"), "0:00", "no sleep timer, still a time")
+        var rock = AIMPSkinPlayerSnapshot()
+        rock.eqPreset = "Rock"
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 0, read: AIMPSkinSource("prvEqualizer", "Preset", names: .init()), player: rock), "Rock",
+                       "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
         names.items.insert("Playlist")
-        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "1:02:05",
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names), player: .init()), "1:02:05",
                        "the list's total, though an item is named after it")
         XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
         XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))

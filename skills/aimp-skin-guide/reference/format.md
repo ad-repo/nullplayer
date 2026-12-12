@@ -193,8 +193,9 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
 
 ## Scripts
 
-FastScript (Fast Reports' embeddable interpreter), PascalScript dialect. `.acs4` ships source
-(`*.script`, UTF-16); `.acs5` ships FastScript's syntax tree in binary: `FSXMLBIN`, then nodes of
+FastScript (Fast Reports' embeddable interpreter), PascalScript dialect. `.acs4` (`*.script`) and
+`.acs5` (`*.fsxml`) both ship FastScript's syntax tree in binary (every one of the corpus's 2,339
+`.script` files in 193 `.acs4` skins, 2026-12-11; none is source): `FSXMLBIN`, then nodes of
 `{ u16 + UTF-16LE tag, u16 + UTF-16LE attribute text, u32 child count }`. A `var` parameter is
 `varparams` then `var` inside `parameters`; an initializer is `init` holding an `expr` after a
 `var`'s `type`. How they run: `layout.md` § *Scripts*.

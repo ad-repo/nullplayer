@@ -230,6 +230,29 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNil(frame.hint(at: CGPoint(x: 16, y: 10)), "over a key with no tooltip")
     }
 
+    /// A key with no `Action` takes the action its `Hint` names, unless it has a `PopupMenu`: then a
+    /// left click opens the menu, the `Hint` only its tooltip (AIMP 5.40 on Mayak-203's tone key,
+    /// hinted "Equalizer [On]": the menu opens and the EQ stays on).
+    @MainActor func testAHintedKeyWithAMenuOpensTheMenu() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,20"/></properties>
+          <controls>
+            <control class="Switch" name="Tone"><properties><property name="Bindings"><link Source="acEqualizerSwitch" SourcePin="Action" TargetPin="Hint"/></property>
+              <property name="PopupMenu" value="pmEqualizer"/><property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control>
+            <control class="Button" name="Driven"><properties><property name="Bindings"><link Source="acEqualizerSwitch" SourcePin="Action" TargetPin="Hint"/></property>
+              <property name="PlaceInfo" margins="50,0,0,0" Size="40,20"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        let tone = try XCTUnwrap(frame.targets.first { $0.name == "Tone" })
+        guard case .menu(.equalizer?) = tone.kind else { return XCTFail("the menu, not the EQ switch: \(tone.kind)") }
+        let driven = try XCTUnwrap(frame.targets.first { $0.name == "Driven" })
+        guard case .action(.equalizerSwitch) = driven.kind else { return XCTFail("no menu: the hinted action, \(driven.kind)") }
+    }
+
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """
