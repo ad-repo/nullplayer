@@ -3,7 +3,8 @@ import Foundation
 /// A form's part in the player, read from its name, whatever prefix or suffix the skin gives it
 /// (`TA2066_PlaylistWindow`, `PLWin`, `RX80_MusicLibraryFrame`, `EqualizerFrame`). One place
 /// reads form names: what NullPlayer window stands for it, what a key bound to its `Visible` opens
-/// and whether that is open (the host's window pins), and a companion's title and side.
+/// (`opens`) and whether that window is open (`WindowStand.flag`, the host's window flags), and a
+/// companion's title and side.
 /// AIMP's role names are case-sensitive; the title and side read the skin's own names (`EQForm`,
 /// `LSpeaker`), which are no role.
 enum AIMPFormRole: Equatable {
@@ -30,38 +31,48 @@ enum AIMPFormRole: Equatable {
         }
     }
 
-    /// What a key bound to the form's `Visible` does where NullPlayer has the window: AIMP's own
-    /// windows the skin does not draw open NullPlayer's; a skin-drawn menu window (AIMP-Cassette's,
-    /// TC-MR2's) opens NullPlayer's menu. Nil for a form the skin draws.
-    var opens: AIMPSkinTarget.Kind? {
+    /// A form NullPlayer keeps a window for: the action that opens it, and the window whose being open
+    /// the player reports.
+    struct WindowStand: Equatable, Sendable {
+        let opens: AIMPAction
+        let flag: OpenFlag
+    }
+
+    /// Which of the player's window flags a stand-in reads.
+    enum OpenFlag: Equatable, Sendable {
+        case playlist, library, equalizer, visualization
+
+        func isOpen(in player: AIMPSkinPlayerSnapshot) -> Bool {
+            switch self {
+            case .playlist: return player.playlistVisible
+            case .library: return player.libraryVisible
+            case .equalizer: return player.equalizerVisible
+            case .visualization: return player.visualizationVisible
+            }
+        }
+    }
+
+    /// The window NullPlayer keeps for the form, if it keeps one: AIMP's own windows the skin does not
+    /// draw (the playlist, library, equalizer, visualization).
+    var windowStand: WindowStand? {
         switch self {
-        case .equalizer: return .action(.equalizerShow)
-        case .visualization: return .action(.visualizationShow)
+        case .playlist: return WindowStand(opens: .playlistShow, flag: .playlist)
+        case .library: return WindowStand(opens: .mainShowMusicLibrary, flag: .library)
+        case .equalizer: return WindowStand(opens: .equalizerShow, flag: .equalizer)
+        case .visualization: return WindowStand(opens: .visualizationShow, flag: .visualization)
+        case .main, .menu, .info, .lyrics, .tray, .dropWheel, .quickFileInfo, .other: return nil
+        }
+    }
+
+    /// What a key bound to the form's `Visible` does where NullPlayer has the window (`windowStand`); a
+    /// skin-drawn menu window (AIMP-Cassette's, TC-MR2's) opens NullPlayer's menu, and a form that
+    /// shows file info opens it. Nil for a form the skin draws.
+    var opens: AIMPSkinTarget.Kind? {
+        if let stand = windowStand { return .action(stand.opens) }
+        switch self {
         case .info: return .action(.playableFileShowFileInfoAtCursor)
         case .menu: return .menu(nil)
-        case .playlist: return .action(.playlistShow)
-        case .library: return .action(.mainShowMusicLibrary)
-        case .main, .lyrics, .tray, .dropWheel, .quickFileInfo, .other: return nil
-        }
-    }
-
-    /// Whether NullPlayer keeps a window for the form whose being open a binding to its `Visible`
-    /// reads (`isOpen`).
-    var hasWindow: Bool {
-        switch self {
-        case .playlist, .library, .equalizer, .visualization: return true
-        case .main, .menu, .info, .lyrics, .tray, .dropWheel, .quickFileInfo, .other: return false
-        }
-    }
-
-    /// Whether NullPlayer's window for the form is open; false for one it keeps none of.
-    func isOpen(in player: AIMPSkinPlayerSnapshot) -> Bool {
-        switch self {
-        case .playlist: return player.playlistVisible
-        case .library: return player.libraryVisible
-        case .equalizer: return player.equalizerVisible
-        case .visualization: return player.visualizationVisible
-        case .main, .menu, .info, .lyrics, .tray, .dropWheel, .quickFileInfo, .other: return false
+        case .main, .equalizer, .visualization, .lyrics, .tray, .dropWheel, .quickFileInfo, .other, .playlist, .library: return nil
         }
     }
 

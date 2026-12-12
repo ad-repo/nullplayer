@@ -19,9 +19,10 @@ struct AIMPSkin: Sendable {
         /// What the window holds, by its lists rather than its name (Akai GX-77's notepad playlist
         /// is `Win_1`).
         let role: Role
-        /// False for a form NullPlayer has its own window for (Acubens' visualization): it shows
-        /// only while docked.
-        var opensWindow = true
+        /// False for a form the skin's dock site holds (`markupForms`, the AIMP 4 and 5 dialect), whatever
+        /// its role: the skin draws it in that site only. Undocked, a form whose role NullPlayer keeps
+        /// a window for is stood in for by that window (`AIMPSkinDataflow.standIn`).
+        var ownWindow = true
         /// The form AIMP's equalizer action shows, which then stands for NullPlayer's equalizer
         /// window: an AIMP 3.0 skin's floating `EqualizerFrame` (Crysis 2 Nanosuite). Other skins'
         /// equalizer forms are their keys' to show, NullPlayer's window beside them.
@@ -468,7 +469,7 @@ enum AIMPSkinLoader {
             let spelt = entry?["name"] ?? name
             var companion = AIMPSkin.Companion(name: spelt, title: AIMPFormRole.title(ofForm: spelt, role: role),
                                                initiallyVisible: entry?.properties["InitialVisible"]?["value"] != "False", role: role)
-            companion.opensWindow = false
+            companion.ownWindow = false
             companions.append(companion)
             forms[spelt] = form
             return (spelt, form)
@@ -484,7 +485,7 @@ enum AIMPSkinLoader {
     }
 
     /// What a form stands for by the lists it holds: NullPlayer's library, its playlist, or neither.
-    private static func role(of form: AIMPNode) -> AIMPSkin.Companion.Role {
+    static func role(of form: AIMPNode) -> AIMPSkin.Companion.Role {
         let links = Set(form.descendants().compactMap { $0["link"] })
         return links.contains("MLTable") || links.contains("MLGroupingTree") ? .library : links.contains("Playlist") ? .playlist : .other
     }

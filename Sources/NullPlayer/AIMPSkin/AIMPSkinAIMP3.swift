@@ -141,9 +141,9 @@ extension AIMPSkinAIMP3 {
         case seekBar
         /// `ClassAnimator`, a frame every `interval` ms.
         case animator(interval: String)
-        /// `ClassSpectrum`: `peaks` bars `indent` apart in `colour` (Delphi), upside down when `flipped`.
+        /// `ClassSpectrum`: `peaks` bars `indent` apart in `colour` (Delphi), hanging from the top when `hangs`.
         /// `masked`: `SkinHitTestMask` 1, the picture is the bars themselves (`control`).
-        case spectrum(peaks: String, indent: String, colour: Int64?, flipped: Bool, masked: Bool)
+        case spectrum(peaks: String, indent: String, colour: Int64?, hangs: Bool, masked: Bool)
         case coverArt
         /// `ClassRating`: the playing track's rating, five stars of its picture `indent` apart (AIMP's
         /// conversion makes it a `Rating`, `IndentBetweenDigits` its `IndentBetweenFrames`; hm Touch's
@@ -180,10 +180,7 @@ extension AIMPSkinAIMP3 {
             case "ClassStatusLabel": self = .status(showsState: parts.dropFirst().first == "2")
             case "ClassSeekBar": self = .seekBar
             case "ClassAnimator": self = .animator(interval: setting("AnimationInterval") ?? "50")
-            case "ClassSpectrum":
-                self = .spectrum(peaks: setting("Peaks") ?? "16", indent: setting("Indent") ?? "1",
-                                 colour: setting("Color").flatMap { Int64($0) }, flipped: setting("Orientation") == "1",
-                                 masked: setting("SkinHitTestMask") == "1")
+            case "ClassSpectrum": self = Self.classSpectrum(setting)
             case "ClassCoverArt": self = .coverArt
             case "ClassRating": self = .rating(indent: setting("IndentBetweenDigits"))
             default:
@@ -192,9 +189,19 @@ extension AIMPSkinAIMP3 {
                 case "aimpeqdisplay": self = .equalizerDisplay(curve: colour("EQVISE"), preamp: colour("EQVISL"))
                 // AIMP's own sleep timer display, a digit strip like `ClassNumLabel;1`.
                 case "sleeptime": self = .time(.sleepTimer, digits: setting("Digits") ?? "6", indent: setting("IndentBetweenDigits") ?? "0")
+                // AIMP's own `Spectrum` takes `ClassSpectrum`'s settings, as AIMP 2's does (ABP Black's
+                // rising bars, its `Orientation=1` clone under them their reflection).
+                case "spectrum": self = Self.classSpectrum(setting)
                 default: self = .object(base)
                 }
             }
+        }
+
+        /// `ClassSpectrum`'s bars, read from the object's own keys.
+        private static func classSpectrum(_ setting: (String) -> String?) -> Kind {
+            .spectrum(peaks: setting("Peaks") ?? "16", indent: setting("Indent") ?? "1",
+                      colour: setting("Color").flatMap { Int64($0) }, hangs: setting("Orientation") == "1",
+                      masked: setting("SkinHitTestMask") == "1")
         }
     }
 

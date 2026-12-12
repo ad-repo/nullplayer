@@ -81,6 +81,23 @@ final class AIMPStaticDemandTests: XCTestCase {
                       "the display reads the pin, which is not modelled")
     }
 
+    /// A form the skin opens no window for is answered where NullPlayer's own window serves it (a
+    /// library form, by its lists: NullPlayer's library window), and not where none does (lyrics).
+    func testAFormNullPlayersWindowServesIsAnswered() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let library = #"<layout><items><item name="Lists"/></items><controls><control name="Table" link="MLTable"/></controls></layout>"#
+        let lyrics = #"<layout><items><item name="Words"/></items></layout>"#
+        let schema = #"<schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/><form name="LyricsForm" master="AIMPMainForm"/></forms></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema),
+                                                                       ("MusicLibraryFrame.xml", library), ("LyricsForm.xml", lyrics)]))
+        var rows: [Row] = []
+        Self.features(of: skin) { rows.append($0) }
+        XCTAssertEqual(Set(rows.filter { $0.kind == "form" }),
+                       [Row(kind: "form", feature: "aimpmainform", implemented: "yes"),
+                        Row(kind: "form", feature: "musiclibraryframe", implemented: "yes"),
+                        Row(kind: "form", feature: "lyricsform", implemented: "no")])
+    }
+
     /// A script's `FindObject('prvEqualizer')` is the script bridge's equalizer object, answered; a
     /// provider NullPlayer lacks (`prvScrobbler`), found the same way, is not.
     @MainActor func testAScriptsEqualizerObjectIsCredited() throws {
@@ -217,13 +234,23 @@ final class AIMPStaticDemandTests: XCTestCase {
         // lyrics window): one row for the window, not one for each control in a window never shown.
         // AIMP 2 skins and AIMP 3.0's `.acs3` (a `main.ini`) have their own readers, which build the
         // windows from their documents (`mainlayout`, `MainFrame`): no form rows for them.
-        // The archive names its entries in lower case.
+        // The archive names its entries in lower case. A form the skin opens no window for is still
+        // answered where one of NullPlayer's own windows serves it: its library window for a form
+        // holding the library's lists (`AIMPSkinLoader.role(of:)`), and the windows `AIMPFormRole.windowStand`
+        // names, read by the form's name as `Schema.xml` spells it (roles are read case-sensitively).
         let opened = Set(([AIMPFormRole.mainForm] + skin.companions.map(\.name)).map { $0.lowercased() })
         let formsAreMarkup = skin.archive.format != .acsp && skin.archive.entries["main.ini"] == nil
+        let documents = AIMPSkinDocuments(skin.archive)
+        let spelt = Dictionary((documents.node("Schema.xml")?.child("forms")?.children("form") ?? []).compactMap { $0["name"] }
+            .map { ($0.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        func served(_ name: String) -> Bool {
+            if let form = documents.node(name + ".xml"), AIMPSkinLoader.role(of: form) == .library { return true }
+            return AIMPFormRole(spelt[name] ?? name).windowStand != nil
+        }
         for entry in skin.archive.entries.keys where formsAreMarkup && entry.hasSuffix(".xml") {
             let name = String(entry.dropLast(4))
             guard name != "schema", !name.contains(".") else { continue }
-            emit(Row(kind: "form", feature: name, implemented: yes(opened.contains(name))))
+            emit(Row(kind: "form", feature: name, implemented: yes(opened.contains(name) || served(name))))
         }
         // The skin's own menus' items, which do what the same binding on a key does.
         func walk(_ item: AIMPSkinCustomMenu.Item) {

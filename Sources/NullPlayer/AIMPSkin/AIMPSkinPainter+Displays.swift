@@ -273,20 +273,27 @@ extension AIMPSkinPainter {
         // A `PeakColumns` picture is the display fully lit (Sony TC-RX80's LED ladders): each column
         // reveals it up to its level, in whole `PeakColumnsSegmentation`-px segments.
         let lit = image(spectrum.peakColumns)?.frame(0)
-        let segment = spectrum.peakSegment
         for i in 0..<columns {
-            let level = Self.band(i, of: columns, in: levels)
-            var height = (rect.height * CGFloat(min(1, max(0, level)))).rounded()
-            let column = CGRect(x: rect.minX + CGFloat(i) * (width + indent), y: rect.maxY - height, width: width, height: height)
+            let column = Self.columnRect(i, of: spectrum, level: Self.band(i, of: columns, in: levels), in: rect, width: width,
+                                         lit: lit != nil)
             guard let lit else {
                 context.fill(column)
                 continue
             }
-            height = (height / segment).rounded(.down) * segment
             context.saveGState()
-            context.clip(to: CGRect(x: column.minX, y: rect.maxY - height, width: column.width, height: height))
+            context.clip(to: column)
             canvas.drawUpright(lit, in: rect)
             context.restoreGState()
         }
+    }
+
+    /// Column `index`'s rect: `level` of the rect's height, standing on its bottom (hanging from its top
+    /// when `spectrum.hangs`), and, where it reveals a lit picture, in whole `peakSegment`s.
+    static func columnRect(_ index: Int, of spectrum: AIMPControlClass.Spectrum, level: Double, in rect: CGRect, width: CGFloat,
+                           lit: Bool) -> CGRect {
+        var height = (rect.height * CGFloat(min(1, max(0, level)))).rounded()
+        if lit { height = (height / spectrum.peakSegment).rounded(.down) * spectrum.peakSegment }
+        return CGRect(x: rect.minX + CGFloat(index) * (width + spectrum.indent),
+                      y: spectrum.hangs ? rect.minY : rect.maxY - height, width: width, height: height)
     }
 }

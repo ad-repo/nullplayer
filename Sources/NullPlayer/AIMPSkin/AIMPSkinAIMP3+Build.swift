@@ -75,7 +75,7 @@ extension AIMPSkinAIMP3 {
             }, declared: !spec.links.isEmpty)
             return AIMPSkinControl(id: id, name: spec.name, className: spec.type.rawValue, styleKey: spec.name,
                                    kind: kind(spec, bindings: bindings), bindings: bindings, placement: spec.placement,
-                                   picture: spec.picture, flipY: spec.flipped, text: text(spec, bindings: bindings),
+                                   picture: spec.picture, text: text(spec, bindings: bindings),
                                    input: AIMPSkinControl.Input(className: spec.type.rawValue, handlers: .init(popupMenu: spec.popupMenu),
                                                                 bindings: bindings, index: index),
                                    writtenMargins: spec.placement.margins.map(Double.init), confined: spec.confined)
@@ -107,7 +107,8 @@ extension AIMPSkinAIMP3 {
             case .spectrum:
                 return .spectrum(.init(columns: spec.columns.flatMap { Int($0) } ?? 16,
                                        indent: CGFloat(spec.columnsIndent.flatMap { Int($0) } ?? 1),
-                                       color: spec.color.map(AIMPSkinColor.argb), peakColumns: spec.peakColumns, peakSegment: 1))
+                                       color: spec.color.map(AIMPSkinColor.argb), peakColumns: spec.peakColumns, peakSegment: 1,
+                                       hangs: spec.hangs))
             case .coverArt: return .coverArt(.init(coverFrame: nil, blur: nil))
             case .visualDisplay:
                 return .visualization(.init(columns: 16, indent: 1, color: nil, peakColumns: nil, peakSegment: 1), cover: nil)

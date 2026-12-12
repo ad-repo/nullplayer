@@ -40,7 +40,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
 
     func testDockedLibraryFormStaysInTheDeck() throws {
         let skin = try Self.skin(site: "")
-        XCTAssertEqual(skin.companions(.library).map(\.opensWindow), [false])
+        XCTAssertEqual(skin.companions(.library).map(\.ownWindow), [false])
         XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)).forms.map(\.name), ["MusicLibraryFrame"])
     }
 
@@ -66,6 +66,25 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         let docked = try Self.flow(skin, after: Self.dock("Dock"))
         XCTAssertTrue(docked.isDocked("MusicLibraryFrame"))
         XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: docked).forms.map(\.name), ["MusicLibraryFrame"])
+    }
+
+    /// Undocked, nothing draws the form, so a key bound to its `Visible` opens NullPlayer's library
+    /// window and reads that window's being open (A4's visualization key did nothing, lit).
+    @MainActor
+    func testUndockedLibraryFormsKeyOpensNullPlayersWindow() throws {
+        let skin = try Self.skin(site: #"<property name="InitialDocked" value="False"/>"#)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        var asked: [AIMPSkinCommand] = []
+        runtime.onAction = { asked.append($0) }
+        runtime.toggle("MusicLibraryFrame")
+        XCTAssertEqual(asked, [.action(.mainShowMusicLibrary)])
+        var host = AIMPSkinHostState(player: .probe)
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: runtime.state).value("MusicLibraryFrame", "Visible"), 0)
+        host.player.libraryVisible = true
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: runtime.state).value("MusicLibraryFrame", "Visible"), 1)
+
+        let docked = try Self.skin(site: "")
+        XCTAssertNil(try Self.flow(docked).standIn(for: "MusicLibraryFrame"), "docked: the deck's to show and hide")
     }
 
     /// A dock-only form spelt in the site other than in `Schema.xml` keeps the schema's name, which the

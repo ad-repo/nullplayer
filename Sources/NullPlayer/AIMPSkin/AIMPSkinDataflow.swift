@@ -70,6 +70,15 @@ struct AIMPSkinDataflow {
         return state.script[form].docked ?? skin.index.sites[site]?.initiallyDocked ?? false
     }
 
+    /// The window NullPlayer keeps for form `name`, where the skin's own is the dock site's only (A4's
+    /// `VisualizationForm`, its site `InitialDocked` False) and the site does not hold it now: nothing
+    /// draws it then, so its key opens NullPlayer's window (`AIMPSkinRuntime.toggle`) and its `Visible`
+    /// reads that window's.
+    func standIn(for name: String) -> AIMPFormRole.WindowStand? {
+        guard skin.companions.contains(where: { $0.name == name && !$0.ownWindow }), !isDocked(name) else { return nil }
+        return AIMPFormRole(name).windowStand
+    }
+
     /// The item `name` sits in now.
     func parent(of name: String) -> String? { state.script[name].parent ?? skin.index.parentOf[name] }
 
@@ -137,6 +146,9 @@ struct AIMPSkinDataflow {
         // it: Telos's `DockingState` counter watches its sites' `Visibility` to re-arrange its
         // columns when the playlist opens or closes.
         if let site = skin.index.sites[name], !(isDocked(site.form) && isVisible(site.form, depth: depth + 1)) { return 0 }
+        // Ahead of what a script set: a stand-in's shown state is NullPlayer's window's, which a script's
+        // `Visible` does not open or close.
+        if let stand = standIn(for: name) { return stand.flag.isOpen(in: host.player) ? 1 : 0 }
         if let set = state.script[name].visible { return set ? 1 : 0 }
         return nil
     }
@@ -273,6 +285,7 @@ struct AIMPSkinDataflow {
         // totals and groups: the skin's read-outs of them read nothing.
         case .table, .text: return 0
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
+        case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.
         case .commutator(let name):
             return memo.cached(\.values, name, depth: depth) { commutatorValue(name, depth: depth) }

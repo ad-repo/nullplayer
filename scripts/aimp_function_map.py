@@ -136,8 +136,9 @@ NOTES = [
  ("action", "acMainDSPManagerVolumeNormalization", ("ReplayGain (`AudioEngine+TrackEnd`)", "mappable", "unverified", "")),
  ("action", "acMainDSPManager*", ("—", "gap", "unverified", "DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover)")),
  ("action", "*Bookmark*", ("—", "gap", "unverified", "AIMP bookmarks")),
- ("provider", "prvBookmarks*", ("—", "gap", "unverified", "AIMP bookmarks")),
- ("provider", "prvVisual.DisplayValue", ("the visualization's on state", "mappable", "unverified", "a key or display shown by it (`Visibility`) reads 0, as with AIMP's default, its visualization off; a mode picked from the display's menu does not raise it (`AIMP_TASKS.md` row 71)")),
+ # Where no key acts on it: a key's press or right click is the playlist menu (the assignment above), a read is 0.
+ ("provider", "prvBookmarks*", ("—", "gap", "unverified", "read where no key acts on it, which reads 0; on a key it opens the playlist menu (the maintainer's assignment)")),
+ ("provider", "prvVisual.DisplayValue", ("the visualization display's mode (`AIMPSkinSource.visualizationOn`)", "mapped", "unverified", "1 while the display runs a mode, 0 while off, AIMP's default (A75)")),
  ("provider", "prvVisual.ContextMenu", ("visualization menu", "partial", "unverified", "a right-click on a skin's visualization opens NullPlayer's player menu")),
  ("provider", "prvVisual*", ("visualization window (`visualizations`)", "mappable", "unverified", "")),
  ("provider", "prvPlayingFileInfo.Source", ("the track's source (file, stream)", "mappable", "unverified", "keys and displays shown by it (`Visibility`) read 0")),

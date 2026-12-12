@@ -518,8 +518,10 @@ final class AIMPSkinRuntime {
         self.state = state
     }
 
-    /// Shows a hidden item, or hides a shown one.
+    /// Shows a hidden item, or hides a shown one; for a form NullPlayer's window stands for
+    /// (`AIMPSkinDataflow.standIn`), opens or closes that window.
     func toggle(_ item: String) {
+        if let stand = flow.standIn(for: item) { return perform(.action(stand.opens)) }
         setVisible(item, flow.value(item, "Visibility") == 0)
     }
 

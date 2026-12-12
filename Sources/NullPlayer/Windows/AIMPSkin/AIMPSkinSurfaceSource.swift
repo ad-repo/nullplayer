@@ -20,8 +20,9 @@ enum AIMPSkinSurfaceSource {
         guard let flow else { self = .none; return }
         let skin = flow.skin
         switch surface {
+        // A dock-only playlist form undocked is NullPlayer's window's, as a library form's is below.
         case .playlist:
-            let own = skin.companions(.playlist)
+            let own = skin.companions(.playlist).filter { $0.ownWindow || flow.isDocked($0.name) }
             if !own.isEmpty { self = .forms(own); return }
             self = Self.deckPlaylist(skin).map { .deck(site: $0) } ?? .none
         // A library form is the skin's only while it is docked in the deck now (it never opens a window

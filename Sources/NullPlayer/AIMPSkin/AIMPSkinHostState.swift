@@ -92,7 +92,7 @@ struct AIMPSkinHostState: Sendable {
         // AIMP's providers count 0–100 as bindings read them.
         case .level(let provider): return player.value(for: provider) * 100
         case .levelPosition(let provider): return provider.script(value: player.value(for: provider))
-        case .window(let role): return role.isOpen(in: player) ? 1 : 0
+        case .window(let stand): return stand.flag.isOpen(in: player) ? 1 : 0
         }
     }
 }

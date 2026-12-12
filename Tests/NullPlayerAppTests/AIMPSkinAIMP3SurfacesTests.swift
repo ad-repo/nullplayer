@@ -71,6 +71,24 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         guard case .none = AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("unchanged: NullPlayer's equalizer") }
     }
 
+    /// A dock-only playlist form (no window of its own) is the skin's only while docked: undocked, its
+    /// site's playlist key opens NullPlayer's playlist window, not a stand-in the router writes over.
+    func testUndockedDockOnlyPlaylistFormLeavesNullPlayersWindow() throws {
+        func playlistSkin(initiallyDocked: String) throws -> AIMPSkin {
+            let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item><item class="LayoutDockSite" name="PlaylistSite"><properties><property name="ControlName" value="PlaylistFrame"/>\#(initiallyDocked)</properties></item></items></layout>"#
+            let list = #"<layout><items><item name="Lists"/></items><controls><control name="List" link="Playlist"/></controls></layout>"#
+            let schema = #"<schema><forms/></schema>"#  // dock-only: the site names it, the schema does not
+            return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("PlaylistFrame.xml", list)]))
+        }
+        let undocked = try playlistSkin(initiallyDocked: #"<property name="InitialDocked" value="False"/>"#)
+        XCTAssertEqual(undocked.companions(.playlist).map(\.ownWindow), [false])
+        guard case .none = AIMPSkinSurfaceSource(.playlist, flow: AIMPSkinDataflow(skin: undocked, host: .init(), state: .init())) else {
+            return XCTFail("undocked: NullPlayer's playlist window serves")
+        }
+        let docked = try playlistSkin(initiallyDocked: "")
+        XCTAssertEqual(AIMPSkinSurfaceSource(.playlist, flow: AIMPSkinDataflow(skin: docked, host: .init(), state: .init())).forms.map(\.name), ["PlaylistFrame"])
+    }
+
     /// An AIMP 3.0 deck that says `AllowResizeByWidth` False holds the window to its width, as AIMP
     /// 5.40 keeps Aurorae's at 396 px; one that does not leaves it free (AIMP Win7 widens).
     func testAnAIMP3DeckThatKeepsItsWidthHoldsTheWindow() throws {
@@ -124,6 +142,40 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNil(try look(.unavailable), "a stream has no rating to show")
     }
 
+    /// AIMP's own `Spectrum` is a spectrum, read as `ClassSpectrum` is (ABP Black AIO's, drawn as a
+    /// key before, so only its hanging clone showed); its bars are `<name>Peaks` where the skin has
+    /// that picture, else `Color`; `Orientation=1` hangs them without flipping the picture (AIMP 5.40).
+    func testAIMPsOwnSpectrumDrawsItsPeaksPictureAndHangsWithoutFlipping() throws {
+        let skin = try Self.skin(objects: [("Spectrum", nil), ("Bars", "ClassSpectrum")],
+                                 objectSettings: "Peaks=27\r\nColor=255\r\nOrientation=1\r\n", pictures: ["SpectrumPeaks"])
+        func spectrum(_ name: String) throws -> (AIMPSkinControl, AIMPControlClass.Spectrum) {
+            guard case .control(let control)? = skin.index.byName[name] else { throw Missing(name: name) }
+            guard case .spectrum(let spectrum) = control.kind else { throw Missing(name: "\(name)'s spectrum, not \(control.kind)") }
+            return (control, spectrum)
+        }
+        let (own, lit) = try spectrum("Spectrum")
+        XCTAssertEqual(lit.columns, 27)
+        XCTAssertEqual(lit.peakColumns, "SpectrumPeaks")
+        XCTAssertNil(lit.color, "the picture, not `Color`")
+        XCTAssertTrue(lit.hangs)
+        XCTAssertFalse(own.flipY, "the bars hang; the picture stays as stored")
+        let (_, plain) = try spectrum("Bars")
+        XCTAssertNil(plain.peakColumns)
+        XCTAssertEqual(plain.color, .argb(AIMPSkinColor.argb(delphi: 255)), "no `BarsPeaks`: `Color`")
+    }
+
+    /// A `<name>Peaks` picture with `SkinFrames` 9 is 8 px wide: no frame has a width to light with, so
+    /// the bars keep the control's `Color`, as they do with no such picture (CodeRabbit review).
+    func testPeaksPictureWithNoFrameKeepsTheColour() throws {
+        let skin = try Self.skin(objects: [("Spectrum", nil)], objectSettings: "Peaks=27\r\nColor=255\r\n",
+                                 pictures: ["SpectrumPeaks"], pictureSettings: "[SpectrumPeaks]\r\nSkinFrames=9\r\n")
+        guard case .control(let control)? = skin.index.byName["Spectrum"], case .spectrum(let spectrum) = control.kind else {
+            throw Missing(name: "Spectrum")
+        }
+        XCTAssertEqual(spectrum.peakColumns, "SpectrumPeaks")
+        XCTAssertEqual(spectrum.color, .argb(AIMPSkinColor.argb(delphi: 255)), "the picture draws nothing: its `Color`")
+    }
+
     private struct Missing: Error { let name: String }
 
     // MARK: - A synthetic AIMP 3.0 skin
@@ -132,9 +184,11 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     /// `PlaylistFrame` dock site; a playlist key and an equalizer key in the client; `EqFrame.xml`
     /// docked in an `EqualizerFrame` site when `equalizerSite`, else floating; `Main` says
     /// `AllowResizeByWidth` False when `fixedWidth`; `objects` more 8x8 objects in the client, each
-    /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section.
+    /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section;
+    /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names.
     private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false,
-                             objects: [(name: String, custom: String?)] = [], objectSettings: String = "") throws -> AIMPSkin {
+                             objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
+                             pictures: [String] = [], pictureSettings: String = "") throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout>
@@ -157,7 +211,8 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         [CustomObjects]\r\n\(objects.compactMap { o in o.custom.map { "\(o.name)=\($0)\r\n" } }.joined())\
         \(objects.map { "[\($0.name)]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=2,10,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\(objectSettings)" }.joined())\
         [PlsBtn]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=2,2,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\
-        [EQBtn]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=20,2,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n
+        [EQBtn]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=20,2,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\
+        \(pictureSettings)
         """
         var entries: [String: Data] = [
             "main.ini": Data([0xFF, 0xFE]) + Data(ini.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }),
@@ -166,7 +221,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
             "PlsBtn.bmp": bitmap(width: 8, height: 8), "EQBtn.bmp": bitmap(width: 8, height: 8),
             "EQ.bmp": bitmap(width: 30, height: 20), "PlsBody.bmp": bitmap(width: 40, height: 30),
         ]
-        for object in objects { entries[object.name + ".bmp"] = bitmap(width: 8, height: 8) }
+        for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(zlib(toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))

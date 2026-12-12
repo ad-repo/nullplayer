@@ -75,13 +75,13 @@ extension AIMPSkinAIMP3 {
         var digits: String?
         var indent: String?
         var interval: String?
-        /// A spectrum's bars and their colour (ARGB), its lit picture (`PeakColumns`), upside down.
+        /// A spectrum's bars and their colour (ARGB), its lit picture (`PeakColumns`), hanging.
         /// `color` is also a quick search box's fill (`[QuickSearch]`'s `Color`).
         var columns: String?
         var columnsIndent: String?
         var color: UInt32?
         var peakColumns: String?
-        var flipped = false
+        var hangs = false
         /// An equalizer display's curve and preamp line (ARGB).
         var curve: UInt32?
         var preamp: UInt32?

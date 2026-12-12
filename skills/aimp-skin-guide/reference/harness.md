@@ -280,8 +280,10 @@ mkdir -p "$kept" && cp <out>/features.tsv <out>/test.log "$kept"/ && cp demand.t
   `sha256`, `load_ms`, `kind`, `feature`, `implemented`, `count`. Kinds: `action`, `provider`
   (`prv….Pin`), `menu`, `field` (a template's `%field`), `hint` (an action key with no `Hint`:
   AIMP titles it by the action, NullPlayer shows nothing), `host-call` and `script-member` (both
-  all answered today), `form` (a window, opened or not) and `load`. AIMP 2 and AIMP 3.0 skins get no
-  `form` rows: their readers build the windows from `mainlayout`/`MainFrame`.
+  all answered today), `form` (a window, opened or not: answered when the skin's window opens, or
+  when one of NullPlayer's own serves it, its library window for a form holding the library's
+  lists and the windows `AIMPFormRole.windowStand` names) and `load`. AIMP 2 and AIMP 3.0 skins get
+  no `form` rows: their readers build the windows from `mainlayout`/`MainFrame`.
 - **`implemented`** is the engine's own predicate: `AIMPAction.isHandled`; a provider whose link
   resolves to something other than `AIMPSkinSource.value`, that a control moves, that a display
   drawing itself takes (spectrum, EQ curve, cover, waveform), or that a key on it acts on

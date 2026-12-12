@@ -71,7 +71,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         ])
         let docked = try XCTUnwrap(skin.companions(.playlist).first)
         XCTAssertEqual(docked.name, "DockedList")
-        XCTAssertFalse(docked.opensWindow)
+        XCTAssertFalse(docked.ownWindow)
     }
 
     // MARK: - Layout

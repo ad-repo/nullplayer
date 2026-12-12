@@ -23,6 +23,19 @@ final class AIMPVisualModeTests: XCTestCase {
         XCTAssertEqual(runtime.state.script.visualMode, .spectrum)
     }
 
+    /// `prvVisual.DisplayValue` reads whether a mode runs: A4's placeholder icon (`not Value`) shows
+    /// while off and hides once one is chosen (`AIMP_TASKS.md` row 71).
+    func testDisplayValueReadsWhetherAModeRuns() throws {
+        let skin = try AIMPSkinScriptTests.skin(scripts: [:])
+        var state = AIMPSkinState()
+        func read() -> Double { AIMPSkinDataflow(skin: skin, host: .init(), state: state).value("prvVisual", "DisplayValue") }
+        XCTAssertEqual(read(), 0)
+        for mode in [AIMPVisualMode.spectrum, .scope, .vu] {
+            state.script.visualMode = mode
+            XCTAssertEqual(read(), 1, "\(mode)")
+        }
+    }
+
     func testStepsWrapBothWays() {
         XCTAssertEqual(AIMPVisualMode.spectrum.stepped(by: 1), .scope)
         XCTAssertEqual(AIMPVisualMode.off.stepped(by: 1), .spectrum)

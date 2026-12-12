@@ -119,8 +119,11 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
 - What a control is: `[CustomObjects]` (`ClassTextLabel` with `Template`, `Font`
   `name,BGR,height,style`, `TextAlign` 0 left, 1 right, 2 centre; `ClassNumLabel;4` time,
   `Static=1` the duration, `;5` bitrate, `;6` sample rate; `ClassStatusLabel;2` a picture per play
-  state; `ClassSeekBar`, `ClassAnimator`, `ClassSpectrum` with `Peaks` bars in `Color`,
-  `Orientation=1` upside down; `ClassCoverArt`; `ClassRating` the playing track's rating, five
+  state; `ClassSeekBar`, `ClassAnimator`, `ClassSpectrum` with `Peaks` bars, each revealing
+  the `<name>Peaks` picture (the display lit) where the skin has one, else filled with `Color`;
+  `Orientation=1` hangs them from the top, the picture as stored (AIMP 5.40 on ABP Black and ABP
+  White: their dark and pale gradients, never the orange `Color`; AIMP's own `Spectrum` object is
+  read the same way); `ClassCoverArt`; `ClassRating` the playing track's rating, five
   stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
   `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
   unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else

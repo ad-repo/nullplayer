@@ -69,16 +69,14 @@ one verification run, so its rows close together in one branch. A row sits in on
 item n of *Open for the maintainer*. Blocks 1–4 are cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
-1. **Tooling** (`scripts/`; no app behaviour): 103 (the map regenerated whole), 105 (a Wine screen
-   for the 4K decks). Its first batch (92, 97, 49, 51, 52, 84, 17) closed as A65–A71.
+1. **Tooling** (`scripts/`; no app behaviour): 105 (a Wine screen for the 4K decks). Its first batch (92, 97, 49, 51, 52, 84, 17) closed as A65–A71.
 2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): 77
    (`00:00:01:00`, 394 skins), 85 (`mm:ss`), 74 (empty template fields), 14 (script captions'
    `@Lng:`). One oracle read of AIMP's formats (past 24 h, `%F`/`%D`/`%v`, two-digit minutes)
    settles all four.
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
-   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 71 (visualization on
-   state), 96 (`prvPlayerState.Action`). Same pin table, same test shape; 66 is the widest row in
-   the file.
+   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
+   Same pin table, same test shape; 66 is the widest row in the file.
 4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
    one capture.
 5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
@@ -93,8 +91,8 @@ corpus render sweep for the whole batch, not one sweep per row.
    55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
    land them together behind one sweep.
 9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 21, 22, 56,
-   29, 34, 35, 60, 13 (tint), 64 (strikeout), 19, 38, 40, 32, 86, 102 (upside-down spectrum, a user
-   report: take it first). One synthetic Wine test skin covers 22, 56, 34 and 64.
+   29, 34, 35, 60, 13 (tint), 64 (strikeout), 19, 38, 40, 32, 86. One synthetic Wine test skin covers
+   22, 56, 34 and 64.
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57, M4.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
@@ -104,16 +102,16 @@ corpus render sweep for the whole batch, not one sweep per row.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
-under Wine: 20, 27, 32, 38, 40, 57, 85, 86, 96, 100, 102, 104 and the synthetic-skin rows of block 9.
+under Wine: 20, 27, 32, 38, 40, 57, 85, 86, 96, 100, 104 and the synthetic-skin rows of block 9.
 Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
 
 ## Next
 
 ### Not ranked by reach (93–105)
 
-These rows are not ranked by census reach: 93's, 95's, 100's and 102's reach is not measured; 96 is
-what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 103
-to 105 are what the tooling block (A65–A71) left.
+These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
+what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
+and 105 are what the tooling block (A65–A71) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -162,25 +160,6 @@ to 105 are what the tooling block (A65–A71) left.
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
     checked on Soot against that capture (the placeholder text is row 46).
-102. **ABP Black's bottom-left spectrum is drawn upside down, and maybe mirrored** (the user's
-    report on ABP Black AIO v.1.3 (`.acs3`), 2026-12-12; seen on other skins too, not named). The
-    bars hang from the top of the display instead of rising from its bottom, and may run high to low
-    frequency left to right. Suspected: a coordinate flip (a skin's top-left origin against macOS's
-    bottom-left) in the spectrum's drawing for this skin's form. Not yet measured. **Done when** the
-    display is checked against AIMP 5.40 under Wine on ABP Black playing music, NullPlayer draws it
-    the same way up and the same way round, and the other skins showing it are found and match.
-103. **The function map is out of step with the feature index** (seen closing A66, 2026-12-12).
-    `aimp_demand.sh --check` over the index taken at `429ff81e`
-    (`AIMPCorpus/function-map-429ff81e/features.tsv`) finds 19 problems where the map's own inputs
-    (`36b13f29`) find none: 16 `form` rows for library forms the map lacks (`MusicLibraryFrame` 195
-    skins, `MusicLibrary` 4, `Library`, `LocalFiles` and twelve skin-prefixed `…_MusicLibraryFrame`),
-    and three rows the map calls `mapped` that the index now reads unanswered (`prvBookmarks`,
-    `prvBookmarks.ContextMenu`, `prvVisual`). Not from A66, which changes only how a script's
-    `FindObject('prvEqualizer')` counts; work merged between the two revisions (the library window,
-    A60; the assigned controls) moved them. Regenerating the map as it stands would mark the library
-    forms `gap`, though NullPlayer's library window serves them. **Done when** `aimp_function_map.py`'s
-    `NOTES` say what answers each, the map is regenerated whole from one index run, and `--check`
-    reports 0 problems.
 104. **Euphoria_Lux_Compact's main window: AIMP's bar is 1096 pt wide, NullPlayer's 723** (seen
     closing A70, 2026-12-12, its first pairing). Both are 47 pt tall. AIMP's bar holds the deck's
     keys, an AIMP Compact logo and a strip of the playlist (its status line, `1 | 00:00:04:03 |
@@ -227,12 +206,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
-71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
-    `Visibility` reads 0 (78 skins), which matches AIMP 5.40's default, its visualization off (A58);
-    a mode chosen from the display's menu does not raise it yet.
-    Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
-    a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
-    Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.
 74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
     `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
     unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
