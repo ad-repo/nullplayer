@@ -85,6 +85,20 @@ final class AIMPSkinDataflowTests: XCTestCase {
                           flow.inputs(of: outerLink))
     }
 
+    /// A trigger on the EQ preset's name moves with the name: its number is 0 whatever the preset,
+    /// so the name itself is what it watches. The same name stays unseen.
+    @MainActor func testAnEqualizerPresetTriggerMovesWithTheName() throws {
+        let skin = try AIMPSkinScriptTests.skin()
+        let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvEqualizer" SourcePin="Preset" TargetPin="Handler"/>"#), names: skin.index.names)
+        func inputs(_ preset: String) -> [Double] {
+            var host = AIMPSkinHostState()
+            host.player.eqPreset = preset
+            return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)
+        }
+        XCTAssertNotEqual(inputs("Flat"), inputs("Rock"), "Flat to Rock moves the trigger")
+        XCTAssertEqual(inputs("Rock"), inputs("Rock"), "an unchanged name does not")
+    }
+
     /// A concatenator whose own expression shows the clock triggers as the clock moves; one that
     /// shows only its inputs does not.
     func testAConcatenatorShowingTheClockTriggersOnIt() throws {
