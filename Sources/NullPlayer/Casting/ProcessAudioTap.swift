@@ -11,6 +11,14 @@ import Foundation
 /// for about 5 s while that prompt is up (measured), so callers build it off the main thread.
 @available(macOS 14.2, *)
 final class ProcessAudioTap {
+    /// What the tap is for: the visualization cast's is muted, the recorder's is not, and each names its aggregate device.
+    enum Role {
+        case visualizationCast, recording
+
+        var muted: Bool { self == .visualizationCast }
+        var aggregateName: String { self == .recording ? "NullPlayer Recording" : "NullPlayer Visualization Cast" }
+    }
+
     /// The float frames the IO proc hands over.
     private(set) var format = AudioStreamBasicDescription()
     var sampleRate: Double { format.mSampleRate }
@@ -18,7 +26,7 @@ final class ProcessAudioTap {
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
 
-    init(muted: Bool = true, name: String = "NullPlayer Visualization Cast") throws {
+    init(role: Role = .visualizationCast) throws {
         var pid = getpid()
         var process = AudioObjectID(kAudioObjectUnknown)
         try Self.check(Self.read(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyTranslatePIDToProcessObject,
@@ -26,7 +34,7 @@ final class ProcessAudioTap {
 
         let description = CATapDescription(stereoMixdownOfProcesses: [process])
         description.uuid = UUID()
-        description.muteBehavior = muted ? .mutedWhenTapped : .unmuted
+        description.muteBehavior = role.muted ? .mutedWhenTapped : .unmuted
         description.isPrivate = true
         try Self.check(AudioHardwareCreateProcessTap(description, &tapID), "create tap")
 
@@ -40,7 +48,7 @@ final class ProcessAudioTap {
             var outputUID = "" as CFString
             try Self.check(Self.read(output, kAudioDevicePropertyDeviceUID, &outputUID), "output UID")
             let aggregate: [String: Any] = [
-                kAudioAggregateDeviceNameKey: name,
+                kAudioAggregateDeviceNameKey: role.aggregateName,
                 kAudioAggregateDeviceUIDKey: UUID().uuidString,
                 kAudioAggregateDeviceMainSubDeviceKey: outputUID as String,
                 kAudioAggregateDeviceIsPrivateKey: true,

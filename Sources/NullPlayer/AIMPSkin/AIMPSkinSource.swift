@@ -69,11 +69,6 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case equalizerPreset
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
-        /// An action's `Action` read as a value: whether it can be taken now, always 1 (M5 shows its
-        /// seek bar while `acPlayerStopAtEnd` can be, and its radio row while `acPlayerRadioCapture`
-        /// can). A player pin, not a constant: scripts read it through the host too
-        /// (`AIMPSkinHostState.pin`).
-        case actionAvailable
         /// `acPlayerRadioCapture`'s `State`: on while `AudioRecorder` records.
         case recording
         /// Whether the playing track's waveform is worked out (M5 swaps its plain seek bar for the wave one).
@@ -134,7 +129,6 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("acPlayerPlayPause", "state"): self = .playing
             case ("acPlayerRadioCapture", "state"), ("acPlayerRadioCaptureSingleTrack", "state"): self = .recording
             case ("prvPlayingFileInfo", "waveformenabled"): self = .waveformEnabled
-            case (let action, "action") where action.hasPrefix("ac"): self = .actionAvailable
             case ("acPlayerVolumeMute", "state"): self = .muted
             case ("acEqualizerSwitch", "state"): self = .equalizerOn
             // NullPlayer's windows, under whatever prefix the skin gives them (`TA2066_PlaylistWindow`).
@@ -197,6 +191,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("MLTable", "count"): return .table(.count)
         case ("MLTable", "duration"): return .table(.duration)
         case ("MLTable", "size"): return .table(.size)
+        // An action's `Action` read as a value: whether it can be taken now, always 1.
+        case (let action, "action") where action.hasPrefix("ac"): return .value(1)
         default: break
         }
         // A knob's provider the skin declares is the skin's own counter: its pins are read below.

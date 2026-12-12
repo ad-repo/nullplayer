@@ -161,9 +161,10 @@ Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
   `MediaLibrary.addTracks`. With both boxes, the add waits for the panel to close (Save or Cancel),
   so the split reads the edited tags.
 
-`RipTagsPanel(addToLibraryKey:)` adds its own Add to Library checkbox (the recorder's,
-`audio-system` § *Recording*): it starts from that UserDefaults key and saves to it, and a Save with
-it ticked adds the file. Without the key (every rip) the panel is unchanged.
+`RipTagsPanel(file:jobID:accessory:onSaved:)` knows nothing of who opened it: `accessory` is a view
+shown above its buttons and `onSaved` runs once the tags are written. The recorder passes its Add to
+Library checkbox and adds the file there (`AudioRecorderUI`, `audio-system` § *Recording*); a rip
+passes neither, and the panel is as it was.
 
 ## Debugging a live defect
 

@@ -410,6 +410,11 @@ final class AIMPSkinAudioEngineHost {
         }
     }
 
+    /// The gain that undoes the volume on the recorder's tap, read as the volume moves.
+    private static var recordingGain: @MainActor () -> Float {
+        { AudioRecorder.gain(forVolume: WindowManager.shared.audioEngine.volume, video: WindowManager.shared.isVideoActivePlayback) }
+    }
+
     /// One of AIMP's named actions.
     private func perform(_ action: AIMPAction, window: NSWindow?) {
         // Stop ends a recording too, a video's included, as a deck's Stop does.
@@ -443,7 +448,7 @@ final class AIMPSkinAudioEngineHost {
         case .mainMinimize: WindowManager.shared.miniaturizeAllManagedWindows()
         case .mainStayOnTop: WindowManager.shared.isAlwaysOnTop.toggle()
         case .equalizerSwitch: engine.setEQEnabled(!engine.isEQEnabled())
-        case .playerRadioCapture: AudioRecorder.shared.toggle()
+        case .playerRadioCapture: AudioRecorder.shared.toggle(gain: Self.recordingGain, report: AudioRecorderUI.present)
         case .mainOpenFiles: MenuActions.shared.openFile()
         case .mainDSPManager, .mainDSPManagerEQ: WindowManager.shared.toggleEqualizer()
         case .playerSeekForward, .playerSeekBackward:

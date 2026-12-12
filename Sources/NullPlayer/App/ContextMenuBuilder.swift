@@ -93,6 +93,8 @@ class ContextMenuBuilder {
         menu.addItem(minimizeAll)
         menu.addItem(NSMenuItem.separator())
 
+        addRecordingMenu(to: menu)
+
         // Quit
         let exit = NSMenuItem(title: "Quit", action: #selector(MenuActions.exit), keyEquivalent: "")
         exit.target = MenuActions.shared
@@ -348,11 +350,7 @@ class ContextMenuBuilder {
 
         menu.addItem(NSMenuItem.separator())
 
-        // The Record key's settings, in the one family with a Record key (`AudioRecorder`).
-        if wm.uiMode.controllerFamily == .aimp {
-            menu.addItem(MainActor.assumeIsolated { AudioRecorder.settingsMenuItem() })
-            menu.addItem(NSMenuItem.separator())
-        }
+        addRecordingMenu(to: menu)
 
         let rememberState = NSMenuItem(title: "Save State on Quit", action: #selector(MenuActions.toggleRememberState), keyEquivalent: "")
         rememberState.target = MenuActions.shared
@@ -366,6 +364,14 @@ class ContextMenuBuilder {
 
         menu.autoenablesItems = false
         return menu
+    }
+
+    /// Recording ▸ and a separator, in the one family with a Record key (AIMP's `acPlayerRadioCapture`):
+    /// the player's context menu and the menu bar's Playback menu both carry it.
+    private static func addRecordingMenu(to menu: NSMenu) {
+        guard WindowManager.shared.uiMode.controllerFamily == .aimp else { return }
+        menu.addItem(MainActor.assumeIsolated { AudioRecorderUI.settingsMenuItem() })
+        menu.addItem(NSMenuItem.separator())
     }
 
     // MARK: - Sleep Timer Submenu

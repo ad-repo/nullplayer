@@ -58,7 +58,6 @@ struct AIMPSkinHostState: Sendable {
         case .balance: return player.balance * 100
         case .playState: return Double(player.playState.rawValue)
         case .playing: return player.playState == .playing ? 1 : 0
-        case .actionAvailable: return 1
         case .recording: return player.recording ? 1 : 0
         case .waveformEnabled: return player.waveform.isEmpty ? 0 : 1
         case .timeOfDay: return Double(player.timeOfDay)

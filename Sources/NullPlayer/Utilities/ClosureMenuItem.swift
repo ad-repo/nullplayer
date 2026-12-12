@@ -16,3 +16,10 @@ final class ClosureMenuItem: NSMenuItem {
     /// Not `perform(_:)`: that name resolves to NSObject's `performSelector:` (`TrackVerbTests`).
     @MainActor @objc private func runAction() { run() }
 }
+
+/// A menu item that opens `submenu` under `title`.
+func submenuItem(_ title: String, _ submenu: NSMenu) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    item.submenu = submenu
+    return item
+}

@@ -1,27 +1,28 @@
 import AppKit
 
 /// Edits a finished rip's tags and saves them into the file itself (`RipFileTags`), before the
-/// rip is split or added to the library. `onClose` runs once, after Save or Cancel. With an
-/// `addToLibraryKey` (a recording's), an Add to Library checkbox starts from that setting and saves
-/// to it, and a Save with it ticked adds the file to the library; the Stream Ripper has its own.
+/// rip is split or added to the library. `onClose` runs once, after Save or Cancel. `accessory` is an
+/// optional view shown above the buttons (a recording's Add to Library checkbox), and `onSaved` runs
+/// after the tags are written.
 final class RipTagsPanel: NSPanel {
     var onClose: (() -> Void)?
     private let file: URL
     private let jobID: String
+    private let onSaved: ((URL) -> Void)?
     private var fields: [String: NSTextField] = [:]
     private let saveButton = NSButton(title: "Save", target: nil, action: nil)
-    private let addToLibraryKey: String?
-    private let addToLibrary = NSButton(checkboxWithTitle: "Add to Library", target: nil, action: nil)
+    private let accessory: NSView?
     /// While a save runs the panel stays open: closing it would start the follow-up (a split,
     /// a library add) on the file before its new tags are in.
     private var saving = false
     /// Open panels, kept alive until they close.
     private static var open: Set<RipTagsPanel> = []
 
-    init(file: URL, jobID: String, addToLibraryKey: String? = nil) {
+    init(file: URL, jobID: String, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
         self.file = file
         self.jobID = jobID
-        self.addToLibraryKey = addToLibraryKey
+        self.accessory = accessory
+        self.onSaved = onSaved
         super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
                    styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         title = "Edit Tags: \(file.lastPathComponent)"
@@ -68,10 +69,7 @@ final class RipTagsPanel: NSPanel {
         saveButton.keyEquivalent = "\r"
         let buttons = NSStackView(views: [cancel, saveButton])
         var rows: [NSView] = [grid, buttons]
-        if let addToLibraryKey {
-            addToLibrary.state = UserDefaults.standard.bool(forKey: addToLibraryKey) ? .on : .off
-            rows.insert(addToLibrary, at: 1)
-        }
+        if let accessory { rows.insert(accessory, at: 1) }
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .trailing
@@ -94,8 +92,6 @@ final class RipTagsPanel: NSPanel {
         saveButton.isEnabled = false
         saving = true
         let file = file, jobID = jobID
-        let adds = addToLibraryKey != nil && addToLibrary.state == .on
-        if let addToLibraryKey { UserDefaults.standard.set(adds, forKey: addToLibraryKey) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let error: Error?
             do { try RipFileTags.write(tags, to: file); error = nil } catch let e { error = e }
@@ -107,7 +103,7 @@ final class RipTagsPanel: NSPanel {
                     self.saveButton.isEnabled = true
                     self.alert("Tags Not Saved", error.localizedDescription)
                 } else {
-                    if adds { MediaLibrary.shared.addTracks(urls: [file]) }
+                    self.onSaved?(file)
                     self.close()
                 }
             }

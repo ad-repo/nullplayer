@@ -766,7 +766,7 @@ HTTP/HTTPS URLs with MP3, AAC, Ogg Vorbis
 ## Recording (`AudioRecorder`)
 
 AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever the app plays.
-- **Capture point:** a `ProcessAudioTap(muted: false)` on the app's own output, so the local
+- **Capture point:** a `ProcessAudioTap(role: .recording)` (unmuted) on the app's own output, so the local
   engine, the streaming engine and VLC's video audio are all heard after the EQ, pitch and WOW.
   Tapping an engine instead cannot reach video. Casting stops local audio, so nothing is recorded
   then; a pause records silence.
@@ -774,18 +774,25 @@ AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever t
   `AudioRecorder.gain(forVolume:video:)`: 1/volume for both engines, 1/volume³ while a video plays,
   as VLC applies its volume cubed (measured with a tone; the local engine and a stream recorded
   identically at 100/40/20% and 60/30%). The volume counts as no lower than 0.05 and is polled at
-  20 Hz. At 0 or muted the recording is silence.
+  20 Hz, through the `gain` closure the caller of `toggle(gain:report:)` supplies (AIMP's host): the
+  recorder reads no window state itself. At 0 or muted the recording is silence.
 - **File:** a float CAF in `AudioRecorder.folder` (`recording.folder`, else
   `~/Music/NullPlayer Recordings/`), written by `ExtAudioFileWriteAsync` (primed off the IO
   thread). Stop encodes it with ffmpeg to `RecordingFormat.saved` (`recording.format`) through
-  `RecordingEffects.saved` and deletes the CAF, then opens `RipTagsPanel` with its Add to Library box.
-  Without ffmpeg, or if it fails, the CAF is kept and an alert says where. A quit leaves the CAF.
+  `RecordingEffects.saved` and deletes the CAF, then hands the outcome to the caller's `report`
+  (`AudioRecorder.Event`: not started, kept as CAF, encoded). `AudioRecorderUI.present` shows it:
+  an alert, or `RipTagsPanel` with its Add to Library box. Without ffmpeg, or if it fails, the CAF
+  is kept and the alert says where. A quit leaves the CAF.
+- **Threads:** `RecordingSession` keeps the file and the gain behind one lock that the IO thread
+  holds through each write; `finish()` takes the file out under it before closing it, so nothing
+  relies on `AudioDeviceStop` waiting for a running IO proc (its header does not promise that).
 - **Effects** (`RecordingEffects`, ffmpeg filters only, no new dependency): Cassette Effect at
   three strengths (head bump, low-pass at 15/12.5/9 kHz, tanh soft clip, `vibrato` wow at 0.6 Hz
   and flutter at 7 Hz, pink hiss about 71/65/57 dB down mixed in as a second `lavfi` input), and
   Remove Hiss (`afftdn`, 6/12/24 dB), which runs first. Every setting is encoded through real
-  ffmpeg in `AudioRecorderTests`. The settings menu is `AudioRecorder.settingsMenuItem()`, which
-  AIMP's player menu carries.
+  ffmpeg in `AudioRecorderTests`. The settings menu is `AudioRecorderUI.settingsMenuItem()`;
+  `ContextMenuBuilder.addRecordingMenu` puts it in the player menu and the menu bar's Playback menu,
+  gated there once on `controllerFamily == .aimp`.
 
 ## Playback Reporters
 

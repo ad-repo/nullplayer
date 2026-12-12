@@ -67,7 +67,7 @@ final class AudioRecorderTests: XCTestCase {
         XCTAssertTrue(AIMPAction.playerRadioCapture.isHandled)
         XCTAssertTrue(AIMPAction.playerRadioCapture.needsUserInput)
         var host = AIMPSkinHostState()
-        XCTAssertEqual(host.pin("acPlayerRadioCapture", "Action"), 1)
+        XCTAssertEqual(AIMPSkinSource("acPlayerRadioCapture", "Action", names: .init()), .value(1))
         XCTAssertEqual(host.pin("acPlayerRadioCapture", "State"), 0)
         host.player.recording = true
         XCTAssertEqual(host.pin("acPlayerRadioCapture", "State"), 1)

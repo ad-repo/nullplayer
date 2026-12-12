@@ -43,10 +43,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
 
     /// An action only a press of the user's may ask for: quitting, writing to the clipboard, taking
     /// tracks out of the playlist or adding them to it, recording (its permission prompt, its tag
-    /// dialog), and opening a dialog, a panel or Finder. A
-    /// skin's frame, timer and load scripts run unasked, and may not, or a timer could open a panel
-    /// on every tick; nor may the handlers the pointer runs passing over a control (entering,
-    /// moving, leaving).
+    /// dialog), and opening a dialog, a panel or Finder. A skin's frame, timer and load scripts run
+    /// unasked, and may not, or a timer could open a panel on every tick; nor may the handlers the
+    /// pointer runs passing over a control (entering, moving, leaving).
     var needsUserInput: Bool {
         switch self {
         case .mainExit, .playableFileCopyInfoToClipboard, .playableFileCopyFileToClipboard, .playlistCopySelected,
