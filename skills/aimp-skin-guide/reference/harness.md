@@ -35,9 +35,10 @@ Counts measured 2026-12-11 on the maintainer's machine, under
   zip from aimp.ru, checked against the sha256 recorded there.
 - **Pairing runs**: `AIMPOracle/pairs/2026-12-11-corpus/` (1.0 GB) and `2026-12-11-vis-music/`
   (2.7 MB), and `2026-12-12-glass/` (AIMP alone: W10, Soot and Mei Music playing
-  `03-funkorama.mp3`, the music test file with cover art; A64). Local only; their findings are the backlog's rows. A re-run takes about 10 hours
-  (`aimp_visual_pair.sh`, about 45 s a skin) and needs the oracle and the corpus. Kept evidence is not
-  deleted; a new run goes in a new folder beside the old.
+  `03-funkorama.mp3`, the music test file with cover art; A64). Local only; their findings are the
+  backlog's rows. A re-run takes about 10 hours (`aimp_visual_pair.sh`, about 45 s a skin) and needs
+  the oracle and the corpus. Kept evidence is not deleted; a new run goes in a new folder beside the
+  old.
 - **`.wal` parity reference**: `WinampModernSkins/2222-cPro__Bento.wal`, installed, not committed;
   where it came from is not recorded in the repo.
 - **Music test files**: `tmp/testdata/music/`, fetched by `scripts/testdata.sh ensure` (CC BY 4.0).

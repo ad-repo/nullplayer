@@ -62,7 +62,7 @@ extension AIMPSkinPainter {
         }
         // `BlurLevel` blurs it (Soot's backdrop behind its player pane), once per cover and level.
         let art = cover.blur.flatMap { level in
-            flow.skin.blurredCovers.image(artwork, level: level) { AIMPSkinCanvas.blurred(artwork, level: level) }
+            flow.skin.blurredCovers.image(artwork, level: level) { AIMPSkinCanvas.blurred(artwork, level: level, scale: 1) }
         } ?? artwork
         // Fill: the shorter side fits, the longer is cropped.
         let scale = max(rect.width / CGFloat(art.width), rect.height / CGFloat(art.height))

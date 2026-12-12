@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import XCTest
 @testable import NullPlayer
@@ -280,6 +281,31 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 6), 0.6, accuracy: 0.05)
         XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 8), 0.7, accuracy: 0.05)
         XCTAssertEqual(AIMPSkinCanvas.blurSigma(level: 100), 3, accuracy: 0.05)
+    }
+
+    /// `blurred` blurs by `blurSigma(level:) * scale` pixels of the image: at scale 2 it matches a
+    /// Core Image Gaussian of twice the sigma, pixel for pixel (a cover at scale 1 is the same curve).
+    func testAGlassBlurIsItsSigmaTimesItsScale() throws {
+        func pixels(_ image: CGImage) throws -> [UInt8] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                                  bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return Array(UnsafeBufferPointer(start: bytes, count: image.width * image.height * 4))
+        }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 32, y: 0, width: 32, height: 8))
+        let edge = try XCTUnwrap(context.makeImage())
+        let source = CIImage(cgImage: edge)
+        let direct = source.clampedToExtent().applyingGaussianBlur(sigma: AIMPSkinCanvas.blurSigma(level: 20) * 2)
+            .cropped(to: source.extent)
+        let expected = try XCTUnwrap(AIMPSkinCanvas.blurContext.createCGImage(direct, from: source.extent))
+        let actual = try XCTUnwrap(AIMPSkinCanvas.blurred(edge, level: 20, scale: 2))
+        XCTAssertEqual(try pixels(actual), try pixels(expected), "scale 2 blurs by twice the skin sigma")
     }
 
     /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the

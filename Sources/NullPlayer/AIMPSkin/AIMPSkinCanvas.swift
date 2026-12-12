@@ -287,9 +287,11 @@ struct AIMPSkinCanvas {
             .cropping(to: CGRect(x: Int(pixels.minX), y: 0, width: Int(pixels.width), height: rows))
     }
 
-    /// `image` blurred by an AIMP `BlurLevel` (0–100), `scale` device pixels to a skin pixel: a
-    /// Gaussian blur, edges held, of `blurSigma(level:)` skin pixels. Nil for no blur.
-    static func blurred(_ image: CGImage, level: Double, scale: Double = 1) -> CGImage? {
+    /// `image` blurred by an AIMP `BlurLevel` (0–100): a Gaussian blur, edges held, of
+    /// `blurSigma(level:) * scale` pixels of `image`. A glass passes its device scale (`blurSigma` is
+    /// then in skin pixels); a cover passes 1, so its sigma is in its own artwork pixels, the measured
+    /// Soot backdrop's. Nil for no blur.
+    static func blurred(_ image: CGImage, level: Double, scale: Double) -> CGImage? {
         guard level > 0 else { return nil }
         let source = CIImage(cgImage: image)
         let soft = source.clampedToExtent().applyingGaussianBlur(sigma: blurSigma(level: level) * scale).cropped(to: source.extent)
@@ -300,7 +302,10 @@ struct AIMPSkinCanvas {
     /// under Wine at 1×: Himera 1.1's `BlurLevel` 6 running line (sigma 0.6, by its text's edge
     /// steepness), its `BlurLevel` 8 meter glasses (0.7) and W10's `BlurLevel` 100 glass over the cover
     /// behind its icon bar (3.0, playing a track with cover art). Levels between are the curve's.
-    static func blurSigma(level: Double) -> Double { 3 * pow(level / 100, 0.57) }
+    static func blurSigma(level: Double) -> Double { glassSigmaAt100 * pow(level / 100, glassSigmaExponent) }
+
+    /// The two constants of `blurSigma`'s curve: its sigma at `BlurLevel` 100, and its exponent.
+    private static let glassSigmaAt100 = 3.0, glassSigmaExponent = 0.57
 
     /// One Core Image context for every blur (making one is costly; it is safe across threads).
     static let blurContext = CIContext(options: [.cacheIntermediates: false])
