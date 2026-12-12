@@ -85,12 +85,11 @@ extension AIMPSkinAIMP3.Shape {
             }
             // Its picture is the empty display; the bars are `Peaks` columns of `<name>Peaks`, the
             // display lit, where the skin has one (AIMP 5.40 on ABP Black: its dark gradient, not
-            // `Color`'s grey), else `Color` (a Delphi colour).
-            if picture(name + "Peaks") != nil {
-                bars.peakColumns = name + "Peaks"
-            } else {
-                bars.color = colour.map(AIMPSkinColor.argb(delphi:))
-            }
+            // `Color`'s grey), else `Color` (a Delphi colour). `Color` also fills when that picture
+            // has no frame to light with (a `SkinFrames` past its width).
+            let peaks = picture(name + "Peaks")
+            if peaks != nil { bars.peakColumns = name + "Peaks" }
+            if peaks?.frame(0) == nil { bars.color = colour.map(AIMPSkinColor.argb(delphi:)) }
             return backed(bars)
         case .coverArt:
             var cover = Spec(name: name, placement: spec.placement)
