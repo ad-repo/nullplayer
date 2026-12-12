@@ -76,8 +76,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case recording
         /// Whether the playing track's waveform is worked out (M5 swaps its plain seek bar for the wave one).
         case waveformEnabled
-        /// NullPlayer's window for a form the skin does not draw (`AIMPFormRole.isOpen`).
-        case window(AIMPFormRole)
+        /// NullPlayer's window for a form the skin does not draw (`AIMPFormRole.windowStand`).
+        case window(AIMPFormRole.WindowStand)
 
         /// The pin `source`.`pin` of the player, nil for anything else. AIMP reads a pin's name
         /// without regard to case (`prvPlayerState.trackposition` is the position, not 0), so the
@@ -134,8 +134,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvPlayingFileInfo", "waveformenabled"): self = .waveformEnabled
             case ("acPlayerVolumeMute", "state"): self = .muted
             case ("acEqualizerSwitch", "state"): self = .equalizerOn
-            // NullPlayer's windows, under whatever prefix the skin gives them (`TA2066_PlaylistWindow`).
-            case (let frame, "visible") where AIMPFormRole(frame).hasWindow: self = .window(AIMPFormRole(frame))
+            case (let frame, "visible"):
+                // NullPlayer's windows, under whatever prefix the skin gives them (`TA2066_PlaylistWindow`).
+                guard let stand = AIMPFormRole(frame).windowStand else { return nil }
+                self = .window(stand)
             default: return nil
             }
         }

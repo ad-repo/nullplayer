@@ -118,14 +118,15 @@ enum AIMPControlClass: Sendable {
         let color: AIMPSkinColor?
         let peakColumns: String?
         let peakSegment: CGFloat
-        var hangs = false
+        let hangs: Bool
 
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
         init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false) {
             self.columns = min(max(1, columns), 4_096)
             self.indent = min(max(0, indent), 4_096)
-            (self.color, self.peakColumns, self.peakSegment, self.hangs) = (color, peakColumns, peakSegment, hangs)
+            (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
+            self.hangs = hangs
         }
     }
 

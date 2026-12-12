@@ -72,7 +72,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         self.runtime = runtime
         records = runtime?.records
         recorded = records?.visibility ?? [:]
-        for companion in runtime?.skin.companions ?? [] where companion.opensWindow {
+        for companion in runtime?.skin.companions ?? [] where companion.ownWindow {
             let view = AIMPSkinMainView()
             view.formName = companion.name
             // Until it has a window it draws only to measure what it shows.
@@ -190,7 +190,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// and a form docked in the deck starts as AIMP starts it (FLAT DARK's equalizer page, recorded
     /// hidden, opened on its "Restore" placeholder).
     private static func isRecordable(_ form: AIMPSkin.Companion, of skin: AIMPSkin) -> Bool {
-        form.opensWindow && form.role == .other && !skin.index.startsDocked(form.name)
+        form.ownWindow && form.role == .other && !skin.index.startsDocked(form.name)
     }
 
     private func record(_ visible: Bool, form name: String, skin: AIMPSkin) {

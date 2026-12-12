@@ -40,7 +40,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
 
     func testDockedLibraryFormStaysInTheDeck() throws {
         let skin = try Self.skin(site: "")
-        XCTAssertEqual(skin.companions(.library).map(\.opensWindow), [false])
+        XCTAssertEqual(skin.companions(.library).map(\.ownWindow), [false])
         XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)).forms.map(\.name), ["MusicLibraryFrame"])
     }
 

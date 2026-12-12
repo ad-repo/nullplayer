@@ -73,7 +73,7 @@ enum AIMPSkinProbe {
         view.runtime = runtime
         // The skin's other windows, on the deck's runtime as the window controller wires them
         // (GX-77 Grey's intro-scan switch is on its playlist window).
-        for companion in skin.companions where companion.opensWindow {
+        for companion in skin.companions where companion.ownWindow {
             let other = AIMPSkinMainView(frame: CGRect(origin: .zero, size: canvas))
             other.scheduler.timing = .probe(clock: nil)
             other.formName = companion.name
@@ -448,7 +448,7 @@ enum AIMPSkinProbe {
                 emit("  DOCKED \(docked.form) in \(site)" + (docked.initiallyDocked ? "" : " (starts undocked)"))
             }
             // Each companion window, beside the main form: `<skin>-<ext>-<form>.png`.
-            for companion in skin.companions where companion.opensWindow {
+            for companion in skin.companions where companion.ownWindow {
                 let size = AIMPSkinRenderer.naturalSize(skin, form: companion.name)
                 emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) "
                      + (size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"))

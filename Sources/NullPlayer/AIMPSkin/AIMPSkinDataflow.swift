@@ -70,14 +70,13 @@ struct AIMPSkinDataflow {
         return state.script[form].docked ?? skin.index.sites[site]?.initiallyDocked ?? false
     }
 
-    /// The role whose NullPlayer window stands for form `name`: one NullPlayer keeps its own window
-    /// for, which the skin shows only docked, while its site does not hold it (A4's
-    /// `VisualizationForm`, its site `InitialDocked` False). Nothing draws it then, so its key opens
-    /// NullPlayer's window (`AIMPSkinRuntime.toggle`) and its `Visible` reads that window's.
-    func standIn(for name: String) -> AIMPFormRole? {
-        guard skin.companions.contains(where: { $0.name == name && !$0.opensWindow }), !isDocked(name) else { return nil }
-        let role = AIMPFormRole(name)
-        return role.hasWindow ? role : nil
+    /// The window NullPlayer keeps for form `name`, where the skin's own is the dock site's only (A4's
+    /// `VisualizationForm`, its site `InitialDocked` False) and the site does not hold it now: nothing
+    /// draws it then, so its key opens NullPlayer's window (`AIMPSkinRuntime.toggle`) and its `Visible`
+    /// reads that window's.
+    func standIn(for name: String) -> AIMPFormRole.WindowStand? {
+        guard skin.companions.contains(where: { $0.name == name && !$0.ownWindow }), !isDocked(name) else { return nil }
+        return AIMPFormRole(name).windowStand
     }
 
     /// The item `name` sits in now.
@@ -147,8 +146,10 @@ struct AIMPSkinDataflow {
         // it: Telos's `DockingState` counter watches its sites' `Visibility` to re-arrange its
         // columns when the playlist opens or closes.
         if let site = skin.index.sites[name], !(isDocked(site.form) && isVisible(site.form, depth: depth + 1)) { return 0 }
+        // Ahead of what a script set: a stand-in's shown state is NullPlayer's window's, which a script's
+        // `Visible` does not open or close.
+        if let stand = standIn(for: name) { return stand.flag.isOpen(in: host.player) ? 1 : 0 }
         if let set = state.script[name].visible { return set ? 1 : 0 }
-        if let role = standIn(for: name) { return role.isOpen(in: host.player) ? 1 : 0 }
         return nil
     }
 
