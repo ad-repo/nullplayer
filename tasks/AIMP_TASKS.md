@@ -69,6 +69,31 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
+### Not ranked by reach (92–93)
+
+These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
+not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Numbers 87–91 are
+skipped here: 88–91 are on `feature/aimp-corpus-pairing`, and 87 is not assigned on either branch.
+
+92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
+    "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
+    5 ms window-list poll saw the `xctest` process show 60x30 windows at (820,699) and (8,534) for
+    about 150 ms each, plus about 30 more at 0x0 fading in. The user saw them as a small white
+    block flashing around the screen and took it for an app defect. Those tests call `orderFront`
+    on real windows (`AIMPSkinFormWindowMaterializerTests:21`, `AIMPSkinDockingTests:115`,
+    `AIMPSkinLibraryHostTests:68,127`). **Done when** a full AIMP test run shows no `xctest`
+    window on screen, measured the same way: parked off screen at alpha 0, or not ordered in where
+    the test does not need it.
+93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
+    CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
+    `render(inPlace:)` returns early (`renderWaits`), so the window keeps its last size until the
+    measure lands and the asynchronous frame follows. The frames are still never shown at a wrong
+    size; only the per-event tracking of the drag is lost meanwhile. Closing it needs a choice: a
+    synchronous refit measure on the drag path, or drawing mid-refit, which may show new content at
+    the old size. Not yet seen on a corpus skin. **Done when** a skin whose scripts refit during a
+    drag (a script that shows or hides an item on `OnResize`) tracks the pointer step by step, with
+    `AIMP_RESIZE_TRACE` showing a drag step at each pointer size and no mismatch.
+
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
