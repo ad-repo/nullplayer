@@ -50,16 +50,18 @@ aimp_windows() {
 # `covered`) is moved beside it, by System Events (Wine follows a window the system moves): right of
 # it where the screen has room, else left, else below. A window with no title cannot be named to
 # System Events and stays. Wine's capture of a window takes in its related windows wherever they are,
-# so moving one does not change what a capture box holds, only what is hidden.
+# so moving one does not change what a capture box holds, only what is hidden. With AIMP_PLAY, the
+# main window (the track's caption) is never moved off the screen (aimp_uncover.py --track).
 uncover() {
-  local pid screen sw sh x y title
+  local pid screen sw sh x y title track=()
   pid=$(pgrep -f 'C:\\AIMP\\AIMP.exe' | head -1) || return 0
+  [ -n "$PLAY" ] && track=(--track "$PLAY")
   # The main screen's size in points, as Wine lays its windows out: JavaScript for Automation reads
   # NSScreen, so no Swift compile per skin.
   screen=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); const f = $.NSScreen.screens.objectAtIndex(0).frame; [f.size.width, f.size.height].join(" ")' 2>/dev/null) \
     || { echo "could not read the screen size; AIMP windows left where they are" >&2; return 0; }
   read -r sw sh <<<"$screen"
-  aimp_windows | python3 -I "$HERE/aimp_uncover.py" "$sw" "$sh" | while IFS=$'\t' read -r x y title; do
+  aimp_windows | python3 -I "$HERE/aimp_uncover.py" "$sw" "$sh" ${track[@]+"${track[@]}"} | while IFS=$'\t' read -r x y title; do
     # The title comes in as an argument, never in the script's text.
     osascript -e 'on run argv' \
       -e 'tell application "System Events" to tell (first process whose unix id is ((item 1 of argv) as integer)) to set position of (first window whose name is (item 4 of argv)) to {(item 2 of argv) as integer, (item 3 of argv) as integer}' \

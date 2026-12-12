@@ -108,8 +108,8 @@ skin(s), <k> ok`. `AIMP_CENSUS_OUT=<file>` is the flag the census sets on the ga
 
 The baseline records the 797-skin corpus in `AIMPSkins/` (§ *Local assets*), re-recorded
 2026-12-12 at `375f38da`: 793 `ok`, the four deliberate rejections `failed`. Another corpus, such as
-a crawl into another folder (`scripts/aimp_corpus_crawl.py <dir>`), is measured the same way with
-`--corpus <dir>`.
+a crawl into another folder (`scripts/aimp_corpus_crawl.py <dir>`, whose skins are in `<dir>/skins`), is
+measured the same way with `--corpus <dir>/skins`.
 
 ## Output grammar
 
@@ -175,7 +175,8 @@ number (one sits inside every deck). Before the capture, a window listed in fron
 hiding more than half of it (Redly's Skin options, Terran's library frame) is moved beside it with
 System Events (`scripts/aimp_uncover.py` picks the spot: right, left or below, on screen and clear of
 the other windows where one is, else on screen, else to the right past the screen's edge, since only
-the main window is cropped); Wine follows the move. The exit status is 1 when a skin is not
+the main window is cropped; with `AIMP_PLAY`, the main window, the one captioned with the track, is never
+moved off the screen and is left where it is when no spot on the screen is free); Wine follows the move. The exit status is 1 when a skin is not
 found, a capture fails, or a skin shows no window.
 
 **Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the bounding box of
