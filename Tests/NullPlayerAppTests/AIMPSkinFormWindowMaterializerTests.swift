@@ -18,7 +18,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         deckView = AIMPSkinMainView()
         // As the controller hosts it: the form windows find the deck's view only there.
         deck.contentView = AIMPSkinWindowContent(skin: deckView)
-        // Ordered in, so it reads as shown, but never seen: a test shows no window (row 92).
+        // Ordered in, so it reads as shown, but never seen: a test shows no window.
         deck.alphaValue = 0
         deck.orderFront(nil)
     }

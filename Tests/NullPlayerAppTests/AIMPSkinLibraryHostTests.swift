@@ -125,7 +125,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         window.isReleasedWhenClosed = false
         let view = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
         window.contentView = view
-        // Ordered in, so its view is on screen to the host, but never seen (row 92).
+        // Ordered in, so its view is on screen to the host, but never seen.
         window.alphaValue = 0
         window.orderFront(nil)
         let host = AIMPSkinLibraryHost(fallbackStyle: AIMPSkinMainWindowController.unskinnedSurfaceStyle)

@@ -2,8 +2,8 @@
 
 What the corpus's skins ask of the player, channel by channel, and what NullPlayer answers. Every
 row is a feature some skin in `AIMPSkins` uses; *reach* is skins (uses), from the static feature
-index (`reference/harness.md` § *Corpus measurement*), taken at `36b13f29` over 797 skins, with the
-maintainer's assignments wired (`docs/aimp/control-assignments.md`). A row names the gap; how a gap
+index (`reference/harness.md` § *Corpus measurement*), taken at `36b13f29` over 797 skins (the bare
+`prvEqualizer` row at `429ff81e`, A66), with the maintainer's assignments wired (`docs/aimp/control-assignments.md`). A row names the gap; how a gap
 control looks (dimmed, the "Not available in NullPlayer" tooltip) is `SKILL.md`'s and stays as it
 is.
 
@@ -225,7 +225,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu; read as text, the preset the EQ is set to (`AudioEngine.matchingEQPreset`, else "Custom") | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP 5.40 names its flat default "General", NullPlayer "Flat" |
 | provider | `prvPlayerState.Progress` | 73 (1746) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.WaveformEnabled` | 71 (111) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEqualizer` | 53 (112) | EQ (`Audio/`) | partial | unverified | an index miscount: scripts' `FindObject('prvEqualizer')` (`BandValue<n>`, `PreampValue`, the script bridge) and the `Curve`/`Preset` keys, all answered (`AIMP_TASKS.md` row 97) |
+| provider | `prvEqualizer` | 53 (112) | EQ bands and preamp, through the script bridge (`HostObject.Kind.equalizer`) | mapped | unverified | a script's `FindObject('prvEqualizer')`, its `BandValue<n>` and `PreampValue` |
 | provider | `prvPlaylistManager.ActivePlaylistName` | 43 (68) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.OnTrackStarted` | 41 (43) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlaylistManager.SingleMode` | 41 (90) | one playlist | won't | unverified |  |

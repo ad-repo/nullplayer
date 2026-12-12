@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A65.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A72.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -582,3 +582,96 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
       at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
       those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
+- **A65. The AIMP tests put windows on the user's screen** (row 92). Closed 2026-12-12. The form-window, docking and library-host tests order their windows in at alpha 0 (the
+  materializer's form windows set to 0 after each `update`, before the run loop draws them), and the
+  surface-routing tests build `AIMPSkinMainWindowController(showsLoader: false)`: the 88 × 88 panel a
+  full run flashed mid-screen was `SkinLoadingOverlay`, held by `present` and by the controller's
+  `SkinLoadTask`. Measured as the row says, a 5 ms window-list poll over a whole `swift test --filter
+  AIMP` run (557 tests): 30 visible `xctest` windows before, none after (every window it lists has
+  alpha 0).
+  The row as it stood: 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
+      "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
+      5 ms window-list poll saw the `xctest` process show 60x30 windows at (820,699) and (8,534) for
+      about 150 ms each, plus about 30 more at 0x0 fading in. The user saw them as a small white
+      block flashing around the screen and took it for an app defect. Those tests call `orderFront`
+      on real windows (`AIMPSkinFormWindowMaterializerTests:21`, `AIMPSkinDockingTests:115`,
+      `AIMPSkinLibraryHostTests:68,127`). **Done when** a full AIMP test run shows no `xctest`
+      window on screen, measured the same way: parked off screen at alpha 0, or not ordered in where
+      the test does not need it.
+- **A66. The feature index listed `prvEqualizer` bare** (row 97). Closed 2026-12-12. `AIMPStaticDemandTests` credits a script's `FindObject` of the equalizer as the script bridge's
+  object (`HostObject.Kind.equalizer`); `testAScriptsEqualizerObjectIsCredited`. The index at
+  `429ff81e` (`AIMPCorpus/function-map-429ff81e/`) reads `prvEqualizer` answered in all 53 skins. The
+  map's row is the generator's for it, `mapped` through the script bridge, not a bare `partial` row:
+  an answered provider keeps a row of its own, so "no bare row" read as "no `partial` miscount". Only
+  that row was taken: the rest of the regenerated map differs by drift from earlier work, row 103.
+  The row as it stood: 97. **The feature index lists `prvEqualizer` bare** (53 skins (112), left from A63): it counts a
+      script's `FindObject('prvEqualizer')` and the `Curve`/`Preset` keys under the bare name, so the
+      map shows it `partial` though every use read is answered. **Done when** `aimp_feature_index.sh`
+      credits them and the regenerated map has no bare `prvEqualizer` row.
+- **A67. The catalog's AIMP 2 skins didn't import** (row 52). Closed 2026-12-12. `AIMPSkinImporter.fileExtensions` takes `acs2` (after `acs`), and the probe and the feature index's
+  own lists follow. The real `Minimal.zip` (catalog id 504), imported through
+  `AIMPSkinImporter.importSkins` into a scratch folder, installs `Minimal.acs2`, is listed as
+  `Minimal`, and the probe renders it (FORMAT `acsp`, its deck and playlist drawn); not launched in
+  the app, since that installs it into the maintainer's corpus folder, which
+  `aimp_corpus_check.sh` would then flag.
+  The row as it stood: 52. **The catalog's AIMP 2 skins don't import** (crawl, 2026-12-01). aimp.ru ships AIMP 2 skins as
+      `.acs2`: 131 of its 752 zips. They are `ACSP` packages (magic `ACSP 03`), which the engine reads,
+      but `AIMPSkinImporter.fileExtensions` lists only `acs5 acs4 acs3 acs`:
+      `AIMPSkinImporter.unzipSkins` on the catalog's `Minimal.zip` (one member, `Minimal.acs2`) returns
+      no skins, so importing it from the menu installs nothing. **Done when**
+      importing `Minimal.zip` (catalog id 504) installs and shows the skin.
+- **A68. The AIMP corpus crawler was standalone** (row 51). Closed 2026-12-12. `scripts/aimp_corpus_crawl.py` is in the repository, rebuilt from the run's own bytecode (the
+  source was lost; a `.pyc` of an earlier copy remained) on `wal_corpus_crawl`'s fetch (`get`,
+  `pmap`). Its layout stays AIMP's: a skin is one file, not a directory for `crawl` to repack, so
+  `crawl` itself is not used, and the output is the same. Run over APFS clones of the downloads and
+  screenshots, its `manifest.tsv` is byte-identical to `docs/aimp/corpus-manifest.tsv` and its
+  `skins/` passes `aimp_corpus_check.sh` (797 rows match). The two faults: a page adding no record
+  ends the listing, and zip names not flagged UTF-8 are read as cp866 (`bsdtar --options
+  zip:hdrcharset=CP866`). Also: names kept NFC, sizes with a thousands comma, `.acs2` named `.acs`.
+  `harness.md` says how to rebuild the corpus.
+  The row as it stood: 51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
+      corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
+      download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
+      only sources and a skin test on top of `wal_corpus_crawl.crawl`. Two faults it hit, and the shared
+      code may already handle: aimp.ru serves the last page again for any page past the end, and its
+      zips name members in cp866. **Done when** it is rebuilt on `wal_corpus_crawl` with the same
+      output, and `reference/harness.md` stops saying "No downloader ships in the repository".
+- **A69. The load gate's baseline covered no corpus on this machine** (row 49). Closed 2026-12-12. Re-recorded from a census at `375f38da` over `AIMPSkins` (797 skins, 793 `ok`, the four
+  deliberate rejections; the census identical to `census-c20baa3c.tsv`). The gate already reads
+  `AIMPSkins` by default; `harness.md` § *Local assets* now says how to rebuild that folder (the
+  crawler, then its `skins/` moved in).
+  The row as it stood: 49. **The load gate's baseline covers no corpus on this machine** (tooling review, 2026-12-01).
+      `corpus-baseline.tsv` records 45 skins, and the 745-skin crawl the survey above quotes no longer
+      exists. The new crawl (797 skins, rev `c20baa3c`) now sits in `AIMPSkins`, the folder the gate
+      runs over by default (moved there from `AIMPCorpus/skins`, 2026-12-01): `793/797 loaded, 4
+      rejected, 751 unranked`, every script running (4,022 of 4,022). Census kept at
+      `AIMPCorpus/census-c20baa3c.tsv` (`scripts/aimp_skin_census.sh <out> --corpus <folder>`). The 4 rejections are deliberate limits: `AM0002` ASC AS6002S
+      (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. AIMP 5.40 opens all four (the 2026-12-11 pairing, `harness.md`). **Done when**
+      the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
+      to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
+- **A70. The pairing missed a skin whose main window AIMP covers with its own, or does not list** (row 84). Closed 2026-12-12. `aimp_oracle.sh` moves a window that hides more than half of another beside it (System Events;
+  Wine follows) and lists every AIMP window, capturing all but Wine's 1 × 1 placeholders;
+  `aimp_visual_diff.py` also tries the box of every listed window, since a Wine capture takes in
+  related windows wherever they stand (Redly's Skin options 600 pt off its deck, still in its
+  capture). Re-paired: Redly, Terran, G.O.A.T., CREEX, Genter v1.7, Jango, Amazonite (run string),
+  AIMPshield and Euphoria_Lux_Compact all `ok`, each main window whole; Kenwood KX-800 and
+  EuphoriaLux2 `ok` as before. Left: the `aimp-offscreen` skins (row 105) and Euphoria_Lux_Compact's
+  width (row 104). The whole corpus was not re-paired (about 10 hours).
+  The row as it stood: 84. **The pairing misses a skin whose main window AIMP covers with its own, or does not list.** 46
+      of 797 are `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window
+      opens in front of the main one (Redly's Skin options, Terran's library frame). 11 are
+      `aimp-unaligned`: the capture takes in a window the oracle's listing lacks, because its own
+      capture failed (Amazonite, CREEX, Genter, Jango, Nesu Mulih, bbm-aio and metrox1.5 list the main
+      window alone; AIMPshield, MMD3, Premiere v1.1 and Trident 3 list others too). 2 are
+      `aimp-no-main`: no AIMP window carries the track's caption. Euphoria_Lux_Compact's listing has no
+      main window (its Skin options and playlist), and -Flo-4K's only its "Flo Quik Guide", which opens
+      over its screen-wide bar. 26 are `aimp-offscreen`: the main window reaches past Wine's screen
+      (the 4K decks, Denon_Classic_Style, K-2); a bigger Wine desktop would take them. **Done when**
+      the pairing moves or closes the covering window before the capture and the listing carries every
+      window it captured.
+- **A71. Certification leftovers** (row 17). Closed 2026-12-12. Not work: probe reach, kept so a later run can tell it from new gaps. Moved to `harness.md`'s
+  `AIMP_RENDER_LIVE` row, where the probe's reach is described.
+  The row as it stood: 17. **Certification leftovers** (local certification run 2026-11-27, 505 of 722 certified): keys a skin shows
+      only behind a delayer or a page the probe's click run does not reach (Lumin's `Button_Size_Inc`,
+      Mirillis's `Button16` behind `masa2`), and state frames no host state reaches. Probe reach, not
+      rendering; listed so a later run can tell them from new gaps.
