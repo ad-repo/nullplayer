@@ -429,7 +429,10 @@ enum AIMPSkinLoader {
         var forms: [String: AIMPNode] = [:]
         // `Schema.xml` lists the forms; the ones NullPlayer has its own window for stay out, and so
         // does TC-MR2's `Menu`, a popup its MENU key stands in for with NullPlayer's. The skin's own
-        // playlist and library windows open, over NullPlayer's playlist and library.
+        // playlist window opens, over NullPlayer's playlist. Its library form never opens as a window:
+        // NullPlayer's library window serves instead, as the maintainer asked (2026-12-11; a skin's
+        // library frame often carries file and transport keys of its own). A dock site may still
+        // hold one in the deck (below).
         // A skin's own cover window (Tascam CD-RW2000's, AIMP-Cassette's) has no NullPlayer twin: it opens.
         // A form the schema lists twice opens once, as its first declaration says.
         for entry in schema?.child("forms")?.children("form") ?? [] {
@@ -438,6 +441,7 @@ enum AIMPSkinLoader {
                   let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
             let role = Self.role(of: form)
+            if role == .library { continue }
             let title = props["DisplayName"].map { AIMPSkinLanguage.expanded($0, strings: strings) } ?? AIMPFormRole.title(ofForm: name, role: role)
             var companion = AIMPSkin.Companion(name: name, title: title, initiallyVisible: props["InitialVisible"] != "False", role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])

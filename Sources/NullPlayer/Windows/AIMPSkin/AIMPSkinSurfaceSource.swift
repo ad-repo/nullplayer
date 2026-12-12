@@ -6,7 +6,7 @@ import Foundation
 /// counterpart of `.wal`'s `WinampModernSurfaceTarget` and `.wmz`'s `WMPSkinSurfaces`.
 enum AIMPSkinSurfaceSource {
     /// Forms of the skin's own, in windows or docked in its deck (Bliss's playlist, Kenwood's EQ
-    /// unit, an AIMP 3.0 skin's floating `EqualizerFrame`).
+    /// unit, an AIMP 3.0 skin's floating `EqualizerFrame`); a library only docked.
     case forms([AIMPSkin.Companion])
     /// The main form draws it itself. `site` is the item that holds it and the skin's key shows
     /// and hides (an AIMP 3.0 deck's `PlaylistFrame` dock site: Crysis 2 Nanosuite); nil where
@@ -22,8 +22,10 @@ enum AIMPSkinSurfaceSource {
             let own = skin.companions(.playlist)
             if !own.isEmpty { self = .forms(own); return }
             self = Self.deckPlaylist(skin).map { .deck(site: $0) } ?? .none
+        // A library form is the skin's only while docked in the deck (it never opens a window of its
+        // own, `AIMPSkin`): one whose site starts it undocked leaves NullPlayer's window to serve.
         case .library:
-            let own = skin.companions(.library)
+            let own = skin.companions(.library).filter { skin.index.startsDocked($0.name) }
             self = own.isEmpty ? .none : .forms(own)
         // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
         // to show, NullPlayer's window beside them.
