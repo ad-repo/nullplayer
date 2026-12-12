@@ -338,14 +338,14 @@ quietly taking over. Its `finally` runs whatever happens. Every crawled script f
 A skin's playlist form (`PLWin`, `_Playlist_`, `PlaylistWindow`, `PlaylistFrame`, `PlaylistForm`)
 opens as a window of its own (`AIMPSkinFormWindowMaterializer`). Its library form (`MusicLibraryFrame`,
 any form whose lists are `MLTable`/`MLGroupingTree`) never does: NullPlayer's own library window
-serves, as the maintainer decided (2026-12-11), because a skin's library frame often carries file and
-transport keys of its own. Only a library form docked in the deck stays the skin's, and only while its
-site starts it docked (`AIMPSkinSurfaceSource`). The skin's forms stand for NullPlayer's through the shared `SkinSurfaceRouter`
-(the View menu, a restored session and the skin's keys reach the same window): keys bound to the
-form's `Visible` show and hide them, `Maximize` fills the screen. They size from their edges
-where `Schema.xml` gives the form `SizingHitTestAreaWidth`, are no smaller than their docked bars'
-`SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolicy.listRoom`; the other measuring
-thresholds sit beside it).
+serves, because a skin's library frame often carries file and transport keys of its own. Only a
+library form docked in the deck stays the skin's, and only while its site starts it docked
+(`AIMPSkinSurfaceSource`). The skin's forms stand for NullPlayer's through the shared
+`SkinSurfaceRouter` (the View menu, a restored session and the skin's keys reach the same window):
+keys bound to the form's `Visible` show and hide them, `Maximize` fills the screen. They size from
+their edges where `Schema.xml` gives the form `SizingHitTestAreaWidth`, are no smaller than their
+docked bars' `SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolicy.listRoom`; the
+other measuring thresholds sit beside it).
 
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one

@@ -69,10 +69,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-### Not ranked by reach (92–93)
+### Not ranked by reach (92–94)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Rows 88, 89 and 91 are below (90 is closed, A59); 87 was never
+not a skin), and 93's and 94's reach is not yet measured (not seen on a corpus skin). Rows 88, 89 and 91 are below (90 is closed, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -93,6 +93,15 @@ assigned.
     the old size. Not yet seen on a corpus skin. **Done when** a skin whose scripts refit during a
     drag (a script that shows or hides an item on `OnResize`) tracks the pointer step by step, with
     `AIMP_RESIZE_TRACE` showing a drag step at each pointer size and no mismatch.
+94. **A library form a script docks at runtime is still read as undocked** (left from the
+    library-window change, 2026-12-11). A skin's library form never opens a window of its own;
+    `AIMPSkinSurfaceSource` counts it as the skin's only where its dock site starts it docked
+    (`AIMPSkinIndex.startsDocked`, the static `InitialDocked`). A library site that starts undocked
+    and that a script then docks (`FindObject(...).Dock`, the `ThemeSettingLayout` pattern) shows the
+    skin's library in the deck, while the library key and the View menu still open NullPlayer's
+    window beside it. Seen by reading the code, not yet on a corpus skin. **Done when** the library
+    surface follows the form's live dock state (`AIMPSkinDataflow.isDocked`), checked with a test
+    skin whose script docks its library.
 
 ### Measured by the static index (66–75)
 
