@@ -72,7 +72,7 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 ### Not ranked by reach (92–93)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Rows 88–91 are below; 87 was never
+not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Rows 88, 89 and 91 are below (90 is closed, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -245,11 +245,6 @@ split by parallel workers sharing one file.
     playing track is not shown in it. The assignment is partly met (`docs/aimp/control-assignments.md`).
     **Done when** the library browser can be pointed at one track and the key does so, checked
     against AIMP 5.40 under Wine.
-90. **Show Playing from a companion-window playlist does nothing** (CodeRabbit on #979; 2026-12-11).
-    The key on the main deck reaches `showPlayingRow` on the deck, which has no playlist, so the
-    companion playlist stays where it was (`AIMPSkinMainView+Mouse`; `AIMPSkinRuntime.perform` sends
-    the action to the deck). **Done when** the key selects and scrolls to the playing row in the view
-    that holds the playlist, with that view's row metrics; the embedded playlist is unchanged.
 91. **Show Playing's scroll ignores group headers** (CodeRabbit on #979; 2026-12-11).
     `Lists.reveal` (`AIMPSkinState.swift`) places the playing row with the viewport's visible row
     count, so a group header above it can leave the row mostly hidden (32-px rows, a 26-px header,

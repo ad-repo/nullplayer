@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A59.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A60.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
 A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default). Check this file before reusing any number: the live
@@ -467,3 +467,12 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`). The display's own
   `PopupMenu`, `pmDisplay`, opens that menu, as AIMP 5.40's does (corrected from Elapsed / Remaining,
   a misreading of the name, at the maintainer's word).
+- **A59. Show Playing from a companion-window playlist does nothing** (CodeRabbit on #979; 2026-12-11).
+  The key on the main deck reaches `showPlayingRow` on the deck, which has no playlist, so the
+  companion playlist stays where it was (`AIMPSkinMainView+Mouse`; `AIMPSkinRuntime.perform` sends
+  the action to the deck). **Done when** the key selects and scrolls to the playing row in the view
+  that holds the playlist, with that view's row metrics; the embedded playlist is unchanged.
+  Closed 2026-12-11 (PR #988, CodeRabbit round): with no playlist in the window, Show Playing and the
+  quick search key go to the window that draws the playlist (`AIMPSkinRuntime.showPlayingRow(except:)`,
+  `beginPlaylistSearch(except:)`); `AIMPSkinCrossWindowKeysTests` fails without it. Its scroll still
+  ignores group headers: row 91.
