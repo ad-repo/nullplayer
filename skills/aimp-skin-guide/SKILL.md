@@ -174,11 +174,11 @@ outranks everything*.
 
 ## How AIMP work is done
 
-1. **Measure the corpus first**, when choosing or scoping work (a reported defect goes straight to
-   § *Do not over-measure*). How many skins ask for the feature, and whether NullPlayer answers
-   it: `reference/function-map.md`, re-measured with `scripts/aimp_feature_index.sh` and
-   `scripts/aimp_demand.sh` (`reference/harness.md` § *Corpus measurement*). A count in a row or a
-   doc is a measurement with its date, not a guess.
+1. **Measure the corpus first**, when choosing or scoping work. How many skins ask for the feature,
+   and whether NullPlayer answers it: `reference/function-map.md`, re-measured with
+   `scripts/aimp_feature_index.sh` and `scripts/aimp_demand.sh` (`reference/harness.md` § *Corpus
+   measurement*). A count in a row or a doc is a measurement with its date, not a guess. A reported
+   defect is not measured this way: § *Do not over-measure*.
 2. **Check AIMP 5.40 under Wine** before deciding what the skin means (`harness.md` § *The oracle*):
    a capture, a hover, a click, or the profile it saves.
 3. **Log a row** in `tasks/AIMP_TASKS.md` with that evidence, then **triage and fix** it
@@ -204,32 +204,18 @@ do not ask the maintainer for ms or Hz targets.
 
 ## What lives outside the repo
 
-The repo holds the code, the skills, the scripts and what was found. These are on the maintainer's
-machine only, under `~/Library/Application Support/NullPlayer/`; a contributor on another machine
-has none of them until they fetch or rebuild them:
-
-| Asset | Where | Another machine |
-|---|---|---|
-| **The skin corpus**: 797 skins, 9.1 GB | `AIMPSkins/` (installed), `AIMPCorpus/downloads/` (the catalog zips) | **Not fetchable from the repo yet.** What the set is, is committed: `docs/aimp/corpus-manifest.tsv`, one row a skin (aimp.ru catalog record id, title, AIMP version, size, the catalog's zip, the skin file, its sha256), so a contributor can rebuild and check the same 797. There is no fetch script for the catalog (`.wal` and `.wmz` have `wal_corpus_crawl.py` and `wmp_corpus_crawl.py`): until there is, the zips are fetched by hand from each record's catalog page. Every corpus count in this skill and the function map is over this set; tests that load a corpus skin skip without it (`AIMPCorpusSkin.load`). |
-| Catalog screenshots: 665, 113 MB | `AIMPCorpus/screenshots/` | Each skin's catalog page links its `*_full.jpg`. |
-| The load census | `AIMPCorpus/census-c20baa3c.tsv` | Regenerated over the corpus by `scripts/aimp_skin_census.sh`. |
-| The function map's inputs, per revision | `AIMPCorpus/function-map-<rev>/` | The map is committed; its inputs are regenerated over the same corpus (`reference/harness.md` § *Corpus measurement*). |
-| AIMP 5.40 under Wine (the oracle) | `AIMPOracle/` (a 12 GB Wine prefix, the build's zip) | Rebuilt by `reference/harness.md` § *Rebuilding the oracle install*: Gcenx Wine Devel 11.18 and the zip from aimp.ru, checked against the sha256 recorded there. |
-| The 797-skin pairing run and its music re-run | `AIMPOracle/pairs/2026-12-11-corpus/`, `2026-12-11-vis-music/` (1 GB) | Local only; their findings are the backlog's rows. A re-run takes about 10 hours (`aimp_visual_pair.sh`, about 45 s a skin) and needs the oracle and the corpus. |
-| The `.wal` parity reference, cPro Bento | `WinampModernSkins/2222-cPro__Bento.wal` | Installed, not committed; where it came from is not recorded in the repo. |
-| Music test files | `tmp/testdata/music/` | Fetched by `scripts/testdata.sh ensure` (CC BY 4.0). |
-
-Kept evidence (the pairs, the map inputs, the oracle's profile) is not regenerated cheaply: a new run
-goes in a new folder beside the old, and nothing there is deleted recursively, never inside a
-compound command.
+The repo holds the code, the skills, the scripts and what was found. The skin corpus, the oracle and
+the pairing runs are local, under `~/Library/Application Support/NullPlayer/`, and a contributor on
+another machine has none of them until they rebuild them. `docs/aimp/corpus-manifest.tsv` is the
+committed list of the 797 skins, and `scripts/aimp_corpus_check.sh` checks a local set against it.
+Per-asset locations, counts (dated) and how to rebuild each are in `reference/harness.md` § *Local
+assets*. Kept evidence (the pairs, the map inputs, the oracle's profile) is not regenerated cheaply:
+a new run goes in a new folder beside the old, and nothing there is deleted recursively.
 
 ## Do not over-measure
 
-The `.wal` port's tenet binds AIMP work too: `skin-triage` § *Measuring has a budget; fixing starts
-early* is the rule here, not only for `.wal`. Every measurement answers a fix decision (name the row
-it settles and what each answer would change, or skip it); instruments are frozen during a pass;
-the headless pass has a budget, after which you stop measuring and fix; progress is reported as
-fixes. What AIMP adds:
+The measuring budget in `skin-triage` § *Measuring has a budget; fixing starts early* applies to AIMP
+work as it does to `.wal`. What AIMP adds:
 
 - **Step 1's corpus measuring is for choosing and scoping work**, not for fixing a defect someone
   reported. A reported defect goes: reproduce it on the reported skin in the debug build
@@ -242,9 +228,6 @@ fixes. What AIMP adds:
   seen working**, and none whose answer would not change what you do next. The oracle is for
   deciding what the skin means when the files cannot (A4 Negative's player under 800 px took three
   AIMP captures, not a survey).
-- The resize fix (PR #985) lost time to exactly this: a 797-skin dump sweep and repeated lag runs
-  were started before the window had been looked at once, and the maintainer stopped them; the
-  defects were then found and confirmed by looking at the skin.
 
 ## Symptom → file
 
