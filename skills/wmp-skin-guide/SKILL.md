@@ -55,7 +55,7 @@ see `reference/harness-history.md` § "What the harness measured".
 
 Read [reference/audio-enhancements.md](reference/audio-enhancements.md) for the DSP design,
 source research, control round trips, graph ownership, and verification. The DSP is app-wide
-(**Playback Options ▸ SRS**); a skin's controls drive the same state. The skin’s
+(**Playback ▸ Effects ▸ SRS**); a skin's controls drive the same state. The skin’s
 `eq.enhancedAudio`, `wowLevel`, `truBassLevel`, and `speakerSize` now drive audio processing.
 
 ## Isolation boundary

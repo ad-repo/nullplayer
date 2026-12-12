@@ -112,10 +112,12 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvVisual", "levell"): self = .levelL
             case ("prvVisual", "levelr"): self = .levelR
             case ("prvPlayerPosition", _): self = .elapsed
-            case ("prvSpeed", "position"), ("prvTempo", "position"), ("prvPitch", "position"), ("prvTrueBass", "position"), ("prvEnhancer", "position"):
+            case ("prvSpeed", "position"), ("prvTempo", "position"), ("prvPitch", "position"), ("prvTrueBass", "position"), ("prvEnhancer", "position"),
+                 ("prvEcho", "position"), ("prvReverb", "position"), ("prvFlanger", "position"), ("prvChorus", "position"):
                 guard let provider = AIMPSkinProvider(player: source) else { return nil }
                 self = .levelPosition(provider)
-            case ("prvSpeed", _), ("prvTempo", _), ("prvPitch", _), ("prvTrueBass", _), ("prvEnhancer", _):
+            case ("prvSpeed", _), ("prvTempo", _), ("prvPitch", _), ("prvTrueBass", _), ("prvEnhancer", _),
+                 ("prvEcho", _), ("prvReverb", _), ("prvFlanger", _), ("prvChorus", _):
                 guard let provider = AIMPSkinProvider(player: source) else { return nil }
                 self = .level(provider)
             case ("prvEqualizer", "preamp"): self = .level(.preamp)
@@ -153,7 +155,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     }
 
     /// The player's knobs and EQ pins a skin may declare under the same name (`PlayerPin`).
-    private static let playerKnobs: Set<String> = ["prvSpeed", "prvTempo", "prvPitch", "prvTrueBass", "prvEnhancer", "prvEqualizer"]
+    private static let playerKnobs: Set<String> = ["prvSpeed", "prvTempo", "prvPitch", "prvTrueBass", "prvEnhancer", "prvEqualizer",
+                                                   "prvEcho", "prvReverb", "prvFlanger", "prvChorus"]
 
     private static func rest(_ source: String, _ pin: String, names: AIMPSkinIndex.Names) -> AIMPSkinSource {
         // A form's window is not maximized (Sony Media Tower Reborn's restore glyph showed). A list's

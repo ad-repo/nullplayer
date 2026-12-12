@@ -48,8 +48,6 @@ extension AIMPSkinScript {
             case player(AIMPSkinProvider)
             /// `prvEqualizer`: its `BandValue<n>` and `PreampValue`, in dB.
             case equalizer
-            /// An effect NullPlayer lacks (`prvReverb`): only its knob moves, keeping its place.
-            case effect
             case skin
         }
 
@@ -57,15 +55,13 @@ extension AIMPSkinScript {
             self.name = name
             switch AIMPSkinProvider(name) {
             case .named:
-                kind = name == "prvEqualizer" ? .equalizer : Self.effects.contains(name) ? .effect : .skin
+                kind = name == "prvEqualizer" ? .equalizer : .skin
             case let provider:
                 kind = .player(provider)
             }
             element = skin.index.byName[name]
             provider = skin.index.providers[name]
         }
-
-        private static let effects = AIMPSkinProvider.soundEffects
 
         /// One of the lists the skin's windows draw from NullPlayer's: their style is the skin's to set.
         var list: AIMPSkinList? { AIMPSkinList(rawValue: name) }
@@ -276,9 +272,6 @@ extension AIMPSkinScript.Run {
             engine.state.turn(name, to: AIMPSkinFormat.integer(value.number), mirroring: false, flow: flow)
         case (.player(let provider), .position):
             setPlayer(provider, value.number)
-        // Effects NullPlayer lacks only move their knobs.
-        case (.effect, .position):
-            engine.ask(.set(.named(name), max(0, min(1, value.number))))
         // The equalizer in dB: `BandValue<n>` (AIMP's band n) and `PreampValue` (the GX-F90's bass
         // and treble knobs shape the low and high bands this way). It has nothing else to set.
         case (.equalizer, .preamp):
@@ -396,7 +389,9 @@ extension AIMPSkinScript.Run {
         case .position: engine.ask(.seek(seconds: value))
         // AIMP centres pitch on 0 where speed and tempo sit on 1: the effect resets of Kenwood
         // KX-4520, Onkyo TA-2066 and Teac V-3RX set Speed 1, Tempo 1, Pitch 0.
-        case .volume, .balance, .speed, .pitch, .trueBass, .enhancer: engine.ask(.set(provider, provider.value(script: value)))
+        // Kenwood KX-4520's effect reset sets each effect's Position to 0: off.
+        case .volume, .balance, .speed, .pitch, .trueBass, .enhancer, .soundEffect:
+            engine.ask(.set(provider, provider.value(script: value)))
         // Never a `.player` object's (`HostObject` makes these four only).
         case .preamp, .equalizerBand, .named:
             break

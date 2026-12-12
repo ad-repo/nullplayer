@@ -216,6 +216,7 @@ extension AudioEngine {
         eqNode = AVAudioUnitEQ(numberOfBands: EQBandProgram.physicalBandCount)
         tuningController.replaceLocalPitchNode()
         eqProfileController.replaceLocalNode()
+        soundEffectsController.replaceLocalNodes()
         programEQNode(for: activeEQConfiguration)
         eqNode.bypass = bypass
         eqNode.globalGain = preamp

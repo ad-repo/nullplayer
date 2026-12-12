@@ -32,7 +32,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",
         "tuningController", "upcomingIndices", "updateCastPosition", "videoTrackDidEnd", "volume",
-        "volumeNormalizationEnabled", "wmpWOWController"
+        "volumeNormalizationEnabled", "wmpWOWController", "soundEffectsController"
     ]
 
     /// Engine state the rest of the app reads but never writes. The engine's own changes to it also

@@ -48,7 +48,7 @@ NOTES = [
  ("action", "acOption[HL]*", ("NullPlayer's player menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*)")),
  ("action", "acPlayableFileFind*", ("opens the library (`WindowManager.showMediaLibrary`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track")),
  ("action", "acPlaylistFindInML", ("opens the library (`WindowManager.showMediaLibrary`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track")),
- ("action", "acMainDSPManagerSoundEffects", ("SRS menu (WOW, TruBass)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acMainDSPManagerSoundEffects", ("Playback ▸ Effects menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acMainDSPManagerCrossMixing", ("Sweet Fades on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acMainDSPManagerSilenceRemover", ("Gapless Playback on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acMainDSPManagerVolumeNormalization", ("Volume Normalization on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
@@ -146,7 +146,7 @@ NOTES = [
  ("provider", "prvEnhancer*", ("—", "gap", S, "Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`)")),
  ("provider", "prvTrueBass*", ("—", "gap", S, "the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked")),
  # Named one by one: a broad pattern would also catch prvEqualizer.* (E), which the EQ rows below answer.
- *[("provider", f"prv{e}*", ("—", "gap", "unverified", f"sound effects ({e.lower()}): drawn, locked (`AIMPSkinLayout+Controls.swift`)")) for e in ("Reverb", "Echo", "Chorus", "Flanger")],
+ *[("provider", f"prv{e}*", (f"{e.lower()} (`SoundEffectsController.setMix`)", "mapped", "unverified", f"NullPlayer's {e.lower()} (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12")) for e in ("Reverb", "Echo", "Chorus", "Flanger")],
  ("provider", "prvEqualizer.Band*", ("EQ bands (`AIMPSkinHostState.eqBand`)", "partial", "unverified", "a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0")),
  ("provider", "prvEqualizer.Preset", ("EQ profiles (`eq-profiles`)", "mappable", "unverified", "")),
  ("provider", "prvEqualizer.Curve", ("EQ bands", "partial", "unverified", "an `EqualizerDisplay` draws NullPlayer's curve; its `Action` link to the curve is not followed")),

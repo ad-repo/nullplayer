@@ -483,7 +483,7 @@ Playback Speed is also owned by `PitchTuningController`, but it is a tempo/time-
 
 ### Graph placement
 
-Local graph: `playerNode + crossfadePlayerNode → mixerNode → profileNode → localPitchNode → eqNode → WOW → mainMixerNode` (the profile node is `eq-profiles`'). Placing the pitch node **after** the mixer means a single node handles both the primary and crossfade players, and the spectrum tap on `mixerNode` keeps capturing pre-pitch (source) frequencies — the analyzer shows the source content's spectrum, not the shifted output. This is a deliberate trade-off; moving the tap onto `localPitchNode` would invert it.
+Local graph: `playerNode + crossfadePlayerNode → mixerNode → profileNode → localPitchNode → eqNode → sound effects → WOW → mainMixerNode` (the profile node is `eq-profiles`'). Placing the pitch node **after** the mixer means a single node handles both the primary and crossfade players, and the spectrum tap on `mixerNode` keeps capturing pre-pitch (source) frequencies — the analyzer shows the source content's spectrum, not the shifted output. This is a deliberate trade-off; moving the tap onto `localPitchNode` would invert it.
 
 Streaming graph: each `StreamingAudioPlayer` receives its own node from `PitchTuningController.makeStreamingPitchNode()` and attaches it between the profile node and the EQ node, the same place as the local chain (AudioStreaming wires custom nodes in attach order). These streaming pitch nodes only carry Reference Tuning cents: they always keep `node.rate = 1.0`. Streaming tempo is applied through AudioStreaming's own private `rateNode` via `StreamingAudioPlayer.rate` / `AudioPlayer.rate`. This avoids double-applying rate when Reference Tuning and Playback Speed are used together.
 
@@ -526,11 +526,26 @@ Casting paths (Sonos / Chromecast / DLNA) hand the remote renderer a stream URL 
 
 ## WMP WOW and TruBass
 
-**Playback Options ▸ SRS** (and a `.wmz`'s SRS controls) drive an optional stereo butterfly and bass
+**Playback ▸ Effects ▸ SRS** (and a `.wmz`'s SRS controls) drive an optional stereo butterfly and bass
 enhancement stage after EQ/tuning in both audio pipelines. Read [the design and implementation reference](../wmp-skin-guide/reference/audio-enhancements.md)
 before changing `WMPWOWAudioUnit`, `WMPTruBassDSP`, or their graph integration. The controller follows
 Reference Tuning’s per-player node ownership. It is app-wide in every skin family and persists in
 UserDefaults (`srsEnabled`, `srsWOWLevel`, `srsTruBassLevel`, `srsSpeakerSize`).
+
+## Sound effects: echo, reverb, flanger, chorus
+
+**Playback ▸ Effects** (`ContextMenuBuilder+Effects.swift`) and an AIMP skin's effect knobs drive
+`SoundEffectsController` (`Audio/SoundEffects.swift`), one app-wide setting in every skin family,
+persisted as JSON under `soundEffects`. Its nodes sit between the EQ and WOW in both pipelines, in
+signal order: `ModulationAudioUnit` (the flanger, then the chorus: `ModulatedDelayKernel`, a delay
+line swept by a slow sine, 1 ms + depth for the flanger with feedback, 15 ms + depth for the chorus
+with none and the right channel a quarter cycle behind), Apple's `AVAudioUnitDelay` (echo, its
+repeats low-passed at 6 kHz) and `AVAudioUnitReverb` (a factory preset). Each comes from an
+`AudioUnitFanout`, one local node and one per AudioStreaming player, as WOW's does; graph
+replacement makes fresh local nodes (`replaceLocalNodes`). An effect is heard while it is on, at its
+Mix: off, Apple's two are bypassed and the kernel skips its line, so the chain is the dry signal
+sample for sample (`SoundEffectsTests`). A reverb's preset is reloaded only when its room changes,
+not on every turn of a knob. VLC's video audio bypasses both engines, as for the EQ.
 
 ## Spectrum Analyzer
 

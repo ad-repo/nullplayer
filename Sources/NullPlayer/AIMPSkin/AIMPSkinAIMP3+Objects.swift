@@ -201,7 +201,7 @@ extension AIMPSkinAIMP3.Shape {
                                    "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch"]
     private static let sliders = ["volumebar": "prvVolume", "balanceslider": "prvBalance", "speedslider": "prvSpeed",
                                   "temposlider": "prvTempo", "pitchslider": "prvPitch"]
-    /// AIMP's sound-effect sliders, which have no NullPlayer counterpart.
+    /// AIMP's sound-effect sliders: NullPlayer's effects (`AIMPSkinProvider.soundEffect`).
     private static let effects = ["chorus": "prvChorus", "flanger": "prvFlanger", "echo": "prvEcho", "reverb": "prvReverb"]
     private static let menus = ["menubtn": "pmMainMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",
                                 "miscbtn": "pmMisc", "plsmanbtn": "pmManagePlaylist",

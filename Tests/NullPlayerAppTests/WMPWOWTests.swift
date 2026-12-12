@@ -344,7 +344,7 @@ final class WMPWOWTests: XCTestCase {
         }
     }
 
-    /// Playback Options ▸ SRS: a level chosen from Off must not wake the other effect at a
+    /// Playback ▸ Effects ▸ SRS: a level chosen from Off must not wake the other effect at a
     /// level the menu showed as Off, and clearing both turns SRS off.
     func testMenuLevelsShareOneEnableFlag() {
         let controller = WMPWOWController()

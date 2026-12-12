@@ -117,7 +117,7 @@ only with a measured reason.
 | `window` | list, show or hide windows | **Windows menu** |
 | `skin` | list or switch skins and families, next or previous | **Skins menu** |
 | `visualization` | every visual choice for every window | **Visuals menu** |
-| `option` | gapless, crossfade, normalization… | **Options menu** |
+| `option` | gapless, crossfade, and under `Effects ›` normalization, SRS, the sound effects… | **Options menu** |
 
 Every menu tool takes `filter`: the rows whose path contains it, or `filter:"current"` for the ticked
 rows on the live branch (`MCPMenu.Entry.isCurrent`). The Skins menu ticks the family on screen *and*
@@ -192,6 +192,9 @@ How it is built, synced, queried and debugged, with measurements:
 flatten it into `Group › Item` paths and fire the chosen item with `NSApp.sendAction`. Whatever a
 family hides, disables or routes elsewhere is already decided by the menu, so these tools need no
 per-family code. A new menu item reaches models with no change here.
+
+A row under a section header has the header in its path: Effects › Flanger has `Depth › Low` and
+`Feedback › Low`. A separator ends the section.
 
 `MCPMenu.entries` leaves out these items:
 - Disabled items.

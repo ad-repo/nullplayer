@@ -133,7 +133,7 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertGreaterThan(refreshed, before, "the skin refreshes")
     }
 
-    /// SRS changed from Playback Options ▸ SRS while stopped: the skin's True Bass and Enhancer knobs
+    /// SRS changed from Playback ▸ Effects ▸ SRS while stopped: the skin's True Bass and Enhancer knobs
     /// follow (`.srsSettingsDidChange`), as the EQ does.
     func testAnSRSMenuLevelRefreshesTheSkinWhileStopped() {
         _ = NSApplication.shared

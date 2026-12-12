@@ -126,7 +126,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acFormsTogglePlaylistVisibility` | 9 (20) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acMainDSPManagerVolumeNormalization` | 9 (16) | Volume Normalization on/off | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainOpenFolder` | 9 (15) | the playlist's Add Directory… (`PlaylistMenuBuilder.promptAddDirectory`): adds | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acMainDSPManagerSoundEffects` | 8 (12) | SRS menu (WOW, TruBass) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acMainDSPManagerSoundEffects` | 8 (12) | Playback ▸ Effects menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainOpenFolderInNewPlaylist` | 7 (10) | NullPlayer's Open Folder: replaces the playlist | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileFolder` | 7 (22) | Show in Finder (playing) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | play queue (`TrackVerb`) | mappable | unverified |  |
@@ -201,21 +201,21 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvMusicLibraryManager.BackgroundTaskCancelAction` | 234 (473) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvPlayingFileInfo.Mark` | 233 (343) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvVisual.LevelR` | 230 (769) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvEcho.Action` | 211 (256) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvReverb.Action` | 208 (256) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvEcho.Action` | 211 (256) | echo (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's echo (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
+| provider | `prvReverb.Action` | 208 (256) | reverb (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's reverb (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvPlayingFileInfo.MarkAvailable` | 203 (539) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSpeed.Action` | 200 (240) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvFlanger.Action` | 185 (219) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger.Action` | 185 (219) | flanger (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's flanger (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvEqualizer.Curve` | 174 (285) | opens the Equalizer window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPitch.Action` | 169 (205) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass.Action` | 160 (220) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
 | provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
 | provider | `prvTempo.Action` | 158 (210) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvEnhancer.Action` | 149 (210) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
-| provider | `prvChorus.Action` | 138 (168) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus.Action` | 138 (168) | chorus (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's chorus (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -242,23 +242,23 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayerState.Action` | 20 (53) | — | gap | unverified | answered elsewhere in 432 skins |
 | provider | `prvTempo.Progress` | 20 (24) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPitch.Progress` | 19 (23) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| provider | `prvReverb.Progress` | 19 (30) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvReverb.Progress` | 19 (30) | reverb (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's reverb (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvScrobbler.TrackWiki` | 19 (46) | — | gap | unverified | Last.fm |
-| provider | `prvChorus.Progress` | 18 (27) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvEcho.Progress` | 18 (29) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvFlanger.Progress` | 18 (29) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus.Progress` | 18 (27) | chorus (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's chorus (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
+| provider | `prvEcho.Progress` | 18 (29) | echo (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's echo (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
+| provider | `prvFlanger.Progress` | 18 (29) | flanger (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's flanger (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvVolume` | 18 (26) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Waveform` | 13 (13) | — | gap | unverified | answered elsewhere in 155 skins |
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvChorus` | 10 (10) | — | gap | unverified | sound effects (chorus): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
-| provider | `prvEcho` | 10 (10) | — | gap | unverified | sound effects (echo): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvChorus` | 10 (10) | chorus (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's chorus (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
+| provider | `prvEcho` | 10 (10) | echo (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's echo (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvEnhancer` | 10 (10) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
-| provider | `prvFlanger` | 10 (10) | — | gap | unverified | sound effects (flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvFlanger` | 10 (10) | flanger (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's flanger (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvPitch` | 10 (10) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| provider | `prvReverb` | 10 (10) | — | gap | unverified | sound effects (reverb): drawn, locked (`AIMPSkinLayout+Controls.swift`) |
+| provider | `prvReverb` | 10 (10) | reverb (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's reverb (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvSpeed` | 10 (10) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTempo` | 10 (10) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass` | 10 (10) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |

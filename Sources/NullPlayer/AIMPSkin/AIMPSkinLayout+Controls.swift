@@ -108,17 +108,10 @@ extension AIMPSkinLayout {
 
     /// A key that asks for what NullPlayer does not do: an AIMP action it has no counterpart for
     /// (Bento's Convert and Help), or something in a form NullPlayer does not open (M5's lyrics
-    /// window, its tray mini player's pages); a knob or slider on a sound effect NullPlayer lacks
-    /// (Kantaris-Teyp's speakers' BASS and ENHANCER: `prvTrueBass`, `prvEnhancer`), drawn but not
-    /// turned; a key bound to a pin of AIMP's own that nothing here answers (the WMP skins' library
+    /// window, its tray mini player's pages); a key bound to a pin of AIMP's own that nothing here answers (the WMP skins' library
     /// `MLTable.GroupMode` view switch, their playlist tab arrows `PlaylistTabs.ScrollUp`). Keys a
     /// script drives (bound to the skin's own providers, or with handlers) are never so.
     static func unavailable(_ control: AIMPSkinControl, index: AIMPSkinIndex) -> Bool {
-        if case .provider(let provider?)? = control.input.moves, provider.isSoundEffect { return true }
-        // A key naming such an effect as its hint picks it for another control to turn (Vega
-        // MP-120's program keys 1-6: echo, reverb, flanger, chorus, bass, enhancer).
-        if case .key(let key) = control.kind, key.isKey, let source = control.bindings["Hint"]?.source,
-           AIMPSkinProvider(source).isSoundEffect { return true }
         guard case .key(let key) = control.kind, key.isKey, control.input.onMouseUp == nil else { return false }
         switch control.input.press {
         case .action(let action)?: return !action.isHandled
@@ -318,9 +311,7 @@ extension AIMPSkinLayout {
                 : control.input.source.flatMap { p in skin.index.counterModule(p).map { flow.value(p, "Position") / Double($0 - 1) } }
                 ?? host.player.value(for: flow.provider(control))
             let kind: AIMPSkinTarget.Kind = slider.isSeek ? .seek : .slider(provider: flow.provider(control), vertical: slider.isVertical)
-            // A sound effect NullPlayer lacks (Hameleon's CHORUS, ECHO…) is drawn at rest, not dragged.
-            let locked = flow.provider(control)?.isSoundEffect == true
-            return (.slider(slider, fraction: fraction, thumb: flow.image(slider.thumb)), locked ? [] : target(name, kind))
+            return (.slider(slider, fraction: fraction, thumb: flow.image(slider.thumb)), target(name, kind))
         }
     }
 
@@ -456,11 +447,10 @@ extension AIMPSkinLayout {
         let provider = flow.provider(control)
         let positions = max(1, frames - 1)
         let frame = AIMPSkinFormat.integer((flow.host.player.value(for: provider) * Double(positions - 1)).rounded())
-        // A sound effect NullPlayer lacks (Pioneer CT-F1000's FLANGER and CHORUS) is drawn, not turned.
-        // So is a strip whose last frame is no mask grey by angle (in colour, or flat): a level icon,
+        // A strip whose last frame is no mask grey by angle (in colour, or flat) is drawn, not turned: a level icon,
         // every frame a picture (WMP12 SB's speaker over its volume, laid over its mute switch,
         // which takes the click).
-        guard let provider, provider != .position, !provider.isSoundEffect, masked,
+        guard let provider, provider != .position, masked,
               source.flatMap(AIMPSkinProvider.init(player:)) != nil else { return (.frame(frame), []) }
         // Hit only on its mask's drawn pixels, as AIMP reads a turn only there: a ring's clear middle
         // lets clicks through to the keys inside it (Crysis 2 Nanosuite's transport cluster, ringed

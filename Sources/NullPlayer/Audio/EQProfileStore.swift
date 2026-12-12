@@ -93,7 +93,7 @@ final class EQProfileStore {
     static let shared = EQProfileStore()
     static let enabledKey = "eqProfilesEnabled"
 
-    /// Playback Options ▸ EQ Profiles. Off: no assigned profile applies; assignments are kept.
+    /// Playback ▸ Effects ▸ EQ Profiles. Off: no assigned profile applies; assignments are kept.
     var isEnabled: Bool {
         get { defaults.object(forKey: Self.enabledKey) as? Bool ?? true }
         set {

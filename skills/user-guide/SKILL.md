@@ -551,11 +551,21 @@ other local effects are not.
     kick keeps it
 - **Fade on Pause/Resume** (on by default): pause and resume fade over 0.3 s instead of cutting off.
   The play/pause state changes at once; only the sound fades
-- **Volume Normalization**: Consistent loudness (-14dB target)
-- **Reference Tuning**: Pitch-shift playback to a different reference frequency. Presets for Off, 432 Hz, 440 Hz, and a Custom… dialog (source/target Hz, ±2400 cents). Applies to local files and HTTP streams; unavailable while casting because remote renderers have no local audio graph to insert the pitch shifter into. Persists across launches; the CLI also accepts `--tuning`, `--tuning-source`, and `--tuning-offset-cents` as session-only overrides.
-- **Playback Speed**: Tempo-preserving speed control from `0.25×` to `4.0×`, with presets plus Custom…. Applies to local files and HTTP streams; unavailable while casting. Persists across launches.
-- **SRS**: **WOW Effect** (stereo widening) and **TruBass** (bass enhancement), each Off / 25% / 50% / 75% / 100%, plus a **Headphones** toggle that tunes TruBass for headphones (off = normal speakers). App-wide in every skin, shared with a `.wmz`'s SRS controls, persisted across launches, unavailable while casting. DSP: `../wmp-skin-guide/reference/audio-enhancements.md`.
-- **EQ Profiles ▸**: **Enabled** (on/off for assigned EQ profiles; unavailable while casting), **Unassign Profile ▸**, **Remove All Assignments…** and **Equalizer Studio…**; see *EQ Profiles* above.
+- **Effects ▸**: everything that processes the playing signal, in every skin family; also in the
+  player's right-click menu, and AIMP skins' `acMainDSPManagerSoundEffects` opens it:
+  - **EQ Profiles ▸**: **Enabled** (on/off for assigned EQ profiles; unavailable while casting), **Unassign Profile ▸**, **Remove All Assignments…** and **Equalizer Studio…**; see *EQ Profiles* above.
+  - **SRS**: **WOW Effect** (stereo widening) and **TruBass** (bass enhancement), each Off / 25% / 50% / 75% / 100%, plus a **Headphones** toggle that tunes TruBass for headphones (off = normal speakers). App-wide in every skin, shared with a `.wmz`'s SRS controls, persisted across launches, unavailable while casting. DSP: `../wmp-skin-guide/reference/audio-enhancements.md`.
+  - **Reference Tuning**: Pitch-shift playback to a different reference frequency. Presets for Off, 432 Hz, 440 Hz, and a Custom… dialog (source/target Hz, ±2400 cents). Applies to local files and HTTP streams; unavailable while casting because remote renderers have no local audio graph to insert the pitch shifter into. Persists across launches; the CLI also accepts `--tuning`, `--tuning-source`, and `--tuning-offset-cents` as session-only overrides.
+  - **Playback Speed**: Tempo-preserving speed control from `0.25×` to `4.0×`, with presets plus Custom…. Applies to local files and HTTP streams; unavailable while casting. Persists across launches.
+  - **Volume Normalization**: Consistent loudness (-14dB target)
+  - **Echo**, **Reverb**, **Flanger**, **Chorus**: each a submenu with **On** and its settings as
+    labelled groups. Echo: Mix 25/50/75%, Delay 50/125/250/500 ms, Feedback Low/Medium/High. Reverb:
+    Mix, Room (Small Room, Medium Hall, Large Hall, Cathedral: Apple's presets). Flanger: Mix, Speed
+    Slow/Medium/Fast, Depth Low/High, Feedback Low/High. Chorus: Mix, Speed, Depth. An effect's title
+    is ticked while it is on. All four are off until turned on, unavailable while casting, persist
+    across launches, and are what
+    an AIMP skin's Echo, Reverb, Flanger and Chorus knobs turn (the knob is the Mix, 0 off).
+  - **Sound Effects Off**: turns the four off, keeping their settings.
 - **Balance**: Stereo pan submenu (slider plus Left / Center / Right presets), backed by `engine.balance` and mirrored by the classic Balance Slider sprite. Gives Original and Original-Metal UI and menu-only/Compact workflows access to balance without a face slider. Persists across launches.
 - **Save State on Quit**: Restores window layout, audio/EQ state, and playlist contents, but not the selected track, seek position, or playing state. See `../app-state/SKILL.md` for the complete persistence and reset policy.
 
