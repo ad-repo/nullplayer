@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A74.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A76.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -784,3 +784,40 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
         one skin with all four), the Effects menu above holds every option it lists and sets every parameter in every family (checked in
         Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
         shows it applied.
+- **A74. An AIMP 3.0 skin's own spectrum, and the picture its bars show** (row 102). Closed
+  2026-12-12. Not a coordinate flip: ABP Black has two spectra, AIMP's own `Spectrum` (135x67,
+  rising) and under it `SpectrumClone1` (`ClassSpectrum`, 135x16, `Orientation=1`, its reflection).
+  An object with no `[CustomObjects]` class fell through to its picture as a key, so only the
+  hanging reflection drew. AIMP's own `Spectrum` is now read as `ClassSpectrum` is
+  (`AIMPSkinAIMP3.Kind`), as AIMP 2's already was. Its bars reveal the `<name>Peaks` picture where
+  the skin has one, else `Color`: AIMP 5.40's capture in the 2026-12-11 pairing
+  (`AIMPOracle/pairs/2026-12-11-corpus`, a 60 Hz tone) draws ABP Black's bar in `SpectrumPeaks`'s
+  own greys, (23,22,22) down to (15,16,15), not `Color`'s (84,80,84), and ABP White's pale, not its
+  orange `Color`. `Orientation=1` hangs the bars and keeps the picture as stored
+  (`Spectrum.hangs`, no longer a whole-control `flipY`): AIMP's reflection is darkest at its top, as
+  `SpectrumClone1Peaks` is stored. Left to right is low to high frequency in both, so nothing is
+  mirrored. Seen live on ABP Black playing music (`03-funkorama.mp3`); test
+  `testAIMPsOwnSpectrumDrawsItsPeaksPictureAndHangsWithoutFlipping`. Reach (AIMP 3.0 skins with
+  their own `Spectrum`, or a `<name>Peaks` picture) not measured.
+  The row as it stood: 102. **ABP Black's bottom-left spectrum is drawn upside down, and maybe mirrored** (the user's
+      report on ABP Black AIO v.1.3 (`.acs3`), 2026-12-12; seen on other skins too, not named). The
+      bars hang from the top of the display instead of rising from its bottom, and may run high to low
+      frequency left to right. Suspected: a coordinate flip (a skin's top-left origin against macOS's
+      bottom-left) in the spectrum's drawing for this skin's form. Not yet measured. **Done when** the
+      display is checked against AIMP 5.40 under Wine on ABP Black playing music, NullPlayer draws it
+      the same way up and the same way round, and the other skins showing it are found and match.
+- **A75. The visualization's on state as a gate** (row 71). Closed 2026-12-12.
+  `prvVisual.DisplayValue` read as a number is whether the skin's visualization display runs a mode
+  (`AIMPSkinSource.visualizationOn`, from `AIMPSkinState.script.visualMode`): 0 while off, AIMP 5.40's
+  default (A58), 1 once Spectrum, Oscilloscope or VU Meters is chosen. A4's `VisualIcon` (`not
+  Value`) shows while off and hides then. A link feeding a `SpectrumDisplay`'s `DisplayValue` from
+  it draws as before: a spectrum draws the live levels, not that number. Test
+  `testDisplayValueReadsWhetherAModeRuns`. Not seen live: A4's visualization key lit, but no
+  visualization form opened in the debug build (2026-12-12), and what AIMP reads there for a chosen
+  mode was not captured under Wine.
+  The row as it stood: 71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
+      `Visibility` reads 0 (78 skins), which matches AIMP 5.40's default, its visualization off (A58);
+      a mode chosen from the display's menu does not raise it yet.
+      Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
+      a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
+      Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.

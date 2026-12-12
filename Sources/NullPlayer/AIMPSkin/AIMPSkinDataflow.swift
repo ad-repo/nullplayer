@@ -273,6 +273,7 @@ struct AIMPSkinDataflow {
         // totals and groups: the skin's read-outs of them read nothing.
         case .table, .text: return 0
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
+        case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.
         case .commutator(let name):
             return memo.cached(\.values, name, depth: depth) { commutatorValue(name, depth: depth) }

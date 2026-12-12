@@ -277,14 +277,15 @@ extension AIMPSkinPainter {
         for i in 0..<columns {
             let level = Self.band(i, of: columns, in: levels)
             var height = (rect.height * CGFloat(min(1, max(0, level)))).rounded()
-            let column = CGRect(x: rect.minX + CGFloat(i) * (width + indent), y: rect.maxY - height, width: width, height: height)
+            if lit != nil { height = (height / segment).rounded(.down) * segment }
+            let column = CGRect(x: rect.minX + CGFloat(i) * (width + indent), y: spectrum.hangs ? rect.minY : rect.maxY - height,
+                                width: width, height: height)
             guard let lit else {
                 context.fill(column)
                 continue
             }
-            height = (height / segment).rounded(.down) * segment
             context.saveGState()
-            context.clip(to: CGRect(x: column.minX, y: rect.maxY - height, width: column.width, height: height))
+            context.clip(to: column)
             canvas.drawUpright(lit, in: rect)
             context.restoreGState()
         }

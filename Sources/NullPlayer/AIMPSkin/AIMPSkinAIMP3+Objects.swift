@@ -72,10 +72,10 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .animator
             spec.interval = interval
             bind(AIMPFormRole.mainForm, "Visible", "Accessibility")
-        case .spectrum(let peaks, let indent, let colour, let flipped, let masked):
+        case .spectrum(let peaks, let indent, let colour, let hangs, let masked):
             var bars = Spec(name: name, placement: spec.placement)
             bars.type = .spectrum
-            (bars.columns, bars.columnsIndent, bars.flipped) = (peaks, indent, flipped)
+            (bars.columns, bars.columnsIndent, bars.hangs) = (peaks, indent, hangs)
             // With `SkinHitTestMask` 1 the picture is the bars, lit up to each one's level and see-through
             // elsewhere (GREEX's fifty spectra a pixel apart, black bars smeared into one shape over
             // its blue display; Aero Style's dark bars on glass): no backdrop, no `Color`.
@@ -83,8 +83,14 @@ extension AIMPSkinAIMP3.Shape {
                 bars.peakColumns = name
                 return [bars]
             }
-            // Its picture is the empty display; the bars are `Color` (a Delphi colour), `Peaks` of them.
-            bars.color = colour.map(AIMPSkinColor.argb(delphi:))
+            // Its picture is the empty display; the bars are `Peaks` columns of `<name>Peaks`, the
+            // display lit, where the skin has one (AIMP 5.40 on ABP Black: its dark gradient, not
+            // `Color`'s grey), else `Color` (a Delphi colour).
+            if picture(name + "Peaks") != nil {
+                bars.peakColumns = name + "Peaks"
+            } else {
+                bars.color = colour.map(AIMPSkinColor.argb(delphi:))
+            }
             return backed(bars)
         case .coverArt:
             var cover = Spec(name: name, placement: spec.placement)

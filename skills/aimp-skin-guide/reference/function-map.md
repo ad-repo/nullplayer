@@ -219,7 +219,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvVolume.Progress` | 132 (329) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvVisual.DisplayValue` | 78 (220) | the visualization's on state | mappable | unverified | a key or display shown by it (`Visibility`) reads 0, as with AIMP's default, its visualization off; a mode picked from the display's menu does not raise it (`AIMP_TASKS.md` row 71); answered elsewhere in 358 skins |
+| provider | `prvVisual.DisplayValue` | 78 (220) | the visualization display's mode (`AIMPSkinSource.visualizationOn`) | mapped | unverified | 1 while the display runs a mode, 0 while off, AIMP's default (A75); answered elsewhere in 358 skins |
 | provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEqualizer.Preset` | 73 (182) | EQ presets menu; read as text, the preset the EQ is set to (`AudioEngine.matchingEQPreset`, else "Custom") | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP 5.40 names its flat default "General", NullPlayer "Flat" |

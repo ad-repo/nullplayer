@@ -28,6 +28,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     /// nothing (`AIMPSkinDataflow`).
     case table(TablePin)
     case libraryScanning
+    /// `prvVisual.DisplayValue` as a number: whether the visualization display runs a mode
+    /// (`AIMPVisualMode`, off until chosen, as AIMP's is). A4's placeholder icon shows while it is 0.
+    case visualizationOn
     /// A text of NullPlayer's own, 0 as a number. Empty where it has none: the library's grouping
     /// preset (its browser shows its own), the playing track's live lyrics line (Soot shows it
     /// blurred over the cover while it is not empty; read as "0", that was always). Its one
@@ -193,6 +196,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("MLTable", "count"): return .table(.count)
         case ("MLTable", "duration"): return .table(.duration)
         case ("MLTable", "size"): return .table(.size)
+        case ("prvVisual", "displayvalue"): return .visualizationOn
         // An action's `Action` read as a value: whether it can be taken now, always 1.
         case (let action, "action") where action.hasPrefix("ac"): return .value(1)
         default: break

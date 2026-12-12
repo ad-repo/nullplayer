@@ -162,7 +162,7 @@ extension AIMPSkinDataflow {
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
         case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count),
-             .libraryScanning, .commutator, .concatenator, .counter, .equalizerBand:
+             .libraryScanning, .visualizationOn, .commutator, .concatenator, .counter, .equalizerBand:
             return nil
         }
     }
