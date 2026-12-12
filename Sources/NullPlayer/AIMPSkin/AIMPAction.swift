@@ -42,7 +42,8 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     case unknown(String)
 
     /// An action only a press of the user's may ask for: quitting, writing to the clipboard, taking
-    /// tracks out of the playlist or adding them to it, and opening a dialog, a panel or Finder. A
+    /// tracks out of the playlist or adding them to it, recording (its permission prompt, its tag
+    /// dialog), and opening a dialog, a panel or Finder. A
     /// skin's frame, timer and load scripts run unasked, and may not, or a timer could open a panel
     /// on every tick; nor may the handlers the pointer runs passing over a control (entering,
     /// moving, leaving).
@@ -53,7 +54,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
              .playlistQueueSelected, .playlistInsertAfterPlaying, .playableFileQueue,
              .playerJumpToTime, .playlistSave, .mainAddPlaylist, .mainOpenPlaylist, .playlistShowSelectedFile,
              .playerOpenFiles, .playerOpen, .mainOpenFiles, .playlistAddFiles, .playlistAddFolder, .mainOpenFolderInNewPlaylist, .playlistAddURL,
-             .musicLibraryAddFiles, .playlistOpenFolderWithSelectedFile: true
+             .musicLibraryAddFiles, .playlistOpenFolderWithSelectedFile, .playerRadioCapture: true
         default: false
         }
     }
@@ -83,7 +84,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// dimmed and says so (`AIMPSkinLayout.unavailable`).
     var isHandled: Bool {
         switch self {
-        case .playerRadioCapture, .unknown: false
+        case .unknown: false
         default: true
         }
     }
@@ -186,6 +187,8 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         "acCopyTo": .playlistShowSelectedFile, "acMLPlaySelectedFiles": .playlistPlayFocused,
         "acPlaylistAddSelectedToBookmarks": .playlistQueueSelected, "acMainBookmarksManager": .mainShowMusicLibrary,
         "acMLReloadTagsForAllFiles": .libraryRefresh, "acPlaylistReloadFromPreimage": .libraryRefresh,
+        // AIMP's capture of one track is NullPlayer's one recorder (`AudioRecorder`).
+        "acPlayerRadioCaptureSingleTrack": .playerRadioCapture,
         "acMainOpenFolder": .playlistAddFolder, "acPlayerCrossMixing": .crossfade, "acPlayerAutoJumpToNextTrack": .gapless,
         "acOptionHotkeys": .options, "acOptionLangs": .options,
         // AIMP's Minimize to tray (GrooveM2's menu item, Soot's key) is Minimize All; rationale in docs/aimp/control-assignments.md.

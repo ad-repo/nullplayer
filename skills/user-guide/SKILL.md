@@ -376,6 +376,22 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
 
+### Recording (AIMP skins)
+
+An AIMP skin's Record key records whatever NullPlayer plays (local files, streams, radio, video
+audio), with the EQ and effects, at a fixed level whatever the volume. The key lights while
+recording. Record again, or Stop, ends it: the recording is encoded and the tag editor opens, with
+an Add to Library checkbox. The player menu's **Recording** submenu sets it all up before you
+record:
+- **File Type** (MP3, AAC, FLAC, Apple Lossless) and **Bitrate** (MP3 320/256/192/128, AAC
+  256/192/128; greyed out for the lossless types, which keep the recording exactly);
+- **Cassette Effect** (Off, Light, Medium, Heavy): makes the recording sound like a cassette, more
+  worn the heavier it is, with **Tape Hiss** and **Wow & Flutter** each switchable;
+- **Remove Hiss** (Off, Light, Medium, Heavy): for recording a real tape;
+- **Save To:** the folder recordings go in, `~/Music/NullPlayer Recordings/` until you choose one.
+
+Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
+
 ## Command Line (CLI)
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and

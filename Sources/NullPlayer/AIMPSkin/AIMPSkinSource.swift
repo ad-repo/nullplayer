@@ -69,11 +69,13 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case equalizerPreset
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
-        /// An action's `Action` read as a value: whether it can be taken now. 1, but for radio
-        /// capture, which NullPlayer never offers (M5 shows its seek bar while `acPlayerStopAtEnd`
-        /// can be, and its radio row only while `acPlayerRadioCapture` can). A player pin, not a
-        /// constant: scripts read it through the host too (`AIMPSkinHostState.pin`).
-        case actionAvailable(Bool)
+        /// An action's `Action` read as a value: whether it can be taken now, always 1 (M5 shows its
+        /// seek bar while `acPlayerStopAtEnd` can be, and its radio row while `acPlayerRadioCapture`
+        /// can). A player pin, not a constant: scripts read it through the host too
+        /// (`AIMPSkinHostState.pin`).
+        case actionAvailable
+        /// `acPlayerRadioCapture`'s `State`: on while `AudioRecorder` records.
+        case recording
         /// Whether the playing track's waveform is worked out (M5 swaps its plain seek bar for the wave one).
         case waveformEnabled
         /// NullPlayer's window for a form the skin does not draw (`AIMPFormRole.isOpen`).
@@ -130,9 +132,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("acPlayerRepeat", "state"), ("acPlayerRepeatPlaylist", "state"): self = .repeatAll
             case ("acMainStayOnTop", "state"): self = .stayOnTop
             case ("acPlayerPlayPause", "state"): self = .playing
+            case ("acPlayerRadioCapture", "state"), ("acPlayerRadioCaptureSingleTrack", "state"): self = .recording
             case ("prvPlayingFileInfo", "waveformenabled"): self = .waveformEnabled
-            case (let action, "action") where action.hasPrefix("ac"):
-                self = .actionAvailable(AIMPAction(action) != .playerRadioCapture)
+            case (let action, "action") where action.hasPrefix("ac"): self = .actionAvailable
             case ("acPlayerVolumeMute", "state"): self = .muted
             case ("acEqualizerSwitch", "state"): self = .equalizerOn
             // NullPlayer's windows, under whatever prefix the skin gives them (`TA2066_PlaylistWindow`).

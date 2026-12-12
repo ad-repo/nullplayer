@@ -58,7 +58,8 @@ struct AIMPSkinHostState: Sendable {
         case .balance: return player.balance * 100
         case .playState: return Double(player.playState.rawValue)
         case .playing: return player.playState == .playing ? 1 : 0
-        case .actionAvailable(let available): return available ? 1 : 0
+        case .actionAvailable: return 1
+        case .recording: return player.recording ? 1 : 0
         case .waveformEnabled: return player.waveform.isEmpty ? 0 : 1
         case .timeOfDay: return Double(player.timeOfDay)
         case .duration: return Double(player.durationSeconds)
@@ -185,6 +186,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var stayOnTop = false
     var muted = false
     var eqEnabled = false
+    var recording = false
     var playlistVisible = false
     var libraryVisible = false
     /// How many tracks have started and finished, for `OnTrackStarted`/`OnTrackFinished` handlers.

@@ -348,6 +348,12 @@ class ContextMenuBuilder {
 
         menu.addItem(NSMenuItem.separator())
 
+        // The Record key's settings, in the one family with a Record key (`AudioRecorder`).
+        if wm.uiMode.controllerFamily == .aimp {
+            menu.addItem(MainActor.assumeIsolated { AudioRecorder.settingsMenuItem() })
+            menu.addItem(NSMenuItem.separator())
+        }
+
         let rememberState = NSMenuItem(title: "Save State on Quit", action: #selector(MenuActions.toggleRememberState), keyEquivalent: "")
         rememberState.target = MenuActions.shared
         rememberState.state = AppStateManager.shared.isEnabled ? .on : .off

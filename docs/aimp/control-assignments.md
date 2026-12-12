@@ -14,8 +14,9 @@ take no click.
 *Proposed default* is a suggestion only; the maintainer decides. **Assigned 2026-12-11: the
 maintainer took every proposed default** ("your proposals work for me"); *Status* is what the wiring
 did with each (`feature/aimp-control-defaults`). A row marked **not wired** waits on a decision or a
-measurement, as its status says. Recording and the four sound effects (Echo, Reverb, Flanger,
-Chorus) are deferred as backlog rows 67 and 69. True Bass and Enhancer reuse the existing WOW unit
+measurement, as its status says. The four sound effects (Echo, Reverb, Flanger, Chorus) are
+deferred as backlog row 69. Recording, deferred as row 67, was assigned 2026-12-12: Record records
+whatever NullPlayer plays, after the EQ and effects, and Stop opens the tag dialog (A72). True Bass and Enhancer reuse the existing WOW unit
 (`WMPWOWController`: TruBass level and WOW level). A default marked *(new)* needed a small
 NullPlayer feature that did not exist yet; every other default uses one that does.
 
@@ -23,7 +24,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
-| `acPlayerRadioCapture` | 599 (2371) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | default | deferred: row 67 |
+| `acPlayerRadioCapture` | 599 (2371) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
 | `acOptionShutdown` | 465 (998) | nothing | AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down | open the Sleep Timer menu (timed / end of track / end of queue) | default | wired |
 | `acPlaylistNext` | 137 (324) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | next track | default | wired |
 | `acPlaylistPrev` | 135 (318) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | previous track | default | wired |
@@ -75,7 +76,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlayerPauseOnNextTrack` | 4 (32) | nothing |  | Sleep Timer: pause at end of current track (toggle) | default | wired |
 | `acPlaylistAddSelectedToQueue` | 6 (10) | nothing |  | Add to Queue (selected) | default | wired |
 | `acPlaylistPlayFocusedItem` | 4 (4) | nothing |  | play the selected track | default | wired |
-| `acPlayerRadioCaptureSingleTrack` | 3 (9) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | default | deferred: row 67 |
+| `acPlayerRadioCaptureSingleTrack` | 3 (9) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
 | `acPlaylistPlayPrevious` | 3 (4) | nothing |  | previous track | default | wired |
 | `acFormsToggleTrayControlVisibility` | 2 (2) | nothing |  | Compact Mode toggle | Minimize All (2026-12-11) | wired: an alias of `acMainMinimize` (`AIMPAction`); Compact Mode stays off under AIMP skins |
 | `acMainDSPManagerSilenceRemover` | 2 (4) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | toggle Gapless Playback | default | wired |

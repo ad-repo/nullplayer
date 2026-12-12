@@ -117,7 +117,7 @@
 		<true/>
 	</dict>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>NullPlayer captures its own audio to cast it with the visualization.</string>
+	<string>NullPlayer captures its own audio to cast it with the visualization and to record it.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_googlecast._tcp</string>

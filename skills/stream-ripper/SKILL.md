@@ -161,6 +161,10 @@ Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
   `MediaLibrary.addTracks`. With both boxes, the add waits for the panel to close (Save or Cancel),
   so the split reads the edited tags.
 
+`RipTagsPanel(addToLibraryKey:)` adds its own Add to Library checkbox (the recorder's,
+`audio-system` § *Recording*): it starts from that UserDefaults key and saves to it, and a Save with
+it ticked adds the file. Without the key (every rip) the panel is unchanged.
+
 ## Debugging a live defect
 
 Read **live-ui-testing** first, and `winamp-modern-skin-guide/reference/harness.md` § *Debugging a

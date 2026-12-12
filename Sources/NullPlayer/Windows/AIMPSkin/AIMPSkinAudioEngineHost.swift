@@ -108,8 +108,9 @@ final class AIMPSkinAudioEngineHost {
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
         // EQ Profiles switched from its menu or the Studio, or SRS from Playback Options, while
-        // stopped: the EQ Profiles key and the True Bass and Enhancer knobs follow.
-        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange].map { name in
+        // stopped: the EQ Profiles key and the True Bass and Enhancer knobs follow. A recording's
+        // start lands after the permission prompt: the Record key follows.
+        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .audioRecorderStateChanged].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { onBackgroundUpdate() }
             }
@@ -118,8 +119,10 @@ final class AIMPSkinAudioEngineHost {
         playbackDidChange()
     }
 
-    /// The session is over: stop following the library's scan and the appearance.
+    /// The session is over: stop following the library's scan and the appearance, and end a
+    /// recording, which no other family has a key for.
     func stop() {
+        AudioRecorder.shared.stop()
         scanObserver.map(NotificationCenter.default.removeObserver)
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
@@ -199,6 +202,7 @@ final class AIMPSkinAudioEngineHost {
         player.stayOnTop = WindowManager.shared.isAlwaysOnTop
         player.muted = heldMute != nil
         player.eqEnabled = engine.isEQEnabled()
+        player.recording = AudioRecorder.shared.isRecording
         player.playlistVisible = WindowManager.shared.isPlaylistVisible
         player.libraryVisible = WindowManager.shared.isMediaLibraryVisible
         player.equalizerVisible = WindowManager.shared.isEqualizerVisible
@@ -408,6 +412,8 @@ final class AIMPSkinAudioEngineHost {
 
     /// One of AIMP's named actions.
     private func perform(_ action: AIMPAction, window: NSWindow?) {
+        // Stop ends a recording too, a video's included, as a deck's Stop does.
+        if action == .playerStop { AudioRecorder.shared.stop() }
         // While a video is the active playback, the transport keys act on it, as NullPlayer's own
         // windows' do (`WindowManager.perform`): they started or paused the audio beside it.
         if WindowManager.shared.isVideoActivePlayback, let transport = Self.videoTransport(action) {
@@ -437,6 +443,7 @@ final class AIMPSkinAudioEngineHost {
         case .mainMinimize: WindowManager.shared.miniaturizeAllManagedWindows()
         case .mainStayOnTop: WindowManager.shared.isAlwaysOnTop.toggle()
         case .equalizerSwitch: engine.setEQEnabled(!engine.isEQEnabled())
+        case .playerRadioCapture: AudioRecorder.shared.toggle()
         case .mainOpenFiles: MenuActions.shared.openFile()
         case .mainDSPManager, .mainDSPManagerEQ: WindowManager.shared.toggleEqualizer()
         case .playerSeekForward, .playerSeekBackward:

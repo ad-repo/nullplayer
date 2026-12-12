@@ -565,9 +565,11 @@ extension AIMPSkinMainView {
         }
     }
 
-    /// NullPlayer's menu, under the skin's companion windows when it has any.
+    /// NullPlayer's menu, under the skin's companion windows when it has any, with the Record
+    /// key's settings.
     func contextMenu() -> NSMenu {
         let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        menu.insertItem(AudioRecorder.settingsMenuItem(), at: max(0, menu.numberOfItems - 2))
         let extra = delegate?.companionMenuItems() ?? []
         guard !extra.isEmpty else { return menu }
         menu.insertItem(.separator(), at: 0)

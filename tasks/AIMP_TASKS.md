@@ -205,10 +205,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
     459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
     220V AIO v1.0.0, 3,5''.
-67. **Recording the playing stream** (`acPlayerRadioCapture`, 599 skins (2,371); `…SingleTrack` 3),
-    the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
-    keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
-    Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
 68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
     `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
     NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
