@@ -299,14 +299,18 @@ enum PlaylistMenuBuilder {
         return urls
     }
 
-    /// Save the queue as an extended M3U (`Playlist.m3u(for:)`).
-    static func promptSaveQueue() {
+    /// Save the queue as an extended M3U (`Playlist.m3u(for:)`). A write that fails is handed to
+    /// `onWriteError` (the menu's own save is silent, as it always was).
+    static func promptSaveQueue(onWriteError: (Error) -> Void = { _ in }) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.init(filenameExtension: "m3u")!]
         panel.nameFieldStringValue = "playlist.m3u"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? Playlist.m3u(for: WindowManager.shared.audioEngine.playlist)
-            .write(to: url, atomically: true, encoding: .utf8)
+        do {
+            try Playlist.m3u(for: WindowManager.shared.audioEngine.playlist).write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            onWriteError(error)
+        }
     }
 
     // MARK: - Queue edits both views make

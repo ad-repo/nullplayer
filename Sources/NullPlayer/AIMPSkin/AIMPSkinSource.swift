@@ -153,6 +153,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         }
     }
 
+    /// The player's knobs and EQ pins a skin may declare under the same name (`PlayerPin`).
+    private static let playerKnobs: Set<String> = ["prvSpeed", "prvTempo", "prvPitch", "prvTrueBass", "prvEnhancer", "prvEqualizer"]
+
     private static func rest(_ source: String, _ pin: String, names: AIMPSkinIndex.Names) -> AIMPSkinSource {
         // A form's window is not maximized (Sony Media Tower Reborn's restore glyph showed). A list's
         // totals are the list's, though the skin names an item after it (Dark Blocks' `Playlist`), as
@@ -191,7 +194,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("MLTable", "size"): return .table(.size)
         default: break
         }
-        if let player = PlayerPin(source, pin) { return .player(player) }
+        // A knob's provider the skin declares is the skin's own counter: its pins are read below.
+        let declaredKnob = names.providers[source] != nil && Self.playerKnobs.contains(source)
+        if !declaredKnob, let player = PlayerPin(source, pin) { return .player(player) }
         if source == "prvEqualizer", pin.lowercased().hasPrefix("band"), let band = Int(pin.dropFirst(4)) {
             return .equalizerBand(aimp: band)
         }

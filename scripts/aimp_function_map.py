@@ -60,6 +60,7 @@ NOTES = [
  ("action", "*Bookmark*", ("Add to Queue / the library window", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks")),
  ("action", "acPlayableFileSetMark*", ("`TrackRatingService`", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears")),
  ("action", "acPlayerJumpToTime", ("a typed time (`AIMPSkinAudioEngineHost.askJumpToTime`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("action", "acPlaylistFindNewFiles", ("library rescan (`MediaLibrary.rescanWatchFolders`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acPlaylist*", ("the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acMainOpenPlaylist", ("open playlist (`PlaylistMenuBuilder.promptLoadPlaylist`)", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("action", "acMainOpenFolder", ("the playlist's Add Directory… (`PlaylistMenuBuilder.promptAddDirectory`): adds", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),

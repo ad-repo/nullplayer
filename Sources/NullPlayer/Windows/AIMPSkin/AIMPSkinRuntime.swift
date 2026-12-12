@@ -192,6 +192,17 @@ final class AIMPSkinRuntime {
     private var attached: [WeakView] = []
     private struct WeakView { weak var view: AIMPSkinMainView? }
 
+    /// The quick search key in a window with no search box: the playlist's, in another window that
+    /// draws the playlist (a companion form's). False when none does.
+    func beginPlaylistSearch(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.beginSearch(of: .playlist) }
+    }
+
+    /// Show Playing in a window with no playlist of its own: the window that draws the playlist does it.
+    func showPlayingRow(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.showPlayingRow() }
+    }
+
     func attach(_ view: AIMPSkinMainView) {
         attached.removeAll { $0.view == nil || $0.view === view }
         attached.append(WeakView(view: view))

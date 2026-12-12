@@ -23,9 +23,15 @@ UTF16 = {'.lng', '.ini'}
 
 def decode(data, ext):
     if ext in UTF16:
+        # As `INIFile+AIMP`: a byte-order mark decides, else little-endian, whatever the first character.
         if data[:2] in (b'\xff\xfe', b'\xfe\xff'): return data.decode('utf-16', errors='replace')
-        if data[1:2] == b'\x00': return data.decode('utf-16-le', errors='replace')
+        return data.decode('utf-16-le', errors='replace')
     return data.decode('utf-8', errors='replace')
+
+
+def unescape(name):
+    # The TSV's skin field escapes a backslash, tab and newline (AIMPStaticDemandTests); the dump folder keeps the name.
+    return re.sub(r'\\(.)', lambda m: {'t': '\t', 'n': '\n'}.get(m.group(1), m.group(1)), name)
 
 
 def main():
@@ -37,6 +43,7 @@ def main():
         next(f)
         for line in f:
             skin, _sha, _ms, kind, feature, implemented, _count = line.rstrip('\n').split('\t')
+            skin = unescape(skin)
             if kind in ('action', 'provider', 'menu'):
                 indexed[skin].add(feature.split('.')[0])
             if kind == 'form' and implemented == 'no':

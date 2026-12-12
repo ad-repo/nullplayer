@@ -11,7 +11,11 @@ extension AIMPSkinAudioEngineHost {
         case .playerStopAtEnd: toggleEndOfTrack(.stop)
         case .playerPauseOnNextTrack: toggleEndOfTrack(.pause)
         case .playerJumpToTime: askJumpToTime()
-        case .playlistSave: PlaylistMenuBuilder.promptSaveQueue()
+        case .playlistSave: PlaylistMenuBuilder.promptSaveQueue { error in
+            // The panel has closed: say why, so the user can choose another destination.
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
         case .playlistClear: engine.clearPlaylist()
         case .playlistReverse: engine.reversePlaylist()
         case .playlistSortByArtist: engine.sortPlaylist(by: .artist)

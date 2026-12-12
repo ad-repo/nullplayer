@@ -104,9 +104,11 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         let engine = WindowManager.shared.audioEngine
         let wow = engine.wmpWOWController
         let (enabled, level, bass) = (wow.enabled, wow.level, wow.bassLevel)
+        // The levels first: the setters keep them while the flag is off, and the flag last.
         defer {
-            wow.setMenuLevel(enabled ? bass : 0, wow: false)
-            wow.setMenuLevel(enabled ? level : 0, wow: true)
+            wow.setBassLevel(bass)
+            wow.setLevel(level)
+            wow.setEnabled(enabled)
         }
         XCTAssertNotEqual(engine.state, .playing, "nothing playing: no tick redraws the skin")
         var refreshed = 0

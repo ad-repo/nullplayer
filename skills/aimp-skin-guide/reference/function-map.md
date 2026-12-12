@@ -116,7 +116,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayableFileSetMark5` | 17 (33) | `TrackRatingService` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): stars; 0 clears |
 | action | `acPlaylistAddSelectedToBookmarks` | 17 (58) | Add to Queue / the library window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has no bookmarks |
 | action | `acPlaylistAddURL` | 17 (31) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlaylistFindNewFiles` | 17 (43) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
+| action | `acPlaylistFindNewFiles` | 17 (43) | library rescan (`MediaLibrary.rescanWatchFolders`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acMainShowPlaylist` | 15 (22) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayableFileFindInML` | 13 (19) | opens the library (`WindowManager.showMediaLibrary`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); the browser is not yet pointed at the track |
 | action | `acQueueManager` | 13 (34) | the playlist window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer's queue is the playlist |

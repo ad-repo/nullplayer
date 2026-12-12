@@ -493,14 +493,13 @@ extension AIMPSkinMainView {
         case .options: contextMenu().popUp(positioning: nil, at: point, in: self)
         case .optionSkins: ContextMenuBuilder.buildAIMPSkinsMenu().popUp(positioning: nil, at: point, in: self)
         case .visualNext, .visualPrev: runtime?.stepVisual(by: action == .visualNext ? 1 : -1)
+        // With no search box in this window, the playlist's, in whichever window draws the playlist.
         case .searchQuick, .searchAdvanced:
-            guard let box = inputFrame?.targets.first(where: { if case .search = $0.kind { true } else { false } }),
-                  case .search(let list) = box.kind else { return }
-            search.begin(list, in: box.rect)
+            if !beginSearch() { _ = runtime?.beginPlaylistSearch(except: self) }
         case .optionShutdown: ContextMenuBuilder.buildSleepTimerMenu().popUp(positioning: nil, at: point, in: self)
         case .optionPlugins: ContextMenuBuilder.buildVisualizationsMenu().popUp(positioning: nil, at: point, in: self)
         case .soundEffectsMenu: ContextMenuBuilder.buildSRSMenu().popUp(positioning: nil, at: point, in: self)
-        case .playlistShowPlayable: showPlayingRow()
+        case .playlistShowPlayable: if !showPlayingRow() { _ = runtime?.showPlayingRow(except: self) }
         case .playlistCrop: commands?.cropSelection(nil)
         case .playlistSelectAll: commands?.selectAll(nil)
         case .playlistPlayFocused: commands?.playSelected(nil)
@@ -513,14 +512,26 @@ extension AIMPSkinMainView {
         }
     }
 
+    /// Begins the quick search on this window's search box, the playlist's or a library's (`list`
+    /// nil: any). False with none.
+    func beginSearch(of list: AIMPSkinList? = nil) -> Bool {
+        guard let box = inputFrame?.targets.lazy.compactMap({ target -> (list: AIMPSkinList, rect: CGRect)? in
+            if case .search(let found) = target.kind, list == nil || found == list { (found, target.rect) } else { nil }
+        }).first else { return false }
+        search.begin(box.list, in: box.rect)
+        return true
+    }
+
     /// AIMP's Show Playing: the skin's playlist selects the playing track and scrolls the least that
-    /// shows it, as a key moving the selection there would.
-    private func showPlayingRow() {
-        guard let rows = shownPlaylistRows else { return }
+    /// shows it, as a key moving the selection there would. False when this window draws no playlist.
+    func showPlayingRow() -> Bool {
+        guard let rows = shownPlaylistRows else { return false }
         delegate?.playlistCommands.refreshRows?()
         let shown = host.playlistIndices(matching: skinState.lists.playlistSearch)
-        guard let at = shown.firstIndex(of: host.player.playlistIndex) else { return }
-        skinState.lists.reveal(at, shown: shown, visible: rows.visible)
+        if let at = shown.firstIndex(of: host.player.playlistIndex) {
+            skinState.lists.reveal(at, shown: shown, visible: rows.visible)
+        }
+        return true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
