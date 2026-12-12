@@ -136,7 +136,8 @@ NOTES = [
  ("action", "acMainDSPManagerVolumeNormalization", ("ReplayGain (`AudioEngine+TrackEnd`)", "mappable", "unverified", "")),
  ("action", "acMainDSPManager*", ("—", "gap", "unverified", "DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover)")),
  ("action", "*Bookmark*", ("—", "gap", "unverified", "AIMP bookmarks")),
- ("provider", "prvBookmarks*", ("—", "gap", "unverified", "AIMP bookmarks")),
+ # Where no key acts on it: a key's press or right click is the playlist menu (the assignment above), a read is 0.
+ ("provider", "prvBookmarks*", ("—", "gap", "unverified", "read where no key acts on it, which reads 0; on a key it opens the playlist menu (the maintainer's assignment)")),
  ("provider", "prvVisual.DisplayValue", ("the visualization display's mode (`AIMPSkinSource.visualizationOn`)", "mapped", "unverified", "1 while the display runs a mode, 0 while off, AIMP's default (A75)")),
  ("provider", "prvVisual.ContextMenu", ("visualization menu", "partial", "unverified", "a right-click on a skin's visualization opens NullPlayer's player menu")),
  ("provider", "prvVisual*", ("visualization window (`visualizations`)", "mappable", "unverified", "")),

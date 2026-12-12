@@ -25,7 +25,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
-| `acPlayerRadioCapture` | 599 (2371) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
+| `acPlayerRadioCapture` | 599 (2373) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
 | `acOptionShutdown` | 465 (998) | nothing | AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down | open the Sleep Timer menu (timed / end of track / end of queue) | default | wired |
 | `acPlaylistNext` | 137 (324) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | next track | default | wired |
 | `acPlaylistPrev` | 135 (318) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | previous track | default | wired |
@@ -35,7 +35,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acHelp` | 56 (130) | nothing (marked won't) | AIMP's help file | About nullPlayer | default | wired |
 | `acPlaylistNew` | 57 (109) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | Clear playlist | default | wired |
 | `acUtilsAudioConverter` | 40 (66) | nothing | Utilities ▸ Audio Converter (seen in AIMP 5.40's main menu) | Show in Finder (the playing file) | default | wired |
-| `acVisualFullScreen` | 37 (85) | nothing |  | open the Visualizations window full screen | default | wired |
+| `acVisualFullScreen` | 37 (83) | nothing |  | open the Visualizations window full screen | default | wired |
 | `acSendToAudioConverter` | 31 (73) | nothing |  | Show in Finder (the selected file) | default | wired; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | `acPlayerStopAtEnd` | 29 (242) | nothing |  | Sleep Timer: stop at end of current track (toggle) | default | wired |
 | `acOptionPlugins` | 23 (47) | nothing (marked won't) | AIMP plugins | open the Visualizations menu | default | wired |
@@ -55,7 +55,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlaylistFindNewFiles` | 17 (43) | nothing |  | Refresh Library | default | wired |
 | `acQueueManager` | 13 (34) | nothing |  | show/hide the Playlist window (NullPlayer's queue is the playlist) | default | wired |
 | `acMainOpenFolder` | 9 (15) | nothing |  | Add folder… | default | wired |
-| `acPlayableFileFindInML` | 13 (19) | nothing |  | Show in Library Browser (playing) | default | partly: opens the library; the browser cannot yet be pointed at one track |
+| `acPlayableFileFindInML` | 12 (18) | nothing |  | Show in Library Browser (playing) | default | partly: opens the library; the browser cannot yet be pointed at one track |
 | `acPlaylistRename` | 11 (24) | nothing (marked won't) |  | no-op (one playlist): leave dimmed | default | left dimmed, as proposed |
 | `acPlaylistReverse` | 11 (24) | nothing |  | reverse the playlist order | default | wired |
 | `acMainBookmarksManager` | 5 (7) | nothing | AIMP bookmarks | show the Library window | default | wired |
@@ -63,7 +63,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acMainDSPManagerVolumeNormalization` | 9 (16) | nothing |  | toggle Volume Normalization | default | wired |
 | `acPlaylistDeleteAll` | 18 (34) | nothing |  | Clear playlist | default | wired |
 | `acMainDSPManagerSoundEffects` | 8 (12) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | open the WOW/TruBass (SRS) settings | the Effects menu (2026-12-12) | wired |
-| `acMainOpenFolderInNewPlaylist` | 7 (10) | nothing |  | Add folder… replacing the playlist | default | wired |
+| `acMainOpenFolderInNewPlaylist` | 8 (12) | nothing |  | Add folder… replacing the playlist | default | wired |
 | `acPlayableFileFolder` | 7 (22) | nothing |  | Show in Finder (playing) | default | wired |
 | `acPlaylistRemoveSelectedFromQueue` | 7 (14) | nothing |  | leave dimmed (no separate queue) | default | left dimmed, as proposed |
 | `acMainDSPManagerCrossMixing` | 6 (13) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | toggle Sweet Fades (crossfade) | default | wired |
@@ -77,11 +77,11 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlayerPauseOnNextTrack` | 4 (32) | nothing |  | Sleep Timer: pause at end of current track (toggle) | default | wired |
 | `acPlaylistAddSelectedToQueue` | 6 (10) | nothing |  | Add to Queue (selected) | default | wired |
 | `acPlaylistPlayFocusedItem` | 4 (4) | nothing |  | play the selected track | default | wired |
-| `acPlayerRadioCaptureSingleTrack` | 3 (9) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
+| `acPlayerRadioCaptureSingleTrack` | 3 (5) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
 | `acPlaylistPlayPrevious` | 3 (4) | nothing |  | previous track | default | wired |
 | `acFormsToggleTrayControlVisibility` | 2 (2) | nothing |  | Compact Mode toggle | Minimize All (2026-12-11) | wired: an alias of `acMainMinimize` (`AIMPAction`); Compact Mode stays off under AIMP skins |
 | `acMainDSPManagerSilenceRemover` | 2 (4) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | toggle Gapless Playback | default | wired |
-| `acPlayableFileAddBookmark` | 2 (10) | nothing | AIMP bookmarks | Add to Queue (playing) | default | wired |
+| `acPlayableFileAddBookmark` | 2 (9) | nothing | AIMP bookmarks | Add to Queue (playing) | default | wired |
 | `acPlayableFileDeletePhysically` | 2 (2) | nothing |  | no-op: never delete files from a skin key | default | left dimmed, as proposed |
 | `acPlaylistCopySelectedToClipboard` | 2 (2) | nothing |  | copy the selected tracks' paths (new) | default | wired |
 | `acPlaylistDeleteNonSelected` | 3 (3) | nothing |  | remove all but the selected tracks | default | wired |
@@ -89,7 +89,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acVisualNormal` | 2 (4) | nothing |  | leave full screen in the Visualizations window | default | wired |
 | `acCopyTo` | 1 (1) | nothing |  | Show in Finder (selected) | default | wired |
 | `acMLGroupingTreeDeleteSelected` | 1 (1) | nothing |  | no-op: never delete files from a skin key | default | left dimmed, as proposed |
-| `acMLPlaySelectedFiles` | 1 (6) | nothing |  | play the selected track | default | wired |
+| `acMLPlaySelectedFiles` | 1 (4) | nothing |  | play the selected track | default | wired |
 | `acMLReloadTagsForAllFiles` | 1 (1) | nothing |  | Refresh Library | default | wired; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | `acPlayerAutoJumpToNextTrack` | 1 (1) | nothing |  | toggle Gapless Playback | default | wired |
 | `acPlayerCrossMixing` | 1 (1) | nothing |  | toggle Sweet Fades (crossfade) | default | wired |
@@ -104,8 +104,8 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
-| `prvBookmarks.ContextMenu` | 366 (427) | nothing | AIMP bookmarks | playlist menu | default | wired |
-| `prvPlaylistManager.Action` | 269 (382) | nothing (marked won't) |  | show/hide the Playlist window | default | wired |
+| `prvBookmarks.ContextMenu` | 2 (3) | nothing | AIMP bookmarks | playlist menu | default | wired |
+| `prvPlaylistManager.Action` | 269 (381) | nothing (marked won't) |  | show/hide the Playlist window | default | wired |
 | `prvVisual.ContextMenu` | 243 (1325) | partly | a right-click on a skin's visualization opens NullPlayer's player menu; answered elsewhere in 3 skins | open the Visualizations menu (engine, presets) | default | wired |
 | `prvEcho.Action` | 211 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | wired (A73) |
 | `prvReverb.Action` | 208 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | wired (A73) |
@@ -114,7 +114,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `prvTrueBass.Action` | 160 (220) | nothing | the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1 in AIMP 5.40; NullPlayer draws it locked | WOW **TruBass** level (`WMPWOWController.setBassLevel`) | default | wired |
 | `prvEnhancer.Action` | 149 (210) | nothing | Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40; NullPlayer draws it locked (`AIMPSkinLayout+Controls.swift`) | WOW level (`WMPWOWController.setLevel`) | default | wired |
 | `prvChorus.Action` | 138 (168) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | wired (A73) |
-| `prvEqualizer.Preset` | 73 (182) | nothing | sound effects | EQ preset menu | default | wired as a key (the preset menu); a display of the preset's name still reads empty |
+| `prvEqualizer.Preset` | 315 (666) | nothing | sound effects | EQ preset menu | default | wired as a key (the preset menu); a display of the preset's name still reads empty |
 | `prvEqualizer` | 53 (112) | nothing | sound effects | EQ on/off | default | no assignment needed (2026-12-11, A63): an index miscount, fixed in A66; scripts' `FindObject('prvEqualizer')` and its `Curve`/`Preset` keys are answered |
 | `prvEqualizer.Band1` | 522 (608) | nothing | sound effects; answered elsewhere in 494 skins | NullPlayer EQ band (as the skins that already bind `prvEqualizer.Band1`) | default | wired: read by other providers (0–100) |
 | `prvEqualizer.Band8` | 524 (612) | nothing | sound effects; answered elsewhere in 496 skins | NullPlayer EQ band (as the skins that already bind `prvEqualizer.Band8`) | default | wired: read by other providers (0–100) |
@@ -170,28 +170,28 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
-| `pmMainMenu` | 429 (858) | partly | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
-| `pmPlaylistTabs` | 420 (600) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
+| `pmMainMenu` | 429 (852) | partly | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
+| `pmPlaylistTabs` | 420 (593) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
 | `pmJump` | 1 (1) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | jump to track: the playlist's search field (new) | default | wired |
 | `(unnamed)` | 357 (549) | partly | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
-| `pmDisplay` | 355 (2779) | partly |  | time display menu: Elapsed / Remaining (exists in the player menu) | the visualization display's menu (2026-12-11: the proposal misread the name) | wired: `pmDisplay` is the `PopupMenu` of a skin's `VisualDisplay` and level meters (4X, -Flo-4K, Kenwood KX-800), and AIMP 5.40 opens its visualization menu there; it opens the display's modes, then NullPlayer's Visualizations menu |
+| `pmDisplay` | 355 (2774) | partly |  | time display menu: Elapsed / Remaining (exists in the player menu) | the visualization display's menu (2026-12-11: the proposal misread the name) | wired: `pmDisplay` is the `PopupMenu` of a skin's `VisualDisplay` and level meters (4X, -Flo-4K, Kenwood KX-800), and AIMP 5.40 opens its visualization menu there; it opens the display's modes, then NullPlayer's Visualizations menu |
 | `pmPlaylistList` | 1 (3) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
-| `pmQuickOptions` | 313 (598) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | NullPlayer's player menu | default | wired; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
+| `pmQuickOptions` | 313 (597) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | NullPlayer's player menu | default | wired; questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | `unavailable` | 287 (532) | nothing (marked won't) | an AIMP 3.0 or AIMP 2 key's menu resolved to one NullPlayer has nothing like | NullPlayer's player menu | default | wired |
-| `pmMLGroupingPresets` | 266 (559) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
-| `pmMLGroupingTree` | 266 (269) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
-| `pmMLTable` | 266 (295) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
-| `pmMLDelete` | 264 (285) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
-| `pmMLTableViews` | 217 (307) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `pmMLGroupingPresets` | 51 (111) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `pmMLGroupingTree` | 52 (54) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `pmMLTable` | 57 (77) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `pmMLDelete` | 50 (55) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `pmMLTableViews` | 33 (46) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
 | `pmUtilities` | 138 (208) | nothing | AIMP's: Tag Editor, Audio Converter | menu: Edit Tags… (`EditTagsPanel`), Show in Finder | default | wired |
 | `pmStopOptions` | 1 (1) | nothing | opens the player menu today | Sleep Timer menu | default | wired |
 | `pmOpenVariants` | 1 (1) | partly |  | menu: Add files… / Add folder… / Open playlist… | default | wired |
-| `EqualiserToneControlMenu` | 5 (9) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
-| `pmMLTabs` | 3 (8) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
+| `EqualiserToneControlMenu` | 2 (3) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
+| `pmMLTabs` | 2 (4) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
 | `pmNewPlaylist` | 3 (8) | partly |  | playlist menu (one playlist) | default | wired |
 | `pmTray` | 3 (4) | partly |  | NullPlayer's player menu | default | as before: NullPlayer's player or playlist menu |
-| `EqualiserTone2ControlMenu` | 1 (2) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
-| `EqualiserTone5ControlMenu` | 1 (2) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
+| `EqualiserTone2ControlMenu` | 1 (1) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
+| `EqualiserTone5ControlMenu` | 1 (1) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
 | `ToneControlMenu` | 1 (2) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`); answered elsewhere in 1 skins | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |
 | `pmMisc` | 1 (1) | partly | not opened where a `ContextMenu` action takes the control's right click; answered elsewhere in 404 skins | the skin's own menu (open it on right-click) | default | as before: NullPlayer's player or playlist menu |
 | `pmPlayingFileBookmarks` | 1 (1) | partly |  | playlist menu | default | wired |
