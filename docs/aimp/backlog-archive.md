@@ -584,7 +584,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
 - **A65. The AIMP tests put windows on the user's screen** (row 92). Closed 2026-12-12. The form-window, docking and library-host tests order their windows in at alpha 0 (the
   materializer's form windows set to 0 after each `update`, before the run loop draws them), and the
-  surface-routing tests build `AIMPSkinMainWindowController(showsLoader: false)`: the 88 × 88 panel a
+  surface-routing tests build `AIMPSkinMainWindowController(loader: nil)`: the 88 × 88 panel a
   full run flashed mid-screen was `SkinLoadingOverlay`, held by `present` and by the controller's
   `SkinLoadTask`. Measured as the row says, a 5 ms window-list poll over a whole `swift test --filter
   AIMP` run (557 tests): 30 visible `xctest` windows before, none after (every window it lists has
