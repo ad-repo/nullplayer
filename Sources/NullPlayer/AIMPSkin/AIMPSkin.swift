@@ -20,7 +20,7 @@ struct AIMPSkin: Sendable {
         /// is `Win_1`).
         let role: Role
         /// False for a form NullPlayer has its own window for (Acubens' visualization): it shows
-        /// only while docked.
+        /// only while docked; undocked, NullPlayer's window stands for it (`AIMPSkinDataflow.standIn`).
         var opensWindow = true
         /// The form AIMP's equalizer action shows, which then stands for NullPlayer's equalizer
         /// window: an AIMP 3.0 skin's floating `EqualizerFrame` (Crysis 2 Nanosuite). Other skins'

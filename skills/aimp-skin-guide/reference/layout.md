@@ -426,7 +426,11 @@ bound to the form's `Visible` show and hide it in place, and the form opens no w
 while its form does, so a form that starts hidden (`InitialVisible` False on its `Schema.xml` entry:
 Telos's equalizer over its transport panel, LX-tix's playlist over its track details) leaves its room
 to the rest until its key shows it; a site that holds no form (its form a window, or
-`InitialDocked` False) is hidden (A4 3.2's library site left its playlist off the window). `ContentExtends`
+`InitialDocked` False) is hidden (A4 3.2's library site left its playlist off the window). A form
+NullPlayer keeps its own window for (the visualization, the library) opens no window of the skin's,
+so while its site does not hold it nothing draws it: a key bound to its `Visible` opens NullPlayer's
+window and lights while that window is open (`AIMPSkinDataflow.standIn`; A4's visualization key,
+its site `InitialDocked` False, opens the analyzer). `ContentExtends`
 (l, t, r, b) lays the form out that far past the site, which clips it: the docked form's own window
 frame falls outside. A form docked in a site starts shown or hidden as its `Schema.xml` entry's `InitialVisible`
 says, also one NullPlayer has its own window for (Telos's lyrics column stays closed: its player

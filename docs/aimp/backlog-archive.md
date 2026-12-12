@@ -812,9 +812,11 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   default (A58), 1 once Spectrum, Oscilloscope or VU Meters is chosen. A4's `VisualIcon` (`not
   Value`) shows while off and hides then. A link feeding a `SpectrumDisplay`'s `DisplayValue` from
   it draws as before: a spectrum draws the live levels, not that number. Test
-  `testDisplayValueReadsWhetherAModeRuns`. Not seen live: A4's visualization key lit, but no
-  visualization form opened in the debug build (2026-12-12), and what AIMP reads there for a chosen
-  mode was not captured under Wine.
+  `testDisplayValueReadsWhetherAModeRuns`. Not seen live: A4's `VisualizationForm` is drawn only
+  docked, and its site starts undocked, so the icon is never on screen in NullPlayer. Its key lit and
+  did nothing; it now opens NullPlayer's analyzer and lights while that is open
+  (`AIMPSkinDataflow.standIn`, seen live on A4, 2026-12-12). What AIMP reads for a chosen mode was not
+  captured under Wine.
   The row as it stood: 71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
       `Visibility` reads 0 (78 skins), which matches AIMP 5.40's default, its visualization off (A58);
       a mode chosen from the display's menu does not raise it yet.

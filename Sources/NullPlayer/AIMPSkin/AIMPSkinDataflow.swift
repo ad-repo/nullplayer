@@ -70,6 +70,16 @@ struct AIMPSkinDataflow {
         return state.script[form].docked ?? skin.index.sites[site]?.initiallyDocked ?? false
     }
 
+    /// The role whose NullPlayer window stands for form `name`: one NullPlayer keeps its own window
+    /// for, which the skin shows only docked, while its site does not hold it (A4's
+    /// `VisualizationForm`, its site `InitialDocked` False). Nothing draws it then, so its key opens
+    /// NullPlayer's window (`AIMPSkinRuntime.toggle`) and its `Visible` reads that window's.
+    func standIn(for name: String) -> AIMPFormRole? {
+        guard skin.companions.contains(where: { $0.name == name && !$0.opensWindow }), !isDocked(name) else { return nil }
+        let role = AIMPFormRole(name)
+        return role.hasWindow ? role : nil
+    }
+
     /// The item `name` sits in now.
     func parent(of name: String) -> String? { state.script[name].parent ?? skin.index.parentOf[name] }
 
@@ -138,6 +148,7 @@ struct AIMPSkinDataflow {
         // columns when the playlist opens or closes.
         if let site = skin.index.sites[name], !(isDocked(site.form) && isVisible(site.form, depth: depth + 1)) { return 0 }
         if let set = state.script[name].visible { return set ? 1 : 0 }
+        if let role = standIn(for: name) { return role.isOpen(in: host.player) ? 1 : 0 }
         return nil
     }
 
