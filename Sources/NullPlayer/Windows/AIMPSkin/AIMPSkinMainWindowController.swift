@@ -616,7 +616,9 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? {
         guard runtime != nil else { return nil }
         playlistMenu.window = window
-        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow)
+        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow) { [weak self] action in
+            self?.runtime?.perform(.action(action))
+        }
     }
 
     var playlistCommands: AIMPSkinPlaylistMenuTarget { playlistMenu }

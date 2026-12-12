@@ -144,7 +144,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
         let display = try XCTUnwrap(frame.target(at: CGPoint(x: 100, y: 20)))
         XCTAssertEqual(display.name, "Display")
         XCTAssertTrue(display.kind.movesWindow, "a press on the panel moves the window")
-        XCTAssertEqual(display.rightClick, .menu(nil), "a menu NullPlayer has none like: the player's")
+        XCTAssertEqual(display.rightClick, .menu(.visualization), "the visualization display's menu, as AIMP 5.40 opens it")
         let artist = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 60)))
         XCTAssertEqual(artist.name, "Artist")
         XCTAssertTrue(artist.kind.movesWindow)
@@ -154,6 +154,46 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(add.kind, .menu(.add), "a key opens its menu on a left click")
         XCTAssertFalse(add.kind.movesWindow)
         XCTAssertNil(add.rightClick)
+    }
+
+    /// A panel bound to the visualization's `ContextMenu` key keeps that menu as its right click, the
+    /// press that the key's own `Action` gives it turning into a face (not a menu on the left button).
+    @MainActor func testAContextMenuKeyOnAPanelKeepsItsMenuOnTheRightButton() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <controls>
+            <control class="Panel" name="Display"><properties>
+              <property name="Bindings"><link Source="prvVisual" SourcePin="ContextMenu" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="200,40"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let display = try XCTUnwrap(frame.target(at: CGPoint(x: 100, y: 20)))
+        XCTAssertEqual(display.name, "Display")
+        XCTAssertTrue(display.kind.movesWindow, "a left press on a panel moves the window")
+        XCTAssertEqual(display.rightClick, .menu(.visualization), "the visualization menu stays on the right button")
+    }
+
+    /// A skin's own counter named like a player provider (`prvBookmarks`) keeps its reset on the right
+    /// click: the player's menu applies only to a name the skin does not declare.
+    @MainActor func testADeclaredCounterKeepsItsContextMenuReset() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <controls>
+            <control class="Button" name="Marks"><properties>
+              <property name="Bindings"><link Source="prvBookmarks" TargetPin="ContextMenu" Expression="0"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="20,20"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, schema: #"<providers><provider name="prvBookmarks" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider></providers>"#)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let marks = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 10)))
+        XCTAssertEqual(marks.rightClick, .counter(name: "prvBookmarks", step: AIMPSkinStep("0")))
     }
 
     /// Keys sharing one rect, each shaped by its mask, show the tooltip of the key a click there

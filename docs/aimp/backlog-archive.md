@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A57.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A60.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -440,3 +440,39 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-11: `scripts/aimp_function_map.py` (the generator, its `notes` table) regenerates
   the map's 422 rows byte-identical from the kept inputs (`AIMPCorpus/function-map-849f97d1/`);
   `reference/harness.md` § *Corpus measurement* says how.
+- **A57. Smaller mappable actions**, by reach: `acPlaylistShowPlayable` 85 (scroll to the playing
+  track), `acVisualFullScreen` 37, playlist save and open (`acPlaylistSave` 22,
+  `acPlaylistSaveAsTrackList` 19, `acMainAddPlaylist` 17, `acMainOpenPlaylist` 5), ratings
+  (`acPlayableFileSetMark0`–`5`, 18), the queue (`acQueueManager` 15,
+  `acPlaylistRemoveSelectedFromQueue` 7, `acQueueClear` 6, `acPlaylistAddSelectedToQueue` 4),
+  `acMainOpenFolder` 13, `acPlayableFileFindInML` 13, `acMainDSPManagerVolumeNormalization` 9.
+  Closed 2026-12-11: wired as the maintainer assigned them (`docs/aimp/control-assignments.md`,
+  `feature/aimp-control-defaults`); the queue removes stay dimmed, as assigned (NullPlayer's queue
+  is the playlist). The function map has 238 mapped rows, from 122.
+- **A58. The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
+  5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
+  Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
+  **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
+  picture is what AIMP draws while its visualization is off, and off is its default. The display's
+  right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
+  Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
+  display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
+  (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
+  both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
+  as AIMP, with its analyser as a choice, or the analyser as now.
+  Closed 2026-12-11: the maintainer chose AIMP's behaviour. A skin's visualization display is off
+  until chosen (`AIMPSkinRuntime`: `.off` where no choice is kept for the skin), so it shows the
+  skin's picture; its right-click menu lists (disabled), Spectrum, Oscilloscope and VU Meters, the
+  one in use ticked and kept per skin, above NullPlayer's Visualizations menu
+  (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`). The display's own
+  `PopupMenu`, `pmDisplay`, opens that menu, as AIMP 5.40's does (corrected from Elapsed / Remaining,
+  a misreading of the name, at the maintainer's word).
+- **A59. Show Playing from a companion-window playlist does nothing** (CodeRabbit on #979; 2026-12-11).
+  The key on the main deck reaches `showPlayingRow` on the deck, which has no playlist, so the
+  companion playlist stays where it was (`AIMPSkinMainView+Mouse`; `AIMPSkinRuntime.perform` sends
+  the action to the deck). **Done when** the key selects and scrolls to the playing row in the view
+  that holds the playlist, with that view's row metrics; the embedded playlist is unchanged.
+  Closed 2026-12-11 (PR #988, CodeRabbit round): with no playlist in the window, Show Playing and the
+  quick search key go to the window that draws the playlist (`AIMPSkinRuntime.showPlayingRow(except:)`,
+  `beginPlaylistSearch(except:)`); `AIMPSkinCrossWindowKeysTests` fails without it. Its scroll still
+  ignores group headers: row 91.

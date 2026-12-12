@@ -101,13 +101,17 @@ final class AIMPSkinRuntime {
         self.player = player
         self.records = records
         matchPlaylist()
-        state.script.visualMode = records?.visualMode ?? .spectrum
+        // AIMP 5.40's visualization is off until chosen: a skin's visualization display shows its
+        // own picture (4X's triangle, Kantaris's "AIMP PLAYER"; AIMP_TASKS.md row 81).
+        state.script.visualMode = records?.visualMode ?? .off
         state.script.config = records?.config ?? [:]
     }
 
     /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
-    func stepVisual(by steps: Int) {
-        let mode = state.script.visualMode.stepped(by: steps)
+    func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }
+
+    /// What the visualization screen draws (its right-click menu), kept for the skin.
+    func setVisual(_ mode: AIMPVisualMode) {
         state.script.visualMode = mode
         records?.setVisualMode(mode)
     }
@@ -187,6 +191,17 @@ final class AIMPSkinRuntime {
     private var views: [AIMPSkinMainView] { attached.compactMap(\.view) }
     private var attached: [WeakView] = []
     private struct WeakView { weak var view: AIMPSkinMainView? }
+
+    /// The quick search key in a window with no search box: the playlist's, in another window that
+    /// draws the playlist (a companion form's). False when none does.
+    func beginPlaylistSearch(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.beginSearch(of: .playlist) }
+    }
+
+    /// Show Playing in a window with no playlist of its own: the window that draws the playlist does it.
+    func showPlayingRow(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.showPlayingRow() }
+    }
 
     func attach(_ view: AIMPSkinMainView) {
         attached.removeAll { $0.view == nil || $0.view === view }
@@ -436,10 +451,10 @@ final class AIMPSkinRuntime {
 
     /// A command the user's input asks of the player directly (a click, a drag, the wheel, a held
     /// key, a list row played), or a script, timer or handler asks for. AIMP's window actions
-    /// (`AIMPSkinMainView.windowActions`) go to the deck's view, which does them as a click on it
+    /// (`AIMPAction.performer`) go to the deck's view, which does them as a click on it
     /// does; the rest go to the player.
     func perform(_ command: AIMPSkinCommand) {
-        if case .action(let action) = command, AIMPSkinMainView.windowActions.contains(action),
+        if case .action(let action) = command, action.performer != .player,
            let deck = views.first(where: { $0.formName == nil }) {
             deck.perform(action)
         } else {

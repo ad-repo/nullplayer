@@ -56,6 +56,31 @@ final class AIMPStaticDemandTests: XCTestCase {
         try (lines.joined(separator: "\n") + "\n").write(toFile: out, atomically: true, encoding: .utf8)
     }
 
+    /// A key on a player pin counts as answered only where its control presses it: a read-only display
+    /// of the same pin (`DisplayValue`) reads 0 here, so it stays unanswered.
+    @MainActor func testAPlayerKeyIsCreditedOnlyWhereTheControlPressesIt() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <controls>
+            <control class="Button" name="Curve"><properties>
+              <property name="Bindings"><link Source="prvEqualizer" SourcePin="Curve" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="20,20"/></properties></control>
+            <control class="TextDisplayEx" name="CurveText"><properties>
+              <property name="Bindings"><link Source="prvEqualizer" SourcePin="Curve" TargetPin="DisplayValue"/></property>
+              <property name="PlaceInfo" margins="0,30,0,0" Size="100,20"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        var rows: [Row] = []
+        Self.features(of: skin) { rows.append($0) }
+        let curve = rows.filter { $0.kind == "provider" && $0.feature == "prvEqualizer.Curve" }
+        XCTAssertTrue(curve.contains(Row(kind: "provider", feature: "prvEqualizer.Curve", implemented: "yes")),
+                      "the button's key opens the equalizer")
+        XCTAssertTrue(curve.contains(Row(kind: "provider", feature: "prvEqualizer.Curve", implemented: "no")),
+                      "the display reads the pin, which is not modelled")
+    }
+
     /// `ac…` and `prv…` names, AIMP's actions and providers: the prefix, then a capital.
     static func isPlayerName(_ name: String, _ prefix: String) -> Bool {
         name.hasPrefix(prefix) && name.dropFirst(prefix.count).first?.isUppercase == true
@@ -75,18 +100,22 @@ final class AIMPStaticDemandTests: XCTestCase {
 
         func action(_ name: String) { emit(Row(kind: "action", feature: name, implemented: yes(AIMPAction(name)?.isHandled ?? false))) }
         // A provider pin is answered when it resolves to something the dataflow models (anything else
-        // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), and is not one of the
-        // sound effects NullPlayer lacks. A sleep timer's time reads 0 (`AIMPSkinHostState`): not answered.
-        func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false) {
+        // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), or a key on it does
+        // something (`keyed`), and is not one of the sound effects NullPlayer lacks. A sleep
+        // timer's time reads 0 (`AIMPSkinHostState`): not answered.
+        func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false, keyed: Bool = false) {
             var answered = moved || pin == "FileInfo"
             if case .value = read {} else if case .player(.sleepTimer) = read {} else { answered = true }
+            // A key on one of the player's pins the maintainer gave a function, where the control's input
+            // uses it (`Input.playerKey`): a read-only link or a script's read of the pin does not.
+            if keyed { answered = true }
             if AIMPSkinProvider(source).isSoundEffect { answered = false }
             emit(Row(kind: "provider", feature: pin.map { "\(source).\($0)" } ?? source, implemented: yes(answered)))
         }
-        func link(_ link: AIMPSkinLink) {
+        func link(_ link: AIMPSkinLink, keyed: Bool = false) {
             guard let source = link.source else { return }
             if isPlayerName(source, "ac") { action(source) }
-            else if isPlayerName(source, "prv") { provider(source, link.pin, read: link.read) }
+            else if isPlayerName(source, "prv") { provider(source, link.pin, read: link.read, keyed: keyed) }
             else if isPlayerName(source, "pm") { menu(source, index.menuNames.contains(source) ? .custom(source) : AIMPSkinPopup(source)) }
         }
         // A call is named with its `()`, so `%Time` (a field) and `%time(…)` (a call) are two rows.
@@ -110,9 +139,16 @@ final class AIMPStaticDemandTests: XCTestCase {
             // A knob's, slider's or EQ band's `Action` link is the provider it moves, and only the first
             // `Action` link is: `Input` reads its movement from that one (`bindings["Action"]`).
             let movesLink = control.bindings.links.firstIndex { $0.target == "Action" }
+            // A link whose player key the control's press or right click runs (`Input.playerKey`).
+            let keys = [control.input.press, control.input.rightClick]
+            func keyed(_ each: AIMPSkinLink) -> Bool {
+                guard let source = each.source, let key = AIMPSkinControl.Input.playerKey(source, each.pin) else { return false }
+                return keys.contains(key)
+            }
             for (position, each) in control.bindings.links.enumerated() {
                 if each.target == "Action", let source = each.source, isPlayerName(source, "prv") {
-                    provider(source, each.pin, read: each.read, moved: position == movesLink && Self.moves(control.input.moves))
+                    provider(source, each.pin, read: each.read, moved: position == movesLink && Self.moves(control.input.moves),
+                             keyed: keyed(each))
                 } else if each.target == "Waveform", each.source == "prvPlayingFileInfo" {
                     // A seek bar drawing the track's waveform (`AIMPSkinLayout+Controls`).
                     provider("prvPlayingFileInfo", each.pin, read: each.read, moved: true)
@@ -121,10 +157,10 @@ final class AIMPStaticDemandTests: XCTestCase {
                     // cover): what its `DisplayValue` link names is answered by the control.
                     provider(source, each.pin, read: each.read, moved: true)
                 } else {
-                    link(each)
+                    link(each, keyed: keyed(each))
                 }
             }
-            control.gates.forEach(link)
+            control.gates.forEach { link($0) }
             // A `PopupMenu` handler's menu; one a binding names is its link's (`link`). A format with no
             // markup (AIMP 3.0, AIMP 2) keeps only the menu it resolved to.
             let named = control.markup.map { AIMPSkinControl.Input.Handlers($0.node.properties).popupMenu } ?? nil
@@ -155,8 +191,8 @@ final class AIMPStaticDemandTests: XCTestCase {
             control.controls.forEach(walk)
         }
         func walk(_ item: AIMPSkinItem) {
-            item.bindings.links.forEach(link)
-            item.gates.forEach(link)
+            item.bindings.links.forEach { link($0) }
+            item.gates.forEach { link($0) }
             item.controls.forEach(walk)
             item.items.forEach(walk)
         }
@@ -182,12 +218,12 @@ final class AIMPStaticDemandTests: XCTestCase {
             case .menu(let popup)?: menu(nil, popup)
             default: break
             }
-            item.state.map(link)
+            item.state.map { link($0) }
             item.items.forEach(walk)
         }
         index.customMenus.values.forEach { $0.items.forEach(walk) }
         for provider in index.providers.values {
-            provider.bindings.links.forEach(link)
+            provider.bindings.links.forEach { link($0) }
             // A concatenator's default template (`%TextValue1`, `AIMPSkinIndex.Provider.defaultTemplate`) is no skin's.
             if provider.kind == .concatenator, let text = provider.template { template(text) }
         }

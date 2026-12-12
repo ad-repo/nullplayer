@@ -7,6 +7,9 @@ extension Notification.Name {
     static let timeDisplayModeDidChange = Notification.Name("timeDisplayModeDidChange")
     static let timeDisplaySettingsDidChange = Notification.Name("timeDisplaySettingsDidChange")
     static let doubleSizeDidChange = Notification.Name("doubleSizeDidChange")
+    /// The SRS (WOW) effect was changed from Playback Options ▸ SRS. Posted for a window that shows
+    /// its levels (an AIMP skin's True Bass and Enhancer knobs); nothing else observes it.
+    static let srsSettingsDidChange = Notification.Name("srsSettingsDidChange")
     /// A Classic skin was applied and every window told to redraw with it (an Original skin posts
     /// `ModernSkinEngine.skinDidChangeNotification`).
     static let classicSkinDidChange = Notification.Name("classicSkinDidChange")
