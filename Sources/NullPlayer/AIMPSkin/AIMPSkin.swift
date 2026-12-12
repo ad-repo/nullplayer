@@ -429,7 +429,9 @@ enum AIMPSkinLoader {
         var forms: [String: AIMPNode] = [:]
         // `Schema.xml` lists the forms; the ones NullPlayer has its own window for stay out, and so
         // does TC-MR2's `Menu`, a popup its MENU key stands in for with NullPlayer's. The skin's own
-        // playlist and library windows open, over NullPlayer's playlist and library.
+        // playlist window opens, over NullPlayer's playlist. A library form never opens as a window:
+        // NullPlayer's library window serves, and its items are `unopened`, so keys bound to it are
+        // inert. A dock site may still hold one in the deck (below).
         // A skin's own cover window (Tascam CD-RW2000's, AIMP-Cassette's) has no NullPlayer twin: it opens.
         // A form the schema lists twice opens once, as its first declaration says.
         for entry in schema?.child("forms")?.children("form") ?? [] {
@@ -438,6 +440,7 @@ enum AIMPSkinLoader {
                   let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
             let role = Self.role(of: form)
+            if role == .library { continue }  // see above
             let title = props["DisplayName"].map { AIMPSkinLanguage.expanded($0, strings: strings) } ?? AIMPFormRole.title(ofForm: name, role: role)
             var companion = AIMPSkin.Companion(name: name, title: title, initiallyVisible: props["InitialVisible"] != "False", role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
@@ -461,12 +464,14 @@ enum AIMPSkinLoader {
             let entry = schema?.child("forms")?.children("form").first {
                 $0["name"]?.caseInsensitiveCompare(name) == .orderedSame
             }
-            var companion = AIMPSkin.Companion(name: name, title: AIMPFormRole.title(ofForm: name, role: role),
+            // Named as `Schema.xml` names it, whatever the site spells: the dock lookups are exact.
+            let spelt = entry?["name"] ?? name
+            var companion = AIMPSkin.Companion(name: spelt, title: AIMPFormRole.title(ofForm: spelt, role: role),
                                                initiallyVisible: entry?.properties["InitialVisible"]?["value"] != "False", role: role)
             companion.opensWindow = false
             companions.append(companion)
-            forms[name] = form
-            return (name, form)
+            forms[spelt] = form
+            return (spelt, form)
         }
         let companionNames = Set(companions.map(\.name))
         let unopened = (schema?.child("forms")?.children("form") ?? []).compactMap { entry -> (name: String, form: AIMPNode?)? in

@@ -336,13 +336,16 @@ quietly taking over. Its `finally` runs whatever happens. Every crawled script f
 ## Playlist and library windows
 
 A skin's playlist form (`PLWin`, `_Playlist_`, `PlaylistWindow`, `PlaylistFrame`, `PlaylistForm`)
-and library form (`MusicLibraryFrame`) open as windows of their own
-(`AIMPSkinFormWindowMaterializer`), standing for NullPlayer's through the shared `SkinSurfaceRouter`
-(the View menu, a restored session and the skin's keys reach the same window): keys bound to the
-form's `Visible` show and hide them, `Maximize` fills the screen. They size from their edges
-where `Schema.xml` gives the form `SizingHitTestAreaWidth`, are no smaller than their docked bars'
-`SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolicy.listRoom`; the other measuring
-thresholds sit beside it).
+opens as a window of its own (`AIMPSkinFormWindowMaterializer`). Its library form (`MusicLibraryFrame`,
+any form whose lists are `MLTable`/`MLGroupingTree`) never does: NullPlayer's own library window
+serves, because a skin's library frame often carries file and transport keys of its own. Only a
+library form docked in the deck stays the skin's, and only while it is docked now, by its site or a
+script's `Dock`/`Undock` (`AIMPSkinSurfaceSource`, `AIMPSkinDataflow.isDocked`). The skin's forms stand for NullPlayer's through the shared
+`SkinSurfaceRouter` (the View menu, a restored session and the skin's keys reach the same window):
+keys bound to the form's `Visible` show and hide them, `Maximize` fills the screen. They size from
+their edges where `Schema.xml` gives the form `SizingHitTestAreaWidth`, are no smaller than their
+docked bars' `SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolicy.listRoom`; the
+other measuring thresholds sit beside it).
 
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one

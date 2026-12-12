@@ -367,7 +367,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// Where the running skin draws `surface`: its forms, its deck, or nowhere (NullPlayer's
     /// window). Every question about a surface reads this one answer.
-    private func source(_ surface: SkinSurface) -> AIMPSkinSurfaceSource { AIMPSkinSurfaceSource(surface, of: runtime?.skin) }
+    private func source(_ surface: SkinSurface) -> AIMPSkinSurfaceSource { AIMPSkinSurfaceSource(surface, flow: runtime?.flow) }
 
     func drawsSurface(_ surface: SkinSurface) -> Bool { source(surface).drawsSurface }
 

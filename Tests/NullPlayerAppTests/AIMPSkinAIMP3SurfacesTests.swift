@@ -27,7 +27,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         guard case .control(let key)? = skin.index.byName["PlsBtn"] else { return XCTFail("no PlsBtn") }
         XCTAssertEqual(key.bindings["Action"]?.source, "PlaylistFrame")
         XCTAssertEqual(key.bindings["Action"]?.pin, "Visibility", "an item of the deck, not NullPlayer's playlist window")
-        guard case .deck(let site) = AIMPSkinSurfaceSource(.playlist, of: skin) else { return XCTFail("not the deck's") }
+        guard case .deck(let site) = AIMPSkinSurfaceSource(.playlist, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("not the deck's") }
         XCTAssertEqual(site, "PlaylistFrame")
     }
 
@@ -48,7 +48,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertTrue(equalizer.standsForEqualizer)
         XCTAssertFalse(equalizer.initiallyVisible)
         XCTAssertEqual(equalizer.declaredPlacement, .init(side: .right, margins: .init(left: 14, top: 11, right: 14, bottom: 0)), "`[EquaForm] Extends` 14,11,14,0")
-        XCTAssertEqual(AIMPSkinSurfaceSource(.equalizer, of: skin).forms.map(\.name), ["EqualizerFrame"])
+        XCTAssertEqual(AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).forms.map(\.name), ["EqualizerFrame"])
         guard case .control(let key)? = skin.index.byName["EQBtn"] else { return XCTFail("no EQBtn") }
         XCTAssertEqual(key.bindings["Action"]?.source, "EqualizerFrame")
         XCTAssertEqual(key.bindings["Action"]?.pin, "Visible")
@@ -58,7 +58,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     func testDockedEqFrameStaysInTheDeck() throws {
         let skin = try Self.skin(equalizerSite: true)
         XCTAssertTrue(skin.companions.isEmpty)
-        guard case .none = AIMPSkinSurfaceSource(.equalizer, of: skin) else { return XCTFail("NullPlayer's equalizer serves") }
+        guard case .none = AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("NullPlayer's equalizer serves") }
     }
 
     /// An AIMP 4 skin's equalizer form is its keys' to show: NullPlayer's equalizer serves beside it.
@@ -68,7 +68,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         let schema = #"<schema><forms><form name="EqualizerFrame" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/></properties></form></forms></schema>"#
         let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("EqualizerFrame.xml", eq)]))
         XCTAssertFalse(skin.companions.isEmpty)
-        guard case .none = AIMPSkinSurfaceSource(.equalizer, of: skin) else { return XCTFail("unchanged: NullPlayer's equalizer") }
+        guard case .none = AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("unchanged: NullPlayer's equalizer") }
     }
 
     /// An AIMP 3.0 deck that says `AllowResizeByWidth` False holds the window to its width, as AIMP

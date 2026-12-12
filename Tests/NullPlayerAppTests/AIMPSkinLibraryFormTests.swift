@@ -1,0 +1,79 @@
+import XCTest
+@testable import NullPlayer
+
+/// An AIMP skin's library form never opens a window of its own: NullPlayer's library window serves
+/// (the skin's frame often carries file and transport keys). Docked in the deck now, it stays the skin's.
+final class AIMPSkinLibraryFormTests: XCTestCase {
+    private static func skin(site: String?, controlName: String = "MusicLibraryFrame") throws -> AIMPSkin {
+        let siteItem = site.map { #"<item class="LayoutDockSite" name="LibrarySite"><properties><property name="ControlName" value="\#(controlName)"/>\#($0)</properties></item>"# } ?? ""
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item>\#(siteItem)</items></layout>"#
+        let library = #"<layout><items><item name="Lists"/><item name="Deck"><properties><property name="Size" value="100,80"/></properties></item></items><controls><control class="Button" name="Open"/><control name="Table" link="MLTable"/></controls></layout>"#
+        let schema = #"<schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/></forms></schema>"#
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("MusicLibraryFrame.xml", library)]))
+    }
+
+    /// The skin's state after a script's `Execute` runs `statements`.
+    private static func flow(_ skin: AIMPSkin, after statements: String = "") throws -> AIMPSkinDataflow {
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>")))
+        return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: engine.state)
+    }
+
+    /// A script's `FindObject('MusicLibraryFrame').Dock` or `.Undock`.
+    private static func dock(_ verb: String) -> String {
+        "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'MusicLibraryFrame'\"/></expr><node text=\"\(verb)\"/></dsgn></callstmt>"
+    }
+
+    func testStandaloneLibraryFormOpensNoWindow() throws {
+        let skin = try Self.skin(site: nil)
+        XCTAssertTrue(skin.companions(.library).isEmpty)
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("NullPlayer's library window serves") }
+    }
+
+    func testStandaloneLibraryFormIsInertAndDoesNotShadowTheMainForm() throws {
+        let skin = try Self.skin(site: nil)
+        XCTAssertTrue(skin.index.elsewhere.contains("MusicLibraryFrame"))
+        XCTAssertTrue(skin.index.elsewhere.contains("Open"))
+        XCTAssertFalse(skin.index.elsewhere.contains("Deck"), "the main form's name is not shadowed by the unopened form")
+    }
+
+    func testDockedLibraryFormStaysInTheDeck() throws {
+        let skin = try Self.skin(site: "")
+        XCTAssertEqual(skin.companions(.library).map(\.opensWindow), [false])
+        XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)).forms.map(\.name), ["MusicLibraryFrame"])
+    }
+
+    func testLibrarySiteStartingUndockedLeavesNullPlayersWindow() throws {
+        let skin = try Self.skin(site: #"<property name="InitialDocked" value="False"/>"#)
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("NullPlayer's library window serves") }
+    }
+
+    /// A library form docked at the start, undocked by a script, is NullPlayer's to show: the deck no
+    /// longer draws it, and nothing else could open it, as it has no window of its own.
+    func testLibraryFormUndockedByAScriptLeavesNullPlayersWindow() throws {
+        let skin = try Self.skin(site: "")
+        guard case .forms = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("docked: the deck's") }
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin, after: Self.dock("Undock"))) else {
+            return XCTFail("undocked by a script: NullPlayer's library window serves")
+        }
+    }
+
+    /// The row 94 case: a library site that starts undocked and a script docks it.
+    func testLibraryFormDockedByAScriptIsTheDecksAgain() throws {
+        let skin = try Self.skin(site: #"<property name="InitialDocked" value="False"/>"#)
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("starts undocked") }
+        let docked = try Self.flow(skin, after: Self.dock("Dock"))
+        XCTAssertTrue(docked.isDocked("MusicLibraryFrame"))
+        XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: docked).forms.map(\.name), ["MusicLibraryFrame"])
+    }
+
+    /// A dock-only form spelt in the site other than in `Schema.xml` keeps the schema's name, which the
+    /// dock lookups are exact about (`FindObject('MusicLibraryFrame').Dock`).
+    func testDockOnlyLibraryFormKeepsTheSchemasSpelling() throws {
+        let skin = try Self.skin(site: #"<property name="InitialDocked" value="False"/>"#, controlName: "musiclibraryframe")
+        XCTAssertEqual(skin.companions(.library).map(\.name), ["MusicLibraryFrame"])
+        XCTAssertNotNil(skin.index.siteOf["MusicLibraryFrame"])
+        XCTAssertTrue(try Self.flow(skin, after: Self.dock("Dock")).isDocked("MusicLibraryFrame"))
+    }
+}
