@@ -72,8 +72,8 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 ### Not ranked by reach (92–93)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Numbers 87–91 are
-skipped here: 88–91 are on `feature/aimp-corpus-pairing`, and 87 is not assigned on either branch.
+not a skin), and 93's reach is not yet measured (not seen on a corpus skin). Rows 88, 89 and 91 are below (90 is closed, A59); 87 was never
+assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
     "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
@@ -110,42 +110,42 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
     keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
     Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
-68. **AIMP's scheduler as the sleep timer** (mappable to `SleepTimerManager`): `acOptionShutdown` 465
-    (998), `prvSleepTime.Flashing` 158, `pmStopOptions` 112 (opens the player menu),
-    `acPlayerStopAtEnd` 29, `acPlayerPauseOnNextTrack` 4; the timer's read-out reads 0
-    (`AIMPSkinHostState`). What `acOptionShutdown` opens in AIMP is unverified. Samples: 220V AIO
+68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
+    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
+    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
+    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
+    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
     v1.0.0, 4X, 8-bit v21.
-69. **The sound-effect knobs** (gap): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvTrueBass`
-    160, `prvEnhancer` 149, `prvChorus` 138 (their `Action` pins). Seen in AIMP 5.40: the wheel over
-    IZOT's `TrueBassSlider…` sets `[AIMPSoundOut.DSP] TrueBass` 0 → 0.1, and Kenwood KX-800's ENHANCER
-    knob sets `Enhancer`. NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait
-    on effects in the audio engine.
+69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap, **deferred** by the maintainer,
+    2026-12-11): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvChorus` 138 (their `Action`
+    pins). NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait on effects in
+    the audio engine. True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and Kenwood
+    KX-800) are the WOW effect's TruBass and WOW levels now (the maintainer's assignment,
+    2026-12-11, `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+    `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
-71. **The visualization's state and menu**: `prvVisual.DisplayValue` gating a key's or display's
-    `Visibility` reads 0 (78 skins; the displays it feeds draw NullPlayer's analyzer, 358 skins);
-    `prvVisual.ContextMenu` (243) opens the player menu, not a visualization menu. Samples: -Flo-4K,
-    A4, Ace of Hz; 4X, 7themes.
-72. **EQ values a skin reads**: `prvEqualizer.Curve` 174 (an `EqualizerDisplay`'s `Action`, not
-    followed; the curve is drawn), `prvEqualizer.Preset` 73 (EQ profiles), a band read as a value
-    ~47 (moving it works), `Preamp` 19. Samples: 4X, 8-bit v21; 7themes, AIMP Bento.
-73. **Smaller mappable actions**, by reach: `acPlaylistShowPlayable` 85 (scroll to the playing
-    track), `acVisualFullScreen` 37, playlist save and open (`acPlaylistSave` 22,
-    `acPlaylistSaveAsTrackList` 19, `acMainAddPlaylist` 17, `acMainOpenPlaylist` 5), ratings
-    (`acPlayableFileSetMark0`–`5`, 18), the queue (`acQueueManager` 15,
-    `acPlaylistRemoveSelectedFromQueue` 7, `acQueueClear` 6, `acPlaylistAddSelectedToQueue` 4),
-    `acMainOpenFolder` 13, `acPlayableFileFindInML` 13, `acMainDSPManagerVolumeNormalization` 9.
+71. **The visualization's on state as a gate**: `prvVisual.DisplayValue` gating a key's or display's
+    `Visibility` reads 0 (78 skins), which matches AIMP 5.40's default, its visualization off (A58);
+    a mode chosen from the display's menu does not raise it yet.
+    Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
+    a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
+    Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.
+72. **The EQ preset's name reads empty** (`prvEqualizer.Preset` as a `DisplayValue`, 60 uses): a
+    skin's preset label shows nothing. The rest of the row is wired (the maintainer's assignment,
+    2026-12-11, `docs/aimp/control-assignments.md`): the curve's `Action` opens the Equalizer, the
+    preset key opens the presets menu, `Auto` switches EQ Profiles, and bands and preamp read as
+    values (0–100). Samples: 7themes, AIMP Bento.
 74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
     `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
     unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
-75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands):
-    bookmarks (`prvBookmarks.ContextMenu` 366), A–B repeat (`acPlayerRepeatPartAB` 122, the old
-    Next 1's "8"), the audio converter (`acUtilsAudioConverter` 41, `acSendToAudioConverter` 31; in
-    AIMP 5.40's Utilities menu), the library's sources and scan task (`prvMusicLibraryManager.*` 264;
-    the browser shows its own), Last.fm (`prvScrobbler.*` 19), the DSP manager's other pages (8 or
-    fewer).
-
+75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
+    library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
+    Last.fm (`prvScrobbler.*` 19), recording (row 67), four sound effects (row 69). Bookmarks, A–B
+    repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
 ### Measured against AIMP 5.40 (77–86)
 
 Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
@@ -158,20 +158,22 @@ Corpus: 706 paired, 46 `aimp-covered`, 26 `aimp-offscreen`, 11 `aimp-unaligned` 
 `aimp-no-main` (row 84), 6 not launched by NullPlayer (the
 four deliberate limits, which AIMP opens, row 49; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
 loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
-capture: a floor, since small or stylised text is missed.
+capture (`ocr-v2.tsv`, run one file per batch, counted by `ocr_counts.py`, both beside the run): a
+floor, since small or stylised text is missed. The first `ocr.tsv`, kept beside them, has 286 lines
+split by parallel workers sharing one file.
 
 77. **The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
     playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
     (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
     Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
     `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
-    window `0:01:00` in 348 of them. What AIMP writes past 24 hours (a day field?) is unverified.
+    window `0:01:00` in 349 of them. What AIMP writes past 24 hours (a day field?) is unverified.
 78. **Bitrate is cut, not rounded: 352 kbps where AIMP shows 353.** `tone60.wav` is 22,050 Hz mono
     16-bit, 352.8 kbps; AIMP 5.40 writes `353 kbps` in every sample skin that shows it (the deck and
     the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
     (`estimatedBitrateKbps`), which every skin family reads, so rounding there changes the other
     families too and needs the maintainer's say; rounding in the AIMP host alone does not.
-    Corpus (*OCR*): `353` in 647 skins' AIMP captures. **Deferred** by the maintainer, 2026-12-11.
+    Corpus (*OCR*): `353` in 646 skins' AIMP captures. **Deferred** by the maintainer, 2026-12-11.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
@@ -180,23 +182,12 @@ capture: a floor, since small or stylised text is missed.
     (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
     taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
     926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 106 and the `WAV ::` second line in 61; NullPlayer's main window is taller
+    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
     than AIMP's (by more than 8 px) in 117 of the 161 paired.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22.
-81. **The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
-    5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
-    Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
-    **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
-    picture is what AIMP draws while its visualization is off, and off is its default. The display's
-    right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
-    Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
-    display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
-    (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
-    both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
-    as AIMP, with its analyser as a choice, or the analyser as now.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread. See also Earlier items 3.
@@ -222,14 +213,44 @@ capture: a floor, since small or stylised text is missed.
     window it captured.
 85. **Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
     `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
-    (Black)'s `01:00` likewise. Corpus (*OCR*): 52 skins (27 `.acs4`, 22 `.acs3`, 2 `.acs`, 1
-    `.acs5`), among them CYBERWAVE (Calibri Font), Nexus, Singularity, Urania, W8 Dark, Yandex.Music;
-    244 other skins with AIMP's `00:10` show it in NullPlayer too. Unclassified: which read-out or
-    skin key picks two-digit minutes is unread.
+    (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
+    two-digit minutes in AIMP and one-digit in NullPlayer's main window (the same time, a second
+    either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
+    Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
+    which read-out or skin key picks two-digit minutes is unread.
 86. **An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
     unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
+88. **Seven controls with no function yet, deferred until the maintainer knows what they are**
+    (2026-12-11; *not wired* in `docs/aimp/control-assignments.md`). What each is, as far as read:
+    - `acFormsToggleTrayControlVisibility` (2 skins: GrooveM2, Soot): AIMP's key that shows or
+      hides its tray control, the small player window (the `traycontrol` form) AIMP opens by the
+      Windows taskbar's tray. Its proposed default, Compact Mode, does not apply to AIMP skins.
+    - `prvEqualizer`, named bare (53 skins, 112 uses: -Flo-4K, AIMPshield, Akai GX-77 Grey): the
+      equalizer provider with no pin, read by the skins' scripts; what a script expects from it
+      (a switch, a preset, an object) is unread.
+    - `prvPlayerState.Action` (20 skins, 53 uses: AimpModern, Akai GX-635D, Golden Lady v1.0):
+      answered as a key in 432 skins; in these 20 it gates a control's `Visibility` (the play
+      state read as a value), not a key, so play/pause, its proposed default, has nothing to press.
+    - The tone controls' menus, `EqualiserToneControlMenu` (5 skins: Mayak-203 (205), PM-207C,
+      Romantik-304), `EqualiserTone2ControlMenu` and `EqualiserTone5ControlMenu` (Comet-225) and
+      `ToneControlMenu` (IZOT): a skin's own `PopupMenu` on a bass or treble knob, which the knob's
+      `ContextMenu` action takes before it opens; what AIMP lists in them is unread.
+    **Done when** each is read in its skins and in AIMP 5.40 under Wine, and the maintainer assigns
+    a function, or none.
+89. **Find in Music Library opens the library but does not select the playing track** (CodeRabbit
+    on #979; `acPlayableFileFindInML` 13 skins, `acPlaylistFindInML` 1). The key opens the library
+    (`WindowManager.showMediaLibrary`, `AIMPSkinAudioEngineHost+Assigned`) and stops there, so the
+    playing track is not shown in it. The assignment is partly met (`docs/aimp/control-assignments.md`).
+    **Done when** the library browser can be pointed at one track and the key does so, checked
+    against AIMP 5.40 under Wine.
+91. **Show Playing's scroll ignores group headers** (CodeRabbit on #979; 2026-12-11).
+    `Lists.reveal` (`AIMPSkinState.swift`) places the playing row with the viewport's visible row
+    count, so a group header above it can leave the row mostly hidden (32-px rows, a 26-px header,
+    a 128-px viewport: 6 px of the row shows). Keyboard movement uses the same approximation.
+    **Done when** placement uses the destination's row and header heights, for both.
+
 ### Earlier items
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never

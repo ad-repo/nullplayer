@@ -18,13 +18,15 @@ import AppKit
 /// mute and track counts are that skin session's, not the app's.
 @MainActor
 final class AIMPSkinAudioEngineHost {
-    private let engine: AudioEngine
+    let engine: AudioEngine
     /// A background fetch finished, or the library's scan or the appearance changed: the host has
     /// more to show.
     private let onBackgroundUpdate: () -> Void
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
+    /// EQ Profiles and the SRS effect, switched outside the skin.
+    private var effectObservers: [NSObjectProtocol] = []
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -100,6 +102,13 @@ final class AIMPSkinAudioEngineHost {
                                                                    queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         }
+        // EQ Profiles switched from its menu or the Studio, or SRS from Playback Options, while
+        // stopped: the EQ Profiles key and the True Bass and Enhancer knobs follow.
+        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { onBackgroundUpdate() }
+            }
+        }
         // The session begins with whatever is playing: a track already playing has started.
         playbackDidChange()
     }
@@ -110,6 +119,8 @@ final class AIMPSkinAudioEngineHost {
         scanObserver = nil
         equalizerObserver.map(NotificationCenter.default.removeObserver)
         equalizerObserver = nil
+        effectObservers.forEach(NotificationCenter.default.removeObserver)
+        effectObservers = []
         appearanceObserver = nil
     }
 
@@ -139,11 +150,12 @@ final class AIMPSkinAudioEngineHost {
         }
         player.year = details?.year ?? 0
         player.fileSize = details?.size ?? 0
-        // Any local file carries a mark, as in AIMP, which marks every file it plays; deliberately not
-        // `TrackRatingService.isRateable`, which needs the library's answer (off main) and would leave
-        // the strip blank until it came, and which also takes in server tracks, whose stars only the
-        // server knows. The stars are the library's, once `details` has them.
-        player.mark = track?.url.isFileURL != true ? .unavailable
+        // A local file carries a mark, as in AIMP, which marks every file it plays, but only one the
+        // library holds has somewhere to keep a rating: a file outside it is unavailable once the
+        // lookup says so (`details`), and reads unrated until then. Not `TrackRatingService.isRateable`,
+        // which is a library lookup on the main thread and also takes in server tracks, whose stars only
+        // the server knows. The stars are the library's, once `details` has them.
+        player.mark = track?.url.isFileURL != true || details?.inLibrary == false ? .unavailable
             : (details?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
         player.playCount = details?.playCount
         player.lastPlayed = details?.lastPlayed
@@ -184,6 +196,10 @@ final class AIMPSkinAudioEngineHost {
         player.preamp = Double(engine.getPreamp() + 12) / 24
         player.speed = Double(engine.playbackSpeed) - 0.5
         player.pitch = min(1, max(0, engine.tuningController.appliedCents / Self.pitchSpan + 0.5))
+        let wow = engine.wmpWOWController
+        player.trueBass = wow.enabled ? wow.bassLevel / 100 : 0
+        player.enhancer = wow.enabled ? wow.level / 100 : 0
+        player.eqProfiles = EQProfileStore.shared.isEnabled
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
         player.libraryScanning = MediaLibrary.shared.isScanning
@@ -229,6 +245,12 @@ final class AIMPSkinAudioEngineHost {
                 }
             }
         }
+    }
+
+    /// The playing track's library details are looked up again, after its rating changed.
+    func reloadPlayingDetails() {
+        detailsTrack = nil
+        playbackDidChange()
     }
 
     /// A library lookup for the playing track that found nothing is made again (`playbackDidChange`).
@@ -386,9 +408,12 @@ final class AIMPSkinAudioEngineHost {
         case .playerPrevTrack: engine.previous()
         case .playerNextTrack: engine.next()
         case .playerShuffle, .playerShuffleMode: engine.shuffleEnabled.toggle()
-        case .playerRepeat, .playerRepeatPlaylist, .playerRepeatTrack: engine.repeatEnabled.toggle()
+        // NullPlayer's repeat is the whole playlist: AIMP's A–B repeat is it too (the maintainer's
+        // choice; questioned in review: `SKILL.md` § *Assigned controls*).
+        case .playerRepeat, .playerRepeatPlaylist, .playerRepeatTrack, .playerRepeatPartAB: engine.repeatEnabled.toggle()
         case .playerOpenFiles, .playlistAddFiles, .playerOpen: MenuActions.shared.openFile()
-        case .playlistAddFolder: MenuActions.shared.openFolder()
+        // A folder's tracks added to the end, as the playlist's Add Directory… does.
+        case .playlistAddFolder: PlaylistMenuBuilder.promptAddDirectory {}
         case .playlistAddURL: _ = PlaylistMenuBuilder.promptAddURL()
         case .mainExit: NSApp.terminate(nil)
         case .mainAbout: (NSApp.delegate as? AppDelegate)?.showAbout()
@@ -423,8 +448,7 @@ final class AIMPSkinAudioEngineHost {
                     }
                 }
             }
-        case .playlistOpenFolderWithSelectedFile:
-            if let url = engine.currentTrack?.url, url.isFileURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        case .playlistOpenFolderWithSelectedFile: AIMPSkinPlaylistMenuTarget.showInFinder([engine.currentTrack].compactMap { $0 })
         case .playableFileCopyInfoToClipboard:
             if let track = engine.currentTrack {
                 NSPasteboard.general.clearContents()
@@ -454,7 +478,9 @@ final class AIMPSkinAudioEngineHost {
                 engine.volume = 0
             }
         default:
-            if unmapped.insert(action).inserted { NSLog("AIMPSkin: no NullPlayer action for '%@'", action.name) }
+            if !performAssigned(action), unmapped.insert(action).inserted {
+                NSLog("AIMPSkin: no NullPlayer action for '%@'", action.name)
+            }
         }
     }
 
@@ -507,6 +533,14 @@ final class AIMPSkinAudioEngineHost {
             if abs(cents) < 15 { engine.setTuningPreset(.off) } else { engine.setTuningOffsetCents(cents) }
         case .preamp: engine.setPreamp(Float(value * 24 - 12))
         case .equalizerBand(let band): engine.setEQBand(band, gain: Float(value * 24 - 12))
+        // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
+        // A zero write to an effect that is off is no change: it reads 0 while off (`snapshot`), and
+        // the controller would switch on the other effect at its retained level.
+        case .trueBass where value > 0 || engine.wmpWOWController.enabled:
+            engine.wmpWOWController.setMenuLevel(value * 100, wow: false)
+        case .enhancer where value > 0 || engine.wmpWOWController.enabled:
+            engine.wmpWOWController.setMenuLevel(value * 100, wow: true)
+        case .trueBass, .enhancer: break
         case .named(let name): otherValues[name] = value
         case .position: seek(to: value)
         }
@@ -522,7 +556,7 @@ final class AIMPSkinAudioEngineHost {
     /// A script's seek or a REW/FF step to `seconds`, held a second short of the end: a seek past it
     /// left the engine parked at the last frame with the REW/FF timers still winding. The track plays
     /// out from there and the next one starts.
-    private func seek(toSeconds seconds: Double) {
+    func seek(toSeconds seconds: Double) {
         let duration = engine.duration
         let end = duration.isFinite && duration > 0 ? duration - 1 : .infinity
         engine.seek(to: max(0, min(end, seconds)))

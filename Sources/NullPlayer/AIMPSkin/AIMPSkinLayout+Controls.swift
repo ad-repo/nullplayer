@@ -102,6 +102,7 @@ extension AIMPSkinLayout {
                                place($0, in: rect, cut: cut.map { $0.intersection(rect) } ?? rect)
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
+        if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
         return made
     }
 

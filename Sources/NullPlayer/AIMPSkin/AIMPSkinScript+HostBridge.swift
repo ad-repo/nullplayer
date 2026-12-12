@@ -394,7 +394,7 @@ extension AIMPSkinScript.Run {
         case .position: engine.ask(.seek(seconds: value))
         // AIMP centres pitch on 0 where speed and tempo sit on 1: the effect resets of Kenwood
         // KX-4520, Onkyo TA-2066 and Teac V-3RX set Speed 1, Tempo 1, Pitch 0.
-        case .volume, .balance, .speed, .pitch: engine.ask(.set(provider, provider.value(script: value)))
+        case .volume, .balance, .speed, .pitch, .trueBass, .enhancer: engine.ask(.set(provider, provider.value(script: value)))
         // Never a `.player` object's (`HostObject` makes these four only).
         case .preamp, .equalizerBand, .named:
             break

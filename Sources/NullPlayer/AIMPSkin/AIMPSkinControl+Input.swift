@@ -71,6 +71,7 @@ extension AIMPSkinControl {
         /// `className`: a `SliderMasked` with press handlers is a key the wheel turns.
         init(className: String?, handlers: Handlers, bindings: AIMPSkinBindings, index: AIMPSkinIndex) {
             let pressed = Self.press(bindings, handlers: handlers, index: index)
+            var displacedMenu: AIMPSkinTarget.Kind?
             // A filmstrip selector with its own press handlers is a button the wheel turns: Soot's
             // big play/pause, prev and next (`cmfSbtn…`) play, pause or skip on a click and stop on
             // a long press through `SbtnOnDown` and `SbtnOnUp`, while the wheel steps
@@ -85,6 +86,7 @@ extension AIMPSkinControl {
                 // its title bar, SL-1200's record label (`AIMPSkinTarget.Kind.face`).
                 press = .face
                 wheel = nil
+                displacedMenu = pressed
             } else {
                 press = pressed
                 wheel = nil
@@ -93,7 +95,7 @@ extension AIMPSkinControl {
             // click (Sony TC-RX80's EQUALIZER: on/off on the left, the skin's EQ menu on the right).
             let popup = handlers.popupMenu.map { AIMPSkinTarget.Kind.menu(index.menuNames.contains($0) ? .custom($0) : AIMPSkinPopup($0)) }
             let pressOpensMenu: Bool = if case .menu = press { true } else { false }
-            rightClick = Self.rightClick(bindings, index: index) ?? (pressOpensMenu ? nil : popup)
+            rightClick = Self.rightClick(bindings, index: index) ?? (pressOpensMenu ? nil : popup) ?? displacedMenu
             holdAction = bindings.all("ActionOnHold").first { $0.pin == "Action" && $0.expression == nil }?.source.flatMap(AIMPAction.init)
             longClick = bindings["ActionOnLongClick"].flatMap { long in
                 long.source.flatMap { index.counterModule($0) != nil ? AIMPSkinTarget.LongClick(counter: $0, value: Int(long.expression ?? "") ?? 1) : nil }
@@ -148,9 +150,9 @@ extension AIMPSkinControl {
                 // group `prvPages`, an item it names `acPlayerPlay`, are not AIMP's action or player
                 // value of that name. Controls compile before `byName` is filled: its items are known
                 // by then (`names.items`).
-                let declared = index.providers[source] != nil || index.groups[source] != nil
-                    || index.names.items.contains(source) || index.byName[source] != nil
+                let declared = isDeclared(source, index)
                 if !declared, let action = AIMPAction(source) { return .action(action) }
+                if !declared, let kind = Self.playerKey(source, link.pin) { return kind }
                 // AIMP providers count 0–100.
                 if !declared, let provider = AIMPSkinProvider(player: source), let fixed = Self.fixedValue(link.expression) {
                     return .setValue(provider: provider, value: fixed)
@@ -200,6 +202,7 @@ extension AIMPSkinControl {
         /// the balance keys to centre, an action.
         private static func rightClick(_ bindings: AIMPSkinBindings, index: AIMPSkinIndex) -> AIMPSkinTarget.Kind? {
             guard let link = bindings["ContextMenu"], let source = link.source else { return nil }
+            if !isDeclared(source, index), let kind = Self.playerKey(source, link.pin) { return kind }
             if let fixed = link.expression.flatMap(Double.init) {
                 // A reset no `Int` holds (`1e300`, `inf`) is none.
                 if index.counterModule(source) != nil {
@@ -214,6 +217,34 @@ extension AIMPSkinControl {
             }
             if let action = AIMPAction(source), link.pin == "Action" { return .action(action) }
             return nil
+        }
+
+        /// What a key bound to one of the player's pins does, as the maintainer assigned it
+        /// (`docs/aimp/control-assignments.md`): the EQ curve opens the equalizer, its preset pin the
+        /// presets, its `Enabled` and `Auto` switch the EQ and EQ Profiles; the bookmarks' menu is the
+        /// playlist's, the visualization's the Visualizations menu; `FullScreen` the visualization
+        /// window full screen; the playlist manager the playlist window. Nil for any other pin.
+        static func playerKey(_ source: String, _ pin: String?) -> AIMPSkinTarget.Kind? {
+            // AIMP reads a pin's name without regard to case, as `AIMPSkinHostState.pin` does.
+            switch (source, pin?.lowercased()) {
+            case ("prvEqualizer", "curve"): .action(.mainShowEqualizer)
+            case ("prvEqualizer", "preset"): .menu(.equalizer)
+            case ("prvEqualizer", "enabled"): .action(.equalizerSwitch)
+            case ("prvEqualizer", "auto"): .action(.equalizerAuto)
+            case ("prvBookmarks", "contextmenu"), ("prvBookmarks", nil): .menu(.playlist)
+            case ("prvVisual", "contextmenu"): .menu(.visualization)
+            case ("prvVisual", "fullscreen"): .action(.visualFullScreen)
+            case ("prvVisual", nil): .action(.visualizationShow)
+            case ("prvPlaylistManager", "action"): .action(.mainShowPlaylist)
+            default: nil
+            }
+        }
+
+        /// Whether the skin declares `source` under its own name: a provider, a group, an item, or a
+        /// name a binding names. AIMP's name for it is then not the player's (`press`, `rightClick`).
+        private static func isDeclared(_ source: String, _ index: AIMPSkinIndex) -> Bool {
+            index.providers[source] != nil || index.groups[source] != nil
+                || index.names.items.contains(source) || index.byName[source] != nil
         }
 
         /// A key with no hint of its own that runs an AIMP action AIMP names (AIMP 2's VisPrev and

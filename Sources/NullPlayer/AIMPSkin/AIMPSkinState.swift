@@ -28,7 +28,7 @@ struct AIMPSkinState: Equatable, Sendable {
         /// Resource aliases a script repointed (`Skin.BodyFace_` → `Skin.BodyFace_7`).
         var resourceLinks: [String: String] = [:]
         /// What the visualization screen shows (`acVisualNext` / `acVisualPrev` step it).
-        var visualMode = AIMPVisualMode.spectrum
+        var visualMode = AIMPVisualMode.off
         /// What scripts stored with `ConfigSet`.
         var config: [String: String] = [:]
         /// The skin's variables a script has written (`AIMPSkinIndex.variables`), by lowercased name.
@@ -225,7 +225,11 @@ struct AIMPSkinState: Equatable, Sendable {
                     target = min(max(0, playlistTop), last)
                 }
             }
-            let at = min(max(0, target), last)
+            reveal(min(max(0, target), last), extending: extending, shown: shown, visible: visible)
+        }
+
+        /// Selects the row at `at` in `shown` and scrolls the least that shows it.
+        mutating func reveal(_ at: Int, extending: Bool = false, shown: [Int], visible: Int) {
             select(shown[at], extending: extending, shown: shown)
             playlistTop = PlayingRowPlacement.edge.firstRow(showing: at, visibleRows: max(1, visible),
                                                             firstRow: playlistTop, rowCount: shown.count)

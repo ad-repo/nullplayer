@@ -202,8 +202,8 @@ extension AIMPSkinAIMP3.Shape {
                                 "miscbtn": "pmMisc", "plsmanbtn": "pmManagePlaylist",
                                 // As AIMP 5.40 opens them under Vega AIO's two keys: the playback
                                 // options (jump to the next playlist, repeat it, stand by) and the
-                                // list of playlists, and hm Touch's Utils; NullPlayer has none of
-                                // them (`AIMPSkinPopup.unavailable`).
+                                // list of playlists, and hm Touch's Utils: NullPlayer's player menu,
+                                // its playlist menu and the utilities (`AIMPSkinPopup`).
                                 "plsopt": "pmQuickOptions", "btnplaylistslistmenu": "pmPlaylistList", "utils": "pmUtilities"]
 
     // MARK: - Playlist
