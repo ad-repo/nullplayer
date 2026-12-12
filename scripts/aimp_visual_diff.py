@@ -3,15 +3,17 @@
 
   scripts/aimp_visual_diff.py <out.png> <aimp windows.txt> <nullplayer main.png> --track <file> --screen <w>x<h>
 
-<aimp windows.txt> is what scripts/aimp_oracle.sh printed for the skin, one line per captured window,
-`<skin> <n> <w> x <h> at <x>,<y> <title>`, with the captures `<skin>_<n>.png` beside it. AIMP's
+<aimp windows.txt> is what scripts/aimp_oracle.sh printed for the skin, one line per AIMP window,
+`<skin> <n> <w> x <h> at <x>,<y> <title>`, with the captures `<skin>_<n>.png` beside it; `<n>` is `-`
+for one of Wine's 1 x 1 placeholder windows, which the oracle lists but does not capture. AIMP's
 main window is the one captioned with the playing track: "artist - title" from --track's tags (read
 by ffprobe, which must be installed), else the file name without its extension. A skin with no window
 so captioned is not compared (`no-main`): guessing one would measure the wrong window.
 
 A Wine window's capture takes in the windows that overlap it: the main window's capture is the
 bounding box of it and every window touching it (an Equalizer docked to the deck), or within a few
-points of it. So the main window is cropped out of that box by the listed geometry, and the parts of
+points of it, or of every AIMP window, wherever it is (Redly's Skin options, moved off the deck by
+the oracle). So the main window is cropped out of that box by the listed geometry, and the parts of
 other windows lying over it (the playlist on some decks) are masked out of the difference. A capture
 whose size is not that box at a whole backing scale, for exactly one gap, is not compared
 (`unaligned`), nor is a main window more than half covered by others (`covered`), nor one reaching
@@ -28,7 +30,7 @@ import argparse, os, re, subprocess, sys
 from PIL import Image, ImageChops
 
 TOL = 48  # per channel: Wine's and AppKit's text antialiasing differ by less than this
-LINE = re.compile(r'^(\d+) (\d+) x (\d+) at (-?\d+),(-?\d+) (.*)$')
+LINE = re.compile(r'^(\d+|-) (\d+) x (\d+) at (-?\d+),(-?\d+) (.*)$')
 
 
 def flat(img):
@@ -51,17 +53,17 @@ def touches(a, b, gap):
 
 def capture_box(wins, main, img):
     """(windows in main's capture, its box x, y, w, h, backing scale), or None when no set of windows
-    within 0-8 points of main makes a box of the capture's size, or two different sets do: a match
-    that is not unique may be a coincidence, so it is not compared."""
+    (those within 0-8 points of main, or all of them) makes a box of the capture's size, or two
+    different sets do: a match that is not unique may be a coincidence, so it is not compared."""
     boxes = {}
-    for gap in range(9):  # ponytail: how far off Wine still counts a window is measured to 4 pt, not known
-        touching = [v for v in wins if v is main or touches(v, main, gap)]
+    # ponytail: how far off Wine still counts a window is measured to 4 pt, not known
+    for touching in [[v for v in wins if v is main or touches(v, main, gap)] for gap in range(9)] + [wins]:
         ux, uy = min(v['x'] for v in touching), min(v['y'] for v in touching)
         uw = max(v['x'] + v['w'] for v in touching) - ux
         uh = max(v['y'] + v['h'] for v in touching) - uy
         scale = img.width // uw
         if scale >= 1 and img.size == (uw * scale, uh * scale):
-            boxes[tuple(v['n'] for v in touching)] = (touching, ux, uy, uw, uh, scale)
+            boxes[tuple(map(id, touching))] = (touching, ux, uy, uw, uh, scale)
     return next(iter(boxes.values())) if len(boxes) == 1 else None
 
 
@@ -84,12 +86,17 @@ def aimp_main(listing, track, screen):
         line = line.rstrip('\n')
         if line.startswith(skin + ' ') and (m := LINE.match(line[len(skin) + 1:])):
             n, w, h, x, y, title = m.groups()
-            wins.append(dict(n=n, w=int(w), h=int(h), x=int(x), y=int(y), title=title))
+            # Wine's 1 x 1 placeholder windows are in no capture (one sits inside Redly's deck).
+            if int(w) >= 2 and int(h) >= 2:
+                wins.append(dict(n=n, w=int(w), h=int(h), x=int(x), y=int(y), title=title))
     if not wins:
         sys.exit(f'no windows listed in {listing}')
     main = next((v for v in wins if v['title'] == track), None)
     if main is None:
         print(f"no-main no-window-captioned-{track.replace(' ', '_')}")
+        sys.exit(0)
+    if main['n'] == '-':
+        print(f"no-main main-not-captured-{main['w']}x{main['h']}pt")
         sys.exit(0)
     sw, sh = screen
     if main['x'] < 0 or main['y'] < 0 or main['x'] + main['w'] > sw or main['y'] + main['h'] > sh:
