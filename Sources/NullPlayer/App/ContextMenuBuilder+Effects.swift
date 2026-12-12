@@ -3,19 +3,19 @@ import AppKit
 extension ContextMenuBuilder {
     /// Playback ▸ **Effects ▸**: every option that processes the playing signal, in every skin
     /// family. Options that shape track changes (gapless, fades) or are not processing stay in the
-    /// Playback menu. Nothing here is heard while casting.
+    /// Playback menu. While casting it still opens: EQ Profiles' cleanups and Volume Normalization
+    /// work then; the rows that process local audio grey out.
     static func buildEffectsMenuItem() -> NSMenuItem {
+        submenuItem("Effects", buildEffectsMenu())
+    }
+
+    /// The Effects menu's rows, for a menu item or a popup of its own.
+    static func buildEffectsMenu() -> NSMenu {
         let engine = WindowManager.shared.audioEngine
         let casting = engine.isAnyCastingActive
         let menu = NSMenu()
         menu.autoenablesItems = false
-        func local(_ item: NSMenuItem) -> NSMenuItem {
-            if casting {
-                item.isEnabled = false
-                item.toolTip = "Not available while casting"
-            }
-            return item
-        }
+        func local(_ item: NSMenuItem) -> NSMenuItem { greyedWhileCasting(item) }
 
         MainActor.assumeIsolated { menu.addItem(EQProfileMenu.playbackOptionsItem(castingActive: casting)) }
         menu.addItem(local(submenuItem("SRS", buildSRSMenu())))
@@ -34,9 +34,18 @@ extension ContextMenuBuilder {
         menu.addItem(.separator())
         let off = ClosureMenuItem(title: "Sound Effects Off") { effects.allOff() }
         off.isEnabled = !effects.settings.on.isEmpty
-        menu.addItem(off)
+        menu.addItem(local(off))
 
-        return submenuItem("Effects", menu)
+        return menu
+    }
+
+    /// Greyed out with its reason while casting: the one rule for the Effects menu's local-audio rows.
+    private static func greyedWhileCasting(_ item: NSMenuItem) -> NSMenuItem {
+        if WindowManager.shared.audioEngine.isAnyCastingActive {
+            item.isEnabled = false
+            item.toolTip = "Not available while casting"
+        }
+        return item
     }
 
     /// One effect: On, then each of its settings as a labelled group of choices. Its title is ticked
@@ -64,11 +73,12 @@ extension ContextMenuBuilder {
             group("Speed", zip(["Slow", "Medium", "Fast"], speeds).map { name, rate in
                 (name, close(current.rate, rate), { effects.update { $0[keyPath: path].rate = rate } })
             })
-            group("Depth", zip(["Low", "High"], depths).map { name, depth in
+            // Each row's title names its group too: a menu's rows are found by title (`MCPMenu.entries`).
+            group("Depth", zip(["Depth Low", "Depth High"], depths).map { name, depth in
                 (name, close(current.depth, depth), { effects.update { $0[keyPath: path].depth = depth } })
             })
             if let feedbacks {
-                group("Feedback", zip(["Low", "High"], feedbacks).map { name, feedback in
+                group("Feedback", zip(["Feedback Low", "Feedback High"], feedbacks).map { name, feedback in
                     (name, close(current.feedback, feedback), { effects.update { $0[keyPath: path].feedback = feedback } })
                 })
             }

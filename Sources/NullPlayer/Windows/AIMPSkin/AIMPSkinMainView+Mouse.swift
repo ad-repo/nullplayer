@@ -498,7 +498,7 @@ extension AIMPSkinMainView {
             if !beginSearch() { _ = runtime?.beginPlaylistSearch(except: self) }
         case .optionShutdown: ContextMenuBuilder.buildSleepTimerMenu().popUp(positioning: nil, at: point, in: self)
         case .optionPlugins: ContextMenuBuilder.buildVisualizationsMenu().popUp(positioning: nil, at: point, in: self)
-        case .soundEffectsMenu: ContextMenuBuilder.buildEffectsMenuItem().submenu?.popUp(positioning: nil, at: point, in: self)
+        case .soundEffectsMenu: ContextMenuBuilder.buildEffectsMenu().popUp(positioning: nil, at: point, in: self)
         case .playlistShowPlayable: if !showPlayingRow() { _ = runtime?.showPlayingRow(except: self) }
         case .playlistCrop: commands?.cropSelection(nil)
         case .playlistSelectAll: commands?.selectAll(nil)

@@ -66,11 +66,8 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case "prvPitch": self = .pitch
         case "prvTrueBass": self = .trueBass
         case "prvEnhancer": self = .enhancer
-        case "prvEcho": self = .soundEffect(.echo)
-        case "prvReverb": self = .soundEffect(.reverb)
-        case "prvFlanger": self = .soundEffect(.flanger)
-        case "prvChorus": self = .soundEffect(.chorus)
-        default: self = .named(name)
+        default:
+            if let effect = SoundEffect(wireName: name) { self = .soundEffect(effect) } else { self = .named(name) }
         }
     }
 
@@ -79,6 +76,15 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     init?(player name: String) {
         guard name.hasPrefix("prv") else { return nil }
         self.init(name)
+    }
+
+    /// A player knob a skin may declare and drive under its own name: speed, pitch, bass, enhancer
+    /// and the four sound effects. Not the EQ, nor volume and balance, which are read as the player's.
+    static func isPlayerKnob(_ name: String) -> Bool {
+        switch AIMPSkinProvider(player: name) {
+        case .speed?, .pitch?, .trueBass?, .enhancer?, .soundEffect?: true
+        default: false
+        }
     }
 
     var description: String {
@@ -92,7 +98,7 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         case .equalizerBand(let band): return "prvEqualizer:\(band)"
         case .trueBass: return "prvTrueBass"
         case .enhancer: return "prvEnhancer"
-        case .soundEffect(let effect): return "prv" + effect.title
+        case .soundEffect(let effect): return effect.wireName
         case .named(let name): return name
         }
     }

@@ -10,6 +10,21 @@ enum SoundEffect: String, CaseIterable, Codable, Sendable {
     case echo, reverb, flanger, chorus
 
     var title: String { rawValue.capitalized }
+
+    /// AIMP's name for this effect's provider (`prvEcho`), which a skin's pins and knobs use.
+    var wireName: String {
+        switch self {
+        case .echo: "prvEcho"
+        case .reverb: "prvReverb"
+        case .flanger: "prvFlanger"
+        case .chorus: "prvChorus"
+        }
+    }
+
+    init?(wireName: String) {
+        guard let effect = Self.allCases.first(where: { $0.wireName == wireName }) else { return nil }
+        self = effect
+    }
 }
 
 /// A reverb room: Apple's factory presets only.
@@ -55,6 +70,21 @@ struct SoundEffectSettings: Codable, Equatable {
     var flanger = Sweep(rate: 0.4, depth: 0.009, feedback: 0.7)
     var chorus = Sweep(rate: 0.25, depth: 0.015, feedback: 0)
 
+    init() {}
+
+    /// A setting missing from a saved file keeps its default. One that does not decode fails the whole
+    /// load, which `SoundEffectsController` logs before it keeps the defaults.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        on = try c.decodeIfPresent(Set<SoundEffect>.self, forKey: .on) ?? on
+        mix = try c.decodeIfPresent([SoundEffect: Double].self, forKey: .mix) ?? mix
+        echoDelay = try c.decodeIfPresent(Double.self, forKey: .echoDelay) ?? echoDelay
+        echoFeedback = try c.decodeIfPresent(Double.self, forKey: .echoFeedback) ?? echoFeedback
+        reverbRoom = try c.decodeIfPresent(ReverbRoom.self, forKey: .reverbRoom) ?? reverbRoom
+        flanger = try c.decodeIfPresent(Sweep.self, forKey: .flanger) ?? flanger
+        chorus = try c.decodeIfPresent(Sweep.self, forKey: .chorus) ?? chorus
+    }
+
     static let defaultMix = 0.5
     /// A flanger sweeps from 1 ms, a chorus from 15 ms.
     static let flangerBase = 0.001
@@ -74,6 +104,8 @@ final class SoundEffectsController {
 
     private(set) var settings = SoundEffectSettings()
     private let defaults: UserDefaults?
+    /// A knob's drag is saved and announced once it settles, not on every tick.
+    private var pendingAnnounce: DispatchWorkItem?
     /// The room each reverb node was given: a preset reloads only when the room changes, not on
     /// every turn of the mix knob.
     private let loadedRooms = NSMapTable<AVAudioUnitReverb, NSString>.weakToStrongObjects()
@@ -105,9 +137,12 @@ final class SoundEffectsController {
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
-        if let data = defaults?.data(forKey: Self.key),
-           let saved = try? JSONDecoder().decode(SoundEffectSettings.self, from: data) {
-            settings = saved
+        if let data = defaults?.data(forKey: Self.key) {
+            do {
+                settings = try JSONDecoder().decode(SoundEffectSettings.self, from: data)
+            } catch {
+                NSLog("SoundEffects: saved settings not read, using defaults: %@", String(describing: error))
+            }
         }
     }
 
@@ -128,9 +163,10 @@ final class SoundEffectsController {
     /// keeps the mix it had.
     func setMix(_ effect: SoundEffect, _ value: Double) {
         guard value.isFinite else { return }
-        let value = min(1, max(0, value))
-        update {
-            if value > 0 { $0.mix[effect] = value; $0.on.insert(effect) } else { $0.on.remove(effect) }
+        let mix = min(1, max(0, value))
+        // A drag sets many values: the audio follows each one, the save and announcement wait for the last.
+        if apply({ if mix > 0 { $0.mix[effect] = mix; $0.on.insert(effect) } else { $0.on.remove(effect) } }) {
+            announceSoon()
         }
     }
 
@@ -142,13 +178,37 @@ final class SoundEffectsController {
 
     /// Any other setting, by the menu: it does not switch the effect on or off.
     func update(_ change: (inout SoundEffectSettings) -> Void) {
+        if apply(change) { announce() }
+    }
+
+    /// Changes the settings and the audio that plays them. False when nothing changed.
+    private func apply(_ change: (inout SoundEffectSettings) -> Void) -> Bool {
         var next = settings
         change(&next)
-        guard next != settings else { return }
+        guard next != settings else { return false }
         settings = next
         modulation.configureAll()
         echo.configureAll()
         reverb.configureAll()
+        return true
+    }
+
+    /// Saves a knob's change still waiting to be saved, as the app quits.
+    func savePending() {
+        if pendingAnnounce != nil { announce() }
+    }
+
+    private func announceSoon() {
+        pendingAnnounce?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.announce() }
+        pendingAnnounce = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    /// Saves the settings and tells the windows that show them.
+    private func announce() {
+        pendingAnnounce?.cancel()
+        pendingAnnounce = nil
         if let data = try? JSONEncoder().encode(settings) { defaults?.set(data, forKey: Self.key) }
         NotificationCenter.default.post(name: .soundEffectsDidChange, object: self)
     }

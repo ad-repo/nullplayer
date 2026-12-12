@@ -699,8 +699,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Playback menu (and of the player's right-click menu, every family) gathers EQ Profiles, SRS,
   Reference Tuning, Playback Speed, Volume Normalization and the four effects (Balance stays in the
   Playback menu: the maintainer, 2026-12-12, after the row's sketch had moved it);
-  `acMainDSPManagerSoundEffects` opens it. The MCP `option` tool's paths gain `Effects ›`, and a row
-  under a section header carries the header (`Flanger › Depth › Low`). Not done, with the reason: a
+  `acMainDSPManagerSoundEffects` opens it. The MCP `option` tool's paths gain `Effects ›`; a row's
+  title names its group where two groups share a choice (`Flanger › Depth Low`, `Feedback Low`). Not done, with the reason: a
   key that toggles an effect by its `Action` — the 163 dumpable corpus skins with an effect have
   none (their effect controls are 589 sliders and animators; 12 keys name one only as a `Hint`).
   Kenwood KX-800 names no effect (True Bass and Enhancer only), so the live check used WMP8

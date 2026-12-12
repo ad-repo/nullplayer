@@ -45,6 +45,28 @@ final class AudioUnitFanout<Node: AVAudioUnitEffect> {
     }
 }
 
+/// An effect unit NullPlayer hosts: the component AVFoundation finds it by, and its name.
+protocol HostedEffectUnit: AUAudioUnit {
+    static var component: AudioComponentDescription { get }
+    static var displayName: String { get }
+}
+
+/// Makes the node that hosts an effect unit. Each unit's subclass is registered with AVFoundation the
+/// first time a node for it is made.
+enum HostedEffectNode {
+    private static let lock = NSLock()
+    private static var registered: Set<ObjectIdentifier> = []
+
+    static func make<Unit: HostedEffectUnit>(_ unit: Unit.Type) -> AVAudioUnitEffect {
+        lock.withLock {
+            if registered.insert(ObjectIdentifier(unit)).inserted {
+                AUAudioUnit.registerSubclass(unit, as: unit.component, name: unit.displayName, version: 1)
+            }
+        }
+        return AVAudioUnitEffect(audioComponentDescription: unit.component)
+    }
+}
+
 extension AudioUnitFanout where Node == AVAudioUnitEffect {
     /// Nodes hosting one of NullPlayer's own units, configured through the unit: every node is made
     /// here, so its unit is always a `Unit`.

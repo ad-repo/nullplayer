@@ -50,19 +50,13 @@ struct WMPWOWKernel {
 
 /// One instance per graph. Control writes use a lock; rendering only tries it and
 /// keeps its previous target on contention, never waiting on the UI thread.
-final class WMPWOWAudioUnit: AUAudioUnit, @unchecked Sendable {
+final class WMPWOWAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Sendable {
     static let component = AudioComponentDescription(componentType: kAudioUnitType_Effect,
         componentSubType: 0x6e77776f, componentManufacturer: 0x4e756c6c,
         componentFlags: 0, componentFlagsMask: 0)
-    private static let registration: Void = {
-        AUAudioUnit.registerSubclass(WMPWOWAudioUnit.self, as: component,
-                                     name: "NullPlayer: WMP WOW", version: 1)
-    }()
+    static let displayName = "NullPlayer: WMP WOW"
 
-    static func makeNode() -> AVAudioUnitEffect {
-        _ = registration
-        return AVAudioUnitEffect(audioComponentDescription: component)
-    }
+    static func makeNode() -> AVAudioUnitEffect { HostedEffectNode.make(Self.self) }
 
     private var input: AUAudioUnitBus!
     private var output: AUAudioUnitBus!

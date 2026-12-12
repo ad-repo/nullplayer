@@ -70,14 +70,9 @@ enum MCPMenu {
         // ticked submenu means something else (the cube's face in front), and every face is live.
         let picksABranch = prefix.isEmpty && menu.items.contains { $0.submenu != nil && $0.state == .on }
         var result: [Entry] = []
-        // A row under a section header is named by it too: Effects › Flanger has a Low under both
-        // Depth and Feedback. A separator ends the section.
-        var section: [String] = []
-        for item in menu.items where !item.isHidden {
-            if item.isSeparatorItem { section = []; continue }
+        for item in menu.items where !item.isSeparatorItem && !item.isHidden {
             let title = item.title.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { continue }
-            if item.isSectionHeader { section = [title]; continue }
             if let submenu = item.submenu {
                 result += entries(submenu, prefix: prefix + [title], live: live && (!picksABranch || item.state == .on),
                                   includeDisabled: includeDisabled)
@@ -87,7 +82,7 @@ enum MCPMenu {
                   !(title.contains("...") || title.contains("…")) || MCPSkinLoad.isSkinRow(item),
                   !excludedTitles.contains(title),
                   let action = item.action, !dialogSelectors.contains(action) else { continue }
-            result.append(Entry(path: (prefix + section + [title]).joined(separator: " › "), item: item,
+            result.append(Entry(path: (prefix + [title]).joined(separator: " › "), item: item,
                                 isCurrent: live && item.state == .on))
         }
         return result

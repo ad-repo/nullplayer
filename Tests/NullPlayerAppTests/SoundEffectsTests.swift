@@ -94,16 +94,24 @@ final class SoundEffectsTests: XCTestCase {
         XCTAssertEqual(restored.settings.level(of: .reverb), 0.75, accuracy: 0.0001)
     }
 
-    /// Effects ▸ Echo's settings are labelled groups, so a model's path names the group: Flanger's
-    /// Depth and Feedback each have a Low.
-    @MainActor func testMenuPathsNameTheirGroup() {
-        let menu = NSMenu()
-        for title in ["Depth", "Feedback"] {
-            menu.addItem(.sectionHeader(title: title))
-            menu.addItem(ClosureMenuItem(title: "Low") {})
-        }
-        menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: "Off") {})
-        XCTAssertEqual(MCPMenu.entries(menu).map(\.path), ["Depth › Low", "Feedback › Low", "Off"])
+    /// A knob's change is saved after the drag settles, or at once when the app quits first.
+    func testAKnobChangeIsSavedAtQuit() throws {
+        let suite = "SoundEffectsTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let controller = SoundEffectsController(defaults: defaults)
+        controller.setMix(.echo, 0.6)
+        XCTAssertEqual(SoundEffectsController(defaults: defaults).settings.level(of: .echo), 0)
+        controller.savePending()
+        XCTAssertEqual(SoundEffectsController(defaults: defaults).settings.level(of: .echo), 0.6, accuracy: 0.0001)
+    }
+
+    /// A model finds a row by its path, so the Effects menu's rows must not share one: Flanger's Depth
+    /// and Feedback each have a Low, and their titles say which.
+    @MainActor func testEffectsMenuPathsAreDistinct() {
+        let paths = MCPMenu.entries(ContextMenuBuilder.buildEffectsMenu(), includeDisabled: true).map(\.path)
+        XCTAssertEqual(Set(paths).count, paths.count)
+        XCTAssertTrue(paths.contains { $0.hasSuffix("Depth Low") })
     }
 }

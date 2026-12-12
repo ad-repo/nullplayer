@@ -193,9 +193,6 @@ flatten it into `Group › Item` paths and fire the chosen item with `NSApp.send
 family hides, disables or routes elsewhere is already decided by the menu, so these tools need no
 per-family code. A new menu item reaches models with no change here.
 
-A row under a section header has the header in its path: Effects › Flanger has `Depth › Low` and
-`Feedback › Low`. A separator ends the section.
-
 `MCPMenu.entries` leaves out these items:
 - Disabled items.
 - Custom-view items (the Sonos room checkboxes).

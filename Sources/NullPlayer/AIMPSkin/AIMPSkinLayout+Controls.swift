@@ -108,8 +108,9 @@ extension AIMPSkinLayout {
 
     /// A key that asks for what NullPlayer does not do: an AIMP action it has no counterpart for
     /// (Bento's Convert and Help), or something in a form NullPlayer does not open (M5's lyrics
-    /// window, its tray mini player's pages); a key bound to a pin of AIMP's own that nothing here answers (the WMP skins' library
-    /// `MLTable.GroupMode` view switch, their playlist tab arrows `PlaylistTabs.ScrollUp`). Keys a
+    /// window, its tray mini player's pages); a key bound to a pin of AIMP's own that nothing here
+    /// answers (the WMP skins' library `MLTable.GroupMode` view switch, their playlist tab arrows
+    /// `PlaylistTabs.ScrollUp`). Keys a
     /// script drives (bound to the skin's own providers, or with handlers) are never so.
     static func unavailable(_ control: AIMPSkinControl, index: AIMPSkinIndex) -> Bool {
         guard case .key(let key) = control.kind, key.isKey, control.input.onMouseUp == nil else { return false }

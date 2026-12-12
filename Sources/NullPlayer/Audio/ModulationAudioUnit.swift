@@ -74,19 +74,15 @@ struct ModulatedDelayKernel {
 
 /// The flanger, then the chorus, in one unit per graph. Control writes use a lock; rendering only
 /// tries it and keeps its previous shapes on contention, never waiting on the UI thread.
-final class ModulationAudioUnit: AUAudioUnit, @unchecked Sendable {
+final class ModulationAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Sendable {
+    // The four-character codes: 'npmd' (this effect) and 'Null' (NullPlayer, the manufacturer every
+    // one of its units shares).
     static let component = AudioComponentDescription(componentType: kAudioUnitType_Effect,
         componentSubType: 0x6e706d64, componentManufacturer: 0x4e756c6c,
         componentFlags: 0, componentFlagsMask: 0)
-    private static let registration: Void = {
-        AUAudioUnit.registerSubclass(ModulationAudioUnit.self, as: component,
-                                     name: "NullPlayer: Flanger and Chorus", version: 1)
-    }()
+    static let displayName = "NullPlayer: Flanger and Chorus"
 
-    static func makeNode() -> AVAudioUnitEffect {
-        _ = registration
-        return AVAudioUnitEffect(audioComponentDescription: component)
-    }
+    static func makeNode() -> AVAudioUnitEffect { HostedEffectNode.make(Self.self) }
 
     private struct Shapes { var flanger = ModulatedDelayKernel.Shape(); var chorus = ModulatedDelayKernel.Shape() }
     private var input: AUAudioUnitBus!
@@ -107,6 +103,8 @@ final class ModulationAudioUnit: AUAudioUnit, @unchecked Sendable {
     override init(componentDescription: AudioComponentDescription,
                   options: AudioComponentInstantiationOptions = []) throws {
         try super.init(componentDescription: componentDescription, options: options)
+        // A placeholder: the host sets each bus's format when it connects the node, and
+        // `allocateRenderResources` reads the rate from there.
         let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
         input = try AUAudioUnitBus(format: format)
         output = try AUAudioUnitBus(format: format)
@@ -153,6 +151,7 @@ final class ModulationAudioUnit: AUAudioUnit, @unchecked Sendable {
             let status = pull(flags, timestamp, frames, 0, data)
             guard status == noErr else { return status }
             if let value = control.withLockIfAvailable({ $0 }) { renderTarget = value }
+            // Both dry: nothing to write, so the output stays the input and no pointers are gathered.
             if renderTarget.flanger.mix == 0, renderTarget.chorus.mix == 0, flanger.isDry, chorus.isDry { return noErr }
             channelPointers.removeAll(keepingCapacity: true)
             for buffer in buffers {
