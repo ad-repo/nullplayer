@@ -39,6 +39,7 @@ final class AIMPSkinMainView: NSView {
         playlistRowsShown = nil
         hasContent = false
         hasMeasured = false
+        settledCanvas = nil
         search.end()
         sizing.load(runtime?.skin, form: formName, saved: runtime?.records?.size(form: formName))
         // A fixed form opens grown for what the skin shows at once; off the main thread, its first
@@ -132,6 +133,11 @@ final class AIMPSkinMainView: NSView {
     /// Set when the skin, its state or the form's size changes, so frames measure the content again
     /// until a measured one of the latest content shows.
     private(set) var contentDirty = true
+    /// The canvas size of the measure the window last settled to (`settleContent`): the only size a
+    /// frame it shows may be drawn at. A frame drawn at any other describes a layout not on screen,
+    /// cropped and scaled to this one's window (stretched shrinking, its right and bottom cut off
+    /// growing), so it is dropped whole, feedback and all, as `.wal` drops a frame of an old size.
+    private(set) var settledCanvas: CGSize?
     /// Which skin, and which change of what shows, a frame was asked for: a frame of a skin since
     /// replaced (even by one of the same name, re-imported) is dropped, and only a measured frame
     /// of the latest change settles the content.
@@ -246,8 +252,8 @@ final class AIMPSkinMainView: NSView {
         }
     }
 
-    /// Draws now, outside the skin's tick (a resize follows the pointer frame by frame).
-    func renderNow() { render(clock: scheduler.now) }
+    /// Draws now, outside the skin's tick; `inPlace`, on the main thread before returning (`render`).
+    func renderNow(inPlace: Bool = false) { render(clock: scheduler.now, inPlace: inPlace) }
 
     /// On screen, or drawn for the probe (no window): a closed window's frames are seen by nobody.
     var isOnScreen: Bool { window?.isVisible ?? drawsWithoutWindow }
@@ -262,8 +268,11 @@ final class AIMPSkinMainView: NSView {
     var drawsWithoutWindow = true
 
     /// Draws the window's form at `clock` from the runtime's state; the runtime's tick calls this
-    /// for every window once its scripts have run.
-    func render(clock: Double) {
+    /// for every window once its scripts have run. `inPlace`: drawn and shown here, on the main
+    /// thread, as `.wal` draws a new canvas in the transaction that sizes its window: a sizing drag's
+    /// step (`resize`), so the window is the pointer's size before the next event. A frame then
+    /// still on its way, of another size, is dropped as it lands (`show`).
+    func render(clock: Double, inPlace: Bool = false) {
         guard let runtime else {
             drawnFrame = nil
             needsDisplay = true
@@ -274,24 +283,40 @@ final class AIMPSkinMainView: NSView {
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
                                                        interaction: interaction, scale: renderScale, measures: contentDirty,
-                                                       generation: generation)
-        scheduler.draw(input) { [weak self] output in
-            guard let self, output.generation.skin == self.generation.skin else { return }
-            self.show(output, clock: drawn.feedback.clock)
+                                                       presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)
+        if inPlace {
+            dispatchPrecondition(condition: .onQueue(.main))
+            return deliver(AIMPSkinFrameScheduler.draw(input), clock: drawn.feedback.clock)
         }
+        scheduler.draw(input) { [weak self] output in self?.deliver(output, clock: drawn.feedback.clock) }
+    }
+
+    /// The one way a drawn frame reaches `show`: a frame of a skin since replaced is dropped.
+    private func deliver(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
+        guard output.generation.skin == generation.skin else { return }
+        show(output, clock: clock)
     }
 
     /// Takes a drawn frame: what it tells the next one, its measured content, then shows it. Internal
     /// so tests can hand it a frame that lands late.
     func show(_ output: AIMPSkinFrameScheduler.RenderOutput, clock: Double) {
+        // Decided as it lands: the feedback taken below may change the skin's state.
+        let latest = output.generation.content == generation.content
+        let settles = settles(output, latest: latest)
+        let adopted = output.size == settledCanvas || settles
+        defer { traceResize(output, adopted: adopted) }
+        guard adopted else { return }
         drawnFrame = output.frame
         drawnFrameSkin = output.generation.skin
         let libraryMoved = takeFeedback(output.feedback, clock: clock)
-        let outlineMayMove = output.measured != nil || drawnFrameSize != shadowFrameSize
+        let outlineMayMove = output.measured || drawnFrameSize != shadowFrameSize
         // Read before `refreshSizingBounds` takes the new size.
         let viewResized = bounds.size != sizingBoundsMeasuredAt
         shadowFrameSize = drawnFrameSize
-        settleContent(output)
+        if settles {
+            settledCanvas = output.size
+            settleContent(output)
+        }
         // Against the crop this frame settled: reported against the one before, lists moved with
         // the crop fell outside it, and the browser came down and back up.
         if libraryMoved { reportLibraryArea() }
@@ -329,13 +354,14 @@ final class AIMPSkinMainView: NSView {
     /// over it (Analogue's page turn: its scripts move the layout while the first frames at the
     /// held size draw, and those land out of date). A frame drawn at an older size does not refit
     /// it: it would refit it to a size already replaced (`contentDirty` keeps the next one measuring).
+    /// Called by `show` only for a settling frame (`settles`), which is the one decision.
     private func settleContent(_ output: AIMPSkinFrameScheduler.RenderOutput) {
-        let latest = output.generation.content == generation.content
-        if latest, output.measured != nil || output.frame == nil { contentDirty = false }
-        guard let measured = output.measured, latest || measured.size == sizing.canvas else { return }
+        // Checked again, after the feedback: what it moved (`AutoHide`) invalidates the content.
+        if output.generation.content == generation.content, output.measured || output.frame == nil { contentDirty = false }
+        guard output.measured else { return }
         // The size first: a form's window opened on the content change is fitted and placed at it.
-        let drawn = measured.bounds ?? CGRect(origin: .zero, size: measured.size)
-        let shown = sizing.shownRect(drawn: measured.bounds, size: measured.size, form: formName != nil)
+        let drawn = output.drawnBounds ?? CGRect(origin: .zero, size: output.size)
+        let shown = sizing.shownRect(drawn: output.drawnBounds, size: output.size, form: formName != nil)
         if shown != shownRect {
             let crop = shownRect, viewBounds = bounds
             // The window refits from its docking frame before the crop, to its visible edges after:
@@ -362,12 +388,21 @@ final class AIMPSkinMainView: NSView {
         }
         let firstMeasure = !hasMeasured
         hasMeasured = true
-        if hasContent != (measured.bounds != nil) || firstMeasure {
-            hasContent = measured.bounds != nil
+        if hasContent != (output.drawnBounds != nil) || firstMeasure {
+            hasContent = output.drawnBounds != nil
             // A form's window opened on this change is placed by its visible edges (`dockingInsets`).
             refreshVisibleEdges()
             delegate?.skinViewDidChangeContent(self)
         }
+    }
+
+    /// Whether the window settles to `output`'s size (`show`, then `settleContent`): a frame with
+    /// nothing to measure, of the latest change; else a measured frame of the latest change, or one
+    /// drawn at the size the canvas has now. A frame of a size since replaced would pull the window
+    /// back to it.
+    private func settles(_ output: AIMPSkinFrameScheduler.RenderOutput, latest: Bool) -> Bool {
+        guard output.frame != nil else { return latest }
+        return output.measured && (latest || output.size == sizing.canvas)
     }
 
     /// The outline the window's shadow follows moves when the layout does (a panel shown, a resize);

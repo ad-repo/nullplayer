@@ -26,6 +26,12 @@ final class AIMPSkinFrameScheduler {
     /// Now, by this window's clock.
     var now: Double { probeClock ?? CACurrentMediaTime() }
 
+    /// How a frame is presented: the one seam where a sizing drag splits off from settling.
+    enum Presentation: Sendable {
+        case settle
+        case dragStep
+    }
+
     /// What a frame is drawn from: everything is a value, so it can be drawn off the main thread.
     struct RenderInput: Sendable {
         let skin: AIMPSkin
@@ -38,19 +44,35 @@ final class AIMPSkinFrameScheduler {
         var scale: CGFloat = 1
         /// Also measure what the frame draws (its layout moved).
         var measures: Bool
+        /// `.settle` for a frame the window settles to; `.dragStep` for a sizing drag's step, drawn in
+        /// place on the main thread (`AIMPSkinMainView.render`).
+        var presentation = Presentation.settle
         /// Whose frame it is: the view's skin as it asked (`AIMPSkinMainView.Generation`), so a
         /// frame of a skin since replaced, even by one of the same name, is not shown.
         let generation: AIMPSkinMainView.Generation
+
+        /// Measured with what the pointer reveals revealed too (two more draws): a settle, so the
+        /// window holds still as the pointer's reveals come and go. A drag's step measures its own
+        /// drawing alone, as the window moves anyway.
+        var measuresRevealed: Bool { presentation == .settle }
     }
 
     struct RenderOutput: Sendable {
         let generation: AIMPSkinMainView.Generation
         let frame: AIMPSkinFrame?
-        /// The drawn part of the canvas, and whether anything is, when the input asked.
-        let measured: (bounds: CGRect?, size: CGSize)?
+        /// The canvas size it was drawn at (`RenderInput.size`): a window shows only a frame drawn at
+        /// the size it is settled for (`AIMPSkinMainView.show`).
+        let size: CGSize
+        /// Whether the input asked for a measure and a frame was drawn to measure.
+        let measured: Bool
+        /// The drawn part of the canvas when `measured` (nil: nothing is drawn).
+        let drawnBounds: CGRect?
         /// What the window reads back off the frame, read here rather than on the main thread
         /// (`Feedback`); nil with no frame.
         let feedback: Feedback?
+        /// What the draw and the measure took, in seconds (`AIMP_RESIZE_TRACE`). Always taken: three
+        /// clock reads against a draw of milliseconds.
+        let cost: (draw: Double, measure: Double)
     }
 
     /// What a drawn frame tells its window for the next one: the rects of the items a skin shows or
@@ -136,28 +158,40 @@ final class AIMPSkinFrameScheduler {
     }
 
     nonisolated static func draw(_ input: RenderInput) -> RenderOutput {
+        let start = CACurrentMediaTime()
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
                                            state: input.state, interaction: input.interaction, scale: input.scale)
-        var measured: (bounds: CGRect?, size: CGSize)?
+        let drawn = CACurrentMediaTime()
         let feedback = frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) }
+        var measured = false
+        var drawnBounds: CGRect?
         if input.measures, let frame {
-            // Measured with everything a pointer reveals revealed, so the window holds still as it comes
-            // and goes; with the pointer outside the window too, so a panel shown only while the
-            // pointer is away (an `IsActive` gate's inverse) counts wherever the pointer is now; and
-            // over the frame as drawn. The window's hover rects with this frame's laid over them: a
-            // source this frame first draws (a page turned) counts, as on its first measured frame.
-            let hoverRects = input.host.feedback.hoverRects.merging(feedback?.hoverRects ?? [:]) { _, current in current }
-            func drawn(pointer: AIMPSkinFrameFeedback.Pointer) -> AIMPSkinFrame? {
-                var host = input.host
-                host.feedback.pointer = pointer
-                host.feedback.hoverRects = hoverRects
-                return AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: host, state: input.state,
-                                              interaction: input.interaction, scale: input.scale)
-            }
-            let others = hoverRects.isEmpty ? [] : [drawn(pointer: .anywhere), drawn(pointer: .outside)]
-            let bounds = ([frame.drawnBounds] + others.map { $0?.drawnBounds }).compactMap { $0 }
-            measured = (bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }, input.size)
+            measured = true
+            drawnBounds = measuredBounds(of: frame, input: input, feedback: feedback)
         }
-        return RenderOutput(generation: input.generation, frame: frame, measured: measured, feedback: feedback)
+        return RenderOutput(generation: input.generation, frame: frame, size: input.size, measured: measured,
+                            drawnBounds: drawnBounds, feedback: feedback, cost: (drawn - start, CACurrentMediaTime() - drawn))
+    }
+
+    /// The drawn part of `frame`'s canvas. A settle also takes what the pointer reveals: the frame
+    /// drawn with everything a pointer reveals revealed, so the window holds still as it comes and
+    /// goes; with the pointer outside the window too, so a panel shown only while the pointer is away
+    /// (an `IsActive` gate's inverse) counts wherever the pointer is now. The window's hover rects
+    /// with this frame's laid over them: a source this frame first draws (a page turned) counts, as on
+    /// its first measured frame. A drag's step takes its own drawing alone.
+    nonisolated private static func measuredBounds(of frame: AIMPSkinFrame, input: RenderInput, feedback: Feedback?) -> CGRect? {
+        let hoverRects = input.host.feedback.hoverRects.merging(feedback?.hoverRects ?? [:]) { _, current in current }
+        func revealed(_ pointer: AIMPSkinFrameFeedback.Pointer) -> AIMPSkinFrame? {
+            var host = input.host
+            host.feedback.pointer = pointer
+            host.feedback.hoverRects = hoverRects
+            return AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: host, state: input.state,
+                                          interaction: input.interaction, scale: input.scale)
+        }
+        var bounds = [frame.drawnBounds]
+        if input.measuresRevealed, !hoverRects.isEmpty {
+            bounds += [revealed(.anywhere)?.drawnBounds, revealed(.outside)?.drawnBounds]
+        }
+        return bounds.compactMap { $0 }.reduce(nil) { acc, next in acc.map { $0.union(next) } ?? next }
     }
 }

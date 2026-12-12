@@ -12,7 +12,8 @@ AIMP read them as: evidence is the skin's own artwork, markup and scripts and it
 screenshot, so a diff is unclassified; the sweeps are `AIMPRenderDumpTests` and
 `AIMPCorpusLoadTests`; the inventory dump is `AIMP_RENDER_ITEMS=1` and `AIMP_RENDER_TARGETS=1`;
 controls are driven by `AIMP_RENDER_LIVE=1`, then `AIMP_RENDER_CLICK`, `AIMP_RENDER_WHEEL`,
-`AIMP_RENDER_HOVER` and `AIMP_RENDER_PAGES`/`COUNTERS` per state (`reference/harness.md`).
+`AIMP_RENDER_HOVER` and `AIMP_RENDER_PAGES`/`COUNTERS` per state (`reference/harness.md`). Its
+measuring budget applies unchanged: § *Do not over-measure*.
 
 - **Engine:** loader, model, scripts and renderer in `Sources/NullPlayer/AIMPSkin/`. Forms are read
   once into typed items and controls (`AIMPSkinIndex`); each frame is laid out (`AIMPSkinLayout`),
@@ -173,10 +174,11 @@ outranks everything*.
 
 ## How AIMP work is done
 
-1. **Measure the corpus first.** How many skins ask for the feature, and whether NullPlayer answers
-   it: `reference/function-map.md`, re-measured with `scripts/aimp_feature_index.sh` and
-   `scripts/aimp_demand.sh` (`reference/harness.md` § *Corpus measurement*). A count in a row or a
-   doc is a measurement with its date, not a guess.
+1. **Measure the corpus first**, when choosing or scoping work. How many skins ask for the feature,
+   and whether NullPlayer answers it: `reference/function-map.md`, re-measured with
+   `scripts/aimp_feature_index.sh` and `scripts/aimp_demand.sh` (`reference/harness.md` § *Corpus
+   measurement*). A count in a row or a doc is a measurement with its date, not a guess. A reported
+   defect is not measured this way: § *Do not over-measure*.
 2. **Check AIMP 5.40 under Wine** before deciding what the skin means (`harness.md` § *The oracle*):
    a capture, a hover, a click, or the profile it saves.
 3. **Log a row** in `tasks/AIMP_TASKS.md` with that evidence, then **triage and fix** it
@@ -190,6 +192,15 @@ Trust no instrument unchecked: before a number from a harness piece drives a dec
 piece once against an independent route (the files read another way, the oracle, a grep), and record
 the check in `harness.md` § *Harness checks*. The index's first run was off by 415 skins against a
 grep, and an "inert" read-out turned out to be a display that draws itself.
+
+**What the work is for.** The aim is the function map (`reference/function-map.md`): every function
+the corpus's skins ask for, mapped to what NullPlayer does, checked against AIMP 5.40, then wired row
+by row. The oracle, the pairing and the MCP server are tools for it, not the goal; a corpus-wide
+visual survey that maps no function has drifted from it.
+
+**The bar for how something looks or behaves is parity with the families that already do it
+well, measured side by side** (cPro `.wal` for a resizable deck), never a number chosen in advance;
+do not ask the maintainer for ms or Hz targets.
 
 ## Assigned controls
 
@@ -212,6 +223,33 @@ the maintainer; they may need to change**, and only the maintainer changes them:
   Converter, which NullPlayer lacks), so the action trace and the harness print that name for it.
 
 Seven controls are not wired, waiting on the maintainer: `AIMP_TASKS.md` row 88 says what each is.
+
+## What lives outside the repo
+
+The repo holds the code, the skills, the scripts and what was found. The skin corpus, the oracle and
+the pairing runs are local, under `~/Library/Application Support/NullPlayer/`, and a contributor on
+another machine has none of them until they rebuild them. `docs/aimp/corpus-manifest.tsv` is the
+committed list of the 797 skins, and `scripts/aimp_corpus_check.sh` checks a local set against it.
+Per-asset locations, counts (dated) and how to rebuild each are in `reference/harness.md` § *Local
+assets*. Kept evidence (the pairs, the map inputs, the oracle's profile) is not regenerated cheaply:
+a new run goes in a new folder beside the old, and nothing there is deleted recursively.
+
+## Do not over-measure
+
+The measuring budget in `skin-triage` § *Measuring has a budget; fixing starts early* applies to AIMP
+work as it does to `.wal`. What AIMP adds:
+
+- **Step 1's corpus measuring is for choosing and scoping work**, not for fixing a defect someone
+  reported. A reported defect goes: reproduce it on the reported skin in the debug build
+  (`app-control`), fix it, **look at the fix working** on that skin doing what showed the defect
+  (a defect seen while something moves, a drag or a page turn, is checked with captures taken
+  mid-gesture, not after it settles), then one targeted check that nothing else moved (a test that
+  fails without the fix; for a change that must not alter drawing, one skin's frames diffed with
+  and without it) and the suite.
+- **No corpus sweep, render-dump comparison, benchmark series or oracle pass before the fix has been
+  seen working**, and none whose answer would not change what you do next. The oracle is for
+  deciding what the skin means when the files cannot (A4 Negative's player under 800 px took three
+  AIMP captures, not a survey).
 
 ## Symptom → file
 
@@ -238,7 +276,7 @@ method and `skills/app-control` for the mechanics; this is the AIMP half.
    whether the action reached the player. An unmapped one logs
    `AIMPSkin: no NullPlayer action for '<action>'` once.
 3. A loop or flood only the window shows: `AIMP_RENDER_LIVE=1` (`reference/harness.md`).
-4. Launch the debug build on the skin:
+4. Launch the debug build on the skin, and check a fix the same way (§ *Do not over-measure*):
 
 ```bash
 skills/app-control/scripts/launch.sh aimp:28_Kenwood_KX-800 --no-play

@@ -36,6 +36,19 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
    font come from the tree (`AIMPSkinLayout.Tree.offers`), not from drawing. A window's natural
    size is measured from layouts alone (`AIMPSkinRenderer.naturalSize`).
 
+**Resizing.** A window shows only a frame drawn at the canvas size it last settled to
+(`AIMPSkinMainView.settledCanvas`); any other is dropped whole, feedback and all, as `.wal` drops a
+frame of an old size. Shown, it was cropped to the window and scaled over it: stretched shrinking,
+its right and bottom items cut off growing (A4 Negative, ABP Black). A sizing drag's step is drawn
+in place on the main thread (`render(clock:inPlace:)`), as `.wal` draws a new canvas in the
+transaction that sizes its window, measured from its own drawing alone (`presentation: .dragStep`:
+the two pointer-revealed variants are for the release's frame, which `endResize` asks for). That is
+affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
+colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas
+.drawStretched`), pixel for pixel the same; slicing was 70% of a drag frame. A4 Negative at 2×,
+debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails the pointer
+less than cPro Bento does (48–96 ms median against 135).
+
 `AIMPSkinDataflow` is what layout and painter both read of one frame: what bindings read, and
 what that makes of a control (`AIMPSkinDataflow+Controls.swift`: visibility, bound values,
 providers, texts and animator frames).
@@ -87,7 +100,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    Before any of this, an item with `AutoHide` True leaves the layout while its parent is smaller
    than its `AutoHideParentSizeThreshold` along its axis (across for side panels and a row's
    clients, down for bars), or, with none given, too small to hold it (80 corpus skins; Soot's
-   all-in-one view, from 550 px wide). Such an item shows whenever it fits, whatever `Visible` the
+   all-in-one view, from 550 px wide). A client whose own `Visibility` binding decides it keeps
+   showing below its threshold: AIMP 5.40 shows A4 Negative's compact player (`liPlaybackControl`,
+   threshold 800, bound to show while the full one does not) at 460, 751 and 830 px, dragged down
+   across 800 too. Unbound clients (Soot's triggers) and bound side panels (Soot's pills) keep the
+   threshold; why AIMP spares this one combination is not known. Such an item shows whenever it fits, whatever `Visible` the
    editor saved (Soot's trigger is saved hidden). Bindings and scripts read it hidden from the
    next frame on (`AIMPSkinState.Script.autoHidden`, which the runtime gathers from the windows on screen:
    Soot's size triggers drive scripted counters, so the frame cannot settle it alone; the probe

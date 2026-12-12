@@ -715,12 +715,19 @@ final class AIMPSkinLayout {
 
     /// Whether `AutoHide` hides `item` in a parent `rect`: the parent is smaller than its
     /// `AutoHideParentSizeThreshold` along the item's axis (across for a side panel, or for a client
-    /// of a `row`; down for a bar), or, with none given, too small for the item itself.
+    /// of a `row`; down for a bar), or, with none given, too small for the item itself. A client
+    /// whose own `Visibility` binding decides it (`decidesOwnVisibility`) is not hidden by its
+    /// threshold: AIMP 5.40 shows A4 Negative's compact player (`liPlaybackControl`, threshold 800,
+    /// shown while the full one is not) at 460, 751 and 830 px, dragged down across 800 too;
+    /// NullPlayer left the deck's player blank below 800. Clients with a threshold and no binding
+    /// (Soot's triggers) and bound side panels (Soot's pills dock left and right) keep it.
     func autoHides(_ item: AIMPSkinItem, in rect: CGRect, row: Bool) -> Bool {
         guard item.layout.autoHide else { return false }
         let across = item.layout.room == .across || (item.layout.room == .shares && row)
         let room = across ? rect.width : rect.height
-        if let threshold = item.layout.autoHideThreshold { return Double(room) < threshold }
+        if let threshold = item.layout.autoHideThreshold {
+            return !item.decidesOwnVisibility && Double(room) < threshold
+        }
         let size = size(item)
         return (across ? size.width : size.height) > room
     }
