@@ -161,6 +161,11 @@ Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
   `MediaLibrary.addTracks`. With both boxes, the add waits for the panel to close (Save or Cancel),
   so the split reads the edited tags.
 
+`RipTagsPanel(file:jobID:accessory:onSaved:)` knows nothing of who opened it: `accessory` is a view
+shown above its buttons and `onSaved` runs once the tags are written. The recorder passes its Add to
+Library checkbox and adds the file there (`AudioRecorderUI`, `audio-system` § *Recording*); a rip
+passes neither, and the panel is as it was.
+
 ## Debugging a live defect
 
 Read **live-ui-testing** first, and `winamp-modern-skin-guide/reference/harness.md` § *Debugging a

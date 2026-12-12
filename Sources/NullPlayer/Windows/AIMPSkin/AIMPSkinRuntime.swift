@@ -404,7 +404,7 @@ final class AIMPSkinRuntime {
         }
         for command in outcome.commands {
             if !byUser, case .action(let action) = command, action.needsUserInput { continue }
-            perform(command)
+            perform(command, byUser: byUser)
         }
     }
     private var reportedSpentBudget = false
@@ -453,7 +453,10 @@ final class AIMPSkinRuntime {
     /// key, a list row played), or a script, timer or handler asks for. AIMP's window actions
     /// (`AIMPAction.performer`) go to the deck's view, which does them as a click on it
     /// does; the rest go to the player.
-    func perform(_ command: AIMPSkinCommand) {
+    /// `byUser` false for a script's command: a script's Stop stops playback but leaves a recording
+    /// running; only the user's Stop (or Record) ends one, and opens its tag dialog.
+    func perform(_ command: AIMPSkinCommand, byUser: Bool = true) {
+        if byUser, case .action(.playerStop) = command { AudioRecorder.shared.stop() }
         if case .action(let action) = command, action.performer != .player,
            let deck = views.first(where: { $0.formName == nil }) {
             deck.perform(action)

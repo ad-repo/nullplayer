@@ -48,7 +48,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayerStop` | 702 (2083) | `AIMPSkinAudioEngineHost.perform` | mapped | seen 5.40 | Kenwood KX-800: stops in both |
 | action | `acEqualizerSwitch` | 652 (1720) | EQ on/off (`AudioEngine`) | mapped | seen 5.40 | Kenwood KX-800: AIMP latches the switch, opens no window |
 | action | `acMainStayOnTop` | 632 (1139) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acPlayerRadioCapture` | 599 (2371) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
+| action | `acPlayerRadioCapture` | 599 (2371) | `AudioRecorder` (`AIMPSkinAudioEngineHost.perform`) | mapped | unverified | records what NullPlayer plays (`AudioRecorder`, a tap on the app's output at line level); Stop encodes it and opens the tag dialog; the maintainer's assignment, 2026-12-12 |
 | action | `acPlayerVolumeMute` | 582 (1426) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acPlayerPlayPause` | 517 (1183) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acSearchQuick` | 497 (745) | `AIMPSkinMainView.perform` | mapped | unverified | types into the window's search box, when it has one |
@@ -142,7 +142,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlaylistReloadFromPreimage` | 5 (5) | library rescan (`MediaLibrary.rescanWatchFolders`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | action | `acPlayerPauseOnNextTrack` | 4 (32) | `SleepTimerManager.startEndOfTrack(action: .pause)` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels |
 | action | `acPlaylistPlayFocusedItem` | 4 (4) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
-| action | `acPlayerRadioCaptureSingleTrack` | 3 (9) | `StreamRipper/` (the seam) | gap | unverified | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) |
+| action | `acPlayerRadioCaptureSingleTrack` | 3 (9) | `AudioRecorder` (`AIMPSkinAudioEngineHost.perform`) | mapped | unverified | records what NullPlayer plays (`AudioRecorder`, a tap on the app's output at line level); Stop encodes it and opens the tag dialog; the maintainer's assignment, 2026-12-12 |
 | action | `acPlaylistDeleteNonSelected` | 3 (3) | the skin's playlist (`AIMPSkinPlaylistMenuTarget`, `AudioEngine`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlaylistPlayPrevious` | 3 (4) | previous track | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acFormsToggleTrayControlVisibility` | 2 (2) | — | gap | unverified |  |

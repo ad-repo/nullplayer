@@ -1,22 +1,28 @@
 import AppKit
 
 /// Edits a finished rip's tags and saves them into the file itself (`RipFileTags`), before the
-/// rip is split or added to the library. `onClose` runs once, after Save or Cancel.
+/// rip is split or added to the library. `onClose` runs once, after Save or Cancel. `accessory` is an
+/// optional view shown above the buttons (a recording's Add to Library checkbox), and `onSaved` runs
+/// after the tags are written.
 final class RipTagsPanel: NSPanel {
     var onClose: (() -> Void)?
     private let file: URL
     private let jobID: String
+    private let onSaved: ((URL) -> Void)?
     private var fields: [String: NSTextField] = [:]
     private let saveButton = NSButton(title: "Save", target: nil, action: nil)
+    private let accessory: NSView?
     /// While a save runs the panel stays open: closing it would start the follow-up (a split,
     /// a library add) on the file before its new tags are in.
     private var saving = false
     /// Open panels, kept alive until they close.
     private static var open: Set<RipTagsPanel> = []
 
-    init(file: URL, jobID: String) {
+    init(file: URL, jobID: String, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
         self.file = file
         self.jobID = jobID
+        self.accessory = accessory
+        self.onSaved = onSaved
         super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
                    styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         title = "Edit Tags: \(file.lastPathComponent)"
@@ -62,7 +68,9 @@ final class RipTagsPanel: NSPanel {
         saveButton.action = #selector(saveClicked)
         saveButton.keyEquivalent = "\r"
         let buttons = NSStackView(views: [cancel, saveButton])
-        let stack = NSStackView(views: [grid, buttons])
+        var rows: [NSView] = [grid, buttons]
+        if let accessory { rows.insert(accessory, at: 1) }
+        let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .trailing
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
@@ -94,7 +102,10 @@ final class RipTagsPanel: NSPanel {
                 if let error {
                     self.saveButton.isEnabled = true
                     self.alert("Tags Not Saved", error.localizedDescription)
-                } else { self.close() }
+                } else {
+                    self.onSaved?(file)
+                    self.close()
+                }
             }
         }
     }

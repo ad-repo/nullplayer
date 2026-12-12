@@ -2,20 +2,31 @@ import CoreAudio
 import CAudioTapRing
 import Foundation
 
-/// A Core Audio process tap on NullPlayer's own output, muted while tapped: the visualization cast
-/// sends the music to the TV and the Mac's speakers go quiet (the TV runs seconds behind). Tearing it
-/// down unmutes the Mac. The volume slider still applies, because the tap hears the mixed output.
+/// A Core Audio process tap on NullPlayer's own output. The visualization cast's is muted while
+/// tapped: it sends the music to the TV and the Mac's speakers go quiet (the TV runs seconds behind);
+/// tearing it down unmutes the Mac. The recorder's (`AudioRecorder`) is not. The volume slider still
+/// applies, because the tap hears the mixed output.
 ///
 /// macOS asks once for "System Audio Recording" permission. In a bundled app creating the tap blocks
 /// for about 5 s while that prompt is up (measured), so callers build it off the main thread.
 @available(macOS 14.2, *)
 final class ProcessAudioTap {
-    private(set) var sampleRate: Double = 0
+    /// What the tap is for: the visualization cast's is muted, the recorder's is not, and each names its aggregate device.
+    enum Role {
+        case visualizationCast, recording
+
+        var muted: Bool { self == .visualizationCast }
+        var aggregateName: String { self == .recording ? "NullPlayer Recording" : "NullPlayer Visualization Cast" }
+    }
+
+    /// The float frames the IO proc hands over.
+    private(set) var format = AudioStreamBasicDescription()
+    var sampleRate: Double { format.mSampleRate }
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
 
-    init() throws {
+    init(role: Role = .visualizationCast) throws {
         var pid = getpid()
         var process = AudioObjectID(kAudioObjectUnknown)
         try Self.check(Self.read(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyTranslatePIDToProcessObject,
@@ -23,14 +34,12 @@ final class ProcessAudioTap {
 
         let description = CATapDescription(stereoMixdownOfProcesses: [process])
         description.uuid = UUID()
-        description.muteBehavior = .mutedWhenTapped
+        description.muteBehavior = role.muted ? .mutedWhenTapped : .unmuted
         description.isPrivate = true
         try Self.check(AudioHardwareCreateProcessTap(description, &tapID), "create tap")
 
         do {
-            var format = AudioStreamBasicDescription()
             try Self.check(Self.read(tapID, kAudioTapPropertyFormat, &format), "tap format")
-            sampleRate = format.mSampleRate
 
             // The default output is the aggregate's clock; the tap rides on it with drift compensation.
             var output = AudioObjectID(kAudioObjectUnknown)
@@ -39,7 +48,7 @@ final class ProcessAudioTap {
             var outputUID = "" as CFString
             try Self.check(Self.read(output, kAudioDevicePropertyDeviceUID, &outputUID), "output UID")
             let aggregate: [String: Any] = [
-                kAudioAggregateDeviceNameKey: "NullPlayer Visualization Cast",
+                kAudioAggregateDeviceNameKey: role.aggregateName,
                 kAudioAggregateDeviceUIDKey: UUID().uuidString,
                 kAudioAggregateDeviceMainSubDeviceKey: outputUID as String,
                 kAudioAggregateDeviceIsPrivateKey: true,
@@ -56,7 +65,7 @@ final class ProcessAudioTap {
         }
     }
 
-    /// Starts capture (and the mute). `onAudio` runs on Core Audio's IO thread with float frames.
+    /// Starts capture (and the mute, if muted). `onAudio` runs on Core Audio's IO thread with float frames.
     func start(onAudio: @escaping (UnsafeMutableAudioBufferListPointer, Int) -> Void) throws {
         try Self.check(AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, nil) { _, input, _, _, _ in
             let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
@@ -66,7 +75,7 @@ final class ProcessAudioTap {
         try Self.check(AudioDeviceStart(aggregateID, procID), "start")
     }
 
-    /// Stops capture and unmutes the Mac. Safe to call more than once.
+    /// Stops capture and ends the mute. Safe to call more than once.
     func stop() {
         if let procID {
             AudioDeviceStop(aggregateID, procID)

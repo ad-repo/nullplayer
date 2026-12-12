@@ -193,6 +193,18 @@ to 105 are what the tooling block (A65–A71) left.
     screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
     clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
     Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
+106. **Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
+    maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
+    (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
+    `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
+    (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
+    there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
+    progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
+    position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
+    played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
+    5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
+    playing position as AIMP's does, and the same reading is checked on the corpus's other
+    `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
@@ -205,10 +217,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
     459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
     220V AIO v1.0.0, 3,5''.
-67. **Recording the playing stream** (`acPlayerRadioCapture`, 599 skins (2,371); `…SingleTrack` 3),
-    the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
-    keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
-    Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
 68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
     `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
     NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
@@ -216,13 +224,76 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
     track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
     v1.0.0, 4X, 8-bit v21.
-69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap, **deferred** by the maintainer,
-    2026-12-11): `prvEcho` 211, `prvReverb` 208, `prvFlanger` 185, `prvChorus` 138 (their `Action`
-    pins). NullPlayer draws them locked (`AIMPSkinLayout+Controls.swift`); they wait on effects in
-    the audio engine. True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and Kenwood
-    KX-800) are the WOW effect's TruBass and WOW levels now (the maintainer's assignment,
-    2026-12-11, `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap; **assigned** by the maintainer
+    2026-12-12, after being deferred 2026-12-11). Reach, from the 797-skin feature index
+    (`function-map-429ff81e`): `prvEcho` 215 skins, `prvReverb` 212, `prvFlanger` 189, `prvChorus` 142;
+    230 skins have at least one, 137 all four. NullPlayer draws them locked
+    (`AIMPSkinLayout+Controls.swift`). True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and
+    Kenwood KX-800) are already the WOW effect's TruBass and WOW levels (2026-12-11,
+    `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
     `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
+    - **Engine (decided):** no new package.
+      - **Echo:** `AVAudioUnitDelay` (delay time, feedback, wet/dry, low-pass on the repeats).
+      - **Reverb:** `AVAudioUnitReverb` (a factory preset and wet/dry). Port Freeverb (public
+        domain) as a kernel only if the presets sound too canned.
+      - **Flanger and chorus:** one modulated-delay kernel of NullPlayer's own (a delay line swept by
+        a slow LFO): a flanger is 1–10 ms with feedback, a chorus 15–30 ms, slower and deeper, with
+        none. Same shape as `WMPWOWKernel`/`WMPWOWAudioUnit`.
+      - All four reach the local engine and every streaming player through `AudioUnitFanout`, as
+        WOW and EQ Profiles do. VLC's video audio bypasses both engines, as for the EQ.
+      - Rejected: AudioKit's SoundpipeAudioKit (a large dependency for two small effects) and
+        ffmpeg's `aecho`/`flanger`/`chorus` (offline only).
+    - **The skin's knobs:** each knob is its effect's **Mix**, 0 = off, so turning one up from 0
+      switches the effect on. A key bound to an effect's `Action` toggles it.
+    - **Menu (decided: one Effects menu, every setting of each effect, compact):** every playback
+      signal-processing option moves into one **Effects ▸** submenu of the Playback menu
+      (`ContextMenuBuilder.buildOptionsMenu`), with submenus from there (the maintainer, 2026-12-12).
+      The four new effects each get one submenu, their settings inline as labelled groups (section
+      headers), so nothing is deeper than two levels below Effects:
+      ```
+      Effects ▸   EQ Profiles ▸            (moved from the Playback menu)
+                  SRS ▸                    (moved: WOW, TruBass)
+                  Reference Tuning ▸       (moved)
+                  Playback Speed ▸         (moved)
+                  Balance ▸                (moved)
+                  Volume Normalization     (moved)
+                  ───
+                  Echo ▸      ✓ On
+                              Mix       25% · 50% · 75%
+                              Delay     50 · 125 · 250 · 500 ms
+                              Feedback  Low · Medium · High
+                  Reverb ▸    ✓ On
+                              Mix       25% · 50% · 75%
+                              Room      Small Room · Medium Hall · Large Hall · Cathedral
+                  Flanger ▸   ✓ On
+                              Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
+                  Chorus ▸    ✓ On
+                              Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
+                  ───
+                  Sound Effects Off        (the four above)
+      ```
+      Rooms are Apple's presets only; none is made up (no Bathroom: Apple has no such preset).
+      A knob's Mix and the menu's Mix are the same setting. Each effect's submenu title carries a
+      check while it is on.
+      - **Stays out of Effects:** Gapless Playback, Sweet Fades and Fade on Pause/Resume shape track
+        changes, not the signal; Repeat, Shuffle, Radio, Timer and Sleep Timer are not processing.
+        Recording keeps its own menu (its Cassette Effect and Remove Hiss act on the file, not on
+        playback).
+      - **Follows from the move:** the MCP server's `option` tool lists these items from
+        `buildOptionsMenu` (`MCPTools+Menus.swift`), so their paths gain `Effects ›`: update
+        `skills/mcp-server` and its tests. AIMP's `acMainDSPManagerSoundEffects` (`.soundEffectsMenu`,
+        `AIMPSkinMainView+Mouse.swift`) opens the Effects menu instead of SRS alone.
+    - **In every family (the maintainer's decision and cross-family permission, 2026-12-12):** the
+      Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
+      right-click menu (`ContextMenuBuilder`) for Classic, Original, `.wal`, `.wmz`, Audion, Sonique
+      and AIMP alike, and the effects play in all of them. AIMP's knobs are one more way to set
+      them. An effect stays as it was left across skin and family switches; nothing turns it off
+      but its own setting. Every effect is off (Mix 0) until the user turns one on, so no family
+      sounds different by default.
+    - **Done when** the four knobs turn their effects on and set their Mix, live (Kenwood KX-800 and
+      one skin with all four), the Effects menu above holds every option it lists and sets every parameter in every family (checked in
+      Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
+      shows it applied.
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.

@@ -105,7 +105,7 @@ NOTES = [
  ("action", "acOptionSkins", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "opens the AIMP skins menu (`ContextMenuBuilder.buildAIMPSkinsMenu`)")),
  ("action", "acVisualNext", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "steps the visualization screen (`AIMPSkinRuntime.stepVisual`)")),
  ("action", "acVisualPrev", ("`AIMPSkinMainView.perform`", "mapped", "unverified", "steps the visualization screen (`AIMPSkinRuntime.stepVisual`)")),
- ("action", "acPlayerRadioCapture*", ("`StreamRipper/` (the seam)", "gap", "unverified", "records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`)")),
+ ("action", "acPlayerRadioCapture*", ("`AudioRecorder` (`AIMPSkinAudioEngineHost.perform`)", "mapped", "unverified", "records what NullPlayer plays (`AudioRecorder`, a tap on the app's output at line level); Stop encodes it and opens the tag dialog; the maintainer's assignment, 2026-12-12")),
  ("action", "acOptionShutdown", ("`SleepTimerManager`", "mappable", "unverified", "AIMP's scheduler; NullPlayer's sleep timer pauses or stops (timed, end of track, end of queue), never shuts down")),
  ("action", "acPlayerStopAtEnd", ("`SleepTimerManager.startEndOfTrack(action: .stop)`", "mappable", "unverified", "")),
  ("action", "acPlayerPauseOnNextTrack", ("`SleepTimerManager.startEndOfTrack(action: .pause)`", "mappable", "unverified", "")),

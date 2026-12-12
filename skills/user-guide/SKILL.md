@@ -376,6 +376,22 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
 
+### Recording (AIMP skins)
+
+An AIMP skin's Record key records whatever NullPlayer plays (local files, streams, radio, video
+audio), with the EQ and effects, at a fixed level whatever the volume. The key lights while
+recording. Record again, or Stop, ends it: the recording is encoded and the tag editor opens, with
+an Add to Library checkbox. The player menu's **Recording** submenu sets it all up before you
+record:
+- **File Type** (MP3, AAC, FLAC, Apple Lossless) and **Bitrate** (MP3 320/256/192/128, AAC
+  256/192/128; greyed out for the lossless types, which keep the recording exactly);
+- **Cassette Effect** (Off, Light, Medium, Heavy): makes the recording sound like a cassette, more
+  worn the heavier it is, with **Tape Hiss** and **Wow & Flutter** each switchable;
+- **Remove Hiss** (Off, Light, Medium, Heavy): for recording a real tape;
+- **Save To:** the folder recordings go in, `~/Music/NullPlayer Recordings/` until you choose one.
+
+Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
+
 ## Command Line (CLI)
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and
@@ -403,8 +419,7 @@ multi-source media routing", not a "CLI browser". Every flag: the `cli` skill.
 
 ## AI Control (MCP Server)
 
-**nullPlayer ▸ MCP Server** in the app menu, or **Options ▸ MCP Server** (also in the menu-bar
-Playback menu; off by default) lets an AI client
+**nullPlayer ▸ MCP Server** in the app menu (off by default) lets an AI client
 drive the running player: Claude, Claude Code, or any Model Context Protocol host, including small
 local models. Clients connect to `http://127.0.0.1:8766/mcp`, or run
 `/Applications/NullPlayer.app/Contents/MacOS/NullPlayer --mcp-stdio`, which opens NullPlayer in the
@@ -418,7 +433,7 @@ and switch skins, windows, visualizations and playback options. Ask it for recom
 should I listen to tonight?"): it reads your top, recent and long-unplayed artists from the play
 history and checks its picks against your library. Details: `../mcp-server/SKILL.md`.
 
-**Model Analysis Index** (under MCP Server in the same menus) lets the client answer questions
+**Model Analysis Index** (under MCP Server in the same menu) lets the client answer questions
 about everything you own: "what's my collection like?", "which of my albums have I never played?",
 "what artists am I missing that I'd like?". While the MCP server is on, NullPlayer keeps an index of
 every library on every source, refreshed in the background when MCP starts if the index is more than a day old. The menu shows its status

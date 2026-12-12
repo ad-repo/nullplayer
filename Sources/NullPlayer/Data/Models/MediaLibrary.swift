@@ -690,7 +690,7 @@ class MediaLibrary {
         
         // Create track with metadata outside lock
         var track = LibraryTrack(url: url)
-        parseMetadata(for: &track)
+        MediaLibrary.parseMetadata(for: &track)
         let signature = signatureFromFileSystem(url: url, fallbackFileSize: track.fileSize)
         
         var didAdd = false
@@ -1736,7 +1736,7 @@ class MediaLibrary {
                     }
                     track.fileSize = file.fileSize
                     autoreleasepool {
-                        self.parseMetadata(for: &track)
+                        MediaLibrary.parseMetadata(for: &track)
                     }
                     let signature = self.signature(for: file)
                     metadataResultsQueue.sync {
@@ -2069,8 +2069,8 @@ class MediaLibrary {
 
     // MARK: - Metadata Parsing
 
-    /// Parse metadata for a track using AVFoundation
-    private func parseMetadata(for track: inout LibraryTrack) {
+    /// Parse metadata for a track using AVFoundation. Static: it reads only the file (`MediaLibraryYearTests`).
+    static func parseMetadata(for track: inout LibraryTrack) {
         let asset = AVAsset(url: track.url)
         
         // Get duration
@@ -2148,6 +2148,12 @@ class MediaLibrary {
                     }
                 case "TPE2":  // Album artist
                     track.albumArtist = item.stringValue
+                // The year, where the common creation date did not give one: ID3v2.4's recording time
+                // and ID3v2.3's year, neither of which AVFoundation maps to a common key.
+                case "TDRC", "TYER":
+                    if track.year == nil, let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
+                        track.year = year
+                    }
                 default:
                     break
                 }

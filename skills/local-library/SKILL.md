@@ -51,7 +51,7 @@ active filter.
 | `album` | TEXT? | |
 | `album_artist` | TEXT? | |
 | `genre` | TEXT? | |
-| `year` | INT? | |
+| `year` | INT? | From AVFoundation's common creation date, else an MP3's ID3 `TDRC` (v2.4) or `TYER` (v2.3), which have no common key (`MediaLibrary.parseMetadata`, `MediaLibraryYearTests`) |
 | `track_number` | INT? | |
 | `disc_number` | INT? | |
 | `duration` | REAL | Seconds |

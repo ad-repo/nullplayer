@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A72.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A73.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -675,3 +675,16 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       only behind a delayer or a page the probe's click run does not reach (Lumin's `Button_Size_Inc`,
       Mirillis's `Button16` behind `masa2`), and state frames no host state reaches. Probe reach, not
       rendering; listed so a later run can tell them from new gaps.
+- **A72. Recording what NullPlayer plays** (row 67). Closed 2026-12-12, the maintainer's assignment:
+  Record records whatever NullPlayer plays, like a cassette deck in a stereo. `AudioRecorder` taps
+  the app's own output (`ProcessAudioTap`, unmuted), so local files, streams, radio and video audio
+  are all recorded after the EQ and effects, at line level (each buffer divided by the volume's
+  gain: linear for both engines, cubed for VLC's video audio, measured with a tone).
+  Stop (the Record key again, or AIMP's Stop) encodes it with ffmpeg to the format, effects
+  (Cassette Effect, Remove Hiss) and folder chosen under Recording in the player menu, and opens the Stream Ripper's tag dialog with an Add to
+  Library checkbox. `acPlayerRadioCapture` and `…SingleTrack` read available and light while
+  recording (`PlayerPin.recording`).
+  The row as it stood: 67. **Recording the playing stream** (`acPlayerRadioCapture`, 599 skins (2,371); `…SingleTrack` 3),
+      the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
+      keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
+      Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.

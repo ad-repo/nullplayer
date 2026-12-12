@@ -479,12 +479,6 @@ final class ArtView: NSView {
         return menu
     }
 
-    private func submenuItem(_ title: String, _ submenu: NSMenu) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.submenu = submenu
-        return item
-    }
-
     @objc private func toggleVisualization() { isVisualizing.toggle() }
     @objc private func menuNextEffect() { step(by: 1) }
     @objc private func menuPreviousEffect() { step(by: -1) }
