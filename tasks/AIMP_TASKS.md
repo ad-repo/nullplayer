@@ -193,6 +193,18 @@ to 105 are what the tooling block (A65–A71) left.
     screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
     clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
     Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
+106. **Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
+    maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
+    (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
+    `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
+    (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
+    there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
+    progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
+    position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
+    played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
+    5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
+    playing position as AIMP's does, and the same reading is checked on the corpus's other
+    `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
