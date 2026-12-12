@@ -166,7 +166,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = AIMPSkinImporter.fileExtensions.sorted().compactMap { UTType(filenameExtension: $0) } + [.zip]
-        panel.message = "Select an AIMP skin (.acs5, .acs4, .acs3, .acs, or a .zip from the AIMP catalog)"
+        panel.message = "Select an AIMP skin (.acs5, .acs4, .acs3, .acs, .acs2, or a .zip from the AIMP catalog)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // Selected only here, as the load lands: a skin chosen, or another import started, while
         // this one installed cancels it (`skinLoad`), and its skin installs without being selected.

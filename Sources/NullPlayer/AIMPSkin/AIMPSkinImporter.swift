@@ -12,7 +12,7 @@ enum AIMPSkinImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .noSkinInZip(name):
-            return "“\(name)” holds no .acs5, .acs4, .acs3 or .acs skin."
+            return "“\(name)” holds no .acs5, .acs4, .acs3, .acs or .acs2 skin."
         case let .hiddenName(name):
             return "“\(name)” is a hidden file; rename it so its name does not start with a dot."
         case let .symbolicLink(name):
@@ -22,13 +22,13 @@ enum AIMPSkinImportError: LocalizedError {
 }
 
 /// The installed-skins folder and the selection preference (`SkinFileCatalogue`). A skin is one
-/// `.acs5`, `.acs4`, `.acs3` or `.acs` file, validated through `AIMPSkinLoader` off the main thread as
+/// `.acs5`, `.acs4`, `.acs3`, `.acs` or `.acs2` file (AIMP 2's, as the catalog names it), validated through `AIMPSkinLoader` off the main thread as
 /// it is committed (`SkinInstallFolder`); of two files with one name, the first of `fileExtensions`
 /// is the skin. The AIMP catalog ships each skin in a `.zip`; importing one installs every skin
 /// inside it.
 struct AIMPSkinImporter: SkinFileCatalogue {
     static let family = "AIMP"
-    static let fileExtensions = ["acs5", "acs4", "acs3", "acs"]
+    static let fileExtensions = ["acs5", "acs4", "acs3", "acs", "acs2"]
 
     let folder: SkinInstallFolder
     let selection: SkinSelection
