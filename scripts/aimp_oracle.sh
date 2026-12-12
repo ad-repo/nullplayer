@@ -6,7 +6,10 @@
 #
 # Each skin starts AIMP afresh on that skin, in its first-run state (its Profile/Skins/<skin>.ini
 # deleted), and writes <outdir>/<skin>_<n>.png, one per visible AIMP window, window-only (never the
-# full screen). AIMP is left running on the last skin, for observation by hand.
+# full screen). It prints a line for every AIMP window; Wine's 1 x 1 placeholders are listed with `-`
+# for their number and not captured. A window hiding more than half
+# of another (Redly's Skin options over its deck) is moved beside it first, so the one behind is
+# captured whole. AIMP is left running on the last skin, for observation by hand.
 # AIMP_PLAY=<file> plays that file in every skin (copied into the prefix, passed on AIMP's command
 # line), as NULLPLAYER_PLAY does for NullPlayer, so both are captured on the same track.
 # AIMP_SETTLE=<seconds> is the wait between the first window and the capture (default 3).
@@ -43,6 +46,31 @@ aimp_windows() {
   "$WINEWINS" $pids
 }
 
+# A window listed in front of another and hiding more than half of it (the share the pairing calls
+# `covered`) is moved beside it, by System Events (Wine follows a window the system moves): right of
+# it where the screen has room, else left, else below. A window with no title cannot be named to
+# System Events and stays. Wine's capture of a window takes in its related windows wherever they are,
+# so moving one does not change what a capture box holds, only what is hidden. With AIMP_PLAY, the
+# main window (the track's caption) is never moved off the screen (aimp_uncover.py --track).
+uncover() {
+  local pid screen sw sh x y title track=()
+  pid=$(pgrep -f 'C:\\AIMP\\AIMP.exe' | head -1) || return 0
+  [ -n "$PLAY" ] && track=(--track "$PLAY")
+  # The main screen's size in points, as Wine lays its windows out: JavaScript for Automation reads
+  # NSScreen, so no Swift compile per skin.
+  screen=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); const f = $.NSScreen.screens.objectAtIndex(0).frame; [f.size.width, f.size.height].join(" ")' 2>/dev/null) \
+    || { echo "could not read the screen size; AIMP windows left where they are" >&2; return 0; }
+  read -r sw sh <<<"$screen"
+  aimp_windows | python3 -I "$HERE/aimp_uncover.py" "$sw" "$sh" ${track[@]+"${track[@]}"} | while IFS=$'\t' read -r x y title; do
+    # The title comes in as an argument, never in the script's text.
+    osascript -e 'on run argv' \
+      -e 'tell application "System Events" to tell (first process whose unix id is ((item 1 of argv) as integer)) to set position of (first window whose name is (item 4 of argv)) to {(item 2 of argv) as integer, (item 3 of argv) as integer}' \
+      -e 'end run' -- "$pid" "$x" "$y" "$title" >/dev/null 2>&1 \
+      || echo "could not move AIMP window \"$title\" off the one it covers" >&2
+  done
+  nap 1
+}
+
 # AIMP.ini is UTF-16LE with a BOM and CRLF ends; AIMP reads [Skins] Skin= at startup.
 set_skin() {
   local body
@@ -74,9 +102,10 @@ for skin in "$@"; do
   (cd "$APP" && exec "$WINE" 'C:\AIMP\AIMP.exe' ${TRACK[@]+"${TRACK[@]}"}) </dev/null >/dev/null 2>&1 &
   for _ in $(seq 1 60); do aimp_windows | awk '$4>=100 && $5>=60' | grep -q . && break; nap 1; done
   nap "$SETTLE"  # scripts, animations and the track's first seconds settle
+  uncover
   n=0
   while read -r id x y w h title; do
-    [ "$w" -ge 100 ] && [ "$h" -ge 60 ] || continue
+    [ "$w" -ge 2 ] && [ "$h" -ge 2 ] || { echo "$base - $w x $h at $x,$y $title"; continue; }
     # A capture counts only when screencapture wrote it.
     if screencapture -x -o -l "$id" "$out/${base}_$n.png"; then
       echo "$base $n $w x $h at $x,$y $title"; n=$((n + 1))

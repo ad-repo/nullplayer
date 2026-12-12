@@ -28,9 +28,6 @@ is decided here.
    - skin keys drawn over a list (Chroma's add/remove/sort buttons on its table) sit under the
      opaque browser and cannot be reached; a glass layer over the list (Alchemy) blurs only the
      fill.
-2. **The library browser's tab is not kept across launches in AIMP mode.**
-   `WindowManager.plexBrowserBrowseMode` reads `.wal`'s embedded surface only; the routing series
-   skipped S3 (`embeddedLibrary` on `SkinSurfaceRouter`), which would let AIMP's host answer too.
 3. **Behaviour changes in the skin playlist's menus** (follow-up 11): `pmSorting` now opens the
    builder's Misc section (Sort ▸, File Info, EQ profile, row fields) instead of AIMP's flat sort
    list (which had By Duration and Shuffle); `pmAdd` uses the builder's URL / folder / files prompts.
@@ -61,30 +58,63 @@ By format: 175 `.acs4`, 169 `.acs3`, 168 AIMP 3.0 `.acs3` (`ACS3 02`), 67 `.acs5
 Load + script census of the 579 AIMP 3–5 skins (probe, no render): **508 load (88%)**, scripts
 **3,044 of 3,250 run (93.7%)**. Its ranked gaps closed as A13–A17.
 
-Not yet measured: renders of the crawled corpus (sizes run to 600 MB a skin).
-
 Re-census after A13–A19 (2026-11-03, all 745 crawled skins incl. AIMP 2): **742 load**, scripts
 **3,489 of 3,489 run**. Left: Reloop RP-7000 GLD 4K (one 493-Mpx strip), JD_Vifaru (an 85,536-px
 slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
+## Groupings
+
+Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
+one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
+item n of *Open for the maintainer*. Blocks 1–4 are cheap and independent; 8 and 9 each close on one
+corpus render sweep for the whole batch, not one sweep per row.
+
+1. **Tooling** (`scripts/`; no app behaviour): 103 (the map regenerated whole), 105 (a Wine screen
+   for the 4K decks). Its first batch (92, 97, 49, 51, 52, 84, 17) closed as A65–A71.
+2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): 77
+   (`00:00:01:00`, 394 skins), 85 (`mm:ss`), 74 (empty template fields), 14 (script captions'
+   `@Lng:`). One oracle read of AIMP's formats (past 24 h, `%F`/`%D`/`%v`, two-digit minutes)
+   settles all four.
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
+   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 71 (visualization on
+   state), 96 (`prvPlayerState.Action`). Same pin table, same test shape; 66 is the widest row in
+   the file.
+4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
+   one capture.
+5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
+   (script dock/undock), 89 (Find in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
+   M1 needs the maintainer's call first; the rest can go ahead.
+6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
+   with headers), 79 (AIMP 2 playlists), 53 (hotkey matrix: its keyboard movement is 91's), M7.
+7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
+   45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
+   scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
+8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
+   55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
+   land them together behind one sweep.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 21, 22, 56,
+   29, 34, 35, 60, 13 (tint), 64 (strikeout), 19, 38, 40, 32, 86, 102 (upside-down spectrum, a user
+   report: take it first). One synthetic Wine test skin covers 22, 56, 34 and 64.
+10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
+    one seam), 54, 57, M4.
+11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
+12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
+13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 69 and 67
+    and 75 (no engine feature), M3, M5, M6, 42, 24.
+14. **Code quality, ridden along with the block that touches the file**: 8, 16.
+
+**One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
+under Wine: 20, 27, 32, 38, 40, 57, 85, 86, 96, 100, 102, 104 and the synthetic-skin rows of block 9.
+Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
+
 ## Next
 
-### Not ranked by reach (92–101)
+### Not ranked by reach (93–105)
 
-These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
-96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 is closed (A64); 100's reach is not measured; 101 was seen on Soot while closing A64. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
-assigned.
+These rows are not ranked by census reach: 93's, 95's, 100's and 102's reach is not measured; 96 is
+what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 103
+to 105 are what the tooling block (A65–A71) left.
 
-92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
-    "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
-    5 ms window-list poll saw the `xctest` process show 60x30 windows at (820,699) and (8,534) for
-    about 150 ms each, plus about 30 more at 0x0 fading in. The user saw them as a small white
-    block flashing around the screen and took it for an app defect. Those tests call `orderFront`
-    on real windows (`AIMPSkinFormWindowMaterializerTests:21`, `AIMPSkinDockingTests:115`,
-    `AIMPSkinLibraryHostTests:68,127`). **Done when** a full AIMP test run shows no `xctest`
-    window on screen, measured the same way: parked off screen at alpha 0, or not ordered in where
-    the test does not need it.
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
     `render(inPlace:)` returns early (`renderWaits`), so the window keeps its last size until the
@@ -108,10 +138,6 @@ assigned.
     art, visualization off) shows no difference on Golden Lady, so what AIMP 5.40 reads there is
     unmeasured. **Done when** a skin gated by it is captured in AIMP 5.40 stopped and playing a
     track with cover art, and NullPlayer reads the pin as AIMP does.
-97. **The feature index lists `prvEqualizer` bare** (53 skins (112), left from A63): it counts a
-    script's `FindObject('prvEqualizer')` and the `Curve`/`Preset` keys under the bare name, so the
-    map shows it `partial` though every use read is answered. **Done when** `aimp_feature_index.sh`
-    credits them and the regenerated map has no bare `prvEqualizer` row.
 98. **A tone knob's last 3 dB are clipped: AIMP's equalizer runs ±15 dB, NullPlayer's ±12** (the
     tone-control sweep, 2026-12-11, `AIMPToneControlTests`). The corpus's tone scripts write up to
     ±15 dB at a full turn (IZOT's `(Position − 60) · 2 / 8`), Fantasy's band keys clamp at ±15, and
@@ -136,6 +162,37 @@ assigned.
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
     checked on Soot against that capture (the placeholder text is row 46).
+102. **ABP Black's bottom-left spectrum is drawn upside down, and maybe mirrored** (the user's
+    report on ABP Black AIO v.1.3 (`.acs3`), 2026-12-12; seen on other skins too, not named). The
+    bars hang from the top of the display instead of rising from its bottom, and may run high to low
+    frequency left to right. Suspected: a coordinate flip (a skin's top-left origin against macOS's
+    bottom-left) in the spectrum's drawing for this skin's form. Not yet measured. **Done when** the
+    display is checked against AIMP 5.40 under Wine on ABP Black playing music, NullPlayer draws it
+    the same way up and the same way round, and the other skins showing it are found and match.
+103. **The function map is out of step with the feature index** (seen closing A66, 2026-12-12).
+    `aimp_demand.sh --check` over the index taken at `429ff81e`
+    (`AIMPCorpus/function-map-429ff81e/features.tsv`) finds 19 problems where the map's own inputs
+    (`36b13f29`) find none: 16 `form` rows for library forms the map lacks (`MusicLibraryFrame` 195
+    skins, `MusicLibrary` 4, `Library`, `LocalFiles` and twelve skin-prefixed `…_MusicLibraryFrame`),
+    and three rows the map calls `mapped` that the index now reads unanswered (`prvBookmarks`,
+    `prvBookmarks.ContextMenu`, `prvVisual`). Not from A66, which changes only how a script's
+    `FindObject('prvEqualizer')` counts; work merged between the two revisions (the library window,
+    A60; the assigned controls) moved them. Regenerating the map as it stands would mark the library
+    forms `gap`, though NullPlayer's library window serves them. **Done when** `aimp_function_map.py`'s
+    `NOTES` say what answers each, the map is regenerated whole from one index run, and `--check`
+    reports 0 problems.
+104. **Euphoria_Lux_Compact's main window: AIMP's bar is 1096 pt wide, NullPlayer's 723** (seen
+    closing A70, 2026-12-12, its first pairing). Both are 47 pt tall. AIMP's bar holds the deck's
+    keys, an AIMP Compact logo and a strip of the playlist (its status line, `1 | 00:00:04:03 |
+    9.24 MB`, and the group `test`); NullPlayer's holds the keys and a display panel (bitrate, time,
+    spectrum) where AIMP's has neither. Unclassified: which of the skin's pages or docked forms AIMP
+    opens in the bar is unread. **Done when** the skin's layout shows which page or form makes AIMP's
+    width, and NullPlayer opens the bar as AIMP 5.40 does.
+105. **The 4K decks reach past Wine's screen in the pairing** (left from A70): 26 skins were
+    `aimp-offscreen` in the 2026-12-11 corpus run (the 4K decks, Denon_Classic_Style, K-2, -Flo-4K's
+    screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
+    clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
+    Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
@@ -192,8 +249,8 @@ sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`; the statuses a
 `aimp_visual_diff.py`'s on the saved listings and captures, as `results.tsv` predates its `no-main`
 rule; Pure Black (пульсирующий TC) is scored against the music run its listing comes from).
 Corpus: 706 paired, 46 `aimp-covered`, 26 `aimp-offscreen`, 11 `aimp-unaligned` and 2
-`aimp-no-main` (row 84), 6 not launched by NullPlayer (the
-four deliberate limits, which AIMP opens, row 49; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
+`aimp-no-main` (A70), 6 not launched by NullPlayer (the
+four deliberate limits, which AIMP opens, A69; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
 loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
 capture (`ocr-v2.tsv`, run one file per batch, counted by `ocr_counts.py`, both beside the run): a
 floor, since small or stylised text is missed. The first `ocr.tsv`, kept beside them, has 286 lines
@@ -236,18 +293,6 @@ split by parallel workers sharing one file.
     Onkyo M-5030 & Speakers: the deck at the foot of a taller, see-through window; Kantaris: a
     visualization panel above the cover; also Sony TC-RX80 & …, Nakamichi BX Black, Teac V-3RX,
     Fisher Studio Standard, Dual C 846 & …, Onkyo TA-2066 & …, Akai GX-F90 & …, Vkontakte).
-84. **The pairing misses a skin whose main window AIMP covers with its own, or does not list.** 46
-    of 797 are `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window
-    opens in front of the main one (Redly's Skin options, Terran's library frame). 11 are
-    `aimp-unaligned`: the capture takes in a window the oracle's listing lacks, because its own
-    capture failed (Amazonite, CREEX, Genter, Jango, Nesu Mulih, bbm-aio and metrox1.5 list the main
-    window alone; AIMPshield, MMD3, Premiere v1.1 and Trident 3 list others too). 2 are
-    `aimp-no-main`: no AIMP window carries the track's caption. Euphoria_Lux_Compact's listing has no
-    main window (its Skin options and playlist), and -Flo-4K's only its "Flo Quik Guide", which opens
-    over its screen-wide bar. 26 are `aimp-offscreen`: the main window reaches past Wine's screen
-    (the 4K decks, Denon_Classic_Style, K-2); a bigger Wine desktop would take them. **Done when**
-    the pairing moves or closes the covering window before the capture and the listing carries every
-    window it captured.
 85. **Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
     `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
     (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
@@ -291,10 +336,7 @@ split by parallel workers sharing one file.
  8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
     - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
       `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
-    - `AIMPSkinAudioEngineHost.snapshot()` counting track starts by sampling (belongs in
-      `updateTrackInfo`);
-    - round 2 left: a picture's `stretchColumns` as a type (in `AIMPSkinImage`), a non-optional
-      runtime for the skinned view.
+    - round 2 left: a non-optional runtime for the skinned view.
 9. **A form's own `Visibility` binding** (`Schema.xml`, 41 forms): bound to a counter it is read
     (A39); on a tab page (Romantik 304's playlist) or a commutator (Denon Classic Style's units) it is
     not: those windows follow their `Visible` keys only. AIMP's evidence (RealPlayer's EQ key
@@ -331,10 +373,6 @@ split by parallel workers sharing one file.
     layout's `Look`, key-frame rules, settle loops, raw geometry and painter boilerplate (C5–C11,
     C14, C15).
 
-17. **Certification leftovers** (local certification run 2026-11-27, 505 of 722 certified): keys a skin shows
-    only behind a delayer or a page the probe's click run does not reach (Lumin's `Button_Size_Inc`,
-    Mirillis's `Button16` behind `masa2`), and state frames no host state reaches. Probe reach, not
-    rendering; listed so a later run can tell them from new gaps.
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
     natural and minimum size of every skin using `laNone`, so it needs a corpus render sweep first.
@@ -462,28 +500,6 @@ split by parallel workers sharing one file.
     strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
     (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
     unchanged: its key still opens NullPlayer's equalizer.
-49. **The load gate's baseline covers no corpus on this machine** (tooling review, 2026-12-01).
-    `corpus-baseline.tsv` records 45 skins, and the 745-skin crawl the survey above quotes no longer
-    exists. The new crawl (797 skins, rev `c20baa3c`) now sits in `AIMPSkins`, the folder the gate
-    runs over by default (moved there from `AIMPCorpus/skins`, 2026-12-01): `793/797 loaded, 4
-    rejected, 751 unranked`, every script running (4,022 of 4,022). Census kept at
-    `AIMPCorpus/census-c20baa3c.tsv` (`scripts/aimp_skin_census.sh <out> --corpus <folder>`). The 4 rejections are deliberate limits: `AM0002` ASC AS6002S
-    (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. AIMP 5.40 opens all four (the 2026-12-11 pairing, `harness.md`). **Done when**
-    the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
-    to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
-51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
-    corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
-    download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
-    only sources and a skin test on top of `wal_corpus_crawl.crawl`. Two faults it hit, and the shared
-    code may already handle: aimp.ru serves the last page again for any page past the end, and its
-    zips name members in cp866. **Done when** it is rebuilt on `wal_corpus_crawl` with the same
-    output, and `reference/harness.md` stops saying "No downloader ships in the repository".
-52. **The catalog's AIMP 2 skins don't import** (crawl, 2026-12-01). aimp.ru ships AIMP 2 skins as
-    `.acs2`: 131 of its 752 zips. They are `ACSP` packages (magic `ACSP 03`), which the engine reads,
-    but `AIMPSkinImporter.fileExtensions` lists only `acs5 acs4 acs3 acs`:
-    `AIMPSkinImporter.unzipSkins` on the catalog's `Minimal.zip` (one member, `Minimal.acs2`) returns
-    no skins, so importing it from the menu installs nothing. **Done when**
-    importing `Minimal.zip` (catalog id 504) installs and shows the skin.
 53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
     `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
     matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation

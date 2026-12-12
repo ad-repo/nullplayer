@@ -112,7 +112,8 @@ final class AIMPSkinDockingTests: XCTestCase {
     private func window(_ frame: NSRect) -> NSWindow {
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.setFrame(frame, display: false)
-        window.orderFront(nil)
+        // Ordered in, so it docks as a shown window does.
+        window.orderInUnseen()
         windows.append(window)
         return window
     }

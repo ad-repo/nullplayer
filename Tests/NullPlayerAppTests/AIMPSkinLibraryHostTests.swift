@@ -65,7 +65,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         defer { other.orderOut(nil) }
         let otherView = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         other.contentView = otherView
-        other.orderFront(nil)
+        other.orderInUnseen()
         var otherArea: NSRect? = NSRect(x: 0, y: 0, width: 50, height: 50)
         host.onGiveUp = { host.libraryArea(otherArea, colours: nil, in: otherView) }
         // The other view reported first; the deck's report took the browser after it.
@@ -124,7 +124,8 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         window.isReleasedWhenClosed = false
         let view = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
         window.contentView = view
-        window.orderFront(nil)
+        // Ordered in, so its view is on screen to the host.
+        window.orderInUnseen()
         let host = AIMPSkinLibraryHost(fallbackStyle: AIMPSkinMainWindowController.unskinnedSurfaceStyle)
         let delegate = LibraryAreaDelegate(host: host)
         delegates.append(delegate)

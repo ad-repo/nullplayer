@@ -12,7 +12,7 @@
 #           or cube mode with its saved faces: cube
 #
 # The family (and so -uiMode) comes from the extension: .wsz/.whsz classic, .wal winampModern,
-# .wmz wmp, .acs/.acs3/.acs4/.acs5 aimp (installed only: the app imports AIMP skins from its menu). Nothing needs restoring afterwards: restoration is disabled with a *launch argument*
+# .wmz wmp, .acs/.acs2/.acs3/.acs4/.acs5 aimp (installed only: the app imports AIMP skins from its menu). Nothing needs restoring afterwards: restoration is disabled with a *launch argument*
 # (NSArgumentDomain), never a `defaults write`, so the user's saved Save State on Quit choice is untouched.
 # Compact Mode is pinned off the same way.
 # NULLPLAYER_PLAY set by the caller (a file, a .cue, or a :-separated list) replaces the default
@@ -41,11 +41,11 @@ D=NullPlayer   # the debug build's defaults domain; never com.nullplayer.app
 FAMILY=""; FILE=""; NAME=""
 # The installed AIMP file the app loads for a name: compared literally (a quoted right-hand side is
 # no pattern, so a `[` in a name is a `[`) and without regard to case, `.acs5` ahead of `.acs4`,
-# `.acs3`, `.acs` (AIMPSkinImporter.fileExtensions). No process per file. Empty for none.
+# `.acs3`, `.acs`, `.acs2` (AIMPSkinImporter.fileExtensions). No process per file. Empty for none.
 aimp_file_for() {
   local name="$1" ext candidate
   shopt -s nocasematch
-  for ext in acs5 acs4 acs3 acs; do
+  for ext in acs5 acs4 acs3 acs acs2; do
     for candidate in "$SUPPORT/AIMPSkins"/*; do
       [[ -f "$candidate" && "${candidate##*/}" == "$name.$ext" ]] && { shopt -u nocasematch; echo "$candidate"; return; }
     done
@@ -60,7 +60,7 @@ case "$SKIN" in
             [ -f "$FILE/index.json" ] || { echo "LAUNCH FAIL: no installed Audion face '$NAME' (no $FILE/index.json)"; exit 1; } ;;
   aimp:*)   FAMILY=aimp; NAME="${SKIN#aimp:}"
             FILE=$(aimp_file_for "$NAME")
-            [ -n "$FILE" ] || { echo "LAUNCH FAIL: no installed AIMP skin '$NAME' (no $SUPPORT/AIMPSkins/$NAME.acs|acs3|4|5)"; exit 1; }
+            [ -n "$FILE" ] || { echo "LAUNCH FAIL: no installed AIMP skin '$NAME' (no $SUPPORT/AIMPSkins/$NAME.acs|acs2|acs3|4|5)"; exit 1; }
             # The installed spelling, which the app matches exactly: the lookup ignores case, so
             # `aimp:soot` finds Soot.acs5 and must select `Soot`.
             NAME=$(basename "${FILE%.*}") ;;
@@ -68,7 +68,7 @@ case "$SKIN" in
             [ -f "$FILE" ] || { echo "LAUNCH FAIL: no installed Sonique skin '$NAME' (no $FILE)"; exit 1; } ;;
   /*)       FILE="$SKIN" ;;
   *)  # "corona" matches any family; "corona.wmz" pins one. Never guess between families.
-      case "$SKIN" in *.wsz|*.whsz|*.wal|*.wmz|*.acs|*.acs[345]|*.WSZ|*.WAL|*.WMZ|*.ACS|*.ACS[345]) PAT="$SKIN" ;; *) PAT="$SKIN.*" ;; esac
+      case "$SKIN" in *.wsz|*.whsz|*.wal|*.wmz|*.acs|*.acs[2345]|*.WSZ|*.WAL|*.WMZ|*.ACS|*.ACS[2345]) PAT="$SKIN" ;; *) PAT="$SKIN.*" ;; esac
       # A family folder that was never created makes find exit 1; under set -e that ended the script
       # silently, so its matches are read regardless.
       MATCHES=$(find "$SUPPORT/Skins" "$SUPPORT/WinampModernSkins" "$SUPPORT/WMPSkins" "$SUPPORT/AIMPSkins" \
@@ -88,7 +88,7 @@ if [ -z "$FAMILY" ]; then
     wsz|whsz) FAMILY=classic ;;
     wal)      FAMILY=winampModern ;;
     wmz)      FAMILY=wmp ;;
-    acs|acs3|acs4|acs5)
+    acs|acs2|acs3|acs4|acs5)
       [ "$(dirname "$FILE")" = "$SUPPORT/AIMPSkins" ] \
         || { echo "LAUNCH FAIL: AIMP skins launch installed only — import $FILE from the skin menu first"; exit 1; }
       # The app selects by name: another file of the name it prefers (`X.acs5` beside `X.acs4`) is

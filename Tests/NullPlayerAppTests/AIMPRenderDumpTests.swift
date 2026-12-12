@@ -21,7 +21,8 @@ final class AIMPRenderDumpTests: XCTestCase {
 
 /// The probe itself: a census block per skin, renders and the state-aware flags.
 enum AIMPSkinProbe {
-    static let extensions: Set<String> = ["acs5", "acs4", "acs3", "acs", "acs4proj"]
+    /// The importer's extensions, and the one the probe also reads (`.acs4proj`, AIMP 4's project form).
+    static let extensions: Set<String> = Set(AIMPSkinImporter.fileExtensions + ["acs4proj"])
 
     @MainActor private static func live(_ skin: AIMPSkin, canvas: CGSize, player start: AIMPSkinPlayerSnapshot) {
         let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: canvas))

@@ -12,7 +12,7 @@ enum AIMPSkinImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .noSkinInZip(name):
-            return "“\(name)” holds no .acs5, .acs4, .acs3 or .acs skin."
+            return "“\(name)” holds no \(AIMPSkinImporter.extensionsList) skin."
         case let .hiddenName(name):
             return "“\(name)” is a hidden file; rename it so its name does not start with a dot."
         case let .symbolicLink(name):
@@ -22,13 +22,17 @@ enum AIMPSkinImportError: LocalizedError {
 }
 
 /// The installed-skins folder and the selection preference (`SkinFileCatalogue`). A skin is one
-/// `.acs5`, `.acs4`, `.acs3` or `.acs` file, validated through `AIMPSkinLoader` off the main thread as
-/// it is committed (`SkinInstallFolder`); of two files with one name, the first of `fileExtensions`
-/// is the skin. The AIMP catalog ships each skin in a `.zip`; importing one installs every skin
-/// inside it.
+/// `.acs5`, `.acs4`, `.acs3`, `.acs` or `.acs2` file, validated through `AIMPSkinLoader` off the
+/// main thread as it is committed (`SkinInstallFolder`); of two files with one name, the first of
+/// `fileExtensions` is the skin. `.acs2` is AIMP 2's skin file; the committed corpus manifest
+/// (`docs/aimp/corpus-manifest.tsv`) names it `.acs`, the name `scripts/aimp_corpus_crawl.py`
+/// (`skin_name`) renamed it to. The AIMP catalog ships each skin in a `.zip`; importing one installs
+/// every skin inside it.
 struct AIMPSkinImporter: SkinFileCatalogue {
     static let family = "AIMP"
-    static let fileExtensions = ["acs5", "acs4", "acs3", "acs"]
+    static let fileExtensions = ["acs5", "acs4", "acs3", "acs", "acs2"]
+    /// `fileExtensions` as a message lists them: ".acs5, .acs4, .acs3, .acs, .acs2".
+    static var extensionsList: String { fileExtensions.map { ".\($0)" }.joined(separator: ", ") }
 
     let folder: SkinInstallFolder
     let selection: SkinSelection

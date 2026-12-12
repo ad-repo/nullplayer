@@ -81,6 +81,22 @@ final class AIMPStaticDemandTests: XCTestCase {
                       "the display reads the pin, which is not modelled")
     }
 
+    /// A script's `FindObject('prvEqualizer')` is the script bridge's equalizer object, answered; a
+    /// provider NullPlayer lacks (`prvReverb`), found the same way, is not.
+    @MainActor func testAScriptsEqualizerObjectIsCredited() throws {
+        let skin = try AIMPSkinScriptTests.skin(scripts: ["Tone": """
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(AIMPSkinScriptTests.set("prvEqualizer", "BandValue1", "6"))
+          \(AIMPSkinScriptTests.set("prvReverb", "Position", "6"))
+        </compoundstmt></procedure></program>
+        """])
+        var rows: [Row] = []
+        Self.features(of: skin) { rows.append($0) }
+        XCTAssertEqual(rows.filter { $0.kind == "provider" }.sorted { $0.feature < $1.feature },
+                       [Row(kind: "provider", feature: "prvEqualizer", implemented: "yes"),
+                        Row(kind: "provider", feature: "prvReverb", implemented: "no")])
+    }
+
     /// `ac…` and `prv…` names, AIMP's actions and providers: the prefix, then a capital.
     static func isPlayerName(_ name: String, _ prefix: String) -> Bool {
         name.hasPrefix(prefix) && name.dropFirst(prefix.count).first?.isUppercase == true
@@ -364,8 +380,13 @@ private struct ScriptWalk {
         }
         func named(_ name: String) {
             if AIMPStaticDemandTests.isPlayerName(name, "ac") { action(name) } else if AIMPStaticDemandTests.isPlayerName(name, "prv") {
-                // Read as a knob bound to its `Position` would be.
-                provider(name, nil, AIMPSkinSource(name, "Position", names: skin.index.names))
+                // The equalizer's object is the script bridge's (`BandValue<n>`, `PreampValue`); any
+                // other is read as a knob bound to its `Position` would be.
+                if case .equalizer = Script.HostObject(name, in: skin).kind {
+                    emit(.init(kind: "provider", feature: name, implemented: "yes"))
+                } else {
+                    provider(name, nil, AIMPSkinSource(name, "Position", names: skin.index.names))
+                }
             }
         }
         func scriptMember(_ name: String, known: Bool) {

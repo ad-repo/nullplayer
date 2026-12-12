@@ -10,7 +10,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
 
     func testASkinDrawsTheListsItHasItsOwnOf() throws {
         let folder = try Self.temporaryFolder()
-        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store())
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
         defer { controller.prepareForUITeardown() }
         for surface in SkinSurface.allCases {
             XCTAssertFalse(controller.drawsSurface(surface), "the unskinned panel draws none: \(surface)")
@@ -35,7 +35,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     /// place, and it never gets a window.
     func testADockedPlaylistIsRoutedInPlace() throws {
         let folder = try Self.temporaryFolder()
-        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store())
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
         defer { controller.prepareForUITeardown() }
         let url = folder.appendingPathComponent("Docked Playlist.acs5")
         controller.present((try AIMPSkinLoader.load(data: Self.skinWithOwnPlaylist(docked: true)), url), error: nil)
@@ -67,7 +67,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         let importer = self.importer(folder)
         try Self.skinWithOwnPlaylist().write(to: folder.appendingPathComponent("Own Playlist.acs5"))
         importer.selection.select("Own Playlist")
-        let controller = AIMPSkinMainWindowController(importer: importer, store: store())
+        let controller = AIMPSkinMainWindowController(importer: importer, store: store(), loader: nil)
         defer { controller.prepareForUITeardown() }
 
         var opened: [Bool] = []
@@ -85,7 +85,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     /// made only once wanted (the deck here is never on screen), and gone with it.
     func testASkinSwitchCarriesWhetherItsOwnPlaylistIsOpen() throws {
         let folder = try Self.temporaryFolder()
-        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store())
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
         defer { controller.prepareForUITeardown() }
         let url = folder.appendingPathComponent("Own Playlist.acs5")
         func switchSkin() throws { controller.present((try AIMPSkinLoader.load(data: Self.skinWithOwnPlaylist()), url), error: nil) }
@@ -106,7 +106,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     /// "Restore" placeholder; Bliss Compact Dark's list).
     func testASkinSwitchLeavesADockedPlaylistAsTheSkinStartsIt() throws {
         let folder = try Self.temporaryFolder()
-        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store())
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
         defer { controller.prepareForUITeardown() }
         let url = folder.appendingPathComponent("Docked Playlist.acs5")
         XCTAssertFalse(WindowManager.shared.isPlaylistVisible, "NullPlayer's playlist is closed")

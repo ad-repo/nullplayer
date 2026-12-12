@@ -150,7 +150,7 @@ NOTES = [
  ("provider", "prvEqualizer.Band*", ("EQ bands (`AIMPSkinHostState.eqBand`)", "partial", "unverified", "a band's slider moves the EQ; a band read as a value (a commutator's input) reads 0")),
  ("provider", "prvEqualizer.Preset", ("EQ profiles (`eq-profiles`)", "mappable", "unverified", "")),
  ("provider", "prvEqualizer.Curve", ("EQ bands", "partial", "unverified", "an `EqualizerDisplay` draws NullPlayer's curve; its `Action` link to the curve is not followed")),
- ("provider", "prvEqualizer*", ("EQ (`Audio/`)", "partial", "unverified", "an index miscount: scripts' `FindObject('prvEqualizer')` (`BandValue<n>`, `PreampValue`, the script bridge) and the `Curve`/`Preset` keys, all answered (`AIMP_TASKS.md` row 97)")),
+ ("provider", "prvEqualizer", ("EQ bands and preamp, through the script bridge (`HostObject.Kind.equalizer`)", "mapped", "unverified", "a script's `FindObject('prvEqualizer')`, its `BandValue<n>` and `PreampValue`")),
  ("provider", "prvSleepTime*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0)")),
  ("provider", "prvScheduler*", ("`SleepTimerManager`", "mappable", "unverified", "reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0)")),
  ("provider", "prvQueue*", ("play queue (`TrackVerb`)", "mappable", "unverified", "")),
