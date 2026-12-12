@@ -77,7 +77,7 @@ extension AIMPSkinDataflow {
         case .number(let link, let template):
             let value = value(of: link)
             if let template { return AIMPSkinTemplate.format(template, host: host, value: value) }
-            return Self.text(of: value, read: link.read)
+            return hostText(of: value, read: link.read)
         }
     }
 
@@ -107,7 +107,7 @@ extension AIMPSkinDataflow {
             // (`shapedFileText`); every other input's text is of its shaped value already.
             variables["Text" + target] = input.pin == "FileInfo"
                 ? Self.shapedFileText(AIMPSkinTemplate.format(input.textFormat ?? "%T", host: host), through: input)
-                : Self.text(of: number, read: input.read)
+                : hostText(of: number, read: input.read)
         }
         return AIMPSkinTemplate.format(template, host: host, variables: variables)
     }
@@ -138,8 +138,19 @@ extension AIMPSkinDataflow {
         formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
     }
 
-    /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:)`): the
-    /// clock, a time, a length or size, a text; nil for a plain number.
+    /// `text(of:read:)` as the host shows it: the EQ preset pin's name is the host's, which `formatted` does not hold.
+    func hostText(of value: Double, read: AIMPSkinSource) -> String {
+        hostFormatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
+    }
+
+    /// `formatted(_:read:)`, with the player's EQ preset name for the preset pin.
+    func hostFormatted(_ value: Double, read: AIMPSkinSource) -> String? {
+        if case .player(.equalizerPreset) = read { return host.player.eqPreset }
+        return Self.formatted(value, read: read)
+    }
+
+    /// A pin's value as AIMP writes it where that is not the plain number (`text(of:read:)`):
+    /// the clock, a time, a length or size, a text; nil for a plain number.
     static func formatted(_ value: Double, read: AIMPSkinSource) -> String? {
         switch read {
         case .player(.timeOfDay):

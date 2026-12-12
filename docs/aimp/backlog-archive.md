@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A61.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A64.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -488,3 +488,68 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
     window beside it. Seen by reading the code, not yet on a corpus skin. **Done when** the library
     surface follows the form's live dock state (`AIMPSkinDataflow.isDocked`), checked with a test
     skin whose script docks its library.
+- **A61. The EQ preset's name read empty** (`prvEqualizer.Preset` as a `DisplayValue`, 60 uses; and
+  row 48(b), AIMP 3.0's floating equalizer's preset box). Closed 2026-12-11: the pin reads as text
+  the name of the built-in preset the EQ is set to (`AudioEngine.matchingEQPreset`, within 0.05 dB of
+  what `EQPreset.apply(to:)` sets), "Custom" for any other curve (`AIMPSkinPlayerSnapshot.eqPreset`,
+  through `AIMPSkinDataflow.formatted`); AIMP 3.0's `DSPBox` is a key showing it in its `Font` that
+  opens the presets menu (Crysis 2 Nanosuite: AIMP 5.40 writes "General", its flat default, where
+  NullPlayer writes "Flat"; seen live as Flat, Custom and Rock through the MCP `eq` tool). Also
+  closes row 34's tail: a skin's band write now posts `.eqChangedOutsideEqualizer`, so NullPlayer's
+  open Equalizer window follows it (`AIMPSkinAudioEngineHostTests`). AIMP draws the box's text
+  regular where the skin names a bold Tahoma; NullPlayer draws it bold.
+  The row as it stood: **The EQ preset's name reads empty** (`prvEqualizer.Preset` as a
+    `DisplayValue`, 60 uses): a skin's preset label shows nothing. The rest of the row is wired (the
+    maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`): the curve's `Action`
+    opens the Equalizer, the preset key opens the presets menu, `Auto` switches EQ Profiles, and
+    bands and preamp read as values (0–100). Samples: 7themes, AIMP Bento.
+- **A62. An equalizer display's preamp line is dashed and drawn over the curve** (Sento EQ fix,
+  2026-12-07). Closed 2026-12-11. The row's premise was wrong: AIMP 5.40 draws the display the same
+  with the EQ on and off (Crysis 2 Nanosuite captured both ways, `FFTEqualizer` 0 and 1 in the
+  oracle's `AIMP.ini`, pixel for pixel alike). With the preamp moved off the curve (`FFTEqualizer.Preamp=6`)
+  the curve is a solid 1-px line and the preamp line is dashed 3 px on, 1 off; flat, the preamp's
+  dashes cover the curve, which shows in the gaps: the "dotted curve" the captures showed.
+  `AIMPSkinPainter.drawEqualizer` now draws the curve at 1 px, then the preamp dashed over it; the
+  probe's flat Crysis display matches AIMP's 1-in-4 pattern. Not measured: the dash's phase, and why
+  +6 moved AIMP's preamp line down 8 px.
+  The row as it stood: **AIMP draws an equalizer display's curve dotted while the equalizer is
+    off** (Sento EQ fix, 2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance
+    (EQ off, flat) show the curve as a dotted line; NullPlayer draws it solid. **Done when** an
+    `EqualizerDisplay` draws as AIMP 5.40 does in both states, checked on a skin captured with the
+    equalizer on.
+- **A63. The controls held for the maintainer** (row 88). Closed 2026-12-11. The tray toggle
+  (`acFormsToggleTrayControlVisibility`) is Minimize All, the maintainer's choice (an alias of
+  `acMainMinimize`). A key whose `Hint` names an action and that has a `PopupMenu` now opens the menu
+  on a left click (`AIMPSkinControl.Input.press`): AIMP 5.40 under Wine opened Mayak-203's tone menu
+  and RealPlayer 11's search menu so, taking neither hinted action. That moves 37 targets in 16
+  skins (`AIMPSkinHitTestTests.testAHintedKeyWithAMenuOpensTheMenu` fails without it), Soot's
+  `cpfRepeat` among them, which now runs its own `RepeatBtnHandler` rather than the plain repeat
+  toggle. IZOT's tone knobs agree with AIMP (a right click resets, no menu). Bare `prvEqualizer` is
+  an index miscount (row 97); `prvPlayerState.Action` is row 96.
+  The row as it stood: 88. **The controls row 88 held for the maintainer: none needs a function now; three need AIMP 5.40**
+      (2026-12-11, each read in its skins). The tray toggle (`acFormsToggleTrayControlVisibility`) is
+      wired: Minimize All, the maintainer's choice. The rest need no assignment:
+      - `prvEqualizer`, named bare (53 skins): the index's miscount, not a gap. -Flo-4K's script calls
+        `FindObject('prvEqualizer').Set('BandValue1', …)`, which the script bridge answers; AIMPshield's
+        four "bare" uses are its `Curve` and `Preset` keys, Akai GX-77 Grey's are band pins. Left: the
+        index should credit them (`aimp_feature_index.sh`), so the map stops listing it.
+      - The tone menus (`EqualiserToneControlMenu`, `EqualiserTone2ControlMenu`,
+        `EqualiserTone5ControlMenu`, `ToneControlMenu`) are the skins' own `CustomContextMenu`s, which
+        NullPlayer builds, and every item is answered (a skin counter: two-band tone control or the
+        equalizer; `acMainDSPManagerEQ`). Two defects keep them from opening, measured with the probe,
+        EQ on: Mayak-203's `ToneControlMenuBtn` (a `Switch` with no `Action`, its `Hint` bound to
+        `acEqualizerSwitch`) is read as the EQ switch, so a left click turns the EQ off instead of
+        opening the menu; IZOT's Bass and Treble knobs' `ContextMenu` reset (to 60) takes the right
+        click, so in its default two-band mode the menu that switches back cannot be reached.
+      - `prvPlayerState.Action` as a `Visibility` (20 skins): seek bars shown while a track can be
+        sought (AimpModern's `TraySeek`), read as 0 today.
+      Checked in AIMP 5.40 under Wine (EQ on, 2026-12-11): IZOT agrees with NullPlayer (a right click on
+      Bass puts it back to centre and opens no menu), so it is no defect. Mayak-203 differs: a left
+      click on the tone key opens the skin's menu ("Low and High Frecuency" ticked, "Bas and
+      Enhancer") and leaves the EQ on. The fix tried, a `PopupMenu` before the `Hint`'s action in
+      `AIMPSkinControl.Input.press`, moves 37 targets in 16 skins (RealPlayer 10–15, MMD3_blue,
+      Kantaris-Teyp, the PlsManBtn of Elfa/K-2/Pioneer/Rostov/Yupiter, Akai-GX-77-4K, Technics-RS-1700-4K;
+      Soot's `cpfRepeat` would become its script handler), so it was not kept until a `Button` of that
+      shape (RealPlayer 11's `FindBtn`) is clicked in AIMP too.
+      **Done when** Mayak-203's tone key opens its menu as AIMP's does, with the 16 skins' keys checked
+      against AIMP, and AimpModern's tray seek bar shows and hides as AIMP's does, stopped and playing.

@@ -223,7 +223,7 @@ the maintainer; they may need to change**, and only the maintainer changes them:
 - Show in Finder for the selection is the action `acSendToAudioConverter` (AIMP's Send to ▸ Audio
   Converter, which NullPlayer lacks), so the action trace and the harness print that name for it.
 
-Seven controls are not wired, waiting on the maintainer: `AIMP_TASKS.md` row 88 says what each is.
+No control waits on the maintainer: the tray toggle is Minimize All (2026-12-11, A63). A key whose `Hint` names an action and that has a `PopupMenu` opens the menu on a left click (AIMP 5.40, A63).
 
 ## What lives outside the repo
 

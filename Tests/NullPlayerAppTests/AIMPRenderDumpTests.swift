@@ -225,6 +225,7 @@ enum AIMPSkinProbe {
             host.player.playState = .playing
             // A smile on the EQ, and a test card for cover art: four coloured quarters.
             host.player.eqGains = (0..<10).map { 0.5 + 0.3 * pow(Double($0 - 5) / 5, 2) - 0.1 }
+            host.player.eqPreset = "Custom"
             host.player.preamp = 0.55
             // A track's waveform: louder and quieter passages, the same every run.
             host.player.waveform = (0..<512).map { UInt16(Double(UInt16.max) * (0.25 + 0.6 * abs(sin(Double($0) / 9)) * (0.6 + 0.4 * sin(Double($0) / 61)))) }

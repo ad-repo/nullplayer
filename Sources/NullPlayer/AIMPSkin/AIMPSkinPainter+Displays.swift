@@ -4,19 +4,28 @@ import Foundation
 /// What a skin shows of the player beyond its pictures: the equalizer curve, cover art, frosted
 /// glass, the oscilloscope and the spectrum.
 extension AIMPSkinPainter {
-    /// An `EqualizerDisplay`: its panel, the preamp level as a line and the bands as a smooth
-    /// curve, ±12 dB over the height, in the skin's `ColorPreamp` and `ColorCurve`.
+    /// An `EqualizerDisplay`: its panel, the bands as a smooth 1-px curve and the preamp level as a
+    /// line dashed 3 px on, 1 off, drawn over the curve, ±12 dB over the height, in the skin's
+    /// `ColorCurve` and `ColorPreamp`. So AIMP 5.40 draws it, the EQ on or off (Crysis 2 Nanosuite,
+    /// captured both ways and with the preamp moved off the curve).
     func drawEqualizer(preamp: UInt32?, curve: UInt32?, image: AIMPSkinImage?, in rect: CGRect) {
         paint(image, in: rect)
         let inner = rect.insetBy(dx: 2, dy: 2)
         func y(_ value: Double) -> CGFloat { inner.midY - CGFloat(value * 2 - 1) * inner.height / 2 }
-        if let preamp {
-            context.setStrokeColor(AIMPSkinText.color(preamp))
-            context.setLineWidth(1)
-            context.strokeLineSegments(between: [CGPoint(x: inner.minX, y: y(host.player.preamp)), CGPoint(x: inner.maxX, y: y(host.player.preamp))])
-        }
+        if let curve { drawEqualizerCurve(curve, in: rect, inner: inner, y: y) }
+        guard let preamp else { return }
+        context.saveGState()
+        context.setStrokeColor(AIMPSkinText.color(preamp))
+        context.setLineWidth(1)
+        context.setLineDash(phase: 0, lengths: [3, 1])
+        context.strokeLineSegments(between: [CGPoint(x: inner.minX, y: y(host.player.preamp)), CGPoint(x: inner.maxX, y: y(host.player.preamp))])
+        context.restoreGState()
+    }
+
+    /// The bands as a Catmull–Rom curve through `inner`, clipped to the display's `rect`.
+    private func drawEqualizerCurve(_ curve: UInt32, in rect: CGRect, inner: CGRect, y: (Double) -> CGFloat) {
         let gains = host.player.eqGains
-        guard let curve, gains.count > 1 else { return }
+        guard gains.count > 1 else { return }
         let points = gains.enumerated().map { i, gain in
             CGPoint(x: inner.minX + inner.width * CGFloat(i) / CGFloat(gains.count - 1), y: y(gain))
         }
@@ -32,7 +41,7 @@ extension AIMPSkinPainter {
         context.clip(to: rect)
         context.addPath(path)
         context.setStrokeColor(AIMPSkinText.color(curve))
-        context.setLineWidth(1.5)
+        context.setLineWidth(1)
         context.strokePath()
         context.restoreGState()
     }

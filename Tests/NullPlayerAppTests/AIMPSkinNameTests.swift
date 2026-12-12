@@ -56,6 +56,7 @@ final class AIMPSkinNameTests: XCTestCase {
     /// keeps the skin's spelling, and a source that is no action (a provider) is none.
     func testActionsReadByTheirAIMPNames() {
         XCTAssertEqual(AIMPAction("acPlayerPlay"), .playerPlay)
+        XCTAssertEqual(AIMPAction("acFormsToggleTrayControlVisibility"), .mainMinimize, "Minimize to tray: Minimize All")
         XCTAssertEqual(AIMPAction("acMLAddFiles")?.name, "acMLAddFiles")
         XCTAssertEqual(AIMPAction("acPlayerSeekForward")?.title, "Fast forward")
         XCTAssertEqual(AIMPAction("acPlaylistRename"), .unknown("acPlaylistRename"))

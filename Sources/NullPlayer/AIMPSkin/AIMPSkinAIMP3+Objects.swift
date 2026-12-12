@@ -109,7 +109,7 @@ extension AIMPSkinAIMP3.Shape {
             return backed(screen)
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }
-            if key == "infobar" || key == "countlabel" || key == "lengthlabel" || key == "quicksearch" { spec.font = object.font }
+            if ["infobar", "countlabel", "lengthlabel", "quicksearch", "dspbox"].contains(key) { spec.font = object.font }
             // A quick search box with no picture of its own AIMP fills with its `Color` (Windows 7:
             // flat (235, 243, 250) over the "Поиск…" in the window's picture; Metro Evolution, Skumfuk
             // v1.3). One with a picture AIMP shows as it is (Aero Style, WMP Series, hm pure blue), and
@@ -117,7 +117,7 @@ extension AIMPSkinAIMP3.Shape {
             if key == "quicksearch", spec.picture == nil, let color = object.color, color != -1 {
                 spec.color = AIMPSkinColor.argb(delphi: color)
             }
-            if key == "countlabel" || key == "lengthlabel" { align() }
+            if ["countlabel", "lengthlabel", "dspbox"].contains(key) { align() }
         }
         return [spec]
     }
@@ -166,6 +166,11 @@ extension AIMPSkinAIMP3.Shape {
             // typed into (Vega AIO; its `QuickSearchBtn` arrow starts typing, `acSearchQuick`).
             spec.isSearch = true
             spec.caption = "Quick search"
+        } else if key == "dspbox" {
+            // The equalizer's preset box: the preset's name in its `Font` (AIMP 5.40 writes "General"
+            // in Crysis 2 Nanosuite's, its flat default), the presets on a click.
+            bind("prvEqualizer", "Preset", "DisplayValue")
+            bind("prvEqualizer", "Preset", "Action")
         } else if key == "infobar" {
             spec.type = .runningLine
         } else if key == "countlabel" || key == "lengthlabel" {

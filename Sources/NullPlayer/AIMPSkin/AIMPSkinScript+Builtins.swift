@@ -131,7 +131,12 @@ extension AIMPSkinScript {
                 let a = self == .compareText ? text(0).lowercased() : text(0), b = self == .compareText ? text(1).lowercased() : text(1)
                 return value(.number(a == b ? 0 : a < b ? -1 : 1))
             case .trim: return value(.string(text(0).trimmingCharacters(in: .whitespaces)))
-            case .length: return value(.number(Double(args.first?.string.count ?? 0)))
+            // An array's is its element count (Sirius REM-228S's five-band tone script walks its
+            // `Tones: array[1..5]` by `Length(Tones)`; read as 0, its knobs wrote −15 dB everywhere).
+            // ponytail: the elements set, not the declared bounds; a sparse array reads short.
+            case .length:
+                if case .array(let elements)? = args.first { return value(.number(Double(elements.count))) }
+                return value(.number(Double(args.first?.string.count ?? 0)))
             case .uppercase: return value(.string(text(0).uppercased()))
             case .lowercase: return value(.string(text(0).lowercased()))
             case .format: return value(.string(try AIMPSkinScript.format(text(0), args.count > 1 ? args[1] : .none)))

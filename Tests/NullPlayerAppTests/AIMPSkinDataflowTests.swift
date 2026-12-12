@@ -8,7 +8,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
 
     /// A display's number reads by what its link reads, not by matching the names again: the
     /// volume's `Position` is a number, not a time.
-    func testDisplayNumbersFormatByWhatTheLinkReads() {
+    @MainActor func testDisplayNumbersFormatByWhatTheLinkReads() throws {
         func text(_ value: Double, _ source: String, _ pin: String) -> String {
             AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()))
         }
@@ -22,6 +22,11 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(text(0, "Playlist", "Size"), "0 B")
         XCTAssertEqual(text(42.4, "prvBalance", "Position"), "42")
         XCTAssertEqual(text(0, "prvSleepTime", "Time"), "0:00", "no sleep timer, still a time")
+        var host = AIMPSkinHostState()
+        host.player.eqPreset = "Rock"
+        let flow = AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: host, state: .init())
+        XCTAssertEqual(flow.hostText(of: 0, read: AIMPSkinSource("prvEqualizer", "Preset", names: .init())), "Rock",
+                       "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
         names.items.insert("Playlist")
         XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "1:02:05",
@@ -78,6 +83,20 @@ final class AIMPSkinDataflowTests: XCTestCase {
         // inputs unmoved.
         XCTAssertNotEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: outerLink),
                           flow.inputs(of: outerLink))
+    }
+
+    /// A trigger on the EQ preset's name moves with the name: its number is 0 whatever the preset,
+    /// so the name itself is what it watches. The same name stays unseen.
+    @MainActor func testAnEqualizerPresetTriggerMovesWithTheName() throws {
+        let skin = try AIMPSkinScriptTests.skin()
+        let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvEqualizer" SourcePin="Preset" TargetPin="Handler"/>"#), names: skin.index.names)
+        func inputs(_ preset: String) -> [Double] {
+            var host = AIMPSkinHostState()
+            host.player.eqPreset = preset
+            return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)
+        }
+        XCTAssertNotEqual(inputs("Flat"), inputs("Rock"), "Flat to Rock moves the trigger")
+        XCTAssertEqual(inputs("Rock"), inputs("Rock"), "an unchanged name does not")
     }
 
     /// A concatenator whose own expression shows the clock triggers as the clock moves; one that

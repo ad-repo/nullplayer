@@ -35,6 +35,11 @@ final class AIMPSkinAudioEngineHost {
     private var tracksFinished = 0
     /// What only the library knows of the playing track, by its id.
     private var detailsTrack: Track.ID?
+    /// The preset name last matched, keyed by the preamp and bands it was matched against: a tick
+    /// reads the EQ, and matches presets again only when it has moved.
+    private var eqPresetMemo: (preamp: Float, gains: [Float], name: String)?
+    /// A band announcement is queued (`announceEQChange`), so a batch of band writes posts once.
+    private var eqAnnouncePending = false
     private var details: Details?
 
     /// The playing track as the library and the file system know it.
@@ -124,6 +129,15 @@ final class AIMPSkinAudioEngineHost {
         appearanceObserver = nil
     }
 
+    /// The name of the preset the EQ is set to, "Custom" for a curve none makes.
+    private func eqPresetName() -> String {
+        let preamp = engine.getPreamp(), gains = (0..<engine.eqConfiguration.bandCount).map { engine.getEQBand($0) }
+        if let memo = eqPresetMemo, memo.preamp == preamp, memo.gains == gains { return memo.name }
+        let name = engine.matchingEQPreset()?.name ?? "Custom"
+        eqPresetMemo = (preamp, gains, name)
+        return name
+    }
+
     /// The player now, from what the engine and this host already hold. The one thing it changes is
     /// the mute's end: a volume moved off 0 elsewhere since the mute is noticed here, as the host
     /// sees no other volume change.
@@ -194,6 +208,7 @@ final class AIMPSkinAudioEngineHost {
         player.tracksFinished = tracksFinished
         player.eqGains = (0..<engine.eqConfiguration.bandCount).map { Double(engine.getEQBand($0) + 12) / 24 }
         player.preamp = Double(engine.getPreamp() + 12) / 24
+        player.eqPreset = eqPresetName()
         player.speed = Double(engine.playbackSpeed) - 0.5
         player.pitch = min(1, max(0, engine.tuningController.appliedCents / Self.pitchSpan + 0.5))
         let wow = engine.wmpWOWController
@@ -513,6 +528,18 @@ final class AIMPSkinAudioEngineHost {
         for folder in folders { MediaLibrary.shared.scanFolder(folder) }
     }
 
+    /// Tells an open Equalizer window to reload its sliders. Queued for the next turn of the main
+    /// queue, so the band writes of one script batch (a tick's worth, all on the main thread) post once.
+    private func announceEQChange() {
+        guard !eqAnnouncePending else { return }
+        eqAnnouncePending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.eqAnnouncePending = false
+            NotificationCenter.default.post(name: .eqChangedOutsideEqualizer, object: self.engine)
+        }
+    }
+
     /// One of the player's values set to `value`, 0–1, turned into the engine's units.
     private func set(_ provider: AIMPSkinProvider, to value: Double) {
         let value = min(1, max(0, value))
@@ -532,7 +559,10 @@ final class AIMPSkinAudioEngineHost {
             let cents = (value - 0.5) * Self.pitchSpan
             if abs(cents) < 15 { engine.setTuningPreset(.off) } else { engine.setTuningOffsetCents(cents) }
         case .preamp: engine.setPreamp(Float(value * 24 - 12))
-        case .equalizerBand(let band): engine.setEQBand(band, gain: Float(value * 24 - 12))
+        // A band set from the skin: NullPlayer's open Equalizer window follows it, as it does a preset.
+        case .equalizerBand(let band):
+            engine.setEQBand(band, gain: Float(value * 24 - 12))
+            announceEQChange()
         // The WOW effect's own switch follows its levels, as Playback Options ▸ SRS sets it.
         // A zero write to an effect that is off is no change: it reads 0 while off (`snapshot`), and
         // the controller would switch on the other effect at its retained level.

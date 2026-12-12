@@ -57,6 +57,7 @@ Counts measured 2026-12-11 on the maintainer's machine, under
 | `AIMP_RENDER_CLICK` | A control name: print what a click on it does: `CLICK <name> handler=<h> actions=[…]` for script handlers, `down=[…] held=[…] up=[…]` for press-and-hold handlers, and for counters the actions of the scripts that react. |
 | `AIMP_RENDER_WHEEL` | `<control>:<notches>;…` (an empty control: the form's bare face): turn the wheel through a real `AIMPSkinMainView` and print `WHEEL <name> <n>: <kind> asked=[provider=value…, actions] counters=[name old->new] pages=[group->page]`. |
 | `AIMP_RENDER_LIVE` | `1`: run a real main view (and the skin's other windows, wired as the window controller wires them) against a fake player that answers at once, as `AudioEngine` does: press every safe control, play 2 s, stop, play, next track, pause, press them all again. Runs only with `AIMP_RENDER_OUT` set. "Safe" is a click target of kind action (less `acMainExit`, `acMainOpenFiles`, `acMainOpenFolder`, `acOptions`, `acOptionSkins`, `acMainAbout`, `acMLAddFiles`, `acMainMinimize`), page, handler, counter, toggle, set-value or pick: knobs, sliders, seek bars, lists, menus and search boxes are never pressed. Prints `LIVE frames= avg= p95= max= actions= deepest= floods= [LOOP] clicked= top=[…]` (every action, by name, with its count); `clicked` counts presses, every safe target once per pass, so twice the safe targets, unless a loop stops the run (`pressAll` then skips the rest, and `clicked` is less): `deepest` is how far actions nested inside redraws, `LOOP` a runaway, `floods` frames with more than ten actions. Covers the live-only loops renders cannot show; it did not recreate the GX-77 Grey launch hang (its trigger needs launch state the probe lacks). |
+| `AIMP_EQ_SWEEP` | `1`, with `swift test --filter AIMPToneControlTests/testSweepEveryEQScript`: each of the 53 skins whose scripts write the EQ, every counter turned a quarter of its range up and down (a two-position one flipped), a tick after each, then again with every two-position counter flipped first (a deck's tone/EQ mode); prints `EQSWEEP <skin> pass=<1\|2> counter=<name> rest=<p>/<module> UP[band:dB …] DOWN[…]`. Read, not asserted. |
 | `AIMP_RENDER_MAIN` | `1`: two seconds of a playing deck run as the app runs it, in real time: scripts and frames on the AIMP queue, a tick every thirtieth of a second. Prints `MAIN frames= cpu=<ms>/frame`, the main thread's CPU time per frame: what the skin costs the app's main thread. (`LIVE`'s `avg` runs scripts and frames inline, so it measures their work, not main's.) |
 | `AIMP_ACTION_TRACE` | `1`, on the running app (not the probe): log every action a skin asks of the player as `[aimp/action] <action> at <seconds> s` — the quickest way to see whether a key, timer or script reached the engine at all. |
 | `AIMP_RESIZE_TRACE` | `1`, on the running app (debug builds): log each frame a window takes as `[aimp/resize] adopted\|dropped frame= settled= window= shown= canvas= drag= draw= measure=` (`AIMPSkinMainView.show`). A frame shown at another size than its window's is an `ERROR mismatch` line; a resize check passes with none. |
@@ -149,7 +150,9 @@ exit: its own close button, or `WINEPREFIX=<AIMPOracle>/prefix <wine> taskkill /
 **Reading state back.** What a control set is in the saved profile, which makes it a check
 independent of the screen: the sound effects are `[AIMPSoundOut.DSP]` (`TrueBass`, `Enhancer`,
 `Reverb`, `EchoDelay`, `Chorus`, `Flanger`; 0 is off), each window's bounds are `[<form>] Position`
-in the skin's file. Copy the section, act, close cleanly, diff.
+in the skin's file. The same section holds the equalizer: `FFTEqualizer` (its switch, 0 or 1) and
+`FFTEqualizer.Preamp`; written before launch, they start AIMP that way (A62). Back the file up and put
+it back afterwards: it is the oracle's profile. Copy the section, act, close cleanly, diff.
 
 **Older skins are converted.** The first time AIMP opens an `.acs3` skin it writes its own `.acs5`
 conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `Skins/` into
@@ -209,7 +212,11 @@ move|click|rclick|scroll|drag <x> <y>`; build it into `AIMPOracle/poke`, as its 
 takes input only while frontmost, and `winhelper click` refuses any window but NullPlayer's. A
 tooltip is a window of its own, titled with its text: hovering Aurorae v1.6's `MenuBtn` makes
 `winewins` list `… 69 23 Main menu`. Move the pointer twice (a step off, then on) and wait 2.5 s; a
-single move can miss. The wheel turns a knob (`poke scroll`); a drag on IZOT's knobs did nothing.
+single move can miss. The wheel turns a knob (`poke scroll`); a drag on IZOT's knobs did nothing, but a slider moves
+only by a drag (`poke drag`; Himera's, which the wheel left alone). A drag that misses every control
+moves the window: read its place from `winewins` again before the next point, as `aimp_oracle.sh`'s
+listing is where it opened. A deck's tone section may be locked until its own switch is on (Himera's
+TONE).
 Wine's screen is 1800 × 1169 here: window points are Wine's, so a window taller than the Mac's
 screen still takes input along its bottom. AIMP's visualization is **(disabled)** on the oracle's
 profile, so a skin's visualization display shows its picture, as NullPlayer's does until a mode is

@@ -69,10 +69,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 ## Next
 
-### Not ranked by reach (92–95)
+### Not ranked by reach (92–100)
 
 These rows are not ranked by census reach: 92 is a test-suite defect (every full AIMP test run,
-not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60). Rows 88, 89 and 91 are below (90 is closed, A59); 87 was never
+not a skin), and 93's and 95's reach is not yet measured (not seen on a corpus skin); 94 is closed (A60).
+96 and 97 are what A63 left; 98 is what the tone-control sweep left; 99 was seen on Himera's running line; 100's reach is not measured. Rows 89 and 91 are below (88 is closed, A63; 90, A59); 87 was never
 assigned.
 
 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
@@ -101,6 +102,44 @@ assigned.
     reading the code, not yet on a corpus skin. **Done when** a script's `Dock` of the library closes
     NullPlayer's library window, and its `Undock` of a shown library opens it, checked with a test
     skin whose script docks and undocks its library.
+96. **`prvPlayerState.Action` as a `Visibility` reads 0** (20 skins (53), left from A63). Golden Lady
+    v1.0 shows its cover art and visualization displays while it is non-zero, AimpModern its tray
+    seek bar; Akai GX-635D pins it to 0 by `Expression`. The 797-skin pairing (playing, no cover
+    art, visualization off) shows no difference on Golden Lady, so what AIMP 5.40 reads there is
+    unmeasured. **Done when** a skin gated by it is captured in AIMP 5.40 stopped and playing a
+    track with cover art, and NullPlayer reads the pin as AIMP does.
+97. **The feature index lists `prvEqualizer` bare** (53 skins (112), left from A63): it counts a
+    script's `FindObject('prvEqualizer')` and the `Curve`/`Preset` keys under the bare name, so the
+    map shows it `partial` though every use read is answered. **Done when** `aimp_feature_index.sh`
+    credits them and the regenerated map has no bare `prvEqualizer` row.
+98. **A tone knob's last 3 dB are clipped: AIMP's equalizer runs ±15 dB, NullPlayer's ±12** (the
+    tone-control sweep, 2026-12-11, `AIMPToneControlTests`). The corpus's tone scripts write up to
+    ±15 dB at a full turn (IZOT's `(Position − 60) · 2 / 8`), Fantasy's band keys clamp at ±15, and
+    Himera's scale is marked ±15; NullPlayer's engine holds every band to ±12, so a knob's last
+    fifth of travel changes nothing. The engine's range is shared by every family, so changing it is
+    the maintainer's call. Related, unmeasured in sound: AIMP 5's even bands sit on NullPlayer's ten
+    frequencies (Fantasy labels 31, 43, 63, 87… Hz), yet a script writing both bands of a pair
+    averages the in-between one in. **Done when** the maintainer decides the range, and a full turn
+    of IZOT's bass reaches what AIMP 5.40 saves for it.
+99. **A light `BlurredGlass` blurs far more than AIMP's: Himera's running line is unreadable**
+    (2026-12-12, the user's report on Himera 1.1). Himera lays `razm_runningline`, a `BlurredGlass`
+    with `BlurLevel` 6 and no picture, exactly over its `RunningLine`. NullPlayer blurs at sigma
+    `BlurLevel / 4` skin px (1.5, calibrated at `BlurLevel` 100 on W10), so the text smears. AIMP 5.40
+    under Wine (`AIMPOracle/pairs/2026-12-11-corpus/aimp/Himera 1.1_0.png`) leaves it nearly crisp:
+    the steepest edge rises 0.50 of the text's contrast per device pixel, against 0.61 for Himera's
+    unglassed artist line and 0.13 in NullPlayer's capture of the same pair. So AIMP's blur is not
+    linear in `BlurLevel` at the low end, or a glass with no picture does less. Himera's two meter
+    glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
+    at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
+    those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
+100. **`Length` of a sparse array reads short** (the tone-control sweep, 2026-12-12). The script
+    engine counts an array's set elements (`AIMPSkinScript+Builtins.swift`, `.length`), so an array
+    declared `array[0..9]` with only some slots written reads its written count, where AIMP 5.40
+    reads the declared bounds (unverified). Sirius-REM-228S fills every slot before it reads, so
+    the sweep's 53 skins are unaffected; no corpus script is known to read a sparse array.
+    **Done when** AIMP 5.40's `Length` of a part-filled array is measured under Wine and the engine
+    keeps the declared bounds if AIMP reads them, or the row closes if a grep of the dumped
+    corpus scripts finds no `Length` read of an array before every slot is set.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
@@ -140,11 +179,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     Its menu is wired (the maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`):
     a right-click on a skin's visualization (`prvVisual.ContextMenu`, 243) opens NullPlayer's
     Visualizations menu, measured live on 4X. Samples: -Flo-4K, A4, Ace of Hz.
-72. **The EQ preset's name reads empty** (`prvEqualizer.Preset` as a `DisplayValue`, 60 uses): a
-    skin's preset label shows nothing. The rest of the row is wired (the maintainer's assignment,
-    2026-12-11, `docs/aimp/control-assignments.md`): the curve's `Action` opens the Equalizer, the
-    preset key opens the presets menu, `Auto` switches EQ Profiles, and bands and preamp read as
-    values (0–100). Samples: 7themes, AIMP Bento.
 74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
     `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
     unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
@@ -229,23 +263,6 @@ split by parallel workers sharing one file.
     album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
     NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
     unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
-88. **Seven controls with no function yet, deferred until the maintainer knows what they are**
-    (2026-12-11; *not wired* in `docs/aimp/control-assignments.md`). What each is, as far as read:
-    - `acFormsToggleTrayControlVisibility` (2 skins: GrooveM2, Soot): AIMP's key that shows or
-      hides its tray control, the small player window (the `traycontrol` form) AIMP opens by the
-      Windows taskbar's tray. Its proposed default, Compact Mode, does not apply to AIMP skins.
-    - `prvEqualizer`, named bare (53 skins, 112 uses: -Flo-4K, AIMPshield, Akai GX-77 Grey): the
-      equalizer provider with no pin, read by the skins' scripts; what a script expects from it
-      (a switch, a preset, an object) is unread.
-    - `prvPlayerState.Action` (20 skins, 53 uses: AimpModern, Akai GX-635D, Golden Lady v1.0):
-      answered as a key in 432 skins; in these 20 it gates a control's `Visibility` (the play
-      state read as a value), not a key, so play/pause, its proposed default, has nothing to press.
-    - The tone controls' menus, `EqualiserToneControlMenu` (5 skins: Mayak-203 (205), PM-207C,
-      Romantik-304), `EqualiserTone2ControlMenu` and `EqualiserTone5ControlMenu` (Comet-225) and
-      `ToneControlMenu` (IZOT): a skin's own `PopupMenu` on a bass or treble knob, which the knob's
-      `ContextMenu` action takes before it opens; what AIMP lists in them is unread.
-    **Done when** each is read in its skins and in AIMP 5.40 under Wine, and the maintainer assigns
-    a function, or none.
 89. **Find in Music Library opens the library but does not select the playing track** (CodeRabbit
     on #979; `acPlayableFileFindInML` 13 skins, `acPlaylistFindInML` 1). The key opens the library
     (`WindowManager.showMediaLibrary`, `AIMPSkinAudioEngineHost+Assigned`) and stops there, so the
@@ -380,9 +397,7 @@ split by parallel workers sharing one file.
 34. **Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
     stretch axis from the frame size, the image reader from the whole picture; reading them alike
     would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
-    `button47`) to rows. Measure in AIMP 5.40 first. An AIMP skin's own EQ sliders also write the
-    engine without telling NullPlayer's open Equalizer window (presets and the EQ switch post
-    `.eqChangedOutsideEqualizer`; a band write does not).
+    `button47`) to rows. Measure in AIMP 5.40 first.
 
 35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
     margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
@@ -446,8 +461,7 @@ split by parallel workers sharing one file.
     it, 415x288 for Crysis 2 Nanosuite), and an `EqFrame.xml` no dock site names is a window of its
     own that stands for the equalizer (130 of the 136 catalogue skins so made open it at AIMP 5.40's
     size). Left: (a) Crysis's deck is 415x547 where AIMP 5.40's is 415x558, its playlist frame 11 px
-    shorter; unmeasured which part. (b) The floating equalizer's preset name ("General" in AIMP's
-    captures of Crysis, Eske, Metalik Glass) is not drawn. (c) Alice / Alice Clean, Amazonite (and
+    shorter; unmeasured which part. ((b), the preset name, closed as A61.) (c) Alice / Alice Clean, Amazonite (and
     its run-string variant) and ALFA Evolution: AIMP 5.40 opens their equalizer window as a 10-19 px
     strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
     (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
@@ -558,10 +572,6 @@ split by parallel workers sharing one file.
     border (`out/review-896/fam/act3` captures, active and inactive). The live app hosts
     NullPlayer's browser there (round-4 item 1), which may cover it. **Done when** the live
     FLAT DARK library shows no texture through the pane, as AIMP's capture does.
-62. **AIMP draws an equalizer display's curve dotted while the equalizer is off** (Sento EQ fix,
-    2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance (EQ off, flat) show
-    the curve as a dotted line; NullPlayer draws it solid. **Done when** an `EqualizerDisplay`
-    draws as AIMP 5.40 does in both states, checked on a skin captured with the equalizer on.
 64. **Strikeout is not drawn** (left from A51 and A54, 2026-11-30): AIMP 5.40 under Wine draws font
     style bit 8 as strikeout (a test skin, `Tahoma,…,17,8`); NullPlayer draws italic, bold and
     underline only. **Done when** a flat font with bit 8 draws struck through, checked against that
