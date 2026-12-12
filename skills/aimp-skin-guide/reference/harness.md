@@ -173,7 +173,9 @@ every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). It 
 are left out), every one of them but Wine's 1 × 1 placeholders, which it lists with `-` for their
 number (one sits inside every deck). Before the capture, a window listed in front of another and
 hiding more than half of it (Redly's Skin options, Terran's library frame) is moved beside it with
-System Events, right of it where the screen has room, else left or below; Wine follows the move. The exit status is 1 when a skin is not
+System Events (`scripts/aimp_uncover.py` picks the spot: right, left or below, on screen and clear of
+the other windows where one is, else on screen, else to the right past the screen's edge, since only
+the main window is cropped); Wine follows the move. The exit status is 1 when a skin is not
 found, a capture fails, or a skin shows no window.
 
 **Captures.** `screencapture -x -o -l <id>` on one of AIMP's windows returns the bounding box of

@@ -18,9 +18,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         deckView = AIMPSkinMainView()
         // As the controller hosts it: the form windows find the deck's view only there.
         deck.contentView = AIMPSkinWindowContent(skin: deckView)
-        // Ordered in, so it reads as shown, but never seen: a test shows no window.
-        deck.alphaValue = 0
-        deck.orderFront(nil)
+        deck.orderInUnseen()
     }
 
     override func tearDown() async throws {
@@ -477,7 +475,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// within this turn of the run loop, before any is drawn on screen.
     private func update(_ materializer: AIMPSkinFormWindowMaterializer, _ runtime: AIMPSkinRuntime) {
         materializer.update(runtime.flow, deck: deck)
-        for window in materializer.materializedAuxiliaryWindows { window.alphaValue = 0 }
+        materializer.materializedAuxiliaryWindows.forEach { $0.makeUnseen() }
     }
 
     /// Every form's view, and the deck's, has measured what it draws (off the main thread).

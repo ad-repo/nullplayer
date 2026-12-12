@@ -75,9 +75,19 @@ def listing():
 
 def skin_name(name):
     """The name a skin file keeps in skins/: composed (NFC; macOS hands back an extracted name
-    decomposed), and AIMP 2's `.acs2` as the `.acs` the catalog page names."""
+    decomposed), and AIMP 2's `.acs2` renamed `.acs`, as the committed corpus manifest names it."""
     name = unicodedata.normalize("NFC", name)
     return name[:-1] if name.lower().endswith(".acs2") else name
+
+
+def entries_of(download):
+    """(name, bytes) of the skin files in one download: an archive's, or the skin file itself."""
+    low = download.name.lower()
+    if low.endswith(ARCHIVE_EXT):
+        return list(skins_in(download))
+    if low.endswith(SKIN_EXT):
+        return [(skin_name(download.name.split("-", 1)[1]), download.read_bytes())]
+    return []
 
 
 def skins_in(archive, depth=0):
@@ -117,9 +127,7 @@ def crawl(out):
 
     seen, rows, empty = {}, [], []
     for rec, title, version, size, archive in sorted(done, key=lambda d: int(d[0])):
-        low = archive.name.lower()
-        files = list(skins_in(archive)) if low.endswith(ARCHIVE_EXT) else \
-            [(skin_name(archive.name.split("-", 1)[1]), archive.read_bytes())] if low.endswith(SKIN_EXT) else []
+        files = entries_of(archive)
         if not files: empty.append(f"{rec} {archive.name}")
         for name, data in files:
             sha = hashlib.sha256(data).hexdigest()

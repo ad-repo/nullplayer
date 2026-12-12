@@ -52,26 +52,18 @@ aimp_windows() {
 # System Events and stays. Wine's capture of a window takes in its related windows wherever they are,
 # so moving one does not change what a capture box holds, only what is hidden.
 uncover() {
-  local pid title x y
+  local pid screen sw sh x y title
   pid=$(pgrep -f 'C:\\AIMP\\AIMP.exe' | head -1) || return 0
-  aimp_windows | SCREEN=$(swift -e 'import AppKit; let f = NSScreen.screens[0].frame; print("\(Int(f.width)) \(Int(f.height))")') python3 -I -c '
-import os, sys
-sw, sh = map(int, os.environ["SCREEN"].split())
-wins = [l.rstrip("\n").split(" ", 5) for l in sys.stdin]
-wins = [(int(x), int(y), int(w), int(h), (rest[0] if rest else "")) for _, x, y, w, h, *rest in wins]
-# Wine'"'"'s 1 x 1 placeholder windows hide nothing and are hidden by nothing.
-wins = [v for v in wins if v[2] >= 2 and v[3] >= 2]
-def area(a, b):
-    return max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])) * max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
-for i, f in enumerate(wins):
-    hidden = next((b for b in wins[i + 1:] if 2 * area(f, b) > b[2] * b[3]), None)
-    if not hidden or not f[4]: continue
-    x, y, w, h = hidden[:4]
-    spots = [(x + w + 10, y), (x - f[2] - 10, y), (x, y + h + 10)]
-    fx, fy = next(((a, b) for a, b in spots if a >= 0 and b >= 0 and a + f[2] <= sw and b + f[3] <= sh), spots[0])
-    print(f"{fx} {fy} {f[4]}")
-' | while read -r x y title; do
-    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set position of (first window whose name is \"${title//\"/\\\"}\") to {$x, $y}" >/dev/null 2>&1 \
+  # The main screen's size in points, as Wine lays its windows out: JavaScript for Automation reads
+  # NSScreen, so no Swift compile per skin.
+  screen=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); const f = $.NSScreen.screens.objectAtIndex(0).frame; [f.size.width, f.size.height].join(" ")' 2>/dev/null) \
+    || { echo "could not read the screen size; AIMP windows left where they are" >&2; return 0; }
+  read -r sw sh <<<"$screen"
+  aimp_windows | python3 -I "$HERE/aimp_uncover.py" "$sw" "$sh" | while IFS=$'\t' read -r x y title; do
+    # The title comes in as an argument, never in the script's text.
+    osascript -e 'on run argv' \
+      -e 'tell application "System Events" to tell (first process whose unix id is ((item 1 of argv) as integer)) to set position of (first window whose name is (item 4 of argv)) to {(item 2 of argv) as integer, (item 3 of argv) as integer}' \
+      -e 'end run' -- "$pid" "$x" "$y" "$title" >/dev/null 2>&1 \
       || echo "could not move AIMP window \"$title\" off the one it covers" >&2
   done
   nap 1

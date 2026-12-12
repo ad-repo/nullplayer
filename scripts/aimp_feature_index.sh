@@ -50,14 +50,18 @@ if [ "$status" -ne 0 ] || [ ! -s "$out/features.tsv" ]; then
     exit 1
 fi
 
-python3 -I - "$corpus" "$out/features.tsv" "$(( $(date +%s) - started ))" <<'PYCHECK'
+# The extensions are AIMPSkinImporter.fileExtensions, the one list: read from its source, not copied here.
+exts=$(sed -n 's/^    static let fileExtensions = \[\(.*\)\]$/\1/p' Sources/NullPlayer/AIMPSkin/AIMPSkinImporter.swift | tr -d ' "')
+[ -n "$exts" ] || { echo "aimp_feature_index: no fileExtensions in AIMPSkinImporter.swift" >&2; exit 1; }
+
+python3 -I - "$corpus" "$out/features.tsv" "$(( $(date +%s) - started ))" "$exts" <<'PYCHECK'
 import os, re, sys
 
-corpus, features, seconds = sys.argv[1], sys.argv[2], int(sys.argv[3])
+corpus, features, seconds, exts = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4].split(",")
 # The test's own selection (AIMPCorpusLoadTests.installedSkins): AIMPSkinImporter.fileExtensions, any case,
 # regular files, hidden ones skipped, and a name needs its extension after a dot.
 archives = {name for name in os.listdir(corpus)
-            if not name.startswith(".") and "." in name and name.rsplit(".", 1)[-1].lower() in ("acs5", "acs4", "acs3", "acs", "acs2")
+            if not name.startswith(".") and "." in name and name.rsplit(".", 1)[-1].lower() in exts
             and os.path.isfile(os.path.join(corpus, name))}
 loads, slowest = {}, {}
 for line in list(open(features, encoding="utf-8"))[1:]:

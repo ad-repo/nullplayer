@@ -4,14 +4,17 @@ import Foundation
 /// load never finishes, neither with its value nor with an error its work threw after the cancel.
 final class SkinLoadTask {
     private var task: Task<Void, Never>?
-    /// How long `SkinLoadingOverlay` may show while a load runs, nil for not at all: a load off the
+    /// The loader a load puts up, nil for none (a test's window shows none).
+    private let loader: SkinLoadingOverlay?
+    /// How long the loader may show while a load runs, nil for not at all: a load off the
     /// main thread is not covered by the overlay's synchronous `run` the `.wal` switch uses, and a
     /// load that hangs must not leave the loader up for good.
     private let loaderLimit: TimeInterval?
     /// The latest load's claim on the loader, released when that load ends or a newer one replaces it.
     private var loaderHold: SkinLoadingOverlay.Hold?
 
-    init(showsLoaderForAtMost loaderLimit: TimeInterval? = nil) {
+    init(loader: SkinLoadingOverlay? = .shared, showsLoaderForAtMost loaderLimit: TimeInterval? = nil) {
+        self.loader = loader
         self.loaderLimit = loaderLimit
     }
 
@@ -26,7 +29,7 @@ final class SkinLoadTask {
                     failed: @escaping @MainActor (Error) -> Void) {
         task?.cancel()
         // Taken before the last is released, so the loader does not drop out between two loads.
-        let hold = loaderLimit.map { SkinLoadingOverlay.shared.hold(atMost: $0) }
+        let hold = loaderLimit.flatMap { loader?.hold(atMost: $0) }
         loaderHold?.release()
         loaderHold = hold
         task = Task { @MainActor in

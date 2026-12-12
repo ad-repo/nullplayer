@@ -11,8 +11,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     private let importer: AIMPSkinImporter
     private let store: AIMPSkinStore
-    /// Whether a load puts up `SkinLoadingOverlay`.
-    private let showsLoader: Bool
+    /// The loader a load puts up, nil for none.
+    private let loader: SkinLoadingOverlay?
     private let skinView = AIMPSkinMainView()
     /// The skin's other windows (speakers, amplifier, equalizer, its own playlist and library).
     private let forms: AIMPSkinFormWindowMaterializer
@@ -73,15 +73,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }()
 
     /// `importer`: the installed skins and selection; `store`: what is kept of each skin (where its
-    /// form windows were left, its sizes); `showsLoader`: whether a load puts up the loader. A test
+    /// form windows were left, its sizes); `loader`: the loader a load puts up, nil for none. A test
     /// passes its own importer and store, and no loader, so it shows no window.
     init(importer: AIMPSkinImporter = AIMPSkinImporter(),
          store: AIMPSkinStore = AIMPSkinStore(defaults: .standard),
-         showsLoader: Bool = true) {
+         loader: SkinLoadingOverlay? = .shared) {
         self.importer = importer
         self.store = store
-        self.showsLoader = showsLoader
-        skinLoad = SkinLoadTask(showsLoaderForAtMost: showsLoader ? Self.loadWait : nil)
+        self.loader = loader
+        skinLoad = SkinLoadTask(loader: loader, showsLoaderForAtMost: Self.loadWait)
         forms = AIMPSkinFormWindowMaterializer()
         let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.placeholderSize),
                                              styleMask: [.borderless], backing: .buffered, defer: false)
@@ -166,7 +166,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = AIMPSkinImporter.fileExtensions.sorted().compactMap { UTType(filenameExtension: $0) } + [.zip]
-        panel.message = "Select an AIMP skin (.acs5, .acs4, .acs3, .acs, .acs2, or a .zip from the AIMP catalog)"
+        panel.message = "Select an AIMP skin (\(AIMPSkinImporter.extensionsList), or a .zip from the AIMP catalog)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // Selected only here, as the load lands: a skin chosen, or another import started, while
         // this one installed cancels it (`skinLoad`), and its skin installs without being selected.
@@ -239,7 +239,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
-        let claim = hold && showsLoader ? SkinLoadingOverlay.shared.hold(atMost: 10) : nil
+        let claim = hold ? loader?.hold(atMost: 10) : nil
         firstFrameHold?.release()
         firstFrameHold = claim
     }
