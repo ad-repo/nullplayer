@@ -11,6 +11,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     private let importer: AIMPSkinImporter
     private let store: AIMPSkinStore
+    /// Whether a load puts up `SkinLoadingOverlay`.
+    private let showsLoader: Bool
     private let skinView = AIMPSkinMainView()
     /// The skin's other windows (speakers, amplifier, equalizer, its own playlist and library).
     private let forms: AIMPSkinFormWindowMaterializer
@@ -28,7 +30,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
     /// A skin can take seconds to load: the loader shows meanwhile, for at most `loadWait`.
-    let skinLoad = SkinLoadTask(showsLoaderForAtMost: AIMPSkinMainWindowController.loadWait)
+    let skinLoad: SkinLoadTask
     /// How long the first skin may load before the window shows anyway, saying so: IZOT loads in
     /// about 5 s, and a load that hangs must not leave the window invisible.
     static let loadWait: TimeInterval = 30
@@ -71,11 +73,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }()
 
     /// `importer`: the installed skins and selection; `store`: what is kept of each skin (where its
-    /// form windows were left, its sizes). A test passes its own of each.
+    /// form windows were left, its sizes); `showsLoader`: whether a load puts up the loader. A test
+    /// passes its own importer and store, and no loader, so it shows no window.
     init(importer: AIMPSkinImporter = AIMPSkinImporter(),
-         store: AIMPSkinStore = AIMPSkinStore(defaults: .standard)) {
+         store: AIMPSkinStore = AIMPSkinStore(defaults: .standard),
+         showsLoader: Bool = true) {
         self.importer = importer
         self.store = store
+        self.showsLoader = showsLoader
+        skinLoad = SkinLoadTask(showsLoaderForAtMost: showsLoader ? Self.loadWait : nil)
         forms = AIMPSkinFormWindowMaterializer()
         let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.placeholderSize),
                                              styleMask: [.borderless], backing: .buffered, defer: false)
@@ -233,7 +239,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
-        let claim = hold ? SkinLoadingOverlay.shared.hold(atMost: 10) : nil
+        let claim = hold && showsLoader ? SkinLoadingOverlay.shared.hold(atMost: 10) : nil
         firstFrameHold?.release()
         firstFrameHold = claim
     }

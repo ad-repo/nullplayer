@@ -18,6 +18,8 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         deckView = AIMPSkinMainView()
         // As the controller hosts it: the form windows find the deck's view only there.
         deck.contentView = AIMPSkinWindowContent(skin: deckView)
+        // Ordered in, so it reads as shown, but never seen: a test shows no window (row 92).
+        deck.alphaValue = 0
         deck.orderFront(nil)
     }
 
@@ -32,19 +34,19 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let (materializer, runtime) = try make(store())
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertTrue(materializer.materializedAuxiliaryWindows.isEmpty, "InitialVisible False: no window yet")
         XCTAssertEqual(materializer.menuItems(runtime.flow) { _, _ in }.map(\.title), ["Speaker"], "listed without a window")
 
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(window.accessibilityIdentifier(), "AIMPSkinForm_Speaker")
         XCTAssertTrue(window.delegate === materializer)
 
         runtime.state.script["Speaker"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertFalse(window.isVisible)
         XCTAssertEqual(materializer.materializedAuxiliaryWindows.count, 1, "kept for the next show")
     }
@@ -55,7 +57,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
         var hidden = 0
         materializer.onFormHidden = { _ in hidden += 1 }
@@ -64,13 +66,13 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         while !window.isMiniaturized, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         try XCTSkipUnless(window.isMiniaturized, "this host cannot minimize a window")
 
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertTrue(window.isMiniaturized, "still wanted: left minimized")
         XCTAssertEqual(hidden, 0)
         runtime.state.script["Speaker"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(hidden, 1, "hidden while minimized: it goes")
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(hidden, 1, "once")
     }
 
@@ -79,7 +81,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertNil(materializer.window(for: "Speaker"), "its site shows it")
     }
 
@@ -88,7 +90,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         var (materializer, runtime) = try make(store)
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         var window = try XCTUnwrap(materializer.window(for: "Speaker"))
         XCTAssertEqual(window.frame.maxX, deck.frame.minX, "the skin's side: left of the deck")
         XCTAssertEqual(window.frame.maxY, deck.frame.maxY, "tops level")
@@ -99,7 +101,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         (materializer, runtime) = try make(store)
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         window = try XCTUnwrap(materializer.window(for: "Speaker"))
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX + 40, y: deck.frame.maxY - 60),
                        "where the user left it, beside the deck wherever the deck is now")
@@ -110,7 +112,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         window = try XCTUnwrap(materializer.window(for: "Speaker"))
         XCTAssertTrue(NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }, "rescued onto a screen")
     }
@@ -125,7 +127,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         try waitForContent(materializer, runtime)
         runtime.state.script["Playlist"].visible = true
         runtime.state.script["Library"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let playlist = try XCTUnwrap(materializer.window(for: "Playlist")), library = try XCTUnwrap(materializer.window(for: "Library"))
         for window in [playlist, library] {
             XCTAssertTrue(screen.contains(window.frame), "\(window.title) \(window.frame) wholly on \(screen)")
@@ -144,7 +146,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         var window = try XCTUnwrap(materializer.window(for: "Antenna"))
         let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
         let scale = view.uiScale
@@ -168,7 +170,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         window = try XCTUnwrap(materializer.window(for: "Antenna"))
         XCTAssertEqual(window.frame.maxY, canvasTop - 20 * scale)
         XCTAssertEqual(window.frame.minY, base)
@@ -186,7 +188,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Antenna"))
         let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
         let left = window.frame.minX
@@ -212,7 +214,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         // The deck's window fitted to what it draws, as the controller fits it.
         AIMPSkinFormWindowMaterializer.fit(deck, to: deckView)
         runtime.state.script["Panel"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Panel"))
         let scale = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin).uiScale
         XCTAssertEqual(window.frame.width, 110 * scale, "the whole canvas")
@@ -232,7 +234,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Antenna"))
         let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
         let frame = window.frame
@@ -259,7 +261,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         AIMPSkinFormWindowMaterializer.fit(deck, to: deckView)
         XCTAssertEqual(deck.frame.height, 80, "the deck's window shows its drawn 40 px, at scale 2")
         runtime.state.script["Panel"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Panel"))
         XCTAssertEqual(window.frame.width, 220)
         XCTAssertEqual(window.frame.minX, deck.frame.minX + 100)
@@ -275,7 +277,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         var (materializer, runtime) = try make(store)
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         var window = try XCTUnwrap(materializer.window(for: "Speaker"))
         // Moved by the user, well clear of anything it would snap to.
         window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
@@ -291,7 +293,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         window = try XCTUnwrap(materializer.window(for: "Speaker"))
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 160, y: deck.frame.maxY - 60))
     }
@@ -305,11 +307,11 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
         window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
         runtime.state.script["Speaker"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertFalse(window.isVisible)
 
         deckView.uiScale = 2
@@ -317,7 +319,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         materializer.recordPlaces(scaleChanged: true)
         XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -300, y: -120), "the user's place, untouched")
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), NSPoint(x: deck.frame.minX - 600, y: deck.frame.maxY - 240))
     }
 
@@ -331,18 +333,18 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
         window.setFrameTopLeftPoint(NSPoint(x: deck.frame.minX - 300, y: deck.frame.maxY - 120))
         let stood = NSPoint(x: window.frame.minX, y: window.frame.maxY)
         runtime.state.script["Speaker"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
 
         deck.setFrameOrigin(NSPoint(x: deck.frame.minX + 20, y: deck.frame.minY))
         materializer.recordPlaces()
         XCTAssertEqual(store.offset(window: "Speaker"), CGPoint(x: -320, y: -120))
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(NSPoint(x: window.frame.minX, y: window.frame.maxY), stood)
     }
 
@@ -355,7 +357,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Rod"].visible = false
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Antenna"))
         let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
         XCTAssertEqual(view.shownRect.minY, 20, "the base alone shown")
@@ -374,7 +376,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Antenna"))
         XCTAssertEqual(window.frame.midX, deck.frame.midX, "centred on the deck")
         XCTAssertGreaterThan(window.frame.maxX, screen.maxX, "past the screen's edge")
@@ -391,21 +393,21 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Antenna"))
         XCTAssertEqual(window.frame.minY, deck.frame.maxY, "flush on the deck")
         let fromDeck = window.frame.minX - deck.frame.minX
         materializer.recordPlaces()
         let kept = try XCTUnwrap(store.offset(window: "Antenna"))
         runtime.state.script["Antenna"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertFalse(window.isVisible)
 
         deck.setFrameOrigin(NSPoint(x: deck.frame.minX - 150, y: deck.frame.minY + 60))
         materializer.recordPlaces()
         XCTAssertEqual(store.offset(window: "Antenna"), kept, "hidden docked: not kept from where its window was left")
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(window.frame.minY, deck.frame.maxY, "flush on the moved deck")
         XCTAssertEqual(window.frame.minX - deck.frame.minX, fromDeck)
         XCTAssertEqual(store.offset(window: "Antenna"), kept, "kept once shown, from the deck it stands on")
@@ -414,10 +416,10 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         window.setFrameOrigin(NSPoint(x: window.frame.minX, y: window.frame.minY + 200))
         let stood = window.frame.origin
         runtime.state.script["Antenna"].visible = false
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         deck.setFrameOrigin(NSPoint(x: deck.frame.minX + 40, y: deck.frame.minY))
         runtime.state.script["Antenna"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         XCTAssertEqual(window.frame.origin, stood, "apart: where it stood")
     }
 
@@ -425,7 +427,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let (materializer, runtime) = try make(store())
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
         materializer.teardown()
         XCTAssertFalse(window.isVisible)
@@ -438,7 +440,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let store = store()
         var (materializer, runtime) = try make(store)
         runtime.state.script["Speaker"].visible = true
-        materializer.update(runtime.flow, deck: deck)
+        update(materializer, runtime)
         materializer.teardown()
         XCTAssertEqual(store.visibility, ["speaker": true])
 
@@ -469,6 +471,13 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         forms = FormsDelegate(materializer)
         materializer.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: forms)
         return (materializer, runtime)
+    }
+
+    /// The form windows follow the skin's state, each kept transparent as the deck is: ordered in
+    /// within this turn of the run loop, before any is drawn on screen.
+    private func update(_ materializer: AIMPSkinFormWindowMaterializer, _ runtime: AIMPSkinRuntime) {
+        materializer.update(runtime.flow, deck: deck)
+        for window in materializer.materializedAuxiliaryWindows { window.alphaValue = 0 }
     }
 
     /// Every form's view, and the deck's, has measured what it draws (off the main thread).

@@ -112,6 +112,8 @@ final class AIMPSkinDockingTests: XCTestCase {
     private func window(_ frame: NSRect) -> NSWindow {
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.setFrame(frame, display: false)
+        // Ordered in, so it docks as a shown window does, but never seen (row 92).
+        window.alphaValue = 0
         window.orderFront(nil)
         windows.append(window)
         return window
