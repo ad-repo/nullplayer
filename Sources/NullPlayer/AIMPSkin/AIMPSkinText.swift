@@ -70,6 +70,7 @@ enum AIMPSkinText {
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): colors.last!,
             ]
             if underline { attributes[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue }
+            if font.strikeout { attributes[strikeout] = true }
             // Bold asked of a face the skin ships with no bold of its own (`AIMPSkinFont.face`):
             // emboldened as Windows does, by about a pixel, its outline stroked in its own colour and
             // each letter a pixel further on (iMac Dark Mod's Droid Serif header, Karo Block's
@@ -105,6 +106,10 @@ enum AIMPSkinText {
         append(rest)
         return out
     }
+    /// Marks a run AIMP strikes out: Core Text draws no strikethrough, so the canvas rules it
+    /// (`AIMPSkinCanvas.strike`).
+    static let strikeout = NSAttributedString.Key("AIMPStrikeout")
+
     /// An ARGB colour.
     static func color(_ argb: UInt32) -> CGColor {
         CGColor(srgbRed: CGFloat(argb >> 16 & 0xFF) / 255, green: CGFloat(argb >> 8 & 0xFF) / 255,

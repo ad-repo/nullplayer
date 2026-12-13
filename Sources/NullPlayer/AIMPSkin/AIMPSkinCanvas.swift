@@ -69,15 +69,33 @@ struct AIMPSkinCanvas {
         let overflows = sizes.reduce(0) { $0 + max($1, 0) } > room
         if overflows { context.saveGState(); context.clip(to: rect) }
         defer { if overflows { context.restoreGState() } }
-        var at = down ? rect.minY : rect.minX
-        for i in 0..<5 where lengths[i] > 0 && sizes[i] > 0 {
-            let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
-                : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
-            if let piece = source.cropping(to: cut) {
-                drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: sizes[i])
-                                            : CGRect(x: at, y: rect.minY, width: sizes[i], height: rect.height))
+        // Pieces meet on whole device pixels: a rect of fractional length (Windows Media Player 8's
+        // 95.67-px thumb), or a whole skin pixel at a fractional scale (1.5), otherwise puts a
+        // boundary mid-pixel, two antialiased edges leaving a 1-px seam. One that would round past
+        // the rect's edge stays where it falls. The last piece drawn ends where the rect does, though
+        // a span running to the picture's edge leaves the far fixed piece empty.
+        let start = down ? rect.minY : rect.minX
+        let last = (0..<5).last { sizes[$0] > 0 && lengths[$0] > 0 }
+        let device = context.userSpaceToDeviceSpaceTransform
+        let (scale, offset) = down ? (device.d, device.ty) : (device.a, device.tx)
+        func snapped(_ v: CGFloat) -> CGFloat {
+            guard scale != 0 else { return v.rounded() }
+            let whole = ((v * scale + offset).rounded() - offset) / scale
+            return whole > start + room ? v : whole
+        }
+        var at = start, end = start
+        for i in 0..<5 where sizes[i] > 0 {
+            end += sizes[i]
+            let next = i == last ? end : snapped(end)
+            if lengths[i] > 0, next > at {
+                let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
+                    : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
+                if let piece = source.cropping(to: cut) {
+                    drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
+                                                : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height))
+                }
             }
-            at += sizes[i]
+            at = next
         }
     }
 
@@ -331,6 +349,7 @@ struct AIMPSkinCanvas {
             let x = alignment == .center ? rect.midX - width / 2 : alignment == .right ? rect.maxX - width : rect.minX
             context.textPosition = CGPoint(x: x, y: rect.minY + CGFloat(i) * height + ascent)
             CTLineDraw(line, context)
+            strike(line, from: x, baseline: rect.minY + CGFloat(i) * height + ascent)
         }
         context.restoreGState()
     }
@@ -373,8 +392,29 @@ struct AIMPSkinCanvas {
         for start in passes {
             context.textPosition = CGPoint(x: start, y: baseline)
             CTLineDraw(line, context)
+            strike(line, from: start, baseline: baseline)
         }
         context.restoreGState()
+    }
+
+    /// A rule through each struck-out run of `line` (`AIMPSkinText.strikeout`), drawn from `x` on
+    /// `baseline`: half the x-height up, the underline's thickness, in the run's colour (AIMP 5.40
+    /// strikes a flat font's style bit 8 through, a test skin's `Tahoma,…,17,8`).
+    private func strike(_ line: CTLine, from x: CGFloat, baseline: CGFloat) {
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            let attributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
+            guard attributes[AIMPSkinText.strikeout] != nil,
+                  let fontValue = attributes[NSAttributedString.Key(kCTFontAttributeName as String)] else { continue }
+            let font = fontValue as! CTFont
+            var origin = CGPoint.zero
+            CTRunGetPositions(run, CFRange(location: 0, length: 1), &origin)
+            let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(), nil, nil, nil))
+            let thickness = max(1, CTFontGetUnderlineThickness(font).rounded())
+            let y = (baseline - CTFontGetXHeight(font) / 2 - thickness / 2).rounded()
+            let colour = attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)].map { $0 as! CGColor } ?? CGColor(gray: 0, alpha: 1)
+            context.setFillColor(colour)
+            context.fill(CGRect(x: x + origin.x, y: y, width: width, height: thickness))
+        }
     }
 
     /// How far a running line's passes are apart: its width and a gap where it does not fit its

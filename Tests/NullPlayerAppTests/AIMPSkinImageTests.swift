@@ -92,6 +92,26 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertTrue(fitted.lowerBound >= 100 && fitted.upperBound < 134, "cut to fit: \(fitted)")
     }
 
+    /// A flat font's style bit 8 strikes its text out, as AIMP 5.40 draws it (row 64): a rule
+    /// through spaces, which draw no ink of their own.
+    func testAStruckOutFontRulesThroughItsText() throws {
+        func inkedRows(style: Int) throws -> [Int] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 30, bitsPerComponent: 8, bytesPerRow: 100 * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.translateBy(x: 0, y: 30)
+            context.scaleBy(x: 1, y: -1)
+            let font = try XCTUnwrap(AIMPSkinFont(flat: "Tahoma,0,17,\(style)"))
+            AIMPSkinCanvas(context: context, clock: 0).draw("      ", font: font, at: CGPoint(x: 10, y: 15), centeredIn: nil)
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return (0..<30).filter { y in (0..<100).contains { x in bytes[y * 100 * 4 + x * 4 + 3] > 0 } }
+        }
+        XCTAssertEqual(try inkedRows(style: 0), [], "spaces draw nothing")
+        let struck = try inkedRows(style: 8)
+        XCTAssertFalse(struck.isEmpty, "the rule runs through them")
+        XCTAssertTrue(struck.allSatisfy { (13...17).contains($0) }, "through the middle of the line, centred on 15: \(struck)")
+    }
+
     /// Where a line starts and the room it ellipsizes to: right-aligned 4 px inside its edge, no
     /// further left than it; centred in its box; else from where it starts to the clip's edge.
     func testALinesPlacementFollowsItsAlignment() {
@@ -275,6 +295,105 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
     }
 
+    /// Stretch spans take the place of the margins: a tall picture that names margins and spans that
+    /// fit only down it is stretched whole, neither by the margins nor by the spans as rows (AIMP
+    /// 5.40, a synthetic 12×60 picture sliced 5 and 5 with spans at 20 and 40).
+    func testStretchSpansTakeThePlaceOfTheMargins() throws {
+        let u32 = AIMPTestProject.u32
+        // Rows 0–4 blue 10, 5–11 blue 20, 12–19 blue 30, as above; sliced 5 above and 5 below.
+        var pixels = Data()
+        for y in 0..<20 { for _ in 0..<4 { pixels += Data([y < 5 ? 10 : y < 12 ? 20 : 30, 0, 0, 255]) } }
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(4) + u32(20) + pixels
+        var layt = Data([0]) + u32(1) + u32(0) + u32(5) + u32(0) + u32(5) + Data(count: 16) + Data([0])
+        layt += [5, 2, 10, 2].reduce(Data()) { $0 + u32($1) }
+        data += Data("layt".utf8) + u32(layt.count) + layt
+        let image = try AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        XCTAssertEqual(image.margins, .init(), "the spans are on")
+        XCTAssertNil(image.drawnStretch, "neither across a 4-px picture nor down one that names margins")
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 60))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func blue(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 2] }
+        // Three times over: 0–14 blue 10, 15–35 blue 20, 36–59 blue 30. By the margins, rows 5–39
+        // would be 20; by the spans, 10 would end at row 4.
+        XCTAssertEqual([0, 12].map(blue), [10, 10])
+        XCTAssertEqual([20, 33].map(blue), [20, 20])
+        XCTAssertEqual([38, 59].map(blue), [30, 30])
+    }
+
+    /// Stretch pieces meet on whole pixels: in a rect of fractional length (Windows Media Player 8's
+    /// 95.67-px thumb, W8 Light's frame) a boundary mid-pixel left two antialiased edges, a seam of
+    /// alpha 191 through an opaque picture.
+    func testStretchPiecesInAFractionalRectLeaveNoSeam() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 10, 2], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        // The far span ends at 51.5: between rows 51 and 52.
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 59.5))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        XCTAssertEqual((0..<59).filter { bytes[$0 * 4 * 4 + 2 * 4 + 3] != 255 }, [], "every whole row inside the rect is opaque")
+    }
+
+    /// A span running to the picture's edge leaves no far fixed piece: the span is then the last
+    /// piece, and it ends where the rect does (59.5), not on the next whole pixel past it.
+    func testAStretchSpanAtThePicturesEdgeEndsWhereTheRectDoes() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 15, 5], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 59.5))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 3] }
+        XCTAssertEqual((0..<59).filter { alpha($0) != 255 }, [], "every whole row inside the rect is opaque")
+        XCTAssertLessThan(alpha(59), 255, "row 59 is half inside the rect")
+        XCTAssertGreaterThan(alpha(59), 0, "row 59 is half drawn, not left empty")
+    }
+
+    /// At a fractional scale pieces still meet on whole device pixels: at 1.5 a boundary on skin row
+    /// 5 is device row 7.5, a seam through an opaque picture.
+    func testStretchPiecesAtAFractionalScaleLeaveNoSeam() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 10, 2], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 6, height: 60, bitsPerComponent: 8, bytesPerRow: 6 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1.5, y: -1.5)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 40))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        XCTAssertEqual((0..<60).filter { bytes[$0 * 6 * 4 + 3 * 4 + 3] != 255 }, [], "every device row is opaque")
+    }
+
+    /// A boundary that would round past the rect's edge stays where it falls: a 10-row picture with
+    /// spans at rows 1 and 9 in a rect from 0.625 to 8.75 drew its middle to row 9, past the edge.
+    func testARoundedBoundaryStaysInsideTheRect() throws {
+        let image = Self.ase(width: 4, height: 10, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [1, 1, 9, 1], fill: 1) { _, _ in 20 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 10, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 10)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0.625, width: 4, height: 8.125))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 3] }
+        XCTAssertLessThan(alpha(8), 255, "row 8 is three quarters inside the rect")
+        XCTAssertGreaterThan(alpha(8), 0)
+        XCTAssertEqual(alpha(9), 0)
+    }
+
     /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
     /// `BlurLevel` 8 meter glasses 0.7, W10's `BlurLevel` 100 glass 3 (a linear map gave 1.5, 2 and 25).
     func testAGlassBlursAsAIMPs() {
@@ -343,6 +462,11 @@ final class AIMPSkinImageTests: XCTestCase {
         let wide = acl(width: 40, height: 10, frames: 2, columns: [5, 2, 30, 2])
         XCTAssertNil(wide.drawnStretch)
         XCTAssertEqual(AIMPSkinCanvas.drawnRect(wide, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
+        // Spans that fit down a strip's tall frames and not across one are its rows, though the
+        // whole strip is wider than they are long (WMP 12 BS's `Button53`, four 108×200 frames, rows
+        // 1–22 and 174–200: AIMP 5.40 draws its hover glyph its own size in a 500-px key).
+        let tall = acl(width: 40, height: 30, frames: 4, columns: [1, 4, 20, 4])
+        XCTAssertEqual(tall.drawnStretch?.down, true)
     }
 
     func testCoversBlurOncePerCoverAndLevel() throws {

@@ -89,8 +89,11 @@ final class AIMPSkinAnimatorOwnSizeTests: XCTestCase {
         XCTAssertEqual(try alpha(mirrored, x: 85, y: 60), 255)
     }
 
-    /// Only animators: a gauge with frames bigger than it keeps its place.
-    func testOtherControlsKeepTheirPlace() throws {
-        XCTAssertEqual(try rect("Gauge"), CGRect(x: 35, y: 40, width: 16, height: 16))
+    /// Other controls grow the same way (Pioneer RT-707's reel in AIMP 5.40); a key keeps its place,
+    /// the painter growing what is drawn (`AIMPSkinPainter.ownSizeRect(_:_:image:in:)`).
+    func testOtherControlsGrowButKeysKeepTheirPlace() throws {
+        XCTAssertEqual(try rect("Gauge"), CGRect(x: 35, y: 40, width: 60, height: 60))
+        XCTAssertEqual(try rect("DigitsDisplay"), CGRect(x: 35, y: 40, width: 60, height: 60))
+        XCTAssertEqual(try rect("Button"), CGRect(x: 35, y: 40, width: 16, height: 16))
     }
 }

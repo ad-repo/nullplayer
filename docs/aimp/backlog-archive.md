@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A82.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A97.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -943,3 +943,154 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   search box), ⌘↓ `acVisualNext`, ⌘Z and ⌘C `unhandled`; on the Classic skin Aj, ⌘X left the player
   stopped and `x` played. Tests `testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree`,
   `testAChordIsNoMainWindowKey` (fails without the guard: ⌘Z answered true).
+- **A82. Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
+    margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
+    it; keys inset by it as read. Read them signed and triage the renders.
+  Closed 2026-12-13: `layt`'s content margins are read as `i32` (`AIMPSkinBytes.i32`), and the key
+  caption's 64-px clamp is gone; `autoSized` counts only positive ones. Corpus: AMP's "MENU" (as
+  AIMP draws it), G.O.A.T.'s ± keys and Lumin's settings checkboxes gain their captions; nothing
+  else moves.
+- **A83. Stretch-row seams and squeezing** (stretch rows, live pass 2026-11-29): a rect of fractional
+    height (Windows Media Player 8's thumb, 95.67 px) puts a piece boundary mid-pixel, leaving a 1-px
+    seam; round piece positions in `paint(_:stretching:down:in:)` (the column path too). Rects shorter
+    than the picture (IpplePlay, Silver grey) and tile-filled pictures are unverified against AIMP.
+  Closed 2026-12-13: piece positions in `paint(_:stretching:down:in:)` round to whole pixels (the
+  last piece ends where the rect does). W8 Light's seam column (alpha 191) is opaque; Clear_gray and
+  Vertical move by subpixel edges. Test `testStretchPiecesInAFractionalRectLeaveNoSeam` (fails
+  without). The unverified half went to row 115: AIMP draws short and tiled span pictures
+  differently from NullPlayer on a synthetic skin, but the corpus disagrees.
+- **A84. Strikeout is not drawn** (left from A51 and A54, 2026-11-30): AIMP 5.40 under Wine draws font
+    style bit 8 as strikeout (a test skin, `Tahoma,…,17,8`); NullPlayer draws italic, bold and
+    underline only. **Done when** a flat font with bit 8 draws struck through, checked against that
+    test skin.
+  Closed 2026-12-13: style bit 8 (`fsStrikeOut` in a declared Style) sets `AIMPSkinFont.strikeout`;
+  `AIMPSkinCanvas` rules each struck run, `underlineThickness` thick, half the x-height above the
+  baseline, in the run's colour. Checked against AIMP 5.40 on a synthetic skin
+  (`scripts/aimp_test_skin.py`, Tahoma 17 style 8): the rule 6 rows below the text's top and 1 px
+  thick in both. Test `testAStruckOutFontRulesThroughItsText`.
+- **A85. Centred slider tracks' lit frame** (D41, not applied): drawing frame 1 along the centred
+    track fixes J.R Thunder Storm, Unfavourable and M.Jukebox but distorts J.River's cap, FL Skino's
+    volume and Unminable's 1-px volume bars; needs a rule that fits both.
+  Closed 2026-12-13: a centred track and its lit frame are drawn in their lane by `paint` (the
+  picture's columns or margins, else its own size), not stretched whole. Against the 2026-12-11
+  pairing captures (playing): J.R ThunderStorm 21.95 to 19.78 (round caps, as AIMP),
+  Polymeric_Sunrise 106.6 to 16.9, Mac OS X Style 23.1 to 12.4, Black & Neon 17.9 to 10.7, FLSkino
+  9.78 to 7.05 and Unminable Dark 16.58 to 16.28 (fresh captures, the library moved aside;
+  Unminable's volume glyph a dot and three bars, as AIMP's): the row's feared losses did not
+  reproduce. J.River is not in the corpus. Test `testACentredTrackKeepsItsCapsAlongItsLane` (fails
+  without).
+- **A86. An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
+    album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
+    NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
+    unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
+  Closed 2026-12-13: the picture is the skin's own frame 0 (FUi_Dark's `CoverArtDisplay.Skin`: the
+  triangle, then a shadow, a blank and its mask). With no artwork NullPlayer now paints frame 0,
+  then the `CoverFrame` where one is named, whatever the mask: AIMP 5.40 draws WMP9's note under its
+  gloss, and AMP's ALBUM ART card and Unminable's glyph though their frame 0 is also the mask (fresh
+  no-art captures). 168 corpus renders change; checked by eye against AIMP: Infinite, WMP9,
+  FUi_Dark, GrooveM, 7themes, Kantaris, Pandemic, RealPlayer 11, AMP, Unminable match. Left for row
+  114: AyonPlayerBlack, AIMPshield, Comfortable. Test
+  `testWithoutArtFrameZeroShowsUnderTheCoverFrame` (fails without).
+- **A87. Other controls whose picture is bigger than they are every way** (#892, 2026-12-04). Keys
+    (`AIMPSkinPainter.ownSizeRect`) and, since #892, animators draw such a picture at its own size,
+    as AIMP 5.40 does. A census of the 745 crawl skins finds the same shape on other classes, still
+    squeezed into their declared rect: `DigitsDisplay` 29 controls, `StateDisplay` 11, `Gauge` 9
+    (Antares v1.7's VU needles, 222x220 frames on 184x190 gauges), `Panel` 9, `Switch` 5 and a few
+    more. Animators with a `Size` of 0 are left as they are (Telefunken Magnetophon 77's 1x1
+    `AnimatorLeft`). The two classes grow by different routes (#892 review): a key keeps its
+    declared rect and the painter and its hit target grow it, an animator is placed grown by the
+    layout; one predicate deciding it in the layout, its geometry moved out of the painter, would let
+    `drawKey`, the hit rect and the mask all read the placed rect. **Done when** each class is checked
+    against AIMP 5.40, those AIMP draws whole are drawn so through one layout rule, and no
+    capture-matched window is further from AIMP.
+  Closed 2026-12-13: `AIMPSkinPainter.ownSizeRect(placing:)`, the layout's rule, now grows any
+  control but a key (keys keep the painter's route, which matches AIMP). 10 corpus renders change,
+  every one with a capture closer to AIMP: Sharp GF-777 23.1 to 0.0 and Yupiter-203 23.9 to 0.0 (to
+  the pixel), Pioneer RT-707 56.2 to 9.9 (its reel whole), Orbita-002C, Vesna-205-1, 7themes' cover,
+  Euphoria's search box. Antares' VU gauge does not move (its picture is not one this rule takes).
+  Test `testOtherControlsGrowButKeysKeepTheirPlace`. Partly met: keys still grow by the painter's
+  route (`ownSizeRect(_:_:key:)`, for `drawKey` and the hit rect), so the two routes the row named
+  remain; one layout rule for keys too is left as a follow-up.
+- **A88. Centred slider tracks and rows against margins** (#874 review, 2026-12-03). A centred slider
+    track is drawn by its own lane (`AIMPSkinPainter+Controls`, the track's line stretched whole along
+    the slider), not by its stretch columns or the margins-stretch rule `AIMPSkinCanvas.paint` now
+    follows for other pictures; and stretch rows still give way to nine-slice margins while columns
+    no longer do. Both were tested in AIMP 5.40 only on keys and textures. **Done when** a synthetic
+    slider track (columns; margins along its length) and a tall scroll-bar picture with rows and
+    margins are drawn in AIMP 5.40 under Wine and NullPlayer matches.
+  Closed 2026-12-13 by a synthetic skin (`scripts/aimp_test_skin.py`: Unminable Dark plus a centred
+  40×8 track sliced 6 and 6 along its length on a 150×20 slider, a 12×60 picture sliced 5 and 5 with
+  spans at 20 and 40, and its 60×12 twin), drawn in AIMP 5.40 and compared run by run. The track
+  along its length already matched; across, AIMP fills the slider's height, so a track sliced only
+  along fills across. The tall picture is stretched whole by AIMP, margins and spans alike: spans
+  that are on take the margins' place (`AIMPSkinImage.margins`). The columns twin already matched.
+  Corpus: M.Jukebox10's seek track 19.0 to 11.0; six renders within noise. Tests
+  `testATrackSlicedOnlyAlongItsLengthFillsTheSliderAcross`,
+  `testStretchSpansTakeThePlaceOfTheMargins` (both fail without).
+- **A89. Texture tint by `ColorID`:** a texture resource can name a theme colour that AIMP tints it with;
+    NullPlayer draws it untinted. M5 (1246) shows its light panels behind its dark-theme text, so the
+    info window's title and the bottom bar's icons vanish.
+  Closed 2026-12-13, already fixed: textures are tinted by their `ColorID` (`AIMPSkin`,
+  `AIMPSkinImage.tinted`); M5's info title and bottom-bar icons draw in the probe. AIMP opens M5 in
+  its light theme, NullPlayer dark: noted on row 82.
+- **A90. Play-key glow on DS and Zelon:** NullPlayer draws a glowing ring around the play key where
+    AIMP 5.40's capture shows it dark (gate m9; predates the nine-frame key fix).
+  Closed 2026-12-13, no longer reproduces: AIMP 5.40 stopped captures of DS and Zelon. DS's
+  transport row is pixel-identical to the probe's render (mean difference 0.0); Zelon's play key is
+  dark in both, and the playing captures agree too. The nine-frame key fix closed it.
+- **A91. Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
+    of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
+    Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.
+  Closed 2026-12-13, verified: AIMP 5.40 opened Vega AIO at 580×500 (its saved `Position`,
+  `AIMP_KEEP_STATE`) draws its playlist tab as the same pale arrow pill NullPlayer draws (mean
+  difference 2.98; the caption sits ~5 px further left in AIMP, text placement, not the frame).
+- **A92. Picture clipping leftovers** (CodeRabbit #6 round 2, D43/D44): clipping nine-slice and fixed
+    pieces to their rect brought 21 catalogue renders closer to AIMP 5.40 but 4 farther: Origami
+    (a gray strip AIMP draws is gone), Comfortable (a 2-px strip appears), Infinite (toolbar frame
+    lines become button frames) and AIMP Modern's playlist corner. Find the rule AIMP uses there.
+  Closed 2026-12-13, no rule found: with both overflow clips switched off, a corpus sweep
+  changes 18 renders, none of Origami, Comfortable, Infinite or AIMP Modern. Of the two with
+  captures, W8 Dark goes closer unclipped and WZP SilverchromeHD farther: no rule to change.
+  Comfortable's remaining gap, its cover box, is row 114.
+- **A93. Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
+    stretch axis from the frame size, the image reader from the whole picture; reading them alike
+    would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
+    `button47`) to rows. Measure in AIMP 5.40 first.
+    All five are hover keys whose resting frame is clear (WMP12BS's `Button53`, 432×200 in four
+    108×200 frames, anchored top and bottom): only a hover in AIMP, in a window taller than its
+    design, can show the axis (2026-12-13).
+  Closed 2026-12-13, fixed: spans that fit down a picture and not across one of its frames are its
+  rows (`AIMPSkinImage.stretchRows`, measured against the frame's width, not the strip's). AIMP
+  5.40, WMP 12 BS opened 669×815 (its saved `Position`, `AIMP_KEEP_STATE`) on its Now Playing page
+  (the `AnaGroup` key): hovering `Button53`, a 634-px key, draws its glyph at (64, 370)–(118, 425),
+  54×55, its own size. NullPlayer's render of the same state, page and hover draws it in exactly that
+  box (54×176 before). No resting render in the corpus changes; the five pictures are hover keys.
+  Test `testAStretchedCentredPictureIsDrawnOverTheWholeRect` (its tall-strip check fails without).
+- **A94. Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
+    key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
+    transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
+  Closed 2026-12-13, fixed: in AIMP 5.40 a drag from the gap between RealPlayer 11's Next and
+  seek-back keys moves the window, stopped or playing; the A-B key does not take it. A key bound to an
+  AIMP action by its `Action` pin that draws nothing at rest or pressed now offers no click target
+  (`AIMPSkinLayout+Controls`), so the keys under it keep theirs and a gap moves the window: live in
+  the debug build, a 40-px drag from the gap moves it 40 px. Not a key run by its script that looks
+  the same: Astra-205's switch B2 (four frames, blank but the fourth, `OnMouseDown`) stopped
+  playback in AIMP 5.40 when clicked, and keeps its click. Kvadro Light's Close, which a first count
+  took for the same case, is drawn at rest and hit on its pixels. In the corpus the rule reaches the
+  A-B key of RealPlayer 10/11/12/15, WMP 11 Beta, 11, 12 BS, 12 Beta X and 12 Basit, and WinPlay
+  Glass's two. Test `testAnABKeyDrawnOnlyDisabledTakesNoClickInItsGaps` (fails without).
+- **A95. K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
+    pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
+    capture.
+  Closed 2026-12-13, not reproduced: in AIMP 5.40 K-2's ПОИСК knob draws the same, pixel for pixel,
+  with the pointer resting inside it left, right, above and below, as with the pointer away (a click
+  on its 30/17 switch changed the deck, so input was reaching AIMP). NullPlayer also draws it the
+  same under the pointer (`testAKeysHitMaskIsNotItsHotFrame`).
+- **A96. A `TextDisplay` with only a `Caption` is drawn, where AIMP draws nothing** (found closing
+    A84, 2026-12-13). A synthetic skin's two `TextDisplay`s with a `Caption`, a `Font` and no
+    binding or `Skin` showed "Strike Hxg" in NullPlayer and nothing in AIMP 5.40 (the same text as
+    captioned `Button`s drew in both). Corpus reach unmeasured. **Done when** the census counts such
+    displays and NullPlayer draws them as AIMP does.
+  Closed 2026-12-13, no corpus reach: no `TextDisplay` in the corpus has a `Caption` (0 of 797 skins
+  through the probe, and 0 of AIMP 5.40's own 716 `.acs5` conversions in the oracle's profile), so
+  only a synthetic skin can show the difference. Nothing to change until a skin does.

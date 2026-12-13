@@ -234,6 +234,25 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         XCTAssertTrue(shaped[0] > 200 && shaped[1] < 60, "the art alone")
     }
 
+    /// Without artwork, frame 0 is the "no cover" picture even where it is also the mask (Unminable's
+    /// glyph in AIMP 5.40), and the `CoverFrame` goes over it (WMP9's gloss over its note). Frame 0
+    /// is white on its left half, frame 1 on its right.
+    @MainActor func testWithoutArtFrameZeroShowsUnderTheCoverFrame() throws {
+        func halves(_ skinAttributes: String) throws -> [UInt8?] {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,100"/></properties>
+              <controls><control class="CoverArtDisplay" name="Cover"><properties>
+                <property name="Skin" \(skinAttributes) value="CoverSkin"/><property name="PlaceInfo" margins="0,0,0,0" Size="100,100"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("CoverSkin.img", AIMPTestProject.picture(100, 200, frames: 2) { frame, x, _ in (x < 50) == (frame == 0) })])
+            let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 100), host: AIMPSkinHostState(player: .probe))).image
+            return [Self.pixel(image, x: 25, y: 50)?[3], Self.pixel(image, x: 75, y: 50)?[3]]
+        }
+        XCTAssertEqual(try halves(#"MaskFrame="0""#), [255, 0], "frame 0 alone")
+        XCTAssertEqual(try halves(#"MaskFrame="0" CoverFrame="1""#), [255, 255], "frame 1 over it")
+    }
+
     // MARK: - Helpers
     /// The frame a click-less `Switch` lamp, bound only to `acPlayerShuffle`'s `State` (a script
     /// variable here, for any value), shows with `frames` frames and `State` `state`.

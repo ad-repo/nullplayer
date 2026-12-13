@@ -50,10 +50,13 @@ extension AIMPSkinPainter {
     /// frame (`MaskFrame`: SL-1200's round record label), with the skin's own picture over it: its
     /// `CoverFrame` where it names one (RealPlayer 11's gloss; its frame 0 is "no cover"), else frame 0
     /// (SL-1200's label ring over the art in AIMP 5.40), unless `MaskMode` 1 says the mask only shapes it.
-    /// Without artwork the skin's label shows, or the "no cover" frame of a skin that names a `CoverFrame`.
+    /// Without artwork, frame 0 is the "no cover" picture, under the `CoverFrame` where the skin names
+    /// one, even where frame 0 is also the mask (AIMP 5.40: FUi_Dark's triangle, WMP9's note under its
+    /// gloss, Unminable's glyph).
     func drawCoverArt(_ cover: AIMPControlClass.Cover, mask maskFrame: Int?, image: AIMPSkinImage?, in rect: CGRect) {
         guard let artwork = host.player.coverArt else {
-            if cover.coverFrame != nil { paint(image, in: rect, frame: 0) }
+            paint(image, in: rect, frame: 0)
+            if let coverFrame = cover.coverFrame { paint(image, in: rect, frame: coverFrame) }
             return
         }
         context.saveGState()

@@ -15,14 +15,15 @@ extension AIMPSkinPainter {
         key.isKey ? ownSizeRect(control, image: image, in: rect) : nil
     }
 
-    /// Where an animator's frame bigger than it every way, with nothing to slice it by, is drawn: at
-    /// its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`). Antares' speaker cones are
-    /// 206×206 frames on 16×16 animators, drawn whole from their top-left anchors by AIMP 5.40. Unlike
-    /// a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0 animator
-    /// (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
-    static func ownSizeRect(animator control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
-        guard case .animator = control.kind, !rect.isEmpty else { return nil }
-        return ownSizeRect(control, image: image, in: rect)
+    /// Where any other control's picture bigger than it every way, with nothing to slice it by, is
+    /// placed: at its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`), so its mask, hit
+    /// targets and nested controls follow. AIMP 5.40 draws them whole: Antares' 206×206 speaker cones
+    /// on 16×16 animators, Pioneer RT-707's reel, 7themes' cover; Sharp GF-777's and Yupiter-203's
+    /// grown controls match AIMP's captures to the pixel. Unlike a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0
+    /// animator (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
+    static func ownSizeRect(placing control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        if case .key(let key) = control.kind, key.isKey { return nil }
+        return rect.isEmpty ? nil : ownSizeRect(control, image: image, in: rect)
     }
 
     private static func ownSizeRect(_ control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
@@ -64,9 +65,8 @@ extension AIMPSkinPainter {
         let isButton = key.role == .button, running = key.role == .runningLine
         let box = isButton ? image.map { $0.contentMargins.inset(rect) } ?? rect : rect
         // A display sized to its text sets it past its picture's left content margin too (FLAT
-        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it). Only the left: its top and
-        // bottom margins read -1 and 1 as written, which `AIMPSkinImage` reads unsigned.
-        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(min(max(0, image?.contentMargins.left ?? 0), 64)) : 0
+        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it).
+        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(max(0, image?.contentMargins.left ?? 0)) : 0
         let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
         canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,
@@ -159,18 +159,25 @@ extension AIMPSkinPainter {
         // at its far side sits at the near edge. AIMP 5.40 draws Unsquareable's 36-px text-strip
         // sliders (a 10×3 line sliced 0 above, 1 below) as a 1-px line at the strip's top, not
         // through the track title, and its customize sliders (10×5, sliced 2 and 2) centred.
+        // A track sliced only along its length fills the slider across, as AIMP 5.40 drew a synthetic
+        // 40×8 track sliced 6 and 6 over a 20-px slider.
         var lane = rect
-        if let image, image.fill == .center, let line = image.frame(0) {
+        let m = image?.margins ?? .init()
+        let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
+        let slicedAlongOnly = near + far == 0 && m != .init()
+        if let image, image.fill == .center, image.hasPixels, !slicedAlongOnly {
             let thickness = vertical ? image.frameSize.width : image.frameSize.height
-            let m = image.margins
-            let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
             let share = near + far > 0 ? near / (near + far) : 0.5
             let room = (vertical ? rect.width : rect.height) - thickness
             let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
             lane = vertical
                 ? CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
                 : CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
-            canvas.drawUpright(line, in: lane)
+            // Along it, the track is drawn as its picture fills (`AIMPSkinCanvas.paint`): by its columns
+            // or margins, else at its own size, centred. AIMP 5.40 keeps J.R ThunderStorm's 50-px seek
+            // track (columns 17 and 30) round-ended over its 218-px slider, and draws Unminable's volume
+            // glyph as a dot and three bars; stretched whole, the one tapered and the other smeared.
+            paint(image, in: lane)
         } else {
             paint(image, in: rect)
         }
@@ -185,7 +192,7 @@ extension AIMPSkinPainter {
             context.saveGState()
             context.clip(to: filled)
             // A centred track's lit frame runs its lane as the track does (Unsquareable's red line).
-            if image.fill == .center, let lit = image.frame(1) { canvas.drawUpright(lit, in: lane) } else { paint(image, in: rect, frame: 1) }
+            paint(image, in: lane, frame: 1)
             context.restoreGState()
         }
         if let thumb { paint(thumb, in: AIMPSkinPainter.thumbRect(in: rect, thumb: thumb.frameSize, fraction: fraction, vertical: vertical)) }

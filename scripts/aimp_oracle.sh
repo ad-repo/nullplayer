@@ -13,6 +13,8 @@
 # AIMP_PLAY=<file> plays that file in every skin (copied into the prefix, passed on AIMP's command
 # line), as NULLPLAYER_PLAY does for NullPlayer, so both are captured on the same track.
 # AIMP_SETTLE=<seconds> is the wait between the first window and the capture (default 3).
+# AIMP_KEEP_STATE=1 keeps the skin's saved state (Profile/Skins/<skin>.ini) instead of starting it
+# afresh: a window placed there by hand opens there (a library window over the deck moved aside).
 # See skills/aimp-skin-guide/reference/harness.md § The oracle.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -96,7 +98,7 @@ for skin in "$@"; do
   [ -f "$APP/Skins/$skin" ] || [ -f "$APP/Profile/Skins/$skin" ] || { echo "$skin not in Skins or Profile/Skins" >&2; failed=1; continue; }
   quit || exit 1
   set_skin "$skin" || exit 1
-  rm -f "$APP/Profile/Skins/$base.ini"
+  [ "${AIMP_KEEP_STATE:-}" = 1 ] || rm -f "$APP/Profile/Skins/$base.ini"
   # The whole job is redirected, not only Wine: the shell running `cd && wine` holds whatever
   # stdout it inherited until AIMP quits, so a caller's `$(aimp_oracle.sh ...)` never returned.
   (cd "$APP" && exec "$WINE" 'C:\AIMP\AIMP.exe' ${TRACK[@]+"${TRACK[@]}"}) </dev/null >/dev/null 2>&1 &

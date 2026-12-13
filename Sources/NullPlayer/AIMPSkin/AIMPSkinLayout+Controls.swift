@@ -74,9 +74,9 @@ extension AIMPSkinLayout {
         defer { layingControls.remove(control.id) }
         let written = placement.rect(in: parent, moved: control.name.map { flow.state.script[$0].margins } ?? [:])
         let image = flow.image(control.picture)
-        // An animator whose frames are bigger than it every way is placed at their size, so its mask,
-        // its flips and the controls it holds all follow where it is drawn.
-        let placed = AIMPSkinPainter.ownSizeRect(animator: control, image: image, in: written) ?? written
+        // A control (not a key) whose picture is bigger than it every way is placed at its size, so its
+        // mask, its flips and the controls it holds all follow where it is drawn.
+        let placed = AIMPSkinPainter.ownSizeRect(placing: control, image: image, in: written) ?? written
         let rect = autoSized(placed, control, margins: image?.contentMargins)
         let (look, targets) = look(control, image: image, in: rect)
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
@@ -159,7 +159,7 @@ extension AIMPSkinLayout {
         var sized = CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: rect.height)
         if text.sizesWidth, !text.wraps {
             let width = shown.isEmpty ? 0 : AIMPSkinText.width(shown, font: font, shelf: skin.fontShelf) + 8
-                + CGFloat(margins.map { min(max(0, $0.left), 64) + min(max(0, $0.right), 64) } ?? 0)
+                + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
             sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
             sized.size.width = width
         }
@@ -583,6 +583,12 @@ extension AIMPSkinLayout {
             if isButton, count >= 4 { frame = perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3 }
             return (look(frame), [])
         }
+        // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
+        // (nothing at rest or pressed), is no key at all: a press where no key is under it
+        // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it
+        // lies over). Astra-205's switch, drawn the same but run by its script, takes the click; so
+        // do keys in runs of states, drawn in a lit run (MMD3's shuffle and repeat lamps).
+        if disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame), []) }
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
         // switches, seven frames, the last blank).
         let blankMask = mask == count - 1 && image?.lastFrameBlank == true

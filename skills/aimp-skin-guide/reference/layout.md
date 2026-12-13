@@ -154,6 +154,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 `PlaceInfo`: `anchors` (left, top, right, bottom), `margins` from each side of the parent, `Size`.
 Anchored to both sides of an axis: stretch between the margins; to one: keep that margin; to neither:
 keep the margins' proportion. Margins on an unanchored side are stale from the editor and ignored.
+A picture bigger than its control every way, with no margins or stretch spans to slice it by, is drawn
+at its own size, grown from the anchored sides (from the middle on a side anchored both ways or
+neither): a key in the painter (its rect kept), any other control in the layout, so its mask, hit
+targets and nested controls follow (`AIMPSkinPainter.ownSizeRect`; Pioneer RT-707's reel, Antares'
+speaker cones). A control with no size is not grown.
 
 | Class | Drawn |
 |---|---|
@@ -168,7 +173,7 @@ keep the margins' proportion. Margins on an unanchored side are stale from the e
 | `TimeDisplay` | a 13-frame strip (0–9, separator, minus, blank) showing the bound seconds as `MM:SS` in `Digits` places |
 | `SpectrumDisplay` | `ColumnsCount` bars `ColumnsIndent` apart, heights from the spectrum, in `Color` |
 | `VisualDisplay` (AIMP 2: `MultiDisplay`) | the visualization screen, in the mode `AIMPVisualMode` holds: NullPlayer's spectrum (the default), a scope, analog VU meters (PeppyMeter's `vintage` face), or off, which leaves the skin's picture behind it (Hameleon's logo) showing. `acVisualNext` / `acVisualPrev` (AIMP 2's VisNext and VisPrev keys) step it; the choice is kept per skin (`AIMPSkinStore`); `AIMP_RENDER_VISUAL=<mode>` renders one |
-| `CoverArtDisplay` | the playing track's artwork filling its rect inside its mask frame, blurred by `BlurLevel` (Soot's backdrop) |
+| `CoverArtDisplay` | the playing track's artwork filling its rect inside its mask frame, blurred by `BlurLevel` (Soot's backdrop); with none, the skin's frame 0 and then its `CoverFrame` (AIMP 5.40: FUi_Dark's triangle, WMP9's note under its gloss, Unminable's glyph, whose frame 0 is also its mask) |
 | `EqualizerDisplay` | its `Skin`, the preamp level as a line in `ColorPreamp` and the bands as a smooth curve in `ColorCurve`, ±12 dB over its height; a clear colour, or `.acs3`'s `clNone`, draws no line |
 | `BlurredGlass` | what is drawn under it so far, blurred by `BlurLevel` (0–100), inside its skin's `MaskFrame` (on the control's `Skin` or its resource), tinted by its `Color` |
 | `SpectrogramDisplay` | the spectrum over the last seconds (`AIMPSkinSpectrogram`): newest at the right edge (`FlipHorizontally`: left), 33.5 px a second; frequency up from the bottom (`FlipVertically`: down) on AIMP's scale (100 Hz 1.8% up, 1 kHz 17.4%, 10 kHz 75.5%, the top near 22 kHz); `ColorBackground` blended toward `ColorContent` by level, over its `Skin`. Its link makes no difference (Dark's `LevelL` panels show the same). The runtime keeps 30 s of the 75-band spectrum, only for a skin with one |

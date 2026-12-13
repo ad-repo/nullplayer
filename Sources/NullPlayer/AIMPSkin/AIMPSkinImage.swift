@@ -9,9 +9,9 @@ import Foundation
 /// - `bits` u32 format (3), width, height, pixels; `bitz` (`.acs5`) the same with a u32 packed size
 ///   and zlib pixels;
 /// - `layt` u8 orientation (1 stacked), u32 frame count, 4 × u32 nine-slice margins
-///   (left, top, right, bottom), 4 × u32 content margins (where a caption goes), then as
+///   (left, top, right, bottom), 4 × i32 content margins (where a caption goes), then as
 ///   `ASEIMG32`'s: u8 how it fills and the two stretched columns (`stretchColumns`), or rows
-///   down a tall picture (`stretchRows`);
+///   where they fit down a frame and not across it (`stretchRows`);
 /// - `draw` u32 flags (bit 1: no stretch columns), then u8 how it fills a larger rect (`fill`).
 /// An image with no pixel chunk is a solid fill AIMP stores as a colour: it has no pixels.
 ///
@@ -57,8 +57,9 @@ struct AIMPSkinImage: Sendable {
     }
 
     /// Two columns that take a wider rect's extra width between them, half each, while the rest
-    /// keeps its size (down a tall picture, two rows that take a taller rect's extra height) (Vega AIO's transport panel: its round key stays round and centred as the
-    /// window widens; RealPlayer 11's bottom panel keeps its play and record slots). One of no
+    /// keeps its size (read down a frame, two rows that take a taller rect's extra height) (Vega
+    /// AIO's transport panel: its round key stays round and centred as the window widens;
+    /// RealPlayer 11's bottom panel keeps its play and record slots). One of no
     /// width takes none of it: the other takes it all (Kibtech skin AIO's 20-px top panel, columns
     /// 10–19 and 20–20, fills its bar in AIMP 5.40).
     struct StretchColumns: Equatable, Sendable {
@@ -97,11 +98,14 @@ struct AIMPSkinImage: Sendable {
     /// margins and its fill, as AIMP 5.40 draws them (`ACLIMG32` test pictures with margins and
     /// columns, drawn 0 or 2, stretch by their columns and plainly down the rect).
     let stretchColumns: StretchColumns?
-    /// The same two spans read down the picture, where they fit its height and not its width: a
-    /// tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
-    /// length of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding). In the
-    /// 745-skin corpus 474 records fit only across a wide picture, 332 only down a tall one, and
-    /// none only across a tall one or down a wide one.
+    /// The same two spans read down a frame, where they fit its height and not its width: a tall
+    /// bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the length
+    /// of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding), or a strip's
+    /// tall frames' (WMP 12 BS's four 108×200 `Button53` frames, rows 1–22 and 174–200: AIMP 5.40
+    /// draws its hover glyph its own size in a 634-px key). At most one of `stretchColumns` and
+    /// `stretchRows` is set: columns fit across a frame, rows do not. Only a picture that names no
+    /// margins has rows; one that does is stretched whole (`margins`, read as none where spans are
+    /// on), though AIMP 5.40 stretches a centred one only down its rect (backlog row 118).
     let stretchRows: StretchColumns?
     /// The pixels; nil for a solid fill or AIMP 3.0's 0×0 placeholder (it keeps one for every object).
     private let pixels: AIMPSkinPixels?
@@ -211,7 +215,11 @@ struct AIMPSkinImage: Sendable {
         self.height = height
         frameCount = max(1, layout.frames)
         stacked = layout.stacked
-        margins = layout.margins
+        // Stretch spans, where on, take the place of the margins: drawn across a frame where they fit
+        // it, down it where they fit only its height and it names no margins, else the whole picture
+        // stretches (AIMP 5.40, a synthetic 12×60 picture with 5-px margins top and bottom and spans
+        // at 20 and 40: every part grown alike, margins and spans).
+        margins = layout.columns == nil ? layout.margins : Margins()
         contentMargins = layout.contentMargins
         fill = layout.fill
         // Frames side by side each take the columns (AIMP 5.40 stretches a two-frame strip's first
@@ -219,7 +227,7 @@ struct AIMPSkinImage: Sendable {
         let frameWidth = layout.stacked ? width : width / max(1, layout.frames)
         stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
         stretchRows = layout.margins == Margins()
-            ? layout.columns.flatMap { $0.right.upperBound > width && $0.right.upperBound <= height ? $0 : nil } : nil
+            ? layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil } : nil
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
@@ -316,7 +324,7 @@ struct AIMPSkinImage: Sendable {
             layout.stacked = try layt.end >= 1 && layt.u8(at: 0) == 1
             if layt.end >= 5 { layout.frames = max(1, try layt.u32(at: 1)) }
             if layt.end >= 21 { layout.margins = try margins(layt, at: 5) }
-            if layt.end >= 37 { layout.contentMargins = try margins(layt, at: 21) }
+            if layt.end >= 37 { layout.contentMargins = try margins(layt, at: 21, signed: true) }
             // Whatever the fill byte at 37 says, columns given are the ones that stretch (RealPlayer
             // 11's bottom panel fills "as is" and names its two).
             if layt.end >= 54 { layout.columns = try columns(layt, at: 38) }
@@ -403,8 +411,11 @@ struct AIMPSkinImage: Sendable {
         return pixels * 4
     }
 
-    private static func margins(_ bytes: AIMPSkinBytes, at: Int) throws -> Margins {
-        Margins(left: try bytes.u32(at: at), top: try bytes.u32(at: at + 4), right: try bytes.u32(at: at + 8), bottom: try bytes.u32(at: at + 12))
+    /// Four margins, `left, top, right, bottom`; content margins are `signed` (FLAT DARK's text keys
+    /// write -1 above and 1 below, AIMP's caption a pixel high).
+    private static func margins(_ bytes: AIMPSkinBytes, at: Int, signed: Bool = false) throws -> Margins {
+        let read = signed ? bytes.i32 : bytes.u32
+        return Margins(left: try read(at), top: try read(at + 4), right: try read(at + 8), bottom: try read(at + 12))
     }
 
     /// Two columns as four u32s, `x, width, x, width`.
