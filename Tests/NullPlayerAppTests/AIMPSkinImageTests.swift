@@ -275,6 +275,23 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
     }
 
+    /// Stretch pieces meet on whole pixels: in a rect of fractional length (Windows Media Player 8's
+    /// 95.67-px thumb, W8 Light's frame) a boundary mid-pixel left two antialiased edges, a seam of
+    /// alpha 191 through an opaque picture.
+    func testStretchPiecesInAFractionalRectLeaveNoSeam() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 10, 2], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        // The far span ends at 51.5: between rows 51 and 52.
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 59.5))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        XCTAssertEqual((0..<59).filter { bytes[$0 * 4 * 4 + 2 * 4 + 3] != 255 }, [], "every whole row inside the rect is opaque")
+    }
+
     /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
     /// `BlurLevel` 8 meter glasses 0.7, W10's `BlurLevel` 100 glass 3 (a linear map gave 1.5, 2 and 25).
     func testAGlassBlursAsAIMPs() {

@@ -69,15 +69,22 @@ struct AIMPSkinCanvas {
         let overflows = sizes.reduce(0) { $0 + max($1, 0) } > room
         if overflows { context.saveGState(); context.clip(to: rect) }
         defer { if overflows { context.restoreGState() } }
-        var at = down ? rect.minY : rect.minX
-        for i in 0..<5 where lengths[i] > 0 && sizes[i] > 0 {
-            let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
-                : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
-            if let piece = source.cropping(to: cut) {
-                drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: sizes[i])
-                                            : CGRect(x: at, y: rect.minY, width: sizes[i], height: rect.height))
+        // Pieces meet on whole pixels: a rect of fractional length (Windows Media Player 8's 95.67-px
+        // thumb) otherwise puts a boundary mid-pixel, two antialiased edges leaving a 1-px seam.
+        let start = down ? rect.minY : rect.minX
+        var at = start, end = start
+        for i in 0..<5 where sizes[i] > 0 {
+            end += sizes[i]
+            let next = i == 4 ? end : end.rounded()
+            if lengths[i] > 0, next > at {
+                let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
+                    : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
+                if let piece = source.cropping(to: cut) {
+                    drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
+                                                : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height))
+                }
             }
-            at += sizes[i]
+            at = next
         }
     }
 
