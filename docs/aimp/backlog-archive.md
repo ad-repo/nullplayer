@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A96.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A97.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1084,3 +1084,11 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   with the pointer resting inside it left, right, above and below, as with the pointer away (a click
   on its 30/17 switch changed the deck, so input was reaching AIMP). NullPlayer also draws it the
   same under the pointer (`testAKeysHitMaskIsNotItsHotFrame`).
+- **A96. A `TextDisplay` with only a `Caption` is drawn, where AIMP draws nothing** (found closing
+    A84, 2026-12-13). A synthetic skin's two `TextDisplay`s with a `Caption`, a `Font` and no
+    binding or `Skin` showed "Strike Hxg" in NullPlayer and nothing in AIMP 5.40 (the same text as
+    captioned `Button`s drew in both). Corpus reach unmeasured. **Done when** the census counts such
+    displays and NullPlayer draws them as AIMP does.
+  Closed 2026-12-13, no corpus reach: no `TextDisplay` in the corpus has a `Caption` (0 of 797 skins
+  through the probe, and 0 of AIMP 5.40's own 716 `.acs5` conversions in the oracle's profile), so
+  only a synthetic skin can show the difference. Nothing to change until a skin does.

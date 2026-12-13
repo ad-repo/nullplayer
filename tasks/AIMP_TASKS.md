@@ -90,8 +90,8 @@ corpus render sweep for the whole batch, not one sweep per row.
 8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
    55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
    land them together behind one sweep.
-9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 113, 114,
-   115. Closed as A82–A92, then its input half (34, 32, 40) as A93–A95 (2026-12-13).
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115.
+   Closed as A82–A92, its input half (34, 32, 40) as A93–A95, and 113 as A96 (2026-12-13).
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57, M4.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
@@ -112,7 +112,7 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left; 113–115 are what block 9 (A82–A92) left.
+layouts) left; 114 and 115 are what block 9 (A82–A96) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -195,14 +195,14 @@ layouts) left; 113–115 are what block 9 (A82–A92) left.
     911x555 dragged in AIMP, which may be how the drag was read (the edge under Wine) rather than
     a gap. **Done when** A4's least is 428x516, `testAnAutoHidePartTakesNoRoomInTheLeastSize`
     updated, and the Bliss and Green 1 px settled one way or the other.
-113. **A `TextDisplay` with only a `Caption` is drawn, where AIMP draws nothing** (found closing
-    A84, 2026-12-13). A synthetic skin's two `TextDisplay`s with a `Caption`, a `Font` and no
-    binding or `Skin` showed "Strike Hxg" in NullPlayer and nothing in AIMP 5.40 (the same text as
-    captioned `Button`s drew in both). Corpus reach unmeasured. **Done when** the census counts such
-    displays and NullPlayer draws them as AIMP does.
 114. **Empty cover slots A86's rule leaves wrong** (2026-12-13). With no artwork:
     AIMPshield's slot shows, in AIMP 5.40, an olive plate with a small logo and no PRESS arrow,
-    neither its frame 0 (a black plate with PRESS) nor the silver plate drawn before; AyonPlayerBlack's
+    neither its frame 0 (a black plate with PRESS) nor the silver plate drawn before. Traced
+    2026-12-13 to the skin's own keys over the slot, not the cover: `colormain`, `decalm`, `glassm`
+    and `sharpm`, each four frames a position of its counter (28, 64, 48, 24 frames; modules 7, 16,
+    12, 6). AIMP draws each at frame 4 × its `PositionDefault` (colormain 12, a white shield; decalm
+    20, the olive camouflage and logo), the layers making its plate; NullPlayer reads them as a frame
+    a position (`AIMPSkinLayout+Controls`, "AIMPshield's material overlays") and draws none. AyonPlayerBlack's
     "Album Art" card carries a gloss arc in AIMP that NullPlayer's opaque frame 0 now covers (at most
     23 levels); Comfortable New AIO frames its triangle in a dark vignette box NullPlayer does not
     draw. **Done when** each is traced to the skin's own pictures or to AIMP's.
