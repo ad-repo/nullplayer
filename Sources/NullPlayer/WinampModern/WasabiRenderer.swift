@@ -475,36 +475,41 @@ final class WasabiResourceCache {
     /// A group background's coverage as a clip mask: in wherever its artwork has any alpha (B249).
     /// Keyed by the declaring file as well as the name: a path background resolves relative to it.
     func alphaMask(background: String, declaredIn location: WalSourceLocation) -> CGImage? {
-        alphaMask(key: "alpha:" + location.path + "|" + background.lowercased()) {
+        mask(key: "alpha:" + location.path + "|" + background.lowercased(), rule: .anyAlpha) {
             bitmap(background: background, declaredIn: location)?.image
         }
     }
 
+    /// How a region mask decides a pixel is window.
+    enum RegionMaskRule {
+        /// Wherever the artwork has any alpha: a faint shadow or glow is painted, so it is window.
+        case anyAlpha
+        /// Half its own strongest alpha. A silhouette is a mask, so its opacity is the author's ink,
+        /// not coverage: XENERGY1 draws its corner silhouettes at a flat alpha 95, which half of full
+        /// coverage would not cut at all (#982). One drawn at full opacity keeps the half-coverage edge.
+        case halfOfStrongest
+
+        /// On the alpha scale `binaryMask` hands its predicate (strongest reads 255).
+        var threshold: UInt8 {
+            switch self {
+            case .anyAlpha: return 1
+            case .halfOfStrongest: return 128
+            }
+        }
+    }
+
     /// The same for a bitmap already resolved by id, so a faint shadow is still part of the shape (B429).
-    func alphaMask(bitmapID: String) -> CGImage? {
-        alphaMask(key: "alphaid:" + bitmapID.lowercased()) { bitmap(identifier: bitmapID)?.image }
+    /// A cut silhouette takes `.halfOfStrongest` (#982).
+    func alphaMask(bitmapID: String, rule: RegionMaskRule = .anyAlpha) -> CGImage? {
+        mask(key: "\(rule):" + bitmapID.lowercased(), rule: rule) { bitmap(identifier: bitmapID)?.image }
     }
 
-    /// A cut silhouette's shape: wherever it reaches half its own strongest alpha. A silhouette is a
-    /// mask, so its opacity is the author's ink, not coverage: XENERGY1 draws its corner silhouettes
-    /// at a flat alpha 95, which half of full coverage would not cut at all (#982). One drawn at full
-    /// opacity keeps the half-coverage edge it always had.
-    func cutMask(bitmapID: String) -> CGImage? {
-        guard !isTornDown else { return nil }
-        let key = "cut:" + bitmapID.lowercased()
-        if let cached = regionMasks[key] { return cached }
-        guard let artwork = bitmap(identifier: bitmapID)?.image,
-              let image = Self.binaryMask(of: artwork, scaledToStrongest: true, inside: { _, alpha in alpha >= 128 })
-        else { return nil }
-        cacheMask(image, key: key)
-        return image
-    }
-
-    private func alphaMask(key: String, artwork: () -> CGImage?) -> CGImage? {
+    private func mask(key: String, rule: RegionMaskRule, artwork: () -> CGImage?) -> CGImage? {
         guard !isTornDown else { return nil }
         if let cached = regionMasks[key] { return cached }
         guard let artwork = artwork(),
-              let image = Self.binaryMask(of: artwork, inside: { _, alpha in alpha > 0 }) else { return nil }
+              let image = Self.binaryMask(of: artwork, scaledToStrongest: rule == .halfOfStrongest,
+                                          inside: { _, alpha in alpha >= rule.threshold }) else { return nil }
         cacheMask(image, key: key)
         return image
     }

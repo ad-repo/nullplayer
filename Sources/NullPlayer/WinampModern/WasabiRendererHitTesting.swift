@@ -268,13 +268,8 @@ extension WasabiSceneRenderer {
         let bitmapID: String?
         /// A positive value adds this object to the window; a negative one takes it away.
         let additive: Bool
-        /// For a positive, artwork-less group other than a standard frame: what it holds — its
-        /// visible leaves, and any group inside that paints a `background`. Such a group reaches that
-        /// far, not as far as its own box. Nil for anything else, or a group that holds nothing.
-        let marks: [WasabiRegionMark]?
-        /// Its descendants declare their own region too, so it wraps them: the seeded rect is cleared
-        /// to its marks inside its box before the ordered pass (`buildWindowRegion`).
-        let wraps: Bool
+        /// What a positive, artwork-less group restores in place of its box (`groupHolds`).
+        let holds: Holds
         /// Drawn at `alpha="0"`, itself or by a group above it. Part of the cache key, because a
         /// script shows such an object by raising its alpha (Clock V2.76's calendar).
         let hidden: Bool
@@ -282,8 +277,42 @@ extension WasabiSceneRenderer {
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.object === rhs.object && lhs.frame == rhs.frame && lhs.clip == rhs.clip
                 && lhs.bitmapID == rhs.bitmapID && lhs.additive == rhs.additive
-                && lhs.marks == rhs.marks && lhs.wraps == rhs.wraps && lhs.hidden == rhs.hidden
+                && lhs.holds == rhs.holds && lhs.hidden == rhs.hidden
         }
+
+        enum Holds: Equatable {
+            /// Its box. Every object that holds nothing, and a group that holds nothing.
+            case box
+            /// A group other than a standard frame: its visible leaves, and any group inside that
+            /// paints a `background`. It reaches that far, not as far as its own box.
+            case content([WasabiRegionMark])
+            /// A group that also wraps region objects: the seeded rect is cleared to its content
+            /// inside its box before the ordered pass (`buildWindowRegion`).
+            case wrapper([WasabiRegionMark])
+
+            var marks: [WasabiRegionMark]? {
+                switch self {
+                case .box: return nil
+                case .content(let marks), .wrapper(let marks): return marks
+                }
+            }
+        }
+    }
+
+    /// The three #982 rules, each with the A/B switch that turns it off. Resolved once, here: the
+    /// region code reads these, never the environment.
+    struct WasabiRegionRules {
+        /// `-2` cuts land in scene order like any other, not after every fill.
+        let minusTwoInOrder: Bool
+        /// A cut silhouette cuts at half of full coverage, not half its own strongest alpha.
+        let cutsAtHalfCoverage: Bool
+        /// An artwork-less `sysregion="1"` group restores its box, not what it holds.
+        let restoresGroupBoxes: Bool
+
+        static let active = WasabiRegionRules(
+            minusTwoInOrder: ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_MINUS_TWO_IN_ORDER"] == "1",
+            cutsAtHalfCoverage: ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_CUT_HALF_COVERAGE"] == "1",
+            restoresGroupBoxes: ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_GROUP_BOX"] == "1")
     }
 
     /// Every object that shapes the window, **in scene order**, `-2` cuts last.
@@ -303,9 +332,9 @@ extension WasabiSceneRenderer {
     /// as they have never painted. The magnitude decides one thing: a `-2` is never restored (below).
     private func regionCuts() -> [WasabiRegionCut] {
         let nodes = sceneNodes()
-        let declared: [(node: WasabiSceneNode, additive: Bool)] = nodes.compactMap { node in
+        let declared: [(node: WasabiSceneNode, additive: Bool, isFinal: Bool)] = nodes.compactMap { node in
             guard let value = Self.windowRegionValue(of: node.object), value != 0 else { return nil }
-            return (node, value > 0)
+            return (node, value > 0, value <= -2 && !WasabiRegionRules.active.minusTwoInOrder)
         }
         // **A `-2` cut is final: nothing restores it.** A restore is a real idiom — S7Reflex's player
         // is laid over the config drawer's `-1` silhouettes and puts back what they took, which is
@@ -324,37 +353,35 @@ extension WasabiSceneRenderer {
         let cuts = declared.contains { !$0.additive }
         // A layout that cuts nothing keeps its rectangle (see `buildWindowRegion`), and this runs on
         // every frame as the cache key, so the content walk below is only paid for one that cuts.
-        let (marksByGroup, wrappers) = cuts ? groupMarks(nodes: nodes, declared: declared) : ([:], [])
-        let isFinal = { (entry: (node: WasabiSceneNode, additive: Bool)) in
-            !Self.cutsMinusTwoInOrder && (Self.windowRegionValue(of: entry.node.object) ?? 0) <= -2
-        }
-        let ordered = declared.filter { !isFinal($0) } + declared.filter(isFinal)
-        return ordered.map { entry in
+        let holdsByGroup = cuts ? groupHolds(nodes: nodes, declared: declared) : [:]
+        var early: [(node: WasabiSceneNode, additive: Bool, isFinal: Bool)] = []
+        var finals: [(node: WasabiSceneNode, additive: Bool, isFinal: Bool)] = []
+        for entry in declared { if entry.isFinal { finals.append(entry) } else { early.append(entry) } }
+        return (early + finals).map { entry in
             let object = entry.node.object
             let hidden = Self.alphaFraction(of: object) * entry.node.inheritedAlpha == 0
             return WasabiRegionCut(object: object, frame: entry.node.frame, clip: entry.node.clip,
                                    bitmapID: entry.node.bitmapID, additive: entry.additive,
-                                   marks: marksByGroup[ObjectIdentifier(object)],
-                                   wraps: wrappers.contains(ObjectIdentifier(object)), hidden: hidden)
+                                   holds: holdsByGroup[ObjectIdentifier(object)] ?? .box, hidden: hidden)
         }
     }
 
-    /// `WasabiRegionCut.marks`, keyed by group, and the groups among them that wrap region objects.
+    /// `WasabiRegionCut.holds`, for each group that holds something, keyed by group.
     ///
     /// **A group restores what it holds, not its box** (#982). XENERGY1's
     /// `player.normal.drawer.shadow` is a `sysregion="1"` group of two wholly clear layers, laid
     /// under the player when the config drawer opens; as a box it put back a 601x15 band the
     /// drawer's `-1` silhouettes had cut, and the drawer's teal texture showed across the desktop
     /// below the player. A standard frame is still its box (B151).
-    private func groupMarks(nodes: [WasabiSceneNode],
-                            declared: [(node: WasabiSceneNode, additive: Bool)])
-        -> (marks: [ObjectIdentifier: [WasabiRegionMark]], wrappers: Set<ObjectIdentifier>) {
+    private func groupHolds(nodes: [WasabiSceneNode],
+                            declared: [(node: WasabiSceneNode, additive: Bool, isFinal: Bool)])
+        -> [ObjectIdentifier: WasabiRegionCut.Holds] {
         func ancestors(of object: WasabiObject) -> [ObjectIdentifier] {
             var result: [ObjectIdentifier] = []
             var ancestor = object.parent
-            while let next = ancestor {
-                result.append(ObjectIdentifier(next))
-                ancestor = next.parent
+            while let current = ancestor {
+                result.append(ObjectIdentifier(current))
+                ancestor = current.parent
             }
             return result
         }
@@ -363,9 +390,9 @@ extension WasabiSceneRenderer {
             $0.additive && $0.node.bitmapID == nil && $0.node.object.attributes["background"] == nil
         }.map(\.node.object)
         let wrappers = Set(groups.map(ObjectIdentifier.init).filter(regionAncestors.contains))
-        let holders = Self.restoresGroupBoxes
+        let holders = WasabiRegionRules.active.restoresGroupBoxes
             ? wrappers : wrappers.union(groups.filter { !Self.isStandardFrame($0) }.map(ObjectIdentifier.init))
-        guard !holders.isEmpty else { return ([:], []) }
+        guard !holders.isEmpty else { return [:] }
         var boxes: [ObjectIdentifier: [WasabiRegionMark]] = Dictionary(uniqueKeysWithValues: holders.map { ($0, []) })
         let parents = Set(nodes.compactMap { $0.object.parent.map(ObjectIdentifier.init) })
         // A group counts when it paints a `background`; otherwise its box is only the room its
@@ -381,8 +408,11 @@ extension WasabiSceneRenderer {
                 boxes[ancestor]?.append(WasabiRegionMark(node: node))
             }
         }
-        // A group that holds no content is its box.
-        return (boxes.filter { !$0.value.isEmpty }, wrappers)
+        // A group that holds no content is its box, which is what a missing entry means.
+        return boxes.reduce(into: [:]) { holds, entry in
+            guard !entry.value.isEmpty else { return }
+            holds[entry.key] = wrappers.contains(entry.key) ? .wrapper(entry.value) : .content(entry.value)
+        }
     }
 
     /// Whether a `sysregion="1"` box is backed black: every layout that has not opted in to
@@ -567,7 +597,7 @@ extension WasabiSceneRenderer {
                 draw(backing, object: layout, frame: CGRect(x: 0, y: 0, width: width, height: height), context: context)
             }
             for cut in cuts {
-                guard cut.wraps, let marks = cut.marks else { continue }
+                guard case .wrapper(let marks) = cut.holds else { continue }
                 context.saveGState()
                 context.clip(to: cut.clip)
                 context.clear(cut.frame)
@@ -584,8 +614,8 @@ extension WasabiSceneRenderer {
                 // Subtract or restore, in scene order. Colours are discarded either way — the buffer
                 // is read for its alpha alone — so only the silhouette's coverage matters.
                 context.setBlendMode(cut.additive ? .normal : .destinationOut)
-                if !Self.cutsAtHalfCoverage, !cut.additive,
-                   let shape = regionShape(of: cut.object, bitmapID: cut.bitmapID, frame: cut.frame, cut: true) {
+                if !WasabiRegionRules.active.cutsAtHalfCoverage, !cut.additive,
+                   let shape = regionShape(of: cut.object, bitmapID: cut.bitmapID, frame: cut.frame, rule: .halfOfStrongest) {
                     context.clip(to: cut.frame, mask: shape)
                     context.setFillColor(gray: 1, alpha: 1)
                     context.fill([cut.frame])
@@ -600,7 +630,7 @@ extension WasabiSceneRenderer {
                     // window contributes. Only additive, because a *negative* object with no bitmap
                     // has no silhouette to cut with, and taking its whole rect would remove
                     // everything it happens to span.
-                    if let marks = cut.marks {
+                    if let marks = cut.holds.marks {
                         fillMarks(marks, in: context)
                     } else {
                         context.setFillColor(gray: 1, alpha: 1)
@@ -745,12 +775,6 @@ extension WasabiSceneRenderer {
     func coordinateSpace(of object: WasabiObject) -> CGRect? {
         Self.coordinateSpace(of: object) { ancestor in resolvedGeometry(of: ancestor)?.frame }
     }
-
-    /// The A/B switches for #982, each turning one rule off: `-2` cuts land in scene order like any
-    /// other, a cut silhouette cuts at half of full coverage, and an artwork-less group restores its box.
-    static let cutsMinusTwoInOrder = ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_MINUS_TWO_IN_ORDER"] == "1"
-    static let cutsAtHalfCoverage = ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_CUT_HALF_COVERAGE"] == "1"
-    static let restoresGroupBoxes = ProcessInfo.processInfo.environment["WINAMP_MODERN_REGION_GROUP_BOX"] == "1"
 
     /// `WINAMP_MODERN_PARENT_SPACE=1` is the A/B switch for B332: a pointer event and `clientToScreen`
     /// are measured from the immediate parent group again, sized or not.

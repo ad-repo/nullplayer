@@ -35,14 +35,15 @@ extension WasabiSceneRenderer {
     /// sheet is not the frame it draws), and for a leaf with no artwork.
     /// Read when the region is built, not when the marks are collected: that runs on every frame as
     /// the cache key, and rasterises nothing the region does not use.
-    /// A cut silhouette (`cut`) has the same exceptions but its own threshold (`cutMask`).
-    func regionShape(of object: WasabiObject, bitmapID: String?, frame: CGRect, cut: Bool = false) -> CGImage? {
+    /// A cut silhouette takes `.halfOfStrongest`; the same exceptions apply to both rules.
+    func regionShape(of object: WasabiObject, bitmapID: String?, frame: CGRect,
+                     rule: WasabiResourceCache.RegionMaskRule = .anyAlpha) -> CGImage? {
         let attributes = object.attributes
         guard !object.tag.is(.animatedLayer), let id = bitmapID, let bitmap = resources.bitmap(identifier: id),
               attributes["tile"] != "1", attributes["tilex"] != "1", attributes["tiley"] != "1",
               centeredImageRect(bitmap, object: object, in: frame) == nil
         else { return nil }
-        return cut ? resources.cutMask(bitmapID: id) : resources.alphaMask(bitmapID: id)
+        return resources.alphaMask(bitmapID: id, rule: rule)
     }
 
     /// Put a wrapper's content back into the window region being built.
