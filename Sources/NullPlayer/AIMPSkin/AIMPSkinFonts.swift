@@ -67,9 +67,11 @@ struct AIMPSkinFont: Equatable, Sendable {
     var height: Int
     var bold: Bool
     var color: UInt32
-    /// Slanted and underlined (`fsItalic`, `fsUnderline`; a flat font's style bits 1 and 4).
+    /// Slanted, underlined and struck out (`fsItalic`, `fsUnderline`, `fsStrikeOut`; a flat font's
+    /// style bits 1, 4 and 8).
     var italic = false
     var underline = false
+    var strikeout = false
     /// The height is the letters' (Windows' negative `Height`: `Tahoma,…,-11,0`), not the line's.
     var emHeight = false
     /// `ColorID`: a colour resource it takes its colour from, through the aliases a theme script
@@ -230,6 +232,7 @@ extension AIMPSkinFont {
         self.init(name: parts[0], height: abs(height), bold: style & 2 != 0, color: AIMPSkinColor.argb(delphi: colour))
         italic = style & 1 != 0
         underline = style & 4 != 0
+        strikeout = style & 8 != 0
         emHeight = height < 0
     }
 
@@ -262,6 +265,7 @@ extension AIMPSkinFont {
             bold = style.contains("fsBold")
             italic = style.contains("fsItalic")
             underline = style.contains("fsUnderline")
+            strikeout = style.contains("fsStrikeOut")
         }
         if let id = declaration.colorID, !id.isEmpty { colorID = id }
         if let number = declared["Color"].flatMap({ Int64($0) }) {

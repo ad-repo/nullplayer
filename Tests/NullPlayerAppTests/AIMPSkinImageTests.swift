@@ -92,6 +92,26 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertTrue(fitted.lowerBound >= 100 && fitted.upperBound < 134, "cut to fit: \(fitted)")
     }
 
+    /// A flat font's style bit 8 strikes its text out, as AIMP 5.40 draws it (row 64): a rule
+    /// through spaces, which draw no ink of their own.
+    func testAStruckOutFontRulesThroughItsText() throws {
+        func inkedRows(style: Int) throws -> [Int] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 30, bitsPerComponent: 8, bytesPerRow: 100 * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.translateBy(x: 0, y: 30)
+            context.scaleBy(x: 1, y: -1)
+            let font = try XCTUnwrap(AIMPSkinFont(flat: "Tahoma,0,17,\(style)"))
+            AIMPSkinCanvas(context: context, clock: 0).draw("      ", font: font, at: CGPoint(x: 10, y: 15), centeredIn: nil)
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return (0..<30).filter { y in (0..<100).contains { x in bytes[y * 100 * 4 + x * 4 + 3] > 0 } }
+        }
+        XCTAssertEqual(try inkedRows(style: 0), [], "spaces draw nothing")
+        let struck = try inkedRows(style: 8)
+        XCTAssertFalse(struck.isEmpty, "the rule runs through them")
+        XCTAssertTrue(struck.allSatisfy { (13...17).contains($0) }, "through the middle of the line, centred on 15: \(struck)")
+    }
+
     /// Where a line starts and the room it ellipsizes to: right-aligned 4 px inside its edge, no
     /// further left than it; centred in its box; else from where it starts to the clip's edge.
     func testALinesPlacementFollowsItsAlignment() {

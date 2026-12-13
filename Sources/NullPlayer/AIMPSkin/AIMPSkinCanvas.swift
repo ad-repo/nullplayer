@@ -338,6 +338,7 @@ struct AIMPSkinCanvas {
             let x = alignment == .center ? rect.midX - width / 2 : alignment == .right ? rect.maxX - width : rect.minX
             context.textPosition = CGPoint(x: x, y: rect.minY + CGFloat(i) * height + ascent)
             CTLineDraw(line, context)
+            strike(line, from: x, baseline: rect.minY + CGFloat(i) * height + ascent)
         }
         context.restoreGState()
     }
@@ -380,8 +381,29 @@ struct AIMPSkinCanvas {
         for start in passes {
             context.textPosition = CGPoint(x: start, y: baseline)
             CTLineDraw(line, context)
+            strike(line, from: start, baseline: baseline)
         }
         context.restoreGState()
+    }
+
+    /// A rule through each struck-out run of `line` (`AIMPSkinText.strikeout`), drawn from `x` on
+    /// `baseline`: half the x-height up, the underline's thickness, in the run's colour (AIMP 5.40
+    /// strikes a flat font's style bit 8 through, a test skin's `Tahoma,…,17,8`).
+    private func strike(_ line: CTLine, from x: CGFloat, baseline: CGFloat) {
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            let attributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
+            guard attributes[AIMPSkinText.strikeout] != nil,
+                  let fontValue = attributes[NSAttributedString.Key(kCTFontAttributeName as String)] else { continue }
+            let font = fontValue as! CTFont
+            var origin = CGPoint.zero
+            CTRunGetPositions(run, CFRange(location: 0, length: 1), &origin)
+            let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(), nil, nil, nil))
+            let thickness = max(1, CTFontGetUnderlineThickness(font).rounded())
+            let y = (baseline - CTFontGetXHeight(font) / 2 - thickness / 2).rounded()
+            let colour = attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)].map { $0 as! CGColor } ?? CGColor(gray: 0, alpha: 1)
+            context.setFillColor(colour)
+            context.fill(CGRect(x: x + origin.x, y: y, width: width, height: thickness))
+        }
     }
 
     /// How far a running line's passes are apart: its width and a gap where it does not fit its
