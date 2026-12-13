@@ -190,8 +190,9 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   length + UTF-16LE), attributes (varint count, `{ varint name index, varint length + UTF-16LE }`),
   children. The name table is a varint count of `{ varint length + ASCII }`.
 - **`BXML`** (`.acs4`): `u32` version, root node. A node is a `u16` ASCII tag and the same flags,
-  then attributes (`u32` count, `{ u16 ASCII, u16 length + UTF-16LE }`), children (`u32` count),
-  text (`u32` length + UTF-16LE).
+  then text (`u32` length + UTF-16LE), attributes (`u32` count, `{ u16 ASCII, u16 length + UTF-16LE }`),
+  children (`u32` count). Only an `.imgset`'s `<image dpi="96">` carries text (its picture's name);
+  `scripts/aimp_test_skin.py` writes every corpus `.acs4` form and image set back byte for byte.
 - **Text XML** (`.acs4proj`, `.acs3`; AIMP 3.0's attribute-style layouts).
 
 ## Scripts

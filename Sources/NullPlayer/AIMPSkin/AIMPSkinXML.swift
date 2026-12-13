@@ -130,7 +130,8 @@ private struct SXMLReader {
 }
 
 /// `BXML`: u32 version, root node. A node is a u16 ASCII tag, flags (1 attributes, 2 children,
-/// 4 text), then attributes `{ u16 ASCII name, u16 UTF-16LE value }`, children, u32 UTF-16LE text.
+/// 4 text), then u32 UTF-16LE text, attributes `{ u16 ASCII name, u16 UTF-16LE value }`, children
+/// (an `.imgset`'s `<image dpi="96">` holds its picture's name as text).
 private struct BXMLReader {
     var bytes: AIMPSkinBytes
     var budget = NodeBudget()
@@ -147,6 +148,7 @@ private struct BXMLReader {
         let tag = try bytes.ascii(try bytes.u16())
         let flags = try bytes.u8()
         guard flags & ~7 == 0 else { throw malformed("Unknown flags \(flags) at \(bytes.offset - 1).") }
+        let text = flags & 4 != 0 ? try bytes.utf16(units: try bytes.u32()) : nil
         var attributes: [String: String] = [:]
         if flags & 1 != 0 {
             for _ in 0..<(try bytes.u32()) {
@@ -158,7 +160,6 @@ private struct BXMLReader {
         if flags & 2 != 0 {
             for _ in 0..<(try bytes.u32()) { children.append(try node(depth: depth + 1)) }
         }
-        let text = flags & 4 != 0 ? try bytes.utf16(units: try bytes.u32()) : nil
         return AIMPNode(tag: tag, attributes: attributes, children: children, text: text)
     }
 }
