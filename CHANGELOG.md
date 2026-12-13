@@ -11,6 +11,10 @@
   panel. It plays in the Visualizations window, a `.wal` skin's visualization box, a `.wmz` or
   Sonique effects area, and on the Viz Cube.
 
+- **AVS plays FyrewurX, so "justin - fireworks kaliadascope mk 2" draws its fireworks.** The preset
+  used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
+  Jimmy Cassis's (oops) port from foo_vis_avs (#974).
+
 ### MCP Server/Library Query Optimizations
 
 - **New: control NullPlayer from Claude or any other MCP client.** Turn on **nullPlayer ▸ MCP
@@ -47,8 +51,7 @@
 - **Gapless playback from a media server no longer pauses after the first track.**
 - **AVS's waveform moves with the music, and more presets draw.** Waveform presets such as "justin -
   bouncing colorfade" showed a flat comb; they now move as in Winamp. "justin - pretty dots" and
-  "lone - Wind in mind" draw instead of black or a still picture, and "justin - fireworks
-  kaliadascope mk 2", which only ever showed black, is no longer included.
+  "lone - Wind in mind" draw instead of black or a still picture.
 - **Goom's 2k4 effect no longer draws the "GooM" logo.**
 
 ## 0.36.0
