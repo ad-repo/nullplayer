@@ -160,6 +160,15 @@ Unpack `SoniquePortable.zip` from the archive, create a prefix with
 `drive_c/Sonique/`, and copy the corpus into `drive_c/Sonique/skins/`. Copy a skin added to the
 corpus there too; the capture refuses one that is missing.
 
+Then cut the prefix off from the home folder, as it was on 2026-12-13: `rm` the `dosdevices/z:` link
+(and any `d::`-style raw-disk links Wine made for attached disks) and the `drive_c/users/<you>/`
+Desktop, Documents, Downloads, Music, Pictures and Videos links, `mkdir` empty folders in their place,
+and `echo disable > prefix/.update-timestamp` so a Wine update does not put them back. The harness
+needs none of them; its skins are under `C:\Sonique`. This stops a skin from reaching your files by a
+drive letter; it is not a sandbox, since Wine runs Windows code as you and its `\\?\unix\` paths
+still reach the host. The AIMP oracle's prefix is cut off the same way (`aimp-skin-guide`
+`reference/harness.md` § *Rebuilding the oracle install*).
+
 ## The oracle sweep
 
 The render probe's every mode of every skin against the oracle's capture of the corpus, against a
