@@ -83,7 +83,7 @@ corpus render sweep for the whole batch, not one sweep per row.
    (script dock/undock), 89 (Find in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
    M1 needs the maintainer's call first; the rest can go ahead.
 6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
-   with headers), 79 (AIMP 2 playlists), 53 (hotkey matrix: its keyboard movement is 91's), M7.
+   with headers), 79 (AIMP 2 playlists), M7.
 7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
    45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
    scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
@@ -111,7 +111,7 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
-and 105 are what the tooling block (A65–A71) left; 106 was reported; 107–110 are what A77 (A4's
+and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
 layouts) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
@@ -173,18 +173,6 @@ layouts) left.
     screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
     clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
     Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
-106. **Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
-    maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
-    (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
-    `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
-    (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
-    there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
-    progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
-    position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
-    played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
-    5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
-    playing position as AIMP's does, and the same reading is checked on the corpus's other
-    `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
 107. **A script's `SizeMinimal` on an item is not taken** (left from A77, 2026-12-12). A4's
     `Theme_Style` script sets `PlaylistLibraryDockSplitView`'s `SizeMinimal.Height` to 485 for its
     fourth layout (`Split Set 'SizeMinimal.Height' Split_MinHeight`); AIMP 5.40 then sizes the deck
@@ -497,12 +485,6 @@ split by parallel workers sharing one file.
     strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
     (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
     unchanged: its key still opens NullPlayer's equalizer.
-53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
-    `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
-    matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
-    already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
-    Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
-    confirmed defect is a row of its own.
 54. **Translucent frame bands dock overlapped** (#854; a fix tried and dropped, 2026-12-01). A visible
     edge is the first pixel of alpha ≥ 200 (`AIMPSkinFrame.visibleEdgeInsets`), so Crysis 2
     Nanosuite's grey glass band (alpha 65–238 over 8 px) is read as shadow and its equalizer snaps

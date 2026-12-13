@@ -576,26 +576,6 @@ extension AIMPSkinMainView {
         return menu
     }
 
-    override func keyDown(with event: NSEvent) {
-        if let commands = delegate?.playlistCommands, let rows = shownPlaylistRows {
-            // A change to the playlist not yet brought in would clear the selection: read it after.
-            commands.refreshRows?()
-            let selected = !skinState.lists.playlistSelection.isEmpty
-            // Delete takes the selected rows out of the skin's own playlist; Return plays the first.
-            // As its menu's Remove and Play do (`AIMPSkinPlaylistMenuTarget`): never a row the search
-            // hides.
-            if selected, [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) { return commands.removeSelected(nil) }
-            if selected, Int(event.keyCode) == kVK_Return { return commands.playSelected(nil) }
-            if let move = Self.playlistMove(keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
-                                            selected: selected, visible: rows.visible) {
-                return skinState.lists.move(move, extending: event.modifierFlags.contains(.shift),
-                                            shown: host.playlistIndices(matching: skinState.lists.playlistSearch),
-                                            visible: rows.visible)
-            }
-        }
-        if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
-    }
-
     /// Where a key moves the selection in the skin's own playlist, as in AIMP 5.40's playlist and
     /// NullPlayer's: Up and Down a row, Page Up and Page Down the `visible` whole rows, Home and End to
     /// the first and last row; Shift extends. Up and Down move it only while a row is selected, and
@@ -617,7 +597,7 @@ extension AIMPSkinMainView {
     }
 
     /// The rows of the skin's own playlist this view drew, when it draws one.
-    private var shownPlaylistRows: AIMPSkinLayout.Rows? {
+    var shownPlaylistRows: AIMPSkinLayout.Rows? {
         inputFrame?.targets.lazy.compactMap { if case .playlist(let rows) = $0.kind { rows } else { nil } }.first
     }
 

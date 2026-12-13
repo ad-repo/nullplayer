@@ -1902,6 +1902,8 @@ class MainWindowView: NSView {
             }
             return
         }
+        // Any other chord with ⌘, ⌥ or ⌃ is no player key (`MainWindowKeys.isChord`).
+        if MainWindowKeys.isChord(event) { return super.keyDown(with: event) }
 
         if mainVisMode == .visClassicExact,
            let overlay = metalOverlay,

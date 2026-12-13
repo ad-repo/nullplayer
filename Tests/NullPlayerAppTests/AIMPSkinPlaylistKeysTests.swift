@@ -120,4 +120,21 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
         XCTAssertNil(move(kVK_End, .option, true))
         XCTAssertNil(move(kVK_LeftArrow, [], true), "Left and Right stay seek")
     }
+
+    /// AIMP 5.40's default hotkeys the skin's windows take: only those NullPlayer's main-window keys
+    /// leave free, so `v` and the plain arrows stay NullPlayer's.
+    func testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree() {
+        let hotkey = { (key: Int, flags: NSEvent.ModifierFlags) in AIMPSkinMainView.hotkey(keyCode: key, modifiers: flags) }
+        XCTAssertEqual(hotkey(kVK_F1, []), .playerPrevTrack)
+        XCTAssertEqual(hotkey(kVK_F2, []), .playerNextTrack)
+        XCTAssertEqual(hotkey(kVK_F3, []), .searchQuick)
+        XCTAssertEqual(hotkey(kVK_ANSI_F, .command), .searchQuick, "AIMP's Ctrl+F")
+        XCTAssertEqual(hotkey(kVK_DownArrow, .command), .visualNext)
+        XCTAssertEqual(hotkey(kVK_UpArrow, [.command, .shift]), .visualPrev)
+        XCTAssertNil(hotkey(kVK_RightArrow, .command), "the display's modes have no styles")
+        XCTAssertNil(hotkey(kVK_DownArrow, []), "the plain arrows stay the volume")
+        XCTAssertNil(hotkey(kVK_ANSI_V, []), "v stays stop, not AIMP's mute")
+        XCTAssertNil(hotkey(kVK_ANSI_F, []))
+        XCTAssertNil(hotkey(kVK_F1, .option))
+    }
 }

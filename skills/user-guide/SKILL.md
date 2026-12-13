@@ -842,6 +842,12 @@ visual mode.
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
   stop, **S** shuffle, **R** repeat, and **L / E / P** show/hide Library / Equalizer / Playlist.
   Classic has only the keys above (`MainWindowView.keyDown`).
+- **AIMP skins**: every one of the skin's windows takes the Original keys above, plus AIMP's
+  **F1 / F2** previous / next, **F3** or **Cmd+F** the skin's quick search, and **Cmd+↓ / Cmd+↑**
+  its visualization display's mode. **Return** plays and **Delete** removes the skin playlist's
+  selected rows from any of its windows; ↑/↓ move the selection in the window that shows it.
+- A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
+  never skip, pause or stop.
 - **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
   (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
   arrows.

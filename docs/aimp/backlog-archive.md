@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A78.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A82.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -852,3 +852,94 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   428x234 | 788x212 | 428x234. Tests `testA4sPlaylistKeyAndLayoutsKeepTheDeckWideEnough`,
   `testAnAutoHidePartTakesNoRoomInTheLeastSize`, `testAFormsWindowStateReadsWhetherItIsMaximized`.
   Left: rows 107–110.
+- **A78. Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
+  maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
+  (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
+  `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
+  (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
+  there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
+  progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
+  position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
+  played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
+  5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
+  playing position as AIMP's does, and the same reading is checked on the corpus's other
+  `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
+  Closed 2026-12-12: not a defect, AIMP 5.40 shows no position there either. `SeekBar.Skin` is four
+  stacked 245x9 frames, the first three wholly clear (alpha 0) and the fourth the hatched strip, and
+  `SeekBar.SkinThumb` is not in the archive: the skin draws no played part and no thumb. In the
+  2026-12-11 corpus pairing (`AIMPOracle/pairs/2026-12-11-corpus`, `tone60.wav`, AIMP's counter
+  at 00:10 of 60 s, so the played part would end near x 252), AIMP's and NullPlayer's bar agree
+  pixel for pixel, per skin pixel, from x 205 to 367, where AIMP's playlist window covers the
+  rest. No code change, so the other `Action`-only sliders were not swept. Drawing a position
+  AIMP does not draw would be the maintainer's call.
+- **A79. Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
+  `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
+  matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
+  already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
+  Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
+  confirmed defect is a row of its own.
+  Closed 2026-12-12. `AIMP_KEY_TRACE=1` logs each key a skin window takes as `[aimp/key] form=
+  mac= chars= mods= -> <route>` (`AIMPSkinMainView.performKey`: `playlist.move`, `.play`, `.remove`,
+  `main-keys`, `unhandled`). AIMP's keys are the application's, not the skin's: none of the 1,683
+  scripts of the 797 installed skins (dumped with `AIMP_DUMP_MATCH='\.fsxml$'`) names a key event, a
+  virtual key or a shortcut, and the feature index's bindings name none but `acOptionHotkeys`,
+  where `.wal` skins bind accelerators and `.wmz` skins raise `onkeydown`. AIMP 5.40's defaults were
+  read off its Preferences › Hot keys page on the oracle. Every AIMP window runs the same route, so
+  the matrix is by window role, not by skin: a deck with no playlist (Kenwood KX-800), the skin's
+  playlist window (Kenwood's `PLWin`) and a deck with its playlist docked (EuphoriaLux2), each
+  driven with `winhelper key` and read from the trace; Return and Delete on the deck were checked
+  in AIMP 5.40 on Kenwood, its playlist window open and closed. In a view that draws the playlist,
+  ↑/↓ with a row selected, Page Up/Down, Home/End, Shift+↓, Return and Delete act on the selection. Found: Return and Delete on a deck
+  with no playlist do not act on the selection, as AIMP's do (row 111); AIMP's default hotkeys
+  and NullPlayer's main-window keys disagree, the maintainer's call (row 112); ⌘, ⌥ and ⌃ chords
+  fire the main-window keys, in shared code (`MISC_TASKS.md` M124). The same as every family, so
+  not logged: NullPlayer's equalizer window beside a skin takes no player key. The 20-skin sample
+  was not run: no skin changes the route.
+- **A80. Return and Delete in a skin window that draws no playlist leave the playlist alone** (found by
+  the hotkey matrix, A79, 2026-12-12). AIMP 5.40 on Kenwood KX-800: with a row selected in its
+  playlist window (`PLWin`) and the deck clicked, Return played that row and Delete (`VK_DELETE`)
+  removed it; with `PLWin` closed, Return on the deck still played the selection. Its Hot keys
+  page lists them as *Playlist: selected files* › Play selected file (Enter) and *Playlist: files
+  deletion* › Remove selected files (Del), keys of the application, not of one window. NullPlayer
+  (`AIMP_KEY_TRACE=1`, Kenwood's deck): Return `main-keys` (it stops, `MainWindowKeys`), Delete
+  `unhandled`. A view that draws the playlist already acts on its selection (Kenwood's `PLWin`,
+  EuphoriaLux2's deck: `playlist.play`, `playlist.remove`). Unread: what AIMP's Return does on the
+  deck with nothing selected. Reach not measured (skins whose deck draws no playlist but which
+  have a playlist form). **Done when** Return and Delete on Kenwood's deck act on the skin
+  playlist's selection as AIMP's do, gated on `.aimp` (`AIMPSkinMainView.performKey`), with a test.
+  Sample: 28_Kenwood_KX-800.
+  Closed 2026-12-12. `AIMPSkinMainView.performKey` reads the skin playlist's selection (the
+  runtime's, shared by its windows) for Return and Delete in every view, not only one that draws the
+  playlist; ↑/↓, the pages and Home/End stay the drawing view's. A chord (⌘, ⌥, ⌃) is neither key.
+  Seen on Kenwood's deck (`AIMP_KEY_TRACE`): a row selected in `PLWin`, Return `playlist.play` played
+  it, Delete `playlist.remove` took it out. With nothing selected Return still stops. Not unit
+  tested: the route needs a window controller; the selection keys are the menu's tested commands.
+- **A81. AIMP's default hotkeys or NullPlayer's main-window keys** (maintainer's call; found by the
+  hotkey matrix, A79, 2026-12-12). Every AIMP window answers NullPlayer's main-window keys
+  (`MainWindowKeys`: space, Return stop, ←/→ seek, ↓/↑ volume, z x c v b, s, r, l e p). AIMP 5.40's
+  Hot keys page (Preferences, read on the oracle's profile, defaults unchanged) disagrees on some:
+  `V` is Mute (NullPlayer: stop); seek and volume are Ctrl+←/→ and Ctrl+↓/↑, plain arrows being
+  the playlist's (NullPlayer: plain arrows seek and step the volume, ⌘-arrows are unhandled in AIMP
+  mode, where they are the visualization keys in Classic and `.wal`); `R` is Track repeat, one
+  track (NullPlayer's repeat is the playlist's); Alt+Enter is Fullscreen Visualization (NullPlayer:
+  ⌥Return stops, row M124). AIMP binds keys NullPlayer leaves unanswered though it has the
+  function: F1/F2 previous/next, F3 quick search (the skin's search box, `AIMPSkinSearchField`),
+  Ctrl+M the music library, `Q` add to queue, Ctrl+Del remove all, Shift+0–3 sort. `Z X C B` are
+  unbound in AIMP. **Done when** the maintainer picks which scheme AIMP mode uses, key by key, and
+  what they pick is wired (Ctrl reads as ⌘, as Select All's ⌘A does).
+  Closed 2026-12-12, decided by the maintainer: NullPlayer's main-window keys stay wherever the two
+  disagree (`v` stops; the plain arrows seek and step the volume), and AIMP's are added where they
+  leave a key free (`AIMPSkinMainView.hotkey`): F1/F2 previous and next, F3 and ⌘F the quick search
+  (the action the skin's QS key runs, so the box in whichever window draws it), ⌘↓/⌘↑ the
+  visualization display's mode (`acVisualNext`/`acVisualPrev`; its modes have no styles, so ⌘←/⌘→
+  do nothing). Not taken: Alt+Enter, Ctrl+M (⌘M is macOS's Minimize; `l` opens the library), Ctrl+N/
+  Ctrl+Z (one playlist, no undo), `Q`, Ctrl+Del, the Shift sorts. The shared-key defect it found,
+  `MISC_TASKS.md` M124 (⌘, ⌥ and ⌃ chords firing the main-window keys: ⌘Z previous, ⌘C pause, ⌘V
+  stop, ⌘E the equalizer), closed with it, with the maintainer's permission for the five families
+  it changes: `MainWindowKeys.perform` refuses a chord (`isChord`), which the Modern main window,
+  Audion, Sonique and AIMP call, and Classic's `MainWindowView.keyDown` does the same after its
+  visualization keys. `.wal` and `.wmz` are untouched (`.wal`'s accelerator already refused ⌘).
+  Seen: on Kenwood's deck F2 `acPlayerNextTrack`, F3 and ⌘F `acSearchQuick` (the caret in `PLWin`'s
+  search box), ⌘↓ `acVisualNext`, ⌘Z and ⌘C `unhandled`; on the Classic skin Aj, ⌘X left the player
+  stopped and `x` played. Tests `testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree`,
+  `testAChordIsNoMainWindowKey` (fails without the guard: ⌘Z answered true).
