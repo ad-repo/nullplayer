@@ -577,23 +577,75 @@ extension AIMPSkinMainView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if let commands = delegate?.playlistCommands, let rows = shownPlaylistRows {
+        let route = performKey(event)
+        if AIMPSkinTrace.keys {
+            NSLog("[aimp/key] form=%@ mac=%d chars=%@ mods=%@ -> %@", formName ?? "main", Int(event.keyCode),
+                  event.charactersIgnoringModifiers ?? "", Self.traced(event.modifierFlags), route)
+        }
+        if route == "unhandled" { super.keyDown(with: event) }
+    }
+
+    /// A key's modifiers as `AIMP_KEY_TRACE` prints them: `cmd+opt+ctrl+shift`, or `-` for none.
+    private static func traced(_ flags: NSEvent.ModifierFlags) -> String {
+        let names: [(NSEvent.ModifierFlags, String)] = [(.command, "cmd"), (.option, "opt"), (.control, "ctrl"), (.shift, "shift")]
+        let held = names.filter { flags.contains($0.0) }.map(\.1)
+        return held.isEmpty ? "-" : held.joined(separator: "+")
+    }
+
+    /// Performs a key the skin's windows answer and names the route that took it (`AIMP_KEY_TRACE`):
+    /// the skin's own playlist, then AIMP's hotkeys NullPlayer takes, then the keys every main window
+    /// shares.
+    private func performKey(_ event: NSEvent) -> String {
+        let code = Int(event.keyCode)
+        let selectionKey = !MainWindowKeys.isChord(event) && [kVK_Delete, kVK_ForwardDelete, kVK_Return].contains(code)
+        if let commands = delegate?.playlistCommands, selectionKey || shownPlaylistRows != nil {
             // A change to the playlist not yet brought in would clear the selection: read it after.
             commands.refreshRows?()
             let selected = !skinState.lists.playlistSelection.isEmpty
             // Delete takes the selected rows out of the skin's own playlist; Return plays the first.
             // As its menu's Remove and Play do (`AIMPSkinPlaylistMenuTarget`): never a row the search
-            // hides.
-            if selected, [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) { return commands.removeSelected(nil) }
-            if selected, Int(event.keyCode) == kVK_Return { return commands.playSelected(nil) }
-            if let move = Self.playlistMove(keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
+            // hides. From any of the skin's windows, as AIMP 5.40's do: Kenwood's deck plays and
+            // removes its playlist's selection, the playlist window open or closed.
+            if selected, selectionKey {
+                if code == kVK_Return {
+                    commands.playSelected(nil)
+                    return "playlist.play"
+                }
+                commands.removeSelected(nil)
+                return "playlist.remove"
+            }
+            if let rows = shownPlaylistRows,
+               let move = Self.playlistMove(keyCode: code, modifiers: event.modifierFlags,
                                             selected: selected, visible: rows.visible) {
-                return skinState.lists.move(move, extending: event.modifierFlags.contains(.shift),
-                                            shown: host.playlistIndices(matching: skinState.lists.playlistSearch),
-                                            visible: rows.visible)
+                skinState.lists.move(move, extending: event.modifierFlags.contains(.shift),
+                                     shown: host.playlistIndices(matching: skinState.lists.playlistSearch),
+                                     visible: rows.visible)
+                return "playlist.move"
             }
         }
-        if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
+        if let action = Self.hotkey(keyCode: code, modifiers: event.modifierFlags) {
+            perform(action, at: convert(event.locationInWindow, from: nil))
+            return action.description
+        }
+        return MainWindowKeys.perform(event) ? "main-keys" : "unhandled"
+    }
+
+    /// AIMP 5.40's default hotkeys the skin's windows take beside NullPlayer's main-window keys
+    /// (`MainWindowKeys`), which keep every key the two share or disagree on (`v` stops, the plain
+    /// arrows seek and step the volume): F1 and F2 the previous and next track, F3 and ⌘F (AIMP's
+    /// Ctrl+F) the quick search, ⌘↓ and ⌘↑ the visualization display's mode, as the visualization
+    /// keys step a mode in Classic and `.wal` (`VisualizationKey`). Its modes have no styles, so ⌘←
+    /// and ⌘→ do nothing. Decided by the maintainer, 2026-12-12 (`AIMP_TASKS.md` row 112).
+    static func hotkey(keyCode: Int, modifiers: NSEvent.ModifierFlags) -> AIMPAction? {
+        let chord = modifiers.intersection([.command, .option, .control])
+        switch (keyCode, chord) {
+        case (kVK_F1, []): return .playerPrevTrack
+        case (kVK_F2, []): return .playerNextTrack
+        case (kVK_F3, []), (kVK_ANSI_F, .command): return .searchQuick
+        case (kVK_DownArrow, .command): return .visualNext
+        case (kVK_UpArrow, .command): return .visualPrev
+        default: return nil
+        }
     }
 
     /// Where a key moves the selection in the skin's own playlist, as in AIMP 5.40's playlist and

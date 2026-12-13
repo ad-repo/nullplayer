@@ -225,6 +225,16 @@ the maintainer; they may need to change**, and only the maintainer changes them:
 
 No control waits on the maintainer: the tray toggle is Minimize All (2026-12-11, A63). A key whose `Hint` names an action and that has a `PopupMenu` opens the menu on a left click (AIMP 5.40, A63).
 
+## Keys
+
+AIMP's hotkeys are the application's, not the skin's: no skin script or binding names a key (A79).
+Every skin window takes the same keys (`AIMPSkinMainView.performKey`, traced by `AIMP_KEY_TRACE`):
+the skin playlist's (↑/↓ with a row selected, the pages, Home/End, in the view that draws it;
+Return and Delete on its selection from any window, as AIMP 5.40's), then the AIMP hotkeys the
+maintainer took where NullPlayer's keys leave them free (`AIMPSkinMainView.hotkey`: F1/F2, F3 and
+⌘F, ⌘↓/⌘↑), then NullPlayer's main-window keys (`MainWindowKeys`), which win wherever the two
+disagree (`v` stops, the plain arrows seek and step the volume; decided 2026-12-12, A81).
+
 ## What lives outside the repo
 
 The repo holds the code, the skills, the scripts and what was found. The skin corpus, the oracle and
@@ -275,7 +285,8 @@ method and `skills/app-control` for the mechanics; this is the AIMP half.
    (`AIMPSkinRenderer.frame`). A defect that shows in the probe's PNG is a renderer defect.
 2. A key, timer or script that seems to do nothing: run the app with `AIMP_ACTION_TRACE=1` and read
    whether the action reached the player. An unmapped one logs
-   `AIMPSkin: no NullPlayer action for '<action>'` once.
+   `AIMPSkin: no NullPlayer action for '<action>'` once. A key that seems to do nothing:
+   `AIMP_KEY_TRACE=1` logs which window took it and what answered (`reference/harness.md`).
 3. A loop or flood only the window shows: `AIMP_RENDER_LIVE=1` (`reference/harness.md`).
 4. Launch the debug build on the skin, and check a fix the same way (§ *Do not over-measure*):
 

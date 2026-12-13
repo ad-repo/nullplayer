@@ -83,7 +83,7 @@ corpus render sweep for the whole batch, not one sweep per row.
    (script dock/undock), 89 (Find in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
    M1 needs the maintainer's call first; the rest can go ahead.
 6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
-   with headers), 79 (AIMP 2 playlists), 53 (hotkey matrix: its keyboard movement is 91's), M7.
+   with headers), 79 (AIMP 2 playlists), M7.
 7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
    45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
    scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
@@ -485,12 +485,6 @@ split by parallel workers sharing one file.
     strip, NullPlayer at its full layout (54-138 px); something in their `EqFrame.xml` starts hidden.
     (d) An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site (35 catalogue skins) is
     unchanged: its key still opens NullPlayer's equalizer.
-53. **Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
-    `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
-    matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
-    already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
-    Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
-    confirmed defect is a row of its own.
 54. **Translucent frame bands dock overlapped** (#854; a fix tried and dropped, 2026-12-01). A visible
     edge is the first pixel of alpha ≥ 200 (`AIMPSkinFrame.visibleEdgeInsets`), so Crysis 2
     Nanosuite's grey glass band (alpha 65–238 over 8 px) is read as shadow and its equalizer snaps

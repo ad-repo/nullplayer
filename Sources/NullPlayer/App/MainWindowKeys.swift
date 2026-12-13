@@ -7,8 +7,10 @@ import AppKit
 /// While a video plays, its own player takes play, stop and seek.
 @MainActor
 enum MainWindowKeys {
-    /// Performs the key's action, or answers false for a key that has none.
+    /// Performs the key's action, or answers false for a key that has none. A chord with ⌘, ⌥ or ⌃
+    /// is none of these keys: ⌘Z, ⌘C and ⌘V are Undo, Copy and Paste, never previous, pause and stop.
     static func perform(_ event: NSEvent) -> Bool {
+        guard !isChord(event) else { return false }
         let audioEngine = WindowManager.shared.audioEngine
 
         switch event.keyCode {
@@ -67,6 +69,11 @@ enum MainWindowKeys {
         default: return false
         }
         return true
+    }
+
+    /// Whether ⌘, ⌥ or ⌃ is held: such a key is a menu's or a window's own, not the player's.
+    static func isChord(_ event: NSEvent) -> Bool {
+        !event.modifierFlags.intersection([.command, .option, .control]).isEmpty
     }
 
     /// Steps the volume 5% per step, clamped to 0…1.

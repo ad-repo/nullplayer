@@ -63,6 +63,24 @@ final class VisualizationKeysTests: XCTestCase {
         }
     }
 
+    /// ⌘Z, ⌘C, ⌘V are Undo, Copy and Paste, never previous, pause and stop (`MISC_TASKS.md` M124): a
+    /// chord with ⌘, ⌥ or ⌃ is none of the main window's keys, in every family that shares them.
+    func testAChordIsNoMainWindowKey() {
+        for (code, letter): (UInt16, String) in [(6, "z"), (7, "x"), (8, "c"), (9, "v"), (11, "b"), (14, "e")] {
+            for flags: NSEvent.ModifierFlags in [.command, .option, .control] {
+                let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                             windowNumber: 0, context: nil, characters: letter,
+                                             charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code)!
+                XCTAssertFalse(MainWindowKeys.perform(event), "\(flags) \(letter)")
+            }
+        }
+        for code: UInt16 in [36, 49, 123, 124, 125, 126] {
+            XCTAssertFalse(MainWindowKeys.perform(key(code, .option)), "⌥ \(code)")
+            XCTAssertFalse(MainWindowKeys.perform(key(code, .control)), "⌃ \(code)")
+        }
+        XCTAssertFalse(MainWindowKeys.isChord(key(49, .shift)), "Shift alone is no chord")
+    }
+
     func testSteppingWrapsBothWays() {
         let list = [1, 2, 3]
         XCTAssertEqual(list.stepping(from: 3, by: 1), 1)

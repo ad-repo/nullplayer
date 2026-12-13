@@ -14,10 +14,13 @@ enum AIMPSkinTrace {
     static let actions = environment["AIMP_ACTION_TRACE"] == "1"
     /// `AIMP_RESIZE_TRACE=1`: each window logs every frame that lands (`AIMPSkinMainView.show`).
     static let resize = environment["AIMP_RESIZE_TRACE"] == "1"
+    /// `AIMP_KEY_TRACE=1`: each skin window logs every key that reaches it and the route that took it.
+    static let keys = environment["AIMP_KEY_TRACE"] == "1"
     #else
     static let items = false
     static let visualize = false
     static let actions = false
     static let resize = false
+    static let keys = false
     #endif
 }
