@@ -4227,15 +4227,16 @@ final class WasabiSceneRenderer {
 
     private func drawVisualizationBars(_ object: WasabiObject, frame: CGRect, context: WasabiDrawList) {
         guard frame.width > 0, frame.height > 0 else { return }
-        // Band count comes from the box (~1 band per 6pt), and the tap is asked for exactly that
-        // many: the analysis is log-spaced across 20 Hz-20 kHz for whatever count it is given, so
-        // there is no ceiling here from however many bands some other consumer wanted (B73).
-        let count = max(1, Int(frame.width / Self.analyzerBandPitch))
+        // The holder has no bandwidth attribute, so its row is always the wide one. The tap is asked
+        // for exactly the row's count: the analysis is log-spaced across 20 Hz-20 kHz for whatever
+        // count it is given.
+        let columns = WasabiAnalyzerColumns.layout(
+            bands: Int(frame.width / Self.analyzerBandPitch), in: frame, isThin: false)
+        let count = columns.count
         let levels = host.analyzerBands(count: count)
         // Nothing analysed yet — before the first buffer, or with no audio tap at all — and the bars
         // are not drawn. Silence is a different thing: it arrives as zeroes and they fall.
         guard levels.count == count else { return }
-        let slot = frame.width / CGFloat(count)
 
         // The same falling bars and caps the `<vis>` analyzer has, on the same per-second rates —
         // held in this surface's own store, because a `<component>` holder and a `<vis>` are
@@ -4297,12 +4298,7 @@ final class WasabiSceneRenderer {
                 : max(level, previous - barStep)
             state.bars[index] = bar
             state.peaks[index] = max(bar, state.peaks[index] - peakStep)
-            // Whole pixels, for the `<vis>` analyzer's reason: a fractional slot antialiases the 1px
-            // gap into a smear and the row reads as one solid block.
-            let left = (CGFloat(index) * slot).rounded(.down)
-            let right = (CGFloat(index + 1) * slot).rounded(.down)
-            let x = frame.minX + left
-            let width = max(1, right - left - 1)
+            let (x, width) = columns.column(index)
             if bar > 0 {
                 bars.append(CGRect(x: x, y: frame.maxY - bar * frame.height,
                                    width: width, height: bar * frame.height))
