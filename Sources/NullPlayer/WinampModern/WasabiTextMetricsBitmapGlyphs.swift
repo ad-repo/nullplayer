@@ -1,7 +1,7 @@
 import Foundation
 
-/// Where a bitmap font's glyphs sit on its sheet. Kept apart from `WasabiTextMetrics.swift`, which is
-/// past 1k lines; `BitmapRun` there reads these cells for its advances.
+/// Where a bitmap font's glyphs sit on its sheet. Its own file: `WasabiTextMetrics.swift` is near 1k
+/// lines.
 extension WasabiTextMetrics {
     /// Where each character sits in a bitmap-font sheet, as `(column, row)`.
     ///
