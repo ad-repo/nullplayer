@@ -15,14 +15,15 @@ extension AIMPSkinPainter {
         key.isKey ? ownSizeRect(control, image: image, in: rect) : nil
     }
 
-    /// Where an animator's frame bigger than it every way, with nothing to slice it by, is drawn: at
-    /// its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`). Antares' speaker cones are
-    /// 206×206 frames on 16×16 animators, drawn whole from their top-left anchors by AIMP 5.40. Unlike
-    /// a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0 animator
-    /// (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
-    static func ownSizeRect(animator control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
-        guard case .animator = control.kind, !rect.isEmpty else { return nil }
-        return ownSizeRect(control, image: image, in: rect)
+    /// Where any other control's picture bigger than it every way, with nothing to slice it by, is
+    /// placed: at its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`), so its mask, hit
+    /// targets and nested controls follow. AIMP 5.40 draws them whole: Antares' 206×206 speaker cones
+    /// on 16×16 animators, Pioneer RT-707's reel, 7themes' cover; Sharp GF-777's and Yupiter-203's
+    /// grown controls match AIMP's captures to the pixel. Unlike a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0
+    /// animator (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
+    static func ownSizeRect(placing control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        if case .key(let key) = control.kind, key.isKey { return nil }
+        return rect.isEmpty ? nil : ownSizeRect(control, image: image, in: rect)
     }
 
     private static func ownSizeRect(_ control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {

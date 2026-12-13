@@ -74,9 +74,9 @@ extension AIMPSkinLayout {
         defer { layingControls.remove(control.id) }
         let written = placement.rect(in: parent, moved: control.name.map { flow.state.script[$0].margins } ?? [:])
         let image = flow.image(control.picture)
-        // An animator whose frames are bigger than it every way is placed at their size, so its mask,
-        // its flips and the controls it holds all follow where it is drawn.
-        let placed = AIMPSkinPainter.ownSizeRect(animator: control, image: image, in: written) ?? written
+        // A control (not a key) whose picture is bigger than it every way is placed at its size, so its
+        // mask, its flips and the controls it holds all follow where it is drawn.
+        let placed = AIMPSkinPainter.ownSizeRect(placing: control, image: image, in: written) ?? written
         let rect = autoSized(placed, control, margins: image?.contentMargins)
         let (look, targets) = look(control, image: image, in: rect)
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]

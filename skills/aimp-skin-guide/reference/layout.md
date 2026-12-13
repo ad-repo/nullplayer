@@ -154,6 +154,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 `PlaceInfo`: `anchors` (left, top, right, bottom), `margins` from each side of the parent, `Size`.
 Anchored to both sides of an axis: stretch between the margins; to one: keep that margin; to neither:
 keep the margins' proportion. Margins on an unanchored side are stale from the editor and ignored.
+A picture bigger than its control every way, with no margins or stretch spans to slice it by, is drawn
+at its own size, grown from the anchored sides (from the middle on a side anchored both ways or
+neither): a key in the painter (its rect kept), any other control in the layout, so its mask, hit
+targets and nested controls follow (`AIMPSkinPainter.ownSizeRect`; Pioneer RT-707's reel, Antares'
+speaker cones). A control with no size is not grown.
 
 | Class | Drawn |
 |---|---|
