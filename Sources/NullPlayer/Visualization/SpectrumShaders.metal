@@ -223,8 +223,6 @@ fragment float4 analyzer_ultra_fragment(
     float halfW = (pitch - gap) * 0.5;
     float radius = min(halfW, 2.0 * s);
 
-    float y = px.y;
-
     int bar = min(int(px.x / pitch), bars - 1);
     float3 color = float3(0.0);
 
@@ -239,17 +237,17 @@ fragment float4 analyzer_ultra_fragment(
         float3 base = ultraColor(bx);
 
         float cx = (float(b) + 0.5) * pitch;
-        // Extend the box below the floor so only the top corners are rounded.
+        // Extend the box below the bar base so only the top corners are rounded.
         float2 halfSize = float2(halfW, (top + radius) * 0.5);
         float2 centre = float2(cx, (top - radius) * 0.5);
-        float d = roundedBox(float2(px.x, y) - centre, halfSize, radius);
+        float d = roundedBox(px - centre, halfSize, radius);
 
         float glow = exp(-max(d, 0.0) / (4.0 * s)) * 0.28 * level;
         color += base * glow;
 
         if (k == 0) {
             float cover = clamp(0.5 - d, 0.0, 1.0);
-            float v = clamp(y / max(top, 1.0), 0.0, 1.0);
+            float v = clamp(px.y / max(top, 1.0), 0.0, 1.0);
             float3 body = base * mix(0.35, 1.0, v) + float3(1.0) * pow(v, 6.0) * 0.45 * level;
             color = mix(color, body, cover);
 
@@ -257,7 +255,7 @@ fragment float4 analyzer_ultra_fragment(
             float peak = samplePeak(peaks, n, bx, level) * span;
             float capH = max(1.0, min(1.25 * s, span * 0.05));
             float capY = peak + max(1.0, min(1.5 * s, span * 0.04));
-            float capD = roundedBox(float2(px.x - cx, y - capY - capH * 0.5),
+            float capD = roundedBox(float2(px.x - cx, px.y - capY - capH * 0.5),
                                     float2(halfW, capH * 0.5), capH * 0.5);
             float cap = clamp(0.5 - capD, 0.0, 1.0) * smoothstep(0.0, 0.03, peak / span);
             color = mix(color, mix(base, float3(1.0), 0.7), cap);
