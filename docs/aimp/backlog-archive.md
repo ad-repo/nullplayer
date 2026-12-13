@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A78.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A79.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -852,3 +852,23 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   428x234 | 788x212 | 428x234. Tests `testA4sPlaylistKeyAndLayoutsKeepTheDeckWideEnough`,
   `testAnAutoHidePartTakesNoRoomInTheLeastSize`, `testAFormsWindowStateReadsWhetherItIsMaximized`.
   Left: rows 107–110.
+- **A78. Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
+  maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
+  (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
+  `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
+  (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
+  there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
+  progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
+  position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
+  played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
+  5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
+  playing position as AIMP's does, and the same reading is checked on the corpus's other
+  `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
+  Closed 2026-12-12: not a defect, AIMP 5.40 shows no position there either. `SeekBar.Skin` is four
+  stacked 245x9 frames, the first three wholly clear (alpha 0) and the fourth the hatched strip, and
+  `SeekBar.SkinThumb` is not in the archive: the skin draws no played part and no thumb. In the
+  2026-12-11 corpus pairing (`AIMPOracle/pairs/2026-12-11-corpus`, `tone60.wav`, AIMP's counter
+  at 00:10 of 60 s, so the played part would end near x 252), AIMP's and NullPlayer's bar agree
+  pixel for pixel, per skin pixel, from x 205 to 367, where AIMP's playlist window covers the
+  rest. No code change, so the other `Action`-only sliders were not swept. Drawing a position
+  AIMP does not draw would be the maintainer's call.
