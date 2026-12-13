@@ -166,7 +166,7 @@ conversion, and moves that and the original (renamed `<skin>.acs3.bak`) out of `
 `Profile/Skins/`. Open it again by its new name (`Skin=Tunes.acs5`). The conversion is AIMP's own
 reading of the old format, a reference for the `.acs3` importer.
 
-**`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
+**`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state (unless `AIMP_KEEP_STATE=1`, below) and
 writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> at <x>,<y> <title>`
 for each (points, top-left origin, as `winewins` lists them). `AIMP_PLAY=<file>` plays that file in
 every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). `AIMP_KEEP_STATE=1` keeps

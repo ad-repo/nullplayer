@@ -1008,7 +1008,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   every one with a capture closer to AIMP: Sharp GF-777 23.1 to 0.0 and Yupiter-203 23.9 to 0.0 (to
   the pixel), Pioneer RT-707 56.2 to 9.9 (its reel whole), Orbita-002C, Vesna-205-1, 7themes' cover,
   Euphoria's search box. Antares' VU gauge does not move (its picture is not one this rule takes).
-  Test `testOtherControlsGrowButKeysKeepTheirPlace`.
+  Test `testOtherControlsGrowButKeysKeepTheirPlace`. Partly met: keys still grow by the painter's
+  route (`ownSizeRect(_:_:key:)`, for `drawKey` and the hit rect), so the two routes the row named
+  remain; one layout rule for keys too is left as a follow-up.
 - **A88. Centred slider tracks and rows against margins** (#874 review, 2026-12-03). A centred slider
     track is drawn by its own lane (`AIMPSkinPainter+Controls`, the track's line stretched whole along
     the slider), not by its stretch columns or the margins-stretch rule `AIMPSkinCanvas.paint` now
@@ -1046,7 +1048,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
     pieces to their rect brought 21 catalogue renders closer to AIMP 5.40 but 4 farther: Origami
     (a gray strip AIMP draws is gone), Comfortable (a 2-px strip appears), Infinite (toolbar frame
     lines become button frames) and AIMP Modern's playlist corner. Find the rule AIMP uses there.
-  Closed 2026-12-13, no longer reproduces: with both overflow clips switched off, a corpus sweep
+  Closed 2026-12-13, no rule found: with both overflow clips switched off, a corpus sweep
   changes 18 renders, none of Origami, Comfortable, Infinite or AIMP Modern. Of the two with
   captures, W8 Dark goes closer unclipped and WZP SilverchromeHD farther: no rule to change.
   Comfortable's remaining gap, its cover box, is row 114.

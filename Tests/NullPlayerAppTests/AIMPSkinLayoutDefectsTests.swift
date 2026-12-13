@@ -177,6 +177,27 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(deck.target(at: CGPoint(x: 157, y: 402))?.name, "B2")
     }
 
+    /// Only the four-frame key drawn in its fourth frame alone is no key: one in runs of states,
+    /// its off run blank and its lit run drawn (MMD3's shuffle and repeat lamps), keeps its click.
+    @MainActor func testOnlyAFourFrameKeyDrawnOnlyDisabledTakesNoClick() throws {
+        func key(_ name: String, x: Int) -> String {
+            """
+            <control class="Button" name="\(name)"><properties><property name="Bindings"><link Source="acPlayerRepeatPartAB" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="\(x),10,0,0" Size="30,20"/><property name="Skin" value="\(name).Skin"/></properties></control>
+            """
+        }
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/></properties>
+          <controls>\(key("AB", x: 10))\(key("Lamp", x: 60))</controls>
+        </item></items></layout>
+        """, files: [("AB.Skin.img", Self.frames(4, drawn: [3])), ("Lamp.Skin.img", Self.frames(8, drawn: [4, 5, 6, 7]))])
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), host: AIMPSkinHostState(),
+                                                         state: AIMPSkinState()))
+        XCTAssertNil(frame.target(at: CGPoint(x: 25, y: 20)))
+        XCTAssertEqual(frame.target(at: CGPoint(x: 75, y: 20))?.name, "Lamp")
+    }
+
     /// A key whose pressed frame is drawn keeps its last frame as its hit mask (Akai CS-F33's RESET
     /// and tray keys, Equinox's power key, on `acMainExit`), as does one on no AIMP action (Союз-110's
     /// reel keys, hit on a disc).
@@ -641,6 +662,17 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         var data = Data("ACLIMG32".utf8) + Data(count: 8)
         data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
         data += AIMPTestProject.u32(0) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height) + pixels
+        return data
+    }
+
+    /// `count` opaque-or-clear 1x1 frames side by side, `drawn` the opaque ones.
+    private static func frames(_ count: Int, drawn: Set<Int>) -> Data {
+        var pixels = Data(count: 4 * count)
+        for i in drawn { pixels[4 * i + 1] = 119; pixels[4 * i + 2] = 255; pixels[4 * i + 3] = 255 }
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
+        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(count) + AIMPTestProject.u32(1) + pixels
+        data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([0]) + AIMPTestProject.u32(count)
         return data
     }
 

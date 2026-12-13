@@ -71,11 +71,14 @@ struct AIMPSkinCanvas {
         defer { if overflows { context.restoreGState() } }
         // Pieces meet on whole pixels: a rect of fractional length (Windows Media Player 8's 95.67-px
         // thumb) otherwise puts a boundary mid-pixel, two antialiased edges leaving a 1-px seam.
+        // The last piece drawn ends where the rect does, though a span running to the picture's edge
+        // leaves the far fixed piece empty.
         let start = down ? rect.minY : rect.minX
+        let last = (0..<5).last { sizes[$0] > 0 && lengths[$0] > 0 }
         var at = start, end = start
         for i in 0..<5 where sizes[i] > 0 {
             end += sizes[i]
-            let next = i == 4 ? end : end.rounded()
+            let next = i == last ? end : end.rounded()
             if lengths[i] > 0, next > at {
                 let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
                     : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)

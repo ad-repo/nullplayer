@@ -15,7 +15,8 @@ is written as an ACLIMG32 picture laid out by `<entry>.png.json` (frames, stacke
 is written unscrambled (a zero key) with no preview. Format: reference/format.md.
 
 Built from format.md alone. Checked (2026-12-13): all 3,327 BXML documents of the corpus's 193 .acs4
-come back byte for byte, and Unminable Dark 1.2 unpacked and packed renders identically in the probe
+come back byte for byte through the BXML reader and writer (pack writes only .xml entries back as
+BXML: an unpacked .imgset is packed as text XML), and Unminable Dark 1.2 unpacked and packed renders identically in the probe
 and in AIMP 5.40 (both windows, every pixel).
 """
 import json, os, struct, sys, zlib

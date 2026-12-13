@@ -107,12 +107,12 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 
 ## Next
 
-### Not ranked by reach (93–115)
+### Not ranked by reach (93–118)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left; 114 and 115 are what block 9 (A82–A96) left.
+layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what PR #1011's review left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -213,6 +213,25 @@ layouts) left; 114 and 115 are what block 9 (A82–A96) left.
     went 36 renders farther from AIMP, 2 closer (CLN White, GPjuicysiyah and LUMINESCENCE from exact
     matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
     the next step is the same synthetic pictures with flags 1.
+116. **`scripts/aimp_test_skin.py` robustness** (PR #1011 review, 2026-12-13). The test-skin tool
+    reports success on a truncated compressed stream (`unpack` keeps the partial data), writes a
+    payload shared by several entries once per entry (an archive can pass the 1 GiB limit), unpacks
+    into a folder that isn't empty (a stale `<entry>.png` then wins at `pack`), converts a `.png`
+    stored in the skin to `ACLIMG32` on repack, drops text from a node with children or of
+    whitespace only (`element_to_bxml`, the undocumented `__text` marker), and leaks file handles
+    and names no Pillow requirement. **Done when** each is fixed or refused with a clear error, and
+    a `--selftest` round-trips a corpus `.acs4`.
+117. **Strikeout ignores a repointed font resource** (PR #1011 review, 2026-12-13). A control that
+    inherits a font keeps that font's strikeout when a script repoints the resource to one with or
+    without `fsStrikeOut` (`AIMPSkinFont.resolved(in:links:)`). No corpus skin is known to do it.
+    **Done when** strikeout follows the resolved resource, a locally declared `Style` still winning.
+118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
+    12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
+    panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
+    left edge, stretched whole down it (every band about 2.5×) and its own width across. NullPlayer
+    centres it 12×60; stretching it whole (30×150) or keeping the nine-slice (bands of 5 rows) would
+    be wrong too. **Done when** more shapes (fill stretch and tile, wider rects, columns twins) fix
+    the rule, and NullPlayer draws it.
 
 ### Measured by the static index (66–75)
 
@@ -244,9 +263,9 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B
     repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
     `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
-### Measured against AIMP 5.40 (77–86)
+### Measured against AIMP 5.40 (77–85, 89, 91)
 
-Rows 77–86 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
+Rows 77–85 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
 `scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
 50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
 sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`; the statuses are the current

@@ -343,6 +343,23 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual((0..<59).filter { bytes[$0 * 4 * 4 + 2 * 4 + 3] != 255 }, [], "every whole row inside the rect is opaque")
     }
 
+    /// A span running to the picture's edge leaves no far fixed piece: the span is then the last
+    /// piece, and it ends where the rect does (59.5), not on the next whole pixel past it.
+    func testAStretchSpanAtThePicturesEdgeEndsWhereTheRectDoes() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 15, 5], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 59.5))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 3] }
+        XCTAssertEqual((0..<59).filter { alpha($0) != 255 }, [], "every whole row inside the rect is opaque")
+        XCTAssertLessThan(alpha(59), 255, "row 59 is half inside the rect")
+    }
+
     /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
     /// `BlurLevel` 8 meter glasses 0.7, W10's `BlurLevel` 100 glass 3 (a linear map gave 1.5, 2 and 25).
     func testAGlassBlursAsAIMPs() {
