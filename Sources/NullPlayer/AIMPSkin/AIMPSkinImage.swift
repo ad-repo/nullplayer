@@ -9,7 +9,7 @@ import Foundation
 /// - `bits` u32 format (3), width, height, pixels; `bitz` (`.acs5`) the same with a u32 packed size
 ///   and zlib pixels;
 /// - `layt` u8 orientation (1 stacked), u32 frame count, 4 × u32 nine-slice margins
-///   (left, top, right, bottom), 4 × u32 content margins (where a caption goes), then as
+///   (left, top, right, bottom), 4 × i32 content margins (where a caption goes), then as
 ///   `ASEIMG32`'s: u8 how it fills and the two stretched columns (`stretchColumns`), or rows
 ///   down a tall picture (`stretchRows`);
 /// - `draw` u32 flags (bit 1: no stretch columns), then u8 how it fills a larger rect (`fill`).
@@ -316,7 +316,7 @@ struct AIMPSkinImage: Sendable {
             layout.stacked = try layt.end >= 1 && layt.u8(at: 0) == 1
             if layt.end >= 5 { layout.frames = max(1, try layt.u32(at: 1)) }
             if layt.end >= 21 { layout.margins = try margins(layt, at: 5) }
-            if layt.end >= 37 { layout.contentMargins = try margins(layt, at: 21) }
+            if layt.end >= 37 { layout.contentMargins = try margins(layt, at: 21, signed: true) }
             // Whatever the fill byte at 37 says, columns given are the ones that stretch (RealPlayer
             // 11's bottom panel fills "as is" and names its two).
             if layt.end >= 54 { layout.columns = try columns(layt, at: 38) }
@@ -403,8 +403,11 @@ struct AIMPSkinImage: Sendable {
         return pixels * 4
     }
 
-    private static func margins(_ bytes: AIMPSkinBytes, at: Int) throws -> Margins {
-        Margins(left: try bytes.u32(at: at), top: try bytes.u32(at: at + 4), right: try bytes.u32(at: at + 8), bottom: try bytes.u32(at: at + 12))
+    /// Four margins, `left, top, right, bottom`; content margins are `signed` (FLAT DARK's text keys
+    /// write -1 above and 1 below, AIMP's caption a pixel high).
+    private static func margins(_ bytes: AIMPSkinBytes, at: Int, signed: Bool = false) throws -> Margins {
+        let read = signed ? bytes.i32 : bytes.u32
+        return Margins(left: try read(at), top: try read(at + 4), right: try read(at + 8), bottom: try read(at + 12))
     }
 
     /// Two columns as four u32s, `x, width, x, width`.

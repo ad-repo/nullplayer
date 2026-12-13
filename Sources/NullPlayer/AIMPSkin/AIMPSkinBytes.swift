@@ -60,6 +60,9 @@ struct AIMPSkinBytes {
         return Int(byte(at)) | Int(byte(at + 1)) << 8 | Int(byte(at + 2)) << 16 | Int(byte(at + 3)) << 24
     }
 
+    /// The same four bytes read signed (`ACLIMG32`'s content margins: FLAT DARK's -1).
+    func i32(at: Int) throws -> Int { Int(Int32(truncatingIfNeeded: try u32(at: at))) }
+
     /// The next `count` bytes' range, the cursor moved past them.
     mutating func skip(_ count: Int) throws -> Range<Int> {
         let range = try check(offset, count)

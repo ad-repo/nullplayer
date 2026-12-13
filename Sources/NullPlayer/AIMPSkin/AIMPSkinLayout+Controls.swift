@@ -159,7 +159,7 @@ extension AIMPSkinLayout {
         var sized = CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: rect.height)
         if text.sizesWidth, !text.wraps {
             let width = shown.isEmpty ? 0 : AIMPSkinText.width(shown, font: font, shelf: skin.fontShelf) + 8
-                + CGFloat(margins.map { min(max(0, $0.left), 64) + min(max(0, $0.right), 64) } ?? 0)
+                + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
             sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
             sized.size.width = width
         }
