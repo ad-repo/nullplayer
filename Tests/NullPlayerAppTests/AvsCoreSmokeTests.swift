@@ -18,22 +18,16 @@ final class AvsCoreSmokeTests: XCTestCase {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    /// Presets with a component libavs has no implementation for, which loads as Unknown
-    /// Effect and draws nothing. FyrewurX is a third-party APE with no portable source.
-    private static let unknownEffectPresets: Set<String> = [
-        "justin - steve likes it.avs",
-    ]
-
     private let width = 320
     private let height = 240
 
     func testBundlesAllUpstreamPresets() {
-        XCTAssertEqual(Self.presets.count, 34)
+        XCTAssertEqual(Self.presets.count, 35)
     }
 
     /// The engine finds them through the built bundle, not the source tree.
     func testEngineListsBundledPresets() throws {
-        XCTAssertEqual(AvsPresets.presets(in: try XCTUnwrap(AvsPresets.bundledFolder)).count, 34)
+        XCTAssertEqual(AvsPresets.presets(in: try XCTUnwrap(AvsPresets.bundledFolder)).count, 35)
     }
 
     func testEveryPresetLoadsAndLegacyRoundTripIsIdempotent() throws {
@@ -57,27 +51,46 @@ final class AvsCoreSmokeTests: XCTestCase {
         }
     }
 
+    /// Sine first, as always. A preset whose effect needs broadband input (FyrewurX) may only
+    /// move on the square wave, so it gets that too; each signal runs on a fresh core.
     func testEveryPresetRendersMovingPixels() throws {
         for url in Self.presets {
-            let core = try XCTUnwrap(AvsCore())
-            XCTAssertTrue(core.loadPreset(at: url), url.lastPathComponent)
-            if !renderFrames(core, count: 60).moved {
-                XCTFail("\(url.lastPathComponent): black and static for 60 frames; "
-                        + "effects: \(core.withHandle(effectNames))")
+            var moved = try rendersMoving(url, signal: Self.pulsedTone)
+            if !moved {
+                moved = try rendersMoving(url, signal: Self.pulsedSquare)
             }
+            XCTAssertTrue(moved, "\(url.lastPathComponent): black and static for 60 frames "
+                          + "on a sine and on a square wave")
         }
     }
 
+    /// The fireworks preset draws only through FyrewurX, which a sine never fires.
+    func testFireworksPresetDrawsFyrewurXOnASquareWave() throws {
+        let core = try XCTUnwrap(AvsCore())
+        let url = Self.presetsDirectory
+            .appendingPathComponent("justin - fireworks kaliadascope mk 2.avs")
+        XCTAssertTrue(core.loadPreset(at: url), core.lastError)
+        let tree = core.withHandle(effectNames)
+        XCTAssertTrue(tree.contains("FyrewurX"), tree)
+        XCTAssertTrue(renderFrames(core, count: 60, signal: Self.pulsedSquare).moved,
+                      "FyrewurX drew nothing on a square wave")
+    }
+
+    private func rendersMoving(_ url: URL, signal: (Int) -> [Float]) throws -> Bool {
+        let core = try XCTUnwrap(AvsCore())
+        XCTAssertTrue(core.loadPreset(at: url), url.lastPathComponent)
+        return renderFrames(core, count: 60, signal: signal).moved
+    }
+
     /// The 'Winamp Starfield v1' and 'Winamp Mosaic v1' APEs load as the built-in Starfield
-    /// and Mosaic, so only the FyrewurX preset keeps an Unknown Effect.
-    func testOnlyUnimplementedEffectsLoadAsUnknown() throws {
+    /// and Mosaic, and 'FunkyFX FyrewurX v1' as the FyrewurX port, so no bundled preset has
+    /// an Unknown Effect (which draws nothing).
+    func testNoBundledPresetLoadsAnUnknownEffect() throws {
         for url in Self.presets {
             let core = try XCTUnwrap(AvsCore())
             XCTAssertTrue(core.loadPreset(at: url), url.lastPathComponent)
             let tree = core.withHandle(effectNames)
-            XCTAssertEqual(tree.contains("Unknown Effect"),
-                           Self.unknownEffectPresets.contains(url.lastPathComponent),
-                           "\(url.lastPathComponent): \(tree)")
+            XCTAssertFalse(tree.contains("Unknown Effect"), "\(url.lastPathComponent): \(tree)")
         }
     }
 
@@ -314,14 +327,23 @@ final class AvsCoreSmokeTests: XCTestCase {
         return (0..<1024).map { sinf(Float($0 + frame * 1024) * 0.07) * amplitude }
     }
 
-    /// Renders `count` frames of the pulsed tone. `moved`: some frame was lit or differed from
+    /// The same pulse on a square wave, whose spectrum is broad like music's. FyrewurX bursts
+    /// only when the low hundred bins rise together, which one sine's single bin never does.
+    private static func pulsedSquare(frame: Int) -> [Float] {
+        let amplitude: Float = frame % 10 < 2 ? 0.9 : 0.05
+        return (0..<1024).map { (sinf(Float($0 + frame * 1024) * 0.07) < 0 ? -1 : 1) * amplitude }
+    }
+
+    /// Renders `count` frames of `signal`. `moved`: some frame was lit or differed from
     /// the first (a preset may clear to black on a beat, so the last frame alone proves nothing).
-    private func renderFrames(_ core: AvsCore, count: Int) -> (last: [UInt32], moved: Bool) {
+    private func renderFrames(_ core: AvsCore, count: Int,
+                              signal: (Int) -> [Float] = AvsCoreSmokeTests.pulsedTone)
+        -> (last: [UInt32], moved: Bool) {
         var pixels = [UInt32](repeating: 0, count: width * height)
         var first: [UInt32] = []
         var moved = false
         for frame in 0..<count {
-            let chunk = Self.waveformChunk(Self.pulsedTone(frame: frame))
+            let chunk = Self.waveformChunk(signal(frame))
             core.audio.receive(left: chunk, right: chunk, sampleRate: 44_100,
                                at: TimeInterval(frame * 14) / 1000)
             core.beats.store(left: chunk, right: chunk, sampleRate: 44_100)

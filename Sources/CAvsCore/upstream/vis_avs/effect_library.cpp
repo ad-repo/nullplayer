@@ -121,6 +121,7 @@ bool make_effect_lib() {
     MAKE_EFFECT_LIB_ENTRY(Picture2);
     MAKE_EFFECT_LIB_ENTRY(FramerateLimiter);
     MAKE_EFFECT_LIB_ENTRY(Texer);
+    MAKE_EFFECT_LIB_ENTRY(FyrewurX);  // NullPlayer: upstream_port/e_fyrewurx.cpp (#974)
     // NullPlayer: APE releases of two built-ins, saved with the built-ins' exact config
     // layout (36 and 28 bytes, checked against the bundled presets that use them). They
     // load as the built-in, which saves under its built-in id.
