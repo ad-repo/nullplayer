@@ -411,6 +411,11 @@ final class AIMPSkinImageTests: XCTestCase {
         let wide = acl(width: 40, height: 10, frames: 2, columns: [5, 2, 30, 2])
         XCTAssertNil(wide.drawnStretch)
         XCTAssertEqual(AIMPSkinCanvas.drawnRect(wide, in: rect), CGRect(x: 20, y: 5, width: 20, height: 10))
+        // Spans that fit down a strip's tall frames and not across one are its rows, though the
+        // whole strip is wider than they are long (WMP 12 BS's `Button53`, four 108×200 frames, rows
+        // 1–22 and 174–200: AIMP 5.40 draws its hover glyph its own size in a 500-px key).
+        let tall = acl(width: 40, height: 30, frames: 4, columns: [1, 4, 20, 4])
+        XCTAssertEqual(tall.drawnStretch?.down, true)
     }
 
     func testCoversBlurOncePerCoverAndLevel() throws {

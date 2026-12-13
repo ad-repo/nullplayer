@@ -97,9 +97,11 @@ struct AIMPSkinImage: Sendable {
     /// margins and its fill, as AIMP 5.40 draws them (`ACLIMG32` test pictures with margins and
     /// columns, drawn 0 or 2, stretch by their columns and plainly down the rect).
     let stretchColumns: StretchColumns?
-    /// The same two spans read down the picture, where they fit its height and not its width: a
-    /// tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
-    /// length of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding). In the
+    /// The same two spans read down the picture, where they fit its height and not a frame's width:
+    /// a tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
+    /// length of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding), or a
+    /// strip's tall frames' (WMP 12 BS's 108×200 `Button53`, rows 1–22 and 174–200: AIMP 5.40 draws
+    /// its hover glyph its own size in a 500-px key). Of whole pictures, in the
     /// 745-skin corpus 474 records fit only across a wide picture, 332 only down a tall one, and
     /// none only across a tall one or down a wide one. Only a picture that names no margins has
     /// rows; one that does is stretched whole (`margins`, read as none where spans are on).
@@ -224,7 +226,7 @@ struct AIMPSkinImage: Sendable {
         let frameWidth = layout.stacked ? width : width / max(1, layout.frames)
         stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
         stretchRows = layout.margins == Margins()
-            ? layout.columns.flatMap { $0.right.upperBound > width && $0.right.upperBound <= height ? $0 : nil } : nil
+            ? layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil } : nil
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
