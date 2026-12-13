@@ -14,11 +14,18 @@ extension AIMPSkinLayout {
     }
 
     /// Whether `AutoHide` hides `item` at the window's least size (`leastWindow`), by its threshold
-    /// across the window for a side panel or client, down it for a bar. One with no threshold is not
-    /// judged here.
+    /// across the window for a side panel or client, down it for a bar, as `autoHides` judges a parent
+    /// (a client along its parent's row, down a vertical one). One with no threshold is not judged here.
     func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
         guard let window = leastWindow, yieldsWhenSmall(item), let threshold = item.layout.autoHideThreshold else { return false }
-        let across = item.layout.room == .across || item.layout.room == .shares
+        let across = item.layout.room == .across || (item.layout.room == .shares && parentRows(item))
         return Double(across ? window.width : window.height) < threshold
+    }
+
+    /// Whether `item`'s parent shares its clients along its row (`isRow`). An item with no recorded
+    /// parent is in the window's root, which is taken as a row (AIMP's default).
+    private func parentRows(_ item: AIMPSkinItem) -> Bool {
+        guard let name = item.name, let parent = flow.parent(of: name), case .item(let holder)? = skin.index.byName[parent] else { return true }
+        return holder.layout.isRow
     }
 }

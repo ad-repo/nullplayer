@@ -571,6 +571,28 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         }
     }
 
+    /// A client with an `AutoHideParentSizeThreshold` in a vertical (`ldVertical`) parent is judged by
+    /// the parent's height, as `autoHides` judges it when it lays the parent out: a 100x400 window keeps
+    /// it shown at threshold 200, a 400x100 one hides it.
+    @MainActor func testAVerticalClientsAutoHideIsJudgedByTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="LayoutDirection" value="ldVertical"/><property name="Texture" value="Main"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laClient"/>
+              <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="200"/>
+              <property name="Texture" value="Side"/></properties></item>
+          </items>
+        </item></items></layout>
+        """, files: [("Main.img", AIMPTestProject.picture(100, 100)), ("Side.img", AIMPTestProject.picture(100, 100))])
+        guard case .item(let side)? = skin.index.byName["Side"] else { return XCTFail("no Side item") }
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        XCTAssertFalse(AIMPSkinLayout(flow: flow, leastWindow: CGSize(width: 100, height: 400)).hiddenAtLeastWindow(side),
+                       "400 px tall: no threshold")
+        XCTAssertTrue(AIMPSkinLayout(flow: flow, leastWindow: CGSize(width: 400, height: 100)).hiddenAtLeastWindow(side),
+                      "100 px tall: hidden")
+    }
+
     /// A form with nothing to take its height as it starts is not held: a stack of bars down from
     /// the top, a bar hidden.
     @MainActor func testAFormWithNoClientAtItsStartIsNotHeld() throws {

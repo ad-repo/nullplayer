@@ -92,7 +92,14 @@ extension AIMPSkinMainView {
             // when the skin changed: they were the outgoing skin's script's, and its window is gone.
             let places = self.refits.placesWaiting
             self.refits.placesWaiting = []
-            if skin == self.generation.skin { places.forEach { self.place($0.side, $0.value) } }
+            if skin == self.generation.skin, !places.isEmpty {
+                // Set now, then fitted again: the fit measured the form before these sizes, and a fixed
+                // form's height is its fit grown from the script's floor, so the frame waits for the measure.
+                let changed = places.map { self.scriptSize($0.side, $0.value) }.contains(true)
+                if changed { self.invalidateContent() }
+                self.refits.renderWaits = true
+                self.refit(pages: false, shown: true)
+            }
             // The frame held for it, before any refit asked meanwhile is measured: under a script
             // that shows and hides every tick, frames keep coming, at most one refit behind.
             if self.refits.renderWaits {
@@ -158,13 +165,20 @@ extension AIMPSkinMainView {
                 refits.placesWaiting.append((side, value))
                 return
             }
-            let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
-            let changed = sizing.scripted(side, value, screen: room)
-            keep(sizing.kept(sizing.scriptedSize ?? sizing.canvas))
-            guard changed else { return }
+            guard scriptSize(side, value) else { return }
             invalidateContent()
             renderNow()
         }
+    }
+
+    /// Sets a script's size on the form (`AIMPSkinSizing.scripted`) and keeps it for the skin; true
+    /// when the canvas changed. Draws nothing: `place` and a replayed size each do their own.
+    private func scriptSize(_ side: AIMPSkinFormSide, _ value: Double) -> Bool {
+        guard let screen = screenArea else { return false }
+        let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
+        let changed = sizing.scripted(side, value, screen: room)
+        keep(sizing.kept(sizing.scriptedSize ?? sizing.canvas))
+        return changed
     }
 
     /// Centres the form's window on its screen at its canvas's size, as AIMP opens a skin's main form
