@@ -169,7 +169,10 @@ reading of the old format, a reference for the `.acs3` importer.
 **`scripts/aimp_oracle.sh <outdir> <skin file>…`** opens each skin afresh in its first-run state and
 writes `<outdir>/<skin>_<n>.png`, one per AIMP window, with a line `<skin> <n> <w> x <h> at <x>,<y> <title>`
 for each (points, top-left origin, as `winewins` lists them). `AIMP_PLAY=<file>` plays that file in
-every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
+every skin and `AIMP_SETTLE=<s>` is the wait before the capture (default 3). `AIMP_KEEP_STATE=1` keeps
+the skin's `Profile/Skins/<skin>.ini`: to open a deck its library window covers (Unminable, FLSkino:
+the library opens over the deck), run it once, quit it cleanly (`taskkill`, below), shift the
+`[MusicLibrary]` `Position` in that file, and run it again with the flag. It leaves AIMP running on the last skin; `--quit` stops it. It looks for the skin in
 `Skins/` and then in `Profile/Skins/`. It captures only AIMP.exe's windows (Sonique's, if it is up too,
 are left out), every one of them but Wine's 1 × 1 placeholders, which it lists with `-` for their
 number (one sits inside every deck). Before the capture, a window listed in front of another and
@@ -222,7 +225,9 @@ wave, level meters sit still, so what a skin's visualization display draws is no
 playlist entry adds the album (`Kevin MacLeod - Hackbeat - Royalty Free`, the app-wide row setting),
 and a track's length may read a second apart (`4:02` against AIMP's `4:03`).
 
-**Hover and click.** Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
+**Hover and click.** They need the Mac unlocked: with the screen locked, `winhelper raise` reports
+AIMP not frontmost (frontmost is `loginwindow`) and System Events sees none of Wine's windows, so
+the uncovering above fails too; captures still work. Raise AIMP first (`skills/app-control/scripts/winhelper raise <pid of
 AIMP.exe>`), then post `CGEvent`s at screen points with `scripts/oracle_poke.swift` (`poke
 move|click|rclick|scroll|drag <x> <y>`; build it into `AIMPOracle/poke`, as its header says): Wine
 takes input only while frontmost, and `winhelper click` refuses any window but NullPlayer's. A
