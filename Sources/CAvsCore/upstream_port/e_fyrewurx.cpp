@@ -45,8 +45,6 @@ namespace fyrewurx {
 constexpr int NUM_ANGLES = 2048;
 
 // Settings the APE hard-codes when it creates its emitter, analyzer and particle pool.
-constexpr int SPECTRUM_LOW = 0;
-constexpr int SPECTRUM_HIGH = 100;
 constexpr int SENSITIVITY = 100;
 constexpr uint32_t PARTICLE_SIZE = 3;
 constexpr int BURST_SCALE = 100;
@@ -112,7 +110,7 @@ static const SpectrumTables& spectrum_tables() {
     return tables;
 }
 
-void SpectrumTracker::update(const char visdata[2][2][576]) {
+void SpectrumTracker::update(const char visdata[2][2][NUM_BINS]) {
     memcpy(previous, level, sizeof(level));
 
     const uint32_t now = now_ms();
@@ -209,11 +207,11 @@ void ParticlePool::update() {
 void ParticlePool::draw(uint32_t* framebuffer, uint32_t w, uint32_t h) const {
     for (int i = active; i >= 0; i = particles[i].next) {
         const Particle& p = particles[i];
-        const uint32_t px = static_cast<uint32_t>(p.x) >> 8;
-        const uint32_t py = static_cast<uint32_t>(p.y) >> 8;
         if (!p.life) {
             continue;
         }
+        const uint32_t px = static_cast<uint32_t>(p.x) >> 8;
+        const uint32_t py = static_cast<uint32_t>(p.y) >> 8;
         uint32_t faded = p.age * 255 / p.life;
         if (faded > 255) {
             faded = 255;
@@ -245,9 +243,14 @@ void ParticlePool::draw(uint32_t* framebuffer, uint32_t w, uint32_t h) const {
 using namespace fyrewurx;
 
 E_FyrewurX::E_FyrewurX(AVS_Instance* avs) : Configurable_Effect(avs) {
-    // The APE's emitter picks an unused start angle here; keep the random sequence in step.
+    // Sequence alignment: the APE draws once when it creates its emitter, so this draw keeps
+    // every later random value in step with the APE's.
     crt_rand();
 }
+
+// The low spectrum bins whose rise sets a burst's strength: the APE's hard-coded range.
+constexpr int SPECTRUM_LOW = 0;
+constexpr int SPECTRUM_HIGH = 100;
 
 // How much the channel's peaks in the low spectrum rose relative to the previous frame.
 float E_FyrewurX::rise(int ch) const {
@@ -265,12 +268,13 @@ float E_FyrewurX::rise(int ch) const {
     return static_cast<float>(SENSITIVITY * ratio * 0.0078125f);
 }
 
-bool E_FyrewurX::burst(uint32_t w, uint32_t h) {
-    const double total = static_cast<double>(rise(0)) + rise(1);
-    if (total < 0.5f) {
-        return false;
-    }
-    const float strength = static_cast<float>(total);
+// Both channels' rise, summed; below 0.5 is a quiet frame.
+float E_FyrewurX::strength() const {
+    return static_cast<float>(static_cast<double>(rise(0)) + rise(1));
+}
+
+// Spawns one burst at a random spot. Callers have checked the strength and the rate limit.
+void E_FyrewurX::emit(float strength, uint32_t w, uint32_t h) {
     const int x = static_cast<int>(static_cast<uint32_t>(crt_rand()) % w << 8);
     const int y = static_cast<int>(static_cast<uint32_t>(crt_rand()) % h << 8);
     int count = static_cast<int>(static_cast<double>(BURST_SCALE) * strength);
@@ -285,7 +289,7 @@ bool E_FyrewurX::burst(uint32_t w, uint32_t h) {
     for (int n = 0; n < count; n++) {
         Particle* p = pool.spawn();
         if (!p) {
-            return true;
+            return;
         }
         const int angle = crt_rand() & (NUM_ANGLES - 1);
         const int speed = crt_rand() % (SPEED * 20);
@@ -303,30 +307,37 @@ bool E_FyrewurX::burst(uint32_t w, uint32_t h) {
                                             - LIFETIME_RANGE_MS / 2);
         p->life = static_cast<uint32_t>(life < 1 ? 1 : life);
     }
-    return true;
 }
 
 // Bursts are rate limited to one per 100 ms, with up to 2 seconds of unused time saved up.
+// A burst spends its credit even when the pool is full and it spawns nothing.
 void E_FyrewurX::fire(uint32_t w, uint32_t h) {
     const uint32_t now = now_ms();
     if (now - last_burst > MAX_BURST_CREDIT_MS) {
         last_burst = now - MAX_BURST_CREDIT_MS;
     }
-    if (now - last_burst >= BURST_INTERVAL_MS && burst(w, h)) {
-        last_burst += BURST_INTERVAL_MS;
+    if (now - last_burst < BURST_INTERVAL_MS) {
+        return;
     }
+    const float amount = strength();
+    if (amount < 0.5f) {
+        return;
+    }
+    emit(amount, w, h);
+    last_burst += BURST_INTERVAL_MS;
 }
 
 // Like the APE, the 0x80000000 "no render" flag in `is_beat` is not masked: it counts as a
 // beat.
-int E_FyrewurX::render(char visdata[2][2][576],
+int E_FyrewurX::render(char visdata[2][2][NUM_BINS],
                        int is_beat,
                        int* framebuffer,
                        int* fbout,
                        int w,
                        int h) {
     (void)fbout;
-    if (!this->enabled) {
+    // A zero-size frame has nowhere to burst, and `%` by the size would divide by zero.
+    if (!this->enabled || w <= 0 || h <= 0) {
         return 0;
     }
     spectrum.update(visdata);

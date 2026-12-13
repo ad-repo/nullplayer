@@ -3,6 +3,8 @@
 // NullPlayer: FunkyFX's FyrewurX APE ("FunkyFX FyrewurX v1"), ported onto libavs's effect
 // framework from Jimmy Cassis's BSD-3 reimplementation in foo_vis_avs (r_fyrewurx.cpp,
 // issue #974). Win32 timing and the config dialog are replaced; the behaviour is unchanged.
+// Random draws use the APE's own LCG (e_fyrewurx.cpp), not libc rand(): the APE's bursts
+// follow its sequence, and libc rand() is process-wide and differs between platforms.
 
 #include "vis_avs/effect.h"
 #include "vis_avs/effect_info.h"
@@ -40,7 +42,7 @@ struct SpectrumTracker {
     uint32_t level[2][NUM_BINS] = {};
     uint32_t previous[2][NUM_BINS] = {};
     uint32_t last_time = 0;
-    void update(const char visdata[2][2][576]);
+    void update(const char visdata[2][2][NUM_BINS]);
 };
 
 // Positions and velocities are 24.8 fixed point; `age` and `life` are in milliseconds.
@@ -78,7 +80,7 @@ class E_FyrewurX : public Configurable_Effect<FyrewurX_Info, FyrewurX_Config> {
    public:
     E_FyrewurX(AVS_Instance* avs);
     virtual ~E_FyrewurX() = default;
-    virtual int render(char visdata[2][2][576],
+    virtual int render(char visdata[2][2][fyrewurx::NUM_BINS],
                        int is_beat,
                        int* framebuffer,
                        int* fbout,
@@ -90,7 +92,8 @@ class E_FyrewurX : public Configurable_Effect<FyrewurX_Info, FyrewurX_Config> {
 
    private:
     float rise(int ch) const;
-    bool burst(uint32_t w, uint32_t h);
+    float strength() const;
+    void emit(float strength, uint32_t w, uint32_t h);
     void fire(uint32_t w, uint32_t h);
 
     fyrewurx::SpectrumTracker spectrum;

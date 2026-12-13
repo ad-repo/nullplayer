@@ -13,7 +13,7 @@
 
 - **AVS plays FyrewurX, so "justin - fireworks kaliadascope mk 2" draws its fireworks.** The preset
   used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
-  Jimmy Cassis's (oops) port from foo_vis_avs (#974).
+  oops (Jimmy Cassis)'s port from foo_vis_avs (#974).
 
 ### MCP Server/Library Query Optimizations
 
