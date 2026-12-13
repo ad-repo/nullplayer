@@ -159,7 +159,7 @@ extension AIMPSkinPainter {
         // sliders (a 10×3 line sliced 0 above, 1 below) as a 1-px line at the strip's top, not
         // through the track title, and its customize sliders (10×5, sliced 2 and 2) centred.
         var lane = rect
-        if let image, image.fill == .center, let line = image.frame(0) {
+        if let image, image.fill == .center, image.hasPixels {
             let thickness = vertical ? image.frameSize.width : image.frameSize.height
             let m = image.margins
             let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
@@ -169,7 +169,11 @@ extension AIMPSkinPainter {
             lane = vertical
                 ? CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
                 : CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
-            canvas.drawUpright(line, in: lane)
+            // Along it, the track is drawn as its picture fills (`AIMPSkinCanvas.paint`): by its columns
+            // or margins, else at its own size, centred. AIMP 5.40 keeps J.R ThunderStorm's 50-px seek
+            // track (columns 17 and 30) round-ended over its 218-px slider, and draws Unminable's volume
+            // glyph as a dot and three bars; stretched whole, the one tapered and the other smeared.
+            paint(image, in: lane)
         } else {
             paint(image, in: rect)
         }
@@ -184,7 +188,7 @@ extension AIMPSkinPainter {
             context.saveGState()
             context.clip(to: filled)
             // A centred track's lit frame runs its lane as the track does (Unsquareable's red line).
-            if image.fill == .center, let lit = image.frame(1) { canvas.drawUpright(lit, in: lane) } else { paint(image, in: rect, frame: 1) }
+            paint(image, in: lane, frame: 1)
             context.restoreGState()
         }
         if let thumb { paint(thumb, in: AIMPSkinPainter.thumbRect(in: rect, thumb: thumb.frameSize, fraction: fraction, vertical: vertical)) }
