@@ -295,6 +295,37 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
     }
 
+    /// Stretch spans take the place of the margins: a tall picture that names margins and spans that
+    /// fit only down it is stretched whole, neither by the margins nor by the spans as rows (AIMP
+    /// 5.40, a synthetic 12×60 picture sliced 5 and 5 with spans at 20 and 40).
+    func testStretchSpansTakeThePlaceOfTheMargins() throws {
+        let u32 = AIMPTestProject.u32
+        // Rows 0–4 blue 10, 5–11 blue 20, 12–19 blue 30, as above; sliced 5 above and 5 below.
+        var pixels = Data()
+        for y in 0..<20 { for _ in 0..<4 { pixels += Data([y < 5 ? 10 : y < 12 ? 20 : 30, 0, 0, 255]) } }
+        var data = Data("ACLIMG32".utf8) + Data(count: 8)
+        data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(4) + u32(20) + pixels
+        var layt = Data([0]) + u32(1) + u32(0) + u32(5) + u32(0) + u32(5) + Data(count: 16) + Data([0])
+        layt += [5, 2, 10, 2].reduce(Data()) { $0 + u32($1) }
+        data += Data("layt".utf8) + u32(layt.count) + layt
+        let image = try AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        XCTAssertEqual(image.margins, .init(), "the spans are on")
+        XCTAssertNil(image.drawnStretch, "neither across a 4-px picture nor down one that names margins")
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 60, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 60))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func blue(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 2] }
+        // Three times over: 0–14 blue 10, 15–35 blue 20, 36–59 blue 30. By the margins, rows 5–39
+        // would be 20; by the spans, 10 would end at row 4.
+        XCTAssertEqual([0, 12].map(blue), [10, 10])
+        XCTAssertEqual([20, 33].map(blue), [20, 20])
+        XCTAssertEqual([38, 59].map(blue), [30, 30])
+    }
+
     /// Stretch pieces meet on whole pixels: in a rect of fractional length (Windows Media Player 8's
     /// 95.67-px thumb, W8 Light's frame) a boundary mid-pixel left two antialiased edges, a seam of
     /// alpha 191 through an opaque picture.

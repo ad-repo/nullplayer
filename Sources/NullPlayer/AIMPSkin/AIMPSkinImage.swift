@@ -101,7 +101,8 @@ struct AIMPSkinImage: Sendable {
     /// tall bar's stretched rows (CyberLink PowerPlayer's 20×52 scroll track, rows 11–41, runs the
     /// length of its 303-px playlist in AIMP 5.40, its draw byte's "centred" notwithstanding). In the
     /// 745-skin corpus 474 records fit only across a wide picture, 332 only down a tall one, and
-    /// none only across a tall one or down a wide one.
+    /// none only across a tall one or down a wide one. Only a picture that names no margins has
+    /// rows; one that does is stretched whole (`margins`, read as none where spans are on).
     let stretchRows: StretchColumns?
     /// The pixels; nil for a solid fill or AIMP 3.0's 0×0 placeholder (it keeps one for every object).
     private let pixels: AIMPSkinPixels?
@@ -211,7 +212,11 @@ struct AIMPSkinImage: Sendable {
         self.height = height
         frameCount = max(1, layout.frames)
         stacked = layout.stacked
-        margins = layout.margins
+        // Stretch spans, where on, take the place of the margins: drawn across a frame where they fit
+        // it, down it where they fit only its height and it names no margins, else the whole picture
+        // stretches (AIMP 5.40, a synthetic 12×60 picture with 5-px margins top and bottom and spans
+        // at 20 and 40: every part grown alike, margins and spans).
+        margins = layout.columns == nil ? layout.margins : Margins()
         contentMargins = layout.contentMargins
         fill = layout.fill
         // Frames side by side each take the columns (AIMP 5.40 stretches a two-frame strip's first

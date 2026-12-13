@@ -159,11 +159,14 @@ extension AIMPSkinPainter {
         // at its far side sits at the near edge. AIMP 5.40 draws Unsquareable's 36-px text-strip
         // sliders (a 10×3 line sliced 0 above, 1 below) as a 1-px line at the strip's top, not
         // through the track title, and its customize sliders (10×5, sliced 2 and 2) centred.
+        // A track sliced only along its length fills the slider across, as AIMP 5.40 drew a synthetic
+        // 40×8 track sliced 6 and 6 over a 20-px slider.
         var lane = rect
-        if let image, image.fill == .center, image.hasPixels {
+        let m = image?.margins ?? .init()
+        let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
+        let slicedAlongOnly = near + far == 0 && m != .init()
+        if let image, image.fill == .center, image.hasPixels, !slicedAlongOnly {
             let thickness = vertical ? image.frameSize.width : image.frameSize.height
-            let m = image.margins
-            let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
             let share = near + far > 0 ? near / (near + far) : 0.5
             let room = (vertical ? rect.width : rect.height) - thickness
             let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
