@@ -88,7 +88,8 @@ extension AIMPSkinMainView {
                 self.invalidateContent()
                 if redraws { self.refits.renderWaits = true }
             }
-            // A script's sizes waited for it: clamped to what the form now shows.
+            // A script's sizes waited for it, and are set now, clamped to what the form shows. Dropped
+            // when the skin changed: they were the outgoing skin's script's, and its window is gone.
             let places = self.refits.placesWaiting
             self.refits.placesWaiting = []
             if skin == self.generation.skin { places.forEach { self.place($0.side, $0.value) } }
@@ -104,6 +105,10 @@ extension AIMPSkinMainView {
             }
         }
     }
+
+    /// The name a script knows the form by (`AIMPSkinHostState.places`, `maximized`): the main form's
+    /// for the deck, else the form's own.
+    var scriptName: String { formName ?? AIMPFormRole.mainForm }
 
     /// Where the form is, as its scripts read it (`AIMPSkinHostState.places`): its canvas's top-left
     /// corner on its screen's visible area (AIMP's window is its canvas), and its size, in skin
@@ -135,6 +140,8 @@ extension AIMPSkinMainView {
     /// window or not, and kept for the skin.
     func place(_ side: AIMPSkinFormSide, _ value: Double) {
         guard let screen = screenArea else { return }
+        // Left and Top only move the window, which no measure reads, so they apply at once. Width and
+        // Height change what the measure reads (the sizes it clamps to), so they wait for it.
         switch side {
         case .left, .top:
             guard let window else { return }
@@ -147,7 +154,10 @@ extension AIMPSkinMainView {
             // A measure under way is of what the same script just showed: the size waits for it, so
             // its limits are the new content's. A4's layout keys set the layout, then the deck's
             // width and height to 1, as small as that layout goes (AIMP 5.40: 928x619 to 428x234).
-            if refits.measuring { return refits.placesWaiting.append((side, value)) }
+            if refits.measuring {
+                refits.placesWaiting.append((side, value))
+                return
+            }
             let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
             let changed = sizing.scripted(side, value, screen: room)
             keep(sizing.kept(sizing.scriptedSize ?? sizing.canvas))

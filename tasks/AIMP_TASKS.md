@@ -107,11 +107,11 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 
 ## Next
 
-### Not ranked by reach (93–109)
+### Not ranked by reach (93–110)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
-and 105 are what the tooling block (A65–A71) left; 106 was reported; 107–109 are what A77 (A4's
+and 105 are what the tooling block (A65–A71) left; 106 was reported; 107–110 are what A77 (A4's
 layouts) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
@@ -201,6 +201,12 @@ layouts) left.
     player and the fourth layout it is cut to "Kevin MacLeod" or "Kevin MacLeod - F". AIMP's row
     under it shows the artist, so the line should be the title alone. Its template is not read yet.
     **Done when** A4's title line reads the track's title, as AIMP's does.
+110. **A4 opens 2 px shorter than AIMP's** (found by the A77 review, 2026-12-12). AIMP 5.40 opens A4
+    at 428x516; NullPlayer's `naturalSize` gives 428x514 (the window 424x504). Why is not found.
+    Unconfirmed: Bliss Dark SMod and Green meadow give 919x565 and 910x555 against 920x565 and
+    911x555 dragged in AIMP, which may be how the drag was read (the edge under Wine) rather than
+    a gap. **Done when** A4's least is 428x516, `testAnAutoHidePartTakesNoRoomInTheLeastSize`
+    updated, and the Bliss and Green 1 px settled one way or the other.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`

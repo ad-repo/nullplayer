@@ -33,12 +33,12 @@ final class AIMPSkinRuntime {
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
         AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places,
-                          maximized: Set(views.filter { $0.sizing.unmaximized != nil }.map { $0.formName ?? AIMPFormRole.mainForm }))
+                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)))
     }
 
     /// Where each form's window is, by form name, as the scripts read it.
     private var places: [String: CGRect] {
-        Dictionary(views.compactMap { view in view.scriptPlace.map { (view.formName ?? AIMPFormRole.mainForm, $0) } },
+        Dictionary(views.compactMap { view in view.scriptPlace.map { (view.scriptName, $0) } },
                    uniquingKeysWith: { first, _ in first })
     }
 
@@ -78,10 +78,10 @@ final class AIMPSkinRuntime {
     /// The counters an item's `Visibility` binding reads directly.
     private lazy var layoutCounters: Set<String> = Set(skin.index.byName.values.flatMap { element -> [String] in
         guard case .item(let item) = element else { return [] }
-        return item.gates.compactMap(\.source)
-    }.filter { name in
-        if case .counter? = skin.index.providers[name]?.kind { return true }
-        return false
+        return item.gates.compactMap(\.source).filter { name in
+            if case .counter? = skin.index.providers[name]?.kind { return true }
+            return false
+        }
     })
 
     /// The latest output levels and spectrum, drawn on the next animation frame.

@@ -218,7 +218,7 @@ final class AIMPSkinLayout {
 
     /// The window's least size as first measured (`leastWindowSize`): what `AutoHide` hides at that
     /// size reads hidden to the items bound to it.
-    private let leastWindow: CGSize?
+    let leastWindow: CGSize?
 
     /// `leastSize` of a window's `root`, measured twice: as written, then knowing that size, so a
     /// part bound to one `AutoHide` hides there takes its room. A4's compact player shows while its
@@ -729,23 +729,6 @@ final class AIMPSkinLayout {
     func hasOwnSize(_ item: AIMPSkinItem) -> Bool {
         let declared = [item.layout.size, item.layout.sizeMinimal].compactMap { $0 }
         return declared.contains { $0.width > 0 || $0.height > 0 } || flow.image(item.texture)?.hasPixels == true
-    }
-
-    /// Whether `AutoHide` lets the window shrink past `item`: it takes no room in `leastSize`. A4's
-    /// full player (`aimPlay_Full`, threshold 762) gives way to its compact one, and AIMP 5.40 opens
-    /// A4 at 428 px; counting it held the deck to 788. One its threshold never hides
-    /// (`decidesOwnVisibility`) still counts.
-    private func yieldsWhenSmall(_ item: AIMPSkinItem) -> Bool {
-        item.layout.autoHide && !(item.layout.autoHideThreshold != nil && item.decidesOwnVisibility)
-    }
-
-    /// Whether `AutoHide` hides `item` at the window's least size (`leastWindow`), by its threshold
-    /// across the window for a side panel or client, down it for a bar. One with no threshold is not
-    /// judged here.
-    private func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
-        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = item.layout.autoHideThreshold else { return false }
-        let across = item.layout.room == .across || item.layout.room == .shares
-        return Double(across ? window.width : window.height) < threshold
     }
 
     /// Whether `AutoHide` hides `item` in a parent `rect`: the parent is smaller than its

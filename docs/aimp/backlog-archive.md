@@ -851,4 +851,4 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   775x662 | 788x662 | 778x662; layout 4 928x619 | 788x662, cut off | 928x444 (row 107); layout 1
   428x234 | 788x212 | 428x234. Tests `testA4sPlaylistKeyAndLayoutsKeepTheDeckWideEnough`,
   `testAnAutoHidePartTakesNoRoomInTheLeastSize`, `testAFormsWindowStateReadsWhetherItIsMaximized`.
-  Left: rows 107–109.
+  Left: rows 107–110.

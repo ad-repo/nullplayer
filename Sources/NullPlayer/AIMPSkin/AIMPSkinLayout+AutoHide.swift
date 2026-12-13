@@ -1,0 +1,24 @@
+import CoreGraphics
+
+/// `AutoHide` at the least size: which parts take no room in a window's `leastSize`, and which of
+/// those the window's first measure (`leastWindow`) hides for the items bound to them.
+extension AIMPSkinLayout {
+    /// Whether `AutoHide` lets the window shrink past `item`: it takes no room in `leastSize`. A4's
+    /// full player (`aimPlay_Full`, threshold 762) gives way to its compact one, and AIMP 5.40 opens
+    /// A4 at 428 px; counting it held the deck to 788. One its threshold never hides
+    /// (`decidesOwnVisibility`) still counts. This is narrower than `stripRoom`'s `!autoHide` on
+    /// purpose: a strip's natural room drops every `AutoHide` strip, but a least size keeps a part
+    /// whose own binding shows it, since the threshold does not hide that part.
+    func yieldsWhenSmall(_ item: AIMPSkinItem) -> Bool {
+        item.layout.autoHide && !(item.layout.autoHideThreshold != nil && item.decidesOwnVisibility)
+    }
+
+    /// Whether `AutoHide` hides `item` at the window's least size (`leastWindow`), by its threshold
+    /// across the window for a side panel or client, down it for a bar. One with no threshold is not
+    /// judged here.
+    func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
+        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = item.layout.autoHideThreshold else { return false }
+        let across = item.layout.room == .across || item.layout.room == .shares
+        return Double(across ? window.width : window.height) < threshold
+    }
+}

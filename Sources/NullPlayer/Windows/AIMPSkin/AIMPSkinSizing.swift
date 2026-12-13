@@ -15,6 +15,8 @@ struct AIMPSkinSizing {
     var drag: (start: NSPoint, size: CGSize, right: Bool, bottom: Bool)?
     /// The size to go back to from maximized; nil while not maximized.
     private(set) var unmaximized: CGSize?
+    /// Whether the form is maximized (`toggleMaximized`); the script's `WindowState` reads it.
+    var isMaximized: Bool { unmaximized != nil }
     /// Where the window's top-left corner was before it maximized (screen points), to go back to.
     private var unmaximizedTopLeft: NSPoint?
     /// The width the view shown holds the window to (`AllowResizeByWidth` False: Bento's basic
