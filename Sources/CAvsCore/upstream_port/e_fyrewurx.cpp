@@ -190,8 +190,13 @@ void ParticlePool::update() {
     for (int i = active; i >= 0;) {
         Particle& p = particles[i];
         const int next = p.next;
-        p.x += static_cast<int>(static_cast<double>(p.vx) * seconds);
-        p.y += static_cast<int>(static_cast<double>(p.vy) * seconds);
+        // A particle that has outlived its life is released without moving: after a long gap
+        // (the component was disabled, so `last_time` is stale) its displacement can exceed
+        // `int`. Its jitter draws still happen so the random sequence matches the APE's.
+        if (elapsed < p.life - p.age) {
+            p.x += static_cast<int>(static_cast<double>(p.vx) * seconds);
+            p.y += static_cast<int>(static_cast<double>(p.vy) * seconds);
+        }
         p.x += (crt_rand() % 3 - 1) * 128;
         p.y += (crt_rand() % 3 - 1) * 128;
         p.age += elapsed;
