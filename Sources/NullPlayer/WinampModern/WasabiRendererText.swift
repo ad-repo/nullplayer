@@ -493,7 +493,6 @@ extension WasabiSceneRenderer {
         let run = WasabiTextMetrics.BitmapRun(definition: definition, colonWidth: colonWidth)
         let charWidth = run.charWidth
         let charHeight = run.charHeight
-        let positions = Self.bitmapGlyphPositions
         let space = spaceCell(in: sheet, of: definition, charWidth: charWidth, charHeight: charHeight)
         let width = run.width(of: text)
         var startX: CGFloat
@@ -543,7 +542,7 @@ extension WasabiSceneRenderer {
         for origin in [CGFloat.zero] + repeats {
             var x = startX + origin
             for character in text.lowercased() {
-                let (column, row) = character == " " ? space : positions[character] ?? space
+                let (column, row) = character == " " ? space : Self.bitmapGlyphCell(character) ?? space
                 // Top-left origin: `cropping(to:)` indexes pixel rows directly (see `bitmap(identifier:)`).
                 let cropRect = CGRect(x: CGFloat(column * charWidth), y: CGFloat(row * charHeight),
                                       width: CGFloat(charWidth), height: CGFloat(charHeight))
@@ -713,13 +712,23 @@ extension WasabiSceneRenderer {
     private static let bitmapGlyphPositions: [Character: (Int, Int)] = {
         let rows = [Array("abcdefghijklmnopqrstuvwxyz\"@"),
                     Array("0123456789….:()-'!_+\\/[]^&%,=$#"),
-                    Array("âöä?*")]
+                    Array("åöä?*")]
         var positions: [Character: (Int, Int)] = [:]
         for (row, characters) in rows.enumerated() {
             for (column, character) in characters.enumerated() { positions[character] = (column, row) }
         }
         return positions
     }()
+
+    /// The cell `character` draws from: its own, or else its letter without the accent — `é` is
+    /// `e`, as in Winamp's classic text font. Nil when neither has a cell (drawn as a space).
+    static func bitmapGlyphCell(_ character: Character) -> (Int, Int)? {
+        if let cell = bitmapGlyphPositions[character] { return cell }
+        let base = String(character).decomposedStringWithCompatibilityMapping.unicodeScalars
+            .filter { $0.properties.generalCategory != .nonspacingMark }
+        guard base.count == 1, let scalar = base.first else { return nil }
+        return bitmapGlyphPositions[Character(scalar)]
+    }
 
     /// The font NullPlayer's own surfaces draw with inside this skin.
     ///
