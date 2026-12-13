@@ -4,7 +4,7 @@
 enum SpectrumQualityMode: String, CaseIterable {
     case classic = "Classic"     // Soft bars in the skin's palette
     case enhanced = "Enhanced"   // Filled flowing curve with a glowing crest
-    case ultra = "Ultra"         // Dense rounded bars with bloom and reflection
+    case ultra = "Ultra"         // Dense rounded bars with bloom
     case flame = "Fire"          // GPU fire simulation driven by audio
     case cosmic = "JWST"         // Procedural nebula inspired by JWST Pillars of Creation
     case electricity = "Lightning" // GPU lightning storm driven by peak frequencies

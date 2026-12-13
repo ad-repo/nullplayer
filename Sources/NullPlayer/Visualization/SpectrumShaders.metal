@@ -6,7 +6,7 @@
 // with Catmull-Rom so every mode moves and reads continuously:
 // - Classic  (analyzer_classic_fragment): soft skin-palette bars
 // - Enhanced (analyzer_flow_fragment):    filled flowing curve with a glowing crest
-// - Ultra    (analyzer_ultra_fragment):   dense rounded bars, bloom and reflection
+// - Ultra    (analyzer_ultra_fragment):   dense rounded bars with bloom
 // Heights are anti-aliased at sub-pixel precision; that, not the frame rate,
 // is what keeps slow motion from stepping.
 // =============================================================================
@@ -190,7 +190,7 @@ fragment float4 analyzer_flow_fragment(
     return float4(color, 1.0);
 }
 
-// MARK: - Ultra: dense rounded bars with bloom and reflection
+// MARK: - Ultra: dense rounded bars with bloom
 
 static float3 ultraColor(float x) {
     float3 c0 = float3(1.00, 0.30, 0.45);   // bass: rose
@@ -214,10 +214,8 @@ fragment float4 analyzer_ultra_fragment(
     float s = params.pixelScale;
     int n = params.pointCount;
 
-    // Reflection only where there is room for it.
-    bool hasReflection = vp.y >= 90.0 * s;
-    float floorY = hasReflection ? round(vp.y * 0.16) : 0.0;
-    float span = vp.y - floorY;
+    // Bars stand on the window's bottom edge: the whole height is the analyzer.
+    float span = vp.y;
 
     int bars = clamp(int(vp.x / (3.5 * s)), 16, n);
     float pitch = vp.x / float(bars);
@@ -225,8 +223,7 @@ fragment float4 analyzer_ultra_fragment(
     float halfW = (pitch - gap) * 0.5;
     float radius = min(halfW, 2.0 * s);
 
-    bool mirrored = px.y < floorY;
-    float y = mirrored ? (floorY - px.y) : (px.y - floorY);
+    float y = px.y;
 
     int bar = min(int(px.x / pitch), bars - 1);
     float3 color = float3(0.0);
@@ -265,11 +262,6 @@ fragment float4 analyzer_ultra_fragment(
             float cap = clamp(0.5 - capD, 0.0, 1.0) * smoothstep(0.0, 0.03, peak / span);
             color = mix(color, mix(base, float3(1.0), 0.7), cap);
         }
-    }
-
-    if (mirrored) {
-        float fade = 1.0 - clamp(y / max(floorY, 1.0), 0.0, 1.0);
-        color *= 0.22 * fade * fade;
     }
 
     color = min(color * params.brightnessBoost, float3(1.0));
