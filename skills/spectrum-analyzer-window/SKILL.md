@@ -42,7 +42,7 @@ picked in Classic survives both (`WindowManager.seedClassicVisualizationDefaults
 |------|-------------|
 | **Classic** | Soft rounded bars (`barCount`) in a continuous gradient of the skin palette, thin gliding peak caps (fallback when no mode is saved) |
 | **Enhanced** | Filled flowing curve with a glowing crest line (mint → periwinkle across frequency) and a faint peak trace |
-| **Ultra** | Dense rounded bars (rose → violet → blue → cyan across frequency) with bloom, floating peak caps and a floor reflection |
+| **Ultra** | Dense rounded bars (rose → violet → blue → cyan across frequency) with bloom and floating peak caps, standing on the window's bottom edge |
 | **Fire** | GPU fire simulation with audio-reactive flame tongues (4 color styles) |
 | **JWST** | Deep space flythrough with 3D star field, JWST diffraction flares |
 | **Lightning** | GPU lightning storm with fractal bolts mapped to spectrum peaks (8 color schemes) |
@@ -75,7 +75,7 @@ is a shader decision, not CPU state. Its motion is covered by `AnalyzerCurveTest
   motion never steps. Don't quantize heights to rows — that is what made the old modes judder.
 - **Palette**: Classic reads `renderColorPalette`, always exactly 24 entries (0 = bottom, 23 = top;
   `setRenderPalette` truncates or pads), the same convention as the main window's CPU renderer. Enhanced and Ultra carry fixed palettes.
-- **Small views**: Ultra drops its reflection below 90 pt of height and sizes caps to the view;
+- **Small views**: Ultra sizes caps to the view;
   Enhanced hides its peak trace below ~40 pt. Enhanced samples the curve 16 times per pixel for a
   true crest distance, so it is in the fullscreen contents-scale cap with the other heavy shaders.
 
