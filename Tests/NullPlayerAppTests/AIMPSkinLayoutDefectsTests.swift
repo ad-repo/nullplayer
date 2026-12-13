@@ -165,6 +165,18 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         }
     }
 
+    /// Where no key is under it, a press on such an A-B key moves the window, as AIMP 5.40 does in
+    /// the gap between RealPlayer 11's Next and seek-back keys; Astra-205's switch, drawn the same
+    /// but run by its script, still takes it (AIMP 5.40 stops).
+    func testAnABKeyDrawnOnlyDisabledTakesNoClickInItsGaps() throws {
+        let realPlayer = try AIMPCorpusSkin.load("RealPlayer11.acs4")
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(realPlayer, size: try XCTUnwrap(AIMPSkinRenderer.naturalSize(realPlayer))))
+        XCTAssertNil(frame.target(at: CGPoint(x: 163, y: 433)))
+        let astra = try AIMPCorpusSkin.load("Astra-205.acs4")
+        let deck = try XCTUnwrap(AIMPSkinRenderer.frame(astra, size: try XCTUnwrap(AIMPSkinRenderer.naturalSize(astra))))
+        XCTAssertEqual(deck.target(at: CGPoint(x: 157, y: 402))?.name, "B2")
+    }
+
     /// A key whose pressed frame is drawn keeps its last frame as its hit mask (Akai CS-F33's RESET
     /// and tray keys, Equinox's power key, on `acMainExit`), as does one on no AIMP action (Союз-110's
     /// reel keys, hit on a disc).

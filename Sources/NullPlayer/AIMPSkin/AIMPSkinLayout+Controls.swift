@@ -583,6 +583,11 @@ extension AIMPSkinLayout {
             if isButton, count >= 4 { frame = perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3 }
             return (look(frame), [])
         }
+        // One bound to an AIMP action by its `Action` pin that draws nothing even pressed is no key
+        // at all: a press where no key is under it moves the window (AIMP 5.40: RealPlayer 11's
+        // A-B key, in the gaps of the transport row it lies over). Astra-205's switch, drawn the
+        // same but run by its script, takes the click.
+        if disabledLook, input.isActionKey, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame), []) }
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
         // switches, seven frames, the last blank).
         let blankMask = mask == count - 1 && image?.lastFrameBlank == true
