@@ -542,7 +542,7 @@ extension WasabiSceneRenderer {
         for origin in [CGFloat.zero] + repeats {
             var x = startX + origin
             for character in text.lowercased() {
-                let (column, row) = character == " " ? space : Self.bitmapGlyphCell(character) ?? space
+                let (column, row) = character == " " ? space : WasabiTextMetrics.glyphCell(character) ?? space
                 // Top-left origin: `cropping(to:)` indexes pixel rows directly (see `bitmap(identifier:)`).
                 let cropRect = CGRect(x: CGFloat(column * charWidth), y: CGFloat(row * charHeight),
                                       width: CGFloat(charWidth), height: CGFloat(charHeight))
@@ -696,38 +696,6 @@ extension WasabiSceneRenderer {
         let cell = ((28..<max(28, columns)).first(where: isBlank) ?? 29, 0)
         spaceCells[key] = cell
         return cell
-    }
-
-    /// Where each character sits in a bitmap-font sheet, as `(column, row)`.
-    ///
-    /// Winamp's sheet is three rows of glyphs. The accented row used to be appended to the second
-    /// one, which put it past column 32 — outside every real sheet, so those glyphs cropped out of
-    /// bounds and drew nothing.
-    ///
-    /// The space is not here: `spaceCell` finds the sheet's blank cell.
-    ///
-    /// Built once. It was built per call — a three-row `[Character]` array and the derived
-    /// dictionary, per string per frame — in the path a bitmap-font skin takes for every playlist
-    /// row.
-    private static let bitmapGlyphPositions: [Character: (Int, Int)] = {
-        let rows = [Array("abcdefghijklmnopqrstuvwxyz\"@"),
-                    Array("0123456789….:()-'!_+\\/[]^&%,=$#"),
-                    Array("åöä?*")]
-        var positions: [Character: (Int, Int)] = [:]
-        for (row, characters) in rows.enumerated() {
-            for (column, character) in characters.enumerated() { positions[character] = (column, row) }
-        }
-        return positions
-    }()
-
-    /// The cell `character` draws from: its own, or else its letter without the accent — `é` is
-    /// `e`, as in Winamp's classic text font. Nil when neither has a cell (drawn as a space).
-    static func bitmapGlyphCell(_ character: Character) -> (Int, Int)? {
-        if let cell = bitmapGlyphPositions[character] { return cell }
-        let base = String(character).decomposedStringWithCompatibilityMapping.unicodeScalars
-            .filter { $0.properties.generalCategory != .nonspacingMark }
-        guard base.count == 1, let scalar = base.first else { return nil }
-        return bitmapGlyphPositions[Character(scalar)]
     }
 
     /// The font NullPlayer's own surfaces draw with inside this skin.

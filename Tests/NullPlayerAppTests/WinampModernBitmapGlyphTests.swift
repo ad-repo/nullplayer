@@ -9,6 +9,10 @@ final class WinampModernBitmapGlyphTests: XCTestCase {
         XCTAssertEqual(cell("ü"), cell("u"))
     }
 
+    func testAnUppercaseAccentedLetterDrawsAsItsPlainLetter() {
+        XCTAssertEqual(cell("É"), cell("e"))
+    }
+
     func testTheSheetsOwnAccentedRowKeepsItsCells() {
         XCTAssertEqual(cell("å"), [0, 2])
         XCTAssertEqual(cell("ö"), [1, 2])
@@ -21,7 +25,8 @@ final class WinampModernBitmapGlyphTests: XCTestCase {
         XCTAssertNil(cell("日"))
     }
 
+    /// Lowercases first, as `drawBitmapText` does before it looks a glyph up.
     private func cell(_ character: Character) -> [Int]? {
-        WasabiSceneRenderer.bitmapGlyphCell(character).map { [$0.0, $0.1] }
+        WasabiTextMetrics.glyphCell(Character(character.lowercased())).map { [$0.0, $0.1] }
     }
 }
