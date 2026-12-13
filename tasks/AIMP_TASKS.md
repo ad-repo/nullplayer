@@ -90,9 +90,8 @@ corpus render sweep for the whole batch, not one sweep per row.
 8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
    55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
    land them together behind one sweep.
-9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 21, 22, 56,
-   29, 34, 35, 60, 13 (tint), 64 (strikeout), 19, 38, 40, 32, 86. One synthetic Wine test skin covers
-   22, 56, 34 and 64.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 34, 40, 32
+   (each needs a hover or a click in AIMP), 114, 115. Its first batch closed as A82–A92 (2026-12-13).
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57, M4.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
@@ -102,17 +101,18 @@ corpus render sweep for the whole batch, not one sweep per row.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
-under Wine: 20, 27, 32, 38, 40, 57, 85, 86, 96, 100, 104 and the synthetic-skin rows of block 9.
+under Wine: 20, 27, 32, 34, 40, 57, 85, 96, 100, 104, 114, 115. 32, 34 and 40 need input, which
+Wine takes only while the Mac is unlocked.
 Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
 
 ## Next
 
-### Not ranked by reach (93–110)
+### Not ranked by reach (93–115)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left.
+layouts) left; 113–115 are what block 9 (A82–A92) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -195,6 +195,25 @@ layouts) left.
     911x555 dragged in AIMP, which may be how the drag was read (the edge under Wine) rather than
     a gap. **Done when** A4's least is 428x516, `testAnAutoHidePartTakesNoRoomInTheLeastSize`
     updated, and the Bliss and Green 1 px settled one way or the other.
+113. **A `TextDisplay` with only a `Caption` is drawn, where AIMP draws nothing** (found closing
+    A84, 2026-12-13). A synthetic skin's two `TextDisplay`s with a `Caption`, a `Font` and no
+    binding or `Skin` showed "Strike Hxg" in NullPlayer and nothing in AIMP 5.40 (the same text as
+    captioned `Button`s drew in both). Corpus reach unmeasured. **Done when** the census counts such
+    displays and NullPlayer draws them as AIMP does.
+114. **Empty cover slots A86's rule leaves wrong** (2026-12-13). With no artwork:
+    AIMPshield's slot shows, in AIMP 5.40, an olive plate with a small logo and no PRESS arrow,
+    neither its frame 0 (a black plate with PRESS) nor the silver plate drawn before; AyonPlayerBlack's
+    "Album Art" card carries a gloss arc in AIMP that NullPlayer's opaque frame 0 now covers (at most
+    23 levels); Comfortable New AIO frames its triangle in a dark vignette box NullPlayer does not
+    draw. **Done when** each is traced to the skin's own pictures or to AIMP's.
+115. **Span pictures in shorter rects, and tiled ones** (left by A83, 2026-12-13). On a synthetic skin
+    (`scripts/aimp_test_skin.py`, `draw` flags 0) AIMP 5.40 tiles a tile-filled picture with spans at
+    its own size, spans unused, and draws a span picture in a rect shorter than it at its own size
+    from the near edge, past the far one. NullPlayer matched it after a change, but the corpus sweep
+    went 36 renders farther from AIMP, 2 closer (CLN White, GPjuicysiyah and LUMINESCENCE from exact
+    matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
+    the next step is the same synthetic pictures with flags 1.
+
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
@@ -270,6 +289,7 @@ split by parallel workers sharing one file.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread. See also Earlier items 3.
+    M5 does the same: AIMP 5.40 opens it light ("Use app settings"), NullPlayer dark (A89).
 83. **The first-run windows differ.** Xion Default Skin v0.8.7: AIMP docks the Equalizer under the
     main window, NullPlayer the playlist. Akai GX-R60 & Akai AM-U11 & Speakers: AIMP shows the
     playlist inside the deck's frame (2428 × 952 at 2×), NullPlayer the deck alone (2428 × 540).
@@ -285,10 +305,6 @@ split by parallel workers sharing one file.
     either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
     Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
     which read-out or skin key picks two-digit minutes is unread.
-86. **An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
-    album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
-    NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
-    unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
 89. **Find in Music Library opens the library but does not select the playing track** (CodeRabbit
     on #979; `acPlayableFileFindInML` 13 skins, `acPlaylistFindInML` 1). The key opens the library
     (`WindowManager.showMediaLibrary`, `AIMPSkinAudioEngineHost+Assigned`) and stops there, so the
@@ -340,9 +356,6 @@ split by parallel workers sharing one file.
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
     although no script owns them.
-13. **Texture tint by `ColorID`:** a texture resource can name a theme colour that AIMP tints it with;
-    NullPlayer draws it untinted. M5 (1246) shows its light panels behind its dark-theme text, so the
-    info window's title and the bottom bar's icons vanish.
 14. **Captions a script sets:** Telos's options form shows `@Lng:48;`, `@Lng:49;`, `@Lng:1;`; text a
     script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
     AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
@@ -361,19 +374,10 @@ split by parallel workers sharing one file.
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
     natural and minimum size of every skin using `laNone`, so it needs a corpus render sweep first.
-19. **Play-key glow on DS and Zelon:** NullPlayer draws a glowing ring around the play key where
-    AIMP 5.40's capture shows it dark (gate m9; predates the nine-frame key fix).
 20. **Unfocused list selection in AIMP mode:** the embedded library dims its selection while its
     window is not key, upstream's rule for every family but `.wal` (`UnfocusedSelection`). Whether
     AIMP 5.40 greys an unfocused selection is not yet checked under Wine; if it does not, `.aimp`
     joins `.winampModern` there.
-21. **Picture clipping leftovers** (CodeRabbit #6 round 2, D43/D44): clipping nine-slice and fixed
-    pieces to their rect brought 21 catalogue renders closer to AIMP 5.40 but 4 farther: Origami
-    (a gray strip AIMP draws is gone), Comfortable (a 2-px strip appears), Infinite (toolbar frame
-    lines become button frames) and AIMP Modern's playlist corner. Find the rule AIMP uses there.
-22. **Centred slider tracks' lit frame** (D41, not applied): drawing frame 1 along the centred
-    track fixes J.R Thunder Storm, Unfavourable and M.Jukebox but distorts J.River's cap, FL Skino's
-    volume and Unminable's 1-px volume bars; needs a rule that fits both.
 23. **Unverified under Wine** (CodeRabbit #6 round 2, not applied): a scripted counter's first run
     reading its default through `Module` (D12, turns Technics' amplifier knobs) and a follower
     animator showing its leader's own frame (D22, Sharp GF-777's antenna).
@@ -392,10 +396,6 @@ split by parallel workers sharing one file.
     no `Alignment` after the side bars); treating such items as top bars changed 11 other skins with
     no capture to judge them. Its playlist thumb draws ~70 px where AIMP keeps its own 31 px.
     Windows Media Player 12 SB's library glow now fades halfway (stretch rows); no capture.
-29. **Stretch-row seams and squeezing** (stretch rows, live pass 2026-11-29): a rect of fractional
-    height (Windows Media Player 8's thumb, 95.67 px) puts a piece boundary mid-pixel, leaving a 1-px
-    seam; round piece positions in `paint(_:stretching:down:in:)` (the column path too). Rects shorter
-    than the picture (IpplePlay, Silver grey) and tile-filled pictures are unverified against AIMP.
 30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
     window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
     snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
@@ -417,16 +417,13 @@ split by parallel workers sharing one file.
     stretch axis from the frame size, the image reader from the whole picture; reading them alike
     would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
     `button47`) to rows. Measure in AIMP 5.40 first.
+    All five are hover keys whose resting frame is clear (WMP12BS's `Button53`, 432×200 in four
+    108×200 frames, anchored top and bottom): only a hover in AIMP, in a window taller than its
+    design, can show the axis (2026-12-13).
 
-35. **Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
-    margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
-    it; keys inset by it as read. Read them signed and triage the renders.
 37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
     now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
     in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
-38. **Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
-    of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
-    Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.
 40. **K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
     pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
     capture.
@@ -511,13 +508,6 @@ split by parallel workers sharing one file.
     no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
     when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
     further from AIMP.
-56. **Centred slider tracks and rows against margins** (#874 review, 2026-12-03). A centred slider
-    track is drawn by its own lane (`AIMPSkinPainter+Controls`, the track's line stretched whole along
-    the slider), not by its stretch columns or the margins-stretch rule `AIMPSkinCanvas.paint` now
-    follows for other pictures; and stretch rows still give way to nine-slice margins while columns
-    no longer do. Both were tested in AIMP 5.40 only on keys and textures. **Done when** a synthetic
-    slider track (columns; margins along its length) and a tall scroll-bar picture with rows and
-    margins are drawn in AIMP 5.40 under Wine and NullPlayer matches.
 57. **Windows docked to the right of a main form that changes width** (#879 review, 2026-12-03). A
     fixed main form now narrows and widens with its docked forms (Himera: 1261 ↔ 907 as its playlist
     key closes and opens the docked playlist), and a sizable one with its pages (Bento's views), but
@@ -543,18 +533,6 @@ split by parallel workers sharing one file.
     raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
     it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
     Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
-60. **Other controls whose picture is bigger than they are every way** (#892, 2026-12-04). Keys
-    (`AIMPSkinPainter.ownSizeRect`) and, since #892, animators draw such a picture at its own size,
-    as AIMP 5.40 does. A census of the 745 crawl skins finds the same shape on other classes, still
-    squeezed into their declared rect: `DigitsDisplay` 29 controls, `StateDisplay` 11, `Gauge` 9
-    (Antares v1.7's VU needles, 222x220 frames on 184x190 gauges), `Panel` 9, `Switch` 5 and a few
-    more. Animators with a `Size` of 0 are left as they are (Telefunken Magnetophon 77's 1x1
-    `AnimatorLeft`). The two classes grow by different routes (#892 review): a key keeps its
-    declared rect and the painter and its hit target grow it, an animator is placed grown by the
-    layout; one predicate deciding it in the layout, its geometry moved out of the painter, would let
-    `drawKey`, the hit rect and the mask all read the placed rect. **Done when** each class is checked
-    against AIMP 5.40, those AIMP draws whole are drawn so through one layout rule, and no
-    capture-matched window is further from AIMP.
 61. **A library window's group pane and search box show the window's border texture** (Sento EQ
     fix, 2026-12-07). In the probe's render of FLAT DARK v2.1.2's `LibraryFrame`, nothing fills the
     group-tree pane or its search box, so the window texture shows through: black before, accent
@@ -563,10 +541,6 @@ split by parallel workers sharing one file.
     border (`out/review-896/fam/act3` captures, active and inactive). The live app hosts
     NullPlayer's browser there (round-4 item 1), which may cover it. **Done when** the live
     FLAT DARK library shows no texture through the pane, as AIMP's capture does.
-64. **Strikeout is not drawn** (left from A51 and A54, 2026-11-30): AIMP 5.40 under Wine draws font
-    style bit 8 as strikeout (a test skin, `Tahoma,…,17,8`); NullPlayer draws italic, bold and
-    underline only. **Done when** a flat font with bit 8 draws struck through, checked against that
-    test skin.
 65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
     them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
     matches an AIMP 5.40 capture of the small view.
