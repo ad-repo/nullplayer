@@ -77,17 +77,23 @@ Three rules, all of them measured on Ujola Cat, all of them engine-wide:
   See *The analyzer runs its own FFT* below. This bullet used to say "map it through
   `visByte(forMagnitude:)`, because `spectrumLevels` is a linear FFT magnitude". That premise was
   false and cost two corrections: the array is already logarithmic *and* already saturating.
-- **`bandwidth` picks the band *count*.** `wide` is 19 bands, `thin` up to 75, each collapsed from the
-  tap by max-per-bucket and clamped so a bar is at least 1px wide. It used to pick only the bar
-  *thickness* while the bars stayed one per FFT bin, so every skin drew the same 64 hairlines — and
-  silently dropped the top 11 of the tap's 75 bands. Bars are laid out on **whole pixels**: at a
-  fractional slot the 1px gap antialiases into a smear and a `wide` row reads as one solid block.
-  **Only `wide` gets the gap; `thin` bars abut** (B264): 75 bands leave a 1–2px slot, where the gap
-  ate whole bars and drew an irregular comb (cPro__KAO). **Any row whose slot is under 3px abuts too**,
-  `wide` included: the gap would leave 1px bars. Würlitzer's dome is a 36px `wide` box (1.9px slots)
-  under a 2px-pitch dot-grid overlay, and a 1px bar shows only where it lands on a hole; the slot
-  drifts against the grid, so bands 1–8 sat on the metal and the left half of the analyzer never lit
-  while measuring 0.6 (`WINAMP_MODERN_VIS_FRAMES=4`). The colour ramp's slices sit on whole pixels
+- **`bandwidth` picks roughly the band *count*.** `wide` asks for 19 bands, `thin` for 75. It used
+  to pick only the bar *thickness* while the bars stayed one per FFT bin, so every skin drew the same
+  64 hairlines — and silently dropped the top 11 of the tap's 75 bands.
+- **Every bar in a row is the same width (#981).** `WasabiBuiltInVisRenderer.analyzerColumns` rounds
+  the box's slot to a **whole-pixel pitch** and fits as many bars as the box holds, the row centred.
+  Cutting the box into exactly 19 or 75 fractional slots and rounding each edge drew bars of two
+  widths side by side, and the row drifted off any bar grid the artwork paints behind it: Quinto's
+  126px box paints 18 bars of 5px on a 7px pitch, and 19 bands of 6.63px never lined up with it. So
+  the count is the box's, not `bandwidth`'s: Quinto draws 18, Big Bento's 144px `thin` box 72. The
+  `{0000000A}` holder's analyzer uses the same row at a ~6pt pitch.
+- **The gap is a quarter of the pitch**, split evenly either side of the bar (Winamp's classic 3px bar
+  and 1px gap at a 4px pitch; Quinto's 5px and 2px at 7). **`thin` bars abut** (B264): a gap at its
+  1–2px pitch ate whole bars and drew an irregular comb (cPro__KAO). **Any row under a 3px pitch
+  abuts too**, `wide` included: the gap would leave 1px bars. Würlitzer's dome is a 36px `wide` box
+  under a 2px-pitch dot-grid overlay; at 1.9px slots its bars drifted against the grid, so bands 1–8
+  sat on the metal and the left half of the analyzer never lit while measuring 0.6
+  (`WINAMP_MODERN_VIS_FRAMES=4`). At a 2px pitch it draws 18 bars on the grid. The colour ramp's slices sit on whole pixels
   too (`WasabiVisStyle.rampSlice`) — fractional slice edges drew a dark seam between every one of Big
   Bento's 16 bands. Both rules are pure statics with tests in `WinampModernB73Tests`; the render
   sweep cannot see them, since the harness draws no bars without audio.
@@ -326,7 +332,7 @@ checking `WM-VIS-STALL` first — two sessions have now done exactly that.
 
 Reported live on Big Bento Modern, worse at `bandwidth="thin"`, and **two** causes stacked under one
 symptom. The bandwidth clue pointed at geometry and that hypothesis was wrong: it was reported at
-`wide` too, where 19 bands in 144px is a 7.6px slot and nothing abuts.
+`wide` too, where 19 bands in 144px was a 7.6px slot and nothing abuts.
 
 1. **Parked caps.** `peaks[index] = max(bar, peaks - peakStep)` over a clipped input latches every
    band to the identical 1.0 and then bleeds off at 0.35–2.4/s, so the caps sat along the top of the
