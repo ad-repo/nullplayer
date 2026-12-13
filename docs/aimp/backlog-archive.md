@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A93.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A96.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1050,3 +1050,37 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   changes 18 renders, none of Origami, Comfortable, Infinite or AIMP Modern. Of the two with
   captures, W8 Dark goes closer unclipped and WZP SilverchromeHD farther: no rule to change.
   Comfortable's remaining gap, its cover box, is row 114.
+- **A93. Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
+    stretch axis from the frame size, the image reader from the whole picture; reading them alike
+    would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
+    `button47`) to rows. Measure in AIMP 5.40 first.
+    All five are hover keys whose resting frame is clear (WMP12BS's `Button53`, 432×200 in four
+    108×200 frames, anchored top and bottom): only a hover in AIMP, in a window taller than its
+    design, can show the axis (2026-12-13).
+  Closed 2026-12-13, fixed: spans that fit down a picture and not across one of its frames are its
+  rows (`AIMPSkinImage.stretchRows`, measured against the frame's width, not the strip's). AIMP
+  5.40, WMP 12 BS opened 669×815 (its saved `Position`, `AIMP_KEEP_STATE`) on its Now Playing page
+  (the `AnaGroup` key): hovering `Button53`, a 634-px key, draws its glyph at (64, 370)–(118, 425),
+  54×55, its own size. NullPlayer's render of the same state, page and hover draws it in exactly that
+  box (54×176 before). No resting render in the corpus changes; the five pictures are hover keys.
+  Test `testAStretchedCentredPictureIsDrawnOverTheWholeRect` (its tall-strip check fails without).
+- **A94. Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
+    key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
+    transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
+  Closed 2026-12-13, fixed: in AIMP 5.40 a drag from the gap between RealPlayer 11's Next and
+  seek-back keys moves the window, stopped or playing; the A-B key does not take it. A key bound to an
+  AIMP action by its `Action` pin that draws nothing at rest or pressed now offers no click target
+  (`AIMPSkinLayout+Controls`), so the keys under it keep theirs and a gap moves the window: live in
+  the debug build, a 40-px drag from the gap moves it 40 px. Not a key run by its script that looks
+  the same: Astra-205's switch B2 (four frames, blank but the fourth, `OnMouseDown`) stopped
+  playback in AIMP 5.40 when clicked, and keeps its click. Kvadro Light's Close, which a first count
+  took for the same case, is drawn at rest and hit on its pixels. In the corpus the rule reaches the
+  A-B key of RealPlayer 10/11/12/15, WMP 11 Beta, 11, 12 BS, 12 Beta X and 12 Basit, and WinPlay
+  Glass's two. Test `testAnABKeyDrawnOnlyDisabledTakesNoClickInItsGaps` (fails without).
+- **A95. K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
+    pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
+    capture.
+  Closed 2026-12-13, not reproduced: in AIMP 5.40 K-2's ПОИСК knob draws the same, pixel for pixel,
+  with the pointer resting inside it left, right, above and below, as with the pointer away (a click
+  on its 30/17 switch changed the deck, so input was reaching AIMP). NullPlayer also draws it the
+  same under the pointer (`testAKeysHitMaskIsNotItsHotFrame`).

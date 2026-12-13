@@ -90,8 +90,8 @@ corpus render sweep for the whole batch, not one sweep per row.
 8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
    55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
    land them together behind one sweep.
-9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 34, 40, 32
-   (each needs a hover or a click in AIMP), 114, 115. Its first batch closed as A82–A92 (2026-12-13).
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 113, 114,
+   115. Closed as A82–A92, then its input half (34, 32, 40) as A93–A95 (2026-12-13).
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57, M4.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
@@ -101,8 +101,8 @@ corpus render sweep for the whole batch, not one sweep per row.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
-under Wine: 20, 27, 32, 34, 40, 57, 85, 96, 100, 104, 114, 115. 32, 34 and 40 need input, which
-Wine takes only while the Mac is unlocked.
+under Wine: 20, 27, 57, 85, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
+the Mac is unlocked.
 Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
 
 ## Next
@@ -405,28 +405,14 @@ split by parallel workers sharing one file.
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-32. **Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
-    key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
-    transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
 33. **MMD3 Rainbow's ColorThemesFrame is 25 px short** (layout round, 2026-11-29): NullPlayer opens it
     215x169, AIMP 5.40 at 215x194 (as its EqualizerFrame). Its `ColorThemesFrameButoon` (laClient,
     `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
     SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
     counted in the form's height (169 + 25 = 194 if it is not); unmeasured.
-34. **Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
-    stretch axis from the frame size, the image reader from the whole picture; reading them alike
-    would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
-    `button47`) to rows. Measure in AIMP 5.40 first.
-    All five are hover keys whose resting frame is clear (WMP12BS's `Button53`, 432×200 in four
-    108×200 frames, anchored top and bottom): only a hover in AIMP, in a window taller than its
-    design, can show the axis (2026-12-13).
-
 37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
     now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
     in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
-40. **K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
-    pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
-    capture.
 41. **Height of width-fixed decks** (live pass 5): a top item spanning the window with
     `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
     in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
