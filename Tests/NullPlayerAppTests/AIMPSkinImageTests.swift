@@ -358,6 +358,40 @@ final class AIMPSkinImageTests: XCTestCase {
         func alpha(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 3] }
         XCTAssertEqual((0..<59).filter { alpha($0) != 255 }, [], "every whole row inside the rect is opaque")
         XCTAssertLessThan(alpha(59), 255, "row 59 is half inside the rect")
+        XCTAssertGreaterThan(alpha(59), 0, "row 59 is half drawn, not left empty")
+    }
+
+    /// At a fractional scale pieces still meet on whole device pixels: at 1.5 a boundary on skin row
+    /// 5 is device row 7.5, a seam through an opaque picture.
+    func testStretchPiecesAtAFractionalScaleLeaveNoSeam() throws {
+        let image = Self.ase(width: 4, height: 20, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 2, 10, 2], fill: 1) { _, y in y < 5 ? 10 : y < 12 ? 20 : 30 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 6, height: 60, bitsPerComponent: 8, bytesPerRow: 6 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1.5, y: -1.5)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 4, height: 40))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        XCTAssertEqual((0..<60).filter { bytes[$0 * 6 * 4 + 3 * 4 + 3] != 255 }, [], "every device row is opaque")
+    }
+
+    /// A boundary that would round past the rect's edge stays where it falls: a 10-row picture with
+    /// spans at rows 1 and 9 in a rect from 0.625 to 8.75 drew its middle to row 9, past the edge.
+    func testARoundedBoundaryStaysInsideTheRect() throws {
+        let image = Self.ase(width: 4, height: 10, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [1, 1, 9, 1], fill: 1) { _, _ in 20 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 10, bitsPerComponent: 8, bytesPerRow: 4 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 10)
+        context.scaleBy(x: 1, y: -1)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0.625, width: 4, height: 8.125))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func alpha(_ y: Int) -> UInt8 { bytes[y * 4 * 4 + 2 * 4 + 3] }
+        XCTAssertLessThan(alpha(8), 255, "row 8 is three quarters inside the rect")
+        XCTAssertGreaterThan(alpha(8), 0)
+        XCTAssertEqual(alpha(9), 0)
     }
 
     /// A glass blurs as AIMP 5.40's measured: Himera 1.1's `BlurLevel` 6 running line sigma 0.6, its
