@@ -36,6 +36,9 @@
 - **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
   side; on skins that paint a bar grid behind the analyzer, such as Quinto, the bars now line up
   with it (#981).
+- **Modern skins keep their rounded window corners.** XENERGY1 drew small dark triangles in its top
+  corners and, with the EQ drawer open, a teal strip under the player; S3, S7Reflex, Big Bento and
+  other skins whose corners were a pixel or two square now round off as drawn (#982).
 - **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
   stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.

@@ -485,6 +485,21 @@ final class WasabiResourceCache {
         alphaMask(key: "alphaid:" + bitmapID.lowercased()) { bitmap(identifier: bitmapID)?.image }
     }
 
+    /// A cut silhouette's shape: wherever it reaches half its own strongest alpha. A silhouette is a
+    /// mask, so its opacity is the author's ink, not coverage: XENERGY1 draws its corner silhouettes
+    /// at a flat alpha 95, which half of full coverage would not cut at all (#982). One drawn at full
+    /// opacity keeps the half-coverage edge it always had.
+    func cutMask(bitmapID: String) -> CGImage? {
+        guard !isTornDown else { return nil }
+        let key = "cut:" + bitmapID.lowercased()
+        if let cached = regionMasks[key] { return cached }
+        guard let artwork = bitmap(identifier: bitmapID)?.image,
+              let image = Self.binaryMask(of: artwork, scaledToStrongest: true, inside: { _, alpha in alpha >= 128 })
+        else { return nil }
+        cacheMask(image, key: key)
+        return image
+    }
+
     private func alphaMask(key: String, artwork: () -> CGImage?) -> CGImage? {
         guard !isTornDown else { return nil }
         if let cached = regionMasks[key] { return cached }
@@ -500,9 +515,11 @@ final class WasabiResourceCache {
     }
 
     /// A one-byte-per-pixel clip mask of `source`: 255 where `inside(red, alpha)` holds, else 0.
+    /// `scaledToStrongest` hands `inside` each alpha scaled so the image's strongest reads 255.
     /// Row 0 of a bitmap context's data is the image's *top* row, so the rows are written bottom-up:
     /// the mask has to arrive pre-flipped to survive the y-flipped scene context.
-    private static func binaryMask(of source: CGImage, inside: (UInt8, UInt8) -> Bool) -> CGImage? {
+    private static func binaryMask(of source: CGImage, scaledToStrongest: Bool = false,
+                                   inside: (UInt8, UInt8) -> Bool) -> CGImage? {
         let width = source.width
         let height = source.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
@@ -513,12 +530,15 @@ final class WasabiResourceCache {
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
             context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
+        let strongest = scaledToStrongest ? Int(stride(from: 3, to: rgba.count, by: 4).lazy.map { rgba[$0] }.max() ?? 0) : 255
+        guard strongest > 0 else { return nil }
         var mask = [UInt8](repeating: 0, count: width * height)
         for row in 0..<height {
             let sourceRow = height - 1 - row
             for column in 0..<width {
                 let offset = (sourceRow * width + column) * 4
-                if inside(rgba[offset], rgba[offset + 3]) { mask[row * width + column] = 255 }
+                let alpha = UInt8(Int(rgba[offset + 3]) * 255 / strongest)
+                if inside(rgba[offset], alpha) { mask[row * width + column] = 255 }
             }
         }
         guard let provider = CGDataProvider(data: Data(mask) as CFData) else { return nil }

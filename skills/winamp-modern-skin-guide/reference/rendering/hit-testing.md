@@ -320,13 +320,16 @@ drawer *behind* the player in `main/normal`, and the drawer's two 350 and 251 px
 followed by the `player.main` group's `sysregion="1"` — subtracting every negative layer cut away
 the left third of the window (**31,289 px, 16.6%** of the layout).
 
-**A group's own cut-out is not undone from inside it** (B110, 2026-09-03). The restore above crosses
-*groups* — S7Reflex's silhouettes are layers inside `player.normal.drawer` and the `sysregion="1"`
-that puts the window back is the sibling `player.main` group declared after it — and that is the only
-shape it takes in the corpus. Siblings **inside one group** are describing one shape between them, so
-an additive object whose parent also holds a negative one restores nothing.
+**A `-2` cut is never restored** (#982, 2026-12-13; it replaced B110's narrower "a group's own
+cut-out is not undone from inside it"). The restore above is S7Reflex's `-1` drawer silhouettes put
+back by the later `player.main` group. Every `-2` in the corpus is a corner or edge silhouette, the
+window's outline, and every later fill that put one back was a defect, so `regionCuts` moves `-2`
+cuts after every fill, in their own order. XENERGY1's `player.main` art (`window/main.png`, square
+and opaque at its top corners) is declared after the standard frame's `-2` corner silhouettes, and it
+drew them as dark triangles. Big Bento's, S3's and S7Reflex's top corners follow their silhouettes
+the same way; Leviathan loses a one-pixel fringe along its round bottom edge.
 
-Ebonite's standard frame is the measured case, and the reason this rule exists. `wasabi.frame.dummy`
+Ebonite's standard frame is the case that first showed it (B110). `wasabi.frame.dummy`
 carries four `sysregion="-2"` strips that cut the client window down to *exactly* the opening in the
 frame window the skin lays over it — top 30, left 10, right 17, bottom 30, that frame's inner rect to
 the pixel — and beside them a `sysregion="1"` backdrop layer, `inner`, whose box (`x="11" y="17"
@@ -338,12 +341,18 @@ moves, `Shield_Amp/opensource_notifier` by 125 px, and in the same direction —
 group is `sysregion="1"` and declared after the three `-2` corner silhouettes, so it had been squaring
 off the notifier's rounded corners by a pixel of feathering.
 
-**The cut is binary, at half coverage.** A region is a shape, not a translucency — Win32's own is —
-and a skin is entitled to hand over a silhouette that is neither opaque nor clear. Ebonite cuts its
-four frame strips with `wasabi.frame.dummybg`, a crop of the window's own *background texture* at
-alpha 179; as coverage that left the border of every framed window at 30% opacity, which reads as a
-rendering fault rather than as a shape. Half coverage is also the midpoint of an anti-aliased edge,
-so a rounded corner lands where the artwork draws it.
+**The cut is binary, at half the silhouette's own strongest alpha** (#982; it was half of full
+coverage). A region is a shape, not a translucency — Win32's own is — and a skin is entitled to hand
+over a silhouette that is neither opaque nor clear. Ebonite cuts its four frame strips with
+`wasabi.frame.dummybg`, a crop of the window's own *background texture* at alpha 179; as coverage
+that left the border of every framed window at 30% opacity, which reads as a rendering fault rather
+than as a shape. Half is also the midpoint of an anti-aliased edge, so a rounded corner lands where
+the artwork draws it. Measured against its own strongest pixel (`cutMask`), a silhouette drawn at
+full opacity cuts exactly as before, and a faint one is still the whole shape: XENERGY1's corner
+silhouettes are a flat alpha 95, and MusicshowB_version's `dummybg` (Ebonite's idiom) is 87, and
+neither cut anything. Cutting at **any** alpha instead was measured and rejected: it took one more
+anti-aliased pixel off the corners of 186 skins (806 images); this rule moved 24 (92), each a corner
+or MusicshowB's frame strips.
 
 **A window is never shrunk by additions alone.** Winamp builds the region up from nothing; here it
 starts as the window's own rect and a layout that declares no negative `sysregion` keeps the
@@ -396,6 +405,13 @@ wrapper's box the seeded rect still stands. Two broader versions were measured a
 the whole window by its positive declarations moved 87 corpus images, and counting leaves only
 (not `background` groups) still erased Formamp's and Ebonite's client areas. The shipped rule moved
 none.
+
+**A group restores what it holds, not its box** (#982, 2026-12-13). Every positive, artwork-less
+group other than a standard frame puts back its leaves (as below), not its rect — the wrapper rule
+next without its pre-pass clear. XENERGY1's `player.normal.drawer.shadow` is a `sysregion="1"`
+group of two wholly clear layers that its script shows under the player when the config drawer
+opens; as a box it restored a 601x15 band the drawer's `-1` silhouettes had cut, and the drawer's
+teal texture showed below the player. No default-state image in the corpus moved.
 
 **A wrapper restores a leaf's artwork shape, not its box** (B429, 2026-11-11). heart_'s `player.main` holds the heart as one 310x280 layer with clear corners above the lobes; restored as a box it put the player back over the config drawer's background texture, which the drawer's own `sysregion="-1"` silhouettes had just cut, and a teal slab showed behind the heart. A leaf with a stretched bitmap contributes that bitmap's shape, wherever it has **any** alpha (`WasabiRegionMark`, `alphaMask(bitmapID:)`; half coverage cut the corners and shadows of XENERGY1, heart_'s frames and intellidesign's notifier); tiled and centred leaves keep their box. Corpus render compare (2026-11-11): heart_'s slab, S7Reflex's drawer wedge outside its player art, RODE_3_Lite's vistudio (style numbers and close box no longer under a white box), Freddy_vs_Jason's status bar and the rounded corners of wTunes and Lou_Reed now follow the artwork; a leaf without one still counts as its box.
 
