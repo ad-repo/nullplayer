@@ -15,6 +15,8 @@ struct AIMPSkinSizing {
     var drag: (start: NSPoint, size: CGSize, right: Bool, bottom: Bool)?
     /// The size to go back to from maximized; nil while not maximized.
     private(set) var unmaximized: CGSize?
+    /// Whether the form is maximized (`toggleMaximized`); the script's `WindowState` reads it.
+    var isMaximized: Bool { unmaximized != nil }
     /// Where the window's top-left corner was before it maximized (screen points), to go back to.
     private var unmaximizedTopLeft: NSPoint?
     /// The width the view shown holds the window to (`AllowResizeByWidth` False: Bento's basic
@@ -22,6 +24,9 @@ struct AIMPSkinSizing {
     private(set) var fixedWidth: CGFloat?
     /// The width the pages shown drew at when last measured (`apply`).
     private var shownWidth: CGFloat?
+    /// The natural width last measured: `minimum.width` once a turn has taken the shown width as the
+    /// least, so a repeat measure is compared with this, not with it.
+    private var naturalWidth: CGFloat
     /// The skin's own limits (`AIMPSkinIndex.Sizing`): the largest it lets the form grow, a side 0
     /// four times the natural one, and the sides it locks at the natural size.
     private var skinMaximum: CGSize?
@@ -60,12 +65,14 @@ struct AIMPSkinSizing {
         self.minimum = minimum
         self.edge = edge
         canvas = minimum
+        naturalWidth = minimum.width
     }
 
     /// Sizes the form `formName` (nil: the main form) of `skin`, or the unskinned panel: its natural
     /// size, else for a form the user may size the size they last gave it (`saved`), else the skin's own.
     mutating func load(_ skin: AIMPSkin?, form formName: String?, saved: CGSize? = nil) {
         minimum = skin?.naturalSize(form: formName) ?? AIMPSkinMainView.unskinnedSize
+        naturalWidth = minimum.width
         let declared = skin?.index.sizing[formName ?? ""]
         edge = declared?.edge
         skinMaximum = declared?.maximum
@@ -284,10 +291,20 @@ struct AIMPSkinSizing {
         // moves its least height: the window grows by it, or gives it back.
         let grown = natural.height - minimum.height
         let widthMoved = shown != before || fixed != fixedWidth
-        guard widthMoved || grown != 0 else { return false }
-        if shown > 0 { natural.width = shown }
+        // A turn that moves only the natural width (A4's third layout to its fourth, 775 to 928 px)
+        // takes it too.
+        let widthChanged = natural.width != naturalWidth
+        guard widthMoved || grown != 0 || widthChanged else { return false }
+        naturalWidth = natural.width
+        // Only a turn that moves the pages' width takes it as the least width. Otherwise the natural
+        // width stands: A4's pages measure 69 px side by side, and taking that held its deck to 276
+        // px (four times it) once its playlist key hid the playlist, too narrow to show the key again.
+        if widthMoved, shown > 0 { natural.width = shown }
         minimum = natural
         fixedWidth = fixed
+        // A maximized form keeps its screen-sized canvas and the size to restore through a turn that
+        // moves only its natural width: the limits change, the window does not.
+        if unmaximized != nil, !widthMoved, grown == 0 { return true }
         // A turn that moves only the least height keeps the width the user gave it.
         canvas = clamped(CGSize(width: widthMoved ? natural.width : canvas.width, height: max(canvas.height + grown, natural.height)))
         unmaximized = nil

@@ -135,6 +135,10 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    (or one with no `Alignment`) its height. Beside a picture client and a dock site's `SizeMinimal`,
    a side strip adds its width to theirs (Himera: 885 + 354 + 22 = 1261); a dock site whose form
    starts hidden or undocked adds nothing (`AIMPSkinLayout.siteHolds`). A `laNone` item lies over the room and adds none. A
+   part `AutoHide` hides when the window is small adds nothing to the least size, and a part bound
+   to show while it is hidden adds its room when the least size, measured once without, is under
+   its threshold (`AIMPSkinLayout.leastWindowSize`; AIMP 5.40: A4 428x516, its full player hidden
+   below 762 and its compact one shown; Bliss Dark SMod 920x565, its switcher shown above 908). A
    docked panel with no texture, only a `SizeMinimal`, is not counted: a known gap
    (`tasks/AIMP_TASKS.md` row 55; counting them too double-counted Tunes' library and W8 Dark's
    alternate title bars). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`

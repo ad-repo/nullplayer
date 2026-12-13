@@ -86,6 +86,34 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(next.canvas, CGSize(width: 1800, height: natural.height))
     }
 
+    /// A page turn that moves the pages' width takes the shown width as the least, and a repeat of the
+    /// same measure changes nothing: the least width stays the shown one, the deck keeps its width.
+    func testARepeatedPageTurnKeepsTheDeckWidth() {
+        var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 8)
+        _ = sizing.apply(.pages(natural: CGSize(width: 100, height: 50), shownWidth: 150, startWidth: 100, fixedWidth: nil, collapsed: nil))
+        XCTAssertEqual(sizing.minimum.width, 150)
+        sizing.canvas = CGSize(width: 500, height: 50)
+        XCTAssertFalse(sizing.apply(.pages(natural: CGSize(width: 100, height: 50), shownWidth: 150, startWidth: nil, fixedWidth: nil, collapsed: nil)),
+                       "the same pages again")
+        XCTAssertEqual(sizing.minimum.width, 150)
+        XCTAssertEqual(sizing.maximum.width, 600)
+        XCTAssertEqual(sizing.canvas.width, 500)
+    }
+
+    /// A maximized form whose least width changes (a layout key widened the pages, nothing shown moved)
+    /// keeps its screen-sized canvas and the size to restore.
+    func testAMaximizedFormKeepsItsCanvasThroughALeastWidthChange() {
+        var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 8)
+        _ = sizing.apply(.pages(natural: CGSize(width: 100, height: 50), shownWidth: 100, startWidth: nil, fixedWidth: nil, collapsed: nil))
+        _ = sizing.toggleMaximized(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), scale: 1, from: .zero)
+        let maximized = sizing.canvas
+        XCTAssertTrue(sizing.isMaximized)
+        _ = sizing.apply(.pages(natural: CGSize(width: 200, height: 50), shownWidth: 100, startWidth: nil, fixedWidth: nil, collapsed: nil))
+        XCTAssertTrue(sizing.isMaximized, "still maximized")
+        XCTAssertEqual(sizing.canvas, maximized)
+        XCTAssertEqual(sizing.minimum.width, 200)
+    }
+
     /// A maximum but both sides locked: fixed, as AIMP keeps Glass Elegant.
     func testAFormLockingBothSidesStaysFixed() throws {
         let locks = #"<property name="SizeMaximal" value="600,500"/><property name="AllowResizeByWidth" value="False"/>"#

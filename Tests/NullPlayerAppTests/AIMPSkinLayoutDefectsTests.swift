@@ -531,6 +531,68 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, start)
     }
 
+    /// A4's playlist key hides its docked playlist: the deck keeps its width and gives back the
+    /// playlist's height (AIMP 5.40: 428x516 → 428x234), and each of its skin-settings layouts
+    /// (`Theme_Style`) widens it to what that layout needs. NullPlayer took its pages' 69-px width
+    /// as the least, held the deck to 276x212, the key cut off, and no layout widened it again.
+    @MainActor func testA4sPlaylistKeyAndLayoutsKeepTheDeckWideEnough() throws {
+        let skin = try AIMPCorpusSkin.load("A4.acs5")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
+        let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: size))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        runtime.start()
+        let start = view.sizing.canvas
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: start, host: AIMPSkinHostState(player: .probe), state: runtime.state))
+        let key = try XCTUnwrap(frame.targets.first { $0.name == "ButtonPlaylistHide2" })
+        view.activate(key, at: .zero)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: start.width, height: 234))
+        view.activate(key, at: .zero)
+        XCTAssertEqual(view.sizing.canvas, start)
+        for style in [1, 2, 3] {
+            runtime.setCounter("Theme_Style", to: style)
+            let least = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin, state: runtime.state))
+            XCTAssertGreaterThanOrEqual(view.sizing.canvas.width, least.width, "layout \(style)")
+        }
+    }
+
+    /// A part `AutoHide` hides when the window is small takes no room in its least size, and a part
+    /// bound to show while it is hidden takes its room only when the least size is below its
+    /// threshold. AIMP 5.40: A4 (full player hidden below 762 px, its compact one shown) opens at
+    /// 428x516, where NullPlayer held it to 788; Bliss Dark SMod (caption switcher hidden below
+    /// 908) and Green meadow drag no smaller than 920x565 and 911x555. A4 opens 2 px shorter than
+    /// AIMP's (tasks/AIMP_TASKS.md row 110); this holds the sizes NullPlayer gives now.
+    func testAnAutoHidePartTakesNoRoomInTheLeastSize() throws {
+        for (name, size) in [("A4.acs5", CGSize(width: 428, height: 514)), ("Bliss Dark SMod.acs4", CGSize(width: 919, height: 565)),
+                             ("Green meadow v1.0.5.acs4", CGSize(width: 910, height: 555))] {
+            XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name)), size, name)
+        }
+    }
+
+    /// A client with an `AutoHideParentSizeThreshold` in a vertical (`ldVertical`) parent is judged by
+    /// the parent's height, as `autoHides` judges it when it lays the parent out: a 100x400 window keeps
+    /// it shown at threshold 200, a 400x100 one hides it.
+    @MainActor func testAVerticalClientsAutoHideIsJudgedByTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="LayoutDirection" value="ldVertical"/><property name="Texture" value="Main"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laClient"/>
+              <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="200"/>
+              <property name="Texture" value="Side"/></properties></item>
+          </items>
+        </item></items></layout>
+        """, files: [("Main.img", AIMPTestProject.picture(100, 100)), ("Side.img", AIMPTestProject.picture(100, 100))])
+        guard case .item(let side)? = skin.index.byName["Side"] else { return XCTFail("no Side item") }
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        XCTAssertFalse(AIMPSkinLayout(flow: flow, leastWindow: CGSize(width: 100, height: 400)).hiddenAtLeastWindow(side),
+                       "400 px tall: no threshold")
+        XCTAssertTrue(AIMPSkinLayout(flow: flow, leastWindow: CGSize(width: 400, height: 100)).hiddenAtLeastWindow(side),
+                      "100 px tall: hidden")
+    }
+
     /// A form with nothing to take its height as it starts is not held: a stack of bars down from
     /// the top, a bar hidden.
     @MainActor func testAFormWithNoClientAtItsStartIsNotHeld() throws {

@@ -107,11 +107,12 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 
 ## Next
 
-### Not ranked by reach (93–105)
+### Not ranked by reach (93–110)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
-and 105 are what the tooling block (A65–A71) left.
+and 105 are what the tooling block (A65–A71) left; 106 was reported; 107–110 are what A77 (A4's
+layouts) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -184,6 +185,28 @@ and 105 are what the tooling block (A65–A71) left.
     5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
     playing position as AIMP's does, and the same reading is checked on the corpus's other
     `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
+107. **A script's `SizeMinimal` on an item is not taken** (left from A77, 2026-12-12). A4's
+    `Theme_Style` script sets `PlaylistLibraryDockSplitView`'s `SizeMinimal.Height` to 485 for its
+    fourth layout (`Split Set 'SizeMinimal.Height' Split_MinHeight`); AIMP 5.40 then sizes the deck
+    928x619, NullPlayer 928x444 (the library shorter, nothing cut off). Its `AlignmentMargins.Left`
+    set on `PLS_LIB_DockSite` is not taken either. The bridge reads such a property as `.other` and
+    the layout reads every item's sizes as written (`AIMPSkinItem.layout`). **Done when** A4's
+    fourth layout sizes 928x619, as AIMP's does, from a hidden playlist through layouts 2, 3, 4.
+108. **W8 Dark's least height is 605 px, AIMP's 650** (left from A77, 2026-12-12). AIMP 5.40 drags
+    W8 Dark's deck no smaller than 1010x650 (and opens it there); NullPlayer's least, since A77,
+    is 1010x605 (906 before, which held it far taller than AIMP). Why the 45 px is not found.
+    **Done when** NullPlayer's least size for W8 Dark is 1010x650.
+109. **A4's title line shows "Kevin MacLeod - Funkorama", AIMP's "Funkorama"** (seen pairing A4
+    for A77, 2026-12-12, playing `03-funkorama.mp3`). In the compact player it fits; in the full
+    player and the fourth layout it is cut to "Kevin MacLeod" or "Kevin MacLeod - F". AIMP's row
+    under it shows the artist, so the line should be the title alone. Its template is not read yet.
+    **Done when** A4's title line reads the track's title, as AIMP's does.
+110. **A4 opens 2 px shorter than AIMP's** (found by the A77 review, 2026-12-12). AIMP 5.40 opens A4
+    at 428x516; NullPlayer's `naturalSize` gives 428x514 (the window 424x504). Why is not found.
+    Unconfirmed: Bliss Dark SMod and Green meadow give 919x565 and 910x555 against 920x565 and
+    911x555 dragged in AIMP, which may be how the drag was read (the edge under Wine) rather than
+    a gap. **Done when** A4's least is 428x516, `testAnAutoHidePartTakesNoRoomInTheLeastSize`
+    updated, and the Bliss and Green 1 px settled one way or the other.
 ### Measured by the static index (66–75)
 
 Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`

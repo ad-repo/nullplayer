@@ -208,10 +208,25 @@ final class AIMPSkinLayout {
     /// layout's life, as the sizes it keeps are measured by it.
     let leastByEveryPage: Bool
 
-    init(flow: AIMPSkinDataflow, interaction: AIMPSkinInteraction = .init(), leastByEveryPage: Bool = false) {
+    init(flow: AIMPSkinDataflow, interaction: AIMPSkinInteraction = .init(), leastByEveryPage: Bool = false,
+         leastWindow: CGSize? = nil) {
         self.flow = flow
         self.interaction = interaction
         self.leastByEveryPage = leastByEveryPage
+        self.leastWindow = leastWindow
+    }
+
+    /// The window's least size as first measured (`leastWindowSize`): what `AutoHide` hides at that
+    /// size reads hidden to the items bound to it.
+    let leastWindow: CGSize?
+
+    /// `leastSize` of a window's `root`, measured twice: as written, then knowing that size, so a
+    /// part bound to one `AutoHide` hides there takes its room. A4's compact player shows while its
+    /// full one (threshold 762) does not: AIMP 5.40 opens A4 at 428x516. Bliss Dark SMod's classic
+    /// caption shows while its switcher (threshold 908) does not, which at 920 px it does: AIMP's
+    /// least is 920x565.
+    func leastWindowSize(_ root: AIMPSkinItem) -> CGSize {
+        AIMPSkinLayout(flow: flow, leastByEveryPage: leastByEveryPage, leastWindow: leastSize(root)).leastSize(root)
     }
 
     /// A form, or its item `rootName`, laid out at `size`; nil for a form or item the skin lacks.
@@ -521,6 +536,7 @@ final class AIMPSkinLayout {
             let tabbed = item.isTabbedGroup
             let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
                 holds && $0.savedShown && !self.hiddenWithPage($0) && !self.hiddenBySkinState($0) && self.siteHolds($0)
+                    && !self.yieldsWhenSmall($0)
             }
             // A tabbed group showing an empty page, an "off" page beside a panel, takes no room, as
             // AIMP sizes the window to what it shows: Kantaris-Teyp's track-info and wave-bar panels
@@ -632,6 +648,8 @@ final class AIMPSkinLayout {
         guard skin.index.dialect.sizesBySkinState else { return false }
         return item.gates.contains { gate in
             guard let source = gate.source, isSkinState(source, pin: gate.pin) else { return false }
+            // One that `AutoHide` hides at the window's least size reads hidden (`leastWindowSize`).
+            if case .item(let other)? = skin.index.byName[source], hiddenAtLeastWindow(other) { return gate.shaped(0) == 0 }
             return flow.value(of: gate, gating: item.name) == 0
         }
     }

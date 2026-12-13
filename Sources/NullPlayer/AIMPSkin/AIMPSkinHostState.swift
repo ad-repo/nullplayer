@@ -17,6 +17,8 @@ struct AIMPSkinHostState: Sendable {
     /// with `Get('Left')`…: its top-left corner on its screen's visible area and its size, in skin
     /// pixels. A form with no window on a screen (the probe's) is not here.
     var places: [String: CGRect] = [:]
+    /// The forms of `places` whose window is maximized: `Get('WindowState')` reads `wsMaximized`.
+    var maximized: Set<String> = []
 
     /// The rows `search` leaves of the playlist build `generation` (`Playlist.generation`).
     struct PlaylistMatches: Equatable, Sendable {

@@ -93,6 +93,8 @@ final class AIMPSkinMainView: NSView {
         var asked: (pages: Bool, shown: Bool)?
         /// A frame was asked for while it was: drawn once it lands.
         var renderWaits = false
+        /// Sizes a script set while it was, set once it lands (`place`).
+        var placesWaiting: [(side: AIMPSkinFormSide, value: Double)] = []
     }
     /// The part of the canvas anything is drawn in, in skin pixels.
     private(set) var contentRect = CGRect(origin: .zero, size: AIMPSkinMainView.unskinnedSize)

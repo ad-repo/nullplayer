@@ -99,6 +99,37 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 150), "grown to hold the panel")
     }
 
+    /// A script's size set while a refit is measured waits for it, and is then set on top of the fit:
+    /// the panel's height stays (150), not the script's size of the form (100), as a fixed form whose
+    /// panel is shown keeps its grown height.
+    @MainActor func testAScriptSizeSetDuringARefitKeepsTheFittedHeight() throws {
+        try XCTSkipUnless(NSScreen.main != nil, "no screen to place the form on")
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,0"/><property name="Texture" value="Main"/></properties>
+          <items>
+            <item class="LayoutContainer" name="Meters"><properties><property name="AlignmentMargins" value="0,0,0,-10"/>
+              <property name="Texture" value="Meters"/><property name="InitialVisible" value="False"/></properties></item>
+            <item class="LayoutContainer" name="Cassette"><properties><property name="SizeMaximal" value="200,100"/>
+              <property name="SizeMinimal" value="200,100"/><property name="Alignment" value="laBottom"/>
+              <property name="Texture" value="Cassette"/></properties></item>
+          </items>
+        </item></items></layout>
+        """, files: [("Main.img", AIMPTestProject.picture(200, 100)), ("Meters.img", AIMPTestProject.picture(200, 60)),
+                     ("Cassette.img", AIMPTestProject.picture(200, 100))])
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        wait(for: [Self.expectation { view.drawnFrame != nil && !view.refits.measuring }], timeout: 10)
+
+        runtime.setVisible("Meters", true)
+        XCTAssertTrue(view.refits.measuring)
+        view.place(.height, 1)
+        wait(for: [Self.expectation { !view.refits.measuring && view.sizing.canvas.height == 150 }], timeout: 10)
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 150), "the script's height does not undo the panel's")
+    }
+
     /// Met once `test` holds, polled on the main actor.
     private static func expectation(_ test: @escaping @MainActor () -> Bool) -> XCTestExpectation {
         XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { test() } }, object: nil)

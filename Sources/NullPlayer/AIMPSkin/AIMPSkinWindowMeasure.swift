@@ -36,7 +36,7 @@ extension AIMPSkinRenderer {
             // By the pages it shows; where those measure too little before its scripts run
             // (IpplePlay's), by every page, as all its pages could show.
             let everyPage = AIMPSkinLayout(flow: docking.flow, leastByEveryPage: true)
-            for docked in [docking.leastSize(root), everyPage.leastSize(root)]
+            for docked in [docking.leastWindowSize(root), everyPage.leastWindowSize(root)]
             where docked.width >= AIMPSkinPolicy.leastWindowSide && docked.height >= AIMPSkinPolicy.leastWindowSide { return docked }
         }
         guard var size = search.measured else { return nil }
@@ -54,7 +54,7 @@ extension AIMPSkinRenderer {
         // window: 488-px bars around a 172-px tab column; RealPlayer 11's all-in-one main form: a
         // 360-px playlist between its menu bar and its 88-px transport panel).
         guard rootName == nil else { return size }
-        let docked = docking.leastSize(root)
+        let docked = docking.leastWindowSize(root)
         let pictured = size.width
         size = CGSize(width: max(size.width, docked.width), height: max(size.height, docked.height))
         // A start page the user cannot size across, as wide as the window's picture, holds the window
