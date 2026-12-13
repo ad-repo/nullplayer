@@ -121,8 +121,8 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
         XCTAssertNil(move(kVK_LeftArrow, [], true), "Left and Right stay seek")
     }
 
-    /// AIMP 5.40's default hotkeys the skin's windows take (row 112): only those NullPlayer's
-    /// main-window keys leave free, so `v` and the plain arrows stay NullPlayer's.
+    /// AIMP 5.40's default hotkeys the skin's windows take: only those NullPlayer's main-window keys
+    /// leave free, so `v` and the plain arrows stay NullPlayer's.
     func testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree() {
         let hotkey = { (key: Int, flags: NSEvent.ModifierFlags) in AIMPSkinMainView.hotkey(keyCode: key, modifiers: flags) }
         XCTAssertEqual(hotkey(kVK_F1, []), .playerPrevTrack)
