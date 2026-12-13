@@ -561,4 +561,22 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(engine.actions, [.place(form: AIMPFormRole.mainForm, .width, 1800), .place(form: AIMPFormRole.mainForm, .left, 0)],
                        "a name that is no form asks nothing")
     }
+
+    /// A form window's `WindowState`: `wsNormal`, `wsMaximized` while maximized. A4's layout keys
+    /// size the deck to the layout only while it reads `wsNormal`.
+    func testAFormsWindowStateReadsWhetherItIsMaximized() throws {
+        let read = "<dsgn><node text=\"FindObject\"/><expr><string text=\"'AIMPMainForm'\"/></expr><node text=\"Get\"/>"
+            + "<expr><string text=\"'WindowState'\"/></expr></dsgn>"
+        let program = try AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>\(Self.assign("Given", read))</compoundstmt></procedure></program>
+        """)
+        var host = AIMPSkinHostState(player: .probe)
+        host.places[AIMPFormRole.mainForm] = CGRect(x: 0, y: 0, width: 24, height: 22)
+        for (maximized, expected) in [(false, "wsNormal"), (true, "wsMaximized")] {
+            host.maximized = maximized ? [AIMPFormRole.mainForm] : []
+            let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: host, state: AIMPSkinState())
+            try engine.run(AIMPSkinScript.compile(program))
+            XCTAssertEqual(engine.state.script.variables["given"], expected)
+        }
+    }
 }

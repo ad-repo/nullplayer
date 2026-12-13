@@ -284,8 +284,13 @@ struct AIMPSkinSizing {
         // moves its least height: the window grows by it, or gives it back.
         let grown = natural.height - minimum.height
         let widthMoved = shown != before || fixed != fixedWidth
-        guard widthMoved || grown != 0 else { return false }
-        if shown > 0 { natural.width = shown }
+        // A turn that moves only the least width (A4's third layout to its fourth, 775 to 928 px)
+        // takes it too.
+        guard widthMoved || grown != 0 || natural.width != minimum.width else { return false }
+        // Only a turn that moves the pages' width takes it as the least width. Otherwise the natural
+        // width stands: A4's pages measure 69 px side by side, and taking that held its deck to 276
+        // px (four times it) once its playlist key hid the playlist, too narrow to show the key again.
+        if widthMoved, shown > 0 { natural.width = shown }
         minimum = natural
         fixedWidth = fixed
         // A turn that moves only the least height keeps the width the user gave it.

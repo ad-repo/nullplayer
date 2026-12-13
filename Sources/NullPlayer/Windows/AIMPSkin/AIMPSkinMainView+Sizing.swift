@@ -88,6 +88,10 @@ extension AIMPSkinMainView {
                 self.invalidateContent()
                 if redraws { self.refits.renderWaits = true }
             }
+            // A script's sizes waited for it: clamped to what the form now shows.
+            let places = self.refits.placesWaiting
+            self.refits.placesWaiting = []
+            if skin == self.generation.skin { places.forEach { self.place($0.side, $0.value) } }
             // The frame held for it, before any refit asked meanwhile is measured: under a script
             // that shows and hides every tick, frames keep coming, at most one refit behind.
             if self.refits.renderWaits {
@@ -140,6 +144,10 @@ extension AIMPSkinMainView {
             window.setFrameTopLeftPoint(windowTopLeft(forCanvasTopLeft: Self.screenPoint(ofSkinPixels: moved, on: screen, scale: uiScale)))
             if let rescued = WindowManager.shared.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
         case .width, .height:
+            // A measure under way is of what the same script just showed: the size waits for it, so
+            // its limits are the new content's. A4's layout keys set the layout, then the deck's
+            // width and height to 1, as small as that layout goes (AIMP 5.40: 928x619 to 428x234).
+            if refits.measuring { return refits.placesWaiting.append((side, value)) }
             let room = CGSize(width: screen.width / uiScale, height: screen.height / uiScale)
             let changed = sizing.scripted(side, value, screen: room)
             keep(sizing.kept(sizing.scriptedSize ?? sizing.canvas))

@@ -81,6 +81,8 @@ extension AIMPSkinScript {
         case band(Int)
         /// A concatenator's `Expression`, its text's template.
         case expression
+        /// A form window's `WindowState`: `wsNormal` or `wsMaximized`.
+        case windowState
         /// A form window's `Left`, `Top`, `Width` or `Height` (of anything else, a property as `other`).
         case place(AIMPSkinFormSide)
         case other
@@ -105,6 +107,7 @@ extension AIMPSkinScript {
             case "displaytext": self = .displayText
             case "preampvalue": self = .preamp
             case "expression": self = .expression
+            case "windowstate": self = .windowState
             default:
                 if let side = AIMPSkinFormSide.allCases.first(where: { $0.rawValue.lowercased() == name }) {
                     self = .place(side)
@@ -410,6 +413,10 @@ extension AIMPSkinScript.Run {
             case .width: return .number(place.width)
             case .height: return .number(place.height)
             }
+        }
+        // A4's layout keys size the deck to the layout only while it is `wsNormal` (`ResetWindowSize`).
+        if case .windowState = property, flow.host.places[name] != nil {
+            return .string(flow.host.maximized.contains(name) ? "wsMaximized" : "wsNormal")
         }
         switch (object.kind, property) {
         case (.player(.balance), .position):

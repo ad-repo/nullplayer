@@ -32,7 +32,8 @@ final class AIMPSkinRuntime {
     }
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
-        AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places)
+        AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places,
+                          maximized: Set(views.filter { $0.sizing.unmaximized != nil }.map { $0.formName ?? AIMPFormRole.mainForm }))
     }
 
     /// Where each form's window is, by form name, as the scripts read it.
@@ -63,12 +64,25 @@ final class AIMPSkinRuntime {
             let sites = skin.index.siteOf.keys.contains { form in
                 state.script[form].visible != oldValue.script[form].visible || state.script[form].docked != oldValue.script[form].docked
             }
-            let pages = turned || sites
+            // A counter an item's `Visibility` reads moves the layout as a page turn does: A4's third
+            // layout and its fourth dock the same forms and differ only by `Theme_Style`, which shows
+            // one bottom panel or the other (775 against 928 px wide in AIMP 5.40).
+            let counted = layoutCounters.contains { state.script[$0].counter != oldValue.script[$0].counter }
+            let pages = turned || sites || counted
             if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown || sites) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }
     }
+
+    /// The counters an item's `Visibility` binding reads directly.
+    private lazy var layoutCounters: Set<String> = Set(skin.index.byName.values.flatMap { element -> [String] in
+        guard case .item(let item) = element else { return [] }
+        return item.gates.compactMap(\.source)
+    }.filter { name in
+        if case .counter? = skin.index.providers[name]?.kind { return true }
+        return false
+    })
 
     /// The latest output levels and spectrum, drawn on the next animation frame.
     var levels = (left: 0.0, right: 0.0)
