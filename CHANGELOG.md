@@ -27,6 +27,11 @@
 
 ### Fixes
 
+- **Ultra uses the whole Spectrum Analyzer window.** Its bars used to stand above an empty band at
+  the bottom of the window, in every skin family (#980).
+- **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
+  side; on skins that paint a bar grid behind the analyzer, such as Quinto, the bars now line up
+  with it (#981).
 - **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
   stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.
