@@ -77,26 +77,19 @@ Three rules, all of them measured on Ujola Cat, all of them engine-wide:
   See *The analyzer runs its own FFT* below. This bullet used to say "map it through
   `visByte(forMagnitude:)`, because `spectrumLevels` is a linear FFT magnitude". That premise was
   false and cost two corrections: the array is already logarithmic *and* already saturating.
-- **`bandwidth` picks roughly the band *count*.** `wide` asks for 19 bands, `thin` for 75. It used
-  to pick only the bar *thickness* while the bars stayed one per FFT bin, so every skin drew the same
-  64 hairlines — and silently dropped the top 11 of the tap's 75 bands.
-- **Every bar in a row is the same width (#981).** `WasabiBuiltInVisRenderer.analyzerColumns` rounds
-  the box's slot to a **whole-pixel pitch** and fits as many bars as the box holds, the row centred.
-  Cutting the box into exactly 19 or 75 fractional slots and rounding each edge drew bars of two
-  widths side by side, and the row drifted off any bar grid the artwork paints behind it: Quinto's
-  126px box paints 18 bars of 5px on a 7px pitch, and 19 bands of 6.63px never lined up with it. So
-  the count is the box's, not `bandwidth`'s: Quinto draws 18, Big Bento's 144px `thin` box 72. The
-  `{0000000A}` holder's analyzer uses the same row at a ~6pt pitch.
-- **The gap is a quarter of the pitch**, split evenly either side of the bar (Winamp's classic 3px bar
-  and 1px gap at a 4px pitch; Quinto's 5px and 2px at 7). **`thin` bars abut** (B264): a gap at its
-  1–2px pitch ate whole bars and drew an irregular comb (cPro__KAO). **Any row under a 3px pitch
-  abuts too**, `wide` included: the gap would leave 1px bars. Würlitzer's dome is a 36px `wide` box
-  under a 2px-pitch dot-grid overlay; at 1.9px slots its bars drifted against the grid, so bands 1–8
-  sat on the metal and the left half of the analyzer never lit while measuring 0.6
-  (`WINAMP_MODERN_VIS_FRAMES=4`). At a 2px pitch it draws 18 bars on the grid. The colour ramp's slices sit on whole pixels
-  too (`WasabiVisStyle.rampSlice`) — fractional slice edges drew a dark seam between every one of Big
-  Bento's 16 bands. Both rules are pure statics with tests in `WinampModernB73Tests`; the render
-  sweep cannot see them, since the harness draws no bars without audio.
+- **`bandwidth` picks roughly the band *count*.** `wide` asks for 19 bands, `thin` for 75. The row's
+  whole-pixel pitch sets the exact count, and the tap is asked for that many.
+- **Every bar in a row is the same width.** `WasabiAnalyzerColumns.layout` rounds the box's slot to a
+  whole-pixel pitch and fits as many bars as the box holds, centred. Exact fractional slots drew bars
+  of two widths side by side, and the row missed the bar grid the artwork paints behind it: Quinto's
+  126px box paints 18 bars of 5px on a 7px pitch. The count is the box's, not `bandwidth`'s, and the
+  `{0000000A}` holder uses the same row at a ~6pt pitch.
+- **The gap is a quarter of the pitch, rounded**, and an odd pixel of it falls on the right of each
+  bar. **`thin` bars abut**, and so does any row under a 3px pitch, since the gap would leave 1px
+  bars. The colour ramp's slices sit on whole pixels too (`WasabiVisStyle.rampSlice`): fractional
+  slice edges drew a dark seam between every one of Big Bento's 16 bands. Both layout rules have tests
+  in `WinampModernB73Tests`; the render sweep cannot see them, since the harness draws no bars
+  without audio.
 
 `colorbandpeak` is the falling cap over each bar, held at the running max and decayed at
 `peakfalloff` per second, and painted in the band's own colour when the skin declares no peak colour.

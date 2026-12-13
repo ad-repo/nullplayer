@@ -301,40 +301,6 @@ final class WasabiBuiltInVisRenderer: WasabiVisRenderer {
         barTop - (capY + capHeight) >= minimumCapGap
     }
 
-    /// An analyzer row: every bar on one whole-pixel `pitch`, the row centred in its box.
-    struct Columns: Equatable {
-        let count: Int
-        let pitch: CGFloat
-        let gap: CGFloat
-        let originX: CGFloat
-
-        /// Bar `index`, centred in its slot so the gap splits evenly either side of it.
-        func column(_ index: Int) -> (x: CGFloat, width: CGFloat) {
-            (originX + CGFloat(index) * pitch + (gap / 2).rounded(.down), pitch - gap)
-        }
-    }
-
-    /// The row for about `bands` bars across `frame`, on whole pixels (#981).
-    ///
-    /// **The pitch is whole and shared, and the band count follows from it.** Cutting the box into
-    /// `bands` fractional slots and rounding each edge drew bars of two widths side by side — Quinto's
-    /// 126px box at 19 bands is 6.63px slots, bars of 5 and 6 — and the row drifted off the bar grid
-    /// its artwork paints behind it: 18 bars of 5px on a 7px pitch, 1px clear either side. Rounding
-    /// the slot to 7 and fitting as many as the box holds lands on exactly that grid.
-    ///
-    /// The gap is a quarter of the pitch — Winamp's 3px bar and 1px gap at the 4px pitch of its
-    /// classic box. **`thin` bars abut** (B264), and so does any row under a 3px pitch: the gap would
-    /// leave 1px bars. Würlitzer's 36px dome now draws 18 bars on its 2px dot grid, where 1.9px slots
-    /// drifted against it and left half the analyzer on the metal between the holes.
-    static func analyzerColumns(bands: Int, in frame: CGRect, isThin: Bool) -> Columns {
-        let width = max(1, frame.width.rounded(.down))
-        let pitch = max(1, (width / CGFloat(max(1, bands))).rounded())
-        let count = max(1, Int(width / pitch))
-        let gap: CGFloat = isThin || pitch < 3 ? 0 : max(1, (pitch / 4).rounded())
-        let originX = frame.minX + ((width - CGFloat(count) * pitch) / 2).rounded(.down)
-        return Columns(count: count, pitch: pitch, gap: gap, originX: originX)
-    }
-
     /// The longest step a single frame may decay by. A stall — or the first draw, whose `lastDraw` is
     /// zero — must not drop every bar to the floor in one frame.
     private static let maximumDecayStep: CFTimeInterval = 0.25
@@ -365,11 +331,10 @@ final class WasabiBuiltInVisRenderer: WasabiVisRenderer {
 
     private func drawAnalyzer(_ input: WasabiVisInput, in frame: CGRect, context: WasabiDrawList) {
         let style = input.style
-        // `bandwidth` picks roughly how many bands, the box's whole-pixel pitch the exact count, and
-        // the tap is asked for exactly that many: the analysis is log-spaced across 20 Hz–20 kHz for
-        // whatever count it is given, so there is no bucket-collapsing left to do here and no ceiling
-        // imposed by however many bands some other consumer happened to want.
-        let columns = Self.analyzerColumns(
+        // `bandwidth` picks roughly how many bands; the row's whole-pixel pitch sets the exact count.
+        // The tap is asked for exactly that many, since its analysis is log-spaced for whatever count
+        // it is given.
+        let columns = WasabiAnalyzerColumns.layout(
             bands: style.isThin ? Self.thinAnalyzerBands : Self.wideAnalyzerBands,
             in: frame, isThin: style.isThin)
         let count = columns.count

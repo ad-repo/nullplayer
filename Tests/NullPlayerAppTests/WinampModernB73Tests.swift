@@ -202,32 +202,36 @@ final class WinampModernB73Tests: XCTestCase {
     /// must end where the next begins; the `wide` gap there left an irregular comb of gaps.
     func testThinBarsAbutAndWideBarsKeepTheirGap() {
         for width: CGFloat in [108, 144] {
-            let row = WasabiBuiltInVisRenderer.analyzerColumns(
+            let row = WasabiAnalyzerColumns.layout(
                 bands: 75, in: CGRect(x: 10, y: 0, width: width, height: 20), isThin: true)
+            XCTAssertEqual(CGFloat(row.count) * row.pitch, width, "thin row at width \(width) fills its box")
             for index in 0..<(row.count - 1) {
                 let bar = row.column(index), next = row.column(index + 1)
                 XCTAssertEqual(bar.x + bar.width, next.x, "thin bar \(index) at width \(width)")
             }
         }
-        let row = WasabiBuiltInVisRenderer.analyzerColumns(
+        let row = WasabiAnalyzerColumns.layout(
             bands: 19, in: CGRect(x: 0, y: 0, width: 76, height: 20), isThin: false)
         XCTAssertEqual(row.count, 19)
         XCTAssertEqual(row.column(1).x - (row.column(0).x + row.column(0).width), 1)
     }
 
-    /// #981: every bar in a row is the same width, in the boxes the report named. Quinto's 126px box
-    /// lands on the grid its artwork paints: 18 bars of 5px on a 7px pitch, 1px clear either side.
+    /// Every bar in a row is the same width. Quinto's 126px box lands on the grid its artwork paints:
+    /// 18 bars of 5px on a 7px pitch, 1px clear either side.
     func testEveryBarInARowIsTheSameWidth() {
         for (width, thin): (CGFloat, Bool) in [(126, false), (107, false), (109, false), (71, false),
                                                 (36, false), (144, true), (108, true)] {
-            let row = WasabiBuiltInVisRenderer.analyzerColumns(
+            let row = WasabiAnalyzerColumns.layout(
                 bands: thin ? 75 : 19, in: CGRect(x: 3, y: 0, width: width, height: 20), isThin: thin)
             let widths = Set((0..<row.count).map { row.column($0).width })
             XCTAssertEqual(widths.count, 1, "width \(width)")
             XCTAssertLessThanOrEqual(row.originX + CGFloat(row.count) * row.pitch, 3 + width)
             XCTAssertGreaterThanOrEqual(row.originX, 3)
         }
-        let quinto = WasabiBuiltInVisRenderer.analyzerColumns(
+        let fractional = WasabiAnalyzerColumns.layout(
+            bands: 19, in: CGRect(x: 3.5, y: 0, width: 126, height: 20), isThin: false)
+        XCTAssertEqual(fractional.originX, fractional.originX.rounded(.down))
+        let quinto = WasabiAnalyzerColumns.layout(
             bands: 19, in: CGRect(x: 0, y: 0, width: 126, height: 34), isThin: false)
         XCTAssertEqual(quinto.count, 18)
         XCTAssertEqual(quinto.column(1).x, 8)

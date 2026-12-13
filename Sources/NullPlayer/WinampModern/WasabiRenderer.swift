@@ -4227,11 +4227,10 @@ final class WasabiSceneRenderer {
 
     private func drawVisualizationBars(_ object: WasabiObject, frame: CGRect, context: WasabiDrawList) {
         guard frame.width > 0, frame.height > 0 else { return }
-        // Band count comes from the box (~1 band per 6pt, on the `<vis>` analyzer's whole-pixel
-        // row), and the tap is asked for exactly that many: the analysis is log-spaced across
-        // 20 Hz-20 kHz for whatever count it is given, so there is no ceiling here from however many
-        // bands some other consumer wanted (B73).
-        let columns = WasabiBuiltInVisRenderer.analyzerColumns(
+        // The holder has no bandwidth attribute, so its row is always the wide one. The tap is asked
+        // for exactly the row's count: the analysis is log-spaced across 20 Hz-20 kHz for whatever
+        // count it is given.
+        let columns = WasabiAnalyzerColumns.layout(
             bands: Int(frame.width / Self.analyzerBandPitch), in: frame, isThin: false)
         let count = columns.count
         let levels = host.analyzerBands(count: count)
