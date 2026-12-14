@@ -690,11 +690,14 @@ final class AIMPSkinLayout {
     /// (a tabbed group's page with no size of its own fills the group, as `layout` places it). An item
     /// down from the top, or a top or bottom bar, keeps its own height. RealPlayer 10's form with its
     /// `LCon` client hidden has only its caption and its 90-px transport bar left: nothing takes more.
+    /// One that says `AllowResizeByHeight` False takes none: AIMP 5.40 opens Smoke_And_Flame's
+    /// equalizer, one such client, at its 131 px beside a 534-px deck.
     func stretchesDown(_ item: AIMPSkinItem, depth: Int = 0) -> Bool {
         guard !holdsStretchedList(item) else { return true }
         let shown = shownItems(of: item)
         guard !shown.isEmpty, depth < 8 else { return true }
         return shown.contains { child in
+            guard !child.layout.fixedHeight else { return false }
             let fills = child.layout.room == .shares || child.layout.room == .across
                 || (item.isTabbedGroup && shown.count == 1 && !hasOwnSize(child))
             return fills && stretchesDown(child, depth: depth + 1)
