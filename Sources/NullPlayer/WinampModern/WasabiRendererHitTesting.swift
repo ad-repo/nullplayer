@@ -266,6 +266,9 @@ extension WasabiSceneRenderer {
         let frame: CGRect
         let clip: CGRect
         let bitmapID: String?
+        /// `regionShape`'s attributes when the cut was collected: a script can set `tile` on the same
+        /// object, which changes the cut without moving it (`WasabiRegionMark.shapeSnapshot`).
+        let shapeAttributes: [String?]
         /// A positive value adds this object to the window; a negative one takes it away.
         let additive: Bool
         /// What a positive, artwork-less group restores in place of its box (`groupHolds`).
@@ -276,15 +279,16 @@ extension WasabiSceneRenderer {
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.object === rhs.object && lhs.frame == rhs.frame && lhs.clip == rhs.clip
-                && lhs.bitmapID == rhs.bitmapID && lhs.additive == rhs.additive
-                && lhs.holds == rhs.holds && lhs.hidden == rhs.hidden
+                && lhs.bitmapID == rhs.bitmapID && lhs.shapeAttributes == rhs.shapeAttributes
+                && lhs.additive == rhs.additive && lhs.holds == rhs.holds && lhs.hidden == rhs.hidden
         }
 
         enum Holds: Equatable {
             /// Its box. Every object that holds nothing, and a group that holds nothing.
             case box
-            /// A group other than a standard frame: its visible leaves, and any group inside that
-            /// paints a `background`. It reaches that far, not as far as its own box.
+            /// A group other than a standard frame: its visible leaves, any painted layer that holds
+            /// children, and any group inside that paints a `background`. It reaches that far, not as
+            /// far as its own box.
             case content([WasabiRegionMark])
             /// A group that also wraps region objects: the seeded rect is cleared to its content
             /// inside its box before the ordered pass (`buildWindowRegion`).
@@ -361,7 +365,9 @@ extension WasabiSceneRenderer {
             let object = entry.node.object
             let hidden = Self.alphaFraction(of: object) * entry.node.inheritedAlpha == 0
             return WasabiRegionCut(object: object, frame: entry.node.frame, clip: entry.node.clip,
-                                   bitmapID: entry.node.bitmapID, additive: entry.additive,
+                                   bitmapID: entry.node.bitmapID,
+                                   shapeAttributes: WasabiRegionMark.shapeSnapshot(of: object),
+                                   additive: entry.additive,
                                    holds: holdsByGroup[ObjectIdentifier(object)] ?? .box, hidden: hidden)
         }
     }
@@ -395,12 +401,13 @@ extension WasabiSceneRenderer {
         guard !holders.isEmpty else { return [:] }
         var boxes: [ObjectIdentifier: [WasabiRegionMark]] = Dictionary(uniqueKeysWithValues: holders.map { ($0, []) })
         let parents = Set(nodes.compactMap { $0.object.parent.map(ObjectIdentifier.init) })
-        // A group counts when it paints a `background`; otherwise its box is only the room its
-        // children are laid out in. A cut is a silhouette, not content: Big Bento's full-window
-        // `window.background.regions` holds nothing but four 3x3 corner cuts, and bounding it by
-        // them erased everything below the titlebar.
+        // A group counts when it paints a `background`, and a layer when it paints a bitmap, whether
+        // or not it holds children: the renderer paints it as its own shape. Otherwise an object's
+        // box is only the room its children are laid out in. A cut is a silhouette, not content: Big
+        // Bento's full-window `window.background.regions` holds nothing but four 3x3 corner cuts, and
+        // bounding it by them erased everything below the titlebar.
         for node in nodes where !parents.contains(ObjectIdentifier(node.object))
-            || node.object.attributes["background"] != nil {
+            || node.bitmapID != nil || node.object.attributes["background"] != nil {
             if let value = Self.windowRegionValue(of: node.object), value < 0 { continue }
             let box = node.frame.intersection(node.clip)
             guard !box.isNull, !box.isEmpty else { continue }

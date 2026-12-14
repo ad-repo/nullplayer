@@ -19,7 +19,13 @@ extension WasabiSceneRenderer {
 
         init(node: WasabiSceneNode) {
             self.node = node
-            shapeAttributes = ["tile", "tilex", "tiley", "center_image"].map { node.object.attributes[$0] }
+            shapeAttributes = Self.shapeSnapshot(of: node.object)
+        }
+
+        /// The attributes `regionShape` reads, as they stand now. A snapshot, because a script can
+        /// change them on the same object, which compares equal by identity.
+        static func shapeSnapshot(of object: WasabiObject) -> [String?] {
+            ["tile", "tilex", "tiley", "center_image"].map { object.attributes[$0] }
         }
 
         static func == (lhs: Self, rhs: Self) -> Bool {

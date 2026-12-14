@@ -394,8 +394,8 @@ other corpus cut is 18% or less. A threshold is a stand-in, marked `ponytail:` i
 
 **A wrapper group reaches only as far as what it holds** (2026-10-17). That full-bleed positive is
 an artwork-less group, and such a group counts as its box only when nothing inside it declares a
-region. When its descendants do, it reaches as far as its visible leaves plus any group inside it
-that paints a `background` — not merely as far as their region, because a standard frame's client
+region. When its descendants do, it reaches as far as its visible leaves, any painted layer that
+holds children, plus any group inside it that paints a `background` — not merely as far as their region, because a standard frame's client
 content declares none and is still window. The seeded rect is cleared to that inside the wrapper's
 box before the ordered pass, and the wrapper fills the same boxes when the pass reaches it.
 XENERGY is the case: its `Wasabi:MainFrame:NoStatus` fills a 601x280 layout whose player and closed
