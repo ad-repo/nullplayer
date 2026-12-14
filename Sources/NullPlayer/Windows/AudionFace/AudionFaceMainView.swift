@@ -7,7 +7,7 @@ import AppKit
 /// anywhere else goes to whatever is behind (#997).
 final class AudionFaceMainView: NSView {
     var face: AudionFace? {
-        didSet { interaction = .init(); accessibilityElements = [:]; regionPlate = face?.region.flatMap(Self.plate); redraw() }
+        didSet { interaction = .init(); accessibilityElements = [:]; redraw() }
     }
     var host = AudionFaceHostState() { didSet { if host != oldValue { redraw() } } }
     /// Window points per face pixel.
@@ -17,10 +17,6 @@ final class AudionFaceMainView: NSView {
     private var interaction = AudionFaceInteractionState() { didSet { if interaction != oldValue { redraw() } } }
     /// The face's pixels, redrawn only where a new scene differs from the last.
     private var canvas = AudionFaceCanvas()
-    /// The face's region at the least alpha macOS still counts as the window's, drawn under the
-    /// face: Audion drew the desktop into its window, so a clear pixel inside the region was the
-    /// player's (Smart's see-through display), and one outside it was not.
-    private var regionPlate: CGImage?
     /// The face's drop shadow, from its pixels. AppKit's own traced the faint shadow many faces
     /// bake into their alpha and drew a hard rim along its outer edge (#527).
     private let windowShadow = SkinWindowShadow()
@@ -91,32 +87,14 @@ final class AudionFaceMainView: NSView {
         context.scaleBy(x: 1, y: -1)
         // Device pixel for device pixel at an integer UI size; smoothed at a fractional one.
         context.interpolationQuality = uiScale == uiScale.rounded() ? .none : .default
-        if let regionPlate, let face {
-            // Anchored top-left, as a Mac OS region is: 30 corpus faces' regions are another size.
+        // The click plate sits under the face, anchored top-left as a Mac OS region is: 30 corpus
+        // faces' regions are another size.
+        if let face, let plate = face.clickPlate {
             let sx = bounds.width / CGFloat(face.base.width), sy = bounds.height / CGFloat(face.base.height)
-            let height = CGFloat(regionPlate.height) * sy
-            context.draw(regionPlate, in: CGRect(x: 0, y: bounds.height - height,
-                                                 width: CGFloat(regionPlate.width) * sx, height: height))
+            let height = CGFloat(plate.height) * sy
+            context.draw(plate, in: CGRect(x: 0, y: bounds.height - height, width: CGFloat(plate.width) * sx, height: height))
         }
         context.draw(image, in: bounds)
-    }
-
-    /// `window.png`'s dark pixels at alpha 1/255, the rest clear.
-    private static func plate(_ region: CGImage) -> CGImage? {
-        let width = region.width, height = region.height
-        guard let gray = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
-              let plate = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                    space: CGColorSpaceCreateDeviceRGB(),
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let source = gray.data, let target = plate.data else { return nil }
-        let rect = CGRect(x: 0, y: 0, width: width, height: height)
-        gray.setFillColor(gray: 1, alpha: 1)
-        gray.fill(rect)
-        gray.draw(region, in: rect)
-        let luma = source.assumingMemoryBound(to: UInt8.self), rgba = target.assumingMemoryBound(to: UInt8.self)
-        for pixel in 0..<width * height where luma[pixel] < 128 { rgba[pixel * 4 + 3] = 1 }
-        return plate.makeImage()
     }
 
     /// Starts or stops the frame clock for the state on screen; the controller calls it when the

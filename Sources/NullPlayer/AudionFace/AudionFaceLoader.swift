@@ -248,6 +248,24 @@ extension Plan where Asset == PNGFile {
 }
 
 extension Plan where Asset == CGImage {
+    /// `window.png`'s dark pixels at alpha 1/255, the rest clear: the click plate (#997).
+    private static func clickPlate(_ region: CGImage) -> CGImage? {
+        let width = region.width, height = region.height
+        guard let gray = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let plate = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let source = gray.data, let target = plate.data else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        gray.setFillColor(gray: 1, alpha: 1)
+        gray.fill(rect)
+        gray.draw(region, in: rect)
+        let luma = source.assumingMemoryBound(to: UInt8.self), rgba = target.assumingMemoryBound(to: UInt8.self)
+        for pixel in 0..<width * height where luma[pixel] < 128 { rgba[pixel * 4 + 3] = 1 }
+        return plate.makeImage()
+    }
+
     func face(document: AudionFaceDocument, base: CGImage) -> AudionFace {
         var findings = document.findings + self.findings
         for (name, mask) in [("base-alpha.png", mask), ("inactive-alpha.png", inactiveMask)] {
@@ -259,7 +277,7 @@ extension Plan where Asset == CGImage {
             base: base,
             mask: mask,
             inactiveMask: inactiveMask,
-            region: region,
+            clickPlate: region.flatMap(Self.clickPlate),
             artist: document.artist,
             album: document.album,
             buttons: buttons.mapValues {

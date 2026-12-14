@@ -44,8 +44,8 @@ Button names: `play`, `pause`, `stop`, `rw`, `ff`, `close`, `info`, `volume`, `m
 `cddb`.
 
 Of the files FaceKit ignores, the loader reads only `about.png` (Phase 4: the info button's credit
-art) and `window.png` (#997: the click region), decoded under the same limits as every image; § *Files FaceKit ignores* is what the census
-measured in them.
+art) and `window.png` (#997: the click region), decoded under the same limits as every image;
+§ *Files FaceKit ignores* is what the census measured in them.
 
 ## Geometry
 
