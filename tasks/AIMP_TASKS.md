@@ -5,7 +5,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md); the next free number is
-  kept in the archive (A56 when this was written).
+  kept in the archive.
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
@@ -38,12 +38,6 @@ is decided here.
    (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
    `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
    clamped them already.
-6. **AIMP 3.0 and AIMP 2: read directly** (item 6, decided 2026-11-25). Their forms were built by
-   translating `main.ini` into generated AIMP 4 XML, the design the 691 review flagged. They are now
-   read straight into `AIMPSkinItem`/`AIMPSkinControl`: AIMP 3.0's `main.ini` and layout documents
-   (`AIMPSkinAIMP3`, kinds 1 and 2) and AIMP 2's `ACSP` (`AIMPSkinAIMP2`, through the same `Shape`
-   and `Build`). Weight: 356 of the 742 catalogue skins that loaded, and 10 of the 13 tier-A
-   matches, are AIMP 3.0.
 7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
@@ -98,7 +92,7 @@ corpus render sweep for the whole batch, not one sweep per row.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
 12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
 13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
-    engine feature), M3, M5, M6, 42, 24.
+    engine feature), M3, M5, 42, 24.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
@@ -410,7 +404,7 @@ split by parallel workers sharing one file.
     one value command in one unit (B2, B3); typed property accessors and state records (B7, B9,
     B11–B14, B16); the legacy loader's string round trips and the script decoder (C2, C3); the
     layout's `Look`, key-frame rules, settle loops, raw geometry and painter boilerplate (C5–C11,
-    C14, C15); and, from row 15, the natural-size search, the AIMP 3.0
+    C14, C15); and, from A103, the natural-size search, the AIMP 3.0
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
 
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
@@ -453,7 +447,7 @@ split by parallel workers sharing one file.
     error, closed as A48). Each needs a
     decision on how far to go; none seen in use. CodeRabbit round 12 adds: removal takes a separate
     path and can overlap a replacement of the same catalogue name.
-43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedStartWidth`
+43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedWidth(of:)`
     returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test

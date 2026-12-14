@@ -202,17 +202,40 @@ final class WinampModernB73Tests: XCTestCase {
     /// must end where the next begins; the `wide` gap there left an irregular comb of gaps.
     func testThinBarsAbutAndWideBarsKeepTheirGap() {
         for width: CGFloat in [108, 144] {
-            let frame = CGRect(x: 10, y: 0, width: width, height: 20)
-            for index in 0..<74 {
-                let bar = WasabiBuiltInVisRenderer.analyzerColumn(index, count: 75, in: frame, isThin: true)
-                let next = WasabiBuiltInVisRenderer.analyzerColumn(index + 1, count: 75, in: frame, isThin: true)
+            let row = WasabiAnalyzerColumns.layout(
+                bands: 75, in: CGRect(x: 10, y: 0, width: width, height: 20), isThin: true)
+            XCTAssertEqual(CGFloat(row.count) * row.pitch, width, "thin row at width \(width) fills its box")
+            for index in 0..<(row.count - 1) {
+                let bar = row.column(index), next = row.column(index + 1)
                 XCTAssertEqual(bar.x + bar.width, next.x, "thin bar \(index) at width \(width)")
             }
         }
-        let frame = CGRect(x: 0, y: 0, width: 76, height: 20)
-        let bar = WasabiBuiltInVisRenderer.analyzerColumn(0, count: 19, in: frame, isThin: false)
-        let next = WasabiBuiltInVisRenderer.analyzerColumn(1, count: 19, in: frame, isThin: false)
-        XCTAssertEqual(next.x - (bar.x + bar.width), 1)
+        let row = WasabiAnalyzerColumns.layout(
+            bands: 19, in: CGRect(x: 0, y: 0, width: 76, height: 20), isThin: false)
+        XCTAssertEqual(row.count, 19)
+        XCTAssertEqual(row.column(1).x - (row.column(0).x + row.column(0).width), 1)
+    }
+
+    /// Every bar in a row is the same width. Quinto's 126px box lands on the grid its artwork paints:
+    /// 18 bars of 5px on a 7px pitch, 1px clear either side.
+    func testEveryBarInARowIsTheSameWidth() {
+        for (width, thin): (CGFloat, Bool) in [(126, false), (107, false), (109, false), (71, false),
+                                                (36, false), (144, true), (108, true)] {
+            let row = WasabiAnalyzerColumns.layout(
+                bands: thin ? 75 : 19, in: CGRect(x: 3, y: 0, width: width, height: 20), isThin: thin)
+            let widths = Set((0..<row.count).map { row.column($0).width })
+            XCTAssertEqual(widths.count, 1, "width \(width)")
+            XCTAssertLessThanOrEqual(row.originX + CGFloat(row.count) * row.pitch, 3 + width)
+            XCTAssertGreaterThanOrEqual(row.originX, 3)
+        }
+        let fractional = WasabiAnalyzerColumns.layout(
+            bands: 19, in: CGRect(x: 3.5, y: 0, width: 126, height: 20), isThin: false)
+        XCTAssertEqual(fractional.originX, fractional.originX.rounded(.down))
+        let quinto = WasabiAnalyzerColumns.layout(
+            bands: 19, in: CGRect(x: 0, y: 0, width: 126, height: 34), isThin: false)
+        XCTAssertEqual(quinto.count, 18)
+        XCTAssertEqual(quinto.column(1).x, 8)
+        XCTAssertEqual(quinto.column(1).width, 5)
     }
 
     /// Big Bento's 16 colour slices in a fractional box: every edge on a whole pixel and shared

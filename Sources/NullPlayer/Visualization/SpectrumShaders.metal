@@ -6,7 +6,7 @@
 // with Catmull-Rom so every mode moves and reads continuously:
 // - Classic  (analyzer_classic_fragment): soft skin-palette bars
 // - Enhanced (analyzer_flow_fragment):    filled flowing curve with a glowing crest
-// - Ultra    (analyzer_ultra_fragment):   dense rounded bars, bloom and reflection
+// - Ultra    (analyzer_ultra_fragment):   dense rounded bars with bloom
 // Heights are anti-aliased at sub-pixel precision; that, not the frame rate,
 // is what keeps slow motion from stepping.
 // =============================================================================
@@ -190,7 +190,7 @@ fragment float4 analyzer_flow_fragment(
     return float4(color, 1.0);
 }
 
-// MARK: - Ultra: dense rounded bars with bloom and reflection
+// MARK: - Ultra: dense rounded bars with bloom
 
 static float3 ultraColor(float x) {
     float3 c0 = float3(1.00, 0.30, 0.45);   // bass: rose
@@ -214,19 +214,14 @@ fragment float4 analyzer_ultra_fragment(
     float s = params.pixelScale;
     int n = params.pointCount;
 
-    // Reflection only where there is room for it.
-    bool hasReflection = vp.y >= 90.0 * s;
-    float floorY = hasReflection ? round(vp.y * 0.16) : 0.0;
-    float span = vp.y - floorY;
+    // Bars stand on the window's bottom edge: the whole height is the analyzer.
+    float span = vp.y;
 
     int bars = clamp(int(vp.x / (3.5 * s)), 16, n);
     float pitch = vp.x / float(bars);
     float gap = pitch >= 4.0 ? max(1.0, round(pitch * 0.28)) : 0.0;
     float halfW = (pitch - gap) * 0.5;
     float radius = min(halfW, 2.0 * s);
-
-    bool mirrored = px.y < floorY;
-    float y = mirrored ? (floorY - px.y) : (px.y - floorY);
 
     int bar = min(int(px.x / pitch), bars - 1);
     float3 color = float3(0.0);
@@ -242,17 +237,17 @@ fragment float4 analyzer_ultra_fragment(
         float3 base = ultraColor(bx);
 
         float cx = (float(b) + 0.5) * pitch;
-        // Extend the box below the floor so only the top corners are rounded.
+        // Extend the box below the bar base so only the top corners are rounded.
         float2 halfSize = float2(halfW, (top + radius) * 0.5);
         float2 centre = float2(cx, (top - radius) * 0.5);
-        float d = roundedBox(float2(px.x, y) - centre, halfSize, radius);
+        float d = roundedBox(px - centre, halfSize, radius);
 
         float glow = exp(-max(d, 0.0) / (4.0 * s)) * 0.28 * level;
         color += base * glow;
 
         if (k == 0) {
             float cover = clamp(0.5 - d, 0.0, 1.0);
-            float v = clamp(y / max(top, 1.0), 0.0, 1.0);
+            float v = clamp(px.y / max(top, 1.0), 0.0, 1.0);
             float3 body = base * mix(0.35, 1.0, v) + float3(1.0) * pow(v, 6.0) * 0.45 * level;
             color = mix(color, body, cover);
 
@@ -260,16 +255,11 @@ fragment float4 analyzer_ultra_fragment(
             float peak = samplePeak(peaks, n, bx, level) * span;
             float capH = max(1.0, min(1.25 * s, span * 0.05));
             float capY = peak + max(1.0, min(1.5 * s, span * 0.04));
-            float capD = roundedBox(float2(px.x - cx, y - capY - capH * 0.5),
+            float capD = roundedBox(float2(px.x - cx, px.y - capY - capH * 0.5),
                                     float2(halfW, capH * 0.5), capH * 0.5);
             float cap = clamp(0.5 - capD, 0.0, 1.0) * smoothstep(0.0, 0.03, peak / span);
             color = mix(color, mix(base, float3(1.0), 0.7), cap);
         }
-    }
-
-    if (mirrored) {
-        float fade = 1.0 - clamp(y / max(floorY, 1.0), 0.0, 1.0);
-        color *= 0.22 * fade * fade;
     }
 
     color = min(color * params.brightnessBoost, float3(1.0));

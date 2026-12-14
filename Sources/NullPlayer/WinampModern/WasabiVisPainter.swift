@@ -301,23 +301,6 @@ final class WasabiBuiltInVisRenderer: WasabiVisRenderer {
         barTop - (capY + capHeight) >= minimumCapGap
     }
 
-    /// Bar `index` of `count` in `frame`, on whole pixels. A fractional slot antialiases the 1px gap
-    /// between bars into a smear, and a `wide` row then reads as one solid block rather than as
-    /// Winamp's separated bars. **`thin` bars abut** (B264): its 75 bands leave a 1–2px slot, where
-    /// the gap ate whole bars and left an irregular comb of gaps. **So does any row whose slot is
-    /// under 3px**, `wide` included: the gap would leave 1px bars. Würlitzer's dome is a 36px `wide`
-    /// box (19 bands, 1.9px slots) under a dot-grid overlay of 2px pitch, and a 1px bar shows only
-    /// where it lands on a hole — the slot drifts against the grid, so bars 1–8 sat on the metal
-    /// between the holes and the left half of the analyzer never lit.
-    static func analyzerColumn(_ index: Int, count: Int, in frame: CGRect,
-                               isThin: Bool) -> (x: CGFloat, width: CGFloat) {
-        let slot = frame.width / CGFloat(count)
-        let start = (CGFloat(index) * slot).rounded(.down)
-        let end = (CGFloat(index + 1) * slot).rounded(.down)
-        let gap: CGFloat = isThin || slot < 3 ? 0 : 1
-        return (frame.minX + start, max(1, end - start - gap))
-    }
-
     /// The longest step a single frame may decay by. A stall — or the first draw, whose `lastDraw` is
     /// zero — must not drop every bar to the floor in one frame.
     private static let maximumDecayStep: CFTimeInterval = 0.25
@@ -348,12 +331,13 @@ final class WasabiBuiltInVisRenderer: WasabiVisRenderer {
 
     private func drawAnalyzer(_ input: WasabiVisInput, in frame: CGRect, context: WasabiDrawList) {
         let style = input.style
-        // `bandwidth` picks the band **count**, and the tap is asked for exactly that many: the
-        // analysis is log-spaced across 20 Hz–20 kHz for whatever count it is given, so there is no
-        // bucket-collapsing left to do here and no ceiling imposed by however many bands some other
-        // consumer happened to want.
-        let count = max(1, min(style.isThin ? Self.thinAnalyzerBands : Self.wideAnalyzerBands,
-                               Int(frame.width)))
+        // `bandwidth` picks roughly how many bands; the row's whole-pixel pitch sets the exact count.
+        // The tap is asked for exactly that many, since its analysis is log-spaced for whatever count
+        // it is given.
+        let columns = WasabiAnalyzerColumns.layout(
+            bands: style.isThin ? Self.thinAnalyzerBands : Self.wideAnalyzerBands,
+            in: frame, isThin: style.isThin)
+        let count = columns.count
         let bands = input.bands(count)
         // Nothing analysed yet — before the first buffer after a skin load, or with no audio tap at
         // all (the render harness) — and the bars simply are not drawn. Silence is a different
@@ -412,8 +396,7 @@ final class WasabiBuiltInVisRenderer: WasabiVisRenderer {
                 : max(level, previous - barStep)
             state.bars[index] = bar
             state.peaks[index] = max(bar, state.peaks[index] - peakStep)
-            let (x, barWidth) = Self.analyzerColumn(index, count: count, in: frame,
-                                                    isThin: style.isThin)
+            let (x, barWidth) = columns.column(index)
             let barRect = CGRect(x: x, y: frame.maxY - bar * frame.height,
                                  width: barWidth, height: bar * frame.height)
             if style.coloring == .normal {
