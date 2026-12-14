@@ -58,14 +58,14 @@ Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
-### Not ranked by reach (93–129)
+### Not ranked by reach (93–131)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
 (A97–A104) left; 128 and 129 are what #1025's
-CodeRabbit round left.
+CodeRabbit round left; 130 and 131 are what the Flo 4K fix left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -217,6 +217,20 @@ CodeRabbit round left.
     playlist with a row selected, ↑ and ↓ move the selection (`AIMPSkinMainView.performKey`). A
     tooltip is made once per frame from the layout (`flow.hint`), which knows nothing of the
     selection. **Done when** those tooltips name the arrows only where they change the volume.
+130. **`CurrentValue` in a link's `Expression` reads as nothing** (left by the Flo 4K Mode 2 and slip
+    fix, 2026-12-14). 28 expressions in 17 installed skins read it (Flo 4K's `currentvalue+1`, Pioneer
+    RT-707's and RT-909's `currentvalue+value`, Telos, Dark v1.7, A4, Soot…); `AIMPSkinExpression`
+    has no such variable, so the expression gives nil and the link passes its source's value
+    unshaped. Flo 4K's slip retract pushes 0 instead of 31: the bar comes back at once (its script
+    steps it back from 31, a tick at a time, as its timer steps it out) and the counter rests at −2. **Done when** `CurrentValue` reads
+    the target's own value where AIMP 5.40 is seen to, checked on Flo 4K's retract and one tape counter.
+131. **A script's `SizeMinimal` wider than its window overflows it** (left by the Flo 4K fix,
+    2026-12-14). A size a script sets lays the frame out but leaves the window as it is (Flo 4K's
+    slip fills its bar exactly). Soot 4.0.1's `SetCustomLabelsDelayed`, run by its timer after load,
+    sets its settings pane to its labels' measured widths (1555 + 205 px in the probe), wider than
+    the 1482-px settings window: the pane runs past the right edge and its close key and scroll bar
+    are cut off. AIMP 5.40 likely widens the form to its new least size; not measured. **Done when**
+    Soot's settings window is captured in AIMP 5.40 after load, and NullPlayer sizes it the same.
 
 ### Measured by the static index (75)
 

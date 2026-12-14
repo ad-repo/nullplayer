@@ -434,7 +434,7 @@ final class AIMPSkinLayout {
             let fixed = skin.index.fixedItems.contains(ObjectIdentifier(item))
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
             let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
-            let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
+            let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal,
                                             minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
@@ -528,11 +528,12 @@ final class AIMPSkinLayout {
 
     /// The one sizing rule both measures follow, each with its own children and pictures: what the
     /// item holds docked (`AIMPSkinAlignment.content`: every child in its slot, as `layout` places it),
-    /// no smaller than its `SizeMinimal`.
+    /// no smaller than its `SizeMinimal`: as a script set it in a frame (`layout(of:)`), as the skin
+    /// wrote it in the least size, which reads the skin as saved.
     private func measure(_ item: AIMPSkinItem, _ measure: Measure) -> CGSize {
-        let layout = item.layout
         switch measure {
         case .least(let pageItem):
+            let layout = item.layout
             let holds = layout.sizesToContent(least: true)
             let tabbed = item.isTabbedGroup
             let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
@@ -575,6 +576,7 @@ final class AIMPSkinLayout {
             }
             return size
         case .frame(let depth), .opening(let depth):
+            let layout = self.layout(of: item)
             let opening: Bool = { if case .opening = measure { return true } else { return false } }()
             // One that sizes to its content takes its picture's size before its `SizeMinimal`, which
             // is then only a floor: Aurorae's 238-px `MainClient` (minimum 230) holds its seek bar at
@@ -733,10 +735,19 @@ final class AIMPSkinLayout {
         return isHollow
     }
 
-    /// Whether an item declares a size or shows a picture with one.
+    /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.
     func hasOwnSize(_ item: AIMPSkinItem) -> Bool {
-        let declared = [item.layout.size, item.layout.sizeMinimal].compactMap { $0 }
+        let layout = self.layout(of: item)
+        let declared = [layout.size, layout.sizeMinimal].compactMap { $0 }
         return declared.contains { $0.width > 0 || $0.height > 0 } || flow.image(item.texture)?.hasPixels == true
+    }
+
+    /// `item`'s layout as a script set its `SizeMinimal` and `SizeMaximal` (`AIMPSkinItem.Layout.scripted`),
+    /// else as the skin wrote it. A frame lays it out so, and is laid out again when a script sets
+    /// one (`AIMPSkinState.layoutMoved`); the window keeps its size (Flo 4K's slip, AIMP 5.40).
+    func layout(of item: AIMPSkinItem) -> AIMPSkinItem.Layout {
+        guard let name = item.name, case let set = flow.state.script[name].properties, !set.isEmpty else { return item.layout }
+        return item.layout.scripted(set)
     }
 
     /// Whether `AutoHide` hides `item` in a parent `rect`: the parent is smaller than its

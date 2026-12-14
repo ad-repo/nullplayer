@@ -58,7 +58,7 @@ Counts measured 2026-12-11 on the maintainer's machine, under
 | `AIMP_RENDER_OUT` | Write `<out>/<skin>-<ext>.png`. Without it, census only. |
 | `AIMP_DUMP_FILES` | A directory: write every archive entry to `<dir>/<skin file>/<entry>` (`/`, `\` and `%` in an entry's name percent-encoded), decoded by the app's own readers (any of the five containers). Forms (`.xml`, binary SXML/BXML) and scripts (`.fsxml`, FastScript syntax trees) come out as indented XML text, scripts without their `pos`/`pos1` source positions; images, fonts and `.lng` as stored. Prints `DUMPED <n> of <m> <dir>`, and `DUMP_FAIL <entry>` for one it could not read. The way to read what a skin's scripts actually do. |
 | `AIMP_DUMP_MATCH` | A regular expression (any case) over entry names: `AIMP_DUMP_FILES` writes only those that match. `\.fsxml$` dumps the scripts alone, small enough to grep across the whole corpus (which, images and all, is gigabytes). |
-| `AIMP_RENDER_SIZE` | `WxH`. Default: the size the window opens at (`AIMPSkinRenderer.naturalSize`, or a sizable form's `initialSize`). |
+| `AIMP_RENDER_SIZE` | `WxH`. Default: the size the window opens at (`AIMPSkinRenderer.naturalSize`, or a sizable form's `initialSize`), on the pages `AIMP_RENDER_PAGES` and `AIMP_RENDER_COUNTERS` give (Flo 4K's `Main=1`: 272x100). |
 | `AIMP_RENDER_ITEM` | Draw only this layout item (`AioBody` for Soot's all-in-one mode). |
 | `AIMP_RENDER_PAGES` | `group=page,…`: tabbed groups on other pages (`Cassette=1`). |
 | `AIMP_RENDER_COUNTERS` | `name=n,…`: skin counters at these positions (`EQ_Visible_Counter=1` opens Kenwood's EQ unit). |

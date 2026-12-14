@@ -77,6 +77,43 @@ enum AIMPSkinAlignment {
         return CGSize(width: max(stacked.width, sides.width + client.width), height: stacked.height + max(sides.height, client.height))
     }
 
+    /// The most room `children` docked in one item let it take, each at most `size` (a side
+    /// `.infinity`: unbounded), as `aggregate` adds up the least: top and bottom bars and items with
+    /// no `Alignment` each span the item, so its width is the narrowest of theirs, and stack; side
+    /// panels and clients share one row, its width theirs added, its height the lowest of theirs, as
+    /// each fills the row's height. Room nothing docked fills does not grow the item: Flo 4K's Mode 2
+    /// page holds one 272x100 picture with no `Alignment`, at most 272x100. A `laNone` item lies over
+    /// the room and bounds nothing; an item with none other is unbounded.
+    static func most(_ children: [(dock: AIMPSkinDock?, size: CGSize)], row: Bool) -> CGSize {
+        let unbounded = CGFloat.infinity
+        var stacked: CGSize?, sides: CGSize?, client: CGSize?
+        let sharing = children.filter { $0.dock == .client }.count > 1
+        for (dock, s) in children {
+            switch dock {
+            case .left?, .right?:
+                sides = sides.map { CGSize(width: $0.width + s.width, height: min($0.height, s.height)) } ?? s
+            case .client?:
+                guard let shared = client, sharing else { client = s; continue }
+                client = row ? CGSize(width: shared.width + s.width, height: min(shared.height, s.height))
+                    : CGSize(width: min(shared.width, s.width), height: shared.height + s.height)
+            case .none?:
+                continue
+            default:
+                stacked = stacked.map { CGSize(width: min($0.width, s.width), height: $0.height + s.height) } ?? s
+            }
+        }
+        let middle: CGSize? = sides == nil && client == nil ? nil
+            : CGSize(width: (sides?.width ?? 0) + (client?.width ?? 0), height: min(sides?.height ?? unbounded, client?.height ?? unbounded))
+        switch (stacked, middle) {
+        case let (stacked?, middle?):
+            return CGSize(width: min(stacked.width, middle.width), height: stacked.height + middle.height)
+        case let (one?, nil), let (nil, one?):
+            return one
+        case (nil, nil):
+            return CGSize(width: unbounded, height: unbounded)
+        }
+    }
+
     /// The room `children` take docked in `item`, each `sizeOf` big: a tabbed group's pages are
     /// alternatives, any other item's clients share it along its `LayoutDirection`.
     static func aggregate(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat, sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {

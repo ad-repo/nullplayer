@@ -37,6 +37,45 @@ extension AIMPSkinItem.Layout {
         splitter = node["class"] == "LayoutSplitView" ? props["TextureSplitter"]?.reference : nil
         savedShown = (props["Visible"]?.reference != "False" && props["InitialVisible"]?.reference != "False") || autoHide
     }
+
+    /// The layout as a script set its `SizeMinimal` and `SizeMaximal` (`AIMPSkinState.Object.properties`,
+    /// `Set('SizeMinimal.Width', …)`): `.Width`, `.Height`, or `.All` for both, a side not set kept as
+    /// the skin wrote it (0 where it wrote none). Flo 4K's slip widens its empty `LayoutTexture`
+    /// panel to the screen less 24 px, leaving its bar a 24-px stub at the right (AIMP 5.40, its
+    /// window kept as wide as it was). The scripts of 63 installed skins set `SizeMinimal`, 14
+    /// `SizeMaximal` (2026-12-14); none sets `Size`. One set as the skin loads is not kept
+    /// (`AIMPSkinScript.HostBridge`).
+    /// Whether a script's property path is one of the sizes `scripted` lays out by.
+    static func isScriptedSize(_ path: String) -> Bool {
+        let parts = path.lowercased().split(separator: ".")
+        return parts.count == 2 && ["sizeminimal", "sizemaximal"].contains(parts[0]) && ["width", "height", "all"].contains(parts[1])
+    }
+
+    func scripted(_ set: [String: String]) -> Self {
+        var layout = self
+        // In key order, so `.All` comes before the side a script set too (each path keeps only its last value).
+        for (path, text) in set.sorted(by: { $0.key < $1.key }) {
+            let parts = path.lowercased().split(separator: ".")
+            guard parts.count == 2, let value = Double(text), value.isFinite else { continue }
+            let side = parts[1], number = CGFloat(max(0, value))
+            func resized(_ size: CGSize?) -> CGSize? {
+                var size = size ?? .zero
+                switch side {
+                case "width": size.width = number
+                case "height": size.height = number
+                case "all": size = CGSize(width: number, height: number)
+                default: return nil
+                }
+                return size
+            }
+            switch parts[0] {
+            case "sizeminimal": layout.sizeMinimal = resized(layout.sizeMinimal) ?? layout.sizeMinimal
+            case "sizemaximal": layout.sizeMaximal = resized(layout.sizeMaximal) ?? layout.sizeMaximal
+            default: break
+            }
+        }
+        return layout
+    }
 }
 
 extension AIMPSkinLink {

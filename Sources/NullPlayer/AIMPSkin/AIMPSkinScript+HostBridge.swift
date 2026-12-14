@@ -377,6 +377,11 @@ extension AIMPSkinScript.Run {
             } else {
                 text = value.string
             }
+            // An item's size set as the skin loads is not kept: AIMP 5.40 opens G.O.A.T. at its
+            // caption's written 136 px and Unfavourable with its menu shut, though the size scripts of
+            // both run on their counters' first value (52 px; 282 px, open). Set later (Flo 4K's slip,
+            // a theme key), it lays the frame out (`AIMPSkinItem.Layout.scripted`).
+            if engine.settingUp, case .item? = object.element, AIMPSkinItem.Layout.isScriptedSize(path) { return }
             let properties = engine.state.script[name].properties
             guard text.utf8.count <= Self.storedTextLimit,
                   properties[path] != nil || properties.count < Self.storedKeyLimit else { return }

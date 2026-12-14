@@ -117,6 +117,35 @@ extension AIMPSkinRenderer {
         return CGSize(width: natural.width, height: max(natural.height, deck.height - margins))
     }
 
+    /// The most a fixed form's window takes on the pages `state` shows (a side `.infinity`: unbounded):
+    /// each shown item's `Size`, else its `SizeMaximal` (as a script set it), a side 0 unbounded, and
+    /// no more than what it holds lets it take (`AIMPSkinAlignment.most`), its `AlignmentMargins`
+    /// around. AIMP 5.40 turns Flo 4K's 3840-px bar to its Mode 2 page, `Main2` (`SizeMaximal`
+    /// 272,100), at 272x100, its top-left kept; back on the bar's page (`Main1`, at most 22 tall
+    /// beside an empty panel), 22 tall (`AIMPSkinSizing.apply`).
+    static func mostSize(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGSize {
+        let unbounded = CGSize(width: CGFloat.infinity, height: .infinity)
+        guard let form = skin.index.form(formName) else { return unbounded }
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        func most(_ item: AIMPSkinItem, depth: Int) -> CGSize {
+            let written = layout.layout(of: item)
+            func side(_ size: CGFloat?, _ maximal: CGFloat?) -> CGFloat {
+                [size, maximal].lazy.compactMap { $0 }.first { $0 > 0 } ?? .infinity
+            }
+            let own = CGSize(width: side(written.size?.width, written.sizeMaximal?.width),
+                             height: side(written.size?.height, written.sizeMaximal?.height))
+            // Eight levels down the measure stops, as `AIMPSkinLayout`'s does: a script may have moved
+            // an item into its own child.
+            let children = depth < 8 ? layout.shownItems(of: item) : []
+            guard !children.isEmpty else { return own }
+            let held = AIMPSkinAlignment.most(children.map { child in
+                (item.isTabbedGroup ? .client : child.layout.dock, child.layout.slot(most(child, depth: depth + 1)))
+            }, row: item.layout.isRow)
+            return CGSize(width: min(own.width, held.width), height: min(own.height, held.height))
+        }
+        return most(form, depth: 0)
+    }
+
     /// The width the view `state` shows holds the window to: a page that says `AllowResizeByWidth`
     /// False and is the window's whole width (Bento's basic view); nil when the user may size it.
     static func fixedWidth(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGFloat? {

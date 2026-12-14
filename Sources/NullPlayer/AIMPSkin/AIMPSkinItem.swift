@@ -104,10 +104,11 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         let level: Int
         /// `AlignmentMargins` (l, t, r, b), which sit outside the item.
         let margins: AIMPSkinImage.Margins?
-        /// `Size`, `SizeMinimal` and `SizeMaximal`, read once; nil unless two numbers are given.
+        /// `Size`, `SizeMinimal` and `SizeMaximal`, read once; nil unless two numbers are given. A
+        /// script may set the last two (`scripted`).
         let size: CGSize?
         var sizeMinimal: CGSize?
-        let sizeMaximal: CGSize?
+        var sizeMaximal: CGSize?
         let autoHide: Bool
         /// `AutoHideParentSizeThreshold`, when one is given above 0.
         let autoHideThreshold: Double?

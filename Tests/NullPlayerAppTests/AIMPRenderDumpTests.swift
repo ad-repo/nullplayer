@@ -305,8 +305,9 @@ enum AIMPSkinProbe {
                 for run in runs where !run.ran { emit("  SCRIPT_FAIL \(run.name) \(run.why)") }
             }
             guard let out else { continue }
-            // What the window opens at: its natural size, or the `InitialSize` of one the user sizes.
-            let natural = AIMPSkinRenderer.naturalSize(skin, item: item)
+            // What the window opens at: its natural size, or the `InitialSize` of one the user sizes;
+            // on the pages `AIMP_RENDER_PAGES` turns to (Flo 4K's Mode 2 page, 272x100).
+            let natural = AIMPSkinRenderer.naturalSize(skin, item: item, state: state)
             guard let canvas = size ?? natural.map({ natural in
                 item == nil ? AIMPSkinRenderer.initialSize(skin, natural: natural) ?? natural : natural
             }) else {

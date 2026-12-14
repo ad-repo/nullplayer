@@ -23,7 +23,7 @@ extension AIMPSkinScript {
         private(set) var budget: Budget
         /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
         /// skin up, as a first run does (`runIfMoved`).
-        private var settingUp = false
+        private(set) var settingUp = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []
         /// What the scripts wrote to AIMP's EQ bands, in dB, by the NullPlayer band each lands on:
@@ -88,8 +88,8 @@ extension AIMPSkinScript {
 
         /// Fires every `LogicalOperatorTimer` whose `Interval` has passed since it last fired, on
         /// `host.feedback.clock`, while its `Accessibility` binding is on (or it has none): each `Action`
-        /// link sets its source counter to the link's `Expression` of its position, running the
-        /// counter's script (Pioneer CT-F1000's tape counter turns this way).
+        /// link sets its source counter to the link's `Expression` of its position (one on, with none),
+        /// running the counter's script (Pioneer CT-F1000's tape counter turns this way).
         func fireTimers() {
             for (name, timer) in skin.index.timers {
                 // A timer's `Accessibility` binding pushes its value whenever it changes, taking the
@@ -120,7 +120,13 @@ extension AIMPSkinScript {
                         actions.append(.action(action))
                         continue
                     }
-                    setCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(flow.value(of: link)), counter: source))
+                    // A counter's `Position` linked with no `Expression` steps by one, as a key bound so does
+                    // (`AIMPSkinControl+Input`): Flo 4K's slip timer steps its counter to 30 and its
+                    // script takes two back to retract (`Dec(State, 2)`); set to where it stood, the
+                    // slip never moved.
+                    let steps = link.expression == nil && (link.pin ?? "Position").lowercased() == "position" && skin.index.providers[source]?.kind.isCounter == true
+                    let stepped = flow.value(of: link) + (steps ? 1 : 0)
+                    setCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(stepped), counter: source))
                 }
             }
         }

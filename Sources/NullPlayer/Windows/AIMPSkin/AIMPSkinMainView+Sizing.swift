@@ -65,7 +65,7 @@ extension AIMPSkinMainView {
     /// another window, a script, a menu. A window the user sizes takes the size of the view a page
     /// turn showed (Bento's basic and advanced views), its top-left corner kept; a fixed window grows
     /// to hold what is now shown, and back (Cassette-3D's VU meter panel, LX-tix's panels shown by its
-    /// main window's keys). Measured on the AIMP queue, as frames are (`AIMPSkinSizing.measure`);
+    /// main window's keys), and keeps its size within a turned page's limits (Flo 4K's Mode 2). Measured on the AIMP queue, as frames are (`AIMPSkinSizing.measure`);
     /// until the measure lands the form draws nothing new, so no frame shows the new content at the
     /// old size. One measure is out at a time: what is asked meanwhile is measured, from the state
     /// as it then stands, once it lands. `redraws` false: a refit that changes the size draws nothing

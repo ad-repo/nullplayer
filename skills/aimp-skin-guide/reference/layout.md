@@ -227,6 +227,20 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
+- A page turned in a form the user cannot size keeps the window's size within the limits of the
+  pages it then shows (`AIMPSkinSizing.apply(.turned)`): at least their natural size, measured on
+  them (`AIMPSkinRenderer.naturalSize` with the state), at most what their `Size` and `SizeMaximal`
+  let it take (`AIMPSkinRenderer.mostSize`, `AIMPSkinAlignment.most`: bars span the item, a row is
+  as low as its lowest part, room nothing docked fills does not grow it); a script's `Width` or
+  `Height` is held to them too. AIMP 5.40 turns Flo 4K's 3840x21 bar to its Mode 2 page (a
+  272x100 picture, `SizeMaximal` 272,100) at 272x100, its top-left kept, and back on the bar's page
+  (its 22-px client beside an empty panel) keeps 272 px, 22 tall, until the bar's hover script
+  widens it to the screen. Only a turn of a group's page does this (`AIMPSkinState.Object.activePage`
+  moved), not a dock site's form or a counter moving the layout, which refit a fixed form as an item
+  shown does. A turn to a page bigger than the form grows it, one smaller leaves it as it is: 27
+  turns in 8 installed skins grow a form (Flo 4K, Kantaris-Teyp's speakers, GP Equalizer, Eclipse's
+  options, AIMP Modern's visualization, Ora Mulih's editor; 2026-12-14, not checked in AIMP but
+  Flo's).
 - A control's `BlendingModeOpacity` (0–255) is its opacity until a script fades it (75 corpus
   skins; Soot's 0 over its swipe surfaces); `BlendingMode` `bmAddition` adds.
 - A `Bindings/link` with `TargetPin="Visibility"` hides when its value is 0. The value is its
@@ -335,6 +349,19 @@ and its family set their playlist over the deck at load (the deck's corner +423,
 setters of Soot, M5, Red Bias and A4 run on their theme and restore keys. `CurrentDPI` reads 96: a
 skin pixel is AIMP's at 96 DPI (Flo divides by `CurrentDPI / 96`). How AIMP counts these on a
 multi-monitor desktop is unmeasured.
+
+An item's `SizeMinimal` and `SizeMaximal` a script sets (`.Width`, `.Height`, `.All`) lay the frame
+out (`AIMPSkinItem.Layout.scripted`, read through `AIMPSkinLayout.layout(of:)`); the window keeps its
+size, and its least and natural sizes read the skin as written. Flo 4K's slip timer steps a counter
+to 30 whose script widens its empty `LayoutTexture` panel to the screen less 24 px: AIMP 5.40 leaves
+its 3840x21 bar a 24-px stub at the right edge, the rest see-through. One set as the skin loads is
+not kept: AIMP 5.40 opens G.O.A.T. with its caption at the written 136 px and Unfavourable with its
+menu shut, though their unbound size counters run then, on 0 (52 px; 282 px, open), and so do
+Redaw, Redly, GrooveM2 and Mareala 2 and 4 (their captures). 63 installed skins' scripts set
+`SizeMinimal`, 14 `SizeMaximal` (2026-12-14). A timer's `Action` bound to a counter's `Position` with
+no `Expression` steps it by one, as a key so bound does (`Engine.fireTimers`; 32 links in 6 installed skins,
+Soot's animation timers among them); Flo's retract is undone at once rather than stepped back,
+`CurrentValue` in its push being read as nothing (`tasks/AIMP_TASKS.md`).
 
 Names are read without regard to case, as AIMP 5.40 reads them: `FindObject`'s object
 (`AIMPSkinIndex.objectName`), a `Set`/`Get` property (`AIMPSkinScript.Property`) and a provider's
