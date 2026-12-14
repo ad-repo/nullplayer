@@ -482,10 +482,19 @@ short ones AIMP 3 skins use, which AIMP 5.40 still reads though its list no long
 `%A` (album), `%a`/`%R` (artist), `%IN` (position, two digits: "01"), `%TN` (track number, empty
 untagged), `%TC` and `%DC` (the clock and today's date as AIMP writes them, `HH:mm:ss` and
 `yyyy.MM.dd`), `%RT`/`%Rating` (`-`: AIMP's automatic rating comes from play statistics NullPlayer
-does not keep). A field AIMP does not know reads empty.
+does not keep), `%F` and `%D` (the file's name without its extension and its folder, as `%FileName`
+and `%FileDir`), `%v` (the display's own value as text: in the corpus a lyrics line, which NullPlayer
+has not, so empty). A field AIMP does not know reads empty.
+
+Times, as AIMP 5.40 writes them (measured on a test skin, 2026-12-14): `%time(HMS;:;)` is
+`hh:mm:ss` and `%time(MS;:;)` `mm:ss` (minutes uncapped: `125:00`), every field two digits or more;
+`Z` in the third part drops zero hours and the leading zero (`0:12`, `2:05:00`). A playlist's length
+read-out is `dd:hh:mm:ss` (`00:00:01:00`, `01:03:05:05`); its group header `m:ss`, `h:mm:ss`, or
+from a day `d:hh:mm:ss` (`AIMPSkinFormat.days`, `length`).
 
 `@Lng:Section\Key;` names a string of AIMP's own language files, not the skin's: it reads as the
-key's words ("Quick search" for Soot's `Actions\QuickSearch`).
+key's words ("Quick search" for Soot's `Actions\QuickSearch`). A template a script sets
+(`Set('Template', '@Lng:48;')`, Telos's options form) is expanded as the markup's is.
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
 default, which macOS ships), whose narrow letters the skins are measured against. Text may carry

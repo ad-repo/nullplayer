@@ -409,4 +409,15 @@ extension AIMPSkinIndexTests {
         XCTAssertEqual(AIMPSkinFormat.minutes(75), "1:15")
         XCTAssertEqual(AIMPSkinFormat.hours(3_725), "1:02:05")
     }
+
+    /// A playlist's length as AIMP 5.40 writes it: the read-out always with days, the group header
+    /// with days from a day (one minute; thirteen tracks, 97,505 s).
+    func testPlaylistLengthsCountDays() {
+        XCTAssertEqual(AIMPSkinFormat.days(60), "00:00:01:00")
+        XCTAssertEqual(AIMPSkinFormat.days(97_505), "01:03:05:05")
+        XCTAssertEqual(AIMPSkinFormat.days(100 * 86_400), "100:00:00:00")
+        XCTAssertEqual(AIMPSkinFormat.length(60), "1:00")
+        XCTAssertEqual(AIMPSkinFormat.length(7_500), "2:05:00")
+        XCTAssertEqual(AIMPSkinFormat.length(97_505), "1:03:05:05")
+    }
 }

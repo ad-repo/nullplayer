@@ -51,6 +51,21 @@ enum AIMPSkinFormat {
     /// `h:mm:ss`, the hours uncapped.
     static func hours(_ seconds: Int) -> String { "\(seconds / 3_600):" + String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60) }
 
-    /// `h:mm:ss` from an hour, else `m:ss`.
-    static func length(_ seconds: Int) -> String { seconds >= 3_600 ? hours(seconds) : minutes(seconds) }
+    /// `dd:hh:mm:ss`, every field two digits or more, the days uncapped: a playlist's length as AIMP
+    /// 5.40's read-out writes it (`00:00:01:00` for a minute, `01:03:05:05` past a day).
+    static func days(_ seconds: Int) -> String {
+        let days = String(seconds / 86_400)
+        return (days.count < 2 ? "0" : "") + days + ":" + clock(seconds)
+    }
+
+    /// `d:hh:mm:ss` from a day, `h:mm:ss` from an hour, else `m:ss`: a playlist group's length, as
+    /// AIMP 5.40's header writes it (`1:03:05:05`, `2:05:00`, `1:00`).
+    static func length(_ seconds: Int) -> String {
+        seconds >= 86_400 ? "\(seconds / 86_400):" + clock(seconds) : seconds >= 3_600 ? hours(seconds) : minutes(seconds)
+    }
+
+    /// `hh:mm:ss` within the day.
+    private static func clock(_ seconds: Int) -> String {
+        String(format: "%02d:%02d:%02d", seconds / 3_600 % 24, seconds / 60 % 60, seconds % 60)
+    }
 }

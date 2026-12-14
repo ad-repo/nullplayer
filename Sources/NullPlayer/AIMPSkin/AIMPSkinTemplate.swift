@@ -125,6 +125,14 @@ enum AIMPSkinTemplate {
             // track number (empty untagged), the clock and today's date in AIMP's own forms (as
             // `%Today`'s, not the system's), and the automatic rating.
             case "TN": return trackNumber
+            // The file's name without its extension and its folder, as `%FileName` and `%FileDir`
+            // (AIMP 5.40: `b2_01` and `C:\test` for `C:\test\b2_01.mp3`).
+            case "F": return fileName
+            case "D": return player.fileDirectory
+            // The display's own value as text: in the corpus a lyrics display's line
+            // (`prvPlayingFileInfo.LiveLyrics`, A4, AndroEvolution, Chroma), which NullPlayer does
+            // not have, so empty, as AIMP shows a track without lyrics.
+            case "v": return ""
             case "TC": return clock
             case "DC": return host.player.today.map { Self.day.string(from: $0) } ?? ""
             case "RT": return rating
@@ -150,7 +158,7 @@ enum AIMPSkinTemplate {
             // skins write `%FileName.%FileFormat`, Office 2016 `%IF(%FileFormat,%FileFormat, ,)...`.
             case "fileext", "fileformat": return player.fileType
             case "title": return player.title
-            case "filename": return player.fileName.isEmpty ? player.title : player.fileName
+            case "filename": return fileName
             case "artist", "albumartist": return player.artist
             case "album": return player.album
             case "year": return year
@@ -191,6 +199,7 @@ enum AIMPSkinTemplate {
         }
 
         var year: String { host.player.year > 0 ? String(host.player.year) : "" }
+        var fileName: String { host.player.fileName.isEmpty ? host.player.title : host.player.fileName }
         var bitrate: String { host.player.bitrate > 0 ? "\(host.player.bitrate) kbps" : "" }
         /// Whole kilohertz, rounded down, as AIMP 5.40 writes them (44100 is "44 kHz").
         var sampleRate: String { host.player.sampleRate > 0 ? "\(host.player.sampleRate / 1000) kHz" : "" }
@@ -286,18 +295,23 @@ enum AIMPSkinTemplate {
                 default: order != .orderedDescending
                 }
                 return holds ? args[2] : (args.count > 3 ? args[3] : "")
-            // `%time(HMS;:;)`: the bound number of seconds as h:mm:ss (or m:ss for `MS`); `Z` leaves
-            // out the hours while there are none (M5's 50-px wave-bar times: 2:39, not 0:02:39).
+            // `%time(HMS;:;)`: the bound number of seconds as hh:mm:ss (or mm:ss for `MS`, the minutes
+            // uncapped), every field two digits or more. `Z` leaves out the hours while there are none
+            // and the leading field's zero (AIMP 5.40, 11 s and 7,500 s: `00:00:11`, `125:00`; with
+            // `Z`, `0:11` and `2:05:00`).
             case "time":
                 let seconds = AIMPSkinFormat.integer(value ?? 0)
                 let spec = (args.first ?? "").split(separator: ";", omittingEmptySubsequences: false).map(String.init)
                 let separator = spec.count > 1 && !spec[1].isEmpty ? spec[1] : ":"
                 let skipsZero = spec.count > 2 && spec[2].uppercased().contains("Z")
-                // The separator is the skin's text: joined, never a format string.
-                let fields = (spec.first ?? "MS").uppercased().hasPrefix("H") && !(skipsZero && seconds < 3_600)
-                    ? [String(seconds / 3_600), String(format: "%02d", seconds / 60 % 60), String(format: "%02d", seconds % 60)]
-                    : [String(seconds / 60), String(format: "%02d", seconds % 60)]
-                return fields.joined(separator: separator)
+                let numbers = (spec.first ?? "MS").uppercased().hasPrefix("H") && !(skipsZero && seconds < 3_600)
+                    ? [seconds / 3_600, seconds / 60 % 60, seconds % 60]
+                    : [seconds / 60, seconds % 60]
+                // Written whole, not by `%02d`, which would cut a count past `Int32`; the separator is
+                // the skin's text: joined, never a format string.
+                return numbers.enumerated().map { at, number in
+                    ((0..<10).contains(number) && !(skipsZero && at == 0) ? "0" : "") + String(number)
+                }.joined(separator: separator)
             default: return nil
             }
         }
