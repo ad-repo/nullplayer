@@ -19,7 +19,13 @@ extension WasabiSceneRenderer {
 
         init(node: WasabiSceneNode) {
             self.node = node
-            shapeAttributes = ["tile", "tilex", "tiley", "center_image"].map { node.object.attributes[$0] }
+            shapeAttributes = Self.shapeSnapshot(of: node.object)
+        }
+
+        /// The attributes `regionShape` reads, as they stand now. A snapshot, because a script can
+        /// change them on the same object, which compares equal by identity.
+        static func shapeSnapshot(of object: WasabiObject) -> [String?] {
+            ["tile", "tilex", "tiley", "center_image"].map { object.attributes[$0] }
         }
 
         static func == (lhs: Self, rhs: Self) -> Bool {
@@ -35,13 +41,15 @@ extension WasabiSceneRenderer {
     /// sheet is not the frame it draws), and for a leaf with no artwork.
     /// Read when the region is built, not when the marks are collected: that runs on every frame as
     /// the cache key, and rasterises nothing the region does not use.
-    private func regionShape(of node: WasabiSceneNode) -> CGImage? {
-        let attributes = node.object.attributes
-        guard !node.object.tag.is(.animatedLayer), let id = node.bitmapID, let bitmap = resources.bitmap(identifier: id),
+    /// A cut silhouette takes `.halfOfStrongest`; the same exceptions apply to both rules.
+    func regionShape(of object: WasabiObject, bitmapID: String?, frame: CGRect,
+                     rule: WasabiResourceCache.RegionMaskRule = .anyAlpha) -> CGImage? {
+        let attributes = object.attributes
+        guard !object.tag.is(.animatedLayer), let id = bitmapID, let bitmap = resources.bitmap(identifier: id),
               attributes["tile"] != "1", attributes["tilex"] != "1", attributes["tiley"] != "1",
-              centeredImageRect(bitmap, object: node.object, in: node.frame) == nil
+              centeredImageRect(bitmap, object: object, in: frame) == nil
         else { return nil }
-        return resources.alphaMask(bitmapID: id)
+        return resources.alphaMask(bitmapID: id, rule: rule)
     }
 
     /// Put a wrapper's content back into the window region being built.
@@ -49,7 +57,9 @@ extension WasabiSceneRenderer {
         for mark in marks {
             context.saveGState()
             context.clip(to: mark.node.clip)
-            if let shape = regionShape(of: mark.node) { context.clip(to: mark.node.frame, mask: shape) }
+            if let shape = regionShape(of: mark.node.object, bitmapID: mark.node.bitmapID, frame: mark.node.frame) {
+                context.clip(to: mark.node.frame, mask: shape)
+            }
             context.setFillColor(gray: 1, alpha: 1)
             context.fill([mark.node.frame])
             context.restoreGState()

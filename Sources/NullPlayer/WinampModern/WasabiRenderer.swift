@@ -475,21 +475,41 @@ final class WasabiResourceCache {
     /// A group background's coverage as a clip mask: in wherever its artwork has any alpha (B249).
     /// Keyed by the declaring file as well as the name: a path background resolves relative to it.
     func alphaMask(background: String, declaredIn location: WalSourceLocation) -> CGImage? {
-        alphaMask(key: "alpha:" + location.path + "|" + background.lowercased()) {
+        mask(key: "alpha:" + location.path + "|" + background.lowercased(), rule: .anyAlpha) {
             bitmap(background: background, declaredIn: location)?.image
         }
     }
 
-    /// The same for a bitmap already resolved by id, so a faint shadow is still part of the shape (B429).
-    func alphaMask(bitmapID: String) -> CGImage? {
-        alphaMask(key: "alphaid:" + bitmapID.lowercased()) { bitmap(identifier: bitmapID)?.image }
+    /// How a region mask decides a pixel is window.
+    enum RegionMaskRule {
+        /// Wherever the artwork has any alpha: a faint shadow or glow is painted, so it is window.
+        case anyAlpha
+        /// Half its own strongest alpha. A silhouette is a mask, so its opacity is the author's ink,
+        /// not coverage: XENERGY1 draws its corner silhouettes at a flat alpha 95, which half of full
+        /// coverage would not cut at all (#982). One drawn at full opacity keeps the half-coverage edge.
+        case halfOfStrongest
+
+        /// On the alpha scale `binaryMask` hands its predicate (strongest reads 255).
+        var threshold: UInt8 {
+            switch self {
+            case .anyAlpha: return 1
+            case .halfOfStrongest: return 128
+            }
+        }
     }
 
-    private func alphaMask(key: String, artwork: () -> CGImage?) -> CGImage? {
+    /// The same for a bitmap already resolved by id, so a faint shadow is still part of the shape (B429).
+    /// A cut silhouette takes `.halfOfStrongest` (#982).
+    func alphaMask(bitmapID: String, rule: RegionMaskRule = .anyAlpha) -> CGImage? {
+        mask(key: "\(rule):" + bitmapID.lowercased(), rule: rule) { bitmap(identifier: bitmapID)?.image }
+    }
+
+    private func mask(key: String, rule: RegionMaskRule, artwork: () -> CGImage?) -> CGImage? {
         guard !isTornDown else { return nil }
         if let cached = regionMasks[key] { return cached }
         guard let artwork = artwork(),
-              let image = Self.binaryMask(of: artwork, inside: { _, alpha in alpha > 0 }) else { return nil }
+              let image = Self.binaryMask(of: artwork, scaledToStrongest: rule == .halfOfStrongest,
+                                          inside: { _, alpha in alpha >= rule.threshold }) else { return nil }
         cacheMask(image, key: key)
         return image
     }
@@ -500,9 +520,11 @@ final class WasabiResourceCache {
     }
 
     /// A one-byte-per-pixel clip mask of `source`: 255 where `inside(red, alpha)` holds, else 0.
+    /// `scaledToStrongest` hands `inside` each alpha scaled so the image's strongest reads 255.
     /// Row 0 of a bitmap context's data is the image's *top* row, so the rows are written bottom-up:
     /// the mask has to arrive pre-flipped to survive the y-flipped scene context.
-    private static func binaryMask(of source: CGImage, inside: (UInt8, UInt8) -> Bool) -> CGImage? {
+    private static func binaryMask(of source: CGImage, scaledToStrongest: Bool = false,
+                                   inside: (UInt8, UInt8) -> Bool) -> CGImage? {
         let width = source.width
         let height = source.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
@@ -513,12 +535,15 @@ final class WasabiResourceCache {
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
             context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
+        let strongest = scaledToStrongest ? Int(stride(from: 3, to: rgba.count, by: 4).lazy.map { rgba[$0] }.max() ?? 0) : 255
+        guard strongest > 0 else { return nil }
         var mask = [UInt8](repeating: 0, count: width * height)
         for row in 0..<height {
             let sourceRow = height - 1 - row
             for column in 0..<width {
                 let offset = (sourceRow * width + column) * 4
-                if inside(rgba[offset], rgba[offset + 3]) { mask[row * width + column] = 255 }
+                let alpha = UInt8(Int(rgba[offset + 3]) * 255 / strongest)
+                if inside(rgba[offset], alpha) { mask[row * width + column] = 255 }
             }
         }
         guard let provider = CGDataProvider(data: Data(mask) as CFData) else { return nil }

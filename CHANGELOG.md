@@ -36,6 +36,9 @@
 - **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
   side; on skins that paint a bar grid behind the analyzer, such as Quinto, the bars now line up
   with it (#981).
+- **Modern skins keep their rounded window corners.** XENERGY1 drew small dark triangles in its top
+  corners and, with the EQ drawer open, a teal strip under the player; S3, S7Reflex, Big Bento and
+  other skins whose corners were a pixel or two square now round off as drawn (#982).
 - **A Modern skin's pixel-font song title shows accented letters.** An `é` in a title such as
   "Pokémon" used to draw as a blank in skins like XENERGY1; it now draws as `E`, the way the Classic
   skins do. The sheet's own `å` now draws its Å cell, and `â` folds to `a` instead of drawing that Å

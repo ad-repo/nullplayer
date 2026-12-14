@@ -138,6 +138,88 @@ final class WinampModernB114Tests: XCTestCase {
                        "and the half it kept is opaque")
     }
 
+    /// #982: a later fill puts back what a `-1` took (S7Reflex's player over its drawer), never a
+    /// `-2` — XENERGY1's player art squared off the frame's corner cuts with dark triangles.
+    func testALaterFillRestoresAMinusOneCutButNeverAMinusTwo() throws {
+        func alpha(cut: Int) throws -> Int {
+            let scene = try makeScene(
+                layoutAttributes: #"desktopalpha="0""#,
+                resources: Self.sheenBitmap + #"<bitmap id="bite" file="bite.png"/><bitmap id="art" file="art.png"/>"#,
+                markup: Self.sheenLayer + """
+                <group id="frame" x="0" y="0" w="120" h="40">
+                  <layer id="bite" x="0" y="0" w="60" h="40" image="bite" sysregion="\(cut)"/>
+                </group>
+                <group id="player" x="0" y="0" w="120" h="40" sysregion="1">
+                  <layer id="art" x="0" y="0" w="120" h="40" image="art" sysregion="1"/>
+                </group>
+                """,
+                art: Self.sheenArt.merging(["bite.png": Self.solidPNG(red: 255, green: 255, blue: 255),
+                                            "art.png": Self.solidPNG(red: 40, green: 40, blue: 60)]) { a, _ in a }
+            )
+            return Int(try XCTUnwrap(scene.pixel(x: 30, y: 20)).alpha)
+        }
+        XCTAssertEqual(try alpha(cut: -1), 255, "the player puts back what the drawer took")
+        XCTAssertEqual(try alpha(cut: -2), 0, "the window's outline stays cut")
+    }
+
+    /// #982, XENERGY1's drawer shadow: a `sysregion="1"` group with no artwork of its own puts back
+    /// what it holds — here a wholly clear layer, so nothing — not its box.
+    func testAGroupRestoresWhatItHoldsNotItsBox() throws {
+        let scene = try makeScene(
+            layoutAttributes: #"desktopalpha="0""#,
+            resources: Self.sheenBitmap + #"<bitmap id="bite" file="bite.png"/><bitmap id="clear" file="clear.png"/>"#,
+            markup: Self.sheenLayer + """
+            <layer id="bite" x="0" y="0" w="60" h="40" image="bite" sysregion="-1"/>
+            <group id="shadow" x="0" y="0" w="120" h="40" sysregion="1">
+              <layer id="clear" x="0" y="0" w="120" h="40" image="clear"/>
+            </group>
+            """,
+            art: Self.sheenArt.merging(["bite.png": Self.solidPNG(red: 255, green: 255, blue: 255),
+                                        "clear.png": Self.solidPNG(red: 0, green: 0, blue: 0, alpha: 0)]) { a, _ in a }
+        )
+        XCTAssertEqual(Int(try XCTUnwrap(scene.pixel(x: 30, y: 20)).alpha), 0)
+    }
+
+    /// #982: a painted layer that also holds children is still its own shape, so a group that holds
+    /// it puts it back. Leaves only, it was dropped and its area stayed cut by the `-1` beside it.
+    func testAGroupRestoresAPaintedLayerThatHoldsChildren() throws {
+        let scene = try makeScene(
+            layoutAttributes: #"desktopalpha="0""#,
+            resources: Self.sheenBitmap + #"<bitmap id="bite" file="bite.png"/><bitmap id="art" file="art.png"/><bitmap id="dot" file="dot.png"/>"#,
+            markup: Self.sheenLayer + """
+            <layer id="bite" x="0" y="0" w="60" h="40" image="bite" sysregion="-1"/>
+            <group id="player" x="0" y="0" w="120" h="40" sysregion="1">
+              <layer id="art" x="0" y="0" w="60" h="40" image="art">
+                <layer id="dot" x="0" y="0" w="2" h="2" image="dot"/>
+              </layer>
+            </group>
+            """,
+            art: Self.sheenArt.merging(["bite.png": Self.solidPNG(red: 255, green: 255, blue: 255),
+                                        "art.png": Self.solidPNG(red: 40, green: 40, blue: 60),
+                                        "dot.png": Self.solidPNG(red: 200, green: 200, blue: 200)]) { a, _ in a }
+        )
+        XCTAssertEqual(Int(try XCTUnwrap(scene.pixel(x: 30, y: 20)).alpha), 255,
+                       "the player's painted art is window, not only the dot it holds")
+    }
+
+    /// #982: a script can set `tile` on a silhouette without moving it, which changes how it cuts (a
+    /// tiled one takes the bitmap fallback, not the binary shape). The cut is cached, so the cache
+    /// must see the attribute, or the frame keeps the hole a fresh build would not make.
+    func testAScriptSettingTileOnACutRebuildsTheRegion() throws {
+        let scene = try makeScene(
+            layoutAttributes: #"desktopalpha="0""#,
+            resources: Self.sheenBitmap + #"<bitmap id="bite" file="bite.png"/>"#,
+            markup: Self.sheenLayer
+                + #"<layer id="bite" x="0" y="0" w="60" h="40" image="bite" sysregion="-2"/>"#,
+            art: Self.sheenArt.merging(["bite.png": Self.solidPNG(red: 255, green: 255, blue: 255, alpha: 95)]) { a, _ in a }
+        )
+        XCTAssertEqual(Int(try XCTUnwrap(scene.pixel(x: 30, y: 20)).alpha), 0, "a flat alpha 95 silhouette cuts whole")
+        let bite = try XCTUnwrap(scene.graph.objects(xmlID: "bite").first)
+        XCTAssertTrue(bite.setAttribute("tile", value: "1"))
+        XCTAssertNotEqual(Int(try XCTUnwrap(scene.pixel(x: 30, y: 20)).alpha), 0,
+                          "tiled, it takes the bitmap fallback and keeps the pixels a fresh build keeps")
+    }
+
     /// A cut with nothing positive beside it never takes most of the window: Winampple's holders
     /// stretch an opaque 1x1 over their whole client at `sysregion="-2"`, and its author saw a
     /// library there, not the desktop.
@@ -602,12 +684,12 @@ final class WinampModernB114Tests: XCTestCase {
         return representation.representation(using: .png, properties: [:])!
     }
 
-    private static func solidPNG(red: UInt8, green: UInt8, blue: UInt8) -> Data {
+    private static func solidPNG(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8 = 255) -> Data {
         let representation = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8,
                                               bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                               isPlanar: false, colorSpaceName: .deviceRGB,
                                               bytesPerRow: 32, bitsPerPixel: 32)!
-        var components = [Int(red), Int(green), Int(blue), 255]
+        var components = [Int(red), Int(green), Int(blue), Int(alpha)]
         for y in 0..<8 {
             for x in 0..<8 {
                 representation.setPixel(&components, atX: x, y: y)
