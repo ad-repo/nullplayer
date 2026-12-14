@@ -30,10 +30,10 @@ final class AudionFaceMainWindowController: NSWindowController, MainWindowProvid
         // NullPlayer's shadow either way: the face's own, or the unskinned player's in `present`.
         window.hasShadow = false
         window.isMovableByWindowBackground = false
-        // Click-through relies on the macOS default: `ignoresMouseEvents` stays false, and AppKit then
-        // passes a click on an alpha-0 pixel to the window behind (measured live 2026-12-13,
-        // `reference/windows.md`). The click plate in `AudionFaceMainView` keeps the region's clear
-        // pixels at alpha 1/255, so they still count as the window's (#997).
+        // Click-through relies on the macOS default: `ignoresMouseEvents` is never set, since setting it
+        // at all, even to false, stops macOS passing a click on an alpha-0 pixel to the window behind
+        // (measured live 2026-12-13, `reference/windows.md`). The click plate in `AudionFaceMainView`
+        // keeps the region's clear pixels at alpha 1/255, so they still count as the window's (#997).
         window.title = "NullPlayer — Audion Faces"
         window.setAccessibilityIdentifier("AudionFaceMainWindow")
         window.center()
