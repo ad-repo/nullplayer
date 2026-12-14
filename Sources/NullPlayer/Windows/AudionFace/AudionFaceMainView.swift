@@ -2,10 +2,13 @@ import AppKit
 
 /// Shows a face: blits `AudionFaceRenderer`'s output for the current state, the same draw path the
 /// harness measures. A press on a button runs it; a press on a time digit opens the position
-/// slider; a press anywhere else the face is opaque drags the window through `WindowManager`, so
-/// docking and snapping see it; a transparent pixel is not part of the window at all.
+/// slider; a press anywhere else in the window drags it through `WindowManager`, so docking and
+/// snapping see it. The window is the drawn pixels and the face's `window.png` region; a click
+/// anywhere else goes to whatever is behind (#997).
 final class AudionFaceMainView: NSView {
-    var face: AudionFace? { didSet { interaction = .init(); accessibilityElements = [:]; redraw() } }
+    var face: AudionFace? {
+        didSet { interaction = .init(); accessibilityElements = [:]; redraw() }
+    }
     var host = AudionFaceHostState() { didSet { if host != oldValue { redraw() } } }
     /// Window points per face pixel.
     var uiScale: CGFloat = 1 { didSet { if uiScale != oldValue { redraw() } } }
@@ -84,6 +87,13 @@ final class AudionFaceMainView: NSView {
         context.scaleBy(x: 1, y: -1)
         // Device pixel for device pixel at an integer UI size; smoothed at a fractional one.
         context.interpolationQuality = uiScale == uiScale.rounded() ? .none : .default
+        // The click plate sits under the face, anchored top-left as a Mac OS region is: 30 corpus
+        // faces' regions are another size.
+        if let face, let plate = face.clickPlate {
+            let sx = bounds.width / CGFloat(face.base.width), sy = bounds.height / CGFloat(face.base.height)
+            let height = CGFloat(plate.height) * sy
+            context.draw(plate, in: CGRect(x: 0, y: bounds.height - height, width: CGFloat(plate.width) * sx, height: height))
+        }
         context.draw(image, in: bounds)
     }
 

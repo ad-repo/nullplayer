@@ -7,9 +7,9 @@ import ImageIO
 /// the pixel budgets, and only then any decode. A fatal finding is thrown; warnings ride on the face.
 ///
 /// Files are matched case-insensitively at the folder's top level, as FaceKit's lookups behave on a
-/// default macOS volume. Of the files FaceKit ignores, only `about.png` is read (the info button's
-/// credit art); `window.png`, `drag.png`, `inactive.png` and `active-alpha.png` are counted by the
-/// walk and never read.
+/// default macOS volume. Of the files FaceKit ignores, only `about.png` (the info button's credit
+/// art) and `window.png` (the click region) are read; `drag.png`, `inactive.png` and
+/// `active-alpha.png` are counted by the walk and never read.
 enum AudionFaceLoader {
     /// The production entry point. Even a MainActor caller leaves the UI executor before the
     /// folder is touched, and receives only the completed face.
@@ -163,7 +163,7 @@ private struct Plan<Asset> {
         let disabled, pressed, hover: Asset?
     }
 
-    var mask, inactiveMask, about: Asset?
+    var mask, inactiveMask, region, about: Asset?
     var buttons: [AudionFace.ButtonRole: Button] = [:]
     var indicators: [AudionFace.IndicatorRole: (rect: AudionFaceRect, off: Asset, on: Asset)] = [:]
     var digits: [AudionFace.DigitRole: (rect: AudionFaceRect, frames: [Asset])] = [:]
@@ -174,6 +174,7 @@ private struct Plan<Asset> {
     init(document: AudionFaceDocument, lookup: (String) -> Asset?) {
         mask = lookup("base-alpha.png")
         inactiveMask = lookup("inactive-alpha.png")
+        region = lookup("window.png")
         about = lookup("about.png")
 
         for role in AudionFace.ButtonRole.allCases {
@@ -235,7 +236,7 @@ private struct Plan<Asset> {
 extension Plan where Asset == PNGFile {
     /// Every distinct file the planned elements decode, by name.
     var files: [PNGFile] {
-        var all = [mask, inactiveMask, about].compactMap { $0 }
+        var all = [mask, inactiveMask, region, about].compactMap { $0 }
         for button in buttons.values {
             all += [button.normal] + [button.disabled, button.pressed, button.hover].compactMap { $0 }
         }
@@ -247,6 +248,24 @@ extension Plan where Asset == PNGFile {
 }
 
 extension Plan where Asset == CGImage {
+    /// `window.png`'s dark pixels at alpha 1/255, the rest clear: the click plate (#997).
+    private static func clickPlate(_ region: CGImage) -> CGImage? {
+        let width = region.width, height = region.height
+        guard let gray = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let plate = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let source = gray.data, let target = plate.data else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        gray.setFillColor(gray: 1, alpha: 1)
+        gray.fill(rect)
+        gray.draw(region, in: rect)
+        let luma = source.assumingMemoryBound(to: UInt8.self), rgba = target.assumingMemoryBound(to: UInt8.self)
+        for pixel in 0..<width * height where luma[pixel] < 128 { rgba[pixel * 4 + 3] = 1 }
+        return plate.makeImage()
+    }
+
     func face(document: AudionFaceDocument, base: CGImage) -> AudionFace {
         var findings = document.findings + self.findings
         for (name, mask) in [("base-alpha.png", mask), ("inactive-alpha.png", inactiveMask)] {
@@ -258,6 +277,7 @@ extension Plan where Asset == CGImage {
             base: base,
             mask: mask,
             inactiveMask: inactiveMask,
+            clickPlate: region.flatMap(Self.clickPlate),
             artist: document.artist,
             album: document.album,
             buttons: buttons.mapValues {
