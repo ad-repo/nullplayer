@@ -352,7 +352,7 @@ extension AIMPSkinLayout {
     static func thumb(_ picture: AIMPSkinImage?, length: CGFloat, visible: CGFloat, total: CGFloat,
                       top: CGFloat, maxTop: CGFloat) -> (length: CGFloat, share: CGFloat?) {
         let share = maxTop > 0 ? top / maxTop : nil
-        if let picture, picture.fill == .stretch, picture.margins == .init(), picture.stretchRows == nil {
+        if let picture, picture.fill == .stretch, picture.margins == .init(), picture.stretchRows == nil, picture.frameSize.height > 0 {
             return (min(length, picture.frameSize.height), share)
         }
         return (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), share)
