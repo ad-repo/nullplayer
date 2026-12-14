@@ -107,8 +107,8 @@ extension AIMPSkinRenderer {
     /// the deck's width the same way (a synthetic form below Arctur's 874-px deck, 846 wide): not
     /// done, no corpus skin seen to need it (`tasks/AIMP_TASKS.md` row 121).
     private static func placedSize(_ skin: AIMPSkin, form formName: String, natural: CGSize, docking: AIMPSkinLayout) -> CGSize {
-        guard let companion = skin.companions.first(where: { $0.name == formName }), companion.ownWindow,
-              let placement = companion.declaredPlacement, placement.side == .left || placement.side == .right,
+        guard let companion = skin.companions.first(where: { $0.name == formName }), companion.opensBesideDeck,
+              let placement = companion.declaredPlacement,
               let form = skin.index.form(formName), docking.stretchesDown(form),
               let deck = naturalSize(skin, state: docking.flow.state) else { return natural }
         let margins = CGFloat((placement.margins?.top ?? 0) + (placement.margins?.bottom ?? 0))
