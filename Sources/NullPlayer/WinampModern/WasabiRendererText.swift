@@ -493,7 +493,6 @@ extension WasabiSceneRenderer {
         let run = WasabiTextMetrics.BitmapRun(definition: definition, colonWidth: colonWidth)
         let charWidth = run.charWidth
         let charHeight = run.charHeight
-        let positions = Self.bitmapGlyphPositions
         let space = spaceCell(in: sheet, of: definition, charWidth: charWidth, charHeight: charHeight)
         let width = run.width(of: text)
         var startX: CGFloat
@@ -543,7 +542,7 @@ extension WasabiSceneRenderer {
         for origin in [CGFloat.zero] + repeats {
             var x = startX + origin
             for character in text.lowercased() {
-                let (column, row) = character == " " ? space : positions[character] ?? space
+                let (column, row) = character == " " ? space : WasabiTextMetrics.glyphCell(character) ?? space
                 // Top-left origin: `cropping(to:)` indexes pixel rows directly (see `bitmap(identifier:)`).
                 let cropRect = CGRect(x: CGFloat(column * charWidth), y: CGFloat(row * charHeight),
                                       width: CGFloat(charWidth), height: CGFloat(charHeight))
@@ -698,28 +697,6 @@ extension WasabiSceneRenderer {
         spaceCells[key] = cell
         return cell
     }
-
-    /// Where each character sits in a bitmap-font sheet, as `(column, row)`.
-    ///
-    /// Winamp's sheet is three rows of glyphs. The accented row used to be appended to the second
-    /// one, which put it past column 32 — outside every real sheet, so those glyphs cropped out of
-    /// bounds and drew nothing.
-    ///
-    /// The space is not here: `spaceCell` finds the sheet's blank cell.
-    ///
-    /// Built once. It was built per call — a three-row `[Character]` array and the derived
-    /// dictionary, per string per frame — in the path a bitmap-font skin takes for every playlist
-    /// row.
-    private static let bitmapGlyphPositions: [Character: (Int, Int)] = {
-        let rows = [Array("abcdefghijklmnopqrstuvwxyz\"@"),
-                    Array("0123456789….:()-'!_+\\/[]^&%,=$#"),
-                    Array("âöä?*")]
-        var positions: [Character: (Int, Int)] = [:]
-        for (row, characters) in rows.enumerated() {
-            for (column, character) in characters.enumerated() { positions[character] = (column, row) }
-        }
-        return positions
-    }()
 
     /// The font NullPlayer's own surfaces draw with inside this skin.
     ///
