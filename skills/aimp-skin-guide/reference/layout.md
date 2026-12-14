@@ -24,7 +24,10 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
    drawing order, resolving how each looks (`AIMPSkinLayout.Look`: everything the painter needs,
    from a key's frame and caption to a list's rows in view) and what it offers the pointer. It
    measures each item once a frame. Once laid out, each playlist scroll bar is sized by the
-   playlist laid out last before it (`withScrollBars`).
+   playlist laid out last before it (`withScrollBars`): its thumb in proportion to the rows in
+   view, but a thumb picture with nothing to stretch by (no slice margins, no stretch rows) keeps
+   its own height (`AIMPSkinLayout.thumb`; AIMP 5.40 draws CyberLink PowerPlayer's 31-px thumb 31
+   px over a 42-row playlist, and the same picture sliced 6 and 6 about twice that).
 3. **Painted.** `AIMPSkinPainter` draws the laid-out tree, pictures layer then controls layer,
    switching once on each control's `Look`, on `AIMPSkinCanvas`'s primitives. All on the CPU, so a
    frame's cost is its area: it draws at the UI size times the backing scale, capped at 2, and at 1
@@ -60,6 +63,11 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 `LayoutSplitView`…) and, under each item, `controls/control`. Every node's settings are
 `properties/property` children named by `name`, valued by `value`, `link`, or a nested `ID`.
 
+An AIMP 3.0 deck (`MainFrame.xml`) sizes from its edges where `main.ini`'s `[MainFrame]` gives a
+`SizingHitTestAreaWidth`. Its root `layout` locks a side with `AllowResizeByWidth`/`AllowResizeByHeight`
+`0`: one side locked, it sizes by the other alone (AIMP 5.40 grows Millenium AIO v1.0 from its
+bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475).
+
 ## Items
 
 1. Docked items take their edge first: `Alignment` `laTop`, `laBottom`, `laLeft`, `laRight`, sized
@@ -94,9 +102,8 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    moves on by the slot (`inSlot` insets from the slot's edges, not a standardised `CGRect`). Seen
    in AIMP 5.40 for `laTop` (hm Touch's 30-px title-bar fill, margins 74,-227,14,0, is 30 px tall;
    it stood 424 px tall over the display) and with no `Alignment` (TEAC CD-RW890's NEXT key);
-   `laBottom`, `laLeft` and `laRight` follow the same rule, unseen there. Where AIMP puts hm Touch's
-   fill (in the title bar, 174,24) is not yet matched: NullPlayer puts it above the window, 174,-54
-   (`tasks/AIMP_TASKS.md` row 58).
+   `laBottom`, `laLeft` and `laRight` follow the same rule, unseen there. hm Touch's fill lands in
+   the title bar, at 174,24, as in AIMP 5.40.
    Before any of this, an item with `AutoHide` True leaves the layout while its parent is smaller
    than its `AutoHideParentSizeThreshold` along its axis (across for side panels and a row's
    clients, down for bars), or, with none given, too small to hold it (80 corpus skins; Soot's
@@ -139,9 +146,8 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
    to show while it is hidden adds its room when the least size, measured once without, is under
    its threshold (`AIMPSkinLayout.leastWindowSize`; AIMP 5.40: A4 428x516, its full player hidden
    below 762 and its compact one shown; Bliss Dark SMod 920x565, its switcher shown above 908). A
-   docked panel with no texture, only a `SizeMinimal`, is not counted: a known gap
-   (`tasks/AIMP_TASKS.md` row 55; counting them too double-counted Tunes' library and W8 Dark's
-   alternate title bars). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`
+   docked panel with no texture, only a `SizeMinimal`, is not counted (counting them too
+   double-counted Tunes' library and W8 Dark's alternate title bars; no skin is seen to need it). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`
    opens at 206×185, a 176×121 screen between 15-px sides under a 15-px top over a 49-px bottom;
    its soft shadow is drawn in those strips (visible frame 184×163), and its `SizeMaximal` 600×500
    is the window with that shadow (visible 578×478).
@@ -419,7 +425,7 @@ False takes none) opens as tall as the deck's natural size less `t` and `b`, nev
 281-px deck 270 tall at `t` 11 and 241 at 40, whatever their client holds; EuphoriaLux2's
 equalizer, one item that runs down from the top, and Smoke_And_Flame's, one client that keeps its
 height, keep theirs (174 and 131). Below the deck the same synthetic form took the deck's width less
-`l` and `r` (846 of 874) and its own height: not done, no corpus skin seen to need it. Without one, by name: left
+`l` and `r` (846 of 874) and its own height: not done, no corpus skin seen to need it (`tasks/AIMP_TASKS.md` row 121). Without one, by name: left
 and right speakers beside the deck, anything else below. A window whose items all start hidden
 (K-2's lid, shown while the lid is open) is sized by them (`AIMPSkinRenderer.naturalSize`) and shows
 once they do. The deck and the window are placed by their visible edges (`WindowManager.dockingFrame(of:)`),

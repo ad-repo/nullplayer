@@ -62,6 +62,10 @@ enum AIMPSkinAIMP3 {
             companions.append((companion, root))
         }
         var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)
+        // A layout that locks one side keeps it and sizes by the other: AIMP 5.40 sizes Millenium AIO
+        // v1.0 (`AllowResizeByWidth="0"`) by its bottom edge and not its right.
+        index.sizing[""]?.locksWidth = layout["AllowResizeByWidth"] == "0"
+        index.sizing[""]?.locksHeight = layout["AllowResizeByHeight"] == "0"
         // The deck gives up its playlist's room when its key hides it.
         if let site = shape.playlistSite { index.collapsibleItems = [site] }
         return (index, companions.map(\.companion))

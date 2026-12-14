@@ -265,6 +265,24 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         }
     }
 
+    /// AIMP 5.40 sizes EuphoriaLux2's deck by height while its playlist is docked in it (380x406,
+    /// dragged to 466), and holds it at 380x195, taking no height drag, once its playlist key hides it.
+    func testEuphoriaLuxIsHeldWithItsPlaylistHidden() throws {
+        let skin = try AIMPCorpusSkin.load("EuphoriaLux2.acs4")
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: AIMPSkinState()))
+        var hidden = AIMPSkinState()
+        hidden.script["PlaylistFrame"].visible = false
+        XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), 195)
+    }
+
+    /// An AIMP 3.0 layout that locks only its width (`<layout AllowResizeByWidth="0">`) sizes by
+    /// height alone: AIMP 5.40 grows Millenium AIO v1.0 from its bottom edge, not its right.
+    func testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone() throws {
+        let sizing = try XCTUnwrap(AIMPCorpusSkin.load("Millenium AIO v1.0.acs3").index.sizing[""])
+        XCTAssertTrue(sizing.locksWidth)
+        XCTAssertFalse(sizing.locksHeight)
+    }
+
     /// A window the user sizes, its client hidden, is held to the height of what is left and takes
     /// no height drag; shown again, it goes back to the height the user gave it (AIMP 5.40: 700x630
     /// → 700x118 → 700x630). Its width stays the user's, and the size kept for the next load is the
