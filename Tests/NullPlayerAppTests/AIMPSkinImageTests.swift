@@ -522,6 +522,19 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(image.frame(3)?.width, 2)
     }
 
+    /// A scroll thumb with nothing to stretch by keeps its own height, as AIMP 5.40 draws CyberLink
+    /// PowerPlayer's 31-px thumb over a 42-row playlist; sliced, it runs the share in view.
+    func testAThumbWithNothingToStretchByKeepsItsOwnHeight() throws {
+        func thumb(margins: AIMPSkinImage.Margins) throws -> CGFloat {
+            let data = Data(Self.bitmap(width: 80, height: 31, bits: 32, rows: (0..<31).map { _ in [UInt8](repeating: 9, count: 80 * 4) }))
+            let picture = try AIMPSkinImage(bitmap: data, name: "Thumb.bmp", layout: AIMPSkinImage.Layout(frames: 4, margins: margins),
+                                            budget: AIMPSkinPixelBudget()) { data }
+            return AIMPSkinLayout.thumb(picture, length: 303, visible: 8, total: 42, top: 0, maxTop: 34).length
+        }
+        XCTAssertEqual(try thumb(margins: .init()), 31)
+        XCTAssertEqual(try thumb(margins: .init(left: 0, top: 6, right: 0, bottom: 6)), 303 * 8 / 42, accuracy: 0.01)
+    }
+
     // MARK: - Building pictures
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
