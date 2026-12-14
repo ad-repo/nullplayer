@@ -85,13 +85,13 @@ final class AudionFaceLoaderTests: XCTestCase {
     private func alphas(_ image: CGImage) throws -> [UInt8] {
         let width = image.width, height = image.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try XCTUnwrap(rgba.withUnsafeMutableBytes { bytes in
-            CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        })
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return (0..<width * height).map { rgba[$0 * 4 + 3] }
+        return try rgba.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                                  bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return (0..<width * height).map { bytes[$0 * 4 + 3] }
+        }
     }
 
     func testEveryElementResolvesAsFaceKitReadsIt() async throws {
