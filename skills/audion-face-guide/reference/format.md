@@ -44,7 +44,7 @@ Button names: `play`, `pause`, `stop`, `rw`, `ff`, `close`, `info`, `volume`, `m
 `cddb`.
 
 Of the files FaceKit ignores, the loader reads only `about.png` (Phase 4: the info button's credit
-art, decoded under the same limits as every image); § *Files FaceKit ignores* is what the census
+art) and `window.png` (#997: the click region), decoded under the same limits as every image; § *Files FaceKit ignores* is what the census
 measured in them.
 
 ## Geometry
@@ -170,13 +170,14 @@ each layer composites.
 
 ## Files FaceKit ignores
 
-FaceKit reads none of these, so neither does NullPlayer. What they hold, from
+FaceKit reads none of these. NullPlayer reads two: `about.png` for the info button and `window.png` for
+which clear pixels take clicks (`windows.md` § *Hit testing*). What they hold, from
 `scripts/audion_face_census.sh` over the 856-face corpus (2026-10-08; commands and raw tallies in
 `harness.md` § *Measured*):
 
 | File | Faces | What it is |
 |---|---:|---|
-| `window.png` | 853 | **The window region**, 1-bit: opaque, black inside, white outside — Mac OS 9's shape for a window with no per-pixel alpha. Against `base-alpha.png`'s non-zero alpha its region has a median IoU of 0.973 (548 of 803 measurable at ≥ 0.95); it is coarser where the mask carries a soft glow or shadow. 30 are another size than `base.png`. |
+| `window.png` | 853 | **The window region**, 1-bit: opaque, black inside, white outside — Mac OS 9's shape for a window with no per-pixel alpha. NullPlayer's click region (#997). Against `base-alpha.png`'s non-zero alpha its region has a median IoU of 0.973 (548 of 803 measurable at ≥ 0.95); it is coarser where the mask carries a soft glow or shadow. 30 are another size than `base.png`. |
 | `drag.png` | 853 | **The drag region**, 1-bit like `window.png`. Inside the window region in 800 of 818 measurable faces, and smaller than it in 566; the rest of the face (artwork the author meant as a control or a label) does not drag. |
 | `inactive.png` | 376 | **The whole face's inactive artwork**, opaque, `base.png`'s size in 374. Repaints none of `base.png`'s visible pixels in 180, under 5% in 67, 5% or more in 127. |
 | `active-alpha.png` | 225 | **The active window's mask**, a duplicate of `base-alpha.png`: alpha identical in 151, different in 69, another size in 5. |

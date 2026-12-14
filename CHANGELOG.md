@@ -43,6 +43,10 @@
   "Pokémon" used to draw as a blank in skins like XENERGY1; it now draws as `E`, the way the Classic
   skins do. The sheet's own `å` now draws its Å cell, and `â` folds to `a` instead of drawing that Å
   cell (#983).
+- **Clicks pass through an Audion face's empty space.** The whole rectangle around a face such as
+  Edge used to take clicks, so the windows behind it could not be clicked there. A click now goes
+  through wherever the face draws nothing, except inside the face's own window shape, so Smart's
+  see-through display still belongs to the player (#997).
 - **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
   stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.

@@ -30,6 +30,9 @@ struct AudionFace {
     let mask: CGImage?
     /// `inactive-alpha.png`: the window shape while inactive, when present.
     let inactiveMask: CGImage?
+    /// `window.png`: the window region, 1-bit, dark inside. FaceKit ignores it; it decides which clear
+    /// pixels still take clicks (#997). Nil means only the drawn pixels do.
+    let region: CGImage?
 
     let artist: TextLine?
     let album: TextLine?
