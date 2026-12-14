@@ -38,12 +38,6 @@ is decided here.
    (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
    `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
    clamped them already.
-6. **AIMP 3.0 and AIMP 2: read directly** (item 6, decided 2026-11-25). Their forms were built by
-   translating `main.ini` into generated AIMP 4 XML, the design the 691 review flagged. They are now
-   read straight into `AIMPSkinItem`/`AIMPSkinControl`: AIMP 3.0's `main.ini` and layout documents
-   (`AIMPSkinAIMP3`, kinds 1 and 2) and AIMP 2's `ACSP` (`AIMPSkinAIMP2`, through the same `Shape`
-   and `Build`). Weight: 356 of the 742 catalogue skins that loaded, and 10 of the 13 tier-A
-   matches, are AIMP 3.0.
 7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
@@ -98,7 +92,7 @@ corpus render sweep for the whole batch, not one sweep per row.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
 12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
 13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
-    engine feature), M3, M5, M6, 42, 24.
+    engine feature), M3, M5, 42, 24.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
