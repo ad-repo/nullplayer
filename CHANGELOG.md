@@ -27,6 +27,10 @@
 
 ### Fixes
 
+- **AIMP skins open and size their windows more like AIMP.** A window that opens beside the deck
+  takes the deck's height (MMD3 Rainbow's Color Themes window shows its SWITCH key whole), a deck
+  whose skin locks its width sizes from its bottom edge only (Millenium AIO), and a playlist scroll
+  thumb keeps its own height in a long playlist (CyberLink PowerPlayer) (#1019).
 - **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
   stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.

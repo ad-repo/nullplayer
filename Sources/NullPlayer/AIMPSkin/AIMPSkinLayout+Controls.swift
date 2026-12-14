@@ -345,10 +345,17 @@ extension AIMPSkinLayout {
 
     /// A scroll bar's thumb on a track `length` long: as long as the share in view (`visible` of
     /// `total`), no shorter than its picture (else 8), no longer than the track; and how far along
-    /// it is (`top` of `maxTop`), nil when there is nowhere to scroll.
-    private static func thumb(_ picture: AIMPSkinImage?, length: CGFloat, visible: CGFloat, total: CGFloat,
-                              top: CGFloat, maxTop: CGFloat) -> (length: CGFloat, share: CGFloat?) {
-        (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), maxTop > 0 ? top / maxTop : nil)
+    /// it is (`top` of `maxTop`), nil when there is nowhere to scroll. A picture with nothing to
+    /// stretch by (no slice margins, no stretch rows, nine-sliced) keeps its own height: AIMP 5.40
+    /// draws CyberLink PowerPlayer's 31-px thumb 31 px over a 42-row playlist, and the same picture
+    /// sliced 6 and 6 about twice that.
+    static func thumb(_ picture: AIMPSkinImage?, length: CGFloat, visible: CGFloat, total: CGFloat,
+                      top: CGFloat, maxTop: CGFloat) -> (length: CGFloat, share: CGFloat?) {
+        let share = maxTop > 0 ? top / maxTop : nil
+        if let picture, picture.fill == .stretch, picture.margins == .init(), picture.stretchRows == nil, picture.frameSize.height > 0 {
+            return (min(length, picture.frameSize.height), share)
+        }
+        return (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), share)
     }
 
     /// `tree` with each playlist scroll bar sized by the rows of the playlist laid out last before

@@ -50,6 +50,8 @@ struct AIMPSkinArchive: Sendable {
     /// An AIMP 3.0 or AIMP 2 skin's `main.ini`, read once: its credits, its pictures' layout and its
     /// form all come from it (`AIMPSkinAIMP3`, `AIMPSkinAIMP2`). Nil for a skin with form documents.
     private(set) var mainINI: INIFile?
+    /// An AIMP 3.0 skin: an `.acs3` file read from its `main.ini` (`AIMPSkinAIMP3`).
+    var isAIMP3: Bool { format == .acs3 && mainINI != nil }
     /// Keyed by lowercased name: AIMP resolves names case-insensitively.
     let entries: [String: Entry]
     private let storage: Data

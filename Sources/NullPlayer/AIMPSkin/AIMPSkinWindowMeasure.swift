@@ -90,9 +90,31 @@ extension AIMPSkinRenderer {
         // playlist under its cover-art panel), its parts sized by their pictures alone: laid out
         // empty, it grows by what the list lacks. On the pages `state` shows, as it was measured.
         let lists = [AIMPSkinList.playlist.rawValue, AIMPSkinList.libraryTable.rawValue]
-        return grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { tree in
+        let natural = grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { tree in
             tree.offers.targets.first { lists.contains($0.name) }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
         }
+        return placedSize(skin, form: formName, natural: natural, docking: docking)
+    }
+
+    /// The size form `formName`, when `Schema.xml` opens its window beside the deck (`Placement` left
+    /// or right), opens at: `natural`, as tall as the deck's natural size, on the same pages, less the
+    /// placement's top and bottom margins, where its layout takes the height
+    /// (`AIMPSkinLayout.stretchesDown`). AIMP 5.40 opens MMD3 Rainbow's colour themes at 215x194
+    /// beside its 216-px deck (margins 14,22,14,0), a 169-px picture over an empty client; synthetic
+    /// forms beside Arctur's 281-px deck open 270 tall at a top margin of 11 and 241 at 40, whatever
+    /// the client holds. One whose items keep their height keeps it: EuphoriaLux2's 174-px equalizer
+    /// beside its 406-px deck. So does an AIMP 3.0 skin's (`AIMPSkinDialect.placedFormsTakeDeckHeight`).
+    /// A form above or below takes the deck's width the same way (a synthetic form below Arctur's
+    /// 874-px deck, 846 wide): not done, no corpus skin seen to need it (`tasks/AIMP_TASKS.md` row 121).
+    private static func placedSize(_ skin: AIMPSkin, form formName: String, natural: CGSize, docking: AIMPSkinLayout) -> CGSize {
+        guard let companion = skin.companions.first(where: { $0.name == formName }), companion.opensBesideDeck,
+              let placement = companion.declaredPlacement,
+              skin.index.dialect.placedFormsTakeDeckHeight,
+              let form = skin.index.form(formName),
+              docking.stretchesDown(form, excludes: { $0.fixedHeight || ($0.sizeMaximal?.height ?? 0) > 0 }),
+              let deck = naturalSize(skin, state: docking.flow.state) else { return natural }
+        let margins = CGFloat((placement.margins?.top ?? 0) + (placement.margins?.bottom ?? 0))
+        return CGSize(width: natural.width, height: max(natural.height, deck.height - margins))
     }
 
     /// The width the view `state` shows holds the window to: a page that says `AllowResizeByWidth`

@@ -11,8 +11,9 @@ extension AIMPSkinAIMP3 {
         var strings: [String: String] = [:]
 
         /// `companions`: the windows beside the main form, each with its own form (AIMP 2's equalizer).
-        func index(_ form: (root: Shaped, sizingEdge: String?), companions: [(companion: AIMPSkin.Companion, root: Shaped)] = [])
-            -> AIMPSkinIndex {
+        /// `locks`: the sides the main form's layout locks (`AllowResizeByWidth`/`Height` "0").
+        func index(_ form: (root: Shaped, sizingEdge: String?), companions: [(companion: AIMPSkin.Companion, root: Shaped)] = [],
+                   locks: (width: Bool, height: Bool) = (false, false)) -> AIMPSkinIndex {
             var names = AIMPSkinIndex.Names()
             var hidden = Set<String>()
             // The windows' names first, as an AIMP 4 index reads them: their keys show and hide them.
@@ -32,7 +33,7 @@ extension AIMPSkinAIMP3 {
             companions.forEach { gather($0.root) }
             var sizing: [String: AIMPSkinIndex.Sizing] = [:]
             if let edge = form.sizingEdge.flatMap(Double.init).flatMap(AIMPSkinIndex.sizingEdge) {
-                sizing[""] = .init(edge: CGFloat(edge), initialSize: nil)
+                sizing[""] = .init(edge: CGFloat(edge), initialSize: nil, locksWidth: locks.width, locksHeight: locks.height)
             }
             var index = AIMPSkinIndex(names: names, companions: companions.map(\.companion), sizing: sizing, strings: strings,
                                       dialect: dialect, hidden: hidden)

@@ -265,6 +265,44 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         }
     }
 
+    /// AIMP 5.40 sizes EuphoriaLux2's deck by height while its playlist is docked in it (380x406,
+    /// dragged to 466), and holds it at 380x195, taking no height drag, once its playlist key hides it.
+    func testEuphoriaLuxIsHeldWithItsPlaylistHidden() throws {
+        let skin = try AIMPCorpusSkin.load("EuphoriaLux2.acs4")
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: AIMPSkinState()))
+        var hidden = AIMPSkinState()
+        hidden.script["PlaylistFrame"].visible = false
+        XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), 195)
+    }
+
+    /// Windows `Schema.xml` opens beside the deck, at the heights AIMP 5.40 opens them: as tall as the
+    /// deck less the placement's margins (MMD3 Rainbow's colour themes, Kantaris-Teyp's speakers,
+    /// CD-BOX's playlist, vinyl's instruments, bbm-aio's playlist control), or at their own height for
+    /// a client capped by `SizeMaximal` (Kvadro's options, Sambakati's equalizer) and for an AIMP 3.0
+    /// skin's equalizer (Siveria, Sprout, slim).
+    func testWindowsBesideTheDeckOpenAsAIMPOpensThem() throws {
+        let table: [(name: String, form: String, height: CGFloat)] = [
+            ("MMD3_Rainbow.acs3", "ColorThemesFrame", 194), ("Kantaris-Teyp.acs5", "Hop_Left", 423),
+            ("CD-BOX v1.0 [H].acs4", "PlaylistFrame", 503), ("vinyl.acs4", "instruments_window", 542),
+            ("bbm-aio.acs3", "PlaylistControl", 522), ("Kvadro Light.acs3", "Options", 175),
+            ("Sambakati.acs3", "EqualizerFrame", 231), ("Siveria.acs3", "EqualizerFrame", 176),
+            ("Sprout black.acs3", "EqualizerFrame", 120), ("slim.acs3", "EqualizerFrame", 101),
+        ]
+        // Every skin loads before any is checked: one not installed skips the whole test, not the rest.
+        let skins = try table.map { try AIMPCorpusSkin.load($0.name) }
+        for (entry, skin) in zip(table, skins) {
+            XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin, form: entry.form)?.height, entry.height, "\(entry.name) \(entry.form)")
+        }
+    }
+
+    /// An AIMP 3.0 layout that locks only its width (`<layout AllowResizeByWidth="0">`) sizes by
+    /// height alone: AIMP 5.40 grows Millenium AIO v1.0 from its bottom edge, not its right.
+    func testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone() throws {
+        let sizing = try XCTUnwrap(AIMPCorpusSkin.load("Millenium AIO v1.0.acs3").index.sizing[""])
+        XCTAssertTrue(sizing.locksWidth)
+        XCTAssertFalse(sizing.locksHeight)
+    }
+
     /// A window the user sizes, its client hidden, is held to the height of what is left and takes
     /// no height drag; shown again, it goes back to the height the user gave it (AIMP 5.40: 700x630
     /// → 700x118 → 700x630). Its width stays the user's, and the size kept for the next load is the

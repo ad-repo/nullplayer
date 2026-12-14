@@ -87,9 +87,10 @@ corpus render sweep for the whole batch, not one sweep per row.
 7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
    45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
    scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
-8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 15, 18,
-   55, 58, 59, 33, 43, 37, 41, 65, 28. Every row is "no capture-matched window further from AIMP":
-   land them together behind one sweep.
+8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 18, 43,
+   28, 119–124. Every row is "no capture-matched window further from AIMP": land them together
+   behind one sweep, run with the maintainer's go-ahead. Closed as A97–A104 (2026-12-13), each
+   checked on its named skins: 58, 59, 33, 65, 37, 41, 15, 55.
 9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115.
    Closed as A82–A92, its input half (34, 32, 40) as A93–A95, and 113 as A96 (2026-12-13).
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
@@ -107,12 +108,12 @@ Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6
 
 ## Next
 
-### Not ranked by reach (93–118)
+### Not ranked by reach (93–124)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what PR #1011's review left.
+layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8 (A97–A104) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -232,6 +233,30 @@ layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what
     centres it 12×60; stretching it whole (30×150) or keeping the nine-slice (bands of 5 rows) would
     be wrong too. **Done when** more shapes (fill stretch and tile, wider rects, columns twins) fix
     the rule, and NullPlayer draws it.
+119. **PipBoy F4 and Gilly AIO heights** (left by A97, 2026-12-13): NullPlayer opens PipBoy F4
+    v1.11 569 px tall (AIMP 5.40: 555) and Gilly AIO 632 (588), in the 2026-12-11 pairing. Cause
+    unread. **Done when** both match their captures with no capture-matched window further off.
+120. **Nesu Mulih's playlist under its display** (left by A98, 2026-12-13): AIMP 5.40 draws the
+    `PlaylistFrame` over the deck's `Main` item (14,14 980x500); NullPlayer draws `Main` over the
+    playlist. **Done when** the order matches the capture (`vcap/372-Nesu_Mulih_v2.69.acs3`).
+121. **A form above or below the deck takes the deck's width** (left by A99, 2026-12-13): a synthetic
+    form with `Placement` 3 under Arctur's 874-px deck opens 846x169 in AIMP 5.40 (the deck's width
+    less the placement's side margins); NullPlayer opens it at its own width. No corpus skin seen to
+    need it. **Done when** a corpus case is found and matched.
+122. **Unsquareable opens 10 px narrow** (left by A100, 2026-12-13): NullPlayer opens its main window
+    667 wide, AIMP 5.40 677. **Done when** the width matches.
+123. **A main form's list grown past AIMP's** (found closing A104, 2026-12-13): AIMP Bento opens
+    346x317 in AIMP 5.40, its list two rows deep, and 346x423 in NullPlayer, whose `NaturalSize`
+    grows a list the main form holds by some rows (the rule cites Bento's all-in-one view); Big
+    Bento v1.4 261 vs 430 in the pairing. EuphoriaLux v1.0 (310 vs 463) and Millenium v1.0 (353 vs
+    423), AIMP 2 skins showing one row in AIMP, may be the same. Changing the growth moves every
+    skin whose main form holds a list: **Done when** a corpus sweep, run with the maintainer's
+    go-ahead, finds a rule that brings these to AIMP with no capture-matched window further off.
+124. **AIMP's own `.acs5` conversions of older skins** (seen 2026-12-13): NullPlayer opens
+    EuphoriaLux v1.0.acs5 at 370x177, Millenium v1.0.acs5 at 328x140 and Nesu Mulih's at 1008x1504,
+    far from the originals; MMD3_Rainbow.acs5 shows no VisualizationFrame and a 381-px playlist
+    (AIMP 383). AIMP 5.40's own rendering of the `.acs5` files is not captured. **Done when** each is
+    captured in AIMP 5.40 and matched.
 
 ### Measured by the static index (66–75)
 
@@ -379,16 +404,14 @@ split by parallel workers sharing one file.
     script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
     AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
     finds `%Bitrate` known (`AIMPSkinTemplate.knows`), so recheck that half on screen.
-15. **Sizing left from review round 3 (C1):** `AIMPSkinRenderer`'s natural-size search, the AIMP 3.0
-    translator's synthetic `SizeMinimal` and the list-growth loop are still separate from the one
-    measure; Arctur (×3) leaves the natural size before a docked form's minimum is applied.
 16. **Structural findings from review round 3** (deferred by the owner, listed in the
     AIMP PR's description): the window layer's frame feedback,
     clock and list interaction (A3–A8, A10); the index built from a half-built copy of itself (B1);
     one value command in one unit (B2, B3); typed property accessors and state records (B7, B9,
     B11–B14, B16); the legacy loader's string round trips and the script decoder (C2, C3); the
     layout's `Look`, key-frame rules, settle loops, raw geometry and painter boilerplate (C5–C11,
-    C14, C15).
+    C14, C15); and, from row 15, the natural-size search, the AIMP 3.0
+    translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
 
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
@@ -410,11 +433,10 @@ split by parallel workers sharing one file.
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
     sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
     turns Qodux purple where AIMP draws it green, so some skin relies on case today).
-28. **CyberLink PowerPlayer leftovers** (live pass 2026-11-29): its tab row sits between the side
-    bars, leaving thin transparent lines at its ends where AIMP runs it the full width (an item with
-    no `Alignment` after the side bars); treating such items as top bars changed 11 other skins with
-    no capture to judge them. Its playlist thumb draws ~70 px where AIMP keeps its own 31 px.
-    Windows Media Player 12 SB's library glow now fades halfway (stretch rows); no capture.
+28. **CyberLink PowerPlayer leftovers** (live pass 2026-11-29; its tab row and playlist thumb have
+    matched AIMP 5.40 since, the thumb on 2026-12-13): NullPlayer opens it 467 px tall, AIMP 5.40 473,
+    the 6 px short in its playlist area. Windows Media Player 12 SB's library glow fades halfway
+    (stretch rows); no capture. **Done when** both match an AIMP 5.40 capture.
 30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
     window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
     snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
@@ -424,18 +446,6 @@ split by parallel workers sharing one file.
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-33. **MMD3 Rainbow's ColorThemesFrame is 25 px short** (layout round, 2026-11-29): NullPlayer opens it
-    215x169, AIMP 5.40 at 215x194 (as its EqualizerFrame). Its `ColorThemesFrameButoon` (laClient,
-    `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
-    SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
-    counted in the form's height (169 + 25 = 194 if it is not); unmeasured.
-37. **AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
-    now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
-    in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
-41. **Height of width-fixed decks** (live pass 5): a top item spanning the window with
-    `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
-    in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
-    Euphoria Lux's height when its bottom edge was dragged; NullPlayer still sizes it by height.
 42. **CodeRabbit round 9 advisories** (2026-11-30, no code change yet): (a) a skin script can open
     the native file/URL dialogs or reveal the playing track in Finder without a fresh user action,
     where quit and clipboard writes need one; (b) installing AIMP skins publishes the validated
@@ -502,17 +512,6 @@ split by parallel workers sharing one file.
     WMP12Basit/BS, Rubin, MG_1.1; today's rule snaps past the rim). **Done when** Crysis docks band
     to band and every other moved window is checked against its catalog screenshot or AIMP 5.40
     (`reference/harness.md` § *The oracle*).
-55. **A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
-    picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
-    but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the
-    form, `largest` is not read. Counting such panels by `AIMPSkinLayout.size` was tried and dropped:
-    it double-counted Tunes' library tree pane (606 → 640, AIMP 607) and both of W8 Dark's alternate
-    80-px title bars (510 → 590, AIMP 510), and shrank Siren's playlist window (530 → 385). Reach:
-    2 of 703 forms in 323 skins (AIMP 5.40's `.acs5` conversions of the captured `.acs3` skins, plus
-    the crawl's `.acs4`/`.acs5`): Bento v2.1's and MMD3 Rainbow v2's main forms, a docked panel with
-    no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
-    when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
-    further from AIMP.
 57. **Windows docked to the right of a main form that changes width** (#879 review, 2026-12-03). A
     fixed main form now narrows and widens with its docked forms (Himera: 1261 ↔ 907 as its playlist
     key closes and opens the docked playlist), and a sizable one with its pages (Bento's views), but
@@ -520,24 +519,6 @@ split by parallel workers sharing one file.
     (`carryWindowsDockedBelow`): a window snapped to the right edge keeps its place, leaving a gap
     or being overlapped. Not yet seen in AIMP 5.40. **Done when** Himera with a window snapped to its
     right edge is checked in AIMP 5.40 under Wine, and NullPlayer moves that window as AIMP does.
-58. **A run that goes past its holder's bottom is flipped** (#882, 2026-12-03). AIMP 3.0 items with no
-    `Align` run down their holder; AIMP keeps the run going past the holder's bottom, NullPlayer's
-    run cursor is a `CGRect` whose height goes negative there and is standardised (`minY`). hm Touch:
-    `Texture1` (display backdrop, 103 px down) holds `Texture3` (118 px down) and then `Texture2`
-    (margins 74,-227,14,0, 30 px tall); AIMP 5.40 fills the title-bar gap with `Texture2` at
-    174,24 324×30 (103 + 148 − 227), NullPlayer places it at 174,-54, above the window, so the gap
-    stays dark. Reading the cursor raw (`origin`/`size`) gives hm Touch's 174,24 and moves PipBoy F4
-    v1.11's height 591 → 569 (AIMP 555), but collapses Gilly AIO and Gilly AIO M&G Dark 632 → 66
-    (AIMP 588): their layout at a small measuring rect then runs items upward. **Done when** hm
-    Touch's title bar is filled as in AIMP 5.40 (`vcap/782-hm_Touch.acs3`) with no capture-matched
-    window further from AIMP in a corpus sweep.
-59. **A client in what an overrun leaves** (#882 review, 2026-12-03). Once docked or run items overrun
-    their holder, what is left has a negative height; NullPlayer standardises it before taking a
-    client's margins off it. Nesu Mulih v2.69's `PlaylistFrame` (`laClient`, margins 0,-468,0,0,
-    under its 500-px deck) is drawn at y 22; AIMP 5.40 draws it at 46, which reading that leftover
-    raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
-    it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
-    Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
 61. **A library window's group pane and search box show the window's border texture** (Sento EQ
     fix, 2026-12-07). In the probe's render of FLAT DARK v2.1.2's `LibraryFrame`, nothing fills the
     group-tree pane or its search box, so the window texture shows through: black before, accent
@@ -546,6 +527,3 @@ split by parallel workers sharing one file.
     border (`out/review-896/fam/act3` captures, active and inactive). The live app hosts
     NullPlayer's browser there (round-4 item 1), which may cover it. **Done when** the live
     FLAT DARK library shows no texture through the pane, as AIMP's capture does.
-65. **Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
-    them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
-    matches an AIMP 5.40 capture of the small view.

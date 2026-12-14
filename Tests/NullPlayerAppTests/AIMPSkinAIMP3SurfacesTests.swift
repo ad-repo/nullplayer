@@ -96,6 +96,15 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNil(AIMPSkinRenderer.fixedWidth(try Self.skin(), state: AIMPSkinState()))
     }
 
+    /// An AIMP 3.0 layout locking only its width sizes by height alone (AIMP 5.40 grows Millenium AIO
+    /// v1.0 from its bottom edge): the lock is the form's sizing, and it leaves the height free.
+    func testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone() throws {
+        let sizing = try XCTUnwrap(Self.skin(lockedWidth: true).index.sizing[""])
+        XCTAssertTrue(sizing.locksWidth)
+        XCTAssertFalse(sizing.locksHeight)
+        XCTAssertNil(try Self.skin().index.sizing[""])
+    }
+
     /// AIMP's own keys bound as AIMP 5.40's conversion binds them: hm Touch's Opt. and copy keys,
     /// Ecoute 2's search, the playlist manager's menu. Its keys for what NullPlayer does not do (the
     /// sleep timer, AIMP's help, the utilities menu) are bound all the same, and come out dimmed.
@@ -185,13 +194,14 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     /// docked in an `EqualizerFrame` site when `equalizerSite`, else floating; `Main` says
     /// `AllowResizeByWidth` False when `fixedWidth`; `objects` more 8x8 objects in the client, each
     /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section;
-    /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names.
-    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false,
+    /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names;
+    /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges.
+    private static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
                              pictures: [String] = [], pictureSettings: String = "") throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
-        <layout>
+        <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
         <item Class="TAIMPLayoutContainerItem" Name="Main" AlignLevel="1"\(fixedWidth ? #" AllowResizeByWidth="0""# : "")>
         <item Class="TAIMPLayoutTextureItem" Name="MainClient" AlignLevel="1" MinSize="40,20"/>
         <item Class="TAIMPLayoutTextureItem" Name="MainDock" Align="bottom" MinSize="40,4"/>
@@ -207,6 +217,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         [FILE]\r\nSkinName=Test Deck\r\n\
         [MainDock]\r\nSkinFrames=\(dockFrames)\r\nSkinLayout=1\r\n\
         [EquaForm]\r\nExtends=14,11,14,0\r\n\
+        \(lockedWidth ? "[MainFrame]\r\nSizingHitTestAreaWidth=4\r\n" : "")\
         [Parents]\r\nPlsBtn=MainClient\r\nEQBtn=MainClient\r\n\(objects.map { "\($0.name)=MainClient\r\n" }.joined())\
         [CustomObjects]\r\n\(objects.compactMap { o in o.custom.map { "\(o.name)=\($0)\r\n" } }.joined())\
         \(objects.map { "[\($0.name)]\r\nPlaceAnchors=1,1,0,0\r\nPlaceMargins=2,10,0,0\r\nPlaceWidth=8\r\nPlaceHeight=8\r\n\(objectSettings)" }.joined())\

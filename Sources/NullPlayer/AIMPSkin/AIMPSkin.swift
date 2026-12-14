@@ -41,6 +41,12 @@ struct AIMPSkin: Sendable {
             self.role = role
             self.placement = placement ?? AIMPFormRole.side(ofForm: name)
         }
+        /// A window of its own that `Schema.xml` opens on the deck's left or right (`AIMPSkinRenderer.naturalSize`).
+        var opensBesideDeck: Bool {
+            guard ownWindow, let side = declaredPlacement?.side else { return false }
+            return side == .left || side == .right
+        }
+
         /// Where its window (`size`) opens beside the deck's window (`deck`), in screen coordinates
         /// (y up): as `Schema.xml` declares, its offset times `scale`, else by `placement`: beside
         /// the deck tops level (a speaker taller than the deck bottoms level), below it or above it

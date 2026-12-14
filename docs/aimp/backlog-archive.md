@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A97.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A105.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1094,3 +1094,92 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-13, no corpus reach: no `TextDisplay` in the corpus has a `Caption` (0 of 797 skins
   through the probe, and 0 of AIMP 5.40's own 716 `.acs5` conversions in the oracle's profile), so
   only a synthetic skin can show the difference. Nothing to change until a skin does.
+- **A97. A run that goes past its holder's bottom is flipped** (#882, 2026-12-03). AIMP 3.0 items with no
+    `Align` run down their holder; AIMP keeps the run going past the holder's bottom, NullPlayer's
+    run cursor is a `CGRect` whose height goes negative there and is standardised (`minY`). hm Touch:
+    `Texture1` (display backdrop, 103 px down) holds `Texture3` (118 px down) and then `Texture2`
+    (margins 74,-227,14,0, 30 px tall); AIMP 5.40 fills the title-bar gap with `Texture2` at
+    174,24 324×30 (103 + 148 − 227), NullPlayer places it at 174,-54, above the window, so the gap
+    stays dark. Reading the cursor raw (`origin`/`size`) gives hm Touch's 174,24 and moves PipBoy F4
+    v1.11's height 591 → 569 (AIMP 555), but collapses Gilly AIO and Gilly AIO M&G Dark 632 → 66
+    (AIMP 588): their layout at a small measuring rect then runs items upward. **Done when** hm
+    Touch's title bar is filled as in AIMP 5.40 (`vcap/782-hm_Touch.acs3`) with no capture-matched
+    window further from AIMP in a corpus sweep.
+  Closed 2026-12-13, fixed earlier: hm Touch's `Texture2` now sits at 174,24 324×30, as AIMP 5.40's, and its
+  title bar is filled as in the capture: the dock-from-four-edges rework (67743c57) and the
+  pulled-back item's slot (83b3a339) read the run as AIMP does. PipBoy F4 v1.11 (569, AIMP 555)
+  and Gilly AIO (632, AIMP 588) are still off; row 119.
+- **A98. A client in what an overrun leaves** (#882 review, 2026-12-03). Once docked or run items overrun
+    their holder, what is left has a negative height; NullPlayer standardises it before taking a
+    client's margins off it. Nesu Mulih v2.69's `PlaylistFrame` (`laClient`, margins 0,-468,0,0,
+    under its 500-px deck) is drawn at y 22; AIMP 5.40 draws it at 46, which reading that leftover
+    raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
+    it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
+    Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
+  Closed 2026-12-13, fixed earlier: Nesu Mulih v2.69's `PlaylistFrame` is placed at 14,46, as AIMP 5.40's
+  (the same rework as A97). What is drawn over what there is row 120.
+- **A99. MMD3 Rainbow's ColorThemesFrame is 25 px short** (layout round, 2026-11-29): NullPlayer opens it
+    215x169, AIMP 5.40 at 215x194 (as its EqualizerFrame). Its `ColorThemesFrameButoon` (laClient,
+    `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
+    SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
+    counted in the form's height (169 + 25 = 194 if it is not); unmeasured.
+  Closed 2026-12-13, fixed: a form `Schema.xml` opens beside the deck (`Placement` left or right) opens as
+  tall as the deck's natural size less the placement's top and bottom margins, where its layout
+  takes the height (`AIMPSkinWindowMeasure.placedSize`); one whose client says `AllowResizeByHeight`
+  False or gives a `SizeMaximal` height takes none (`AIMPSkinLayout.stretchesDown`, its `excludes`
+  predicate), nor does an AIMP 3.0 skin's equalizer (`AIMPSkinDialect.placedFormsTakeDeckHeight`).
+  MMD3 Rainbow's ColorThemesFrame opens 215x194, its SWITCH key whole. Synthetic skins in AIMP 5.40 beside Arctur's 281-px deck: 270 whatever the
+  controls' design size (169 or 219, or none), 241 with a top margin of 40, 169 with `Placement` 3;
+  MNXA's equalizer (518 = 529 − 11) and Arctur's (270) agree, EuphoriaLux2's (174, one locked item)
+  and Smoke_And_Flame's (131, a locked client) keep their own. Measured (load and measure, no
+  render) over all 627 skins with a height-locked item against the rule left out: 7 windows' opening
+  sizes move, and no deck's held height. AIMP 5.40 opens six of them so (MMD3's colour themes 194,
+  Kantaris-Teyp's speakers 423, CD-BOX's playlist 503, vinyl's instruments 542, bbm-aio's playlist
+  control 522); CD-BOX's equalizer (178) has no key that shows it in AIMP. A first cut moved eight
+  more the wrong way (Kvadro's options 175 → 351, Sambakati's, Siveria's, Sprout's and slim's
+  equalizers), which AIMP keeps: synthetic clients capped by `SizeMaximal` at 400 or 250 tall stay
+  169, one capped only across stretches, one not sizable stretches; AIMP 3.0's equalizers keep their
+  own. Tests `testAFormBesideTheDeckTakesTheDecksHeightLessItsMargins` and
+  `testWindowsBesideTheDeckOpenAsAIMPOpensThem` (fail without). Above or below the deck is row 121.
+- **A100. Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
+    them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
+    matches an AIMP 5.40 capture of the small view.
+  Closed 2026-12-13, not reproduced: in a fresh AIMP 5.40 capture of the small view (reached by the
+  caption's back arrow; the full view it opens first is row 45) the five keys' glyph centres are
+  71.25, ~199, ~338, ~475 and 604.25; NullPlayer at the same 677-px width draws them at 72.5, 201.5,
+  338.5, 473.5 and 604.5, within about 2 px. The window's own width is row 122.
+- **A101. AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
+    now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
+    in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
+  Closed 2026-12-13, fixed: an AIMP 3.0 layout that locks one side keeps it and sizes by the other
+  (`AIMPSkinAIMP3.read`, the index's sizing `locksWidth`/`locksHeight`). AIMP 5.40 grows Millenium
+  AIO v1.0 (`<layout AllowResizeByWidth="0">`) 408 → 468 from its bottom edge and only moves it from
+  its right; live in the debug build, the same (408 → 458, a right-edge drag moves it). Test
+  `testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone` (fails without).
+- **A102. Height of width-fixed decks** (live pass 5): a top item spanning the window with
+    `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
+    in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
+    Euphoria Lux's height when its bottom edge was dragged; NullPlayer still sizes it by height.
+  Closed 2026-12-13, not reproduced: AIMP 5.40 sizes EuphoriaLux2 by its bottom edge while its playlist
+  is docked in it (380x406 → 466), and holds it at 380x195, taking no height drag, once its playlist
+  key hides it; the "kept its height" was that. NullPlayer does both (`collapsedHeight` 195). Test
+  `testEuphoriaLuxIsHeldWithItsPlaylistHidden`.
+- **A103. Sizing left from review round 3 (C1):** `AIMPSkinRenderer`'s natural-size search, the AIMP 3.0
+    translator's synthetic `SizeMinimal` and the list-growth loop are still separate from the one
+    measure; Arctur (×3) leaves the natural size before a docked form's minimum is applied.
+  Closed 2026-12-13, not reproduced: Arctur v5, b v5 and b d v5 open at 874x281, 281 and 282, as in AIMP
+  5.40's pairing captures. The measures still being separate is structural; it moved to row 16.
+- **A104. A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
+    picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
+    but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the
+    form, `largest` is not read. Counting such panels by `AIMPSkinLayout.size` was tried and dropped:
+    it double-counted Tunes' library tree pane (606 → 640, AIMP 607) and both of W8 Dark's alternate
+    80-px title bars (510 → 590, AIMP 510), and shrank Siren's playlist window (530 → 385). Reach:
+    2 of 703 forms in 323 skins (AIMP 5.40's `.acs5` conversions of the captured `.acs3` skins, plus
+    the crawl's `.acs4`/`.acs5`): Bento v2.1's and MMD3 Rainbow v2's main forms, a docked panel with
+    no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
+    when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
+    further from AIMP.
+  Closed 2026-12-13, not reproduced: AIMP 5.40's conversions open in NullPlayer as MMD3_Rainbow.acs5
+  381x216, AIMP's size, and AIMP Bento.acs5 346x423, where AIMP opens it 346x317: too tall, not
+  short, so no uncounted panel shows. That overrun is row 123.

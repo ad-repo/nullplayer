@@ -27,6 +27,11 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// All-In-One's 624-px window and Euphoria Remix (All-In-One)'s 628-px one only grow down, into
     /// their playlist, and their equalizer panels have no stretching columns to widen by.
     var windowWidthFixed: Bool
+    /// A window `Schema.xml` opens beside the deck opens as tall as the deck (`AIMPSkinRenderer`'s
+    /// `placedSize`). Not an AIMP 3.0 skin's equalizer (`EqFrame.xml`, placed by `[EquaForm] Extends`):
+    /// AIMP 5.40 opens Siveria's, Sprout's and slim's at their own height beside taller decks, as it
+    /// does Crysis 2 Nanosuite's. An `.acs3` file holding an AIMP 4 form takes it (MMD3 Rainbow).
+    var placedFormsTakeDeckHeight: Bool
     /// The player's EQ is AIMP 5's 20 bands, numbered from 0 (`.acs5`), rather than AIMP 4's 18 from
     /// 1 (`AIMPSkinPlayerSnapshot.eqBand`).
     var aimp5Equalizer: Bool
@@ -35,16 +40,18 @@ struct AIMPSkinDialect: Sendable, Equatable {
     static let modern = Self(delphiColors: false)
 
     init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
-         controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false) {
-        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState, self.listKeepsRoom, self.controlsOutliveItems)
-            = (delphiColors, classicPlaylist, sizesBySkinState, listKeepsRoom, controlsOutliveItems)
-        (self.windowWidthFixed, self.aimp5Equalizer) = (windowWidthFixed, aimp5Equalizer)
+         controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
+         placedFormsTakeDeckHeight: Bool = true) {
+        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState) = (delphiColors, classicPlaylist, sizesBySkinState)
+        (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
+            = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
+        (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
     }
 
     init(_ archive: AIMPSkinArchive) {
-        let format = archive.format, fromINI = archive.mainINI != nil
+        let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
         self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !(fromINI && format == .acs3), controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
-                  aimp5Equalizer: format == .acs5)
+                  listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
+                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3)
     }
 }

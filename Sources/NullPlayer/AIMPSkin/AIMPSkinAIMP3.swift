@@ -44,8 +44,8 @@ enum AIMPSkinAIMP3 {
         if equalizer != nil { shape.equalizerWindow = equalizerWindow }
         // A layout that lets neither side be sized is a window of its own size: AIMP 5.40 keeps Glass
         // Elegant at 332x475 however its edges are dragged, its `SizingHitTestAreaWidth` notwithstanding.
-        let fixed = layout["AllowResizeByWidth"] == "0" && layout["AllowResizeByHeight"] == "0"
-        let form = shape.form(main, sizingEdge: fixed ? nil : ini["MainFrame", "SizingHitTestAreaWidth"])
+        let locks = (width: layout["AllowResizeByWidth"] == "0", height: layout["AllowResizeByHeight"] == "0")
+        let form = shape.form(main, sizingEdge: locks.width && locks.height ? nil : ini["MainFrame", "SizingHitTestAreaWidth"])
         var companions: [(companion: AIMPSkin.Companion, root: Shaped)] = []
         if let equalizer {
             // Its items lock their sizes (Crysis's `EQ`, `AllowResizeBy*` 0): it keeps the size it opens at.
@@ -61,7 +61,9 @@ enum AIMPSkinAIMP3 {
             if extends.count == 4 { companion.declaredPlacement = .init(side: .right, margins: .init(left: extends[0], top: extends[1], right: extends[2], bottom: extends[3])) }
             companions.append((companion, root))
         }
-        var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)
+        // A layout that locks one side keeps it and sizes by the other: AIMP 5.40 sizes Millenium AIO
+        // v1.0 (`AllowResizeByWidth="0"`) by its bottom edge and not its right.
+        var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions, locks: locks)
         // The deck gives up its playlist's room when its key hides it.
         if let site = shape.playlistSite { index.collapsibleItems = [site] }
         return (index, companions.map(\.companion))
