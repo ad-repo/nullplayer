@@ -690,21 +690,21 @@ final class AIMPSkinLayout {
     /// (a tabbed group's page with no size of its own fills the group, as `layout` places it). An item
     /// down from the top, or a top or bottom bar, keeps its own height. RealPlayer 10's form with its
     /// `LCon` client hidden has only its caption and its 90-px transport bar left: nothing takes more.
-    /// `placed`: as a window beside the deck asks it (`AIMPSkinRenderer.placedSize`), where one that
-    /// says `AllowResizeByHeight` False or gives a `SizeMaximal` height takes none: AIMP 5.40 opens
-    /// Smoke_And_Flame's equalizer, a locked client, at its 131 px beside a 534-px deck, Sambakati's
-    /// (a client capped at 377) at its 231 beside 420, and a synthetic client capped at 400 at its 169
-    /// beside 281, where one capped only across stretches. Whether a deck held to what is left
+    /// `excludes`: the children that take none of the height, none by default. A window beside the
+    /// deck (`AIMPSkinRenderer.placedSize`) excludes `AllowResizeByHeight` False and a `SizeMaximal`
+    /// height: AIMP 5.40 opens Smoke_And_Flame's equalizer, a locked client, at its 131 px beside a
+    /// 534-px deck, Sambakati's (a client capped at 377) at its 231 beside 420, and a synthetic client
+    /// capped at 400 at its 169 beside 281, where one capped only across stretches. Whether a deck held to what is left
     /// (`collapsedHeight`) reads them so is unmeasured.
-    func stretchesDown(_ item: AIMPSkinItem, placed: Bool = false, depth: Int = 0) -> Bool {
+    func stretchesDown(_ item: AIMPSkinItem, excludes: (AIMPSkinItem.Layout) -> Bool = { _ in false }, depth: Int = 0) -> Bool {
         guard !holdsStretchedList(item) else { return true }
         let shown = shownItems(of: item)
         guard !shown.isEmpty, depth < 8 else { return true }
         return shown.contains { child in
-            if placed, child.layout.fixedHeight || (child.layout.sizeMaximal?.height ?? 0) > 0 { return false }
+            guard !excludes(child.layout) else { return false }
             let fills = child.layout.room == .shares || child.layout.room == .across
                 || (item.isTabbedGroup && shown.count == 1 && !hasOwnSize(child))
-            return fills && stretchesDown(child, placed: placed, depth: depth + 1)
+            return fills && stretchesDown(child, excludes: excludes, depth: depth + 1)
         }
     }
 

@@ -1126,9 +1126,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-13, fixed: a form `Schema.xml` opens beside the deck (`Placement` left or right) opens as
   tall as the deck's natural size less the placement's top and bottom margins, where its layout
   takes the height (`AIMPSkinWindowMeasure.placedSize`); one whose client says `AllowResizeByHeight`
-  False or gives a `SizeMaximal` height takes none (`AIMPSkinLayout.stretchesDown`, `placed`), nor
-  does an AIMP 3.0 skin's equalizer (`AIMPSkinDialect.placedFormsTakeDeckHeight`). MMD3 Rainbow's ColorThemesFrame opens 215x194,
-  its SWITCH key whole. Synthetic skins in AIMP 5.40 beside Arctur's 281-px deck: 270 whatever the
+  False or gives a `SizeMaximal` height takes none (`AIMPSkinLayout.stretchesDown`, its `excludes`
+  predicate), nor does an AIMP 3.0 skin's equalizer (`AIMPSkinDialect.placedFormsTakeDeckHeight`).
+  MMD3 Rainbow's ColorThemesFrame opens 215x194, its SWITCH key whole. Synthetic skins in AIMP 5.40 beside Arctur's 281-px deck: 270 whatever the
   controls' design size (169 or 219, or none), 241 with a top margin of 40, 169 with `Placement` 3;
   MNXA's equalizer (518 = 529 − 11) and Arctur's (270) agree, EuphoriaLux2's (174, one locked item)
   and Smoke_And_Flame's (131, a locked client) keep their own. Measured (load and measure, no

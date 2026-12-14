@@ -42,15 +42,16 @@ struct AIMPSkinDialect: Sendable, Equatable {
     init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
          placedFormsTakeDeckHeight: Bool = true) {
-        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState, self.listKeepsRoom, self.controlsOutliveItems)
-            = (delphiColors, classicPlaylist, sizesBySkinState, listKeepsRoom, controlsOutliveItems)
-        (self.windowWidthFixed, self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (windowWidthFixed, aimp5Equalizer, placedFormsTakeDeckHeight)
+        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState) = (delphiColors, classicPlaylist, sizesBySkinState)
+        (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
+            = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
+        (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
     }
 
     init(_ archive: AIMPSkinArchive) {
-        let format = archive.format, fromINI = archive.mainINI != nil
+        let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
         self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !(fromINI && format == .acs3), controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
-                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !(fromINI && format == .acs3))
+                  listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
+                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3)
     }
 }

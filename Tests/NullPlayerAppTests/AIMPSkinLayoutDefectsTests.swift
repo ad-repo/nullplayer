@@ -281,12 +281,17 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// a client capped by `SizeMaximal` (Kvadro's options, Sambakati's equalizer) and for an AIMP 3.0
     /// skin's equalizer (Siveria, Sprout, slim).
     func testWindowsBesideTheDeckOpenAsAIMPOpensThem() throws {
-        for (name, form, height) in [("MMD3_Rainbow.acs3", "ColorThemesFrame", CGFloat(194)), ("Kantaris-Teyp.acs5", "Hop_Left", 423),
-                                     ("CD-BOX v1.0 [H].acs4", "PlaylistFrame", 503), ("vinyl.acs4", "instruments_window", 542),
-                                     ("bbm-aio.acs3", "PlaylistControl", 522), ("Kvadro Light.acs3", "Options", 175),
-                                     ("Sambakati.acs3", "EqualizerFrame", 231), ("Siveria.acs3", "EqualizerFrame", 176),
-                                     ("Sprout black.acs3", "EqualizerFrame", 120), ("slim.acs3", "EqualizerFrame", 101)] {
-            XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name), form: form)?.height, height, "\(name) \(form)")
+        let table: [(name: String, form: String, height: CGFloat)] = [
+            ("MMD3_Rainbow.acs3", "ColorThemesFrame", 194), ("Kantaris-Teyp.acs5", "Hop_Left", 423),
+            ("CD-BOX v1.0 [H].acs4", "PlaylistFrame", 503), ("vinyl.acs4", "instruments_window", 542),
+            ("bbm-aio.acs3", "PlaylistControl", 522), ("Kvadro Light.acs3", "Options", 175),
+            ("Sambakati.acs3", "EqualizerFrame", 231), ("Siveria.acs3", "EqualizerFrame", 176),
+            ("Sprout black.acs3", "EqualizerFrame", 120), ("slim.acs3", "EqualizerFrame", 101),
+        ]
+        // Every skin loads before any is checked: one not installed skips the whole test, not the rest.
+        let skins = try table.map { try AIMPCorpusSkin.load($0.name) }
+        for (entry, skin) in zip(table, skins) {
+            XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin, form: entry.form)?.height, entry.height, "\(entry.name) \(entry.form)")
         }
     }
 
