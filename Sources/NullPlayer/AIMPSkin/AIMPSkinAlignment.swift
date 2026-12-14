@@ -125,8 +125,11 @@ enum AIMPSkinAlignment {
     /// What `item` holds: `children` docked in it, each in its slot (`sizeOf` it, its
     /// `AlignmentMargins` around), as `AIMPSkinLayout.layout` places them. The one measure of an
     /// item's content, whichever size is asked (`AIMPSkinLayout.Measure`).
-    static func content(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat, sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
-        aggregate(item, children: children, gap: gap) { $0.layout.slot(sizeOf($0)) }
+    /// `layoutOf` gives a child's margins as a script set them (`AIMPSkinLayout.layout(of:)`).
+    static func content(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat,
+                        layoutOf: (AIMPSkinItem) -> AIMPSkinItem.Layout = { $0.layout },
+                        sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
+        aggregate(item, children: children, gap: gap) { layoutOf($0).slot(sizeOf($0)) }
     }
 
     /// The order AIMP 5.40 docks `items` in: top bars and items with no `Alignment` (one queue), then

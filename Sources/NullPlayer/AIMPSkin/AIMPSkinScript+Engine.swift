@@ -17,7 +17,10 @@ extension AIMPSkinScript {
         let host: AIMPSkinHostState
         /// Set by the scripts as they run (`AIMPSkinScript.Run` and its host bridge).
         var state: AIMPSkinState {
-            didSet { cachedFlow = nil }
+            didSet {
+                cachedFlow = nil
+                laidOut = [:]
+            }
         }
         private(set) var actions: [AIMPSkinCommand] = []
         private(set) var budget: Budget
@@ -46,6 +49,49 @@ extension AIMPSkinScript {
             return made
         }
         private var cachedFlow: AIMPSkinDataflow?
+        /// Each form's items and controls as `actualSize` laid them out, by form (the main form's ""),
+        /// until the state next changes.
+        private var laidOut: [String: [String: CGRect]] = [:]
+
+        /// `name`'s size as AIMP lays it out, which a script reads as `ActualWidth` and `ActualHeight`:
+        /// its form laid out at its window's size (`host.places`, else the size it opens at on the
+        /// state as it stands). A control that shows nowhere is placed by its `PlaceInfo` alone, and
+        /// one sized to its text (`AutoSize`) is as big as its text whether shown or not: Soot's
+        /// settings timer reads its hidden caption templates (six captions a line each) to size its
+        /// two rows, and AIMP 5.40 shows them 230 px apart. Nil for a name no form holds.
+        func actualSize(of name: String) -> CGSize? {
+            let index = skin.index
+            guard let element = index.byName[name] else { return nil }
+            // The item it sits in (a control's), then the form that holds that item.
+            var holder = name
+            for _ in 0..<64 {
+                guard case .control? = index.byName[holder], let parent = index.parentOf[holder] else { break }
+                holder = parent
+            }
+            let forms: [String?] = [nil] + skin.companions.map(\.name)
+            guard let formName = forms.first(where: { index.form($0)?.item(named: holder) != nil }) else {
+                return actualPlacement(element, in: nil)
+            }
+            let key = formName ?? ""
+            if laidOut[key] == nil {
+                let place = host.places[formName ?? AIMPFormRole.mainForm]?.size
+                let size = place ?? AIMPSkinRenderer.naturalSize(skin, form: formName, state: state)
+                laidOut[key] = size.flatMap { AIMPSkinLayout(flow: flow).tree(size: $0, form: formName)?.offers.namedRects } ?? [:]
+            }
+            let rects = laidOut[key] ?? [:]
+            if let rect = rects[name] { return CGSize(width: abs(rect.width), height: abs(rect.height)) }
+            return actualPlacement(element, in: holder == name ? nil : rects[holder])
+        }
+
+        /// A control that shows nowhere, placed by its `PlaceInfo` in `parent` (none: from its own
+        /// size), sized to its text as `AIMPSkinLayout.autoSized` sizes one shown. Nil for an item.
+        private func actualPlacement(_ element: AIMPSkinIndex.Element, in parent: CGRect?) -> CGSize? {
+            guard case .control(let control) = element, let placement = control.placement else { return nil }
+            let moved = control.name.map { state.script[$0].margins } ?? [:]
+            let written = placement.rect(in: parent ?? .zero, moved: moved)
+            let rect = AIMPSkinLayout(flow: flow).autoSized(written, control, margins: flow.image(control.picture)?.contentMargins)
+            return CGSize(width: abs(rect.width), height: abs(rect.height))
+        }
 
         /// A script by name: compiled as the skin loaded (`AIMPSkinScript.Library`).
         func program(_ name: String) -> Program? { skin.scripts.programs[name.lowercased()] }

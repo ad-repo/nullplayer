@@ -48,10 +48,12 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
         XCTAssertNil(written.scripted(["SizeMaximal.Width": "0", "SizeMaximal.Height": "-3"]).sizeMaximal, "both sides, one by one")
         XCTAssertEqual(written.scripted(["SizeMaximal.Width": "0", "SizeMaximal.Height": "10"]).sizeMaximal, CGSize(width: 0, height: 10))
         XCTAssertEqual(written.scripted(["SizeMinimal.All": "0"]).sizeMinimal, CGSize.zero, "0 over a written size is kept")
+        XCTAssertNil(written.scripted(["AlignmentMargins.All": "0"]).margins, "margins of 0 over none are none")
+        XCTAssertEqual(written.scripted(["AlignmentMargins.Left": "0", "AlignmentMargins.Right": "-5"]).margins?.right, -5)
     }
 
-    /// The panel widened by the script takes its room from the clients beside it; the frame and the
-    /// window keep their size.
+    /// The panel widened by the script takes its room from the clients beside it; the frame keeps its
+    /// size, and so does the window it fits (`AIMPSkinRenderer.scriptedNatural`).
     func testAPanelAScriptWidensTakesTheRoomItsClientsShare() throws {
         let skin = try deck()
         XCTAssertEqual(rects(skin, [:])["Slip"]?.width, 0, "as written, the panel takes no room")
@@ -61,7 +63,8 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
         XCTAssertEqual(slipped["Side"]?.width, 0)
         var state = AIMPSkinState()
         state.script["Slip"].properties = ["SizeMinimal.Width": "376"]
-        XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin, state: state), AIMPSkinRenderer.naturalSize(skin), "the window is not sized by it")
+        // The bar's 24 px and the slip's 376: the 400 px the window is, as Flo 4K's 3840-px window holds its slip.
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin, state: state)?.width, 400, "its least, as the slip lays it out")
         XCTAssertTrue(state.layoutMoved(from: AIMPSkinState()), "and the frame is laid out again")
     }
 

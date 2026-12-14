@@ -350,15 +350,28 @@ setters of Soot, M5, Red Bias and A4 run on their theme and restore keys. `Curre
 skin pixel is AIMP's at 96 DPI (Flo divides by `CurrentDPI / 96`). How AIMP counts these on a
 multi-monitor desktop is unmeasured.
 
-An item's `SizeMinimal` and `SizeMaximal` a script sets (`.Width`, `.Height`, `.All`) lay the frame
-out (`AIMPSkinItem.Layout.scripted`, read through `AIMPSkinLayout.layout(of:)`); the window keeps its
-size, and its least and natural sizes read the skin as written. Flo 4K's slip timer steps a counter
-to 30 whose script widens its empty `LayoutTexture` panel to the screen less 24 px: AIMP 5.40 leaves
-its 3840x21 bar a 24-px stub at the right edge, the rest see-through. One set as the skin loads is
+An item's `SizeMinimal` and `SizeMaximal` a script sets (`.Width`, `.Height`, `.All`), and its
+`AlignmentMargins` (`.Left` … `.Bottom`, `.All`), lay the frame out (`AIMPSkinItem.Layout.scripted`,
+read through `AIMPSkinLayout.layout(of:)`), and the least size reads them too. A fixed window refits
+to them as to an item shown (`AIMPSkinRenderer.scriptedNatural`): one that opens at its least takes
+the new least either way, one sized by its picture only grows to a least that no longer fits. Flo
+4K's slip timer steps a counter to 30 whose script widens its empty `LayoutTexture` panel to the
+screen less 24 px: AIMP 5.40 leaves its 3840x21 bar a 24-px stub at the right edge, the rest
+see-through, the window as wide as it was (the slip fits it). Soot 4.0.1's settings timer
+(`SetCustomLabelsDelayed`) sizes its two rows of settings to the widest line of hidden caption
+templates (`AutoSize` displays whose `Template` writes `\n` between captions, a line break: the
+only skin that writes one), adds its content's side margins and its side pane's width, and sets
+its dialog layer to that width pulled back by as much: AIMP 5.40 shows the window 727 px wide (746
+as written), rows at 230 and 460; NullPlayer 731, its captions a few pixels wider in the Mac's
+stand-in font. `ActualWidth` and `ActualHeight` read what is laid out, at the window's size, else
+the size the form opens at (`AIMPSkinScript.Engine.actualSize`); a control that shows nowhere is
+placed by its `PlaceInfo`, as big as its text when it sizes to it. An item's `AlignmentMargins.<side>`
+reads as set, else as written. One set as the skin loads is
 not kept: AIMP 5.40 opens G.O.A.T. with its caption at the written 136 px and Unfavourable with its
 menu shut, though their unbound size counters run then, on 0 (52 px; 282 px, open), and so do
 Redaw, Redly, GrooveM2 and Mareala 2 and 4 (their captures). 63 installed skins' scripts set
-`SizeMinimal`, 14 `SizeMaximal` (2026-12-14). A timer's `Action` bound to a counter's `Position` with
+`SizeMinimal`, 14 `SizeMaximal`, 13 `AlignmentMargins`; 19 read `ActualWidth` or `ActualHeight`
+(2026-12-14). A timer's `Action` bound to a counter's `Position` with
 no `Expression` steps it by one, as a key so bound does (`Engine.fireTimers`; 32 links in 6 installed skins,
 Soot's animation timers among them); Flo's retract is undone at once rather than stepped back,
 `CurrentValue` in its push being read as nothing (`tasks/AIMP_TASKS.md`).

@@ -254,11 +254,14 @@ struct AIMPSkinSizing {
     nonisolated static func measure(_ refit: Refit) -> Measure {
         let skin = refit.skin
         switch refit.kind {
+        // From its natural size as its scripts' item sizes lay it out (Soot's settings window).
         case .shown(let natural):
+            let natural = AIMPSkinRenderer.scriptedNatural(skin, form: refit.form, natural: natural, state: refit.state)
             return .shown(fitted: AIMPSkinRenderer.fittedSize(skin, form: refit.form, natural: natural, state: refit.state))
         case .turned(let natural):
             // The least is the pages' own natural size, measured on them (Flo 4K's 272x100 `Main2`),
             // not the start pages' the form opened at.
+            let natural = AIMPSkinRenderer.scriptedNatural(skin, form: refit.form, natural: natural, state: refit.state)
             return .turned(fitted: AIMPSkinRenderer.fittedSize(skin, form: refit.form, natural: natural, state: refit.state),
                            least: AIMPSkinRenderer.naturalSize(skin, form: refit.form, state: refit.state),
                            most: AIMPSkinRenderer.mostSize(skin, form: refit.form, state: refit.state))

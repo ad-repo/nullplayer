@@ -69,7 +69,10 @@ final class AIMPSkinRuntime {
             // one bottom panel or the other (775 against 928 px wide in AIMP 5.40).
             let counted = layoutCounters.contains { state.script[$0].counter != oldValue.script[$0].counter }
             let pages = turned || sites || counted
-            if pages || shown { views.forEach { $0.refit(pages: pages, shown: shown || sites) } }
+            // An item's size or margins a script set refit a fixed window as an item shown does: AIMP
+            // 5.40 sizes Soot's settings window to its rows once its timer has measured their captions.
+            let sized = state.script != oldValue.script && state.script.layouts != oldValue.script.layouts
+            if pages || shown || sized { views.forEach { $0.refit(pages: pages, shown: shown || sites || sized) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }

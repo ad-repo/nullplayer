@@ -58,14 +58,15 @@ Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
-### Not ranked by reach (93–131)
+### Not ranked by reach (93–133)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
 (A97–A104) left; 128 and 129 are what #1025's
-CodeRabbit round left; 130 and 131 are what the Flo 4K fix left.
+CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
+are what A117 left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -224,13 +225,20 @@ CodeRabbit round left; 130 and 131 are what the Flo 4K fix left.
     unshaped. Flo 4K's slip retract pushes 0 instead of 31: the bar comes back at once (its script
     steps it back from 31, a tick at a time, as its timer steps it out) and the counter rests at −2. **Done when** `CurrentValue` reads
     the target's own value where AIMP 5.40 is seen to, checked on Flo 4K's retract and one tape counter.
-131. **A script's `SizeMinimal` wider than its window overflows it** (left by the Flo 4K fix,
-    2026-12-14). A size a script sets lays the frame out but leaves the window as it is (Flo 4K's
-    slip fills its bar exactly). Soot 4.0.1's `SetCustomLabelsDelayed`, run by its timer after load,
-    sets its settings pane to its labels' measured widths (1555 + 205 px in the probe), wider than
-    the 1482-px settings window: the pane runs past the right edge and its close key and scroll bar
-    are cut off. AIMP 5.40 likely widens the form to its new least size; not measured. **Done when**
-    Soot's settings window is captured in AIMP 5.40 after load, and NullPlayer sizes it the same.
+132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
+    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648; what sets 648 is not measured. NullPlayer
+    opens it 731x535, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
+    side pane's version line over its credits at the pane's foot (`liStVersion`, `liStAbout`, both
+    `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
+    wide), the credits cut to "Icons by ico…". **Done when** both are measured in AIMP 5.40 and
+    NullPlayer draws them the same.
+133. **A display sized to its lines draws a text of several as one** (left by the Soot settings fix,
+    2026-12-16). A display that sizes its height to its text and does not wrap is measured by its
+    text's lines (`AIMPSkinLayout+Controls`: the widest line, one line's height each), as Soot's hidden
+    caption templates need; the painter draws its text on one line (`AIMPSkinPainter+Controls`), so a
+    tag that holds a line break (a comment, lyrics) gets a box taller and narrower than what is drawn.
+    Reach not measured; no gate skin shows one. **Done when** AIMP 5.40 is seen drawing such a tag in
+    such a display, and NullPlayer measures and paints it the same, through one inset rule.
 
 ### Measured by the static index (75)
 

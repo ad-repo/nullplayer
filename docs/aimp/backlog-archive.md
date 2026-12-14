@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A117.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A118.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1357,3 +1357,28 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
       nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
       nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
+- **A117. A script's `SizeMinimal` wider than its window overflows it** (left by the Flo 4K fix,
+    2026-12-14). A size a script sets lays the frame out but leaves the window as it is (Flo 4K's
+    slip fills its bar exactly). Soot 4.0.1's `SetCustomLabelsDelayed`, run by its timer after load,
+    sets its settings pane to its labels' measured widths (1555 + 205 px in the probe), wider than
+    the 1482-px settings window: the pane runs past the right edge and its close key and scroll bar
+    are cut off. AIMP 5.40 likely widens the form to its new least size; not measured. **Done when**
+    Soot's settings window is captured in AIMP 5.40 after load, and NullPlayer sizes it the same.
+  Closed 2026-12-14, fixed: AIMP 5.40 (CT 107) shows Soot's settings window 727x648 once its timer
+  has run, the side pane 200 px (+5 border), rows at x 230 and 460, the close key at its top right,
+  nothing cut off. The script's inputs read nothing in NullPlayer: `ActualWidth` of its hidden caption
+  templates and of the side pane and `AlignmentMargins.Left`/`.Right` all read the item's visibility,
+  1 (rows 230 and 220, pane 452, dialog layer 453 with margin −453), and the layout ignored the
+  margin: the layer's written −736 gave the pane 283 px more, 1555. And the window opened at 1482, the 736-px
+  dialog layer counted beside the panes without its −736 margin. Now `ActualWidth`/`ActualHeight` read
+  what is laid out (`AIMPSkinScript.Engine.actualSize`; a control shown nowhere by its `PlaceInfo`,
+  as wide as its text when it sizes to it), an item's `AlignmentMargins.<side>` reads as set else
+  written, a `\n` in a control's template breaks the line (Soot alone of 788 skins writes one;
+  its templates are six captions a line, written 114 px tall), a script's `AlignmentMargins` lays out
+  the frame and both measures as its sizes do, a bare minimum beside others counts in its slot, and a
+  fixed window refits to its scripts' sizes (`AIMPSkinRenderer.scriptedNatural`: one that opens at its
+  least takes the new least, one sized by its picture only grows). NullPlayer: 731x535, rows at 230 and
+  460 (230 and 248 wide, AIMP's second 244: NullPlayer's captions measure a few pixels wider in the
+  Mac's stand-in for Segoe UI), close key at 676..726, scroll bar at 705..726. The same slot rule opens Яндекс.Музыка
+  4.0.5 at 760x426, its AIMP 5.40 capture's size (1510 before: a 750-px layer, margin −750). Flo 4K's
+  slip and Mode 2 are unchanged. The height (AIMP 648, NullPlayer 535) is row 132. Tests `AIMPSkinScriptedWindowTests` (8).

@@ -41,8 +41,14 @@ extension AIMPSkinControl {
             /// bound to `DisplayValue`, else the bound number through a template; else its own
             /// `Template`. `@Lng:` strings inside any are filled in (`Akai GX-635D - @Lng:10;`, Red
             /// Bias's `@Lng:15; %PlayCount`: "Played: 3").
+            /// A `\n` written in one (a backslash and an n) breaks the line: Soot's settings window
+            /// measures its rows by hidden displays of six captions a line, `@Lng:61;\n@Lng:145;…`
+            /// (written 114 px tall, six lines), whose widest line AIMP 5.40 sizes its rows by. The
+            /// only skin of the 788 installed that writes one (2026-12-14).
             static func resolve(caption: String?, template: String?, bindings: AIMPSkinBindings, index: AIMPSkinIndex) -> Display {
-                func expanded(_ text: String) -> String { AIMPSkinLanguage.expanded(text, strings: index.strings) }
+                func expanded(_ text: String) -> String {
+                    AIMPSkinLanguage.expanded(text, strings: index.strings).replacingOccurrences(of: "\\n", with: "\n")
+                }
                 if let caption { return .caption(expanded(caption)) }
                 if let file = bindings.links.first(where: { $0.pin == "FileInfo" && $0.target == "DisplayValue" }) {
                     return .file(expanded(template ?? file.textFormat ?? "%T"))

@@ -76,6 +76,10 @@ extension AIMPSkinScript {
         case displayText
         /// `PlaceInfo.Margins.Left` … `Bottom`: 0 left, 1 top, 2 right, 3 bottom; nil for another side.
         case margin(Int?)
+        /// An item's `AlignmentMargins.Left` … `Bottom`, sides as `margin`'s.
+        case alignmentMargin(Int?)
+        /// `ActualWidth` and `ActualHeight` (`vertical`): the size it is laid out at.
+        case actual(vertical: Bool)
         /// The equalizer's `PreampValue` and `BandValue<n>` (AIMP's band n).
         case preamp
         case band(Int)
@@ -87,7 +91,7 @@ extension AIMPSkinScript {
         case place(AIMPSkinFormSide)
         case other
 
-        private static let marginPrefix = "placeinfo.margins.", bandPrefix = "bandvalue"
+        private static let marginPrefix = "placeinfo.margins.", alignmentPrefix = "alignmentmargins.", bandPrefix = "bandvalue"
 
         init(_ name: String) {
             let name = name.lowercased()
@@ -108,11 +112,15 @@ extension AIMPSkinScript {
             case "preampvalue": self = .preamp
             case "expression": self = .expression
             case "windowstate": self = .windowState
+            case "actualwidth": self = .actual(vertical: false)
+            case "actualheight": self = .actual(vertical: true)
             default:
                 if let side = AIMPSkinFormSide.allCases.first(where: { $0.rawValue.lowercased() == name }) {
                     self = .place(side)
                 } else if name.hasPrefix(Self.marginPrefix) {
                     self = .margin(["left", "top", "right", "bottom"].firstIndex(of: String(name.dropFirst(Self.marginPrefix.count))))
+                } else if name.hasPrefix(Self.alignmentPrefix) {
+                    self = .alignmentMargin(["left", "top", "right", "bottom"].firstIndex(of: String(name.dropFirst(Self.alignmentPrefix.count))))
                 } else if name.hasPrefix(Self.bandPrefix), let band = Int(name.dropFirst(Self.bandPrefix.count)) {
                     self = .band(band)
                 } else {
@@ -379,9 +387,10 @@ extension AIMPSkinScript.Run {
             }
             // An item's size set as the skin loads is not kept: AIMP 5.40 opens G.O.A.T. at its
             // caption's written 136 px and Unfavourable with its menu shut, though the size scripts of
-            // both run on their counters' first value (52 px; 282 px, open). Set later (Flo 4K's slip,
-            // a theme key), it lays the frame out (`AIMPSkinItem.Layout.scripted`).
-            if engine.settingUp, case .item? = object.element, AIMPSkinItem.Layout.isScriptedSize(path) { return }
+            // both run on their counters' first value (52 px; 282 px, open). Nor its margins, set with
+            // them. Set later (Flo 4K's slip, a theme key, Soot's settings timer), they lay the frame
+            // out (`AIMPSkinItem.Layout.scripted`).
+            if engine.settingUp, case .item? = object.element, AIMPSkinItem.Layout.isScripted(path) { return }
             let properties = engine.state.script[name].properties
             guard text.utf8.count <= Self.storedTextLimit,
                   properties[path] != nil || properties.count < Self.storedKeyLimit else { return }
@@ -445,6 +454,17 @@ extension AIMPSkinScript.Run {
             if let moved = engine.state.script[name].margins[side] { return .number(moved) }
             let margins = object.element?.writtenMargins ?? []
             return .number(margins.indices.contains(side) ? margins[side] : 0)
+        // An item's margins as a script set them, else as written: Soot's settings timer adds its
+        // content's side margins (25 and 18) to its rows' widths. Read as anything else, 0.
+        case (_, .alignmentMargin(let side)):
+            guard let side, case .item(let item)? = object.element,
+                  let margins = item.layout.scripted(engine.state.script[name].properties).margins else { return .number(0) }
+            return .number(Double([margins.left, margins.top, margins.right, margins.bottom][side]))
+        // As laid out (`Engine.actualSize`): Soot's settings timer sizes its rows to its hidden
+        // caption templates' text and its window to its side pane's width.
+        case (_, .actual(let vertical)):
+            let size = engine.actualSize(of: name) ?? .zero
+            return .number(Double(vertical ? size.height : size.width))
         case (_, .parent):
             return flow.parent(of: name).map { .object(HostObject($0, in: skin)) } ?? .none
         case (_, .name):
