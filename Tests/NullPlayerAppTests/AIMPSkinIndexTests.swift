@@ -309,10 +309,12 @@ final class AIMPSkinIndexTests: XCTestCase {
     /// A form opened beside the deck takes the deck's height less its placement's top and bottom
     /// margins where its layout takes height, as AIMP 5.40 opens synthetic ones beside Arctur's
     /// 281-px deck (270 at a top margin of 11, 241 at 40) and MMD3 Rainbow's colour themes (194).
-    /// A client that keeps its height, or a form placed below, keeps the form's own.
+    /// A client that keeps its height or gives a `SizeMaximal` height (AIMP 5.40: 169 capped at 400
+    /// or at 250, 270 capped only across), or a form placed below, keeps the form's own.
     func testAFormBesideTheDeckTakesTheDecksHeightLessItsMargins() throws {
-        func side(placement: String, clientLocks: Bool = false) throws -> CGSize? {
-            let lock = clientLocks ? #"<property name="AllowResizeByHeight" value="False"/>"# : ""
+        func side(placement: String, clientLocks: Bool = false, clientMaximum: String? = nil) throws -> CGSize? {
+            let lock = (clientLocks ? #"<property name="AllowResizeByHeight" value="False"/>"# : "")
+                + (clientMaximum.map { #"<property name="SizeMaximal" value="\#($0)"/>"# } ?? "")
             let skin = try AIMPTestProject.skin([
                 ("AIMPMainForm.xml", Data(#"<layout><items><item class="LayoutContainer" name="Deck"><properties><property name="Texture" value="Deck"/></properties></item></items></layout>"#.utf8)),
                 ("Side.xml", Data("""
@@ -333,6 +335,10 @@ final class AIMPSkinIndexTests: XCTestCase {
         XCTAssertEqual(try side(placement: #"<property name="Placement" value="0" margins="0,11,0,20"/>"#), CGSize(width: 215, height: 250))
         XCTAssertEqual(try side(placement: #"<property name="Placement" value="2" margins="14,40,14,0"/>"#, clientLocks: true),
                        CGSize(width: 215, height: 169), "nothing takes the height")
+        for (maximum, height) in [("400,400", 169), ("0,250", 169), ("100,0", 241)] as [(String, CGFloat)] {
+            XCTAssertEqual(try side(placement: #"<property name="Placement" value="2" margins="14,40,14,0"/>"#, clientMaximum: maximum)?.height,
+                           height, "client capped at \(maximum)")
+        }
         XCTAssertEqual(try side(placement: #"<property name="Placement" value="3" margins="14,11,14,0"/>"#), CGSize(width: 215, height: 169),
                        "below: its own height")
         XCTAssertEqual(try side(placement: ""), CGSize(width: 215, height: 169), "no placement")

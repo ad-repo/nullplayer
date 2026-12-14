@@ -275,6 +275,21 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), 195)
     }
 
+    /// Windows `Schema.xml` opens beside the deck, at the heights AIMP 5.40 opens them: as tall as the
+    /// deck less the placement's margins (MMD3 Rainbow's colour themes, Kantaris-Teyp's speakers,
+    /// CD-BOX's playlist, vinyl's instruments, bbm-aio's playlist control), or at their own height for
+    /// a client capped by `SizeMaximal` (Kvadro's options, Sambakati's equalizer) and for an AIMP 3.0
+    /// skin's equalizer (Siveria, Sprout, slim).
+    func testWindowsBesideTheDeckOpenAsAIMPOpensThem() throws {
+        for (name, form, height) in [("MMD3_Rainbow.acs3", "ColorThemesFrame", CGFloat(194)), ("Kantaris-Teyp.acs5", "Hop_Left", 423),
+                                     ("CD-BOX v1.0 [H].acs4", "PlaylistFrame", 503), ("vinyl.acs4", "instruments_window", 542),
+                                     ("bbm-aio.acs3", "PlaylistControl", 522), ("Kvadro Light.acs3", "Options", 175),
+                                     ("Sambakati.acs3", "EqualizerFrame", 231), ("Siveria.acs3", "EqualizerFrame", 176),
+                                     ("Sprout black.acs3", "EqualizerFrame", 120), ("slim.acs3", "EqualizerFrame", 101)] {
+            XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name), form: form)?.height, height, "\(name) \(form)")
+        }
+    }
+
     /// An AIMP 3.0 layout that locks only its width (`<layout AllowResizeByWidth="0">`) sizes by
     /// height alone: AIMP 5.40 grows Millenium AIO v1.0 from its bottom edge, not its right.
     func testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone() throws {

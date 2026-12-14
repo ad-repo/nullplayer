@@ -103,13 +103,15 @@ extension AIMPSkinRenderer {
     /// MMD3 Rainbow's colour themes at 215x194 beside its 216-px deck (margins 14,22,14,0), a 169-px
     /// picture over an empty client; synthetic forms beside Arctur's 281-px deck open 270 tall at a
     /// top margin of 11 and 241 at 40, whatever the client holds. One whose items keep their height
-    /// keeps it: EuphoriaLux2's 174-px equalizer beside its 406-px deck. A form above or below takes
+    /// keeps it: EuphoriaLux2's 174-px equalizer beside its 406-px deck. So does an AIMP 3.0 skin's
+    /// (`AIMPSkinDialect.placedFormsTakeDeckHeight`). A form above or below takes
     /// the deck's width the same way (a synthetic form below Arctur's 874-px deck, 846 wide): not
     /// done, no corpus skin seen to need it (`tasks/AIMP_TASKS.md` row 121).
     private static func placedSize(_ skin: AIMPSkin, form formName: String, natural: CGSize, docking: AIMPSkinLayout) -> CGSize {
         guard let companion = skin.companions.first(where: { $0.name == formName }), companion.opensBesideDeck,
               let placement = companion.declaredPlacement,
-              let form = skin.index.form(formName), docking.stretchesDown(form),
+              skin.index.dialect.placedFormsTakeDeckHeight,
+              let form = skin.index.form(formName), docking.stretchesDown(form, placed: true),
               let deck = naturalSize(skin, state: docking.flow.state) else { return natural }
         let margins = CGFloat((placement.margins?.top ?? 0) + (placement.margins?.bottom ?? 0))
         return CGSize(width: natural.width, height: max(natural.height, deck.height - margins))

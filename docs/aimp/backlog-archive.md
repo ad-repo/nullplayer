@@ -1126,13 +1126,21 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-13, fixed: a form `Schema.xml` opens beside the deck (`Placement` left or right) opens as
   tall as the deck's natural size less the placement's top and bottom margins, where its layout
   takes the height (`AIMPSkinWindowMeasure.placedSize`); one whose client says `AllowResizeByHeight`
-  False takes none (`AIMPSkinLayout.stretchesDown`). MMD3 Rainbow's ColorThemesFrame opens 215x194,
+  False or gives a `SizeMaximal` height takes none (`AIMPSkinLayout.stretchesDown`, `placed`), nor
+  does an AIMP 3.0 skin's equalizer (`AIMPSkinDialect.placedFormsTakeDeckHeight`). MMD3 Rainbow's ColorThemesFrame opens 215x194,
   its SWITCH key whole. Synthetic skins in AIMP 5.40 beside Arctur's 281-px deck: 270 whatever the
   controls' design size (169 or 219, or none), 241 with a top margin of 40, 169 with `Placement` 3;
   MNXA's equalizer (518 = 529 − 11) and Arctur's (270) agree, EuphoriaLux2's (174, one locked item)
-  and Smoke_And_Flame's (131, a locked client) keep their own. Of 34 named skins' window sizes only
-  that frame changed. Test `testAFormBesideTheDeckTakesTheDecksHeightLessItsMargins` (fails
-  without). Above or below the deck is row 121.
+  and Smoke_And_Flame's (131, a locked client) keep their own. Measured (load and measure, no
+  render) over all 627 skins with a height-locked item against the rule left out: 7 windows' opening
+  sizes move, and no deck's held height. AIMP 5.40 opens six of them so (MMD3's colour themes 194,
+  Kantaris-Teyp's speakers 423, CD-BOX's playlist 503, vinyl's instruments 542, bbm-aio's playlist
+  control 522); CD-BOX's equalizer (178) has no key that shows it in AIMP. A first cut moved eight
+  more the wrong way (Kvadro's options 175 → 351, Sambakati's, Siveria's, Sprout's and slim's
+  equalizers), which AIMP keeps: synthetic clients capped by `SizeMaximal` at 400 or 250 tall stay
+  169, one capped only across stretches, one not sizable stretches; AIMP 3.0's equalizers keep their
+  own. Tests `testAFormBesideTheDeckTakesTheDecksHeightLessItsMargins` and
+  `testWindowsBesideTheDeckOpenAsAIMPOpensThem` (fail without). Above or below the deck is row 121.
 - **A100. Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
     them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
     matches an AIMP 5.40 capture of the small view.

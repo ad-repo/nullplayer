@@ -418,13 +418,19 @@ A form's window opens, the first time, where the user last left it with this ski
 `value` 0 left of the deck, 1 above, 2 right, 3 below; `margins` (l, t, r, b): beside the deck the
 window stands `t` below its top (Vilma M-212C's right speaker, -626: bottoms level), above or below it
 is centred, `b` or `t` clear (K-2's open glass lid, Sharp GF-777's handle). A form beside the deck
-whose layout takes height (`AIMPSkinLayout.stretchesDown`; an item saying `AllowResizeByHeight`
-False takes none) opens as tall as the deck's natural size less `t` and `b`, never under its own
-(`AIMPSkinRenderer.placedSize`): AIMP 5.40 opens MMD3 Rainbow's colour themes 194 tall beside its
-216-px deck (`t` 22), a 169-px picture over an empty client, and synthetic forms beside Arctur's
-281-px deck 270 tall at `t` 11 and 241 at 40, whatever their client holds; EuphoriaLux2's
-equalizer, one item that runs down from the top, and Smoke_And_Flame's, one client that keeps its
-height, keep theirs (174 and 131). Below the deck the same synthetic form took the deck's width less
+whose layout takes height (`AIMPSkinLayout.stretchesDown` with `placed`: an item saying
+`AllowResizeByHeight` False, or giving a `SizeMaximal` height, takes none) opens as tall as the
+deck's natural size less `t` and `b`, never under its own (`AIMPSkinRenderer.placedSize`): AIMP 5.40
+opens MMD3 Rainbow's colour themes 194 tall beside its 216-px deck (`t` 22), a 169-px picture over
+an empty client, Kantaris-Teyp's speakers, CD-BOX's playlist, vinyl's instruments and bbm-aio's
+playlist control at their decks' heights, and synthetic forms beside Arctur's 281-px deck 270 tall
+at `t` 11 and 241 at 40, whatever their client holds, sizable or not. These keep their own:
+EuphoriaLux2's equalizer, one item that runs down from the top, and Smoke_And_Flame's, one client
+that keeps its height (174 and 131); Kvadro's options and Sambakati's equalizer, clients capped by
+`SizeMaximal` (a synthetic client capped at 400 or at 250 tall stays 169, one capped only across
+stretches); and an AIMP 3.0 skin's equalizer, placed by `[EquaForm] Extends` (Siveria, Sprout, slim:
+`AIMPSkinDialect.placedFormsTakeDeckHeight`). Measured over the 627 skins with a height-locked item,
+only those windows' sizes move; CD-BOX's equalizer (178, its `t` 325) is the one not seen in AIMP. Below the deck the same synthetic form took the deck's width less
 `l` and `r` (846 of 874) and its own height: not done, no corpus skin seen to need it (`tasks/AIMP_TASKS.md` row 121). Without one, by name: left
 and right speakers beside the deck, anything else below. A window whose items all start hidden
 (K-2's lid, shown while the lid is open) is sized by them (`AIMPSkinRenderer.naturalSize`) and shows
