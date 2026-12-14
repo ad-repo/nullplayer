@@ -15,17 +15,22 @@ Read `../SKILL.md` first; its isolation rule binds every section here. The polic
 | `AudionFace/AudionFaceImporter.swift` | Installed faces, the `audionFaceName` selection, folder/zip install (validate the copy, then one move), remove |
 | `AudionFace/AudionFacePalette.swift` | The `SkinnedSurfaceStyle` NullPlayer's windows wear beside a face |
 
-- **Hit testing:** the whole face rectangle is the window, clear pixels included: the view keeps
-  NSView's own `hitTest`, and the window sets `ignoresMouseEvents = false` explicitly, without which
-  macOS passes a click on a clear pixel to the window behind. Audion drew the desktop under the
-  face into an opaque window (Panic, "Magic Transparency Trick"), so its clear areas were its own;
-  on Smart, whose whole display is clear, a click there fell through to the desktop. Decided
-  2026-11-01 (the user's call), replacing Phase 4's alpha-0 rule. Then the topmost visible button by `AudionFaceScene.button(atX:y:face:host:)`, a hit only if
+- **Hit testing:** the window is the drawn pixels plus `window.png`'s region. The loader turns that
+  region into `AudionFace.clickPlate` (dark inside, alpha 1/255, anchored top-left), and the view
+  draws the plate under the face. A click anywhere else goes to the window behind (#997).
+  The window leaves `ignoresMouseEvents` at its default, so macOS passes a click on an alpha-0 pixel
+  through. The plate's 1/255 alpha is what makes macOS count the region as the window's, while no
+  one can see it. Audion drew the desktop under the face into an opaque window shaped by the
+  region (Panic, "Magic Transparency Trick"), so Smart's clear display is the player's and Edge's
+  empty space is not. The 2026-11-01 rule (the user's call: the whole rectangle,
+  `ignoresMouseEvents = false`) took Edge's; a face with no `window.png` (3 of 856) has only its
+  drawn pixels. Measured live 2026-12-13 by clicking each point and reading the frontmost app.
+  Then the topmost visible button by `AudionFaceScene.button(atX:y:face:host:)`, a hit only if
   `AudionFaceScene.isEnabled` (the rule `buttonOps` draws the disabled sprite by: stop needs a
-  track, and `interaction.disabled`); then, with a track, a time digit (`AudionFaceScene.timeDigitRects`)
-  opens the position slider; anything else drags. `drag.png` is not read: every non-button pixel
-  drags, a superset of the authored drag region, and FaceKit ignores the file too (decided in
-  Phase 4; `format.md` § *Files FaceKit ignores*).
+  track, and `interaction.disabled`); then, with a track, a time digit
+  (`AudionFaceScene.timeDigitRects`) opens the position slider; anything else drags. `drag.png` is
+  not read: every non-button pixel drags, a superset of the authored drag region, and FaceKit
+  ignores the file too (decided in Phase 4; `format.md` § *Files FaceKit ignores*).
 - **Drag** goes through `WindowManager.windowWillStartDragging` / `windowWillMove` /
   `windowDidFinishDragging` (`SkinnedWindowDrag`, shared with Sonique, used by both the face and the unskinned
   view), and `windowDidMove` applies the snapped position, the Classic recipe — so snapping and

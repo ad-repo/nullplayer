@@ -57,8 +57,9 @@ final class WinampModernPhase88Tests: XCTestCase {
         XCTAssertEqual(alpha(pixels, x: 15, y: 15), 255)
     }
 
-    /// S7Reflex's case: an object declared *after* another group's cut adds its box back. A model
-    /// that merely subtracted every negative layer answers 0 here.
+    /// S7Reflex's case: an object declared *after* another group's `-1` cut adds its box back. A
+    /// model that merely subtracted every negative layer answers 0 here. A `-2` is never restored
+    /// (#982, `WinampModernB114Tests`).
     ///
     /// The nesting is the case, not decoration. S7Reflex's two silhouettes are layers **inside**
     /// `player.normal.drawer`, and the `sysregion="1"` that puts the window back is the sibling
@@ -69,7 +70,7 @@ final class WinampModernPhase88Tests: XCTestCase {
         let pixels = try render(layout: """
             <layer id="bg" image="art.opaque" x="0" y="0" w="16" h="16"/>
             <group id="drawer" x="0" y="0" w="8" h="8">
-              <layer id="trim" image="art.opaque" x="0" y="0" w="8" h="8" sysregion="-2"/>
+              <layer id="trim" image="art.opaque" x="0" y="0" w="8" h="8" sysregion="-1"/>
             </group>
             <group id="restore" x="0" y="0" w="4" h="4" sysregion="1"/>
             """)
@@ -138,15 +139,15 @@ final class WinampModernPhase88Tests: XCTestCase {
         XCTAssertEqual(alpha(pixels, x: 1, y: 1), 0, "a region is a shape, not a translucency")
     }
 
-    /// A silhouette below the threshold is not a shape either, so the window keeps its rect: the
-    /// direction that cannot lose a window a skin meant to draw.
-    func testASilhouetteBelowTheCoverageFloorCutsNothing() throws {
+    /// A silhouette drawn faint everywhere is still the whole shape: its threshold is half its own
+    /// strongest alpha. XENERGY1's corner silhouettes are a flat alpha 95 (#982).
+    func testAFaintSilhouetteStillCuts() throws {
         let pixels = try render(layout: """
             <layer id="bg" image="art.opaque" x="0" y="0" w="16" h="16"/>
             <layer id="trim" image="art.faint" x="0" y="0" w="4" h="4" sysregion="-2"/>
             """)
 
-        XCTAssertEqual(alpha(pixels, x: 1, y: 1), 255)
+        XCTAssertEqual(alpha(pixels, x: 1, y: 1), 0)
     }
 
     /// Anexa writes `sysregion="AND"` fifteen times. It has never painted and it must not shape
@@ -269,7 +270,7 @@ final class WinampModernPhase88Tests: XCTestCase {
         }
         fill(originX: 0, originY: 0, red: 255, alpha: 255)   // art.opaque
         fill(originX: 8, originY: 0, red: 0, alpha: 179)     // art.soft — Ebonite's texture
-        fill(originX: 0, originY: 8, red: 0, alpha: 32)      // art.faint — below the floor
+        fill(originX: 0, originY: 8, red: 0, alpha: 32)      // art.faint — faint everywhere
         let image = try pixels.withUnsafeMutableBytes { bytes -> CGImage in
             let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: side, height: side,
                                                   bitsPerComponent: 8, bytesPerRow: side * 4,

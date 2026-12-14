@@ -41,6 +41,14 @@ what it holds — see `reference/rendering/hit-testing.md` → *A wrapper group 
 what it holds*. The headless dump cannot show it (a 1px spectrum rounds to nothing); measure the
 live window's lowest opaque row instead.
 
+**Corners and drawer band (#982, 2026-12-13, fixed headless).** Dark triangles at the top
+corners: `window/main.png` is square and opaque there, and the standard frame's `-2` corner
+silhouettes (flat alpha 95) neither cut at half coverage nor survived the later `player.main` fill.
+A teal band below the player with the config drawer open: `player.normal.drawer.shadow`, a
+`sysregion="1"` group of two clear layers, restored its whole box. Fixed by three region rules — see
+`reference/rendering/hit-testing.md` → *A `-2` cut is never restored*, *The cut is binary*, *A group
+restores what it holds*. Open the drawer headlessly with `RENDER_CLICK='main/normal@563,115'`.
+
 **Census trap (closed by B166).** On the shared stdout its log came back `damaged` every time: XCTest's
 `Test Case … passed` banner landed on its last `FINDING` line. The per-skin log keeps the banner out,
 so the census row is populated directly.

@@ -11,6 +11,10 @@
   panel. It plays in the Visualizations window, a `.wal` skin's visualization box, a `.wmz` or
   Sonique effects area, and on the Viz Cube.
 
+- **AVS plays FyrewurX, so "justin - fireworks kaliadascope mk 2" draws its fireworks.** The preset
+  used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
+  oops (Jimmy Cassis)'s port from foo_vis_avs (#974).
+
 ### MCP Server/Library Query Optimizations
 
 - **New: control NullPlayer from Claude or any other MCP client.** Turn on **nullPlayer ▸ MCP
@@ -31,6 +35,22 @@
   takes the deck's height (MMD3 Rainbow's Color Themes window shows its SWITCH key whole), a deck
   whose skin locks its width sizes from its bottom edge only (Millenium AIO), and a playlist scroll
   thumb keeps its own height in a long playlist (CyberLink PowerPlayer) (#1019).
+- **Ultra uses the whole Spectrum Analyzer window.** Its bars used to stand above an empty band at
+  the bottom of the window, in every skin family (#980).
+- **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
+  side; on skins that paint a bar grid behind the analyzer, such as Quinto, the bars now line up
+  with it (#981).
+- **Modern skins keep their rounded window corners.** XENERGY1 drew small dark triangles in its top
+  corners and, with the EQ drawer open, a teal strip under the player; S3, S7Reflex, Big Bento and
+  other skins whose corners were a pixel or two square now round off as drawn (#982).
+- **A Modern skin's pixel-font song title shows accented letters.** An `é` in a title such as
+  "Pokémon" used to draw as a blank in skins like XENERGY1; it now draws as `E`, the way the Classic
+  skins do. The sheet's own `å` now draws its Å cell, and `â` folds to `a` instead of drawing that Å
+  cell (#983).
+- **Clicks pass through an Audion face's empty space.** The whole rectangle around a face such as
+  Edge used to take clicks, so the windows behind it could not be clicked there. A click now goes
+  through wherever the face draws nothing, except inside the face's own window shape, so Smart's
+  see-through display still belongs to the player (#997).
 - **Removing a watched folder also removes its playlists.** Its `.m3u` and `.m3u8` files used to
   stay in the Plists list, and the confirmation now counts them too (#437).
 - **The command line's `--eq` works with every EQ layout,** not just ten-band ones.
@@ -46,8 +66,7 @@
 - **Gapless playback from a media server no longer pauses after the first track.**
 - **AVS's waveform moves with the music, and more presets draw.** Waveform presets such as "justin -
   bouncing colorfade" showed a flat comb; they now move as in Winamp. "justin - pretty dots" and
-  "lone - Wind in mind" draw instead of black or a still picture, and "justin - fireworks
-  kaliadascope mk 2", which only ever showed black, is no longer included.
+  "lone - Wind in mind" draw instead of black or a still picture.
 - **Goom's 2k4 effect no longer draws the "GooM" logo.**
 
 ## 0.36.0

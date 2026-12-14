@@ -58,16 +58,40 @@ final class AudionFaceLoaderTests: XCTestCase {
         XCTAssertTrue(face.buttons.isEmpty && face.indicators.isEmpty && face.digits.isEmpty && face.animations.isEmpty)
         XCTAssertNil(face.artist)
         XCTAssertNil(face.about)
+        XCTAssertNil(face.clickPlate)
         XCTAssertEqual(face.findings, [])
     }
 
-    /// The one file FaceKit ignores that the loader reads: the info button's credit art.
+    /// A file FaceKit ignores that the loader reads: the info button's credit art.
     func testAboutArtIsReadForTheInfoButton() async throws {
         let fixture = try AudionFaceFixture(json: ["faceInfo": ["Made by someone"]])
         try fixture.png("About.png", width: 3, height: 2)
         let face = try await fixture.load()
         XCTAssertEqual(face.about.map { [$0.width, $0.height] }, [3, 2])
         XCTAssertEqual(face.faceInfo, ["Made by someone"])
+    }
+
+    /// The other: the window region becomes the click plate. Dark pixels sit at alpha 1/255, so macOS
+    /// counts them as the window's; light pixels stay clear and pass clicks through (#997).
+    func testTheWindowRegionBecomesTheClickPlate() async throws {
+        let fixture = try AudionFaceFixture()
+        let rgba: [UInt8] = [0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255]
+        try fixture.write("window.png", WMPSkinTestSupport.encodedImage(width: 3, height: 1, rgba: rgba))
+        let face = try await fixture.load()
+        try XCTAssertEqual(alphas(XCTUnwrap(face.clickPlate)), [1, 0, 1])
+    }
+
+    /// The alpha of each pixel of `image`, left to right, read back through a premultiplied bitmap.
+    private func alphas(_ image: CGImage) throws -> [UInt8] {
+        let width = image.width, height = image.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        return try rgba.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                                  bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return (0..<width * height).map { bytes[$0 * 4 + 3] }
+        }
     }
 
     func testEveryElementResolvesAsFaceKitReadsIt() async throws {

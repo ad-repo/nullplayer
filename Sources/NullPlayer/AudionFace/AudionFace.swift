@@ -30,6 +30,10 @@ struct AudionFace {
     let mask: CGImage?
     /// `inactive-alpha.png`: the window shape while inactive, when present.
     let inactiveMask: CGImage?
+    /// `window.png` as the click plate: its dark pixels at alpha 1/255, the rest clear, so macOS counts
+    /// the region as the window's and passes clicks elsewhere through (#997). Drawn under the face.
+    /// Nil when there is no `window.png`: only the drawn pixels take clicks.
+    let clickPlate: CGImage?
 
     let artist: TextLine?
     let album: TextLine?
