@@ -8,6 +8,77 @@
 
 This document describes all approaches tried to fix Sonos artwork display when casting from NullPlayer. None of these approaches worked.
 
+## Measured 2026-12-15: the Sonos app never loads artwork sent over UPnP
+
+A standalone script (no app) sent "gym 2" (a SYMFONISK stereo pair, Sonos firmware 97.1, coordinator
+192.168.0.196) NullPlayer's own `SetAVTransportURI` DIDL-Lite for a track served from the Mac, read
+back `GetPositionInfo` and `GetMediaInfo`, and logged every HTTP request to the Mac by client
+address, while the maintainer watched the gym's now-playing screen in the Sonos app.
+
+| Round | URI scheme | `albumArtURI` sent | What the speaker kept | Art in the app |
+|---|---|---|---|---|
+| 1 | `http` | `http://<mac>:8799/art.jpg` (LAN) | ours, unchanged | none |
+| 2 | `http` | `/getaa?s=1&u=<track URL>` (the speaker's own; the file has a cover) | ours, unchanged | none |
+| 3 | `http` | a public HTTPS image (Wikimedia) | ours, unchanged | none |
+| 4 | `x-rincon-mp3radio:` | the LAN image | its own: title = file name, no art | none |
+| 5 | `x-rincon-mp3radio:` | the public HTTPS image | its own: title = file name, no art | none |
+
+- Over `http`, the speaker stores our DIDL-Lite verbatim and the app shows its title ("Funkorama"):
+  the metadata arrives and is read.
+- **No image was ever requested**, from the speaker, the phone or anywhere: the app does not try to
+  load `albumArtURI` for a `SetAVTransportURI` source. Every approach below changed what was sent, so
+  none could have worked. Neither reachability (a public HTTPS image) nor the speaker's own `/getaa`
+  path changed that.
+- The radio scheme replaces the track metadata with the speaker's own (the file name, no art).
+- Plexamp is no comparison: it plays through Sonos's Plex music-service integration, where Sonos
+  fetches the metadata itself, not through `SetAVTransportURI`.
+
+### What a supported route needs
+
+Sonos documents artwork for third-party playback through its **Control API** with a **cloud queue**:
+the track object's `imageUrl` ("absolute Internet-based ... and not require authorization", JPG or
+PNG, at most 1024 characters). Per docs.sonos.com (read 2026-12-15):
+
+- **A control integration** created in the integration manager (developer.sonos.com): a client
+  credential key (`client_id`) and secret. Its OAuth redirect URL must be **HTTPS and publicly
+  routable**; localhost and custom schemes are not allowed, so a desktop app needs a hosted page.
+- **The user's consent** by OAuth 2.0 (authorization code, scope `playback-control-all`, access
+  tokens expire after 24 hours, refreshed with the refresh token). The code-for-token exchange uses
+  the secret, so it belongs on a server, not in a shipped app.
+- **Every command through the Sonos cloud** (`https://api.ws.sonos.com/control/api/v1/`); no local
+  path is documented.
+- **A cloud queue server** (`GET /context`, `/itemWindow`, `/version`) that the players call **over
+  HTTPS with a certificate from a well-known CA**. The about page says the Cloud Queue API "is
+  available for content integrations only" (Sonos's music-service partner programme), which may rule
+  it out for a control integration: unconfirmed.
+- `loadStreamUrl`, the simpler command, takes radio and live streams only, with station metadata.
+
+Unanswered by the docs: whether an integration needs Sonos's review before others can use it,
+whether a cloud queue may serve LAN media URLs, and the terms for an open-source desktop app.
+
+### Hosting it on a free Cloudflare account (assessed 2026-12-15, not built)
+
+The server half fits the free tier; the Sonos half is the open question.
+
+| Sonos needs | Free Cloudflare |
+|---|---|
+| HTTPS, publicly routable OAuth redirect | a Worker or Pages Function on the maintainer's domain |
+| Token exchange and refresh with the secret | a Worker holding the secret as a Worker secret; the app never sees it |
+| Control API calls | none: the app calls `api.ws.sonos.com` itself with the user's token |
+| Cloud queue server, HTTPS with a trusted CA | a Worker (Cloudflare's certificate); the app pushes the queue to D1 or a Durable Object (KV's free writes are too few) |
+| `imageUrl`, Internet-reachable | R2 or the Worker serving covers the app uploads: the user's album art leaves the LAN |
+| `mediaUrl` | stays on the Mac (LAN), if Sonos accepts a LAN URL (undocumented); not proxied through the free tier |
+
+Free-tier limits quoted from memory, to be checked: about 100,000 Worker requests a day at about
+10 ms CPU each. Not settled by hosting: whether a control integration may use `loadCloudQueue`
+(content integrations only, per the docs), whether a new integration needs Sonos's review, and that
+every user's Sonos sign-in and queue would pass through the maintainer's account and key.
+
+**The first step, if this is picked up:** a free Sonos control integration, a bare cloud queue Worker
+serving one hard-coded track (LAN audio, a public cover), and one `loadCloudQueue` on a test room.
+If Sonos accepts it and the cover shows, the rest is engineering. Deferred by the maintainer
+(2026-12-15).
+
 ## Problem Statement
 
 When casting audio to Sonos from NullPlayer, the artwork does not appear in the Sonos app, even though:
