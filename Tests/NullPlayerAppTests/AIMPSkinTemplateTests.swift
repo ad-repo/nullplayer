@@ -56,6 +56,9 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%playcount/%PlayCount %FileDir %FileParentDir %DiskNumber", host: host), "3/3 /Music/Album Album 2")
         XCTAssertEqual(AIMPSkinTemplate.format("%a|%A|%TrackGain", host: host), "||", "short fields keep their case; missing tags read empty")
         XCTAssertEqual(AIMPSkinTemplate.format("%LastPlayDate", host: host), "-", "no statistics, as AIMP 5.40 shows them")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Publisher|%BPM|%Composer|%Comment", host: host), "|||", "untagged")
+        host.player.tags = .init(composer: "Bach", comment: "live", bpm: 123, publisher: "Label")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Publisher|%BPM|%Composer|%Comment", host: host), "Label|123|Bach|live")
         host.player.fileSize = 352_880
         XCTAssertEqual(AIMPSkinTemplate.format("%FileSize", host: host), "344.61 KB")
         host.player.lastPlayed = Date(timeIntervalSince1970: 0)
@@ -119,5 +122,17 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%StrPos(x,abc)", host: host), "0")
         XCTAssertEqual(AIMPSkinTemplate.format("%Copy(abcdef,2,3)", host: host), "bcd")
         XCTAssertEqual(AIMPSkinTemplate.format("%Inc(4)", host: host), "5")
+    }
+
+    /// The playing file's own tags, as AIMP 5.40 shows them (a test file tagged `B2Pub`, `123`, `B2Comp`).
+    @MainActor func testTheHostReadsTheTagsTrackDoesNotCarry() throws {
+        guard let ffmpeg = StreamRipper.resolveTool("ffmpeg") else { throw XCTSkip("ffmpeg not installed") }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("AIMPTags-\(UUID().uuidString).mp3")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let made = try RipProcess.run(ffmpeg, ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libmp3lame",
+                                               "-metadata", "publisher=B2Pub", "-metadata", "composer=B2Comp",
+                                               "-metadata", "TBPM=123", file.path])
+        XCTAssertEqual(made.status, 0, made.stderr)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.tags(of: file), .init(composer: "B2Comp", bpm: 123, publisher: "B2Pub"))
     }
 }

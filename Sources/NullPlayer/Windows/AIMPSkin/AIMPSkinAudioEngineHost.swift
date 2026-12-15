@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 
 /// `AudioEngine` to `AIMPSkinPlayerSnapshot`, and an AIMP action or provider value back to NullPlayer.
 /// Skins name AIMP's own actions (`acPlayerPlay`, `acMainExit`) and data providers (`prvVolume`);
@@ -53,6 +54,8 @@ final class AIMPSkinAudioEngineHost {
         var discNumber = 0
         var created: Date?
         var modified: Date?
+        /// The file's own tags no `Track` carries (`%Composer`, `%Comment`, `%BPM`, `%Publisher`).
+        var tags = AIMPSkinPlayerSnapshot.Tags()
         /// Whether the library knew the track; a file it did not is looked up again after a scan.
         var inLibrary = false
     }
@@ -181,6 +184,7 @@ final class AIMPSkinAudioEngineHost {
         player.discNumber = details?.discNumber ?? 0
         player.fileCreated = details?.created
         player.fileModified = details?.modified
+        player.tags = details?.tags ?? .init()
         // A volume moved anywhere else ends the mute for good: back at 0 later is not still muted.
         if engine.volume != 0 { mutedVolume = nil }
         // Muted, the slider stays at the level the mute keeps, as AIMP's does.
@@ -258,6 +262,7 @@ final class AIMPSkinAudioEngineHost {
             } ?? (file != nil ? Details() : nil)
             found?.created = file?.creationDate
             found?.modified = file?.contentModificationDate
+            if file != nil { found?.tags = Self.tags(of: url) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -267,6 +272,16 @@ final class AIMPSkinAudioEngineHost {
                 }
             }
         }
+    }
+
+    /// A file's composer, comment and BPM as the library's scan reads them, and its publisher
+    /// (ID3 `TPUB`, which the library does not keep). Reads the file: off main.
+    nonisolated static func tags(of url: URL) -> AIMPSkinPlayerSnapshot.Tags {
+        var read = LibraryTrack(url: url)
+        MediaLibrary.parseMetadata(for: &read)
+        let publisher = AVMetadataItem.metadataItems(from: AVAsset(url: url).commonMetadata,
+                                                     filteredByIdentifier: .commonIdentifierPublisher).first?.stringValue
+        return .init(composer: read.composer ?? "", comment: read.comment ?? "", bpm: read.bpm ?? 0, publisher: publisher ?? "")
     }
 
     /// The playing track's library details are looked up again, after its rating changed.

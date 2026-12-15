@@ -37,7 +37,8 @@
   thumb keeps its own height in a long playlist (CyberLink PowerPlayer) (#1019).
 - **AIMP skins write times and text as AIMP does.** Lumin's and GrooveM's times read `01:48`, not
   `1:48`; a playlist's length counts days (`00:01:35:00`); `%F` and `%D` show the file's name and
-  folder; and Telos's options form shows its captions, not `@Lng:48;`.
+  folder, and `%Composer`, `%Comment`, `%BPM` and `%Publisher` the track's tags; and Telos's
+  options form shows its captions, not `@Lng:48;`.
 - **Ultra uses the whole Spectrum Analyzer window.** Its bars used to stand above an empty band at
   the bottom of the window, in every skin family (#980).
 - **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by

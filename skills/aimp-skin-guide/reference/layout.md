@@ -484,7 +484,8 @@ untagged), `%TC` and `%DC` (the clock and today's date as AIMP writes them, `HH:
 `yyyy.MM.dd`), `%RT`/`%Rating` (`-`: AIMP's automatic rating comes from play statistics NullPlayer
 does not keep), `%F` and `%D` (the file's name without its extension and its folder, as `%FileName`
 and `%FileDir`), `%v` (the display's own value as text: in the corpus a lyrics line, which NullPlayer
-has not, so empty). A field AIMP does not know reads empty.
+has not, so empty), `%Composer`, `%Comment`, `%BPM` and `%Publisher` (the playing file's tags,
+read once per track by `AIMPSkinAudioEngineHost.tags`). A field AIMP does not know reads empty.
 
 Times, as AIMP 5.40 writes them (measured on a test skin, 2026-12-14): `%time(HMS;:;)` is
 `hh:mm:ss` and `%time(MS;:;)` `mm:ss` (minutes uncapped: `125:00`), every field two digits or more;

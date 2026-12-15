@@ -63,8 +63,8 @@ one verification run, so its rows close together in one branch. A row sits in on
 item n of *Open for the maintainer*. Blocks 2–4 are cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
-2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): 74 (tags
-   NullPlayer does not read). 77, 85 and 14 closed as A106–A108 (2026-12-14).
+2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): none open.
+   77, 85, 14 and 74 closed as A106–A109 (2026-12-14).
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
    from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
    Same pin table, same test shape; 66 is the widest row in the file.
@@ -265,13 +265,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
-74. **Tag fields NullPlayer does not read**: `%Publisher` 8 skins, `%BPM` 5, `%Comment` 5, `%Composer` 5
-    read empty (`AIMPSkinTemplate.knows`): `Track` carries no such tags. AIMP 5.40 shows a file's
-    publisher, BPM and composer (a test skin, 2026-12-14: `B2Pub`, `123`, `B2Comp`); its comment, as
-    `ffmpeg` writes it, showed empty, so what AIMP reads for `%Comment` is unverified. `%F`, `%D` and
-    `%v` were settled 2026-12-14 (block 2). **Done when** the playing track's publisher, BPM, composer
-    and comment reach the snapshot and these fields read them (the tag reading is shared code: the
-    maintainer's call). Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
 75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
     library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B

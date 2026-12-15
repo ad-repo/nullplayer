@@ -185,6 +185,10 @@ enum AIMPSkinTemplate {
             case "filemodifieddate": return date(player.fileModified)
             case "filemodifiedtime": return time(player.fileModified)
             case "filemodifieddateandtime": return dateAndTime(player.fileModified)
+            case "composer": return player.tags.composer
+            case "comment": return player.tags.comment
+            case "publisher": return player.tags.publisher
+            case "bpm": return player.tags.bpm > 0 ? String(player.tags.bpm) : ""
             case "newline": return "\n"
             // Tags NullPlayer does not read read empty, as AIMP shows a file without them.
             case "trackgain", "albumgain", "trackpeak", "albumpeak", "bitdepth", "lyricist", "mood",
