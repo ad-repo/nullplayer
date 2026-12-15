@@ -136,5 +136,10 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
         XCTAssertNil(hotkey(kVK_ANSI_V, []), "v stays stop, not AIMP's mute")
         XCTAssertNil(hotkey(kVK_ANSI_F, []))
         XCTAssertNil(hotkey(kVK_F1, .option))
+        // A key's tooltip names the AIMP hotkey that does its action here.
+        for (key, flags, label) in [(kVK_F1, NSEvent.ModifierFlags(), "F1"), (kVK_F2, [], "F2"), (kVK_F3, [], "F3"),
+                                    (kVK_DownArrow, .command, "⌘↓"), (kVK_UpArrow, .command, "⌘↑")] {
+            XCTAssertEqual(hotkey(key, flags).flatMap { AIMPAction.keys[$0] }, label)
+        }
     }
 }

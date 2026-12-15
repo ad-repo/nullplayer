@@ -112,9 +112,10 @@ final class AIMPSkinAudioEngineHost {
         }
         // EQ Profiles switched from its menu or the Studio, or SRS or a sound effect from Playback ▸
         // Effects, while stopped: the EQ Profiles key and the effects' knobs follow. A recording's
-        // start lands after the permission prompt: the Record key follows.
+        // start lands after the permission prompt: the Record key follows. A sleep timer set or
+        // cancelled: the scheduler's key and read-outs follow.
         effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .soundEffectsDidChange,
-                           .audioRecorderStateChanged].map { name in
+                           .audioRecorderStateChanged, SleepTimerManager.stateDidChangeNotification].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { onBackgroundUpdate() }
             }
@@ -169,6 +170,7 @@ final class AIMPSkinAudioEngineHost {
             player.fileName = url.deletingPathExtension().lastPathComponent
             player.fileDirectory = url.deletingLastPathComponent().path
         }
+        player.isStream = track.map { !$0.url.isFileURL } ?? false
         player.year = details?.year ?? 0
         player.fileSize = details?.size ?? 0
         // A local file carries a mark, as in AIMP, which marks every file it plays, but only one the
@@ -208,6 +210,9 @@ final class AIMPSkinAudioEngineHost {
         player.muted = heldMute != nil
         player.eqEnabled = engine.isEQEnabled()
         player.recording = AudioRecorder.shared.isRecording
+        let sleepTimer = SleepTimerManager.shared
+        player.sleepTimerOn = sleepTimer.isActive
+        player.sleepTimerSeconds = sleepTimer.remainingSeconds.map { Int($0.rounded(.up)) } ?? 0
         player.playlistVisible = WindowManager.shared.isPlaylistVisible
         player.libraryVisible = WindowManager.shared.isMediaLibraryVisible
         player.equalizerVisible = WindowManager.shared.isEqualizerVisible

@@ -56,8 +56,14 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         /// A clock's colon blinks each second (Revox B-710).
         case clockFlash
         case tracksStarted, tracksFinished, remaining
-        /// The sleep timer's time left (`prvSleepTime`, `prvScheduler`): NullPlayer has none, so 0:00.
-        case sleepTimer
+        /// NullPlayer's sleep timer (`SleepTimerManager`), AIMP's scheduler: the seconds a timed one
+        /// has left (`prvSleepTime.Time`, `prvScheduler.Time`; A4 shows its countdown while
+        /// `prvScheduler.DisplayValue` is above 0), and whether one is set (`Flashing`, which A4
+        /// lights its scheduler key by, and that key's `acOptionShutdown.State`).
+        case sleepTimer, sleepTimerOn
+        /// `prvPlayingFileInfo.Source`: 0 for a file, 1 for a stream. A4 Negative hides its rating
+        /// and shows its stream label while it is not 0; A4 opens the file's folder only at 0.
+        case stream
         case levelL, levelR
         case nightMode, shuffle, repeatAll, stayOnTop, muted, equalizerOn
         /// A value a knob moves, read by a display or another provider (`prvSpeed.Progress`,
@@ -108,7 +114,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvPlayingFileInfo", "mark"): self = .rating
             case ("prvPlayingFileInfo", "markavailable"): self = .ratingAvailable
             case ("prvSystemTime", "flashing"): self = .clockFlash
-            case ("prvSleepTime", "time"), ("prvScheduler", "time"): self = .sleepTimer
+            case ("prvSleepTime", "time"), ("prvScheduler", "time"), ("prvScheduler", "displayvalue"): self = .sleepTimer
+            case ("prvSleepTime", "flashing"), ("prvScheduler", "flashing"), ("prvScheduler", "state"),
+                 ("acOptionShutdown", "state"): self = .sleepTimerOn
+            case ("prvPlayingFileInfo", "source"), ("prvQFI", "source"): self = .stream
             case ("prvPlayerState", "ontrackstarted"): self = .tracksStarted
             case ("prvPlayerState", "ontrackfinished"): self = .tracksFinished
             case ("prvPlayerState", "trackpositionremaining"): self = .remaining

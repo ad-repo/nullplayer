@@ -80,7 +80,10 @@ struct AIMPSkinHostState: Sendable {
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
         case .remaining: return Double(max(0, player.durationSeconds - player.elapsedSeconds))
-        case .sleepTimer, .equalizerPreset: return 0
+        case .sleepTimer: return Double(player.sleepTimerSeconds)
+        case .sleepTimerOn: return player.sleepTimerOn ? 1 : 0
+        case .stream: return player.isStream ? 1 : 0
+        case .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).
         case .levelL: return feedback.levelL * 145
         case .levelR: return feedback.levelR * 145
@@ -123,6 +126,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// both empty for a stream.
     var fileName = ""
     var fileDirectory = ""
+    /// The playing track is a stream (radio, a server's track), not a local file.
+    var isStream = false
     /// The library's play count and last play of the playing track (`%PlayCount`, `%LastPlayDate`),
     /// its track and disc numbers (`%TrackNumber`, `%DiskNumber`, 0 when unknown), and the file's
     /// own dates (`%FileCreatedDate`, `%FileModifiedDate`).
@@ -198,6 +203,10 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var muted = false
     var eqEnabled = false
     var recording = false
+    /// NullPlayer's sleep timer: set or not, and a timed one's whole seconds left (0 for one set to
+    /// the end of the track or queue).
+    var sleepTimerOn = false
+    var sleepTimerSeconds = 0
     var playlistVisible = false
     var libraryVisible = false
     /// How many tracks have started and finished, for `OnTrackStarted`/`OnTrackFinished` handlers.

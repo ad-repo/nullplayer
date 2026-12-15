@@ -39,6 +39,28 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(AIMPSkinSource("PlaylistFrame", "Visible", names: names), .item("PlaylistFrame"))
     }
 
+    /// The sleep timer's read-outs are NullPlayer's sleep timer (A4's scheduler key and countdown,
+    /// 4X's `SleepTime`), and `Source` tells a stream from a file (A4 Negative's rating and stream
+    /// label).
+    func testSleepTimerAndSourcePinsReadThePlayer() {
+        var host = AIMPSkinHostState()
+        func pin(_ source: String, _ pin: String) -> Double? { host.pin(source, pin) }
+        for (source, name) in [("prvSleepTime", "Time"), ("prvScheduler", "Time"), ("prvScheduler", "DisplayValue"),
+                               ("prvSleepTime", "Flashing"), ("prvScheduler", "Flashing"), ("acOptionShutdown", "State"),
+                               ("prvPlayingFileInfo", "Source")] {
+            XCTAssertEqual(pin(source, name), 0, "\(source).\(name) at rest")
+        }
+        host.player.sleepTimerOn = true
+        host.player.sleepTimerSeconds = 900
+        host.player.isStream = true
+        XCTAssertEqual(pin("prvSleepTime", "Time"), 900)
+        XCTAssertEqual(pin("prvScheduler", "DisplayValue"), 900, "A4 shows its countdown while it is above 0")
+        XCTAssertEqual(pin("prvSleepTime", "Flashing"), 1)
+        XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
+        XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
+    }
+
     /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.
     /// One reading another reads its text, and triggers on its inputs.
     func testConcatenatorTriggersOnItsInputs() throws {

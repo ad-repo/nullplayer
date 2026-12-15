@@ -48,6 +48,7 @@ extension AIMPSkinDataflow {
         case .playingTrack?: return [host.player.artist, host.player.title].filter { !$0.isEmpty }.joined(separator: " – ")
         case .volume(let label)?: return "\(label): \(Int((host.player.volume * 100).rounded()))%"
         case .formVisible(let name, let item)?: return "\(name) - " + (isVisible(item) ? "hide" : "show")
+        case .action(let tooltip)?: return tooltip.text(on: tooltip.state.map { host.value($0) != 0 } ?? false)
         case nil: return nil
         }
     }

@@ -233,7 +233,9 @@ the skin playlist's (↑/↓ with a row selected, the pages, Home/End, in the vi
 Return and Delete on its selection from any window, as AIMP 5.40's), then the AIMP hotkeys the
 maintainer took where NullPlayer's keys leave them free (`AIMPSkinMainView.hotkey`: F1/F2, F3 and
 ⌘F, ⌘↓/⌘↑), then NullPlayer's main-window keys (`MainWindowKeys`), which win wherever the two
-disagree (`v` stops, the plain arrows seek and step the volume; decided 2026-12-12, A81).
+disagree (`v` stops, the plain arrows seek and step the volume; decided 2026-12-12, A81). A key's
+tooltip names the key that does its action here, as AIMP's names its own hotkey ("Previous track
+(F1)", A113): `AIMPAction.keys` lists them, and changes with either table.
 
 ## What lives outside the repo
 

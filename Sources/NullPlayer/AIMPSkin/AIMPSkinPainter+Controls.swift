@@ -105,7 +105,7 @@ extension AIMPSkinPainter {
     /// A 13-frame strip: digits 0–9, then the separator, the minus and a blank. `Digits` places show
     /// the seconds as [-]MM:SS, right-aligned, `IndentBetweenDigits` apart (Denon's -4 packs six 20-px
     /// glyphs into its 100-px box).
-    func drawTime(_ image: AIMPSkinImage?, seconds: Int, digits: AIMPControlClass.Digits, in rect: CGRect) {
+    func drawTime(_ image: AIMPSkinImage?, seconds: Int, digits: AIMPControlClass.Digits, colons: Bool, in rect: CGRect) {
         guard let image else { return }
         // Eight places or more hold hours too (GREEX's sleep timer, `00:00:00`).
         let text = (digits.places ?? 0) >= 8
@@ -115,7 +115,7 @@ extension AIMPSkinPainter {
         let glyphs = String(repeating: " ", count: max(0, places - text.count)) + text
         let size = image.frameSize, step = size.width + CGFloat(digits.indent)
         for (i, character) in glyphs.enumerated() {
-            let frame = character.wholeNumberValue ?? (character == ":" ? 10 : character == "-" ? 11 : 12)
+            let frame = character.wholeNumberValue ?? (character == ":" && colons ? 10 : character == "-" ? 11 : 12)
             paint(image, in: CGRect(x: rect.minX + CGFloat(i) * step, y: rect.minY, width: size.width, height: size.height), frame: frame)
         }
     }

@@ -352,4 +352,32 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try look(eqEnabled: true).value, 1, "on: the key latched")
         XCTAssertEqual(try look(eqEnabled: false).target, .action(.equalizerSwitch))
     }
+
+    /// A time display whose `Flashing` reads non-zero blinks its colons, shown on odd seconds, as AIMP
+    /// 5.40 blinks 8-bit v21's `SleepTime` while a sleep timer counts down (`02:59:57`, `02 59 56`);
+    /// with no timer they stay.
+    @MainActor func testATimeDisplaysColonsBlinkWhileItsFlashingIsOn() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,20"/></properties>
+          <controls><control class="TimeDisplay" name="SleepTime"><properties><property name="Bindings">
+            <link Source="prvSleepTime" SourcePin="Time" TargetPin="DisplayValue"/>
+            <link Source="prvSleepTime" SourcePin="Flashing" TargetPin="Flashing"/></property>
+            <property name="Digits" value="8"/><property name="PlaceInfo" margins="0,0,0,0" Size="48,7"/></properties></control></controls>
+        </item></items></layout>
+        """)
+        func colons(on: Bool, seconds: Int) throws -> Bool? {
+            var host = AIMPSkinHostState()
+            (host.player.sleepTimerOn, host.player.sleepTimerSeconds) = (on, seconds)
+            let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init())).tree(size: CGSize(width: 100, height: 20)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == "SleepTime" } ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .time(seconds, _, let colons)? = find(tree.root)?.look else { return nil }
+            return colons
+        }
+        XCTAssertEqual(try colons(on: true, seconds: 10_797), true, "02:59:57")
+        XCTAssertEqual(try colons(on: true, seconds: 10_796), false, "02 59 56")
+        XCTAssertEqual(try colons(on: false, seconds: 0), true, "no timer: 00:00:00, steady")
+    }
 }

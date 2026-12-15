@@ -49,8 +49,7 @@ extension AIMPSkinAIMP3.Shape {
             case .duration: bind("prvPlayerState", "TrackDuration", "DisplayValue")
             case .remaining: bind("prvPlayerState", "TrackPositionRemaining", "DisplayValue")
             case .position: bind("prvPlayerState", "TrackPosition", "DisplayValue")
-            // The sleep timer reads zero: its value pinned by an expression.
-            case .sleepTimer: spec.links.append(.init(source: "prvPlayerState", pin: "TrackPosition", target: "DisplayValue", expression: "0"))
+            case .sleepTimer: bind("prvSleepTime", "Time", "DisplayValue")
             }
         case .bitrate:
             spec.type = .digitsDisplay

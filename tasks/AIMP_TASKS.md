@@ -70,9 +70,9 @@ corpus render sweep for the whole batch, not one sweep per row.
 
 2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): closed
    (77, 85, 14 and 74 as A106–A109, 2026-12-14).
-3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
-   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
-   Same pin table, same test shape; 66 is the widest row in the file.
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66, 68 and
+   70 closed as A110–A112, and what they left, 126 and 127, as A113–A114 (2026-12-15). Left: 96
+   (`prvPlayerState.Action`).
 4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
    one capture.
 5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
@@ -255,28 +255,13 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
     nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
     nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
 
-### Measured by the static index (66–75)
 
-Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+### Measured by the static index (75)
+
+Rows 75 on are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
 § *Corpus measurement*); each figure is skins (uses), and every name is a row of
 `reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
 
-66. **Keys with no `Hint` show no tooltip** (777 skins; 74 actions). AIMP 5.40 titles such a key by
-    its action, hotkey included: IZOT's `StopBtn` shows "Stop playback", its `PrevBtn` "Previous
-    track (F1)" (`harness.md` § *The oracle*, hover). `AIMPSkinDataflow.hint` returns nil without a
-    `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
-    459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
-    220V AIO v1.0.0, 3,5''.
-68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
-    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
-    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
-    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
-    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
-    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
-    v1.0.0, 4X, 8-bit v21.
-70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
-    and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
-    Negative, A4.
 75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
     library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B

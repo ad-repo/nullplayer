@@ -51,6 +51,8 @@ extension AIMPSkinControl {
             /// A key that shows and hides a window: its name, then what a click does to it now
             /// (AIMP 5.40's `Form.Visible`, "Playlist - hide").
             case formVisible(name: String, item: String)
+            /// A key running an action: AIMP's words for it, a switch's state, its key.
+            case action(AIMPAction.Tooltip)
         }
 
         /// The script handlers and texts a control names, which what it does is worked out from with
@@ -253,11 +255,12 @@ extension AIMPSkinControl {
                 || index.names.items.contains(source) || index.byName[source] != nil
         }
 
-        /// A key with no hint of its own that runs an AIMP action AIMP names (AIMP 2's VisPrev and
-        /// VisNext): that name, rather than the playing track the window shows over a bare control.
+        /// A key with no hint of its own that runs an AIMP action: AIMP 5.40 titles it by the action
+        /// (IZOT's `StopBtn`, "Stop playback"; AIMP 2's VisPrev and VisNext), rather than the playing
+        /// track the window shows over a bare control.
         private static func actionHint(_ bindings: AIMPSkinBindings) -> Hint? {
-            guard let link = bindings["Action"], link.pin == "Action", let title = link.source.flatMap(AIMPAction.init)?.title else { return nil }
-            return .text(title)
+            guard let link = bindings["Action"], link.pin == "Action", let tooltip = link.source.flatMap(AIMPAction.tooltip(named:)) else { return nil }
+            return .action(tooltip)
         }
 
         /// A key bound to a window's `Visible`, or to a docked one's `Visibility` (Aurorae's `PlsBtn`
@@ -296,7 +299,7 @@ extension AIMPSkinControl {
 
         private static func hint(_ bindings: AIMPSkinBindings, text: String?, strings: [String: String]) -> Hint? {
             if let link = bindings["Hint"], let source = link.source {
-                if let name = AIMPAction(source)?.title { return .text(name) }
+                if let tooltip = AIMPAction.tooltip(named: source) { return .action(tooltip) }
                 if source == "prvPlayingFileInfo" || source == "prvQFI" { return .playingTrack }
                 if AIMPSkinProvider(player: source) != nil, let format = link.textFormat, !format.contains("%") {
                     let label = AIMPSkinLanguage.expanded(format, strings: strings)

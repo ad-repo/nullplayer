@@ -134,10 +134,10 @@ final class AIMPStaticDemandTests: XCTestCase {
         func action(_ name: String) { emit(Row(kind: "action", feature: name, implemented: yes(AIMPAction(name)?.isHandled ?? false))) }
         // A provider pin is answered when it resolves to something the dataflow models (anything else
         // reads 0), or a control moves it or shows it (`moves`, `FileInfo`), or a key on it does
-        // something (`keyed`). A sleep timer's time reads 0 (`AIMPSkinHostState`): not answered.
+        // something (`keyed`).
         func provider(_ source: String, _ pin: String?, read: AIMPSkinSource, moved: Bool = false, keyed: Bool = false) {
             var answered = moved || pin == "FileInfo"
-            if case .value = read {} else if case .player(.sleepTimer) = read {} else { answered = true }
+            if case .value = read {} else { answered = true }
             // A key on one of the player's pins the maintainer gave a function, where the control's input
             // uses it (`Input.playerKey`): a read-only link or a script's read of the pin does not.
             if keyed { answered = true }
