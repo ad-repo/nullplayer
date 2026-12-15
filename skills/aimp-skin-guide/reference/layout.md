@@ -407,7 +407,7 @@ Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDe
 folder or files), `pmMLMisc` and
 `pmMLMainMenu` (adding to the library, rescanning it). `pmMLGroupingTree`, `pmMLTable`,
 `pmMLGroupingPresets` and `pmMLDelete` have no stand-in and open the player menu. Pins:
-`Playlist` `Count`, `Duration` (H:MM:SS as text), `Size` (MB as text); `prvMusicLibraryManager`
+`Playlist` `Count`, `Duration` (`dd:hh:mm:ss` as text), `Size` (MB as text); `prvMusicLibraryManager`
 `BackgroundTaskCount`. `MLTable` `Count`/`Duration`/`Size` and `GroupingPresets` read nothing.
 
 ## Where windows open
@@ -495,7 +495,8 @@ from a day `d:hh:mm:ss` (`AIMPSkinFormat.days`, `length`).
 
 `@Lng:Section\Key;` names a string of AIMP's own language files, not the skin's: it reads as the
 key's words ("Quick search" for Soot's `Actions\QuickSearch`). A template a script sets
-(`Set('Template', '@Lng:48;')`, Telos's options form) is expanded as the markup's is.
+(`Set('Template', '@Lng:48;')`, Telos's options form) is expanded as the markup's is, trailing spaces
+trimmed with it.
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
 default, which macOS ships), whose narrow letters the skins are measured against. Text may carry

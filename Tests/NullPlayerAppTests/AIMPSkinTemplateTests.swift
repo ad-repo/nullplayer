@@ -124,15 +124,25 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%Inc(4)", host: host), "5")
     }
 
-    /// The playing file's own tags, as AIMP 5.40 shows them (a test file tagged `B2Pub`, `123`, `B2Comp`).
-    @MainActor func testTheHostReadsTheTagsTrackDoesNotCarry() throws {
+    /// The tags `Track` does not carry are read from the playing file, as AIMP 5.40 shows them
+    /// (`B2Comp`, `123`, `B2Pub`). The tag is written here, ID3v2.3 frame by frame, since ffmpeg
+    /// writes a `comment` as a `TXXX` frame, never the `COMM` frame AIMP and the library read.
+    @MainActor func testTagsTrackDoesNotCarryAreReadFromTheFile() throws {
         guard let ffmpeg = StreamRipper.resolveTool("ffmpeg") else { throw XCTSkip("ffmpeg not installed") }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("AIMPTags-\(UUID().uuidString).mp3")
         defer { try? FileManager.default.removeItem(at: file) }
         let made = try RipProcess.run(ffmpeg, ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libmp3lame",
-                                               "-metadata", "publisher=B2Pub", "-metadata", "composer=B2Comp",
-                                               "-metadata", "TBPM=123", file.path])
+                                               "-id3v2_version", "0", file.path])
         XCTAssertEqual(made.status, 0, made.stderr)
-        XCTAssertEqual(AIMPSkinAudioEngineHost.tags(of: file), .init(composer: "B2Comp", bpm: 123, publisher: "B2Pub"))
+        func frame(_ id: String, _ body: [UInt8]) -> [UInt8] {
+            Array(id.utf8) + withUnsafeBytes(of: UInt32(body.count).bigEndian, Array.init) + [0, 0] + body
+        }
+        func text(_ id: String, _ value: String) -> [UInt8] { frame(id, [0] + Array(value.utf8)) }
+        let frames = text("TPUB", "B2Pub") + text("TCOM", "B2Comp") + text("TBPM", "123")
+            + frame("COMM", [0] + Array("eng".utf8) + [0] + Array("B2Com".utf8))
+        let size = frames.count
+        let header: [UInt8] = Array("ID3".utf8) + [3, 0, 0] + [21, 14, 7, 0].map { UInt8(size >> $0 & 0x7F) }
+        try (Data(header + frames) + Data(contentsOf: file)).write(to: file)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.tags(of: file), .init(composer: "B2Comp", comment: "B2Com", bpm: 123, publisher: "B2Pub"))
     }
 }

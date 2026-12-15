@@ -254,15 +254,19 @@ final class AIMPSkinAudioEngineHost {
         Self.background.async { [weak self] in
             // The file's dates for any local file, in the library or not; the rest only from the library.
             let file = url.isFileURL ? try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]) : nil
-            let library = MediaLibrary.shared.findTrack(byURL: url)
-            var found = library.map { track in
+            let library = MediaLibrary.shared.findTrack(byURL: url).map { track in
                 Details(year: track.year ?? 0, size: track.fileSize, rating: track.rating.map { ($0 + 1) / 2 },
                         playCount: track.playCount, lastPlayed: track.lastPlayed, trackNumber: track.trackNumber ?? 0,
                         discNumber: track.discNumber ?? 0, inLibrary: true)
-            } ?? (file != nil ? Details() : nil)
-            found?.created = file?.creationDate
-            found?.modified = file?.contentModificationDate
-            if file != nil { found?.tags = Self.tags(of: url) }
+            }
+            // A local file's dates and tags come with it, in the library or not.
+            let found = file.map { resources in
+                var details = library ?? Details()
+                details.created = resources.creationDate
+                details.modified = resources.contentModificationDate
+                details.tags = Self.tags(of: url)
+                return details
+            } ?? library
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }

@@ -311,11 +311,7 @@ enum AIMPSkinTemplate {
                 let numbers = (spec.first ?? "MS").uppercased().hasPrefix("H") && !(skipsZero && seconds < 3_600)
                     ? [seconds / 3_600, seconds / 60 % 60, seconds % 60]
                     : [seconds / 60, seconds % 60]
-                // Written whole, not by `%02d`, which would cut a count past `Int32`; the separator is
-                // the skin's text: joined, never a format string.
-                return numbers.enumerated().map { at, number in
-                    ((0..<10).contains(number) && !(skipsZero && at == 0) ? "0" : "") + String(number)
-                }.joined(separator: separator)
+                return AIMPSkinFormat.joined(numbers, separator: separator, padFirst: !skipsZero)
             default: return nil
             }
         }

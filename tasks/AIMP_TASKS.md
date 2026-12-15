@@ -42,6 +42,11 @@ is decided here.
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
    playing row two rows from the top on every track change. Not checked against AIMP itself.
+8. **The playing file's publisher and tags are a second parser** (`AIMPSkinAudioEngineHost.tags(of:)`,
+   from the text-host block): it runs `MediaLibrary.parseMetadata`, which opens the file's asset,
+   then opens a second `AVAsset` for `TPUB`, on every track change and rating change. Adding the
+   publisher to `parseMetadata` needs a `LibraryTrack` field (a shared model), so it is the
+   maintainer's call whether to extend the library's reader or let it take an asset.
 
 ## Corpus survey (2026-11-02)
 
@@ -60,11 +65,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
 one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
-item n of *Open for the maintainer*. Blocks 2–4 are cheap and independent; 8 and 9 each close on one
+item n of *Open for the maintainer*. Blocks 3–4 are cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
-2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): none open.
-   77, 85, 14 and 74 closed as A106–A109 (2026-12-14).
+2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): closed
+   (77, 85, 14 and 74 as A106–A109, 2026-12-14).
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
    from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
    Same pin table, same test shape; 66 is the widest row in the file.
@@ -99,11 +104,13 @@ Batch them into one shot list and one Wine run before starting blocks 3, 5, 6 an
 
 ## Next
 
-### Not ranked by reach (93–124)
+### Not ranked by reach (93–125)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
-what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104 is what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8 (A97–A104) left.
+what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
+is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
+what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
+(A97–A104) left; 125 is what block 2's review (A106–A109) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -242,6 +249,11 @@ layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what
     far from the originals; MMD3_Rainbow.acs5 shows no VisualizationFrame and a 381-px playlist
     (AIMP 383). AIMP 5.40's own rendering of the `.acs5` files is not captured. **Done when** each is
     captured in AIMP 5.40 and matched.
+125. **The library table's `Duration` reads `0:00:00`** (found by block 2's review, 2026-12-14): a
+    display bound to `MLTable` `Duration` formats a value that is always 0 (`AIMPSkinDataflow` reads
+    every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
+    nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
+    nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
 
 ### Measured by the static index (66–75)
 
