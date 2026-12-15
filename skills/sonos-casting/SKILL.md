@@ -439,9 +439,12 @@ NullPlayer sends artwork URLs via DIDL-Lite metadata:
 | Subsonic | `SubsonicManager.coverArtURL(coverArtId:)` - Subsonic getCoverArt |
 | Jellyfin | `JellyfinManager.imageURL(itemId:imageTag:size:)` - Jellyfin `/Items/{id}/Images/Primary` |
 | Emby | `EmbyManager.imageURL(itemId:imageTag:size:)` - Emby `/Items/{id}/Images/Primary` |
-| Local files | LocalMediaServer extracts embedded artwork and serves as JPEG |
+| Local files | none: no artwork URL is sent |
 
-See [artwork-debugging-history.md](artwork-debugging-history.md) for historical artwork troubleshooting attempts.
+**The Sonos app shows none of it** (measured 2026-12-15 on "gym 2", firmware 97.1): it never
+requests an `albumArtURI` sent through `SetAVTransportURI`, whatever the URL. See
+[artwork-debugging-history.md](artwork-debugging-history.md) § *Measured 2026-12-15* for the
+measurement and what a supported route (Sonos's Control API and cloud queue) would need.
 
 ## Sonos Protocol Quirks
 
