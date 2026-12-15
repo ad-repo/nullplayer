@@ -55,7 +55,9 @@ final class AIMPSkinDataflowTests: XCTestCase {
         host.player.isStream = true
         XCTAssertEqual(pin("prvSleepTime", "Time"), 900)
         XCTAssertEqual(pin("prvScheduler", "DisplayValue"), 900, "A4 shows its countdown while it is above 0")
-        XCTAssertEqual(pin("prvSleepTime", "Flashing"), 1)
+        XCTAssertEqual(pin("prvSleepTime", "Flashing"), 1, "the dark half of the blink, on an even second")
+        host.player.sleepTimerSeconds = 899
+        XCTAssertEqual(pin("prvSleepTime", "Flashing"), 0, "lit on an odd one")
         XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
         XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
         XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")

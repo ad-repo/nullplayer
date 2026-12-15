@@ -166,11 +166,14 @@ final class AIMPSkinAudioEngineHost {
         player.channels = track?.channels ?? 0
         player.genre = track?.genre ?? ""
         player.fileType = track?.url.pathExtension.uppercased() ?? ""
-        if let url = track?.url, url.isFileURL {
-            player.fileName = url.deletingPathExtension().lastPathComponent
-            player.fileDirectory = url.deletingLastPathComponent().path
+        if let url = track?.url {
+            // A stream is any track not played from a file (radio, a server's), as the rating's gate reads it below.
+            player.isStream = !url.isFileURL
+            if url.isFileURL {
+                player.fileName = url.deletingPathExtension().lastPathComponent
+                player.fileDirectory = url.deletingLastPathComponent().path
+            }
         }
-        player.isStream = track.map { !$0.url.isFileURL } ?? false
         player.year = details?.year ?? 0
         player.fileSize = details?.size ?? 0
         // A local file carries a mark, as in AIMP, which marks every file it plays, but only one the

@@ -53,14 +53,17 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case volumeFraction, volume, balance, playState, timeOfDay, duration, elapsed, progress, hasCoverArt
         case playlistCount, playlistDuration, playlistSize
         case bitrate, sampleRate, channels, rating, ratingAvailable
-        /// A clock's colon blinks each second (Revox B-710).
+        /// A blink phase, non-zero in the dark half: the clock's colons blink twice a second (AIMP
+        /// 5.40, Glass_AIMP's clock: `16:56:30`, `16 56 30`, `16:56:31`; Revox B-710's colon picture).
         case clockFlash
         case tracksStarted, tracksFinished, remaining
         /// NullPlayer's sleep timer (`SleepTimerManager`), AIMP's scheduler: the seconds a timed one
         /// has left (`prvSleepTime.Time`, `prvScheduler.Time`; A4 shows its countdown while
-        /// `prvScheduler.DisplayValue` is above 0), and whether one is set (`Flashing`, which A4
-        /// lights its scheduler key by, and that key's `acOptionShutdown.State`).
-        case sleepTimer, sleepTimerOn
+        /// `prvScheduler.DisplayValue` is above 0), whether one is set (`acOptionShutdown.State`,
+        /// `prvScheduler.State`), and its blink phase (`Flashing`): non-zero on the even seconds of
+        /// the countdown while one runs, when AIMP 5.40 hides 8-bit v21's `SleepTime` colons
+        /// (`02:59:57`, `02 59 56`), 0 with none set.
+        case sleepTimer, sleepTimerOn, sleepTimerFlash
         /// `prvPlayingFileInfo.Source`: 0 for a file, 1 for a stream. A4 Negative hides its rating
         /// and shows its stream label while it is not 0; A4 opens the file's folder only at 0.
         case stream
@@ -115,8 +118,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvPlayingFileInfo", "markavailable"): self = .ratingAvailable
             case ("prvSystemTime", "flashing"): self = .clockFlash
             case ("prvSleepTime", "time"), ("prvScheduler", "time"), ("prvScheduler", "displayvalue"): self = .sleepTimer
-            case ("prvSleepTime", "flashing"), ("prvScheduler", "flashing"), ("prvScheduler", "state"),
-                 ("acOptionShutdown", "state"): self = .sleepTimerOn
+            case ("prvSleepTime", "flashing"), ("prvScheduler", "flashing"): self = .sleepTimerFlash
+            case ("prvScheduler", "state"), ("acOptionShutdown", "state"): self = .sleepTimerOn
             case ("prvPlayingFileInfo", "source"), ("prvQFI", "source"): self = .stream
             case ("prvPlayerState", "ontrackstarted"): self = .tracksStarted
             case ("prvPlayerState", "ontrackfinished"): self = .tracksFinished

@@ -255,10 +255,9 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
     nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
     nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
 
-
 ### Measured by the static index (75)
 
-Rows 75 on are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+Rows 75 onward are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
 § *Corpus measurement*); each figure is skins (uses), and every name is a row of
 `reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
 

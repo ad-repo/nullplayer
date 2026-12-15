@@ -201,7 +201,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         return Self.entries[self]?.name ?? ""
     }
 
-    /// The words AIMP shows for it (a key's tooltip), nil where NullPlayer has none.
+    /// The words the table gives it, NullPlayer's where it does something other than AIMP's (`Repeat`
+    /// for `acPlayerRepeat`); nil where the table has none, and then `tooltip(named:)` takes AIMP 5.40's
+    /// from `english`, by the name the skin wrote (an alias's words are under its own name).
     var title: String? { Self.entries[self]?.title }
 
     var description: String { name }

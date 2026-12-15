@@ -1306,9 +1306,14 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
     NullPlayer flashes it as AIMP does.
   Closed 2026-12-15: AIMP 5.40 under Wine, a 3-hour sleep timer set in its Scheduler, blinks the
   colons of 8-bit v21's `SleepTime` once a second, shown on the odd seconds of the countdown
-  (`02:59:57`, `02 59 56`, `02:59:55`), and shows them steadily with no timer (`00:00:00`). A
-  `TimeDisplay` whose `Flashing` link reads non-zero now draws its colons only on the odd seconds of
-  what it shows (`Look.time`'s `colons`). Seen live on 8-bit v21 in NullPlayer: blank on 48, 46, 44,
-  lit on 47, 45, 43. A `Button`'s `Flashing` (18 in six sample skins: `acPlayerStop.Flashing`,
-  `acPlayerRadioCapture.Flashing`) is not drawn and not measured. Test
-  `testATimeDisplaysColonsBlinkWhileItsFlashingIsOn`.
+  (`02:59:57`, `02 59 56`, `02:59:55`), and shows them steadily with no timer (`00:00:00`); and
+  blinks Glass_AIMP's clock (`prvSystemTime.Flashing`) twice a second, lit in each second's first
+  half (`16:56:30`, `16 56 30`, `16:56:31`). So `Flashing` is a blink phase: a `TimeDisplay` hides
+  its colons while its `Flashing` reads non-zero (`Look.time`'s `colons`); the sleep timer's
+  (`PlayerPin.sleepTimerFlash`) is non-zero on the countdown's even seconds, the clock's
+  (`clockFlash`, until then whole seconds) in each half second's second half, on the frame's
+  free-running clock. 32 time displays in about 20 skins bind the clock's `Flashing` (TDA Sound
+  System, AimpModern, Antares, Kantaris-Teyp2). Seen live on 8-bit v21 in NullPlayer: blank on 48,
+  46, 44, lit on 47, 45, 43. A `Button`'s `Flashing` (18 in six sample skins: `acPlayerStop.Flashing`,
+  `acPlayerRadioCapture.Flashing`) is not drawn and not measured. Tests
+  `testATimeDisplaysColonsBlinkWhileItsFlashingIsOn`, `testSleepTimerAndSourcePinsReadThePlayer`.

@@ -142,4 +142,14 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
             XCTAssertEqual(hotkey(key, flags).flatMap { AIMPAction.keys[$0] }, label)
         }
     }
+
+    /// A key's tooltip: the table's words where NullPlayer sets them, AIMP 5.40's where it does not
+    /// (an alias keeps them under the name the skin wrote), a switch's state, and the key.
+    func testTooltipWordsComeFromTheTableThenAIMPAndSwitchesShowTheirState() {
+        XCTAssertEqual(AIMPAction.tooltip(named: "acMainExit")?.text(on: false), "Exit", "the table's words win")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acMainAddFiles")?.text(on: false), "Add Files", "an alias, AIMP's words")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acPlayerPrevTrack")?.text(on: false), "Previous track (F1)")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acPlayerShuffle")?.text(on: true), "Shuffle [On] (S)")
+        XCTAssertNil(AIMPAction.tooltip(named: "acMainShowPlaylist"), "AIMP shows none for an acMainShow… key")
+    }
 }

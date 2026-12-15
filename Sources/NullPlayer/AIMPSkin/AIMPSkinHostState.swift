@@ -76,12 +76,15 @@ struct AIMPSkinHostState: Sendable {
         case .channels: return Double(player.channels)
         case .rating: if case .stars(let stars) = player.mark { return Double(stars) } else { return 0 }
         case .ratingAvailable: return player.mark == .unavailable ? 0 : 1
-        case .clockFlash: return Double(player.timeOfDay % 2)
+        // ponytail: the frame's free-running clock, so the blink's rate is AIMP's but not its
+        // alignment to the second; a sub-second time of day in the snapshot would align it.
+        case .clockFlash: return Double(Int(feedback.clock * 2) % 2)
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
         case .remaining: return Double(max(0, player.durationSeconds - player.elapsedSeconds))
         case .sleepTimer: return Double(player.sleepTimerSeconds)
         case .sleepTimerOn: return player.sleepTimerOn ? 1 : 0
+        case .sleepTimerFlash: return player.sleepTimerOn && player.sleepTimerSeconds % 2 == 0 ? 1 : 0
         case .stream: return player.isStream ? 1 : 0
         case .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).
