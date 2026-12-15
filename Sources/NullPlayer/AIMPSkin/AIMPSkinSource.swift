@@ -61,8 +61,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         /// has left (`prvSleepTime.Time`, `prvScheduler.Time`; A4 shows its countdown while
         /// `prvScheduler.DisplayValue` is above 0), whether one is set (`acOptionShutdown.State`,
         /// `prvScheduler.State`), and its blink phase (`Flashing`): non-zero on the even seconds of
-        /// the countdown while one runs, when AIMP 5.40 hides 8-bit v21's `SleepTime` colons
-        /// (`02:59:57`, `02 59 56`), 0 with none set.
+        /// a timed one's countdown, when AIMP 5.40 hides 8-bit v21's `SleepTime` colons
+        /// (`02:59:57`, `02 59 56`), else 0.
         case sleepTimer, sleepTimerOn, sleepTimerFlash
         /// `prvPlayingFileInfo.Source`: 0 for a file, 1 for a stream. A4 Negative hides its rating
         /// and shows its stream label while it is not 0; A4 opens the file's folder only at 0.

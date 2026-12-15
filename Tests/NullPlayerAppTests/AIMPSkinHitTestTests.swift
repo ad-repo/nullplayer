@@ -259,7 +259,8 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// included; a switch's state; the key that does it in NullPlayer.
     @MainActor func testAKeyWithNoHintIsTitledByItsAction() throws {
         let keys = [("Search", "acSearchQuick"), ("Add", "acMainAddFiles"), ("Report", "acMLMakeReport"), ("Sleep", "acOptionShutdown"),
-                    ("Shuffle", "acPlayerShuffle"), ("Library", "acMainShowMusicLibrary"), ("Stop", "acPlayerStop")]
+                    ("Shuffle", "acPlayerShuffle"), ("Library", "acMainShowMusicLibrary"), ("Stop", "acPlayerStop"),
+                    ("Converter", "acUtilsAudioConverter"), ("Help", "acHelp")]
         let controls = keys.enumerated().map { i, key in
             """
             <control class="Button" name="\(key.0)"><properties><property name="Bindings"><link Source="\(key.1)" SourcePin="Action" TargetPin="Action"/></property>
@@ -268,13 +269,13 @@ final class AIMPSkinHitTestTests: XCTestCase {
         }.joined()
         let skin = try AIMPSkinScriptTests.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
-          <properties><property name="SizeMinimal" value="350,20"/></properties>
+          <properties><property name="SizeMinimal" value="450,20"/></properties>
           <controls>\(controls)</controls>
         </item></items></layout>
         """)
         var host = AIMPSkinHostState()
         host.player.shuffle = true
-        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 350, height: 20), host: host, state: AIMPSkinState()))
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 450, height: 20), host: host, state: AIMPSkinState()))
         let hint = { (name: String) in frame.hints.first { $0.control == frame.targets.first { $0.name == name }?.control }?.text }
         XCTAssertEqual(hint("Search"), "Quick Search (start / continue) (F3)", "the key that does it here")
         XCTAssertEqual(hint("Add"), "Add Files", "AIMP's words for the alias the skin wrote")
@@ -283,6 +284,8 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(hint("Shuffle"), "Shuffle [On] (S)", "a switch's state, then NullPlayer's key, not AIMP's")
         XCTAssertNil(hint("Library"), "AIMP 5.40 shows none on an acMainShow… key")
         XCTAssertEqual(hint("Stop"), "Stop playback (V)")
+        XCTAssertEqual(hint("Converter"), "Show in Finder", "what it does here, not AIMP's Audio Converter")
+        XCTAssertEqual(hint("Help"), "About", "acHelp opens About here")
     }
 
     /// A control held in a smaller one shows its tooltip only over the part that draws.

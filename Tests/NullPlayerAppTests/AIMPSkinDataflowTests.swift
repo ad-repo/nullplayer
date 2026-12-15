@@ -58,6 +58,8 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(pin("prvSleepTime", "Flashing"), 1, "the dark half of the blink, on an even second")
         host.player.sleepTimerSeconds = 899
         XCTAssertEqual(pin("prvSleepTime", "Flashing"), 0, "lit on an odd one")
+        host.player.sleepTimerSeconds = 0
+        XCTAssertEqual(pin("prvSleepTime", "Flashing"), 0, "set to the track's end: no seconds, steady colons")
         XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
         XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
         XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")

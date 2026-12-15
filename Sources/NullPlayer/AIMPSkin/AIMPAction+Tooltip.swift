@@ -21,7 +21,7 @@ extension AIMPAction {
     /// (`acMainAddFiles`) keeps AIMP's words for it and an action NullPlayer lacks is still named.
     static func tooltip(named name: String) -> Tooltip? {
         let action = AIMPAction(name)
-        guard let title = action?.title ?? english[name] else { return nil }
+        guard let title = action?.title ?? overrides[name] ?? english[name] else { return nil }
         let switchName = action.flatMap { toggles.contains($0) ? name : nil }
         return Tooltip(title: title, switchName: switchName, key: action.flatMap { keys[$0] })
     }
@@ -40,13 +40,21 @@ extension AIMPAction {
         .playerSeekBackward: "←", .playerSeekForward: "→", .playerVolumeDown: "↓", .playerVolumeUp: "↑",
     ]
 
+    /// NullPlayer's words for the names AIMP 5.40's own words would misname: each names an action
+    /// NullPlayer does something else with (`acUtilsAudioConverter` reveals the playing file in Finder,
+    /// `acHelp` shows About), so it is titled before `english`, by the name the skin wrote.
+    private static let overrides: [String: String] = [
+        "acUtilsAudioConverter": "Show in Finder", "acHelp": "About", "acQueueManager": "Show/Hide Playlist",
+        "acMainBookmarksManager": "Music Library", "acPlayableFileShowQTE": "File info",
+    ]
+
     /// AIMP 5.40's own words for its actions, from its `Langs/english.lng`, section `[AIMP]`: the
     /// action's hint (`<name>.h`) where it has one, else its caption. AIMP titles a key with no
     /// `Hint` of its own by these (IZOT's `StopBtn` shows "Stop playback", `harness.md` § *Harness
     /// checks*). Play, Pause and the `acMainShow…` actions have no entry there; AIMP 5.40 shows no
     /// tooltip on a key running an `acMainShow…` action (a test skin, 2026-12-15).
     private static let english: [String: String] = [
-        "acFormsTogglePlaylistVisibility": "Show/Hide Playlist", "acHelp": "Help",
+        "acFormsTogglePlaylistVisibility": "Show/Hide Playlist",
         "acMLCompressDB": "Compress database", "acMLDeleteAll": "Delete all entries",
         "acMLEditBookmark": "Edit bookmark...", "acMLGroupingTreeDeleteSelected": "Delete",
         "acMLGroupingTreeDeleteSelectedPhysically": "Delete physically", "acMLLabelsDialog": "Labels...",
@@ -58,7 +66,6 @@ extension AIMPAction {
         "acMLTableDeleteSelected": "Delete selected entries",
         "acMLTableSendFilesToActivePlaylist": "Add to active playlist", "acMainAddFiles": "Add Files",
         "acMainAddFolder": "Add Folder", "acMainAddURL": "Add URL",
-        "acMainBookmarksManager": "Bookmarks Manager",
         "acMainDSPManagerDSP": "Sound Effects: DSP/VST",
         "acMainDSPManagerEQ": "Sound Effects: Equalizer",
         "acMainOpenFolder": "Open folder",
@@ -70,7 +77,7 @@ extension AIMPAction {
         "acPlayableFileCopyToLastPath": "Copy currently playing file into last selected folder",
         "acPlayableFileDeletePhysically": "Physically delete currently playing file",
         "acPlayableFileNextBookmark": "Next bookmark", "acPlayableFilePrevBookmark": "Previous bookmark",
-        "acPlayableFileShowFileInfo": "Current file info", "acPlayableFileShowQTE": "Edit tags",
+        "acPlayableFileShowFileInfo": "Current file info",
         "acPlayableFileToggleSwitchInPlaylist": "Playing file (on / off)",
         "acPlayerSpeedDecrease": "Speed: decrease", "acPlayerSpeedIncrease": "Speed: increase",
         "acPlayerSpeedResetToDefaults": "Speed: reset to defaults",
@@ -90,10 +97,10 @@ extension AIMPAction {
         "acPlaylistSaveFew": "Export multiple playlists",
         "acPlaylistSortByDuration": "Sort by duration",
         "acPlaylistSortByTitle": "Sort by displayed text", "acPlaylistSortRandomize": "Sorting: randomize",
-        "acPlaylistUndo": "Undo", "acQueueClear": "Clear queue", "acQueueManager": "Queue manager",
+        "acPlaylistUndo": "Undo", "acQueueClear": "Clear queue",
         "acSearchAdvanced": "Advanced search", "acSearchQuick": "Quick Search (start / continue)",
         "acSendToTagEditor": "Send to tag editor",
-        "acUtilsAudioConverter": "Audio Converter", "acUtilsAudioLibrary": "Music Library",
+        "acUtilsAudioLibrary": "Music Library",
         "acUtilsTagEditor": "Tag Editor", "acVisualExitFromFullScreen": "Exit From Fullscreen Visualization Mode",
     ]
 }

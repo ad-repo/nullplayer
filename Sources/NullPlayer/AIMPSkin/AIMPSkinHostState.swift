@@ -84,7 +84,8 @@ struct AIMPSkinHostState: Sendable {
         case .remaining: return Double(max(0, player.durationSeconds - player.elapsedSeconds))
         case .sleepTimer: return Double(player.sleepTimerSeconds)
         case .sleepTimerOn: return player.sleepTimerOn ? 1 : 0
-        case .sleepTimerFlash: return player.sleepTimerOn && player.sleepTimerSeconds % 2 == 0 ? 1 : 0
+        // A timed timer's only: one set to the end of the track or queue has no seconds to blink by.
+        case .sleepTimerFlash: return player.sleepTimerSeconds > 0 && player.sleepTimerSeconds % 2 == 0 ? 1 : 0
         case .stream: return player.isStream ? 1 : 0
         case .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).

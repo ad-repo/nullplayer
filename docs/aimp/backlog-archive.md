@@ -1258,8 +1258,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   of the track or queue), and `prvSleepTime.Flashing`, `prvScheduler.Flashing` and `.State` and
   `acOptionShutdown.State` read 1 while one is set (`PlayerPin.sleepTimerOn`; A4 lights its
   scheduler key by it). The host refreshes on `SleepTimerManager.stateDidChangeNotification`, so a
-  timer set while stopped shows at once; while stopped the countdown does not tick, as the clock does
-  not. AIMP 3.0's `SleepTime` display reads the same pin. Seen live on 8-bit v21 playing: its
+  timer set while stopped shows at once, and its countdown still ticks while stopped: the timer posts
+  a change each second, and the host's refresh schedules the render. AIMP 3.0's `SleepTime` display
+  reads the same pin. Seen live on 8-bit v21 playing: its
   `SleepTime` read `00:00:00`, then `00:14:58` a moment after a 15-minute timer was set. A
   `Flashing` target is not drawn: row 127 (A114). Test `testSleepTimerAndSourcePinsReadThePlayer`.
 - **A112. The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys

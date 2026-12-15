@@ -104,13 +104,14 @@ Batch them into one shot list and one Wine run before starting blocks 3, 5, 6 an
 
 ## Next
 
-### Not ranked by reach (93–125)
+### Not ranked by reach (93–129)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
-(A97–A104) left; 125 is what block 2's review (A106–A109) left.
+(A97–A104) left; 125 is what block 2's review (A106–A109) left; 128 and 129 are what #1025's
+CodeRabbit round left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -254,6 +255,21 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
     every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
     nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
     nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
+
+128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
+    player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
+    (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
+    (`prvSystemTime.Flashing`, which blinks twice a second while playing, A114) stop blinking. A
+    sleep timer's countdown does tick while stopped, since `SleepTimerManager` posts a change every
+    second. Running the 30 fps clock for it was tried and dropped: it runs every skin script and
+    meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
+    AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
+    twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
+129. **The ↑/↓ volume tooltips name keys the playlist takes** (CodeRabbit on #1025, 2026-12-15). A
+    key running `acPlayerVolumeUp`/`Down` says "Volume + (↑)", but in a window that draws the skin
+    playlist with a row selected, ↑ and ↓ move the selection (`AIMPSkinMainView.performKey`). A
+    tooltip is made once per frame from the layout (`flow.hint`), which knows nothing of the
+    selection. **Done when** those tooltips name the arrows only where they change the volume.
 
 ### Measured by the static index (75)
 
