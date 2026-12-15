@@ -4,12 +4,19 @@ import XCTest
 /// `AIMPSkinTemplate`: a text control's template (`%time`, `%IF`, the track's fields, the string
 /// functions) as AIMP formats it.
 final class AIMPSkinTemplateTests: XCTestCase {
-    func testTimeTemplatesLeaveOutZeroHoursWhenAsked() {
+    /// As AIMP 5.40 writes them (a test skin, Lumin's two time displays given each template, at
+    /// 11 s and 12 s into a 7,500 s track): every field two digits or more unless `Z` is asked.
+    func testTimeTemplatesPadEveryFieldUnlessZeroesAreLeftOut() {
         let host = AIMPSkinHostState()
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;)", host: host, value: 11), "00:00:11")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;)", host: host, value: 10), "00:10", "Lumin's and GrooveM's times")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;)", host: host, value: 7_500), "125:00", "the minutes uncapped")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: 12), "0:12")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: 7_500), "2:05:00")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;Z)", host: host, value: 12), "0:12")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;Z)", host: host, value: 7_500), "125:00")
         XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: 159), "2:39", "M5's wave-bar times")
-        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: 3_725), "1:02:05")
-        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;)", host: host, value: 159), "0:02:39")
-        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;.;)", host: host, value: 159), "2.39")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;.;)", host: host, value: 159), "02.39")
     }
 
     /// The text limit is bytes, and a cut falls between code points.
@@ -44,9 +51,14 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%FileName.%FileFormat", host: host), "Song.FLAC", "a stream's name is its title")
         host.player.fileName = "01 song"
         XCTAssertEqual(AIMPSkinTemplate.format("%FileName.%FileFormat", host: host), "01 song.FLAC")
+        XCTAssertEqual(AIMPSkinTemplate.format("%D----%F|%v", host: host), "/Music/Album----01 song|",
+                       "AIMP 5.40's `%D` and `%F` are the folder and the name; `%v` is a lyrics line NullPlayer has not")
         XCTAssertEqual(AIMPSkinTemplate.format("%playcount/%PlayCount %FileDir %FileParentDir %DiskNumber", host: host), "3/3 /Music/Album Album 2")
         XCTAssertEqual(AIMPSkinTemplate.format("%a|%A|%TrackGain", host: host), "||", "short fields keep their case; missing tags read empty")
         XCTAssertEqual(AIMPSkinTemplate.format("%LastPlayDate", host: host), "-", "no statistics, as AIMP 5.40 shows them")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Publisher|%BPM|%Composer|%Comment", host: host), "|||", "untagged")
+        host.player.tags = .init(composer: "Bach", comment: "live", bpm: 123, publisher: "Label")
+        XCTAssertEqual(AIMPSkinTemplate.format("%Publisher|%BPM|%Composer|%Comment", host: host), "Label|123|Bach|live")
         host.player.fileSize = 352_880
         XCTAssertEqual(AIMPSkinTemplate.format("%FileSize", host: host), "344.61 KB")
         host.player.lastPlayed = Date(timeIntervalSince1970: 0)
@@ -110,5 +122,27 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%StrPos(x,abc)", host: host), "0")
         XCTAssertEqual(AIMPSkinTemplate.format("%Copy(abcdef,2,3)", host: host), "bcd")
         XCTAssertEqual(AIMPSkinTemplate.format("%Inc(4)", host: host), "5")
+    }
+
+    /// The tags `Track` does not carry are read from the playing file, as AIMP 5.40 shows them
+    /// (`B2Comp`, `123`, `B2Pub`). The tag is written here, ID3v2.3 frame by frame, since ffmpeg
+    /// writes a `comment` as a `TXXX` frame, never the `COMM` frame AIMP and the library read.
+    @MainActor func testTagsTrackDoesNotCarryAreReadFromTheFile() throws {
+        guard let ffmpeg = StreamRipper.resolveTool("ffmpeg") else { throw XCTSkip("ffmpeg not installed") }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("AIMPTags-\(UUID().uuidString).mp3")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let made = try RipProcess.run(ffmpeg, ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libmp3lame",
+                                               "-id3v2_version", "0", file.path])
+        XCTAssertEqual(made.status, 0, made.stderr)
+        func frame(_ id: String, _ body: [UInt8]) -> [UInt8] {
+            Array(id.utf8) + withUnsafeBytes(of: UInt32(body.count).bigEndian, Array.init) + [0, 0] + body
+        }
+        func text(_ id: String, _ value: String) -> [UInt8] { frame(id, [0] + Array(value.utf8)) }
+        let frames = text("TPUB", "B2Pub") + text("TCOM", "B2Comp") + text("TBPM", "123")
+            + frame("COMM", [0] + Array("eng".utf8) + [0] + Array("B2Com".utf8))
+        let size = frames.count
+        let header: [UInt8] = Array("ID3".utf8) + [3, 0, 0] + [21, 14, 7, 0].map { UInt8(size >> $0 & 0x7F) }
+        try (Data(header + frames) + Data(contentsOf: file)).write(to: file)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.tags(of: file), .init(composer: "B2Comp", comment: "B2Com", bpm: 123, publisher: "B2Pub"))
     }
 }

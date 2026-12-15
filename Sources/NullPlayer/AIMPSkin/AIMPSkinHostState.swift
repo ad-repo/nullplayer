@@ -132,6 +132,15 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var discNumber = 0
     var fileCreated: Date?
     var fileModified: Date?
+    var tags = Tags()
+
+    /// The playing file's tags `Track` does not carry, read once per track (`AIMPSkinAudioEngineHost`).
+    struct Tags: Hashable, Sendable {
+        var composer = ""
+        var comment = ""
+        var bpm = 0
+        var publisher = ""
+    }
 
     /// A hash of every field above a template can show (`AIMPSkinTemplate`), which a concatenator's
     /// text changes with (`AIMPSkinDataflow.inputs(of:)`): a field added above belongs in it too.
@@ -150,6 +159,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         hasher.combine(fileSize)
         hasher.combine(mark)
         hasher.combine(playCount)
+        hasher.combine(tags)
         for date in [lastPlayed, fileCreated, fileModified] { hasher.combine(date) }
         return hasher.finalize()
     }

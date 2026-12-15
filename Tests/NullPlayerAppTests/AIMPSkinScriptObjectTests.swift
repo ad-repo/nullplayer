@@ -34,6 +34,23 @@ final class AIMPSkinScriptObjectTests: XCTestCase {
         XCTAssertEqual(after.state.script.variables["where"], "New")
     }
 
+    /// A template a script sets reads its `@Lng:` captions as one in the markup does: Telos's
+    /// `GWStrings` sets its options form's captions to `'@Lng:48;'`. The key is AIMP's own
+    /// `AIMPML\Duration` ("Duration"), as this test skin has no strings of its own; the trailing
+    /// spaces go, as the markup's do.
+    func testATemplateAScriptSetsReadsItsCaptions() throws {
+        let form = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls><control class="TextDisplay" name="Label"><properties><property name="Template" value="Old"/>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control></controls>
+        </item></items></layout>
+        """
+        let engine = try run("<callstmt>\(found("Label", "Set", "Template", "@Lng:AIMPML\\Duration;"))</callstmt>", form: form)
+        XCTAssertEqual(engine.state.script["Label"].text, "Duration")
+        let trimmed = try run("<callstmt>\(found("Label", "Set", "Template", "@Lng:AIMPML\\Duration;  "))</callstmt>", form: form)
+        XCTAssertEqual(trimmed.state.script["Label"].text, "Duration")
+    }
+
     /// The skin's own counter `acPlayerPlay` is not AIMP's Play; an undeclared action name still runs.
     func testExecuteOnADeclaredNameIsNotAIMPsAction() throws {
         let engine = try run("<callstmt>\(found("acPlayerPlay", "Execute"))</callstmt><callstmt>\(found("acPlayerStop", "Execute"))</callstmt>",

@@ -132,7 +132,7 @@ extension AIMPSkinDataflow {
     }
 
     /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes
-    /// and seconds, the playlist's length as hours, minutes and seconds and its size in MB; else
+    /// and seconds, the playlist's length as days, hours, minutes and seconds and its size in MB; else
     /// the number (Technics' hue and saturation knobs read out their counters).
     static func text(of value: Double, read: AIMPSkinSource) -> String {
         formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
@@ -154,10 +154,13 @@ extension AIMPSkinDataflow {
     static func formatted(_ value: Double, read: AIMPSkinSource) -> String? {
         switch read {
         case .player(.timeOfDay):
-            return String(format: "%02d:%02d", AIMPSkinFormat.integer(value) / 3_600 % 24, AIMPSkinFormat.integer(value) / 60 % 60)
+            let seconds = AIMPSkinFormat.integer(value)
+            return AIMPSkinFormat.joined([seconds / 3_600 % 24, seconds / 60 % 60])
         case .player(.elapsed), .player(.duration), .player(.remaining), .player(.sleepTimer):
             return AIMPSkinFormat.minutes(AIMPSkinFormat.integer(value))
-        case .player(.playlistDuration), .table(.duration):
+        case .player(.playlistDuration):
+            return AIMPSkinFormat.days(AIMPSkinFormat.integer(value))
+        case .table(.duration):
             return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text

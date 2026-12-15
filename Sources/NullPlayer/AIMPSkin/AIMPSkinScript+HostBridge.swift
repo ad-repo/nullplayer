@@ -332,7 +332,9 @@ extension AIMPSkinScript.Run {
         case (_, .template):
             let text = value.string
             guard text.utf8.count <= Self.storedTextLimit else { return }
-            engine.state.script[name].text = text
+            // A script's `'@Lng:48;'` reads through the skin's strings, as its markup's does (Telos's
+            // options form).
+            engine.state.script[name].text = AIMPSkinLanguage.expanded(text, strings: skin.strings)
         case (_, .opacity):
             engine.state.animation[name].opacity = min(255, max(0, value.number))
         case (_, .frameIndex):

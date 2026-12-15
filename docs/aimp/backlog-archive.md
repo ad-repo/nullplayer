@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A105.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A110.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1183,3 +1183,51 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Closed 2026-12-13, not reproduced: AIMP 5.40's conversions open in NullPlayer as MMD3_Rainbow.acs5
   381x216, AIMP's size, and AIMP Bento.acs5 346x423, where AIMP opens it 346x317: too tall, not
   short, so no uncounted panel shows. That overrun is row 123.
+- **A105. The 4K decks reach past Wine's screen in the pairing** (left from A70): 26 skins were
+    `aimp-offscreen` in the 2026-12-11 corpus run (the 4K decks, Denon_Classic_Style, K-2, -Flo-4K's
+    screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
+    clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
+    Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
+  Closed 2026-12-14, not done: dropped by the maintainer (no display that size, not a priority).
+- **A106. The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
+    playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
+    (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
+    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
+    `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
+    window `0:01:00` in 349 of them. What AIMP writes past 24 hours (a day field?) is unverified.
+  Closed 2026-12-14: AIMP 5.40 writes the read-out `dd:hh:mm:ss` (a test skin, Lumin's, over thirteen
+  2:05:00 tracks: `01:03:05:05`, and `00:02:05:00` for one), the group header `1:03:05:05` from a day
+  (`AIMPSkinFormat.days`, `length`). Lumin's status line now reads `00:01:35:00` in the probe. Tests
+  `testPlaylistLengthsCountDays`, `testDisplayNumbersFormatByWhatTheLinkReads`.
+- **A107. Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
+    `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
+    (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
+    two-digit minutes in AIMP and one-digit in NullPlayer's main window (the same time, a second
+    either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
+    Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
+    which read-out or skin key picks two-digit minutes is unread.
+  Closed 2026-12-14: the key is the template: `%time(MS;:;)` (Lumin's and GrooveM's times) is `mm:ss`
+  in AIMP 5.40, and `%time(HMS;:;)` `hh:mm:ss`, every field two digits or more; `Z` drops zero hours
+  and the leading zero (a test skin, Lumin's two time displays given each spec: `00:00:11`, `125:00`,
+  `0:12`, `2:05:00`). Lumin's deck now reads `01:48` and `06:00` in the probe. Test
+  `testTimeTemplatesPadEveryFieldUnlessZeroesAreLeftOut`.
+- **A108. Captions a script sets:** Telos's options form shows `@Lng:48;`, `@Lng:49;`, `@Lng:1;`; text a
+    script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
+    AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
+    finds `%Bitrate` known (`AIMPSkinTemplate.knows`), so recheck that half on screen.
+  Closed 2026-12-14: the captions are templates Telos's `GWStrings` script sets
+  (`Set('Template', '@Lng:48;')`), now expanded as the markup's are (`AIMPSkinScript+HostBridge`);
+  its options form reads "Title", "Artist" and its tip in the probe. Bliss AIO's status line reads
+  "Now playing at 320 kbps" in the probe. Test `testATemplateAScriptSetsReadsTheSkinsStrings`.
+- **A109. Tag fields NullPlayer does not read**: `%Publisher` 8 skins, `%BPM` 5, `%Comment` 5, `%Composer` 5
+    read empty (`AIMPSkinTemplate.knows`): `Track` carries no such tags. AIMP 5.40 shows a file's
+    publisher, BPM and composer (a test skin, 2026-12-14: `B2Pub`, `123`, `B2Comp`); its comment, as
+    `ffmpeg` writes it, showed empty, so what AIMP reads for `%Comment` is unverified. `%F`, `%D` and
+    `%v` were settled 2026-12-14 (block 2). **Done when** the playing track's publisher, BPM, composer
+    and comment reach the snapshot and these fields read them (the tag reading is shared code: the
+    maintainer's call). Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
+  Closed 2026-12-14: the AIMP host reads the playing file's composer, comment and BPM with the
+  library's own parser (`MediaLibrary.parseMetadata`) and its publisher (ID3 `TPUB`) by AVFoundation,
+  once per track off main (`AIMPSkinAudioEngineHost.tags`); `Track` is unchanged. The comment is ID3
+  `COMM`: `ffmpeg` writes `comment=` as a `TXXX` frame, which is why AIMP showed none. Tests
+  `testTheHostReadsTheTagsTrackDoesNotCarry`, `testFileAndStatisticsFieldsReadThePlayingTrack`.

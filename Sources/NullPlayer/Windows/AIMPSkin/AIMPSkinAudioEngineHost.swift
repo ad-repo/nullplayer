@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 
 /// `AudioEngine` to `AIMPSkinPlayerSnapshot`, and an AIMP action or provider value back to NullPlayer.
 /// Skins name AIMP's own actions (`acPlayerPlay`, `acMainExit`) and data providers (`prvVolume`);
@@ -53,6 +54,8 @@ final class AIMPSkinAudioEngineHost {
         var discNumber = 0
         var created: Date?
         var modified: Date?
+        /// The file's own tags no `Track` carries (`%Composer`, `%Comment`, `%BPM`, `%Publisher`).
+        var tags = AIMPSkinPlayerSnapshot.Tags()
         /// Whether the library knew the track; a file it did not is looked up again after a scan.
         var inLibrary = false
     }
@@ -181,6 +184,7 @@ final class AIMPSkinAudioEngineHost {
         player.discNumber = details?.discNumber ?? 0
         player.fileCreated = details?.created
         player.fileModified = details?.modified
+        player.tags = details?.tags ?? .init()
         // A volume moved anywhere else ends the mute for good: back at 0 later is not still muted.
         if engine.volume != 0 { mutedVolume = nil }
         // Muted, the slider stays at the level the mute keeps, as AIMP's does.
@@ -250,14 +254,19 @@ final class AIMPSkinAudioEngineHost {
         Self.background.async { [weak self] in
             // The file's dates for any local file, in the library or not; the rest only from the library.
             let file = url.isFileURL ? try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]) : nil
-            let library = MediaLibrary.shared.findTrack(byURL: url)
-            var found = library.map { track in
+            let library = MediaLibrary.shared.findTrack(byURL: url).map { track in
                 Details(year: track.year ?? 0, size: track.fileSize, rating: track.rating.map { ($0 + 1) / 2 },
                         playCount: track.playCount, lastPlayed: track.lastPlayed, trackNumber: track.trackNumber ?? 0,
                         discNumber: track.discNumber ?? 0, inLibrary: true)
-            } ?? (file != nil ? Details() : nil)
-            found?.created = file?.creationDate
-            found?.modified = file?.contentModificationDate
+            }
+            // A local file's dates and tags come with it, in the library or not.
+            let found = file.map { resources in
+                var details = library ?? Details()
+                details.created = resources.creationDate
+                details.modified = resources.contentModificationDate
+                details.tags = Self.tags(of: url)
+                return details
+            } ?? library
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -267,6 +276,16 @@ final class AIMPSkinAudioEngineHost {
                 }
             }
         }
+    }
+
+    /// A file's composer, comment and BPM as the library's scan reads them, and its publisher
+    /// (ID3 `TPUB`, which the library does not keep). Reads the file: off main.
+    nonisolated static func tags(of url: URL) -> AIMPSkinPlayerSnapshot.Tags {
+        var read = LibraryTrack(url: url)
+        MediaLibrary.parseMetadata(for: &read)
+        let publisher = AVMetadataItem.metadataItems(from: AVAsset(url: url).commonMetadata,
+                                                     filteredByIdentifier: .commonIdentifierPublisher).first?.stringValue
+        return .init(composer: read.composer ?? "", comment: read.comment ?? "", bpm: read.bpm ?? 0, publisher: publisher ?? "")
     }
 
     /// The playing track's library details are looked up again, after its rating changed.

@@ -16,7 +16,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(text(75, "prvPlayerState", "TrackPosition"), "1:15")
         XCTAssertEqual(text(75, "prvPlayingFileInfo", "Duration"), "1:15")
         XCTAssertEqual(text(3_723, "prvSystemTime", "Time"), "01:02")
-        XCTAssertEqual(text(3_725, "Playlist", "Duration"), "1:02:05")
+        XCTAssertEqual(text(3_725, "Playlist", "Duration"), "00:01:02:05", "AIMP 5.40's status line, with days")
         XCTAssertEqual(text(1_048_576, "MLTable", "Size"), "1.00 MB")
         XCTAssertEqual(text(15_872, "MLTable", "Size"), "15.50 KB", "AIMP 5.40's unit for the size")
         XCTAssertEqual(text(0, "Playlist", "Size"), "0 B")
@@ -29,7 +29,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
                        "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
         names.items.insert("Playlist")
-        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "1:02:05",
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "00:01:02:05",
                        "the list's total, though an item is named after it")
         XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
         XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))

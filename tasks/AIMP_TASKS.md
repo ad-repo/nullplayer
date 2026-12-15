@@ -42,6 +42,11 @@ is decided here.
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
    playing row two rows from the top on every track change. Not checked against AIMP itself.
+8. **The playing file's publisher and tags are a second parser** (`AIMPSkinAudioEngineHost.tags(of:)`,
+   from the text-host block): it runs `MediaLibrary.parseMetadata`, which opens the file's asset,
+   then opens a second `AVAsset` for `TPUB`, on every track change and rating change. Adding the
+   publisher to `parseMetadata` needs a `LibraryTrack` field (a shared model), so it is the
+   maintainer's call whether to extend the library's reader or let it take an asset.
 
 ## Corpus survey (2026-11-02)
 
@@ -60,14 +65,11 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
 one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
-item n of *Open for the maintainer*. Blocks 1–4 are cheap and independent; 8 and 9 each close on one
+item n of *Open for the maintainer*. Blocks 3–4 are cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
-1. **Tooling** (`scripts/`; no app behaviour): 105 (a Wine screen for the 4K decks). Its first batch (92, 97, 49, 51, 52, 84, 17) closed as A65–A71.
-2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): 77
-   (`00:00:01:00`, 394 skins), 85 (`mm:ss`), 74 (empty template fields), 14 (script captions'
-   `@Lng:`). One oracle read of AIMP's formats (past 24 h, `%F`/`%D`/`%v`, two-digit minutes)
-   settles all four.
+2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): closed
+   (77, 85, 14 and 74 as A106–A109, 2026-12-14).
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
    from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
    Same pin table, same test shape; 66 is the widest row in the file.
@@ -96,18 +98,19 @@ corpus render sweep for the whole batch, not one sweep per row.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
-under Wine: 20, 27, 57, 85, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
+under Wine: 20, 27, 57, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
 the Mac is unlocked.
-Batch them into one shot list and one Wine run before starting blocks 2, 3, 5, 6 and 9.
+Batch them into one shot list and one Wine run before starting blocks 3, 5, 6 and 9.
 
 ## Next
 
-### Not ranked by reach (93–124)
+### Not ranked by reach (93–125)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
-and 105 are what the tooling block (A65–A71) left; 107–110 are what A77 (A4's
-layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8 (A97–A104) left.
+is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
+what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
+(A97–A104) left; 125 is what block 2's review (A106–A109) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -163,11 +166,6 @@ layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what
     spectrum) where AIMP's has neither. Unclassified: which of the skin's pages or docked forms AIMP
     opens in the bar is unread. **Done when** the skin's layout shows which page or form makes AIMP's
     width, and NullPlayer opens the bar as AIMP 5.40 does.
-105. **The 4K decks reach past Wine's screen in the pairing** (left from A70): 26 skins were
-    `aimp-offscreen` in the 2026-12-11 corpus run (the 4K decks, Denon_Classic_Style, K-2, -Flo-4K's
-    screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
-    clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
-    Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
 107. **A script's `SizeMinimal` on an item is not taken** (left from A77, 2026-12-12). A4's
     `Theme_Style` script sets `PlaylistLibraryDockSplitView`'s `SizeMinimal.Height` to 485 for its
     fourth layout (`Split Set 'SizeMinimal.Height' Split_MinHeight`); AIMP 5.40 then sizes the deck
@@ -251,6 +249,11 @@ layouts) left; 114 and 115 are what block 9 (A82–A96) left; 116–118 are what
     far from the originals; MMD3_Rainbow.acs5 shows no VisualizationFrame and a 381-px playlist
     (AIMP 383). AIMP 5.40's own rendering of the `.acs5` files is not captured. **Done when** each is
     captured in AIMP 5.40 and matched.
+125. **The library table's `Duration` reads `0:00:00`** (found by block 2's review, 2026-12-14): a
+    display bound to `MLTable` `Duration` formats a value that is always 0 (`AIMPSkinDataflow` reads
+    every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
+    nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
+    nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
 
 ### Measured by the static index (66–75)
 
@@ -274,9 +277,6 @@ Rows 66–75 are measured by the static feature index over the 797-skin corpus (
 70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
     and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
     Negative, A4.
-74. **Template fields that read empty**: `%F` 42 skins, `%D` 27, `%v` 23, `%Publisher` 8, `%BPM` 5,
-    `%Comment` 5, `%Composer` 5 (`AIMPSkinTemplate.knows`). What AIMP puts in `%F`, `%D` and `%v` is
-    unverified. Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
 75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
     library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B
@@ -298,12 +298,6 @@ capture (`ocr-v2.tsv`, run one file per batch, counted by `ocr_counts.py`, both 
 floor, since small or stylised text is missed. The first `ocr.tsv`, kept beside them, has 286 lines
 split by parallel workers sharing one file.
 
-77. **The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
-    playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
-    (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
-    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
-    `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
-    window `0:01:00` in 349 of them. What AIMP writes past 24 hours (a day field?) is unverified.
 78. **Bitrate is cut, not rounded: 352 kbps where AIMP shows 353.** `tone60.wav` is 22,050 Hz mono
     16-bit, 352.8 kbps; AIMP 5.40 writes `353 kbps` in every sample skin that shows it (the deck and
     the playlist's second line), NullPlayer `352`. NullPlayer's figure is `Track.bitrate`
@@ -336,13 +330,6 @@ split by parallel workers sharing one file.
     Onkyo M-5030 & Speakers: the deck at the foot of a taller, see-through window; Kantaris: a
     visualization panel above the cover; also Sony TC-RX80 & …, Nakamichi BX Black, Teac V-3RX,
     Fisher Studio Standard, Dual C 846 & …, Onkyo TA-2066 & …, Akai GX-F90 & …, Vkontakte).
-85. **Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
-    `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
-    (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
-    two-digit minutes in AIMP and one-digit in NullPlayer's main window (the same time, a second
-    either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
-    Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
-    which read-out or skin key picks two-digit minutes is unread.
 89. **Find in Music Library opens the library but does not select the playing track** (CodeRabbit
     on #979; `acPlayableFileFindInML` 13 skins, `acPlaylistFindInML` 1). The key opens the library
     (`WindowManager.showMediaLibrary`, `AIMPSkinAudioEngineHost+Assigned`) and stops there, so the
@@ -394,10 +381,6 @@ split by parallel workers sharing one file.
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
     although no script owns them.
-14. **Captions a script sets:** Telos's options form shows `@Lng:48;`, `@Lng:49;`, `@Lng:1;`; text a
-    script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
-    AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
-    finds `%Bitrate` known (`AIMPSkinTemplate.knows`), so recheck that half on screen.
 16. **Structural findings from review round 3** (deferred by the owner, listed in the
     AIMP PR's description): the window layer's frame feedback,
     clock and list interaction (A3–A8, A10); the index built from a half-built copy of itself (B1);
