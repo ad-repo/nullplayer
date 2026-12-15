@@ -70,9 +70,9 @@ corpus render sweep for the whole batch, not one sweep per row.
 
 2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): closed
    (77, 85, 14 and 74 as A106–A109, 2026-12-14).
-3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66 (hint
-   from `AIMPAction.title`, 777 skins), 68 (sleep timer), 70 (source gate), 96 (`prvPlayerState.Action`).
-   Same pin table, same test shape; 66 is the widest row in the file.
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66, 68 and
+   70 closed as A110–A112, and what they left, 126 and 127, as A113–A114 (2026-12-15). Left: 96
+   (`prvPlayerState.Action`).
 4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
    one capture.
 5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
@@ -104,13 +104,14 @@ Batch them into one shot list and one Wine run before starting blocks 3, 5, 6 an
 
 ## Next
 
-### Not ranked by reach (93–125)
+### Not ranked by reach (93–129)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
-(A97–A104) left; 125 is what block 2's review (A106–A109) left.
+(A97–A104) left; 125 is what block 2's review (A106–A109) left; 128 and 129 are what #1025's
+CodeRabbit round left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -255,28 +256,27 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
     nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
     nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
 
-### Measured by the static index (66–75)
+128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
+    player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
+    (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
+    (`prvSystemTime.Flashing`, which blinks twice a second while playing, A114) stop blinking. A
+    sleep timer's countdown does tick while stopped, since `SleepTimerManager` posts a change every
+    second. Running the 30 fps clock for it was tried and dropped: it runs every skin script and
+    meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
+    AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
+    twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
+129. **The ↑/↓ volume tooltips name keys the playlist takes** (CodeRabbit on #1025, 2026-12-15). A
+    key running `acPlayerVolumeUp`/`Down` says "Volume + (↑)", but in a window that draws the skin
+    playlist with a row selected, ↑ and ↓ move the selection (`AIMPSkinMainView.performKey`). A
+    tooltip is made once per frame from the layout (`flow.hint`), which knows nothing of the
+    selection. **Done when** those tooltips name the arrows only where they change the volume.
 
-Rows 66–75 are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+### Measured by the static index (75)
+
+Rows 75 onward are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
 § *Corpus measurement*); each figure is skins (uses), and every name is a row of
 `reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
 
-66. **Keys with no `Hint` show no tooltip** (777 skins; 74 actions). AIMP 5.40 titles such a key by
-    its action, hotkey included: IZOT's `StopBtn` shows "Stop playback", its `PrevBtn` "Previous
-    track (F1)" (`harness.md` § *The oracle*, hover). `AIMPSkinDataflow.hint` returns nil without a
-    `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
-    459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
-    220V AIO v1.0.0, 3,5''.
-68. **The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
-    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
-    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
-    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
-    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
-    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
-    v1.0.0, 4X, 8-bit v21.
-70. **The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
-    and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
-    Negative, A4.
 75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
     library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B

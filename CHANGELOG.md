@@ -31,6 +31,13 @@
 
 ### Fixes
 
+- **AIMP skins' keys name what they do, and their sleep-timer and stream read-outs work.** A key
+  with no tooltip of its own shows AIMP's words for its action, whether a switch is on, and the key
+  that does it in NullPlayer, as AIMP does ("Shuffle [Off] (S)", "Previous track (F1)"). A skin's
+  sleep-timer display counts down a timed NullPlayer sleep timer with its colons blinking (an
+  end-of-track or end-of-queue one has no time to count), its scheduler key lights while one is set
+  (8-bit v21, 4X, A4), and parts a skin shows only for a stream or only
+  for a file now follow the playing track (A4 Negative's rating) (#1025).
 - **AIMP skins open and size their windows more like AIMP.** A window that opens beside the deck
   takes the deck's height (MMD3 Rainbow's Color Themes window shows its SWITCH key whole), a deck
   whose skin locks its width sizes from its bottom edge only (Millenium AIO), and a playlist scroll

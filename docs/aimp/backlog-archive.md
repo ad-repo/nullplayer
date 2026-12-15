@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A110.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A115.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1231,3 +1231,90 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   once per track off main (`AIMPSkinAudioEngineHost.tags`); `Track` is unchanged. The comment is ID3
   `COMM`: `ffmpeg` writes `comment=` as a `TXXX` frame, which is why AIMP showed none. Tests
   `testTheHostReadsTheTagsTrackDoesNotCarry`, `testFileAndStatisticsFieldsReadThePlayingTrack`.
+- **A110. Keys with no `Hint` show no tooltip** (777 skins; 74 actions). AIMP 5.40 titles such a key by
+    its action, hotkey included: IZOT's `StopBtn` shows "Stop playback", its `PrevBtn` "Previous
+    track (F1)" (`harness.md` § *The oracle*, hover). `AIMPSkinDataflow.hint` returns nil without a
+    `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
+    459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
+    220V AIO v1.0.0, 3,5''.
+  Closed 2026-12-15: a key with no `Hint`, or a `Hint` naming an action, is titled by
+  `AIMPAction.title(named:)`, read by the name the skin wrote: the table's words where it sets them
+  (the assigned controls name what NullPlayer does: `acOptionShutdown` "Sleep timer"), else AIMP
+  5.40's own from its `Langs/english.lng`, section `[AIMP]`, the action's `.h` hint before its
+  caption (`AIMPAction+English.swift`, 131 names: `acSearchQuick` "Quick Search (start / continue)",
+  `acOptions` "Preferences", `acPlayerStop` stays the table's "Stop"). An action NullPlayer lacks is
+  named too, with the unavailable note. Seen live on 8-bit v21: its `Button9` (`acOptionSkins`, no
+  `Hint`) shows "Interface settings". `english.lng` has no words for the `acMainShow…` actions and
+  AIMP's hotkey suffix is not added: row 126 (A113). Test `testAKeyWithNoHintIsTitledByItsAction`.
+- **A111. The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
+    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
+    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
+    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
+    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
+    v1.0.0, 4X, 8-bit v21.
+  Closed 2026-12-15: `prvSleepTime.Time`, `prvScheduler.Time` and `.DisplayValue` read the seconds
+  a timed sleep timer has left (`AIMPSkinPlayerSnapshot.sleepTimerSeconds`, 0 for one set to the end
+  of the track or queue), and `prvSleepTime.Flashing`, `prvScheduler.Flashing` and `.State` and
+  `acOptionShutdown.State` read 1 while one is set (`PlayerPin.sleepTimerOn`; A4 lights its
+  scheduler key by it). The host refreshes on `SleepTimerManager.stateDidChangeNotification`, so a
+  timer set while stopped shows at once, and its countdown still ticks while stopped: the timer posts
+  a change each second, and the host's refresh schedules the render. AIMP 3.0's `SleepTime` display
+  reads the same pin. Seen live on 8-bit v21 playing: its
+  `SleepTime` read `00:00:00`, then `00:14:58` a moment after a 15-minute timer was set. A
+  `Flashing` target is not drawn: row 127 (A114). Test `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A112. The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
+    and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
+    Negative, A4.
+  Closed 2026-12-15: `prvPlayingFileInfo.Source` (and `prvQFI.Source`) reads 0 for a local file and
+  1 for a stream, any track whose URL is not a file (`PlayerPin.stream`), as the skins read it: A4
+  Negative hides its rating and shows its stream label while it is not 0, A4 enables Open Folder only
+  at 0. Unverified against AIMP 5.40 for a server's track. Test
+  `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A113. Keys whose action `english.lng` has no words for show no tooltip, and none names its hotkey**
+    (left by A110, 2026-12-15). A key with no `Hint` is titled by `AIMPAction.title(named:)`: the
+    table's words, else AIMP's `[AIMP]` section of `english.lng`. That section has no entry for
+    `acMainShowMusicLibrary` (354 skins in row 66's count), `acMainShowPlaylist`,
+    `acMainShowEqualizer`, `acPlaylistShow`, `acMusicLibraryShow`, `acEqualizerShow` or
+    `acVisualizationShow`, so their keys still show nothing; AIMP 5.40's words for them are unread.
+    AIMP also adds the hotkey (IZOT's `PrevBtn`: "Previous track (F1)"); NullPlayer adds none.
+    And the table's own words win where it sets them, so IZOT's `StopBtn` reads "Stop" where AIMP's
+    reads "Stop playback": AIMP's words would misname the reassigned controls
+    (`acSendToAudioConverter` is Show in Finder, `acPlayerRepeat` repeats the playlist), so which
+    table titles give way to AIMP's is a per-action call. **Done when** those keys are hovered in
+    AIMP 5.40 under Wine and NullPlayer shows the same words, and the maintainer decides whether a
+    key shows NullPlayer's own shortcut and which table titles keep NullPlayer's words.
+  Closed 2026-12-15, measured in AIMP 5.40 under Wine on a test skin (8-bit v21 with six keys
+  swapped to `acMainShowMusicLibrary`, `acMainShowPlaylist`, `acMainShowEqualizer`,
+  `acPlaylistShow`, `acMusicLibraryShow` and `acEqualizerShow`, no `Hint`, hovered between Stop,
+  Prev and Next as positive controls) and on 8-bit v21 itself: those six keys show no tooltip, so
+  NullPlayer's none matches. AIMP's tooltip is its words, then `[On]`/`[Off]` for a switch, then
+  the hotkey: "Track repeat [Off] (R)", "Shuffle [Off] (S)", "Stay on top [Off] (Alt+W)", "Mute
+  [Off] (V)", "Play/Pause (Space)", "Previous track (F1)", "Stop playback", "Open file(s)". NullPlayer
+  now builds it the same way (`AIMPAction.Tooltip`, `AIMPAction+Tooltip.swift`): the state for
+  shuffle, repeat, stay on top and mute, and the key that does the action in a skin's window,
+  NullPlayer's own (`AIMPAction.keys`: F1, F2, F3, ⌘↓, ⌘↑, Space, X, C, V, S, R, the arrows), since
+  NullPlayer's `v` stops where AIMP's mutes. The table's words for what NullPlayer does as AIMP does
+  are AIMP's now (Play/Pause, Stop playback, Open file(s), Seek forward/backward); Repeat, Exit
+  and the assigned controls keep NullPlayer's. Seen live on 8-bit v21: "Shuffle [Off] (S)",
+  "Previous track (F1)", "Mute [Off]", "Stop playback (V)". Tests
+  `testAKeyWithNoHintIsTitledByItsAction`, `testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree`.
+- **A114. A display's `Flashing` is not drawn** (seen closing A111, 2026-12-15). 4X's and 8-bit v21's
+    `SleepTime` bind `prvSleepTime.Flashing` to their `Flashing`, A4 Negative its scheduler keys'
+    `acOptionShutdown.State`; the pin now reads 1 while a sleep timer is set, but nothing reads a
+    `Flashing` target, so the display stays lit. What AIMP 5.40 flashes, and at what rate, is
+    unmeasured. **Done when** 8-bit v21's `SleepTime` is captured in AIMP 5.40 with a timer set, and
+    NullPlayer flashes it as AIMP does.
+  Closed 2026-12-15: AIMP 5.40 under Wine, a 3-hour sleep timer set in its Scheduler, blinks the
+  colons of 8-bit v21's `SleepTime` once a second, shown on the odd seconds of the countdown
+  (`02:59:57`, `02 59 56`, `02:59:55`), and shows them steadily with no timer (`00:00:00`); and
+  blinks Glass_AIMP's clock (`prvSystemTime.Flashing`) twice a second, lit in each second's first
+  half (`16:56:30`, `16 56 30`, `16:56:31`). So `Flashing` is a blink phase: a `TimeDisplay` hides
+  its colons while its `Flashing` reads non-zero (`Look.time`'s `colons`); the sleep timer's
+  (`PlayerPin.sleepTimerFlash`) is non-zero on the countdown's even seconds, the clock's
+  (`clockFlash`, until then whole seconds) in each half second's second half, on the frame's
+  free-running clock. 32 time displays in about 20 skins bind the clock's `Flashing` (TDA Sound
+  System, AimpModern, Antares, Kantaris-Teyp2). Seen live on 8-bit v21 in NullPlayer: blank on 48,
+  46, 44, lit on 47, 45, 43. A `Button`'s `Flashing` (18 in six sample skins: `acPlayerStop.Flashing`,
+  `acPlayerRadioCapture.Flashing`) is not drawn and not measured. Tests
+  `testATimeDisplaysColonsBlinkWhileItsFlashingIsOn`, `testSleepTimerAndSourcePinsReadThePlayer`.

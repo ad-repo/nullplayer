@@ -136,5 +136,20 @@ final class AIMPSkinPlaylistKeysTests: XCTestCase {
         XCTAssertNil(hotkey(kVK_ANSI_V, []), "v stays stop, not AIMP's mute")
         XCTAssertNil(hotkey(kVK_ANSI_F, []))
         XCTAssertNil(hotkey(kVK_F1, .option))
+        // A key's tooltip names the AIMP hotkey that does its action here.
+        for (key, flags, label) in [(kVK_F1, NSEvent.ModifierFlags(), "F1"), (kVK_F2, [], "F2"), (kVK_F3, [], "F3"),
+                                    (kVK_DownArrow, .command, "⌘↓"), (kVK_UpArrow, .command, "⌘↑")] {
+            XCTAssertEqual(hotkey(key, flags).flatMap { AIMPAction.keys[$0] }, label)
+        }
+    }
+
+    /// A key's tooltip: the table's words where NullPlayer sets them, AIMP 5.40's where it does not
+    /// (an alias keeps them under the name the skin wrote), a switch's state, and the key.
+    func testTooltipWordsComeFromTheTableThenAIMPAndSwitchesShowTheirState() {
+        XCTAssertEqual(AIMPAction.tooltip(named: "acMainExit")?.text(on: false), "Exit", "the table's words win")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acMainAddFiles")?.text(on: false), "Add Files", "an alias, AIMP's words")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acPlayerPrevTrack")?.text(on: false), "Previous track (F1)")
+        XCTAssertEqual(AIMPAction.tooltip(named: "acPlayerShuffle")?.text(on: true), "Shuffle [On] (S)")
+        XCTAssertNil(AIMPAction.tooltip(named: "acMainShowPlaylist"), "AIMP shows none for an acMainShow… key")
     }
 }

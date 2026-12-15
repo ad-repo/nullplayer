@@ -280,7 +280,10 @@ extension AIMPSkinLayout {
             // A clock (`prvSystemTime`) reads hours and minutes where a track time reads minutes and
             // seconds: in fewer than eight places, its minutes of the day, so 14:05 is not 05:00.
             if case .player(.timeOfDay)? = link?.read, (digits.places ?? 0) < 8 { seconds /= 60 }
-            return (.time(seconds: seconds, digits), [])
+            // Its colons hide while its `Flashing` reads non-zero: the blink phase of what it is bound
+            // to (`PlayerPin.clockFlash`, `.sleepTimerFlash`), as AIMP 5.40 blinks them.
+            let colons = (flow.boundValue(control, "Flashing") ?? 0) == 0
+            return (.time(seconds: seconds, digits, colons: colons), [])
         case .digits(let digits):
             return self.digits(control, digits, image: image, name: name, in: rect)
         case .equalizer(let preamp, let curve): return (.equalizer(preamp: preamp, curve: curve), [])

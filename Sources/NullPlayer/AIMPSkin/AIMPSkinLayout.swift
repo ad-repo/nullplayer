@@ -60,7 +60,8 @@ final class AIMPSkinLayout {
         /// a state display's state, a digit key held down.
         case frame(Int)
         case digits(value: Double, AIMPControlClass.Digits)
-        case time(seconds: Int, AIMPControlClass.Digits)
+        /// A time display's value; `colons` false while its `Flashing` reads non-zero.
+        case time(seconds: Int, AIMPControlClass.Digits, colons: Bool)
         /// A slider's or seek bar's value, 0–1, and its thumb.
         case slider(AIMPControlClass.Slider, fraction: Double, thumb: AIMPSkinImage?)
         case rating(Int, indent: Int)

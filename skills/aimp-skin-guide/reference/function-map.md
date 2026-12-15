@@ -202,17 +202,17 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvSpeed.Action` | 200 (240) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState.TrackPositionRemaining` | 198 (333) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.Bitrate` | 197 (279) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvSleepTime.Time` | 197 (609) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
 | provider | `prvFlanger.Action` | 185 (219) | flanger (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's flanger (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvEqualizer.Curve` | 174 (285) | opens the Equalizer window | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPitch.Action` | 169 (205) | pitch, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass.Action` | 160 (220) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
-| provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mappable | unverified | reads 0:00: the time of NullPlayer's sleep timer is not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvSleepTime.Flashing` | 158 (224) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
 | provider | `prvTempo.Action` | 158 (210) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvEnhancer.Action` | 149 (210) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
 | provider | `prvChorus.Action` | 138 (168) | chorus (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's chorus (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvVolume.Progress` | 132 (321) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mappable | unverified | keys and displays shown by it (`Visibility`) read 0; answered elsewhere in 2 skins |
+| provider | `prvPlayingFileInfo.Source` | 99 (349) | the track's source (file, stream) | mapped | unverified | 0 for a file, 1 for a stream (`PlayerPin.stream`); A4 Negative hides its rating for a stream (A112) |
 | provider | `prvSystemTime.Time` | 84 (270) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayingFileInfo.BitRate` | 77 (124) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance.Progress` | 75 (246) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
@@ -249,7 +249,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayerState.TrackSelection` | 12 (68) | — | gap | unverified |  |
 | provider | `prvQFI.FileInfo` | 12 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvQFI.FileName` | 11 (19) | the QFI form is not opened | won't | unverified |  |
-| provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvScheduler.Time` | 11 (41) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
 | provider | `prvChorus` | 10 (10) | chorus (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's chorus (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvEcho` | 10 (10) | echo (`SoundEffectsController.setMix`) | mapped | unverified | NullPlayer's echo (Playback ▸ Effects), the knob as its mix, 0 off; the maintainer's assignment, 2026-12-12 |
 | provider | `prvEnhancer` | 10 (10) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
@@ -259,7 +259,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvSpeed` | 10 (10) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTempo` | 10 (10) | tempo, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvTrueBass` | 10 (10) | WOW effect's TruBass (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); the wheel over IZOT's TrueBassSlider sets `[AIMPSoundOut.DSP] TrueBass` in AIMP 5.40 |
-| provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvScheduler.Flashing` | 8 (16) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
 | provider | `prvQFI.ActionEditInfo` | 7 (8) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.Mark` | 5 (6) | the QFI form is not opened | won't | unverified |  |
 | provider | `prvQFI.MarkAvailable` | 5 (12) | the QFI form is not opened | won't | unverified |  |
@@ -269,15 +269,15 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvEqualizer.Auto` | 3 (26) | EQ Profiles on/off (`EQProfileStore.isEnabled`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | provider | `prvPlayerState` | 3 (3) | — | gap | unverified | answered elsewhere in 100 skins |
 | provider | `prvPlaylistFileInfo.FileInfo` | 3 (3) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
-| provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvScheduler.DisplayValue` | 3 (11) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
+| provider | `prvScheduler.State` | 3 (24) | `SleepTimerManager` | mapped | unverified | a timed timer's seconds left (`Time`, `DisplayValue`); `State` is the enabled flag and `Flashing` the even-second dark phase of its colons (`PlayerPin.sleepTimer`, `sleepTimerOn`, `sleepTimerFlash`, A111, A114) |
 | provider | `prvScrobbler.TrackWikiTags` | 3 (10) | — | gap | unverified | Last.fm |
 | provider | `prvBookmarks` | 2 (2) | — | gap | unverified | read where no key acts on it, which reads 0; on a key it opens the playlist menu (the maintainer's assignment) |
 | provider | `prvBookmarks.ContextMenu` | 2 (3) | — | gap | unverified | read where no key acts on it, which reads 0; on a key it opens the playlist menu (the maintainer's assignment); answered elsewhere in 365 skins |
 | provider | `prvMusicLibraryManager.ActiveDataSource` | 2 (4) | `LocalFileDiscovery` scanning | partial | unverified | the browser shows its own sources and scan state |
 | provider | `prvQueue.Enabled` | 2 (37) | play queue (`TrackVerb`) | mappable | unverified |  |
 | provider | `prvQueue.Size` | 2 (17) | play queue (`TrackVerb`) | mappable | unverified |  |
-| provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified | reads 0:00: not modelled (`PlayerPin.sleepTimer` reads 0) |
+| provider | `prvScheduler.Task` | 2 (5) | `SleepTimerManager` | mappable | unverified | the scheduled task's name, a hint: reads nothing |
 | provider | `prvVisual` | 2 (3) | visualization window (`visualizations`) | mappable | unverified |  |
 | provider | `prvButonSizeVis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvCS1vis.Result` | 1 (2) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |

@@ -58,7 +58,7 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPAction("acPlayerPlay"), .playerPlay)
         XCTAssertEqual(AIMPAction("acFormsToggleTrayControlVisibility"), .mainMinimize, "Minimize to tray: Minimize All")
         XCTAssertEqual(AIMPAction("acMLAddFiles")?.name, "acMLAddFiles")
-        XCTAssertEqual(AIMPAction("acPlayerSeekForward")?.title, "Fast forward")
+        XCTAssertEqual(AIMPAction("acPlayerSeekForward")?.title, "Seek forward")
         XCTAssertEqual(AIMPAction("acPlaylistRename"), .unknown("acPlaylistRename"))
         XCTAssertEqual(AIMPAction("acPlaylistRename")?.name, "acPlaylistRename")
         XCTAssertEqual(AIMPAction("acPlayerJumpToTime"), .playerJumpToTime)

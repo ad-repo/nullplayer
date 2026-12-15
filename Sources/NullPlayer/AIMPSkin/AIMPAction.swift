@@ -87,22 +87,24 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    /// Every action NullPlayer knows: its AIMP name, and the words AIMP shows for it in a key's
-    /// tooltip, where the skin's `Hint` binding names it.
+    /// Every action NullPlayer knows: its AIMP name, and the words a key running it shows when hovered
+    /// (`tooltip(named:)`): AIMP 5.40's (Play/Pause, Stop playback, Open file(s), measured under Wine)
+    /// where NullPlayer does what AIMP does, NullPlayer's own where it does something else (Repeat,
+    /// which repeats the playlist where AIMP's repeats the track; the maintainer's assignments).
     private static let table: [(action: AIMPAction, name: String, title: String?)] = [
         (.playerPlay, "acPlayerPlay", "Play"), (.playerPause, "acPlayerPause", "Pause"),
-        (.playerPlayPause, "acPlayerPlayPause", "Play / Pause"), (.playerStop, "acPlayerStop", "Stop"),
+        (.playerPlayPause, "acPlayerPlayPause", "Play/Pause"), (.playerStop, "acPlayerStop", "Stop playback"),
         (.playerPrevTrack, "acPlayerPrevTrack", "Previous track"), (.playerNextTrack, "acPlayerNextTrack", "Next track"),
         (.playerShuffle, "acPlayerShuffle", "Shuffle"), (.playerShuffleMode, "acPlayerShuffleMode", nil),
         (.playerRepeat, "acPlayerRepeat", "Repeat"), (.playerRepeatPlaylist, "acPlayerRepeatPlaylist", nil),
         (.playerRepeatTrack, "acPlayerRepeatTrack", nil),
-        (.playerSeekForward, "acPlayerSeekForward", "Fast forward"), (.playerSeekBackward, "acPlayerSeekBackward", "Rewind"),
+        (.playerSeekForward, "acPlayerSeekForward", "Seek forward"), (.playerSeekBackward, "acPlayerSeekBackward", "Seek backward"),
         (.playerVolumeUp, "acPlayerVolumeUp", nil), (.playerVolumeDown, "acPlayerVolumeDown", nil),
         (.playerVolumeMute, "acPlayerVolumeMute", "Mute"),
         (.playerOpenFiles, "acPlayerOpenFiles", nil), (.playerOpen, "acPlayerOpen", nil),
         (.playerRadioCapture, "acPlayerRadioCapture", "Record"), (.playerRepeatPartAB, "acPlayerRepeatPartAB", "Repeat A–B"),
         (.mainExit, "acMainExit", "Exit"), (.mainAbout, "acMainAbout", nil), (.mainMinimize, "acMainMinimize", "Minimize"),
-        (.mainStayOnTop, "acMainStayOnTop", "Stay on top"), (.mainOpenFiles, "acMainOpenFiles", "Open files"),
+        (.mainStayOnTop, "acMainStayOnTop", "Stay on top"), (.mainOpenFiles, "acMainOpenFiles", "Open file(s)"),
         (.mainDSPManager, "acMainDSPManager", "Sound effects"), (.mainDSPManagerEQ, "acMainDSPManagerEQ", nil),
         (.mainShowPlaylist, "acMainShowPlaylist", nil), (.mainShowMusicLibrary, "acMainShowMusicLibrary", nil),
         (.mainShowEqualizer, "acMainShowEqualizer", nil),
@@ -199,7 +201,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         return Self.entries[self]?.name ?? ""
     }
 
-    /// The words AIMP shows for it (a key's tooltip), nil where NullPlayer has none.
+    /// The words the table gives it, NullPlayer's where it does something other than AIMP's (`Repeat`
+    /// for `acPlayerRepeat`); nil where the table has none, and then `tooltip(named:)` takes AIMP 5.40's
+    /// from `english`, by the name the skin wrote (an alias's words are under its own name).
     var title: String? { Self.entries[self]?.title }
 
     var description: String { name }
