@@ -52,10 +52,12 @@ struct AIMPSkinSizing {
     /// their `SizeMaximal` (`AIMPSkinRenderer.mostSize`, a side `.infinity` unbounded), measured again
     /// at each refit once a page has turned. Nil until a page turns: the form keeps the sizes it opened at.
     private var pageLimits: (least: CGSize, most: CGSize)?
-    /// The pages a fixed form's last refit saw turned (`AIMPSkinState.Object.activePage`): only a turn
-    /// of one takes the pages' limits; a dock site's form or a counter moving the layout (`refit`'s
-    /// `pages` too) refits it as an item shown does, as before.
-    private var pagesMeasured: [String: Int] = [:]
+    /// The names of a fixed form's items, and the page each showed when its last refit looked
+    /// (`AIMPSkinState.Object.activePage`; nil until the first refit after a load): only a turn of one
+    /// of its own takes the pages' limits. A tabbed group in another window, a dock site's form or a
+    /// counter moving the layout (`refit`'s `pages` too) refits it as an item shown does, as before.
+    private var pageNames: [String] = []
+    private var pagesMeasured: [Int?]?
     /// The fixed form's canvas when a page last turned: what it keeps on the new pages (within their
     /// most), an item shown since growing it and hidden again giving that back.
     private var turnedAt: CGSize?
@@ -105,7 +107,8 @@ struct AIMPSkinSizing {
         // A fixed form keeps only what a script sized it to (the user cannot size it).
         scriptedSize = edge == nil ? saved.map { grown(minimum, to: $0) } : nil
         pageLimits = nil
-        pagesMeasured = [:]
+        pageNames = edge == nil ? skin.map { Self.names(of: formName, in: $0) } ?? [] : []
+        pagesMeasured = nil
         turnedAt = nil
         canvas = edge == nil ? scriptedSize ?? minimum : saved.map(clamped) ?? initial.map(clamped) ?? minimum
     }
@@ -222,7 +225,7 @@ struct AIMPSkinSizing {
     /// showed or hid an item (`shown`): a form the user sizes takes a page turn (Bento's basic and
     /// advanced views) and an item of its own shown or hidden, which may leave nothing to take its
     /// height (RealPlayer 10's playlist key, `itemNames`); a fixed one takes an item shown anywhere
-    /// (Cassette-3D's VU meter panel) and a page turned anywhere (Flo 4K's Mode 2 page). Nil when
+    /// (Cassette-3D's VU meter panel) and a page of its own turned (Flo 4K's Mode 2 page). Nil when
     /// neither applies.
     mutating func refit(_ skin: AIMPSkin?, form formName: String?, state: AIMPSkinState, pages: Bool, shown: Bool) -> Refit? {
         guard let skin else { return nil }
@@ -234,9 +237,11 @@ struct AIMPSkinSizing {
             guard pages || shownNow != shownMeasured || !state.script.parents.isEmpty else { return nil }
             return Refit(skin: skin, form: formName, state: state, kind: pages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
         }
-        let pagesNow = state.script.objects.values(\.activePage)
+        // Looked at on every refit, whatever it was asked for: one asked for an item shown may be the
+        // first to see a turn, which the refit asked for the turn would then find already measured.
+        let pagesNow = pageNames.map { state.script[$0].activePage }
         defer { pagesMeasured = pagesNow }
-        let turned = pages && pagesNow != pagesMeasured
+        let turned = pagesMeasured.map { $0 != pagesNow } ?? false
         guard turned || shown else { return nil }
         if turned { turnedAt = canvas }
         // Once turned, what shows next is measured within the limits of the pages then shown, not

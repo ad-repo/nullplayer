@@ -44,13 +44,8 @@ extension AIMPSkinItem.Layout {
     /// panel to the screen less 24 px, leaving its bar a 24-px stub at the right (AIMP 5.40, its
     /// window kept as wide as it was). The scripts of 63 installed skins set `SizeMinimal`, 14
     /// `SizeMaximal` (2026-12-14); none sets `Size`. One set as the skin loads is not kept
-    /// (`AIMPSkinScript.HostBridge`).
-    /// Whether a script's property path is one of the sizes `scripted` lays out by.
-    static func isScriptedSize(_ path: String) -> Bool {
-        let parts = path.lowercased().split(separator: ".")
-        return parts.count == 2 && ["sizeminimal", "sizemaximal"].contains(parts[0]) && ["width", "height", "all"].contains(parts[1])
-    }
-
+    /// (`AIMPSkinScript.HostBridge`). A size set to 0 on both sides where the skin wrote none stays
+    /// none: a 0 minimum or maximum bounds nothing, and the measures tell none from a written one.
     func scripted(_ set: [String: String]) -> Self {
         var layout = self
         // In key order, so `.All` comes before the side a script set too (each path keeps only its last value).
@@ -68,13 +63,23 @@ extension AIMPSkinItem.Layout {
                 }
                 return size
             }
+            func applied(_ written: CGSize?) -> CGSize? {
+                guard let size = resized(written) else { return written }
+                return written == nil && size == .zero ? nil : size
+            }
             switch parts[0] {
-            case "sizeminimal": layout.sizeMinimal = resized(layout.sizeMinimal) ?? layout.sizeMinimal
-            case "sizemaximal": layout.sizeMaximal = resized(layout.sizeMaximal) ?? layout.sizeMaximal
+            case "sizeminimal": layout.sizeMinimal = applied(layout.sizeMinimal)
+            case "sizemaximal": layout.sizeMaximal = applied(layout.sizeMaximal)
             default: break
             }
         }
         return layout
+    }
+
+    /// Whether a script's property path is one of the sizes `scripted` lays out by.
+    static func isScriptedSize(_ path: String) -> Bool {
+        let parts = path.lowercased().split(separator: ".")
+        return parts.count == 2 && ["sizeminimal", "sizemaximal"].contains(parts[0]) && ["width", "height", "all"].contains(parts[1])
     }
 }
 

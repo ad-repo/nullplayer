@@ -123,6 +123,42 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
         guard case .pages? = refit(&user, sizable, page(1), pages: true, shown: false) else { return XCTFail("a sizable form's turn") }
     }
 
+    /// A tabbed group in another window (a settings page, an info group a script rotates) turns no
+    /// page of this one: it refits as an item shown does, and takes no page's limits.
+    func testATurnInAnotherWindowTurnsNothingHere() throws {
+        let skin = try deck()
+        var sizing = opened(skin)
+        var state = AIMPSkinState()
+        state.script["Elsewhere"].activePage = 1
+        guard case .shown? = refit(&sizing, skin, state, pages: true, shown: true) else { return XCTFail("no page of its own turned") }
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1920, height: 22))
+        XCTAssertTrue(sizing.scripted(.width, 1000, screen: screen), "a script still sizes it freely")
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: 22))
+    }
+
+    /// One measure is out at a time, so a refit asked for an item shown may be the first to see a
+    /// turn (Flo 4K's Mode 2 key, its script showing an item as it turns): it measures the turn, and
+    /// the turn's own refit, after it, finds nothing new; the turn back is one again.
+    func testATurnSeenFirstByARefitForAnItemShownIsStillATurn() throws {
+        let skin = try deck()
+        var sizing = opened(skin)
+        guard case .turned? = refit(&sizing, skin, page(1), pages: false, shown: true) else { return XCTFail("the turn measured") }
+        XCTAssertEqual(sizing.canvas, CGSize(width: 272, height: 100))
+        refit(&sizing, skin, page(1), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 272, height: 100))
+        guard case .turned? = refit(&sizing, skin, page(0), pages: true, shown: false) else { return XCTFail("the turn back") }
+        XCTAssertEqual(sizing.canvas, CGSize(width: 272, height: 22))
+    }
+
+    /// The first refit after a load only notes the pages shown: the form opens at what it measures.
+    func testTheFirstRefitAfterALoadTurnsNothing() throws {
+        let skin = try deck()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        guard case .shown? = refit(&sizing, skin, page(1), pages: true, shown: true) else { return XCTFail("nothing turned yet") }
+        guard case .turned? = refit(&sizing, skin, page(0), pages: true, shown: false) else { return XCTFail("a turn after it is one") }
+    }
+
     /// The next load starts from what the store kept, not the page's limits: they are measured again
     /// on the next turn.
     func testALoadForgetsThePagesLimits() throws {

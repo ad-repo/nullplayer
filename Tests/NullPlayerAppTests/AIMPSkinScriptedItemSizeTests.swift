@@ -42,6 +42,12 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
         let untouched = written.scripted(["SizeMinimal.Width": "wide", "SizeMinimal.Depth": "9", "SizeMinimal": "9", "Color": "1"])
         XCTAssertEqual(untouched.sizeMinimal, written.sizeMinimal, "what is no number, no side or no size is left")
         XCTAssertNil(untouched.sizeMaximal)
+        // A slip retracted to 0 over none the skin wrote is none again, not a 0x0 the measures read as written.
+        XCTAssertNil(written.scripted(["SizeMaximal.Width": "0"]).sizeMaximal, "0 over none is none")
+        XCTAssertNil(written.scripted(["SizeMaximal.All": "0"]).sizeMaximal)
+        XCTAssertNil(written.scripted(["SizeMaximal.Width": "0", "SizeMaximal.Height": "-3"]).sizeMaximal, "both sides, one by one")
+        XCTAssertEqual(written.scripted(["SizeMaximal.Width": "0", "SizeMaximal.Height": "10"]).sizeMaximal, CGSize(width: 0, height: 10))
+        XCTAssertEqual(written.scripted(["SizeMinimal.All": "0"]).sizeMinimal, CGSize.zero, "0 over a written size is kept")
     }
 
     /// The panel widened by the script takes its room from the clients beside it; the frame and the
