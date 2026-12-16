@@ -7,7 +7,7 @@
 - **New: AIMP skins.** NullPlayer opens AIMP 3, 4 and 5 skins (`.acs5`, `.acs4`, `.acs3`) and AIMP
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
-  AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP**.
+  AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
 
 ### Sound Effects
 
@@ -15,7 +15,7 @@
   on and sets its Mix and its own settings, and gathers what shapes the sound beside them: EQ
   Profiles, SRS, Reference Tuning, Playback Speed and Volume Normalization (Reference Tuning used to
   be in Playback ▸ Options). The player's right-click menu has the same Effects item in every skin
-  family. The effects play on local files and streams, are off until turned on, and are remembered.
+  family. The effects play on local files and streams, are off until turned on, and are remembered (#1001).
 
 ### Visualizations
 
@@ -48,17 +48,17 @@
 
 - **Cmd+Z, Cmd+C and Cmd+V no longer skip, pause and stop.** A key pressed with Command, Option or
   Control held is no longer read as a player key in the main window, in Classic, Modern, Audion and
-  Sonique.
+  Sonique (#1006).
 - **The library reads the year from ID3v2.4 and ID3v2.3 tags.** A file whose year is only in its
-  `TDRC` or `TYER` frame used to show no year.
+  `TDRC` or `TYER` frame used to show no year (#999).
 - **The Equalizer opens at its own size beside an Audion face or a Sonique skin.** It used to take
-  the face's width, so beside a 650-wide face it opened 650 wide.
+  the face's width, so beside a 650-wide face it opened 650 wide (#967).
 - **Switching Audion faces or Sonique skins puts NullPlayer's windows back in place, as `.wal` and
   `.wmz` switches do.** Windows a switch would leave off screen are brought back, and Match Main
-  Window Width, which these families do not offer, no longer stretches windows to the face.
+  Window Width, which these families do not offer, no longer stretches windows to the face (#959, #961).
 - **Windows open beside the new skin after a `.wmz` switch.** A window opened while the skin was
   still loading kept the outgoing skin's place, and Sonos Rooms and Stream Ripper reopened where they
-  were detached instead of beside the player in `.wal`, `.wmz` and the cube.
+  were detached instead of beside the player in `.wal`, `.wmz` and the cube (#963).
 - **Ultra uses the whole Spectrum Analyzer window.** Its bars used to stand above an empty band at
   the bottom of the window, in every skin family (#980).
 - **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
