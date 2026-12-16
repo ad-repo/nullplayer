@@ -434,6 +434,28 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(engine.flow.activePage("Info"), 2)
     }
 
+    /// A key named after the action it runs (`acPlayerPlay`): a script's `ExecuteAction` on that name
+    /// runs AIMP's action, as a click on the key does. A control's own name is not one the skin declares.
+    func testExecuteActionOnAControlsNameRunsTheActionAsAClickDoes() throws {
+        let skin = try Self.skin(form: """
+        <layout><controls><control name="acPlayerPlay" class="Button"><properties><property name="Bindings">
+          <link Source="acPlayerPlay" SourcePin="Visibility" TargetPin="Action"/></property></properties></control></controls></layout>
+        """)
+        guard case .control(let key)? = skin.index.byName["acPlayerPlay"] else { return XCTFail() }
+        XCTAssertEqual(key.input.press, .action(.playerPlay))
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          \(Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
+          \(Self.assign("L", Self.call("B", "LinkAdd", "Action")))
+          <callstmt>\(Self.call("L", "Set", "Source", "acPlayerPlay"))</callstmt>
+          <callstmt>\(Self.call("L", "Set", "SourcePin", "Visibility"))</callstmt>
+          <callstmt>\(Self.call("B", "ExecuteAction", "Action"))</callstmt>
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.actions, [.action(.playerPlay)])
+    }
+
     /// A counter holds what a script sets through its `Module`: 4 of 3 positions is 1.
     func testCounterPositionsAreHeldThroughTheModule() throws {
         let module = #"<property name="Module" value="3"/>"#

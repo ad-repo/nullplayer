@@ -21,6 +21,17 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNotNil(host.snapshot().today, "the day is still there for %DC")
     }
 
+    /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a
+    /// track of unknown length, as a cast of one is, still seeks; a known one is held a second short.
+    func testASeekDropsNonFiniteTimesAndSeeksATrackOfUnknownLength() {
+        XCTAssertNil(AIMPSkinAudioEngineHost.seekTime(.infinity, duration: 0))
+        XCTAssertNil(AIMPSkinAudioEngineHost.seekTime(.nan, duration: 200))
+        XCTAssertNil(AIMPSkinAudioEngineHost.seekTime(-.infinity, duration: 200))
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(30, duration: 0), 30)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(500, duration: 200), 199)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(-5, duration: 200), 0)
+    }
+
     /// A host released without `stop` leaves no observer behind: an effect switched afterwards no
     /// longer reaches the skin it served.
     func testAHostReleasedUnstoppedStopsObserving() {

@@ -500,10 +500,14 @@ final class AIMPSkinAudioEngineHost {
     /// cast session would take it unclamped. A track of unknown length is clamped as before, so a cast
     /// session with no known length still gets its seek.
     func seek(toSeconds seconds: Double) {
-        guard seconds.isFinite else { return }
-        let duration = engine.duration
+        if let time = Self.seekTime(seconds, duration: engine.duration) { engine.seek(to: time) }
+    }
+
+    /// Where `seek(toSeconds:)` goes in a track `duration` long: nil for a non-finite `seconds`.
+    nonisolated static func seekTime(_ seconds: Double, duration: TimeInterval) -> TimeInterval? {
+        guard seconds.isFinite else { return nil }
         let end = duration.isFinite && duration > 0 ? duration - 1 : .infinity
-        engine.seek(to: max(0, min(end, seconds)))
+        return max(0, min(end, seconds))
     }
 
     /// Whole seconds of a time a skin shows, 0 for none; held under a thousand years so a length a
