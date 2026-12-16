@@ -142,7 +142,7 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         do {
             _ = try await importer.importSkins(from: try skinFile(named: "Deck.acs4"))
             XCTFail("the .acs5 that still wins was left and the install reported success")
-        } catch {}
+        } catch CocoaError.fileWriteNoPermission {}   // the stuck .acs5; any other failure fails the test
         XCTAssertNil(importer.selection.name)
         XCTAssertEqual(files, ["Deck.acs5"], "the folder as it was")
     }

@@ -168,12 +168,16 @@ struct AIMPSkinState: Equatable, Sendable {
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }
 
-        /// A chosen row the search hides is no longer chosen.
-        mutating func setSearch(_ list: AIMPSkinList, _ text: String) {
+        /// The search becomes `text`, leaving rows `shown` (`AIMPSkinHostState.playlistIndices`): a
+        /// chosen row the search hides is no longer chosen; the chosen rows it shows stay chosen.
+        mutating func setSearch(_ list: AIMPSkinList, _ text: String, shown: [Int]) {
             guard list == .playlist else { return }
             playlistSearch = text
             playlistTop = 0
-            select(nil)
+            let kept = Set(shown)
+            playlistSelection.formIntersection(kept)
+            if let anchor = playlistAnchor, !kept.contains(anchor) { playlistAnchor = nil }
+            if let focus = playlistFocus, !kept.contains(focus) { playlistFocus = nil }
         }
 
         /// A click on playlist row `row` (nil: none): it alone is selected; `extending` selects from

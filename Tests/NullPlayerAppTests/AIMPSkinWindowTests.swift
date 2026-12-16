@@ -412,7 +412,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         view.search.begin(.playlist, in: CGRect(x: 0, y: 0, width: 100, height: 20))
         XCTAssertEqual(view.skinState.lists.searchEditing, .playlist)
         XCTAssertTrue(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
-        view.skinState.lists.setSearch(.playlist, "abc")
+        view.skinState.lists.setSearch(.playlist, "abc", shown: [])
         let editor = NSTextView()
         XCTAssertTrue(view.search.control(NSTextField(), textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
         XCTAssertEqual(view.skinState.lists.search(.playlist), "")

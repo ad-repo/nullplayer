@@ -13,7 +13,7 @@ final class AIMPSkinScrollLayoutTests: XCTestCase {
         scrolled.lists.select(3)
         XCTAssertFalse(scrolled.layoutMoved(from: old))
         var searched = old
-        searched.lists.setSearch(.playlist, "abc")
+        searched.lists.setSearch(.playlist, "abc", shown: [])
         XCTAssertTrue(searched.layoutMoved(from: old))
         var editing = old
         editing.lists.searchEditing = .playlist

@@ -30,6 +30,8 @@ final class AIMPSkinDocuments {
 
     init(_ archive: AIMPSkinArchive, limit: Int = AIMPSkinPolicy.loadInflatedBytes, nodeLimit: Int = AIMPSkinPolicy.loadXMLNodes) {
         self.archive = archive
+        // Opening the archive already inflated its body, `main.ini` and preview: the budget starts there.
+        inflated = archive.opened
         self.limit = limit
         self.nodeLimit = nodeLimit
     }

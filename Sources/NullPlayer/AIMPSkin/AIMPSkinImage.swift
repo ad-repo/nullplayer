@@ -131,8 +131,9 @@ struct AIMPSkinImage: Sendable {
     /// Masks made from the picture's frames, by frame and size (`AIMPSkinPainter.clipToMask`): made
     /// once, not every frame for every masked key (A4 has dozens). The picture's own, not the
     /// skin's: a mask is cut from its frames, and goes with it. A window being sized makes a mask
-    /// per size; the newest few are what draws.
-    private let masks = AIMPSkinCache<MaskKey, CGImage?>(limit: 32)
+    /// per size; the newest few are what draws. Held to 32 MiB of masks, as the hit masks are
+    /// (`AIMPAlphaMask`): each is a full-size grey picture, and a control may be thousands of pixels a side.
+    private let masks = AIMPSkinCache<MaskKey, CGImage?>(limit: 32, byteLimit: 32 << 20) { $0?.aimpCacheBytes ?? 0 }
 
     private struct MaskKey: Hashable, Sendable {
         let frame: Int, width: Int, height: Int

@@ -67,7 +67,7 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
 
     /// Each keystroke narrows the list to what holds every word, from the top.
     func controlTextDidChange(_ notification: Notification) {
-        view.skinState.lists.setSearch(list, field.stringValue)
+        view.skinState.lists.setSearch(list, field.stringValue, shown: view.host.playlistIndices(matching: field.stringValue))
     }
 
     /// Return plays the playlist's first match; Escape clears the
@@ -84,7 +84,7 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
             return true
         }
         if selector == #selector(NSResponder.cancelOperation(_:)) {
-            view.skinState.lists.setSearch(list, "")
+            view.skinState.lists.setSearch(list, "", shown: view.host.playlistIndices(matching: ""))
             field.stringValue = ""
             end()
             return true

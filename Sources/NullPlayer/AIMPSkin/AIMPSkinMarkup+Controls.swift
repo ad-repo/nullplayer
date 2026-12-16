@@ -232,7 +232,7 @@ extension AIMPControlClass {
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":
             let maskMode = props["Skin"]?["MaskMode"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.maskMode }
-            self = .coverArt(Cover(coverFrame: coverFrame, blur: node.number("BlurLevel"), maskOnly: ["1", "tmmapplytocontent"].contains(maskMode?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")))
+            self = .coverArt(Cover(coverFrame: coverFrame, blur: node.blurLevel, maskOnly: ["1", "tmmapplytocontent"].contains(maskMode?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
         case "Rating": self = .rating(keyed(.picture), indent: integer("IndentBetweenFrames") ?? 0)
         case "SpectrogramDisplay":
@@ -242,7 +242,7 @@ extension AIMPControlClass {
         case "SpectrumDisplay": self = .spectrum(spectrum)
         case "StateDisplay": self = .stateDisplay
         case "SliderMasked": self = .selector
-        case "BlurredGlass": self = .glass(blur: node.number("BlurLevel"), tint: AIMPSkinColor(props["Color"]))
+        case "BlurredGlass": self = .glass(blur: node.blurLevel, tint: AIMPSkinColor(props["Color"]))
         case "WaveformDisplay": self = .waveform(background: AIMPSkinColor(props["ColorBackground"]), content: AIMPSkinColor(props["ColorContent"]))
         case "SeekBar": self = slider(seek: true)
         case "RunningLine": self = key(.runningLine)
@@ -286,4 +286,9 @@ extension AIMPPlacement.Info {
         margins = AIMPNode.numbers(property["margins"] ?? "0,0,0,0")
         size = AIMPNode.size(property["Size"] ?? "0,0")
     }
+}
+
+private extension AIMPNode {
+    /// `BlurLevel`, held to AIMP's 0–100: the blur's sigma grows with it, and a glass blurs every frame.
+    var blurLevel: Double? { number("BlurLevel").map { min(max($0, 0), 100) } }
 }

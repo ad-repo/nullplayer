@@ -22,11 +22,10 @@ final class AIMPSkinAudioEngineHost {
     /// A background fetch finished, or the library's scan or the appearance changed: the host has
     /// more to show.
     let onBackgroundUpdate: () -> Void
-    private var scanObserver: NSObjectProtocol?
+    /// The library's scan, the EQ and the effects switched outside the skin: removed by `stop`, or
+    /// as the host goes (`deinit`) if it was never stopped.
+    private var observers: [NSObjectProtocol] = []
     private var appearanceObserver: NSKeyValueObservation?
-    private var equalizerObserver: NSObjectProtocol?
-    /// EQ Profiles and the SRS effect, switched outside the skin.
-    private var effectObservers: [NSObjectProtocol] = []
 
     /// The track playing, nil while stopped, as last seen, and how many tracks have started and
     /// finished since the session began.
@@ -73,30 +72,30 @@ final class AIMPSkinAudioEngineHost {
     init(engine: AudioEngine, onBackgroundUpdate: @escaping () -> Void) {
         self.engine = engine
         self.onBackgroundUpdate = onBackgroundUpdate
-        scanObserver = NotificationCenter.default.addObserver(forName: MediaLibrary.scanProgressNotification, object: nil,
-                                                              queue: .main) { [weak self] _ in
+        observers.append(NotificationCenter.default.addObserver(forName: MediaLibrary.scanProgressNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 // A finished scan may have added the playing track: a lookup that found nothing is
                 // tried again, once per scan rather than per frame.
                 if !MediaLibrary.shared.isScanning { self?.retryMissingDetails() }
                 onBackgroundUpdate()
             }
-        }
+        })
         appearanceObserver = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.onBackgroundUpdate() } }
         }
         // The EQ switched or its gains set from anywhere but a band drag (NullPlayer's EQ window, a
         // menu, a preset, the MCP server): the skin's EQ key, sliders and curve follow at once,
         // stopped or not, not at the next playing tick.
-        equalizerObserver = NotificationCenter.default.addObserver(forName: .eqChangedOutsideEqualizer, object: engine,
-                                                                   queue: .main) { _ in
+        observers.append(NotificationCenter.default.addObserver(forName: .eqChangedOutsideEqualizer, object: engine,
+                                                                queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
-        }
+        })
         // EQ Profiles switched from its menu or the Studio, or SRS or a sound effect from Playback ▸
         // Effects, while stopped: the EQ Profiles key and the effects' knobs follow. A recording's
         // start lands after the permission prompt: the Record key follows. A sleep timer set or
         // cancelled: the scheduler's key and read-outs follow.
-        effectObservers = [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .soundEffectsDidChange,
+        observers += [Notification.Name.eqProfilesDidChange, .srsSettingsDidChange, .soundEffectsDidChange,
                            .audioRecorderStateChanged, SleepTimerManager.stateDidChangeNotification].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { onBackgroundUpdate() }
@@ -110,14 +109,13 @@ final class AIMPSkinAudioEngineHost {
     /// recording, which no other family has a key for.
     func stop() {
         AudioRecorder.shared.stop()
-        scanObserver.map(NotificationCenter.default.removeObserver)
-        scanObserver = nil
-        equalizerObserver.map(NotificationCenter.default.removeObserver)
-        equalizerObserver = nil
-        effectObservers.forEach(NotificationCenter.default.removeObserver)
-        effectObservers = []
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         appearanceObserver = nil
     }
+
+    /// A host released without `stop` leaves no observer registered (the appearance's goes with it).
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
     /// The name of the preset the EQ is set to, "Custom" for a curve none makes.
     private func eqPresetName() -> String {

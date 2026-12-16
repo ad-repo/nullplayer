@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreImage
 import Foundation
+import os
 import XCTest
 @testable import NullPlayer
 
@@ -41,6 +42,35 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(decodes, 4, "the second decodes again")
     }
 
+    /// Two windows drawing one picture that is not resident decode it once: the second waits for the
+    /// first's decode instead of making its own.
+    func testAPictureDrawnFromTwoThreadsDecodesOnce() throws {
+        let decodes = OSAllocatedUnfairLock(initialState: 0)
+        let picture = Self.ase(width: 10, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { _, _ in 1 } onDecode: {
+            decodes.withLock { $0 += 1 }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        DispatchQueue.concurrentPerform(iterations: 2) { _ in XCTAssertNotNil(picture.frame(0)) }
+        XCTAssertEqual(decodes.withLock { $0 }, 1)
+    }
+
+    /// A picture's masks are held to a byte limit, not only a count: three 16 MiB masks (a large
+    /// control's, each a full-size grey picture) do not all stay, so the first is made again.
+    func testAPicturesMasksAreHeldToAByteLimit() throws {
+        let picture = Self.ase(width: 1, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { _, _ in 1 }
+        var made = 0
+        func mask(_ frame: Int) -> CGImage? {
+            picture.mask(frame: frame, width: 4_096, height: 4_096) {
+                made += 1
+                return CGContext(data: nil, width: 4_096, height: 4_096, bitsPerComponent: 8, bytesPerRow: 4_096,
+                                 space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage()
+            }
+        }
+        for frame in 0..<3 { XCTAssertNotNil(mask(frame)) }
+        XCTAssertNotNil(mask(0))
+        XCTAssertEqual(made, 4, "the oldest mask was let go for the third")
+    }
+
     /// Pictures drawn in another frame are let go for a new one; a frame whose own pictures pass the
     /// budget starves it instead of letting go of what it drew (which would decode them all again
     /// every frame): the picture past it draws nothing, and nothing decodes after.
@@ -57,7 +87,9 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertNotNil(pictures[2].frame(0), "the last frame's pictures go for this one's")
         XCTAssertNotNil(pictures[1].frame(0))
         XCTAssertFalse(budget.isStarved)
+        let admitted = decodes
         XCTAssertNil(pictures[3].frame(0), "a third picture in one frame: past the budget")
+        XCTAssertEqual(decodes, admitted, "refused before it decodes: room is made first")
         XCTAssertTrue(budget.isStarved)
         XCTAssertNotNil(pictures[2].frame(0), "this frame's pictures stay")
         budget.beginFrame()

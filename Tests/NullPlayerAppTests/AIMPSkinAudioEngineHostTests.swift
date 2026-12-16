@@ -12,14 +12,27 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         _ = NSApplication.shared
         let host = AIMPSkinAudioEngineHost(engine: AudioEngine()) {}
         defer { host.stop() }
-        // The clock moves each second: taken within one second, nothing else moved.
-        var equal = false
-        for _ in 0..<3 where !equal {
-            let first = host.snapshot(), second = host.snapshot()
-            equal = first.timeOfDay != second.timeOfDay || first == second
-            if first.timeOfDay == second.timeOfDay { XCTAssertEqual(first, second) }
-        }
+        // The clock moves each second: should it tick between the two, that is the one thing that moved.
+        let first = host.snapshot()
+        var second = host.snapshot()
+        XCTAssertLessThanOrEqual(second.timeOfDay - first.timeOfDay, 1)
+        second.timeOfDay = first.timeOfDay
+        XCTAssertEqual(first, second)
         XCTAssertNotNil(host.snapshot().today, "the day is still there for %DC")
+    }
+
+    /// A host released without `stop` leaves no observer behind: an effect switched afterwards no
+    /// longer reaches the skin it served.
+    func testAHostReleasedUnstoppedStopsObserving() {
+        _ = NSApplication.shared
+        var updates = 0
+        var host: AIMPSkinAudioEngineHost? = AIMPSkinAudioEngineHost(engine: AudioEngine()) { updates += 1 }
+        NotificationCenter.default.post(name: .soundEffectsDidChange, object: nil)
+        XCTAssertEqual(updates, 1)
+        XCTAssertNotNil(host)
+        host = nil
+        NotificationCenter.default.post(name: .soundEffectsDidChange, object: nil)
+        XCTAssertEqual(updates, 1)
     }
 
     /// While a video plays, the skin's transport keys act on it, as NullPlayer's own windows' do;

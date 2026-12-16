@@ -167,8 +167,7 @@ are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 a
     matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
     the next step is the same synthetic pictures with flags 1.
 116. **`scripts/aimp_test_skin.py` robustness** (PR #1011 review, 2026-12-13). The test-skin tool
-    reports success on a truncated compressed stream (`unpack` keeps the partial data), writes a
-    payload shared by several entries once per entry (an archive can pass the 1 GiB limit), unpacks
+    writes a payload shared by several entries once per entry (an archive can pass the 1 GiB limit), unpacks
     into a folder that isn't empty (a stale `<entry>.png` then wins at `pack`), converts a `.png`
     stored in the skin to `ACLIMG32` on repack, drops text from a node with children or of
     whitespace only (`element_to_bxml`, the undocumented `__text` marker), and leaks file handles

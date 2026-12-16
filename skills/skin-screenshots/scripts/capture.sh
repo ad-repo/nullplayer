@@ -29,9 +29,10 @@ done
 # The tools live in `app-control`; this sweep is one of their callers.
 WH=../../app-control/scripts/winhelper
 # The debug build you launched, never the installed app — see `app-control` Rule zero.
-PID="${NULLPLAYER_PID:-$(pgrep -x NullPlayer | head -1)}"
+# A NullPlayer SwiftPM built: the installed app's executable is also `NullPlayer`.
+PID="${NULLPLAYER_PID:-$(pgrep -f '/\.build/.*/NullPlayer( |$)' | head -1)}"
 if [ -z "$PID" ]; then echo "FAIL  NullPlayer is not running"; exit 1; fi
-if [ "$(pgrep -x NullPlayer | wc -l | tr -d ' ')" -gt 1 ]; then
+if [ -z "${NULLPLAYER_PID:-}" ] && [ "$(pgrep -f '/\.build/.*/NullPlayer( |$)' | wc -l | tr -d ' ')" -gt 1 ]; then
   echo "FAIL  more than one NullPlayer is running; set NULLPLAYER_PID to the debug build you launched"; exit 1
 fi
 export NULLPLAYER_PID="$PID"
@@ -71,7 +72,7 @@ while IFS=$'\t' read -r sys sub item label; do
   [ -z "${label:-}" ] && continue
   [ -n "$ONLY" ] && { echo "$label" | grep -Eq "$ONLY" || continue; }
   printf '%s ... ' "$label"
-  pgrep -x NullPlayer >/dev/null || { echo "APP-DEAD"; rec "$label" "$sys" "$item" app-dead; break; }
+  kill -0 "$PID" 2>/dev/null || { echo "APP-DEAD"; rec "$label" "$sys" "$item" app-dead; break; }
   want=$(main_title "$sys")
 
   # Switching SYSTEM needs the submenu's "Switch to ..." item; a skin name alone won't do it.

@@ -276,16 +276,20 @@ final class AIMPSkinHitTestTests: XCTestCase {
         var host = AIMPSkinHostState()
         host.player.shuffle = true
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 450, height: 20), host: host, state: AIMPSkinState()))
-        let hint = { (name: String) in frame.hints.first { $0.control == frame.targets.first { $0.name == name }?.control }?.text }
-        XCTAssertEqual(hint("Search"), "Quick Search (start / continue) (F3)", "the key that does it here")
-        XCTAssertEqual(hint("Add"), "Add Files", "AIMP's words for the alias the skin wrote")
-        XCTAssertEqual(hint("Report"), "Report... (not available in nullplayer)")
-        XCTAssertEqual(hint("Sleep"), "Sleep timer", "the assigned control names what NullPlayer does")
-        XCTAssertEqual(hint("Shuffle"), "Shuffle [On] (S)", "a switch's state, then NullPlayer's key, not AIMP's")
-        XCTAssertNil(hint("Library"), "AIMP 5.40 shows none on an acMainShow… key")
-        XCTAssertEqual(hint("Stop"), "Stop playback (V)")
-        XCTAssertEqual(hint("Converter"), "Show in Finder", "what it does here, not AIMP's Audio Converter")
-        XCTAssertEqual(hint("Help"), "About", "acHelp opens About here")
+        // A control with no target fails, rather than reading as one with no hint.
+        let hint = { (name: String) throws -> String? in
+            let target = try XCTUnwrap(frame.targets.first { $0.name == name }, "no \(name) target")
+            return frame.hints.first { $0.control == target.control }?.text
+        }
+        XCTAssertEqual(try hint("Search"), "Quick Search (start / continue) (F3)", "the key that does it here")
+        XCTAssertEqual(try hint("Add"), "Add Files", "AIMP's words for the alias the skin wrote")
+        XCTAssertEqual(try hint("Report"), "Report... (not available in nullplayer)")
+        XCTAssertEqual(try hint("Sleep"), "Sleep timer", "the assigned control names what NullPlayer does")
+        XCTAssertEqual(try hint("Shuffle"), "Shuffle [On] (S)", "a switch's state, then NullPlayer's key, not AIMP's")
+        XCTAssertNil(try hint("Library"), "AIMP 5.40 shows none on an acMainShow… key")
+        XCTAssertEqual(try hint("Stop"), "Stop playback (V)")
+        XCTAssertEqual(try hint("Converter"), "Show in Finder", "what it does here, not AIMP's Audio Converter")
+        XCTAssertEqual(try hint("Help"), "About", "acHelp opens About here")
     }
 
     /// A control held in a smaller one shows its tooltip only over the part that draws.

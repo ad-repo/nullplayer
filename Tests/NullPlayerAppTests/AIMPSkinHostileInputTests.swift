@@ -29,6 +29,26 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         }
     }
 
+    /// A glass's `BlurLevel` is held to AIMP's 0–100 as it is read: the blur's sigma grows with the
+    /// level, and a glass blurs every frame, so a huge (or infinite) level would be a huge blur a frame.
+    @MainActor func testABlurLevelIsHeldToItsRange() throws {
+        func blur(_ level: String) throws -> Double? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,100"/></properties>
+              <controls><control class="BlurredGlass" name="Glass"><properties>
+                <property name="BlurLevel" value="\(level)"/><property name="PlaceInfo" margins="0,0,0,0" Size="50,50"/></properties></control></controls>
+            </item></items></layout>
+            """)
+            guard case .glass(let blur, _)? = skin.index.form(nil)?.items.first?.controls.first?.kind else { return nil }
+            return blur
+        }
+        XCTAssertEqual(try blur("8"), 8)
+        XCTAssertEqual(try blur("1e300"), 100)
+        XCTAssertEqual(try blur("inf"), 100)
+        XCTAssertEqual(try blur("-5"), 0)
+    }
+
     /// AM0002: a file past `fileBytes` is refused from its size, never read (a sparse file here).
     func testAFileTooLargeIsRefusedUnread() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("hostile-\(UUID().uuidString).acs5")

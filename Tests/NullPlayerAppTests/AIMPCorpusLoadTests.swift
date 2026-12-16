@@ -81,14 +81,24 @@ final class AIMPCorpusLoadTests: XCTestCase {
     /// sweep and the census both diff against earlier output, which an order-dependent reader would
     /// make meaningless. Over the eight smallest skins: the property is the reader's, and the whole
     /// corpus (half a gigabyte of archives, gigabytes of pixels) read twice in a debug build was most
-    /// of a minute; the gate above reads every skin once.
+    /// of a minute; the gate above reads every skin once. The eight smallest the baseline records as
+    /// loading: one of them that no longer loads fails here too, rather than being passed over.
     func testLoadingIsDeterministic() throws {
-        let smallest = try Self.installedSkins().sorted {
+        let baseline = try Self.baseline()
+        let bySize = try Self.installedSkins().sorted {
             (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) ?? 0
                 < (try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) ?? 0
-        }.prefix(8)
+        }
+        var smallest: [URL] = []
+        for url in bySize where smallest.count < 8 {
+            if baseline[try Self.sha256(of: url)]?.outcome == .ok { smallest.append(url) }
+        }
         for url in smallest {
-            guard let first = try? AIMPSkinLoader.load(contentsOf: url) else { continue }
+            let first: AIMPSkin
+            do { first = try AIMPSkinLoader.load(contentsOf: url) } catch {
+                XCTFail("\(url.lastPathComponent) no longer loads: \(error)")
+                continue
+            }
             let second = try AIMPSkinLoader.load(contentsOf: url)
             XCTAssertEqual(Self.summary(first), Self.summary(second), "\(url.lastPathComponent) did not load identically twice")
         }

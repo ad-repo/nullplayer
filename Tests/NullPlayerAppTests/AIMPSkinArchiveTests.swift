@@ -29,6 +29,26 @@ final class AIMPSkinArchiveTests: XCTestCase {
         XCTAssertEqual(try archive.entry("schema.xml").map(archive.payload), Data("<schema/>".utf8))
     }
 
+    /// A scrambled body is unscrambled a chunk at a time as it inflates, never copied whole: one
+    /// whose stored stream spans several of the inflater's 64 KiB chunks, the key's phase carried
+    /// across each, reads back exactly. What opening it inflated is where the load's budget starts.
+    func testACS4BodyUnscramblesAcrossChunksAndChargesTheLoad() throws {
+        var seed: UInt32 = 1
+        let noise = Data((0..<200_000).map { _ -> UInt8 in seed = seed &* 1_664_525 &+ 1_013_904_223; return UInt8(seed >> 24) })
+        let body = Self.toc(["Noise.bin": noise])
+        var file = Array("ACS4".utf8) + [0x00] + Self.u32(450) + Self.scrambledMarker(at: 9)
+        file += Self.metadata(at: file.count)
+        file += Self.u32(body.count)
+        let stream = Self.zlib(body)
+        XCTAssertGreaterThan(stream.count, 3 << 16, "several chunks")
+        file += Self.scrambled(stream, at: file.count)
+        let archive = try AIMPSkinArchive.read(Data(file))
+
+        XCTAssertEqual(try archive.entry("noise.bin").map(archive.payload), noise)
+        XCTAssertEqual(archive.opened, body.count)
+        XCTAssertEqual(AIMPSkinDocuments(archive).inflated, body.count, "the budget starts with the body")
+    }
+
     func testACS3HeaderKinds() throws {
         let body = Self.toc(["MainFrame.xml": Data("<item/>".utf8)])
         // Kind 6: an engine version and the marker at 9, as `.acs4`; no inflated size.

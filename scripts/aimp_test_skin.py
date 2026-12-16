@@ -23,6 +23,8 @@ import json, os, struct, sys, zlib
 import xml.etree.ElementTree as ET
 
 def _quote(name):
+    if name in ('', '.', '..'):
+        raise ValueError(f'an entry named {name!r} cannot be a file')
     return name.replace('%', '%25').replace('/', '%2F').replace('\\', '%5C')
 
 def _unquote(name):
@@ -55,10 +57,20 @@ def read_acs4(data):
     name, author, about = meta.name(), meta.name(), meta.name()
     body = 17 + meta_len + 4
     raw = _xor(data[body:], key, body)
-    inflated = zlib.decompressobj(-15).decompress(raw[2:])
+    # Held to the engine's own limit (AIMPSkinPolicy.inflatedBytes, 1 GiB): a crafted body is not a bomb here either.
+    limit = 1 << 30
+    inflater = zlib.decompressobj(-15)
+    inflated = inflater.decompress(raw[2:], limit)
+    if inflater.unconsumed_tail:
+        raise ValueError(f'the body inflates past {limit} bytes')
+    if not inflater.eof:
+        raise ValueError('the body is a truncated zlib stream')
     toc = Reader(inflated)
     table = [(toc.name(), toc.u32(), toc.u32()) for _ in range(toc.u32())]
     blob = toc.at
+    for n, o, s in table:
+        if blob + o + s > len(inflated):
+            raise ValueError(f'{n} lies past the end of the body')
     entries = [(n, inflated[blob + o: blob + o + s]) for n, o, s in table]
     return {'name': name, 'author': author, 'description': about, 'version': version}, entries
 

@@ -103,8 +103,11 @@ if [ -z "$FAMILY" ]; then
 fi
 
 # --- quit first, THEN write: a running instance can write its own skin back ------------------
-pkill -x NullPlayer 2>/dev/null || true
-while pgrep -x NullPlayer >/dev/null; do sleep 0.3; done
+# A NullPlayer SwiftPM built, never the installed app (its executable is also `NullPlayer`).
+EXE='/\.build/.*/NullPlayer( |$)'
+pkill -f "$EXE" 2>/dev/null || true
+for _ in $(seq 40); do pgrep -f "$EXE" >/dev/null || break; sleep 0.25; done
+pkill -9 -f "$EXE" 2>/dev/null || true
 
 ARGS=(-uiMode "$FAMILY")
 # Compact Mode is restored from its own saved flag, not from Save State: left on, the launch hides
@@ -147,7 +150,7 @@ fi
 env ${ENVS[@]+"${ENVS[@]}"} ./scripts/kill_build_run.sh --debug --log "$LOG" \
   -- "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} >"$LOG.build" 2>&1 \
   || { echo "LAUNCH FAIL: build failed — tail $LOG.build"; tail -5 "$LOG.build"; exit 1; }
-PID=$(pgrep -x NullPlayer | head -1)
+PID=$(pgrep -nf "$EXE" || true)
 
 # --- confirm the skin actually loaded (every one of these fails silently otherwise) -----------
 confirmed() {
@@ -171,7 +174,7 @@ confirmed() {
   esac
 }
 for _ in $(seq 60); do
-  pgrep -x NullPlayer >/dev/null || { echo "LAUNCH FAIL: app exited — see $LOG"; exit 1; }
+  kill -0 "$PID" 2>/dev/null || { echo "LAUNCH FAIL: app exited — see $LOG"; exit 1; }
   if confirmed; then
     echo "LAUNCH PASS: $FAMILY skin '$NAME'  pid $PID  log $LOG"
     exit 0

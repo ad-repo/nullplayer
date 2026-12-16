@@ -36,7 +36,7 @@ mkdir -p "$(dirname "$OUT")"; SHOTS=$(cd "$(dirname "$OUT")" && pwd)
 [ -s "$OUT" ] || printf 'skin\twindow\tstep\tresult\tdetail\n' > "$OUT"
 "$R/skills/app-control/scripts/launch.sh" "$SKIN" ${APPARGS[@]+-- "${APPARGS[@]}"} >/dev/null 2>&1 </dev/null \
   || { echo "MATRIX $SKIN$TAG: LAUNCH FAIL"; exit 1; }
-PID=$(pgrep -x NullPlayer | head -1)
+PID=$(pgrep -nf '/\.build/.*/NullPlayer( |$)')   # what launch.sh started, never the installed app
 SAFE=${SKIN//[^A-Za-z0-9]/_}$TAG
 
 emit() { printf '%s\t%s\t%s\t%s\t%s\n' "$SKIN$TAG" "$1" "$2" "$3" "${4:-}" >> "$OUT"; }
@@ -55,9 +55,21 @@ closeaux() {
   sleep 1
 }
 checked() { osascript "$MENU" windowitems "$PID" 2>/dev/null </dev/null | awk -F'|' -v n="$1" '$2==n{print $4}'; }
-ax() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to $1" 2>/dev/null </dev/null; }
-minimized() { ax "get value of attribute \"AXMinimized\" of (every window whose name is \"$1\")" | grep -q true; }
-unminimize() { ax "set value of attribute \"AXMinimized\" of (every window whose name is \"$1\") to false" >/dev/null; sleep 1; }
+# The title (track and skin text) goes in as argv, never into the script's source.
+ax_minimized() {
+  osascript - "$PID" "$1" "$2" 2>/dev/null </dev/null <<'OSA'
+on run argv
+  set p to (item 1 of argv) as integer
+  set t to item 2 of argv
+  tell application "System Events" to tell (first process whose unix id is p)
+    if (item 3 of argv) is "get" then return (value of attribute "AXMinimized" of (every window whose name is t)) as text
+    set value of attribute "AXMinimized" of (every window whose name is t) to false
+  end tell
+end run
+OSA
+}
+minimized() { ax_minimized "$1" get | grep -q true; }
+unminimize() { ax_minimized "$1" set >/dev/null; sleep 1; }
 
 # open <menu index> <name>: toggles the item on, parks the new window at 200,200, echoes its id
 open() {

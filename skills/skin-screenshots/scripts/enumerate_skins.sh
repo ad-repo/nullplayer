@@ -6,9 +6,10 @@
 cd "$(dirname "$0")"
 EXCLUDE_FILE="${1:-../exclude.txt}"
 # The debug build you launched, never the installed app — see `app-control` Rule zero.
-PID="${NULLPLAYER_PID:-$(pgrep -x NullPlayer | head -1)}"
+# A NullPlayer SwiftPM built: the installed app's executable is also `NullPlayer`.
+PID="${NULLPLAYER_PID:-$(pgrep -f '/\.build/.*/NullPlayer( |$)' | head -1)}"
 if [ -z "$PID" ]; then echo "FAIL  NullPlayer is not running"; exit 1; fi
-if [ "$(pgrep -x NullPlayer | wc -l | tr -d ' ')" -gt 1 ]; then
+if [ -z "${NULLPLAYER_PID:-}" ] && [ "$(pgrep -f '/\.build/.*/NullPlayer( |$)' | wc -l | tr -d ' ')" -gt 1 ]; then
   echo "FAIL  more than one NullPlayer is running; set NULLPLAYER_PID to the debug build you launched"; exit 1
 fi
 export NULLPLAYER_PID="$PID"

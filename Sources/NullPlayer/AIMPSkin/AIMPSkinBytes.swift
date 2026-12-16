@@ -109,16 +109,20 @@ struct AIMPSkinBytes {
 enum AIMPSkinZlib {
     /// Inflated, at most `expected` bytes when the container declares a size (and exactly that many)
     /// and at most `AIMPSkinPolicy.inflatedBytes`. A header that is not zlib's throws `notZlib`;
-    /// a stream that does not inflate, `AM0008`.
-    static func inflate(_ zlib: Data, expected: Int?, name: String, notZlib: AIMPSkinDiagnosticCode = .entryUnreadable) throws -> Data {
-        let header = [UInt8](zlib.prefix(2))
+    /// a stream that does not inflate, `AM0008`. A stream still XORed (`.acs5` entries, an `.acs4`/
+    /// `.acs3` body) passes its `key` and the offset of its first byte (`AIMPSkinArchive.xor`): it is
+    /// unscrambled a chunk at a time as it inflates, never copied whole.
+    static func inflate(_ zlib: Data, expected: Int?, name: String, notZlib: AIMPSkinDiagnosticCode = .entryUnreadable,
+                        key: [UInt8] = [], keyOffset: Int = 0) throws -> Data {
+        var header = [UInt8](zlib.prefix(2))
+        header.withUnsafeMutableBytes { AIMPSkinArchive.xor($0, key: key, keyOffset: keyOffset) }
         guard header.count == 2, header[0] & 0x0F == 8, (Int(header[0]) << 8 | Int(header[1])) % 31 == 0 else {
             throw AIMPSkinFinding(notZlib, "\(name) is not a zlib stream.")
         }
-        return try deflated(zlib.dropFirst(2), expected: expected, name: name)
+        return try deflated(zlib.dropFirst(2), expected: expected, name: name, key: key, keyOffset: keyOffset + 2)
     }
 
-    private static func deflated(_ input: Data, expected: Int?, name: String) throws -> Data {
+    private static func deflated(_ input: Data, expected: Int?, name: String, key: [UInt8], keyOffset: Int) throws -> Data {
         let limit = min(expected ?? AIMPSkinPolicy.inflatedBytes, AIMPSkinPolicy.inflatedBytes)
         let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         defer { stream.deallocate() }
@@ -129,18 +133,29 @@ enum AIMPSkinZlib {
         let chunk = 1 << 16
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: chunk)
         defer { buffer.deallocate() }
+        // The input a chunk at a time, unscrambled here: the stream reads it from this copy.
+        let source = UnsafeMutablePointer<UInt8>.allocate(capacity: chunk)
+        defer { source.deallocate() }
         var output = Data()
         output.reserveCapacity(expected.map { min($0, limit) } ?? chunk)
         try input.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else {
-                throw AIMPSkinFinding(.entryUnreadable, "\(name) is empty.")
-            }
-            stream.pointee.src_ptr = base
-            stream.pointee.src_size = raw.count
+            var fed = 0
+            stream.pointee.src_ptr = UnsafePointer(source)
+            stream.pointee.src_size = 0
             while true {
+                if stream.pointee.src_size == 0, fed < raw.count {
+                    let count = min(chunk, raw.count - fed)
+                    let window = UnsafeMutableRawBufferPointer(start: source, count: count)
+                    window.copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[fed..<(fed + count)]))
+                    AIMPSkinArchive.xor(window, key: key, keyOffset: keyOffset + fed)
+                    stream.pointee.src_ptr = UnsafePointer(source)
+                    stream.pointee.src_size = count
+                    fed += count
+                }
                 stream.pointee.dst_ptr = buffer
                 stream.pointee.dst_size = chunk
-                let status = compression_stream_process(stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
+                let flags = fed == raw.count ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0
+                let status = compression_stream_process(stream, flags)
                 let produced = chunk - stream.pointee.dst_size
                 guard output.count + produced <= limit else {
                     throw AIMPSkinFinding(.inflatedTooLarge, "\(name) inflates past \(limit) bytes.")
@@ -149,7 +164,7 @@ enum AIMPSkinZlib {
                 switch status {
                 case COMPRESSION_STATUS_END:
                     return
-                case COMPRESSION_STATUS_OK where produced > 0 || stream.pointee.src_size > 0:
+                case COMPRESSION_STATUS_OK where produced > 0 || stream.pointee.src_size > 0 || fed < raw.count:
                     continue
                 default:
                     throw AIMPSkinFinding(.entryUnreadable, "\(name) does not inflate.")

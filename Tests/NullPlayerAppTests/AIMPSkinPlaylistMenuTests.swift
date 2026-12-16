@@ -28,8 +28,14 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertEqual(lists.playlistSelection, [])
         XCTAssertNil(lists.playlistAnchor)
         lists.select(3)
-        lists.setSearch(.playlist, "x")
-        XCTAssertEqual(lists.playlistSelection, [], "a search clears the selection")
+        lists.select(5, toggling: true)
+        lists.setSearch(.playlist, "x", shown: [0, 5, 6])
+        XCTAssertEqual(lists.playlistSelection, [5], "a chosen row the search hides is no longer chosen; one it shows stays")
+        XCTAssertEqual(lists.playlistAnchor, 5)
+        lists.setSearch(.playlist, "xy", shown: [6])
+        XCTAssertEqual(lists.playlistSelection, [])
+        XCTAssertNil(lists.playlistAnchor)
+        XCTAssertNil(lists.playlistFocus)
     }
 
     func testTheMenuActsOnTheSelectionAndARightClickedRowJoinsIt() throws {

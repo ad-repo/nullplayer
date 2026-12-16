@@ -54,6 +54,9 @@ struct AIMPSkinArchive: Sendable {
     var isAIMP3: Bool { format == .acs3 && mainINI != nil }
     /// Keyed by lowercased name: AIMP resolves names case-insensitively.
     let entries: [String: Entry]
+    /// What opening the archive inflated or copied out (an `.acs4`/`.acs3`/`ACSP` body, `main.ini`,
+    /// `preview.bmp`): where the load's inflation budget starts (`AIMPSkinDocuments.inflated`).
+    private(set) var opened: Int
     private let storage: Data
     private let key: [UInt8]
 
@@ -65,32 +68,46 @@ struct AIMPSkinArchive: Sendable {
         case .plain(let range):
             return storage.subdata(in: (storage.startIndex + range.lowerBound)..<(storage.startIndex + range.upperBound))
         case .scrambled(let range, let inflatedSize):
-            var bytes = storage.subdata(in: (storage.startIndex + range.lowerBound)..<(storage.startIndex + range.upperBound))
+            let stored = storage[(storage.startIndex + range.lowerBound)..<(storage.startIndex + range.upperBound)]
+            if let inflatedSize {
+                return try AIMPSkinZlib.inflate(stored, expected: inflatedSize, name: entry.name, key: key, keyOffset: range.lowerBound)
+            }
+            var bytes = Data(stored)
             bytes.withUnsafeMutableBytes { Self.xor($0, key: key, keyOffset: range.lowerBound) }
-            guard let inflatedSize else { return bytes }
-            return try AIMPSkinZlib.inflate(bytes, expected: inflatedSize, name: entry.name)
+            return bytes
         }
     }
 
     /// `meta` nil for a container with no metadata block (AIMP 3.0's `.acs3`, AIMP 2's `.acs`): its
     /// credits are `main.ini`'s, its preview `preview.bmp`.
-    private init(format: Format, meta: Meta?, entries: [String: Entry], storage: Data, key: [UInt8]) throws {
+    private init(format: Format, meta: Meta?, entries: [String: Entry], storage: Data, key: [UInt8], opened: Int = 0) throws {
         self.format = format
         self.entries = entries
         self.storage = storage
         self.key = key
+        self.opened = opened
         (name, author, about, preview) = (meta?.name ?? "", meta?.author ?? "", meta?.about ?? "", meta?.preview)
         if entry(AIMPFormRole.mainForm + ".xml") == nil, let ini = entry("main.ini") {
             do {
-                mainINI = try INIFile(aimpUTF16: payload(ini), name: ini.name)
-            } catch let finding as AIMPSkinFinding {
+                mainINI = try INIFile(aimpUTF16: openingPayload(ini), name: ini.name)
+            } catch let finding as AIMPSkinFinding where finding.code != .inflatedTooLarge {
                 throw AIMPSkinFinding(.noMainForm, "No form: \(finding.message)")
             }
         }
         if meta == nil {
             (name, author) = (mainINI?["FILE", "SkinName"] ?? "", mainINI?["FILE", "Author"] ?? "")
-            preview = try entry("preview.bmp").map(payload)
+            if let bitmap = entry("preview.bmp") { preview = try openingPayload(bitmap) }
         }
+    }
+
+    /// `entry`'s bytes, read as the archive opens: charged to `opened` from its declared size first,
+    /// and refused past the load's inflation budget (AM0005) before a byte is inflated.
+    private mutating func openingPayload(_ entry: Entry) throws -> Data {
+        opened += entry.declaredSize
+        guard opened <= AIMPSkinPolicy.loadInflatedBytes else {
+            throw AIMPSkinFinding(.inflatedTooLarge, "\(entry.name) takes the opened archive past \(AIMPSkinPolicy.loadInflatedBytes) bytes.")
+        }
+        return try payload(entry)
     }
 
     /// An archive of plain entries, each a range of `storage` (AIMP 2's `ACSP` body), credited by
@@ -98,7 +115,7 @@ struct AIMPSkinArchive: Sendable {
     init(acsp entries: [(name: String, range: Range<Int>)], header: (name: String, author: String), storage: Data) throws {
         var table: [String: Entry] = [:]
         for entry in entries { Self.file(Entry(name: entry.name, location: .plain(entry.range)), in: &table) }
-        try self.init(format: .acsp, meta: nil, entries: table, storage: storage, key: [])
+        try self.init(format: .acsp, meta: nil, entries: table, storage: storage, key: [], opened: storage.count)
         if !header.name.isEmpty { (name, author) = header }
     }
 
@@ -215,10 +232,9 @@ struct AIMPSkinArchive: Sendable {
         guard body + 2 < data.count else {
             throw AIMPSkinFinding(.notAnArchive, "The .\(format.rawValue) body is missing.")
         }
-        var zlib = data.subdata(in: (data.startIndex + body)..<data.endIndex)
-        zlib.withUnsafeMutableBytes { xor($0, key: key, keyOffset: body) }
-        let inflated = try AIMPSkinZlib.inflate(zlib, expected: inflatedSize, name: "the .\(format.rawValue) body", notZlib: .notAnArchive)
-        return try archive(format, meta: meta, body: inflated)
+        let inflated = try AIMPSkinZlib.inflate(data[(data.startIndex + body)...], expected: inflatedSize,
+                                                name: "the .\(format.rawValue) body", notZlib: .notAnArchive, key: key, keyOffset: body)
+        return try archive(format, meta: meta, body: inflated, opened: inflated.count)
     }
 
     /// XORs `bytes` with `key`, byte `i` taking key byte `(keyOffset + i) % key.count`. Eight bytes at
@@ -246,7 +262,7 @@ struct AIMPSkinArchive: Sendable {
     }
 
     /// The table of contents and blob of an `.acs4`/`.acs3` zlib body.
-    private static func archive(_ format: Format, meta: Meta?, body: Data) throws -> AIMPSkinArchive {
+    private static func archive(_ format: Format, meta: Meta?, body: Data, opened: Int) throws -> AIMPSkinArchive {
         var toc = AIMPSkinBytes(body, code: .entryOutOfBounds)
         let count = try entryCount(toc.u32())
         var table: [(String, Int, Int)] = []
@@ -263,7 +279,7 @@ struct AIMPSkinArchive: Sendable {
             }
             file(Entry(name: name, location: .plain(start..<(start + size))), in: &entries)
         }
-        return try AIMPSkinArchive(format: format, meta: meta, entries: entries, storage: body, key: [])
+        return try AIMPSkinArchive(format: format, meta: meta, entries: entries, storage: body, key: [], opened: opened)
     }
 
     /// `.acs4proj`: the `.acs4` header (the marker unscrambled), the metadata, then a u32 count and
