@@ -65,13 +65,10 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 
 Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
 one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
-item n of *Open for the maintainer*. Blocks 3–4 are cheap and independent; 8 and 9 each close on one
+item n of *Open for the maintainer*. Block 4 is cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
-2. **Text the host formats** (`AIMPSkinFormat`, `AIMPSkinTemplate`, `AIMPSkinLanguage`): closed
-   (77, 85, 14 and 74 as A106–A109, 2026-12-14).
-3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 66, 68 and
-   70 closed as A110–A112, and what they left, 126 and 127, as A113–A114 (2026-12-15). Left: 96
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 96
    (`prvPlayerState.Action`).
 4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
    one capture.
@@ -85,10 +82,8 @@ corpus render sweep for the whole batch, not one sweep per row.
    scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
 8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 18, 43,
    28, 119–124. Every row is "no capture-matched window further from AIMP": land them together
-   behind one sweep, run with the maintainer's go-ahead. Closed as A97–A104 (2026-12-13), each
-   checked on its named skins: 58, 59, 33, 65, 37, 41, 15, 55.
+   behind one sweep, run with the maintainer's go-ahead.
 9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115.
-   Closed as A82–A92, its input half (34, 32, 40) as A93–A95, and 113 as A96 (2026-12-13).
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57, M4.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
@@ -100,7 +95,7 @@ corpus render sweep for the whole batch, not one sweep per row.
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
 under Wine: 20, 27, 57, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
 the Mac is unlocked.
-Batch them into one shot list and one Wine run before starting blocks 3, 5, 6 and 9.
+Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
@@ -282,7 +277,8 @@ Rows 75 onward are measured by the static feature index over the 797-skin corpus
     Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B
     repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
     `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
-### Measured against AIMP 5.40 (77–85, 89, 91)
+
+### Measured against AIMP 5.40 (78–83, 89, 91)
 
 Rows 77–85 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
 `scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
