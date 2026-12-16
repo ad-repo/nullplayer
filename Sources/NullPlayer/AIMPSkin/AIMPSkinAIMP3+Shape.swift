@@ -281,7 +281,7 @@ extension AIMPSkinAIMP3 {
                            fixedWidth: Bool = false, fixedHeight: Bool = false) -> AIMPSkinItem.Layout {
             AIMPSkinItem.Layout(isTabbedGroup: false, dock: dock, level: level, margins: margins, size: nil, sizeMinimal: sizeMinimal,
                                 sizeMaximal: sizeMaximal, autoHide: false, autoHideThreshold: nil, autoSize: autoSize, isRow: true,
-                                savedShown: shown, fixedWidth: fixedWidth, fixedHeight: fixedHeight)
+                                savedShown: shown, fixedWidth: fixedWidth, fixedHeight: fixedHeight, splitter: nil)
         }
 
         static func place(anchors: [Int], margins: [Int], size: CGSize) -> AIMPPlacement.Info {

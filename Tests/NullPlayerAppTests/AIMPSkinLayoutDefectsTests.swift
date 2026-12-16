@@ -637,7 +637,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// between their split view's library and playlist. Without it Bliss's caption was 907 wide, its
     /// switcher hidden, and its first re-measure switched it to the 42-px taller classic caption. A4
     /// opens 2 px shorter than AIMP's (tasks/AIMP_TASKS.md row 110); this holds the sizes NullPlayer gives now.
-    func testAnAutoHidePartTakesNoRoomInTheLeastSize() throws {
+    func testAnAutoHidePartAndASplitterSetTheLeastSize() throws {
         for (name, size) in [("A4.acs5", CGSize(width: 428, height: 514)), ("Bliss Dark SMod.acs4", CGSize(width: 920, height: 565)),
                              ("Green meadow v1.0.5.acs4", CGSize(width: 911, height: 555))] {
             XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name)), size, name)

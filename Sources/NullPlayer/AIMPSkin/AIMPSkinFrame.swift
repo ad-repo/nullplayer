@@ -56,7 +56,8 @@ struct AIMPSkinFrame: Sendable {
         return hints.last { $0.rect.contains(point) && !clickable.contains($0.control) }?.text
     }
 
-    /// The colour drawn at `point`, `0xAARRGGBB` (alpha not premultiplied out); nil off the image.
+    /// The colour drawn at `point`, `0xAARRGGBB`; nil off the image. Opaque pixels only: a translucent
+    /// pixel's RGB comes back premultiplied by its alpha, as the image holds it.
     func colour(at point: CGPoint) -> UInt32? {
         let x = Int(point.x * scale), y = Int(point.y * scale)
         guard x >= 0, y >= 0, x < image.width, y < image.height, let pixel = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return nil }

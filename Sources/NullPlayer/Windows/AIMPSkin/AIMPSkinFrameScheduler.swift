@@ -89,30 +89,33 @@ final class AIMPSkinFrameScheduler {
             hoverRects = frame.namedRects.filter { hoverSources.contains($0.key) }
             var rows: Int?
             var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
-            var largest: CGFloat = -1
-            var largestRect = CGRect.null
+            // The largest target so far: its area, and its rect (`.zero` until one is seen, so the
+            // sample below never reads a null rect; an area is only set once a target is).
+            var largest: (area: CGFloat, rect: CGRect) = (-1, .zero)
             for target in frame.targets {
                 switch target.kind {
                 case .playlist(let shown) where rows == nil: rows = shown.visible
                 case .libraryArea(let colours):
                     let size = target.rect.width * target.rect.height
-                    if size > largest { largestRect = target.rect }
-                    let chosen = size > largest ? colours : area?.colours ?? colours
-                    largest = max(largest, size)
+                    let chosen = size > largest.area ? colours : area?.colours ?? colours
+                    if size > largest.area { largest = (size, target.rect) }
                     area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
                 default: break
                 }
             }
             playlistRows = rows
-            // A fill the skin names but leaves clear or translucent shows the pane behind the lists; the
-            // browser, which covers the union and the skin's keys inside it, wears the colour the frame
-            // shows mid-list, opaque.
-            if let shown = area, shown.colours.sources.fill != nil, (shown.colours.fill.map { $0 >> 24 < 0xFF } ?? true),
-               let drawn = frame.colour(at: CGPoint(x: largestRect.midX, y: largestRect.midY)), drawn >> 24 == 0xFF {
-                libraryArea = (shown.rect, shown.colours.filled(as: drawn))
-            } else {
-                libraryArea = area
-            }
+            libraryArea = area.map { Self.opaqueLibraryArea($0, frame: frame, sampleAt: largest.rect) }
+        }
+
+        /// A fill the skin names but leaves clear or translucent shows the pane behind the lists; the
+        /// browser, which covers the union and the skin's keys inside it, wears the colour the frame
+        /// shows at `sampleAt` (the largest list), when that is opaque. Otherwise `area` as it is.
+        private static func opaqueLibraryArea(_ area: (rect: CGRect, colours: AIMPSkinControl.Library), frame: AIMPSkinFrame,
+                                              sampleAt: CGRect) -> (rect: CGRect, colours: AIMPSkinControl.Library) {
+            guard area.colours.sources.fill != nil, area.colours.fill.map({ $0 >> 24 < 0xFF }) ?? true,
+                  let drawn = frame.colour(at: CGPoint(x: sampleAt.midX, y: sampleAt.midY)), drawn >> 24 == 0xFF
+            else { return area }
+            return (area.rect, area.colours.filled(as: drawn))
         }
     }
 

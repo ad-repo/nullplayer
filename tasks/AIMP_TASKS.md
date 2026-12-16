@@ -140,7 +140,7 @@ CodeRabbit round left.
 110. **A4 opens 2 px shorter than AIMP's** (found by the A77 review, 2026-12-12). AIMP 5.40 opens A4
     at 428x516; NullPlayer's `naturalSize` gives 428x514 (the window 424x504). Why is not found.
     (Bliss Dark SMod's and Green meadow's 1 px was their split view's splitter, settled
-    2026-12-16.) **Done when** A4's least is 428x516 and `testAnAutoHidePartTakesNoRoomInTheLeastSize`
+    2026-12-16.) **Done when** A4's least is 428x516 and `testAnAutoHidePartAndASplitterSetTheLeastSize`
     updated.
 114. **Empty cover slots A86's rule leaves wrong** (2026-12-13). With no artwork:
     AIMPshield's slot shows, in AIMP 5.40, an olive plate with a small logo and no PRESS arrow,

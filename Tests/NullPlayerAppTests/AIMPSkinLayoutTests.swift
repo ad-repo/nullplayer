@@ -82,13 +82,13 @@ final class AIMPSkinLayoutTests: XCTestCase {
         let late = try item("<property name=\"AlignmentLevel\" value=\"2\"/><property name=\"AlignmentMargins\" value=\"10,0,0,0\"/>")
         let grows = try item("<property name=\"AlignmentLevel\" value=\"1\"/>")
         let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, late, grows].map(AIMPSkinItem.Layout.init),
-                                       vertical: false)
+                                       vertical: false, gap: 0)
 
         XCTAssertEqual(slots[0], CGRect(x: 0, y: 0, width: 100, height: 50), "a fixed group keeps its width (Office 2016's ribbon)")
         XCTAssertEqual(slots[2], CGRect(x: 100, y: 0, width: 95, height: 50), "the growing ones split the rest, in AlignmentLevel order")
         XCTAssertEqual(slots[1], CGRect(x: 195, y: 0, width: 105, height: 50), "margins included in the slot")
         let stacked = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 50, height: 200), among: [grows, grows].map(AIMPSkinItem.Layout.init),
-                                         vertical: true)
+                                         vertical: true, gap: 0)
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
 
@@ -96,18 +96,18 @@ final class AIMPSkinLayoutTests: XCTestCase {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.
         let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 420, height: 50), among: [free, free].map(AIMPSkinItem.Layout.init), vertical: false,
-                                          minimums: [400, 0])
+                                          minimums: [400, 0], gap: 0)
         XCTAssertEqual(slots.map(\.width), [410, 10], "the content minimum, then the rest evenly")
     }
 
     func testDockedChildrenAddUp() {
         let bar = CGSize(width: 300, height: 20), panel = CGSize(width: 50, height: 100), list = CGSize(width: 200, height: 80)
         let docked: [(dock: AIMPSkinDock?, size: CGSize)] = [(.top, bar), (.left, panel), (.client, list), (nil, bar)]
-        XCTAssertEqual(AIMPSkinAlignment.aggregate(docked, clients: .share(row: true)), CGSize(width: 300, height: 140),
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(docked, clients: .share(row: true, gap: 0)), CGSize(width: 300, height: 140),
                        "bars and undocked items stack over the panels beside the client")
         let clients: [(dock: AIMPSkinDock?, size: CGSize)] = [(.client, panel), (.client, list)]
-        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: true)), CGSize(width: 250, height: 100), "along the row")
-        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: false)), CGSize(width: 200, height: 180), "down it")
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: true, gap: 0)), CGSize(width: 250, height: 100), "along the row")
+        XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .share(row: false, gap: 0)), CGSize(width: 200, height: 180), "down it")
         XCTAssertEqual(AIMPSkinAlignment.aggregate(clients, clients: .overlap), CGSize(width: 200, height: 100), "as alternatives")
     }
 

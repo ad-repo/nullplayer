@@ -123,7 +123,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         let fixedHeight: Bool
         /// A `LayoutSplitView`'s `TextureSplitter`: the picture AIMP draws between its clients, which
         /// takes its width (its height, down a column) between each two.
-        var splitter: String? = nil
+        let splitter: String?
 
         /// Whether its size follows what it holds; measuring the `least` a form takes, a client's
         /// still counts, its size being its parent's (Unsquareable's six cover sizes, one shown at a
@@ -214,10 +214,10 @@ enum AIMPSkinColor: Sendable, Equatable {
     init?(_ property: AIMPNode?) {
         guard let property else { return nil }
         if let argb = Self.number(property) {
-            // Delphi's `clNone` ($1FFFFFFF) is no colour in an ARGB skin too, not a 12% white: AIMP 5.40
+            // Delphi's `clNone` ($1FFFFFFF) and `clDefault` are no colour in an ARGB skin too, not a 12% white: AIMP 5.40
             // draws no fill for Bliss Dark SMod's library `ColorContent`, its list the pane behind.
             let raw = UInt32(truncatingIfNeeded: argb)
-            self = .argb(raw == Self.delphiNone ? 0 : raw)
+            self = .argb(AIMPSkinColor.isNoColour(raw) ? 0 : raw)
         } else if let name = property.reference {
             self = .resource(name)
         } else {
