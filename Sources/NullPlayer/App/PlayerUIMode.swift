@@ -36,9 +36,21 @@ enum PlayerUIControllerFamily: CaseIterable {
         let runsWalEngine: Bool
         let sizesOwnMainWindow: Bool
         let placeTrace: PlaceTrace
+        /// The Match Main Window Width setting applies to this family's native windows.
+        var followsMatchWidthSetting: Bool = true
+        /// Every docked window is clamped under the screen top, not only the ones carried above the dragged window.
+        var clampsEveryDockedWindow: Bool = false
+        /// The family's player has a Record key (AIMP's `acPlayerRadioCapture`).
+        var hasRecordKey: Bool = false
+        /// Its windows' content may inset their docking frame (`DockingInsetProviding`); no other family's does.
+        var hasDockingInsets: Bool = false
     }
 
     private static let walPlaceTrace = PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
+    private static let wmpPlaceTrace = PlaceTrace(flag: "WMP_PLACE_TRACE", tag: "wmp")
+    private static let audionPlaceTrace = PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion")
+    private static let soniquePlaceTrace = PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique")
+    private static let aimpPlaceTrace = PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp")
 
     private var traits: Traits {
         switch self {
@@ -57,25 +69,27 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .wmp:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: true, runsWalEngine: false,
-                          sizesOwnMainWindow: true, placeTrace: PlaceTrace(flag: "WMP_PLACE_TRACE", tag: "wmp"))
+                          sizesOwnMainWindow: true, placeTrace: Self.wmpPlaceTrace)
         case .audion:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion"))
+                          sizesOwnMainWindow: false, placeTrace: Self.audionPlaceTrace)
         case .sonique:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique"))
+                          sizesOwnMainWindow: false, placeTrace: Self.soniquePlaceTrace)
         case .aimp:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: true, placeTrace: PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp"))
+                          sizesOwnMainWindow: true, placeTrace: Self.aimpPlaceTrace,
+                          followsMatchWidthSetting: false, clampsEveryDockedWindow: true, hasRecordKey: true,
+                          hasDockingInsets: true)
         // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback:
         // it brings no runtime of its own.
         case .cube:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: true,
-                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace)
+                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace, followsMatchWidthSetting: false)
         }
     }
 
@@ -109,6 +123,22 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// (`WindowManager.nativeWindowDefaultWidth`), as they did before AIMP.
     var offersMatchMainWindowWidth: Bool { traits.offersMatchMainWindowWidth }
 
+    /// Whether the Match Main Window Width setting sizes this family's native windows beside its
+    /// main window. Not the cube (its window is its turning square) nor AIMP (its deck is an arbitrary
+    /// canvas); every other family follows it, as Classic always has.
+    var followsMatchWidthSetting: Bool { traits.followsMatchWidthSetting }
+
+    /// Every docked window is clamped under the screen top (`WindowManager.applySnapping`), not only
+    /// those carried above the dragged one: AIMP windows' top margins differ.
+    var clampsEveryDockedWindow: Bool { traits.clampsEveryDockedWindow }
+
+    /// Has a Record key, so its player's context menu and the menu bar's Playback menu carry Recording.
+    var hasRecordKey: Bool { traits.hasRecordKey }
+
+    /// Its windows' content may inset the frame they dock by (`WindowManager.dockingInsets(of:)`). Only AIMP's:
+    /// a window of another family, left with an AIMP content view during a switch, docks by its frame.
+    var hasDockingInsets: Bool { traits.hasDockingInsets }
+
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
     /// own, or the cube's front face.
@@ -128,9 +158,15 @@ enum PlayerUIControllerFamily: CaseIterable {
     struct PlaceTrace {
         let flag: String
         let tag: String
+        /// Whether the flag is set (`<flag>=1`), read once when the trace is made: each family's trace is
+        /// a static, so the environment is not read on every placement.
+        let isOn: Bool
 
-        /// Whether the flag is set (`<flag>=1`).
-        var isOn: Bool { ProcessInfo.processInfo.environment[flag] == "1" }
+        init(flag: String, tag: String) {
+            self.flag = flag
+            self.tag = tag
+            isOn = ProcessInfo.processInfo.environment[flag] == "1"
+        }
     }
 }
 

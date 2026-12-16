@@ -665,3 +665,11 @@ struct WaveformSource: Equatable {
         cueEndOffset = track.cueEndOffset
     }
 }
+
+extension AIMPSkinMainWindowController: SkinLibraryBrowseProviding {
+    /// The browse mode of the skin's own library lists, while the skin draws them.
+    var libraryBrowseMode: Int? {
+        get { drawsSurface(.library) ? libraryHost.browseModeRawValue : nil }
+        set { if drawsSurface(.library) { libraryHost.browseModeRawValue = newValue } }
+    }
+}

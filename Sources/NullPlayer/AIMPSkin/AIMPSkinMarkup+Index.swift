@@ -188,7 +188,7 @@ extension AIMPSkinIndex {
         let entries = schema?.child("forms")?.children("form") ?? []
         func entry(_ name: String) -> AIMPNode? { entries.first { $0["name"] == name } }
         func number(_ node: AIMPNode?, _ name: String) -> Double? {
-            node?.properties[name]?.reference.flatMap(Double.init).flatMap(Self.sizingEdge)
+            node?.number(name).flatMap(Self.sizingEdge)
         }
         func made(_ edge: Double?, _ entry: AIMPNode?) -> Sizing? {
             guard let edge else { return nil }

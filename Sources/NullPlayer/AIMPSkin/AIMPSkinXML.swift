@@ -43,6 +43,9 @@ struct AIMPNode: Sendable {
 
     func child(_ tag: String) -> AIMPNode? { children.first { $0.tag == tag } }
 
+    /// The `reference` of the property `name`, read as a number: nil when it is absent or not one.
+    func number(_ name: String) -> Double? { properties[name]?.reference.flatMap(Double.init) }
+
     /// Every descendant, depth first, self included.
     func descendants() -> [AIMPNode] { [self] + children.flatMap { $0.descendants() } }
 

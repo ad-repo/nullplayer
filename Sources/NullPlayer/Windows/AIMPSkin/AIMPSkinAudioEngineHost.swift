@@ -21,7 +21,7 @@ final class AIMPSkinAudioEngineHost {
     let engine: AudioEngine
     /// A background fetch finished, or the library's scan or the appearance changed: the host has
     /// more to show.
-    private let onBackgroundUpdate: () -> Void
+    let onBackgroundUpdate: () -> Void
     private var scanObserver: NSObjectProtocol?
     private var appearanceObserver: NSKeyValueObservation?
     private var equalizerObserver: NSObjectProtocol?
@@ -34,46 +34,29 @@ final class AIMPSkinAudioEngineHost {
     private var tracksStarted = 0
     private var tracksFinished = 0
     /// What only the library knows of the playing track, by its id.
-    private var detailsTrack: Track.ID?
+    var detailsTrack: Track.ID?
     /// The preset name last matched, keyed by the preamp and bands it was matched against: a tick
     /// reads the EQ, and matches presets again only when it has moved.
     private var eqPresetMemo: (preamp: Float, gains: [Float], name: String)?
     /// A band announcement is queued (`announceEQChange`), so a batch of band writes posts once.
     private var eqAnnouncePending = false
-    private var details: Details?
-
-    /// The playing track as the library and the file system know it.
-    private struct Details {
-        var year = 0
-        var size: Int64 = 0
-        var rating: Int?
-        var playCount: Int?
-        var lastPlayed: Date?
-        var trackNumber = 0
-        var discNumber = 0
-        var created: Date?
-        var modified: Date?
-        /// The file's own tags no `Track` carries (`%Composer`, `%Comment`, `%BPM`, `%Publisher`).
-        var tags = AIMPSkinPlayerSnapshot.Tags()
-        /// Whether the library knew the track; a file it did not is looked up again after a scan.
-        var inLibrary = false
-    }
+    var details: Details?
 
     /// The playlist's rows, and which build of them they are; `playlistDirty` until rebuilt after a change.
-    private var playlistDirty = true
-    private var playlistRows = AIMPSkinPlayerSnapshot.Playlist()
+    var playlistDirty = true
+    var playlistRows = AIMPSkinPlayerSnapshot.Playlist()
     /// The tracks behind `playlistRows`, in order: two tracks whose rows read the same (one file
     /// queued twice) swapping places is a new build, so a row chosen by index is not kept.
-    private var playlistIDs: [Track.ID] = []
-    private var playlistTextCache: [PlaylistKey: (title: String, seconds: Int)] = [:]
-    private var fileSizes: [URL: Int64] = [:]
+    var playlistIDs: [Track.ID] = []
+    var playlistTextCache: [PlaylistKey: (title: String, seconds: Int)] = [:]
+    var fileSizes: [URL: Int64] = [:]
     /// Files whose size the background queue is reading now.
-    private var sizing: Set<URL> = []
+    var sizing: Set<URL> = []
     /// Files whose size could not be read, not asked again until the playlist next changes.
-    private var unreadableSizes: Set<URL> = []
+    var unreadableSizes: Set<URL> = []
     /// Moves with each playlist change: a read that fails after a change it started before is
     /// tried again, as that change asked, rather than kept as unreadable.
-    private var playlistChanges = 0
+    var playlistChanges = 0
 
     private var mutedVolume: Float?
     /// Where the skin's effect knobs were left.
@@ -285,27 +268,6 @@ final class AIMPSkinAudioEngineHost {
         }
     }
 
-    /// A file's composer, comment, BPM and publisher, in the library scan's one read of its tags.
-    /// Reads the file: off main.
-    nonisolated static func tags(of url: URL) -> AIMPSkinPlayerSnapshot.Tags {
-        var read = LibraryTrack(url: url)
-        MediaLibrary.parseMetadata(for: &read)
-        return .init(composer: read.composer ?? "", comment: read.comment ?? "", bpm: read.bpm ?? 0, publisher: read.publisher ?? "")
-    }
-
-    /// The playing track's library details are looked up again, after its rating changed.
-    func reloadPlayingDetails() {
-        detailsTrack = nil
-        playbackDidChange()
-    }
-
-    /// A library lookup for the playing track that found nothing is made again (`playbackDidChange`).
-    private func retryMissingDetails() {
-        guard details?.inLibrary != true, detailsTrack != nil else { return }
-        detailsTrack = nil
-        playbackDidChange()
-    }
-
     /// What tells one playback from the next: the file, and for a cue sheet's track where it starts
     /// in it, as crossing a cue boundary plays on in the same file.
     private struct PlayedTrack: Equatable {
@@ -322,73 +284,8 @@ final class AIMPSkinAudioEngineHost {
     /// volume moved anywhere else (the arrow keys, `MainWindowKeys.stepVolume`) ends it.
     private var heldMute: Float? { engine.volume == 0 ? mutedVolume : nil }
 
-    /// The playlist, a track's tags, or Show Artist / Show Album changed: the rows are rebuilt at
-    /// the next `refreshPlaylist`, once for a burst of changes.
-    func playlistChanged() {
-        playlistDirty = true
-        // A size that could not be read (a volume away) is tried again on the next change.
-        unreadableSizes = []
-        playlistChanges += 1
-    }
-
-    /// Rebuilds the rows if the playlist changed since the last time, before a snapshot is taken.
-    /// Each track's text is made once per key, so a change costs only the tracks it brings in;
-    /// local files' sizes (for the totals) are read on the background queue and fill in after.
-    func refreshPlaylist() {
-        guard playlistDirty else { return }
-        playlistDirty = false
-        let fields = PlaylistRowFields.current
-        var texts: [PlaylistKey: (title: String, seconds: Int)] = [:]
-        var unsized: [URL] = []
-        let rows = engine.playlist.map { track -> AIMPSkinPlayerSnapshot.Playlist.Row in
-            let key = PlaylistKey(track, fields: fields)
-            let text = texts[key] ?? playlistTextCache[key] ?? (fields.text(for: track),
-                                                                track.duration.map(Self.seconds) ?? 0)
-            texts[key] = text
-            let bytes = fileSizes[track.url]
-            if bytes == nil, track.url.isFileURL, !unreadableSizes.contains(track.url) { unsized.append(track.url) }
-            // Grouped as AIMP groups a playlist by default: by the file's folder; a stream by its album.
-            let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : track.album ?? ""
-            return .init(title: text.title, seconds: text.seconds, bytes: bytes ?? 0, group: group,
-                         codec: track.url.pathExtension.uppercased(), sampleRate: track.sampleRate ?? 0, bitrate: track.bitrate ?? 0)
-        }
-        playlistTextCache = texts
-        // A rebuild that changes nothing (a track change re-reads every row) is the same playlist.
-        let ids = engine.playlist.map(\.id)
-        if rows != playlistRows.rows || ids != playlistIDs {
-            playlistRows = .init(rows: rows, generation: playlistRows.generation + 1,
-                                 order: playlistRows.order + (ids != playlistIDs ? 1 : 0))
-            playlistIDs = ids
-        }
-        guard !unsized.isEmpty else { return }
-        let pending = unsized.filter { sizing.insert($0).inserted }
-        guard !pending.isEmpty else { return }
-        let change = playlistChanges
-        Self.background.async { [weak self] in
-            let sizes = pending.map { url in
-                (url, ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value)
-            }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    // A playlist change since the reads began asked for failed ones again (a volume
-                    // come back): they are read again now, not kept as unreadable.
-                    let superseded = change != self.playlistChanges
-                    for (url, size) in sizes {
-                        // A failed read is not a zero-byte file: not kept, so a later change reads it again.
-                        if let size { self.fileSizes[url] = size } else if !superseded { self.unreadableSizes.insert(url) }
-                        self.sizing.remove(url)
-                    }
-                    guard sizes.contains(where: { $0.1 != nil }) || superseded else { return }
-                    self.playlistDirty = true
-                    self.onBackgroundUpdate()
-                }
-            }
-        }
-    }
-
     /// File-system reads and library lookups, in order, off the main thread.
-    private static let background = DispatchQueue(label: "com.nullplayer.aimp-host", qos: .utility)
+    static let background = DispatchQueue(label: "com.nullplayer.aimp-host", qos: .utility)
 
     /// A `PeppyMeterLevelModel` level, 0–100 (dB-linear above its `floor`), as the host's 0–1, which
     /// `pin` scales to AIMP's linear 0–145, where 100 is a meter's 0 dB mark: the level's dBFS
@@ -398,28 +295,6 @@ final class AIMPSkinAudioEngineHost {
         guard volume > 0 else { return 0 }
         let amplitude = pow(10, PeppyMeterLevels.dbfs(fromVolume: volume, floor: floor) / 20)
         return min(1, amplitude * 250 / 145)
-    }
-
-    private struct PlaylistKey: Hashable {
-        var id: Track.ID
-        var title: String
-        var artist: String?
-        var album: String?
-        var duration: TimeInterval?
-        var video: Bool
-        var showArtist: Bool
-        var showAlbum: Bool
-
-        init(_ track: Track, fields: PlaylistRowFields) {
-            id = track.id
-            title = track.title
-            artist = track.artist
-            album = track.album
-            duration = track.duration
-            video = track.mediaType == .video
-            showArtist = fields.showArtist
-            showAlbum = fields.showAlbum
-        }
     }
 
     /// Runs a command; `window` is the skin's, for the window actions. An AIMP action NullPlayer

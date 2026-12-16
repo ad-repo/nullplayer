@@ -17,8 +17,13 @@ final class AIMPSkinWindowContent: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// The skin's soft-shadow margin: the window docks by what its visible edges leave (`DockingInsetProviding`).
+    var dockingInsets: NSEdgeInsets { skin.dockingInsets }
+
     /// Clicks are the skin's alone: where it lets one through (a transparent pixel) the window does too.
     override func hitTest(_ point: NSPoint) -> NSView? {
         skin.hitTest(convert(point, from: superview))
     }
 }
+
+extension AIMPSkinWindowContent: DockingInsetProviding {}

@@ -60,7 +60,7 @@ extension SkinFileCatalogue {
     /// one clears the selection.
     func removeSkin(named name: String) async throws {
         guard let skin = skin(named: name) else { throw SkinFileCatalogueError.notInstalled(family: Self.family, name: name) }
-        for file in Self.skinFilesByName(in: folder)[Self.nameKey(in: folder)(skin.name)] ?? [] { try await folder.remove(file) }
+        for file in Self.skinFiles(named: skin.name, in: folder) { try await folder.remove(file) }
         selection.forget(name)
     }
 
@@ -108,7 +108,7 @@ extension SkinFileCatalogue {
     /// remove it fails the install; one it does not prefer is left if it will not go.
     private static func removeOtherFiles(of skin: InstalledSkinFile, in folder: SkinInstallFolder,
                                          remove: (URL) async throws -> Void) async throws {
-        let files = skinFilesByName(in: folder)[nameKey(in: folder)(skin.name)] ?? []
+        let files = skinFiles(named: skin.name, in: folder)
         let ownRank = rank(of: skin.url)
         for other in files where !isSameFile(other, skin.url) {
             if rank(of: other) < ownRank { try await remove(other) } else { try? await remove(other) }
@@ -135,6 +135,11 @@ extension SkinFileCatalogue {
         guard let first = (try? a.resourceValues(forKeys: [key]))?.fileResourceIdentifier,
               let second = (try? b.resourceValues(forKeys: [key]))?.fileResourceIdentifier else { return false }
         return first.isEqual(second)
+    }
+
+    /// The visible skin files of one skin name in `folder`, in `fileExtensions` order.
+    private static func skinFiles(named name: String, in folder: SkinInstallFolder) -> [URL] {
+        skinFilesByName(in: folder)[nameKey(in: folder)(name)] ?? []
     }
 
     /// The visible skin files in `folder` by skin name (`nameKey`), each name's in `fileExtensions` order.

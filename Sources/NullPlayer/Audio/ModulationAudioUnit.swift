@@ -18,7 +18,10 @@ struct ModulatedDelayKernel {
     /// The longest delay any shape reaches (a chorus's 15 + 15 ms), with room for the interpolation.
     static let maximumDelay: Double = 0.04
 
-    private var lines: [[Float]] = []
+    /// One line per channel, end to end in a single buffer, so a block reads it through one pointer.
+    private var storage: [Float] = []
+    private var length = 0
+    private var channelCount = 0
     private var write = 0
     private var phase: Float = 0
     private var mix: Float = 0
@@ -28,7 +31,9 @@ struct ModulatedDelayKernel {
 
     mutating func prepare(sampleRate: Double, channels: Int) {
         self.sampleRate = Float(sampleRate)
-        lines = Array(repeating: Array(repeating: 0, count: Int(Self.maximumDelay * sampleRate) + 4), count: channels)
+        length = Int(Self.maximumDelay * sampleRate) + 4
+        channelCount = channels
+        storage = Array(repeating: 0, count: length * channels)
         write = 0
         phase = 0
         mix = 0
@@ -38,43 +43,50 @@ struct ModulatedDelayKernel {
 
     /// Empties the lines, so a reset leaves no echo to ring on.
     mutating func clear() {
-        for index in lines.indices { lines[index].withUnsafeMutableBufferPointer { $0.update(repeating: 0) } }
+        storage.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
     }
 
     mutating func process(_ channels: [UnsafeMutablePointer<Float>], frames: Int, target: Shape) {
-        guard !lines.isEmpty, channels.count <= lines.count else { return }
+        guard channelCount > 0, channels.count <= channelCount else { return }
         if mix == 0, target.mix == 0 { return }
         if mix == 0 { // waking: no stale echo from the last time it ran
             clear()
             base = target.base
             depth = target.depth
         }
-        let length = lines[0].count
+        // The state the block advances, in locals: the lines are borrowed for the whole block.
+        var mix = self.mix, base = self.base, depth = self.depth, write = self.write, phase = self.phase
+        let sampleRate = self.sampleRate, length = self.length
         let mixStep = 1 / (0.02 * sampleRate) // 20 ms full-scale ramp
         let glide = 1 / (0.05 * sampleRate) // a depth or speed change slides, never clicks
         let phaseStep = target.rate / sampleRate
         let feedback = max(-0.9, min(0.9, target.feedback))
-        for frame in 0..<frames {
-            mix += max(-mixStep, min(mixStep, target.mix - mix))
-            base += glide * (target.base - base)
-            depth += glide * (target.depth - depth)
-            for channel in channels.indices {
-                let lfo = 0.5 - 0.5 * cos(2 * Float.pi * (phase + target.spread * Float(channel)))
-                let delay = min(Float(length - 2), (base + depth * lfo) * sampleRate)
-                // Double: a Float read a hair under 0 plus the length rounds up to the length itself.
-                var read = Double(write) - Double(delay)
-                if read < 0 { read += Double(length) }
-                let index = Int(read)
-                let fraction = Float(read - Double(index))
-                let wet = lines[channel][index] + fraction * (lines[channel][(index + 1) % length] - lines[channel][index])
-                let dry = channels[channel][frame]
-                lines[channel][write] = dry + feedback * wet
-                channels[channel][frame] = dry + mix * (wet - dry)
+        storage.withUnsafeMutableBufferPointer { storage in
+            guard let lines = storage.baseAddress else { return }
+            for frame in 0..<frames {
+                mix += max(-mixStep, min(mixStep, target.mix - mix))
+                base += glide * (target.base - base)
+                depth += glide * (target.depth - depth)
+                for channel in channels.indices {
+                    let line = lines + channel * length
+                    let lfo = 0.5 - 0.5 * cos(2 * Float.pi * (phase + target.spread * Float(channel)))
+                    let delay = min(Float(length - 2), (base + depth * lfo) * sampleRate)
+                    // Double: a Float read a hair under 0 plus the length rounds up to the length itself.
+                    var read = Double(write) - Double(delay)
+                    if read < 0 { read += Double(length) }
+                    let index = Int(read)
+                    let fraction = Float(read - Double(index))
+                    let wet = line[index] + fraction * (line[(index + 1) % length] - line[index])
+                    let dry = channels[channel][frame]
+                    line[write] = dry + feedback * wet
+                    channels[channel][frame] = dry + mix * (wet - dry)
+                }
+                write = (write + 1) % length
+                phase += phaseStep
+                if phase >= 1 { phase -= 1 }
             }
-            write = (write + 1) % length
-            phase += phaseStep
-            if phase >= 1 { phase -= 1 }
         }
+        self.mix = mix; self.base = base; self.depth = depth; self.write = write; self.phase = phase
     }
 }
 

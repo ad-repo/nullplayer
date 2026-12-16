@@ -324,7 +324,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             let frame = Self.kept(place, by: ratio, beside: deckFrame, size: manager.dockingFrame(of: form.window).size)
             // A programmatic move: `windowDidMove` would otherwise snap the kept place to a screen edge.
             manager.withProgrammaticWindowFrameChange {
-                form.window.setFrameOrigin(WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: form.window)).origin)
+                form.window.setFrameOrigin(DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: form.window)).origin)
             }
         }
     }
@@ -370,7 +370,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
                 let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(manager.dockingFrame(of:))
                 frame = Self.clearOf(others, frame, on: screen, deck: deckFrame)
             }
-            origin = WindowManager.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
+            origin = DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
         }
         // A programmatic move: `windowDidMove` would otherwise snap the place just worked out (the
         // antenna Sharp GF-777 stands flush on its deck, pulled aside to line up with another edge).

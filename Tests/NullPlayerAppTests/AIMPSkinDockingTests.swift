@@ -39,10 +39,10 @@ final class AIMPSkinDockingTests: XCTestCase {
 
     func testTheDockingFrameIsTheFrameLessItsMargins() {
         let frame = NSRect(x: 100, y: 200, width: 300, height: 150)
-        let docking = WindowManager.dockingFrame(frame, insets: a4)
+        let docking = DockingGeometry.dockingFrame(frame, insets: a4)
         XCTAssertEqual(docking, NSRect(x: 108, y: 207, width: 280, height: 136), "y up: the bottom margin raises the origin")
-        XCTAssertEqual(WindowManager.windowFrame(forDockingFrame: docking, insets: a4), frame)
-        XCTAssertEqual(WindowManager.dockingFrame(frame, insets: NSEdgeInsets()), frame, "no margin: the frame itself")
+        XCTAssertEqual(DockingGeometry.windowFrame(forDockingFrame: docking, insets: a4), frame)
+        XCTAssertEqual(DockingGeometry.dockingFrame(frame, insets: NSEdgeInsets()), frame, "no margin: the frame itself")
     }
 
     /// The visible edge is the frame line (alpha 200 and up), not the shadow's ramp before it, looked
@@ -82,22 +82,22 @@ final class AIMPSkinDockingTests: XCTestCase {
     /// overlap by both margins, which no frame-based dock check counts.
     func testTwoAIMPWindowsWithMarginsDockAtTheirVisibleEdges() {
         let deck = window(NSRect(x: 100, y: 500, width: 420, height: 160))
-        let deckDocking = WindowManager.dockingFrame(deck.frame, insets: a4)
+        let deckDocking = DockingGeometry.dockingFrame(deck.frame, insets: a4)
         // The library's visible top on the deck's visible bottom: its window 7 + 7 px up into the deck's.
-        let library = window(WindowManager.windowFrame(
+        let library = window(DockingGeometry.windowFrame(
             forDockingFrame: NSRect(x: deckDocking.minX, y: deckDocking.minY - 300, width: deckDocking.width, height: 300), insets: a4))
         XCTAssertEqual(library.frame.maxY - deck.frame.minY, a4.bottom + a4.top, "the windows overlap by both margins")
 
-        let docking: (NSWindow) -> NSRect = { WindowManager.dockingFrame($0.frame, insets: self.a4) }
-        XCTAssertTrue(WindowManager.framesAreDocked(deckDocking, docking(library), threshold: 3))
-        XCTAssertFalse(WindowManager.framesAreDocked(deck.frame, library.frame, threshold: 3), "by window frames, no dock")
+        let docking: (NSWindow) -> NSRect = { DockingGeometry.dockingFrame($0.frame, insets: self.a4) }
+        XCTAssertTrue(DockingGeometry(threshold: 3).framesAreDocked(deckDocking, docking(library)))
+        XCTAssertFalse(DockingGeometry(threshold: 3).framesAreDocked(deck.frame, library.frame), "by window frames, no dock")
         XCTAssertEqual(WindowManager.windowsDocked(below: deckDocking, among: [library], threshold: 3, dockingFrame: docking), [library])
         XCTAssertEqual(WindowManager.windowsDocked(below: deck.frame, among: [library], threshold: 3), [], "by window frames, nothing under the deck")
 
         // Side by side: the library's visible left edge on the deck's visible right edge.
-        library.setFrame(WindowManager.windowFrame(
+        library.setFrame(DockingGeometry.windowFrame(
             forDockingFrame: NSRect(x: deckDocking.maxX, y: deckDocking.minY, width: 280, height: deckDocking.height), insets: a4), display: false)
-        XCTAssertTrue(WindowManager.framesAreDocked(deckDocking, docking(library), threshold: 3))
+        XCTAssertTrue(DockingGeometry(threshold: 3).framesAreDocked(deckDocking, docking(library)))
         XCTAssertEqual(deck.frame.maxX - library.frame.minX, a4.right + a4.left)
     }
 

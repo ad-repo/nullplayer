@@ -15,7 +15,7 @@ final class MediaLibraryYearTests: XCTestCase {
                                                    "-id3v2_version", id3Version, "-metadata", "date=\(year)", file.path])
             XCTAssertEqual(made.status, 0, made.stderr)
             var track = LibraryTrack(url: file)
-            MediaLibrary.parseMetadata(for: &track)
+            LibraryMetadataReader.parseMetadata(for: &track)
             XCTAssertEqual(track.year, year, "ID3v2.\(id3Version)")
         }
     }

@@ -39,3 +39,10 @@ extension SkinSurfaceRouter {
     func toggleClosesSurface(_ surface: SkinSurface) -> Bool { true }
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool { false }
 }
+
+/// A router whose skin draws a library browser the Plex browser's tabs and History also set: the
+/// browse mode lives in the skin's browser, so `WindowManager.plexBrowserBrowseMode` goes through it.
+/// Only the routers that draw one conform; `libraryBrowseMode` is nil while the skin draws none.
+protocol SkinLibraryBrowseProviding: AnyObject {
+    var libraryBrowseMode: Int? { get set }
+}

@@ -373,7 +373,7 @@ class ContextMenuBuilder {
     /// Recording ▸ and a separator, in the one family with a Record key (AIMP's `acPlayerRadioCapture`):
     /// the player's context menu and the menu bar's Playback menu both carry it.
     private static func addRecordingMenu(to menu: NSMenu) {
-        guard WindowManager.shared.uiMode.controllerFamily == .aimp else { return }
+        guard WindowManager.shared.uiMode.controllerFamily.hasRecordKey else { return }
         menu.addItem(MainActor.assumeIsolated { AudioRecorderUI.settingsMenuItem() })
         menu.addItem(NSMenuItem.separator())
     }

@@ -856,7 +856,7 @@ class WindowManager {
     
     /// Docking threshold - windows closer than this are considered docked
     /// Should be small so only truly touching windows are grouped
-    private let dockThreshold: CGFloat = 3
+    let dockThreshold: CGFloat = 3
     
     /// Hold threshold - how long (seconds) before a drag moves the connected group
     private let holdThreshold: TimeInterval = 0.4
@@ -898,7 +898,7 @@ class WindowManager {
     private var isMovingDockedWindows = false
     
     /// Flag to prevent feedback loop when snapping windows
-    private var isSnappingWindow = false
+    var isSnappingWindow = false
     private var programmaticFrameChangeToken = 0
 
     /// Guard against re-entrant classic stack tightening while applying repaired frames.
@@ -1542,7 +1542,7 @@ class WindowManager {
     var nativeWindowDefaultWidth: CGFloat {
         // Audion and Sonique do not offer the item, but follow the setting as they always have.
         let family = uiMode.controllerFamily
-        let matches = matchesMainWindowWidth && family != .cube && family != .aimp
+        let matches = matchesMainWindowWidth && family.followsMatchWidthSetting
         if matches || !family.hostsForeignSkin,
            let width = mainWindowController?.window?.frame.width, width > 0 {
             return width
@@ -2335,12 +2335,12 @@ class WindowManager {
     func rescuedOrigin(for window: NSWindow) -> NSPoint? {
         let screens = visibleScreenFrames()
         let insets = dockingInsets(of: window)
-        let frame = Self.dockingFrame(window.frame, insets: insets)
+        let frame = DockingGeometry.dockingFrame(window.frame, insets: insets)
         guard !WindowPlacement.isReachable(frame, screens: screens) else { return nil }
         guard let host = WindowPlacement.hostScreen(for: frame, screens: screens)
                 ?? (window.screen ?? NSScreen.main)?.visibleFrame
         else { return nil }
-        return Self.windowFrame(forDockingFrame: WindowPlacement.rescued(frame, into: host), insets: insets).origin
+        return DockingGeometry.windowFrame(forDockingFrame: WindowPlacement.rescued(frame, into: host), insets: insets).origin
     }
 
     /// The first tiling slot that is clear of `occupied` — how a window opened *after* the initial
@@ -2515,46 +2515,6 @@ class WindowManager {
         postLayoutChangeNotification()
     }
     
-    /// After a center-stack window is hidden, slide up any visible sub-windows that
-    /// were docked below it (directly or transitively). Only windows within
-    /// `dockThreshold` of the closing window's bottom edge are moved.
-    private func slideUpWindowsBelow(closingFrame: NSRect) {
-        shiftWindowsDocked(below: closingFrame, among: centerStackSubWindows, by: closingFrame.height)
-    }
-
-    /// Keeps what hangs under `window` attached after it changed size in place: every snap target
-    /// docked below `oldDockingFrame` (`dockingFrame(of:)` before the change, taken with the insets
-    /// then in effect) moves by however far the window's docking bottom edge moved. For a skin window
-    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin, a UI
-    /// scale change, which scales its insets too). Its child windows (`updateDockedChildWindows`) are
-    /// left out: AppKit moved them with it already.
-    func carryWindowsDockedBelow(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
-        let deltaY = dockingFrame(of: window).minY - oldDockingFrame.minY
-        guard deltaY != 0 else { return }
-        let children = window.childWindows ?? []
-        shiftWindowsDocked(below: oldDockingFrame,
-                           among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
-    }
-
-    /// Moves the windows of `candidates` docked below `frame` (directly or transitively, within
-    /// `dockThreshold`) by `deltaY`, positive up: a programmatic move, so it runs under `isSnappingWindow` and
-    /// never starts a group drag.
-    private func shiftWindowsDocked(below frame: NSRect, among candidates: [NSWindow], by deltaY: CGFloat) {
-        let toMove = Self.windowsDocked(below: frame, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
-        guard !toMove.isEmpty else { return }
-
-        isSnappingWindow = true
-        defer { isSnappingWindow = false }
-
-        for win in toMove {
-            var moved = win.frame
-            moved.origin.y += deltaY
-            win.setFrame(moved, display: true, animate: false)
-        }
-
-        postLayoutChangeNotification()
-    }
-
     /// Call from windowWillClose on classic center-stack windows (EQ, Playlist, Spectrum, Waveform)
     /// when closed via the X button. Slides up windows below and tightens the stack.
     func handleCenterStackWindowWillClose(_ window: NSWindow) {
@@ -2673,13 +2633,13 @@ class WindowManager {
     /// An AIMP skin that draws its own library lists holds the mode in its embedded browser too.
     var plexBrowserBrowseMode: Int? {
         get {
-            if let aimp = aimpLibraryHost { return MainActor.assumeIsolated { aimp.browseModeRawValue } }
+            if let skin = skinLibraryBrowse { return MainActor.assumeIsolated { skin.libraryBrowseMode } }
             return winampModernLibrarySurface?.browseModeRawValue ?? plexBrowserWindowController?.browseModeRawValue
         }
         set {
             guard let value = newValue else { return }
-            if let aimp = aimpLibraryHost {
-                MainActor.assumeIsolated { aimp.browseModeRawValue = value }
+            if let skin = skinLibraryBrowse {
+                MainActor.assumeIsolated { skin.libraryBrowseMode = value }
             } else if let surface = winampModernLibrarySurface {
                 surface.browseModeRawValue = value
             } else {
@@ -2688,11 +2648,10 @@ class WindowManager {
         }
     }
 
-    /// The AIMP skin's embedded library browser, when the skin draws its library lists.
-    private var aimpLibraryHost: AIMPSkinLibraryHost? {
-        guard uiMode.controllerFamily == .aimp, let controller = mainWindowController as? AIMPSkinMainWindowController,
-              controller.drawsSurface(.library) else { return nil }
-        return controller.libraryHost
+    /// The skin's own library browser, when the loaded skin draws its library lists (AIMP's).
+    private var skinLibraryBrowse: SkinLibraryBrowseProviding? {
+        guard let router = skinSurfaceRouter, router.drawsSurface(.library) else { return nil }
+        return router as? SkinLibraryBrowseProviding
     }
 
     /// The skin's embedded library, when this mode/skin has one.
@@ -3420,7 +3379,7 @@ class WindowManager {
         showPlexBrowser()
         plexBrowserBrowseMode = LibraryBrowseMode.history.rawValue
         // An AIMP skin showing its own library lists: NullPlayer's window, hidden beside them, stays so.
-        if aimpLibraryHost == nil {
+        if skinLibraryBrowse == nil {
             plexBrowserWindowController?.window?.makeKeyAndOrderFront(nil)
             applyAlwaysOnTopToWindow(plexBrowserWindowController?.window)
         }
@@ -5577,42 +5536,15 @@ class WindowManager {
     }
 
     /// The centre stack's windows other than the player.
-    private var centerStackSubWindows: [NSWindow] {
+    var centerStackSubWindows: [NSWindow] {
         managedWindowRecords.compactMap {
             $0.centerStack && $0.window !== mainWindowController?.window ? $0.window : nil
         }
     }
 
-    /// The visible windows among `windows` docked below `frame`, directly or through one another, in
-    /// the order a breadth-first walk reaches them: a window is docked below a frame when its top edge
-    /// is within `threshold` of that frame's bottom edge and the two overlap horizontally. Each
-    /// window's edges are `dockingFrame`'s (`dockingFrame(of:)` at run time).
-    static func windowsDocked(below frame: NSRect, among windows: [NSWindow], threshold: CGFloat,
-                              dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
-        var docked: [NSWindow] = []
-        var frontier: [NSRect] = [frame]
-
-        while !frontier.isEmpty {
-            let referenceFrame = frontier.removeFirst()
-            for win in windows {
-                guard win.isVisible, !docked.contains(win) else { continue }
-                // win's top (maxY) should be near referenceFrame's bottom (minY)
-                let winFrame = dockingFrame(win)
-                let vertGap = abs(winFrame.maxY - referenceFrame.minY)
-                let horizOverlap = winFrame.minX < referenceFrame.maxX && winFrame.maxX > referenceFrame.minX
-                if vertGap <= threshold && horizOverlap {
-                    docked.append(win)
-                    frontier.append(winFrame)
-                }
-            }
-        }
-
-        return docked
-    }
-
     /// Calculate the bounding box of the docked vertical center stack
     /// (main + only windows docked below main).
-    private func verticalStackBounds() -> NSRect {
+    func verticalStackBounds() -> NSRect {
         guard let mainFrame = mainWindowController?.window.map(dockingFrame(of:)) else { return .zero }
 
         let topY = mainFrame.maxY
@@ -5630,7 +5562,7 @@ class WindowManager {
 
     /// Calculate the bounding box of the full cluster of windows docked to main
     /// (all directions), optionally excluding the window being positioned.
-    private func windowClusterBounds(excluding excludedWindow: NSWindow? = nil) -> NSRect {
+    func windowClusterBounds(excluding excludedWindow: NSWindow? = nil) -> NSRect {
         guard let mainWindow = mainWindowController?.window else { return .zero }
         var bounds = dockingFrame(of: mainWindow)
         for win in findDockedWindows(to: mainWindow) {
@@ -5663,70 +5595,6 @@ class WindowManager {
 
     private func fullMainHeightForCurrentScale() -> CGFloat {
         ModernSkinElements.baseMainSize.height * ModernSkinElements.scaleFactor
-    }
-
-    private func rightDockedSideFrame(for window: NSWindow, width: CGFloat) -> NSRect? {
-        guard let mainWindow = mainWindowController?.window else { return nil }
-        let stackBounds = verticalStackBounds()
-        guard stackBounds != .zero else { return nil }
-
-        let clusterBounds = windowClusterBounds(excluding: window)
-        let mainFrame = dockingFrame(of: mainWindow)
-        let rightEdgeX = clusterBounds != .zero ? clusterBounds.maxX : mainFrame.maxX
-        let mainActualHeight = mainFrame.height
-        let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
-
-        if stackHasMultipleWindows {
-            return NSRect(x: rightEdgeX, y: stackBounds.minY, width: width, height: stackBounds.height)
-        }
-
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
-        return NSRect(
-            x: rightEdgeX,
-            y: mainFrame.maxY - defaultHeight,
-            width: width,
-            height: defaultHeight
-        )
-    }
-
-    private func leftDockedSideFrame(for window: NSWindow, width: CGFloat) -> NSRect? {
-        guard let mainWindow = mainWindowController?.window else { return nil }
-        let stackBounds = verticalStackBounds()
-        guard stackBounds != .zero else { return nil }
-
-        let clusterBounds = windowClusterBounds(excluding: window)
-        let mainFrame = dockingFrame(of: mainWindow)
-        let leftEdgeX = clusterBounds != .zero ? clusterBounds.minX : mainFrame.minX
-        let mainActualHeight = mainFrame.height
-        let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
-
-        if stackHasMultipleWindows {
-            return NSRect(x: leftEdgeX - width, y: stackBounds.minY, width: width, height: stackBounds.height)
-        }
-
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
-        return NSRect(
-            x: leftEdgeX - width,
-            y: mainFrame.maxY - defaultHeight,
-            width: width,
-            height: defaultHeight
-        )
-    }
-
-    private func sideFrameIsRightDockedToCurrentStack(_ frame: NSRect) -> Bool {
-        let stackBounds = verticalStackBounds()
-        guard stackBounds != .zero else { return false }
-        let touchesRightEdge = abs(frame.minX - stackBounds.maxX) <= dockThreshold
-        let overlapsStackVertically = frame.minY < stackBounds.maxY && frame.maxY > stackBounds.minY
-        return touchesRightEdge && overlapsStackVertically
-    }
-
-    private func sideFrameIsLeftDockedToCurrentStack(_ frame: NSRect) -> Bool {
-        let stackBounds = verticalStackBounds()
-        guard stackBounds != .zero else { return false }
-        let touchesLeftEdge = abs(frame.maxX - stackBounds.minX) <= dockThreshold
-        let overlapsStackVertically = frame.minY < stackBounds.maxY && frame.maxY > stackBounds.minY
-        return touchesLeftEdge && overlapsStackVertically
     }
 
     /// W237: the frame a remembered, right-docked library reopens at.
@@ -5984,7 +5852,7 @@ class WindowManager {
     ///
     /// The result is anchored at the main window's *top* edge and grows downward, so it is clamped
     /// to the display afterwards — nothing else stopped it running off the bottom.
-    private func defaultSideWindowHeight(mainFrame: NSRect) -> CGFloat {
+    func defaultSideWindowHeight(mainFrame: NSRect) -> CGFloat {
         let baseline: CGFloat
         // The cube too: its window is the turning square, far taller than any player.
         if runningControllerFamily.hostsForeignSkin {
@@ -6234,7 +6102,7 @@ class WindowManager {
             arranged.insert(ObjectIdentifier(window))
             let insets = dockingInsets(of: window)
             let slot = tiler.nextSlot(for: dockingFrame(of: window).size)
-            window.setFrameOrigin(Self.windowFrame(forDockingFrame: slot, insets: insets).origin)
+            window.setFrameOrigin(DockingGeometry.windowFrame(forDockingFrame: slot, insets: insets).origin)
         }
 
         // The skin's own views first, in the order it opened them, so the result is the layout the
@@ -6911,7 +6779,7 @@ class WindowManager {
         // Snapped by its docking frame (`dockingFrame(of:)`), in whose coordinates every snap below is
         // worked out; the window's own origin is that less its insets.
         let insets = dockingInsets(of: window)
-        let frame = Self.dockingFrame(NSRect(origin: newOrigin, size: window.frame.size), insets: insets)
+        let frame = DockingGeometry.dockingFrame(NSRect(origin: newOrigin, size: window.frame.size), insets: insets)
         func windowOrigin(_ docking: NSPoint) -> NSPoint { NSPoint(x: docking.x - insets.left, y: docking.y - insets.bottom) }
         var snappedX = newOrigin.x
         var snappedY = newOrigin.y
@@ -7120,7 +6988,7 @@ class WindowManager {
                 // In AIMP every carried window, below too: AIMP windows' top margins differ, so one
                 // carried below the dragged window can still stand past the top.
                 if let offset = dockedWindowOffsets[ObjectIdentifier(dockedWindow)],
-                   offset.y > 0 || uiMode.controllerFamily == .aimp {
+                   offset.y > 0 || uiMode.controllerFamily.clampsEveryDockedWindow {
                     let clampForDocked = screen.visibleFrame.maxY + topOverhang(dockedWindow)
                         - offset.y - dockedWindow.frame.height
                     maxAllowedY = min(maxAllowedY, clampForDocked)
@@ -7198,56 +7066,6 @@ class WindowManager {
         isRunningModernUI && (ModernSkinEngine.shared.currentSkin?.config.window.seamlessDocking ?? 0) > 0
     }
 
-    /// The frame `window` docks and snaps by: an AIMP skin window's (the deck's or a form's) visible
-    /// edges, inside the soft shadow some skins draw around their frame, so two of them dock with
-    /// their frame lines touching and snap to a screen edge with the margin past it, as AIMP does;
-    /// every other window's own frame.
-    func dockingFrame(of window: NSWindow) -> NSRect {
-        Self.dockingFrame(window.frame, insets: dockingInsets(of: window))
-    }
-
-    /// How far each side of `window` lies outside its docking frame: zero for every window but an
-    /// AIMP skin's (`AIMPSkinWindowContent`, the deck's and every form window's content).
-    func dockingInsets(of window: NSWindow) -> NSEdgeInsets {
-        guard uiMode.controllerFamily == .aimp, let skin = (window.contentView as? AIMPSkinWindowContent)?.skin else {
-            return NSEdgeInsets()
-        }
-        return skin.dockingInsets
-    }
-
-    /// `frame` less `insets` (screen coordinates, y up).
-    static func dockingFrame(_ frame: NSRect, insets: NSEdgeInsets) -> NSRect {
-        NSRect(x: frame.minX + insets.left, y: frame.minY + insets.bottom,
-               width: frame.width - insets.left - insets.right, height: frame.height - insets.top - insets.bottom)
-    }
-
-    /// The window frame whose docking frame (`dockingFrame(_:insets:)`) is `docking`.
-    static func windowFrame(forDockingFrame docking: NSRect, insets: NSEdgeInsets) -> NSRect {
-        NSRect(x: docking.minX - insets.left, y: docking.minY - insets.bottom,
-               width: docking.width + insets.left + insets.right, height: docking.height + insets.top + insets.bottom)
-    }
-
-    /// Check if two windows are docked (touching edges)
-    private func areWindowsDocked(_ window1: NSWindow, _ window2: NSWindow) -> Bool {
-        Self.framesAreDocked(dockingFrame(of: window1), dockingFrame(of: window2), threshold: dockThreshold)
-    }
-
-    /// Whether two docking frames (`dockingFrame(of:)`) touch, side by side or stacked, within `threshold`.
-    static func framesAreDocked(_ frame1: NSRect, _ frame2: NSRect, threshold dockThreshold: CGFloat) -> Bool {
-        // Check if windows are touching horizontally (side by side)
-        let horizontallyAligned = (frame1.minY < frame2.maxY && frame1.maxY > frame2.minY)
-        let hGap1 = abs(frame1.maxX - frame2.minX)
-        let hGap2 = abs(frame1.minX - frame2.maxX)
-        let touchingHorizontally = horizontallyAligned && (hGap1 <= dockThreshold || hGap2 <= dockThreshold)
-        
-        // Check if windows are touching vertically (stacked)
-        let verticallyAligned = (frame1.minX < frame2.maxX && frame1.maxX > frame2.minX)
-        let vGap1 = abs(frame1.maxY - frame2.minY)
-        let vGap2 = abs(frame1.minY - frame2.maxY)
-        let touchingVertically = verticallyAligned && (vGap1 <= dockThreshold || vGap2 <= dockThreshold)
-        
-        return touchingHorizontally || touchingVertically
-    }
     
     /// Public entry point for window controllers to post a layout change notification.
     /// Always clears per-cycle caches first so all observers receive fresh occlusion data.
@@ -7257,7 +7075,7 @@ class WindowManager {
     }
 
     /// Post a windowLayoutDidChange notification, clearing per-cycle caches first.
-    private func postLayoutChangeNotification() {
+    func postLayoutChangeNotification() {
         adjacencyCache.removeAll(keepingCapacity: true)
         edgeOcclusionSegmentsCache.removeAll(keepingCapacity: true)
         sharpCornersCache.removeAll(keepingCapacity: true)
@@ -7481,7 +7299,7 @@ class WindowManager {
 
     /// Get windows that can be used as snapping targets.
     /// Includes Library browser and ProjectM for side-docking.
-    private func snapTargetWindows() -> [NSWindow] {
+    func snapTargetWindows() -> [NSWindow] {
         managedWindowRecords.compactMap { $0.snapTarget && $0.window.isVisible ? $0.window : nil }
     }
 

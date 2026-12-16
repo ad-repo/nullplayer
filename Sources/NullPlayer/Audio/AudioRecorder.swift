@@ -47,7 +47,14 @@ final class AudioRecorder {
         case failed(URL, OSStatus)
     }
 
-    private var session: AnyObject?
+    /// The running recording. Stored as `AnyObject`, since Swift cannot gate a stored property to macOS
+    /// 14.2; `session` is the one place that casts it, and only on that version.
+    private var storedSession: AnyObject?
+    @available(macOS 14.2, *)
+    private var session: RecordingSession? {
+        get { storedSession as? RecordingSession }
+        set { storedSession = newValue }
+    }
     /// Moves with each start and stop, so a start that lands after a stop is torn down.
     private var generation = 0
     private var starting = false
@@ -55,7 +62,10 @@ final class AudioRecorder {
     /// The caller's, from the last start: a stop, from wherever it comes, reports there.
     private var report: (@MainActor (Event) -> Void)?
 
-    var isRecording: Bool { session != nil }
+    var isRecording: Bool {
+        guard #available(macOS 14.2, *) else { return false }
+        return session != nil
+    }
 
     private init() {
         // A quit finalizes the recording as it is, left as CAF: no encode holds up the quit.
@@ -127,7 +137,7 @@ final class AudioRecorder {
         generation += 1
         let wasStarting = starting
         starting = false
-        guard #available(macOS 14.2, *), let recording = session as? RecordingSession else {
+        guard #available(macOS 14.2, *), let recording = session else {
             if wasStarting { NotificationCenter.default.post(name: .audioRecorderStateChanged, object: nil) }
             return
         }

@@ -80,6 +80,11 @@ final class RecordingWriter: @unchecked Sendable {
     private let state: OSAllocatedUnfairLock<State>
     private let scratch: UnsafeMutableAudioBufferListPointer
     private static let maxFrames = 4096
+    /// The gain, file and first failure as the IO thread last saw them; touched only by the IO thread
+    /// (and by `detach`, once the tap has stopped).
+    private var ioGain: Float = 1
+    private var ioOutput: ExtAudioFileRef?
+    private var ioFailure: OSStatus?
 
     /// `buffers` buffers of `perBuffer` channels each, as the tap's format lays them out.
     init(buffers: Int, perBuffer: Int, gain: Float) {
@@ -113,30 +118,42 @@ final class RecordingWriter: @unchecked Sendable {
     func detach() -> (ExtAudioFileRef?, OSStatus?) {
         state.withLockUnchecked { state in
             defer { state.output = nil }
-            return (state.output, state.failure)
+            return (state.output, state.failure ?? ioFailure)
         }
     }
 
-    /// Core Audio's IO thread. The lock is held throughout: `ExtAudioFileWriteAsync` only copies
-    /// into the file's own buffer, so the hold is short and never waits on the disk.
+    /// Core Audio's IO thread. It only tries the lock: on contention (the gain setter or a failure
+    /// read on main) it writes with the gain and file it read last, so no audio is dropped, and a
+    /// failure is kept here until the lock is free. Interim: the full fix is a lock-free ring
+    /// (`CAudioTapRing`) drained by a consumer thread.
     func write(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
-        state.withLockUnchecked { state in
-            guard let output = state.output, buffers.count == scratch.count else { return }
-            var gain = state.gain
-            var done = 0
-            while done < frames {
-                let count = min(frames - done, Self.maxFrames)
-                for index in 0..<scratch.count {
-                    guard let source = buffers[index].mData?.assumingMemoryBound(to: Float.self),
-                          let target = scratch[index].mData?.assumingMemoryBound(to: Float.self) else { return }
-                    let channels = Int(scratch[index].mNumberChannels)
-                    vDSP_vsmul(source + done * channels, 1, &gain, target, 1, vDSP_Length(count * channels))
-                    scratch[index].mDataByteSize = UInt32(count * channels * 4)
-                }
-                let status = ExtAudioFileWriteAsync(output, UInt32(count), scratch.unsafePointer)
-                if status != noErr { state.failure = state.failure ?? status }
-                done += count
-            }
+        state.withLockIfAvailable { state in
+            ioGain = state.gain
+            ioOutput = state.output
+            if let failure = ioFailure, state.failure == nil { state.failure = failure }
         }
+        defer { publishFailure() }
+        guard let output = ioOutput, buffers.count == scratch.count else { return }
+        var gain = ioGain
+        var done = 0
+        while done < frames {
+            let count = min(frames - done, Self.maxFrames)
+            for index in 0..<scratch.count {
+                guard let source = buffers[index].mData?.assumingMemoryBound(to: Float.self),
+                      let target = scratch[index].mData?.assumingMemoryBound(to: Float.self) else { return }
+                let channels = Int(scratch[index].mNumberChannels)
+                vDSP_vsmul(source + done * channels, 1, &gain, target, 1, vDSP_Length(count * channels))
+                scratch[index].mDataByteSize = UInt32(count * channels * 4)
+            }
+            let status = ExtAudioFileWriteAsync(output, UInt32(count), scratch.unsafePointer)
+            if status != noErr { ioFailure = ioFailure ?? status }
+            done += count
+        }
+    }
+
+    /// Moves the IO thread's first failure into the shared state, if the lock is free.
+    private func publishFailure() {
+        guard let failure = ioFailure else { return }
+        state.withLockIfAvailable { state in state.failure = state.failure ?? failure }
     }
 }

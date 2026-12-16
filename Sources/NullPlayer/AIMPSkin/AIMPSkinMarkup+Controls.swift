@@ -172,7 +172,6 @@ extension AIMPControlClass {
     /// bar or search box bound to a list being that list's.
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, resources: [String: AIMPSkinResource], dialect: AIMPSkinDialect) {
         let props = node.properties
-        func number(_ name: String) -> Double? { Double(props[name]?.reference ?? "") }
         func integer(_ name: String) -> Int? { Int(props[name]?.reference ?? "") }
         let name = node["class"] ?? ""
         func keyed(_ role: Key.Role) -> Key {
@@ -219,9 +218,9 @@ extension AIMPControlClass {
             self = .playlistBox(font: AIMPSkinFont(flat: props["Font"]?.reference),
                                 centred: AIMPSkinTextAlign(props["TextAlign"]?.reference) == .center)
         case "Gauge":
-            let up = number("ReactionSpeedLevelUp") ?? 0, down = number("ReactionSpeedLevelDown") ?? 0
+            let up = node.number("ReactionSpeedLevelUp") ?? 0, down = node.number("ReactionSpeedLevelDown") ?? 0
             self = .gauge(reaction: up > 0 && down > 0 ? (up, down) : nil)
-        case "Animator": self = .animator(Animator(interval: number("AnimationInterval"), reversed: props["AnimationReversed"]?.reference == "True"))
+        case "Animator": self = .animator(Animator(interval: node.number("AnimationInterval"), reversed: props["AnimationReversed"]?.reference == "True"))
         case "TimeDisplay": self = .time(digits)
         case "DigitsDisplay": self = .digits(digits)
         case "EqualizerDisplay":
@@ -233,7 +232,7 @@ extension AIMPControlClass {
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":
             let maskMode = props["Skin"]?["MaskMode"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.maskMode }
-            self = .coverArt(Cover(coverFrame: coverFrame, blur: number("BlurLevel"), maskOnly: ["1", "tmmapplytocontent"].contains(maskMode?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")))
+            self = .coverArt(Cover(coverFrame: coverFrame, blur: node.number("BlurLevel"), maskOnly: ["1", "tmmapplytocontent"].contains(maskMode?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
         case "Rating": self = .rating(keyed(.picture), indent: integer("IndentBetweenFrames") ?? 0)
         case "SpectrogramDisplay":
@@ -243,7 +242,7 @@ extension AIMPControlClass {
         case "SpectrumDisplay": self = .spectrum(spectrum)
         case "StateDisplay": self = .stateDisplay
         case "SliderMasked": self = .selector
-        case "BlurredGlass": self = .glass(blur: number("BlurLevel"), tint: AIMPSkinColor(props["Color"]))
+        case "BlurredGlass": self = .glass(blur: node.number("BlurLevel"), tint: AIMPSkinColor(props["Color"]))
         case "WaveformDisplay": self = .waveform(background: AIMPSkinColor(props["ColorBackground"]), content: AIMPSkinColor(props["ColorContent"]))
         case "SeekBar": self = slider(seek: true)
         case "RunningLine": self = key(.runningLine)
