@@ -90,11 +90,13 @@ final class AIMPSkinFrameScheduler {
             var rows: Int?
             var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
             var largest: CGFloat = -1
+            var largestRect = CGRect.null
             for target in frame.targets {
                 switch target.kind {
                 case .playlist(let shown) where rows == nil: rows = shown.visible
                 case .libraryArea(let colours):
                     let size = target.rect.width * target.rect.height
+                    if size > largest { largestRect = target.rect }
                     let chosen = size > largest ? colours : area?.colours ?? colours
                     largest = max(largest, size)
                     area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
@@ -102,7 +104,14 @@ final class AIMPSkinFrameScheduler {
                 }
             }
             playlistRows = rows
-            libraryArea = area
+            // A translucent fill is drawn over the pane behind the lists; the browser, which covers the
+            // union and the skin's keys inside it, wears the colour the frame shows mid-list, opaque.
+            if let shown = area, let fill = shown.colours.fill, fill >> 24 < 0xFF,
+               let drawn = frame.colour(at: CGPoint(x: largestRect.midX, y: largestRect.midY)), drawn >> 24 == 0xFF {
+                libraryArea = (shown.rect, shown.colours.filled(as: drawn))
+            } else {
+                libraryArea = area
+            }
         }
     }
 

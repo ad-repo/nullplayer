@@ -7,6 +7,14 @@ extension AIMPSkinDataflow {
     /// A picture, through the resource aliases a script repointed.
     func image(_ reference: String?) -> AIMPSkinImage? { skin.image(reference, links: state.script.resourceLinks) }
 
+    /// The room a split view's splitter takes between each two of its clients: its picture's width
+    /// along a row, its height down a column (Bliss Dark SMod's 1-px line between its library and
+    /// playlist, which makes its deck 920 px wide in AIMP 5.40); 0 for any other item.
+    func splitterGap(_ item: AIMPSkinItem) -> CGFloat {
+        guard let picture = image(item.layout.splitter) else { return 0 }
+        return item.layout.isRow ? picture.frameSize.width : picture.frameSize.height
+    }
+
     /// A colour as ARGB, through the resource aliases a script repointed.
     func color(_ color: AIMPSkinColor?) -> UInt32? { skin.color(color, links: state.script.resourceLinks) }
 

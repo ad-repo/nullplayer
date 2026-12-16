@@ -258,7 +258,7 @@ final class AIMPSkinLayout {
     /// A scroll view: what it holds laid out at its full height, moved up by how far it is
     /// scrolled; the painter clips it to `rect`, and what it scrolled out of sight takes no clicks.
     private func scrolledTree(_ item: AIMPSkinItem, named name: String, in rect: CGRect) -> Item {
-        let content = AIMPSkinAlignment.content(item, children: shownItems(of: item)) { measured($0, .frame(depth: 0)) }
+        let content = AIMPSkinAlignment.content(item, children: shownItems(of: item), gap: flow.splitterGap(item)) { measured($0, .frame(depth: 0)) }
         let height = max(rect.height, content.height), maxTop = height - rect.height
         let top = min(min(max(0, CGFloat(flow.state.script[name].scrollTop ?? 0)), maxTop).rounded(), maxTop)
         scrolls[name] = Scroll(top: top, maxTop: maxTop, visible: rect.height, content: height)
@@ -435,7 +435,7 @@ final class AIMPSkinLayout {
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
             let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
             let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
-                                            minimums: fits ? zip(least, frames).map(max) : least)
+                                            minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
         return items.enumerated().map { i, item in
@@ -558,7 +558,7 @@ final class AIMPSkinLayout {
             // sizes it and holds them (Cloudy Dreams' 30- and 50-px bars in its 800×400 `MyMaster`,
             // which AIMP 5.40 opens at 800×400).
             let picture = self.picture(of: item)
-            var size = layout.floored(AIMPSkinAlignment.content(item, children: children) { child in
+            var size = layout.floored(AIMPSkinAlignment.content(item, children: children, gap: flow.splitterGap(item)) { child in
                 let least = measured(child, .least(page: tabbed))
                 guard picture == nil else { return least }
                 let strip = stripRoom(child)
@@ -611,7 +611,7 @@ final class AIMPSkinLayout {
             let parts = opening && !tabbed
                 ? shown.filter { child in !(child.layout.dock == AIMPSkinDock.none || (child.layout.dock == .client && child.layout.autoHide)) }
                 : shown
-            let content = AIMPSkinAlignment.content(item, children: parts) { child in
+            let content = AIMPSkinAlignment.content(item, children: parts, gap: flow.splitterGap(item)) { child in
                 guard opening else { return measured(child, .frame(depth: depth + 1)) }
                 var size = measured(child, .opening(depth: depth + 1))
                 guard !tabbed, child.layout.autoHide else { return size }

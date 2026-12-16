@@ -44,7 +44,8 @@ enum AIMPSkinAlignment {
     /// How several clients fill their item: side by side along its row (down it), or each the whole
     /// of it, as a tabbed group's pages (and AIMP 3.0's clients) do.
     enum Clients {
-        case share(row: Bool)
+        /// `gap`: the room a split view's splitter takes between each two clients.
+        case share(row: Bool, gap: CGFloat = 0)
         case overlap
     }
 
@@ -53,14 +54,18 @@ enum AIMPSkinAlignment {
     static func aggregate(_ children: [(dock: AIMPSkinDock?, size: CGSize)], clients: Clients) -> CGSize {
         var stacked = CGSize.zero, sides = CGSize.zero, client = CGSize.zero
         let sharing = children.filter { $0.dock == .client }.count > 1
+        if sharing, case .share(let row, let gap) = clients, gap > 0 {
+            let gaps = gap * CGFloat(children.filter { $0.dock == .client }.count - 1)
+            client = row ? CGSize(width: gaps, height: 0) : CGSize(width: 0, height: gaps)
+        }
         for (dock, s) in children {
             switch dock {
             case .left?, .right?:
                 sides = CGSize(width: sides.width + s.width, height: max(sides.height, s.height))
             case .client?:
                 switch clients {
-                case .share(row: true) where sharing: client = CGSize(width: client.width + s.width, height: max(client.height, s.height))
-                case .share(row: false) where sharing: client = CGSize(width: max(client.width, s.width), height: client.height + s.height)
+                case .share(row: true, _) where sharing: client = CGSize(width: client.width + s.width, height: max(client.height, s.height))
+                case .share(row: false, _) where sharing: client = CGSize(width: max(client.width, s.width), height: client.height + s.height)
                 default: client = CGSize(width: max(client.width, s.width), height: max(client.height, s.height))
                 }
             default:
@@ -72,17 +77,17 @@ enum AIMPSkinAlignment {
 
     /// The room `children` take docked in `item`, each `sizeOf` big: a tabbed group's pages are
     /// alternatives, any other item's clients share it along its `LayoutDirection`.
-    static func aggregate(_ item: AIMPSkinItem, children: [AIMPSkinItem], sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
+    static func aggregate(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat = 0, sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
         let tabbed = item.isTabbedGroup
         return aggregate(children.map { (tabbed ? .client : $0.layout.dock, sizeOf($0)) },
-                         clients: tabbed ? .overlap : .share(row: item.layout.isRow))
+                         clients: tabbed ? .overlap : .share(row: item.layout.isRow, gap: gap))
     }
 
     /// What `item` holds: `children` docked in it, each in its slot (`sizeOf` it, its
     /// `AlignmentMargins` around), as `AIMPSkinLayout.layout` places them. The one measure of an
     /// item's content, whichever size is asked (`AIMPSkinLayout.Measure`).
-    static func content(_ item: AIMPSkinItem, children: [AIMPSkinItem], sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
-        aggregate(item, children: children) { $0.layout.slot(sizeOf($0)) }
+    static func content(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat = 0, sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
+        aggregate(item, children: children, gap: gap) { $0.layout.slot(sizeOf($0)) }
     }
 
     /// The order AIMP 5.40 docks `items` in: top bars and items with no `Alignment` (one queue), then
@@ -111,7 +116,9 @@ enum AIMPSkinAlignment {
     /// `minimums` (what it holds needs) along the axis, with its `AlignmentMargins`; those whose
     /// `SizeMaximal` lets them grow split what is left evenly, a capped one's surplus going to the
     /// rest (Office 2016's ribbon groups, Play Music AIO's header areas). The slots, in `items` order.
-    static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, minimums: [CGFloat]? = nil) -> [CGRect] {
+    static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, minimums: [CGFloat]? = nil,
+                      gap: CGFloat = 0) -> [CGRect] {
+        let gaps = gap * CGFloat(max(0, items.count - 1))
         func extent(_ size: CGSize?) -> CGFloat? { AIMPSkinItem.Layout.extent(size, vertical: vertical) }
         func margins(_ item: AIMPSkinItem.Layout) -> CGFloat {
             item.margins.map { CGFloat(vertical ? $0.top + $0.bottom : $0.left + $0.right) } ?? 0
@@ -122,7 +129,7 @@ enum AIMPSkinAlignment {
         let caps = items.map { item in extent(item.size).map { $0 + margins(item) } ?? extent(item.sizeMaximal).map { $0 + margins(item) } }
         func grows(_ i: Int) -> Bool { caps[i].map { cap in lengths[i] < cap } ?? true }
         var growing = items.indices.filter(grows)
-        var left = (vertical ? rect.height : rect.width) - lengths.reduce(0, +)
+        var left = (vertical ? rect.height : rect.width) - gaps - lengths.reduce(0, +)
         while left > 0.5, !growing.isEmpty {
             let each = left / CGFloat(growing.count)
             left = 0
@@ -140,7 +147,7 @@ enum AIMPSkinAlignment {
         for i in order {
             slots[i] = vertical ? CGRect(x: rect.minX, y: start, width: rect.width, height: lengths[i])
                 : CGRect(x: start, y: rect.minY, width: lengths[i], height: rect.height)
-            start += lengths[i]
+            start += lengths[i] + gap
         }
         return slots
     }

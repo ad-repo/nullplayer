@@ -34,6 +34,7 @@ extension AIMPSkinItem.Layout {
         isRow = props["LayoutDirection"]?.reference != "ldVertical"
         fixedWidth = props["AllowResizeByWidth"]?.reference == "False"
         fixedHeight = props["AllowResizeByHeight"]?.reference == "False"
+        splitter = node["class"] == "LayoutSplitView" ? props["TextureSplitter"]?.reference : nil
         savedShown = (props["Visible"]?.reference != "False" && props["InitialVisible"]?.reference != "False") || autoHide
     }
 }

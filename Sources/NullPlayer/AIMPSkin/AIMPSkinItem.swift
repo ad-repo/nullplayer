@@ -121,6 +121,9 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         let fixedWidth: Bool
         /// `AllowResizeByHeight` False: the user cannot make it taller or shorter (Arctur's top bar).
         let fixedHeight: Bool
+        /// A `LayoutSplitView`'s `TextureSplitter`: the picture AIMP draws between its clients, which
+        /// takes its width (its height, down a column) between each two.
+        var splitter: String? = nil
 
         /// Whether its size follows what it holds; measuring the `least` a form takes, a client's
         /// still counts, its size being its parent's (Unsquareable's six cover sizes, one shown at a

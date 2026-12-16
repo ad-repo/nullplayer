@@ -633,11 +633,13 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// bound to show while it is hidden takes its room only when the least size is below its
     /// threshold. AIMP 5.40: A4 (full player hidden below 762 px, its compact one shown) opens at
     /// 428x516, where NullPlayer held it to 788; Bliss Dark SMod (caption switcher hidden below
-    /// 908) and Green meadow drag no smaller than 920x565 and 911x555. A4 opens 2 px shorter than
-    /// AIMP's (tasks/AIMP_TASKS.md row 110); this holds the sizes NullPlayer gives now.
+    /// 908) and Green meadow drag no smaller than 920x565 and 911x555, each 1 px of it the splitter
+    /// between their split view's library and playlist. Without it Bliss's caption was 907 wide, its
+    /// switcher hidden, and its first re-measure switched it to the 42-px taller classic caption. A4
+    /// opens 2 px shorter than AIMP's (tasks/AIMP_TASKS.md row 110); this holds the sizes NullPlayer gives now.
     func testAnAutoHidePartTakesNoRoomInTheLeastSize() throws {
-        for (name, size) in [("A4.acs5", CGSize(width: 428, height: 514)), ("Bliss Dark SMod.acs4", CGSize(width: 919, height: 565)),
-                             ("Green meadow v1.0.5.acs4", CGSize(width: 910, height: 555))] {
+        for (name, size) in [("A4.acs5", CGSize(width: 428, height: 514)), ("Bliss Dark SMod.acs4", CGSize(width: 920, height: 565)),
+                             ("Green meadow v1.0.5.acs4", CGSize(width: 911, height: 555))] {
             XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name)), size, name)
         }
     }

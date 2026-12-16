@@ -139,10 +139,9 @@ CodeRabbit round left.
     **Done when** A4's title line reads the track's title, as AIMP's does.
 110. **A4 opens 2 px shorter than AIMP's** (found by the A77 review, 2026-12-12). AIMP 5.40 opens A4
     at 428x516; NullPlayer's `naturalSize` gives 428x514 (the window 424x504). Why is not found.
-    Unconfirmed: Bliss Dark SMod and Green meadow give 919x565 and 910x555 against 920x565 and
-    911x555 dragged in AIMP, which may be how the drag was read (the edge under Wine) rather than
-    a gap. **Done when** A4's least is 428x516, `testAnAutoHidePartTakesNoRoomInTheLeastSize`
-    updated, and the Bliss and Green 1 px settled one way or the other.
+    (Bliss Dark SMod's and Green meadow's 1 px was their split view's splitter, settled
+    2026-12-16.) **Done when** A4's least is 428x516 and `testAnAutoHidePartTakesNoRoomInTheLeastSize`
+    updated.
 114. **Empty cover slots A86's rule leaves wrong** (2026-12-13). With no artwork:
     AIMPshield's slot shows, in AIMP 5.40, an olive plate with a small logo and no PRESS arrow,
     neither its frame 0 (a black plate with PRESS) nor the silver plate drawn before. Traced

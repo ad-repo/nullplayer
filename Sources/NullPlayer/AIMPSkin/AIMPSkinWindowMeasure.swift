@@ -378,7 +378,8 @@ extension AIMPSkinRenderer {
                 if sizes.count == children.count, bare || (top && panelsAroundOne) {
                     // Clients share along the item's direction, as the layout lays them (`ldVertical`: stacked).
                     found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { ($0.layout.dock, $1) },
-                                                                   clients: .share(row: item.layout.isRow)))
+                                                                   clients: .share(row: item.layout.isRow,
+                                                                                   gap: layout.flow.splitterGap(item))))
                     return found
                 }
             }
