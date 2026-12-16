@@ -7,7 +7,7 @@ description: Capture one centred main-window screenshot per skin across every sk
 
 > **Scope.** This skill produces a **gallery GIF** and nothing else. It sweeps the skin
 > families — Classic, Original, Original-Metal, Modern, Media Player (`.wmz`), Audion Faces,
-> Sonique (`.sgf`) and AIMP (debug builds): `enumerate_skins.sh` emits every skin in their Skins submenus, and
+> Sonique (`.sgf`) and AIMP: `enumerate_skins.sh` emits every skin in their Skins submenus, and
 > `capture.sh` photographs each entry it emits. To launch, configure, drive,
 > screenshot or test the running app — for any reason other than assembling that GIF — see
 > **`app-control`**. It owns `winhelper` and `lib/mcp.sh` (the app's MCP server, for scripts), which this sweep only borrows.
@@ -230,7 +230,7 @@ hour; pick a set with `--only`.
 
 ## AIMP skins
 
-Debug builds only: release builds have no AIMP submenu, so it emits nothing there. The corpus's
+The corpus's
 skins sit in A–Z submenus, one row per name (a name is one skin whatever its extension). The menu
 ticks before the skin has loaded, so `capture.sh` waits for the log's next `AIMPSkin: loaded` line,
 and a row whose last such line names another skin is recorded as `load-failed`. A skin that opens
