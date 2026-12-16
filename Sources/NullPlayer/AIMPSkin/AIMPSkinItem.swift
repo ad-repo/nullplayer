@@ -214,7 +214,10 @@ enum AIMPSkinColor: Sendable, Equatable {
     init?(_ property: AIMPNode?) {
         guard let property else { return nil }
         if let argb = Self.number(property) {
-            self = .argb(UInt32(truncatingIfNeeded: argb))
+            // Delphi's `clNone` ($1FFFFFFF) is no colour in an ARGB skin too, not a 12% white: AIMP 5.40
+            // draws no fill for Bliss Dark SMod's library `ColorContent`, its list the pane behind.
+            let raw = UInt32(truncatingIfNeeded: argb)
+            self = .argb(raw == Self.delphiNone ? 0 : raw)
         } else if let name = property.reference {
             self = .resource(name)
         } else {

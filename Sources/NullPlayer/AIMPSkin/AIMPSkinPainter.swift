@@ -55,6 +55,18 @@ final class AIMPSkinPainter {
             let texture = image(item.texture)
             let frame = item.bindings["State"].map { AIMPSkinFormat.integer(flow.value(of: $0)) } ?? 0
             paint(texture, in: shown, frame: min(max(0, frame), max(0, (texture?.frameCount ?? 1) - 1)))
+            // A split view's splitter, in the room the layout leaves between each two of its clients
+            // (`AIMPSkinDataflow.splitterGap`): Bliss Dark SMod's 1-px line between library and playlist.
+            if let splitter = image(item.layout.splitter) {
+                let row = item.layout.isRow
+                let clients = placed.items.filter { $0.item.layout.dock == .client }.map(\.rect)
+                    .sorted { row ? $0.minX < $1.minX : $0.minY < $1.minY }
+                for (a, b) in zip(clients, clients.dropFirst()) {
+                    let gap = row ? CGRect(x: a.maxX, y: rect.minY, width: b.minX - a.maxX, height: rect.height)
+                        : CGRect(x: rect.minX, y: a.maxY, width: rect.width, height: b.minY - a.maxY)
+                    if gap.width > 0, gap.height > 0 { paint(splitter, in: gap, frame: 0) }
+                }
+            }
         }
         // A dock site keeps the form it holds inside it (`AIMPSkinDockSites`); a scroll view shows
         // what it holds within its own rect.

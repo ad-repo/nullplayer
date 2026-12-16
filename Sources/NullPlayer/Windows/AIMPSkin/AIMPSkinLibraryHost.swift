@@ -58,6 +58,9 @@ final class AIMPSkinLibraryHost {
         if style != self.style {
             self.style = style
             surface.applyStyle(style)
+            // The browser leaves its tab row unpainted, and over a skin it covers more than the lists:
+            // Bliss Dark SMod's bare pane above its tree showed there as a dark box. Solid in the lists' colour.
+            surface.view.layer?.backgroundColor = style.background.cgColor
         }
     }
 

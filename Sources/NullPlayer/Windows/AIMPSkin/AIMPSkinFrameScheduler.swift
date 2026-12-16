@@ -104,9 +104,10 @@ final class AIMPSkinFrameScheduler {
                 }
             }
             playlistRows = rows
-            // A translucent fill is drawn over the pane behind the lists; the browser, which covers the
-            // union and the skin's keys inside it, wears the colour the frame shows mid-list, opaque.
-            if let shown = area, let fill = shown.colours.fill, fill >> 24 < 0xFF,
+            // A fill the skin names but leaves clear or translucent shows the pane behind the lists; the
+            // browser, which covers the union and the skin's keys inside it, wears the colour the frame
+            // shows mid-list, opaque.
+            if let shown = area, shown.colours.sources.fill != nil, (shown.colours.fill.map { $0 >> 24 < 0xFF } ?? true),
                let drawn = frame.colour(at: CGPoint(x: largestRect.midX, y: largestRect.midY)), drawn >> 24 == 0xFF {
                 libraryArea = (shown.rect, shown.colours.filled(as: drawn))
             } else {

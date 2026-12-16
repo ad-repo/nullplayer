@@ -42,20 +42,21 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         XCTAssertEqual(unstyled.background, fallback.background, "a skin naming no colours wears AIMP mode's own")
     }
 
-    /// A translucent list fill is drawn over the pane behind the lists: the browser, which covers the
-    /// lists and the skin's keys among them, wears the colour the frame shows there, opaque. Bliss Dark
-    /// SMod's 12% white let its grouping key and status line show through the browser.
-    func testATranslucentListFillReachesTheBrowserOpaque() throws {
+    /// A list fill the skin names as Delphi's `clNone` ($1FFFFFFF) is none: AIMP 5.40 shows Bliss Dark
+    /// SMod's library as the dark pane behind it. The browser, which covers the lists and the skin's
+    /// keys among them, wears the colour the frame shows there, opaque; read as a 12% white, it let
+    /// the grouping key and status line show through.
+    func testAClearListFillReachesTheBrowserAsThePaneOpaque() throws {
         let skin = try AIMPCorpusSkin.load("Bliss Dark SMod.acs4")
         let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState()))
-        let written = try XCTUnwrap(frame.targets.lazy.compactMap { target -> UInt32? in
-            if case .libraryArea(let colours) = target.kind { return colours.fill } else { return nil }
+        let written = try XCTUnwrap(frame.targets.lazy.compactMap { target -> AIMPSkinControl.Library? in
+            if case .libraryArea(let colours) = target.kind { return colours } else { return nil }
         }.first)
-        XCTAssertEqual(written, 0x1FFF_FFFF, "the skin's own fill: 12% white")
+        XCTAssertEqual(written.sources.fill, .argb(0), "clNone: clear")
+        XCTAssertNil(written.fill, "so no fill drawn")
         let shown = try XCTUnwrap(AIMPSkinFrameScheduler.Feedback(frame, hoverSources: []).libraryArea?.colours.fill)
-        XCTAssertEqual(shown >> 24, 0xFF, "opaque")
-        XCTAssertLessThan(shown & 0xFF, 0x80, "the dark pane under the white, not the white")
+        XCTAssertEqual(shown, 0xFF26_2626, "the pane, opaque, as AIMP 5.40 shows the list (38, 38, 38)")
     }
 
     /// A script changing the table's row spacing reaches the browser, though the area stays put.
