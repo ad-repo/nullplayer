@@ -305,8 +305,9 @@ enum AIMPSkinProbe {
                 for run in runs where !run.ran { emit("  SCRIPT_FAIL \(run.name) \(run.why)") }
             }
             guard let out else { continue }
-            // What the window opens at: its natural size, or the `InitialSize` of one the user sizes.
-            let natural = AIMPSkinRenderer.naturalSize(skin, item: item)
+            // What the window opens at: its natural size, or the `InitialSize` of one the user sizes;
+            // on the pages `AIMP_RENDER_PAGES` turns to (Flo 4K's Mode 2 page, 272x100).
+            let natural = AIMPSkinRenderer.naturalSize(skin, item: item, state: state)
             guard let canvas = size ?? natural.map({ natural in
                 item == nil ? AIMPSkinRenderer.initialSize(skin, natural: natural) ?? natural : natural
             }) else {
@@ -447,9 +448,12 @@ enum AIMPSkinProbe {
             for (site, docked) in skin.index.sites.sorted(by: { $0.key < $1.key }) {
                 emit("  DOCKED \(docked.form) in \(site)" + (docked.initiallyDocked ? "" : " (starts undocked)"))
             }
-            // Each companion window, beside the main form: `<skin>-<ext>-<form>.png`.
+            // Each companion window, beside the main form: `<skin>-<ext>-<form>.png`, at the size it
+            // opens at, refitted as the window refits it once the scripts have set its items' sizes (`AIMPSkinRenderer.scriptedNatural`: Soot's settings window).
             for companion in skin.companions where companion.ownWindow {
-                let size = AIMPSkinRenderer.naturalSize(skin, form: companion.name)
+                let size = AIMPSkinRenderer.naturalSize(skin, form: companion.name).map {
+                    AIMPSkinRenderer.scriptedNatural(skin, form: companion.name, natural: $0, state: settled)
+                }
                 emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) "
                      + (size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"))
                 guard let size, let companionFrame = AIMPSkinRenderer.frame(skin, size: size, form: companion.name, host: host,

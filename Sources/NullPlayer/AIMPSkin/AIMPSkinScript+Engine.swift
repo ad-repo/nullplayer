@@ -17,13 +17,16 @@ extension AIMPSkinScript {
         let host: AIMPSkinHostState
         /// Set by the scripts as they run (`AIMPSkinScript.Run` and its host bridge).
         var state: AIMPSkinState {
-            didSet { cachedFlow = nil }
+            didSet {
+                cachedFlow = nil
+                laidOut = [:]
+            }
         }
         private(set) var actions: [AIMPSkinCommand] = []
         private(set) var budget: Budget
         /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
         /// skin up, as a first run does (`runIfMoved`).
-        private var settingUp = false
+        private(set) var settingUp = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []
         /// What the scripts wrote to AIMP's EQ bands, in dB, by the NullPlayer band each lands on:
@@ -46,6 +49,49 @@ extension AIMPSkinScript {
             return made
         }
         private var cachedFlow: AIMPSkinDataflow?
+        /// Each form's items and controls as `actualSize` laid them out, by form (the main form's ""),
+        /// until the state next changes.
+        private var laidOut: [String: [String: CGRect]] = [:]
+
+        /// `name`'s size as AIMP lays it out, which a script reads as `ActualWidth` and `ActualHeight`:
+        /// its form laid out at its window's size (`host.places`, else the size it opens at on the
+        /// state as it stands). A control that shows nowhere is placed by its `PlaceInfo` alone, and
+        /// one sized to its text (`AutoSize`) is as big as its text whether shown or not: Soot's
+        /// settings timer reads its hidden caption templates (six captions a line each) to size its
+        /// two rows, and AIMP 5.40 shows them 230 px apart. Nil for a name no form holds.
+        func actualSize(of name: String) -> CGSize? {
+            let index = skin.index
+            guard let element = index.byName[name] else { return nil }
+            // The item it sits in (a control's), then the form that holds that item.
+            var holder = name
+            for _ in 0..<64 {
+                guard case .control? = index.byName[holder], let parent = index.parentOf[holder] else { break }
+                holder = parent
+            }
+            let forms: [String?] = [nil] + skin.companions.map(\.name)
+            guard let formName = forms.first(where: { index.form($0)?.item(named: holder) != nil }) else {
+                return actualPlacement(element, in: nil)
+            }
+            let key = formName ?? ""
+            if laidOut[key] == nil {
+                let place = host.places[formName ?? AIMPFormRole.mainForm]?.size
+                let size = place ?? AIMPSkinRenderer.naturalSize(skin, form: formName, state: state)
+                laidOut[key] = size.flatMap { AIMPSkinLayout(flow: flow).tree(size: $0, form: formName)?.offers.namedRects } ?? [:]
+            }
+            let rects = laidOut[key] ?? [:]
+            if let rect = rects[name] { return CGSize(width: abs(rect.width), height: abs(rect.height)) }
+            return actualPlacement(element, in: holder == name ? nil : rects[holder])
+        }
+
+        /// A control that shows nowhere, placed by its `PlaceInfo` in `parent` (none: from its own
+        /// size), sized to its text as `AIMPSkinLayout.autoSized` sizes one shown. Nil for an item.
+        private func actualPlacement(_ element: AIMPSkinIndex.Element, in parent: CGRect?) -> CGSize? {
+            guard case .control(let control) = element, let placement = control.placement else { return nil }
+            let moved = control.name.map { state.script[$0].margins } ?? [:]
+            let written = placement.rect(in: parent ?? .zero, moved: moved)
+            let rect = AIMPSkinLayout(flow: flow).autoSized(written, control, margins: flow.image(control.picture)?.contentMargins)
+            return CGSize(width: abs(rect.width), height: abs(rect.height))
+        }
 
         /// A script by name: compiled as the skin loaded (`AIMPSkinScript.Library`).
         func program(_ name: String) -> Program? { skin.scripts.programs[name.lowercased()] }
@@ -88,8 +134,8 @@ extension AIMPSkinScript {
 
         /// Fires every `LogicalOperatorTimer` whose `Interval` has passed since it last fired, on
         /// `host.feedback.clock`, while its `Accessibility` binding is on (or it has none): each `Action`
-        /// link sets its source counter to the link's `Expression` of its position, running the
-        /// counter's script (Pioneer CT-F1000's tape counter turns this way).
+        /// link sets its source counter to the link's `Expression` of its position (one on, with none),
+        /// running the counter's script (Pioneer CT-F1000's tape counter turns this way).
         func fireTimers() {
             for (name, timer) in skin.index.timers {
                 // A timer's `Accessibility` binding pushes its value whenever it changes, taking the
@@ -120,7 +166,13 @@ extension AIMPSkinScript {
                         actions.append(.action(action))
                         continue
                     }
-                    setCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(flow.value(of: link)), counter: source))
+                    // A counter's `Position` linked with no `Expression` steps by one, as a key bound so does
+                    // (`AIMPSkinControl+Input`): Flo 4K's slip timer steps its counter to 30 and its
+                    // script takes two back to retract (`Dec(State, 2)`); set to where it stood, the
+                    // slip never moved.
+                    let steps = link.expression == nil && (link.pin ?? "Position").lowercased() == "position" && skin.index.providers[source]?.kind.isCounter == true
+                    let stepped = flow.value(of: link) + (steps ? 1 : 0)
+                    setCounter(source, to: flow.wrapped(AIMPSkinFormat.integer(stepped), counter: source))
                 }
             }
         }

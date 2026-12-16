@@ -52,6 +52,15 @@ struct AIMPSkinState: Equatable, Sendable {
 
         /// Items and controls a script moved into another item (`Parent :=`), with the item each is in now.
         var parents: [String: String] { objects.values { $0.parent } }
+
+        /// The sizes and margins a script set on items, by name (`AIMPSkinItem.Layout.isScripted`): what
+        /// a fixed window is measured again by (`AIMPSkinRenderer.scriptedNatural`).
+        var layouts: [String: [String: String]] {
+            objects.values { object in
+                let set = object.properties.filter { AIMPSkinItem.Layout.isScripted($0.key) }
+                return set.isEmpty ? nil : set
+            }
+        }
     }
 
     /// What keys, bindings and scripts set on one object. Nil (empty) is what the skin wrote.

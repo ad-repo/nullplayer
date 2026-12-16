@@ -157,14 +157,16 @@ extension AIMPSkinLayout {
         guard text.sizesHeight || text.sizesWidth else { return rect }
         let shown = flow.state.script[name].text.map { AIMPSkinTemplate.format($0, host: flow.host) } ?? flow.displayText(control)
         var sized = CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: rect.height)
+        // A text of several lines (`\n`, as Soot's caption templates write it) is as wide as its widest.
+        let lines = shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         if text.sizesWidth, !text.wraps {
-            let width = shown.isEmpty ? 0 : AIMPSkinText.width(shown, font: font, shelf: skin.fontShelf) + 8
-                + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
+            let widest = lines.map { AIMPSkinText.width(String($0), font: font, shelf: skin.fontShelf) }.max() ?? 0
+            let width = shown.isEmpty ? 0 : widest + 8 + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
             sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
             sized.size.width = width
         }
         if text.sizesHeight {
-            let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: sized.width, shelf: skin.fontShelf).count : 1
+            let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: sized.width, shelf: skin.fontShelf).count : lines.count
             sized.size.height = CGFloat(lines) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf)
         }
         return sized

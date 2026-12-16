@@ -258,7 +258,7 @@ final class AIMPSkinLayout {
     /// A scroll view: what it holds laid out at its full height, moved up by how far it is
     /// scrolled; the painter clips it to `rect`, and what it scrolled out of sight takes no clicks.
     private func scrolledTree(_ item: AIMPSkinItem, named name: String, in rect: CGRect) -> Item {
-        let content = AIMPSkinAlignment.content(item, children: shownItems(of: item), gap: flow.splitterGap(item)) { measured($0, .frame(depth: 0)) }
+        let content = AIMPSkinAlignment.content(item, children: shownItems(of: item), gap: flow.splitterGap(item), layoutOf: layout(of:)) { measured($0, .frame(depth: 0)) }
         let height = max(rect.height, content.height), maxTop = height - rect.height
         let top = min(min(max(0, CGFloat(flow.state.script[name].scrollTop ?? 0)), maxTop).rounded(), maxTop)
         scrolls[name] = Scroll(top: top, maxTop: maxTop, visible: rect.height, content: height)
@@ -332,7 +332,7 @@ final class AIMPSkinLayout {
         // alternatives, not a stack (Kantaris-Teyp's deck pages say none, and stood 49 px tall in a
         // 250-px group). One with a picture keeps its size (Nakamichi BX's slider scales).
         if item.isTabbedGroup, items.count == 1, let page = items.first, !hasOwnSize(page) {
-            return [(page, page.layout.inset(rect))]
+            return [(page, layout(of: page).inset(rect))]
         }
         // Clients share along the row unless the item says `ldVertical`: AIMP's default, so a
         // caption's icon, title and keys need no direction.
@@ -356,7 +356,7 @@ final class AIMPSkinLayout {
         // An item's `AlignmentMargins` sit outside it: its slot is its size plus them (Sony TC-MR2's
         // cassette docks left with 85 px before it and 509 after), and it is inset from the slot.
         func slot(_ item: AIMPSkinItem) -> (CGFloat, CGFloat) {
-            let slot = item.layout.slot(size(item))
+            let slot = layout(of: item).slot(size(item))
             return (slot.width, slot.height)
         }
         // The item in a slot at `x`, `y`, `width` by `height`, inset by its margins from those edges,
@@ -365,7 +365,7 @@ final class AIMPSkinLayout {
         // from its edges, the item keeps its own size at its margins: hm Touch's 30-px title-bar fill
         // (margins 74,-227,14,0, a slot of -197) stood 424 px tall over its display.
         func inSlot(_ item: AIMPSkinItem, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) -> CGRect {
-            let m = item.layout.margins ?? AIMPSkinImage.Margins()
+            let m = layout(of: item).margins ?? AIMPSkinImage.Margins()
             return CGRect(x: x + CGFloat(m.left), y: y + CGFloat(m.top),
                           width: width - CGFloat(m.left + m.right), height: height - CGFloat(m.top + m.bottom))
         }
@@ -434,7 +434,7 @@ final class AIMPSkinLayout {
             let fixed = skin.index.fixedItems.contains(ObjectIdentifier(item))
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
             let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
-            let shares = AIMPSkinAlignment.share(free, among: clients.map { items[$0].layout }, vertical: !horizontal,
+            let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal,
                                             minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
@@ -442,7 +442,7 @@ final class AIMPSkinLayout {
             if let rect = placed[i] { return (item, rect) }
             // An item laid in what is left, inset by more margin than that has, has no room either,
             // not a flipped rect.
-            let rect = item.layout.inset(shared[i] ?? free)
+            let rect = layout(of: item).inset(shared[i] ?? free)
             return (item, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
         }
     }
@@ -528,11 +528,12 @@ final class AIMPSkinLayout {
 
     /// The one sizing rule both measures follow, each with its own children and pictures: what the
     /// item holds docked (`AIMPSkinAlignment.content`: every child in its slot, as `layout` places it),
-    /// no smaller than its `SizeMinimal`.
+    /// no smaller than its `SizeMinimal`, as a script set it (`layout(of:)`): AIMP 5.40 sizes Soot's
+    /// settings window to the least its script's row widths add up to.
     private func measure(_ item: AIMPSkinItem, _ measure: Measure) -> CGSize {
-        let layout = item.layout
         switch measure {
         case .least(let pageItem):
+            let layout = self.layout(of: item)
             let holds = layout.sizesToContent(least: true)
             let tabbed = item.isTabbedGroup
             let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
@@ -558,7 +559,7 @@ final class AIMPSkinLayout {
             // sizes it and holds them (Cloudy Dreams' 30- and 50-px bars in its 800×400 `MyMaster`,
             // which AIMP 5.40 opens at 800×400).
             let picture = self.picture(of: item)
-            var size = layout.floored(AIMPSkinAlignment.content(item, children: children, gap: flow.splitterGap(item)) { child in
+            var size = layout.floored(AIMPSkinAlignment.content(item, children: children, gap: flow.splitterGap(item), layoutOf: self.layout(of:)) { child in
                 let least = measured(child, .least(page: tabbed))
                 guard picture == nil else { return least }
                 let strip = stripRoom(child)
@@ -575,6 +576,7 @@ final class AIMPSkinLayout {
             }
             return size
         case .frame(let depth), .opening(let depth):
+            let layout = self.layout(of: item)
             let opening: Bool = { if case .opening = measure { return true } else { return false } }()
             // One that sizes to its content takes its picture's size before its `SizeMinimal`, which
             // is then only a floor: Aurorae's 238-px `MainClient` (minimum 230) holds its seek bar at
@@ -611,11 +613,11 @@ final class AIMPSkinLayout {
             let parts = opening && !tabbed
                 ? shown.filter { child in !(child.layout.dock == AIMPSkinDock.none || (child.layout.dock == .client && child.layout.autoHide)) }
                 : shown
-            let content = AIMPSkinAlignment.content(item, children: parts, gap: flow.splitterGap(item)) { child in
+            let content = AIMPSkinAlignment.content(item, children: parts, gap: flow.splitterGap(item), layoutOf: self.layout(of:)) { child in
                 guard opening else { return measured(child, .frame(depth: depth + 1)) }
                 var size = measured(child, .opening(depth: depth + 1))
                 guard !tabbed, child.layout.autoHide else { return size }
-                let m = child.layout.margins
+                let m = self.layout(of: child).margins
                 switch child.layout.dock {
                 case .left?, .right?: size.width = -CGFloat((m?.left ?? 0) + (m?.right ?? 0))
                 default: size.height = -CGFloat((m?.top ?? 0) + (m?.bottom ?? 0))
@@ -733,10 +735,20 @@ final class AIMPSkinLayout {
         return isHollow
     }
 
-    /// Whether an item declares a size or shows a picture with one.
+    /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.
     func hasOwnSize(_ item: AIMPSkinItem) -> Bool {
-        let declared = [item.layout.size, item.layout.sizeMinimal].compactMap { $0 }
+        let layout = self.layout(of: item)
+        let declared = [layout.size, layout.sizeMinimal].compactMap { $0 }
         return declared.contains { $0.width > 0 || $0.height > 0 } || flow.image(item.texture)?.hasPixels == true
+    }
+
+    /// `item`'s layout as a script set its `SizeMinimal`, `SizeMaximal` and `AlignmentMargins`
+    /// (`AIMPSkinItem.Layout.scripted`), else as the skin wrote it. A frame lays it out so, and is laid
+    /// out again when a script sets one (`AIMPSkinState.layoutMoved`); both measures read it, and a
+    /// fixed window takes the least it then adds up to (`AIMPSkinRenderer.scriptedNatural`).
+    func layout(of item: AIMPSkinItem) -> AIMPSkinItem.Layout {
+        guard let name = item.name, case let set = flow.state.script[name].properties, !set.isEmpty else { return item.layout }
+        return item.layout.scripted(set)
     }
 
     /// Whether `AutoHide` hides `item` in a parent `rect`: the parent is smaller than its

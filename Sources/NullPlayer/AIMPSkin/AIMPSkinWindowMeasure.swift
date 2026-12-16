@@ -117,6 +117,54 @@ extension AIMPSkinRenderer {
         return CGSize(width: natural.width, height: max(natural.height, deck.height - margins))
     }
 
+    /// A fixed form's `natural` size once scripts set its items' sizes or margins (`AIMPSkinState.Script.layouts`):
+    /// its least size as they lay it out (`AIMPSkinLayout.leastWindowSize`), a side the form opened at its
+    /// least taking the new least either way, any other side growing to it. AIMP 5.40 shows Soot's
+    /// settings window 727 px wide once `SetCustomLabelsDelayed` has sized its two rows of settings
+    /// to their captions (a window it opens at the least of its panes: 746 px as written); Flo 4K's
+    /// slip (a 3816-px panel beside a 24-px bar, in the 3840-px window its script sized) fits it as
+    /// it is. `natural` as it is when no item of the form was set.
+    static func scriptedNatural(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize, state: AIMPSkinState) -> CGSize {
+        guard let form = skin.index.form(formName),
+              state.script.layouts.keys.contains(where: { form.item(named: $0) != nil }) else { return natural }
+        let opened = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).leastWindowSize(form)
+        let least = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state)).leastWindowSize(form)
+        func side(_ natural: CGFloat, opened: CGFloat, least: CGFloat) -> CGFloat {
+            natural == opened ? max(least, 1) : max(natural, least)
+        }
+        return CGSize(width: side(natural.width, opened: opened.width, least: least.width),
+                      height: side(natural.height, opened: opened.height, least: least.height))
+    }
+
+    /// The most a fixed form's window takes on the pages `state` shows (a side `.infinity`: unbounded):
+    /// each shown item's `Size`, else its `SizeMaximal` (as a script set it), a side 0 unbounded, and
+    /// no more than what it holds lets it take (`AIMPSkinAlignment.most`), its `AlignmentMargins`
+    /// around. AIMP 5.40 turns Flo 4K's 3840-px bar to its Mode 2 page, `Main2` (`SizeMaximal`
+    /// 272,100), at 272x100, its top-left kept; back on the bar's page (`Main1`, at most 22 tall
+    /// beside an empty panel), 22 tall (`AIMPSkinSizing.apply`).
+    static func mostSize(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGSize {
+        let unbounded = CGSize(width: CGFloat.infinity, height: .infinity)
+        guard let form = skin.index.form(formName) else { return unbounded }
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        func most(_ item: AIMPSkinItem, depth: Int) -> CGSize {
+            let written = layout.layout(of: item)
+            func side(_ size: CGFloat?, _ maximal: CGFloat?) -> CGFloat {
+                [size, maximal].lazy.compactMap { $0 }.first { $0 > 0 } ?? .infinity
+            }
+            let own = CGSize(width: side(written.size?.width, written.sizeMaximal?.width),
+                             height: side(written.size?.height, written.sizeMaximal?.height))
+            // Eight levels down the measure stops, as `AIMPSkinLayout`'s does: a script may have moved
+            // an item into its own child.
+            let children = depth < 8 ? layout.shownItems(of: item) : []
+            guard !children.isEmpty else { return own }
+            let held = AIMPSkinAlignment.most(children.map { child in
+                (item.isTabbedGroup ? .client : child.layout.dock, layout.layout(of: child).slot(most(child, depth: depth + 1)))
+            }, row: item.layout.isRow)
+            return CGSize(width: min(own.width, held.width), height: min(own.height, held.height))
+        }
+        return most(form, depth: 0)
+    }
+
     /// The width the view `state` shows holds the window to: a page that says `AllowResizeByWidth`
     /// False and is the window's whole width (Bento's basic view); nil when the user may size it.
     static func fixedWidth(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGFloat? {
@@ -151,7 +199,7 @@ extension AIMPSkinRenderer {
         let index = docking.flow.skin.index
         func measured(_ item: AIMPSkinItem) -> CGFloat? {
             let width = docking.size(item).width
-            return width > 0 ? item.layout.slotWidth(width) : nil
+            return width > 0 ? docking.layout(of: item).slotWidth(width) : nil
         }
         // A page that says `AllowResizeByWidth` False (Bento's basic view).
         if item.layout.fixedWidth, let name = item.name, index.tabOf[name] != nil { return measured(item) }
@@ -173,7 +221,7 @@ extension AIMPSkinRenderer {
         if holdsWindow, !item.isTabbedGroup, let deck = children.first(where: {
             $0.layout.fixedWidth && ($0.layout.room == .down || (!besidePanels && !item.layout.isRow))
         }), let width = measured(deck) {
-            return item.layout.slotWidth(width)
+            return docking.layout(of: item).slotWidth(width)
         }
         // Beside side panels the page is the middle of the window, not its width (Web Player's face
         // between its volume and menu panels).
@@ -184,7 +232,7 @@ extension AIMPSkinRenderer {
                 && (child.layout.dock == nil || child.layout.dock == .client)
         }
         return children.lazy.compactMap { fixedWidth(of: $0, holdsWindow: wraps($0), docking: docking) }.first
-            .map(item.layout.slotWidth)
+            .map(docking.layout(of: item).slotWidth)
     }
 
     /// A fixed form's size once items that start hidden have been shown: `natural`, grown to the
@@ -313,9 +361,10 @@ extension AIMPSkinRenderer {
 
         private func searched(_ item: AIMPSkinItem, revealing: Bool, top: Bool, inset: CGSize, floor: CGSize) -> Found {
             var found = Found()
-            let inset = item.layout.slot(inset)
+            let written = layout.layout(of: item)
+            let inset = written.slot(inset)
             var floor = floor
-            if let minimum = item.layout.sizeMinimal {
+            if let minimum = written.sizeMinimal {
                 let own = CGSize(width: minimum.width + inset.width, height: minimum.height + inset.height)
                 floor = CGSize(width: max(floor.width, own.width), height: max(floor.height, own.height))
                 found.meet(Found(largest: own))
@@ -361,9 +410,12 @@ extension AIMPSkinRenderer {
                         sizes.append(size)
                         continue
                     }
-                    if let minimum = child.layout.sizeMinimal {
+                    // In its slot, as a part with a picture is (`search`'s inset): Soot's settings
+                    // dialog layer, 736 px pulled back by its −736 margin, takes no room beside its
+                    // panes (AIMP 5.40: 727 px with its script's sizes; NullPlayer opened it at 1482).
+                    if let minimum = layout.layout(of: child).sizeMinimal {
                         bare = true
-                        sizes.append(minimum)
+                        sizes.append(layout.layout(of: child).slot(minimum))
                     } else if child.layout.room == .across, let strip = strip(child) {
                         // A strip beside them, only as wide as its tile: the row's height is the
                         // others' (Himera's 22-px right edge beside its 885-px deck and 354-px
@@ -416,7 +468,7 @@ extension AIMPSkinRenderer {
         /// `AlignmentMargins` included; nil for anything else. Unlike `leastSize`'s strips, every one
         /// counts, `AutoHide` and dock-hidden ones too, as this search has always counted them: it
         /// gives the size a window opens at, not a floor the user cannot size it under.
-        private func strip(_ item: AIMPSkinItem) -> CGSize? { layout.isStrip(item) ? item.layout.slot(layout.size(item)) : nil }
+        private func strip(_ item: AIMPSkinItem) -> CGSize? { layout.isStrip(item) ? layout.layout(of: item).slot(layout.size(item)) : nil }
     }
 
     /// The size a window the user sizes opens at before any is saved: its `InitialSize`
