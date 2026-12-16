@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### AIMP skins
+
+- **New: AIMP skins.** NullPlayer opens AIMP 3, 4 and 5 skins (`.acs5`, `.acs4`, `.acs3`) and AIMP
+  2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
+  library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
+  AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP**.
+
 ### Visualizations
 
 - **New: NullPlayer-Fluid, an acrylic-pour visualizer.** Every few seconds, on the beat, a pour of
@@ -31,17 +38,6 @@
 
 ### Fixes
 
-- **AIMP skins' keys name what they do, and their sleep-timer and stream read-outs work.** A key
-  with no tooltip of its own shows AIMP's words for its action, whether a switch is on, and the key
-  that does it in NullPlayer, as AIMP does ("Shuffle [Off] (S)", "Previous track (F1)"). A skin's
-  sleep-timer display counts down a timed NullPlayer sleep timer with its colons blinking (an
-  end-of-track or end-of-queue one has no time to count), its scheduler key lights while one is set
-  (8-bit v21, 4X, A4), and parts a skin shows only for a stream or only
-  for a file now follow the playing track (A4 Negative's rating) (#1025).
-- **AIMP skins open and size their windows more like AIMP.** A window that opens beside the deck
-  takes the deck's height (MMD3 Rainbow's Color Themes window shows its SWITCH key whole), a deck
-  whose skin locks its width sizes from its bottom edge only (Millenium AIO), and a playlist scroll
-  thumb keeps its own height in a long playlist (CyberLink PowerPlayer) (#1019).
 - **Ultra uses the whole Spectrum Analyzer window.** Its bars used to stand above an empty band at
   the bottom of the window, in every skin family (#980).
 - **A Modern skin's analyzer draws every bar the same width.** Bars of two widths used to sit side by
