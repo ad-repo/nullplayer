@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 
 /// `AudioEngine` to `AIMPSkinPlayerSnapshot`, and an AIMP action or provider value back to NullPlayer.
 /// Skins name AIMP's own actions (`acPlayerPlay`, `acMainExit`) and data providers (`prvVolume`);
@@ -286,14 +285,12 @@ final class AIMPSkinAudioEngineHost {
         }
     }
 
-    /// A file's composer, comment and BPM as the library's scan reads them, and its publisher
-    /// (ID3 `TPUB`, which the library does not keep). Reads the file: off main.
+    /// A file's composer, comment, BPM and publisher, in the library scan's one read of its tags.
+    /// Reads the file: off main.
     nonisolated static func tags(of url: URL) -> AIMPSkinPlayerSnapshot.Tags {
         var read = LibraryTrack(url: url)
         MediaLibrary.parseMetadata(for: &read)
-        let publisher = AVMetadataItem.metadataItems(from: AVAsset(url: url).commonMetadata,
-                                                     filteredByIdentifier: .commonIdentifierPublisher).first?.stringValue
-        return .init(composer: read.composer ?? "", comment: read.comment ?? "", bpm: read.bpm ?? 0, publisher: publisher ?? "")
+        return .init(composer: read.composer ?? "", comment: read.comment ?? "", bpm: read.bpm ?? 0, publisher: read.publisher ?? "")
     }
 
     /// The playing track's library details are looked up again, after its rating changed.

@@ -41,6 +41,8 @@ struct LibraryTrack: Identifiable, Codable, Hashable {
 
     /// Transient — populated from `track_artists` table, not persisted via Codable.
     var artists: [(name: String, role: ArtistRole)] = []
+    /// Transient — read from the file's tags by `parseMetadata` (an AIMP skin shows it), not stored.
+    var publisher: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, url, title, artist, album, albumArtist, genre, year
@@ -2102,6 +2104,8 @@ class MediaLibrary {
                     if let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
                         track.year = year
                     }
+                case AVMetadataKey.commonKeyPublisher.rawValue:
+                    track.publisher = item.stringValue
                 default:
                     break
                 }

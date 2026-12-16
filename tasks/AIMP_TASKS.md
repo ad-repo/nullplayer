@@ -42,11 +42,6 @@ is decided here.
    `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
    as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
    playing row two rows from the top on every track change. Not checked against AIMP itself.
-8. **The playing file's publisher and tags are a second parser** (`AIMPSkinAudioEngineHost.tags(of:)`,
-   from the text-host block): it runs `MediaLibrary.parseMetadata`, which opens the file's asset,
-   then opens a second `AVAsset` for `TPUB`, on every track change and rating change. Adding the
-   publisher to `parseMetadata` needs a `LibraryTrack` field (a shared model), so it is the
-   maintainer's call whether to extend the library's reader or let it take an asset.
 
 ## Corpus survey (2026-11-02)
 
