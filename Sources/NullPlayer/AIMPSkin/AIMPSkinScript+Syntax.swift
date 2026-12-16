@@ -8,6 +8,9 @@ extension AIMPSkinScript {
     struct Program: Sendable {
         /// The program's own `var` and `const` declarations, then its `begin … end.` block.
         let declarations: [Declaration]
+        /// Every name `declarations` declares, held once here rather than gathered on each event.
+        let declaredNames: Set<String>
+
         let block: Statement?
         /// Every procedure and function, nested ones included (`GetMaxValue` inside `Execute`):
         /// the first of a name is the one called.
@@ -33,6 +36,13 @@ extension AIMPSkinScript {
         /// `var A, B: T = v`: each name starts at the initializer, else 0, else an empty array.
         case variables([String], initial: Expression?, isArray: Bool)
         case constant(String, Expression)
+
+        var names: [String] {
+            switch self {
+            case .variables(let names, _, _): names
+            case .constant(let name, _): [name]
+            }
+        }
     }
 
     indirect enum Statement: Sendable {
@@ -274,7 +284,9 @@ extension AIMPSkinScript {
 
         func program() throws -> Program {
             let main = routineIndex["execute"]
-            return Program(declarations: try declarations(in: root),
+            let declarations = try declarations(in: root)
+            return Program(declarations: declarations,
+                           declaredNames: Set(declarations.flatMap(\.names)),
                            block: try root.child("compoundstmt").map(statement),
                            routines: try routineNodes.map(routine),
                            main: main,

@@ -153,9 +153,10 @@ extension AIMPSkinScript {
             let declaresState = program.main.map { program.routines[$0].parameters.first?.byReference == true } ?? false
             if declaresState || lookup(program.stateName) == nil { scopes[0][program.stateName] = .number(statePosition) }
             scopes[0].merge(["true": .number(1), "false": .number(0), "nil": .none]) { _, constant in constant }
-            // The objects the event's other parameters are, by name.
+            // The objects the event's other parameters are, by name, unless the program declares the
+            // name itself: its own `var Data` is its own.
             for (name, object) in [("arguments", Value.arguments), ("eventdata", .eventData), ("data", .visualData)]
-            where lookup(name) == nil {
+            where lookup(name) == nil && !program.declaredNames.contains(name) {
                 scopes[0][name] = object
             }
             // An error the skin raises and does not catch ends the run where it was raised, as

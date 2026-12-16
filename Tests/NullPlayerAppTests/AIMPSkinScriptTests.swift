@@ -177,6 +177,19 @@ final class AIMPSkinScriptTests: XCTestCase {
         XCTAssertEqual(engine.state.script.variables["seen"], "1")
     }
 
+    /// A program's own `var Data` is its own, initializer and all, not the event's visual object.
+    func testAProgramLevelVarNamedDataIsTheProgramsOwn() throws {
+        let engine = try Self.run("""
+        <program>
+          <var><ident text="Data"/><type text="Integer"/><init><expr><number text="5"/></expr></init></var>
+          <compoundstmt>
+            <assignstmt><dsgn><node text="Seen"/></dsgn><expr><dsgn><node text="Data"/></dsgn></expr></assignstmt>
+          </compoundstmt><types/>
+        </program>
+        """)
+        XCTAssertEqual(engine.state.script.variables["seen"], "5")
+    }
+
     /// A skin's `except` does not hide what the interpreter cannot do: the run stops, after its
     /// `finally`, and the gap shows.
     func testUnsupportedPassesThroughExcept() throws {

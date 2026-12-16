@@ -152,9 +152,9 @@ extension AIMPSkinControl {
             if let link = bindings["Action"], let source = link.source {
                 // What the skin declares under a name comes first: its own counter `acMode`, its page
                 // group `prvPages`, an item it names `acPlayerPlay`, are not AIMP's action or player
-                // value of that name. Controls compile before `byName` is filled: its items are known
-                // by then (`names.items`).
-                let declared = isDeclared(source, index)
+                // value of that name. A control's own name is not among them: controls compile before
+                // `byName` is filled, and a restyle reads the name as the load did.
+                let declared = index.isDeclared(source)
                 if !declared, let action = AIMPAction(source) { return .action(action) }
                 if !declared, let kind = Self.playerKey(source, link.pin) { return kind }
                 // AIMP providers count 0–100.
@@ -210,7 +210,7 @@ extension AIMPSkinControl {
         /// the balance keys to centre, an action.
         private static func rightClick(_ bindings: AIMPSkinBindings, index: AIMPSkinIndex) -> AIMPSkinTarget.Kind? {
             guard let link = bindings["ContextMenu"], let source = link.source else { return nil }
-            if !isDeclared(source, index), let kind = Self.playerKey(source, link.pin) { return kind }
+            if !index.isDeclared(source), let kind = Self.playerKey(source, link.pin) { return kind }
             if let fixed = link.expression.flatMap(Double.init) {
                 // A reset no `Int` holds (`1e300`, `inf`) is none.
                 if index.counterModule(source) != nil {
@@ -246,13 +246,6 @@ extension AIMPSkinControl {
             case ("prvPlaylistManager", "action"): .action(.mainShowPlaylist)
             default: nil
             }
-        }
-
-        /// Whether the skin declares `source` under its own name: a provider, a group, an item, or a
-        /// name a binding names. AIMP's name for it is then not the player's (`press`, `rightClick`).
-        private static func isDeclared(_ source: String, _ index: AIMPSkinIndex) -> Bool {
-            index.providers[source] != nil || index.groups[source] != nil
-                || index.names.items.contains(source) || index.byName[source] != nil
         }
 
         /// A key with no hint of its own that runs an AIMP action: AIMP 5.40 titles it by the action

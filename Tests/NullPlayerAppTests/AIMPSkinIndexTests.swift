@@ -372,6 +372,18 @@ extension AIMPSkinIndexTests {
         XCTAssertEqual(try press(items: ""), .action(.playerPlay))
     }
 
+    /// A key named after the action it runs (`acPlayerPlay`) runs it as it loaded and once a script
+    /// has restyled it: its own name is no item of the skin's.
+    func testAKeyNamedAsItsActionRunsItAfterARestyle() throws {
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data("""
+        <layout><controls><control name="acPlayerPlay" class="Button"><properties><property name="Bindings">
+          <link Source="acPlayerPlay" SourcePin="Visibility" TargetPin="Action"/></property></properties></control></controls></layout>
+        """.utf8))])
+        guard case .control(let key)? = skin.index.byName["acPlayerPlay"] else { return XCTFail() }
+        XCTAssertEqual(key.input.press, .action(.playerPlay))
+        XCTAssertEqual(key.restyled(["Hint": "Play"], index: skin.index).input.press, .action(.playerPlay))
+    }
+
     /// Many objects cloning into one long chain each end at its last object, as one walk; a loop
     /// ends where it would come round, whichever name it is entered by.
     func testClonesResolveThroughChainsAndLoops() {

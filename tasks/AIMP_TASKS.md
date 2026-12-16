@@ -247,9 +247,7 @@ are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 a
 134. **Script engine follow-ups from PR #1027's review** (2026-12-16, each verified against the
     code at `71256c64`; the reviewers' text and file:line evidence are in `docs/aimp/pr-1027-review/findings/`, `1-script.md`,
     verdicts in `verified-ranked.tsv`). S3: `script#4` (a host `ask()` appended per call, then
-    scanned: quadratic in one tick, about 1e8 comparisons), `script#5` (a script seek that is not
-    finite reaches the cast session unclamped), `script#7` (a program-level `var Data`, `Arguments`
-    or `EventData` is shadowed by the injected event objects, `Run.swift:146-151`). S4: `script#8`
+    scanned: quadratic in one tick, about 1e8 comparisons). S4: `script#8`
     to `#12`. **Done when** each is fixed or closed with a reason.
 135. **Loading and format-reader follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
     `4-loading.md`). S3: `load#2` (a 64-frame AIMP 3.0 dock chain nests about 16K `item()` calls
@@ -278,7 +276,7 @@ are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 a
     playing file's tags re-parsed per track start; `LibraryTrack.publisher` read only by AIMP),
     `pr#10` (`dockingFrame(of:)` threaded through `WindowManager`), `pr#13` (waveform columns
     computed on main). S4: `win#5`, `#8`, `#9`, `#12`, `#13`, `#16`, `#18`, `#19`, `#21` to `#23`,
-    `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`. `win#11`, `#24` are row 42 (b);
+    `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`.
     `win#20` is row 12. `win#30` was wrong (the library lookup is synchronised). **Done when** each
     is fixed or closed with a reason.
 139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
@@ -412,8 +410,8 @@ split by parallel workers sharing one file.
     C14, C15); and, from A103, the natural-size search, the AIMP 3.0
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
     PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
-    before `hold()` fills `byName`, so `isDeclared` misses them at load and a restyle resolves
-    differently), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
+    before `hold()` fills `byName`, so a control's name is never a declared one; a restyle now reads
+    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
     natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
     `docs/aimp/pr-1027-review/findings/`.
 
@@ -456,9 +454,7 @@ split by parallel workers sharing one file.
     copies one file at a time, so an interruption can leave a partial batch ((c), a superseded load's
     error, closed as A48). Each needs a
     decision on how far to go; none seen in use. CodeRabbit round 12 adds: removal takes a separate
-    path and can overlap a replacement of the same catalogue name. PR #1027's review (verified) adds: an install that
-    throws after placing the skin leaves it installed with the selection unchanged (`win#11`), and a
-    removal that throws mid-way leaves a partly removed skin (`win#24`), `SkinFileCatalogue.swift`.
+    path and can overlap a replacement of the same catalogue name.
 43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedWidth(of:)`
     returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
     above the page; a row form with two clients, one holding such a page, would be held to the

@@ -87,6 +87,19 @@ struct SkinInstallFolder {
         }.value
     }
 
+    /// Deletes several installed files all or none: each is set aside, then all are deleted; one that
+    /// will not move puts the ones already set aside back.
+    func removeAll(_ files: [URL]) throws {
+        var removed: [(file: URL, aside: URL)] = []
+        do {
+            for file in files { removed.append((file, try setAside(file))) }
+        } catch {
+            for entry in removed.reversed() { try? fileManager.moveItem(at: entry.aside, to: entry.file) }
+            throw error
+        }
+        for entry in removed { try? fileManager.removeItem(at: entry.aside) }
+    }
+
     /// Moves `file` out of the way, hidden beside it, and returns where it went.
     private func setAside(_ file: URL) throws -> URL {
         let aside = url.appendingPathComponent(".replaced-\(UUID().uuidString)")

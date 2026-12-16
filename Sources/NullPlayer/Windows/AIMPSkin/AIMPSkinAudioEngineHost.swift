@@ -496,8 +496,11 @@ final class AIMPSkinAudioEngineHost {
 
     /// A script's seek or a REW/FF step to `seconds`, held a second short of the end: a seek past it
     /// left the engine parked at the last frame with the REW/FF timers still winding. The track plays
-    /// out from there and the next one starts.
+    /// out from there and the next one starts. A non-finite seek (a script's `inf` or NaN) is none: a
+    /// cast session would take it unclamped. A track of unknown length is clamped as before, so a cast
+    /// session with no known length still gets its seek.
     func seek(toSeconds seconds: Double) {
+        guard seconds.isFinite else { return }
         let duration = engine.duration
         let end = duration.isFinite && duration > 0 ? duration - 1 : .infinity
         engine.seek(to: max(0, min(end, seconds)))

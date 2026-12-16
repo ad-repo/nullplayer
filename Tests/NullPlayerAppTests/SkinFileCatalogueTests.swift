@@ -100,17 +100,6 @@ final class SkinFileCatalogueTests: XCTestCase {
     /// A batch whose cleanup cannot remove a file its name prefers puts everything back: the skin it
     /// replaced, the file it could not remove, and none of its own files.
     func testInstallAllUndoesItselfWhenACleanupFails() async throws {
-        /// Refuses to move or delete `Beta.new`.
-        final class StuckFile: FileManager, @unchecked Sendable {
-            override func moveItem(at srcURL: URL, to dstURL: URL) throws {
-                if srcURL.lastPathComponent == "Beta.new" { throw CocoaError(.fileWriteNoPermission) }
-                try super.moveItem(at: srcURL, to: dstURL)
-            }
-            override func removeItem(at url: URL) throws {
-                if url.lastPathComponent == "Beta.new" { throw CocoaError(.fileWriteNoPermission) }
-                try super.removeItem(at: url)
-            }
-        }
         try Data("oldA".utf8).write(to: folder.appendingPathComponent("Alpha.new"))
         try Data("oldB".utf8).write(to: folder.appendingPathComponent("Beta.new"))
         let source = folder.deletingLastPathComponent().appendingPathComponent("src-\(UUID().uuidString)")
@@ -119,7 +108,7 @@ final class SkinFileCatalogueTests: XCTestCase {
         let alpha = source.appendingPathComponent("Alpha.new"), beta = source.appendingPathComponent("Beta.old")
         try Data("newA".utf8).write(to: alpha)
         try Data("newB".utf8).write(to: beta)
-        let stuck = SkinInstallFolder("unused", at: folder, fileManager: StuckFile())
+        let stuck = SkinInstallFolder("unused", at: folder, fileManager: StuckFile("Beta.new"))
         do {
             _ = try await Catalogue.installAll([alpha, beta], into: stuck) { _ in }
             XCTFail("the batch should have thrown")
@@ -127,6 +116,32 @@ final class SkinFileCatalogueTests: XCTestCase {
         XCTAssertEqual(files, ["Alpha.new", "Beta.new"])
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Alpha.new"), encoding: .utf8), "oldA")
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Beta.new"), encoding: .utf8), "oldB")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [],
+                       "nothing left set aside or staged")
+    }
+
+    /// One file installed is all or none too: a cleanup that cannot remove the file its name prefers
+    /// takes the new file out again, and a removal that cannot take one file of a name puts the rest back.
+    func testInstallAndRemoveUndoThemselvesWhenAFileWillNotGo() async throws {
+        try touch("Beta.new")
+        let source = folder.deletingLastPathComponent().appendingPathComponent("src-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let beta = source.appendingPathComponent("Beta.old")
+        try Data("newB".utf8).write(to: beta)
+        do {
+            _ = try await Catalogue.install(beta, into: SkinInstallFolder("unused", at: folder, fileManager: StuckFile("Beta.new"))) { _ in }
+            XCTFail("the install should have thrown")
+        } catch {}
+        XCTAssertEqual(files, ["Beta.new"])
+
+        try touch("Beta.old")
+        let stuck = Catalogue(folder: SkinInstallFolder("unused", at: folder, fileManager: StuckFile("Beta.old")), selection: catalogue.selection)
+        do {
+            try await stuck.removeSkin(named: "Beta")
+            XCTFail("the removal should have thrown")
+        } catch {}
+        XCTAssertEqual(files, ["Beta.new", "Beta.old"])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [],
                        "nothing left set aside or staged")
     }
@@ -157,5 +172,22 @@ final class SkinFileCatalogueTests: XCTestCase {
         XCTAssertEqual(files.count, 1)
         XCTAssertEqual(try String(contentsOf: skin.url, encoding: .utf8), "new", "the installed skin is still there")
         XCTAssertEqual(catalogue.installedSkins().map(\.name), ["Deck"])
+    }
+}
+
+/// A file manager that refuses to move or delete one file name.
+private final class StuckFile: FileManager, @unchecked Sendable {
+    let stuck: String
+    init(_ stuck: String) {
+        self.stuck = stuck
+        super.init()
+    }
+    override func moveItem(at srcURL: URL, to dstURL: URL) throws {
+        if srcURL.lastPathComponent == stuck { throw CocoaError(.fileWriteNoPermission) }
+        try super.moveItem(at: srcURL, to: dstURL)
+    }
+    override func removeItem(at url: URL) throws {
+        if url.lastPathComponent == stuck { throw CocoaError(.fileWriteNoPermission) }
+        try super.removeItem(at: url)
     }
 }

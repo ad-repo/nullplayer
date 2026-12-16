@@ -151,8 +151,7 @@ extension AIMPSkinScript.Run {
         let index = skin.index
         // What the skin declares under a name comes first, as on a press (`AIMPSkinControl.press`):
         // its own counter `acMode` is not AIMP's action of that name.
-        let declared = index.providers[source] != nil || index.groups[source] != nil || index.byName[source] != nil
-        if !declared, let action = AIMPAction(source) {
+        if !index.isDeclared(source), let action = AIMPAction(source) {
             engine.ask(.action(action))
         } else if pin == "ActivePage", let pages = index.groups[source], !pages.isEmpty {
             // Wrapping, as a click turns it (`AIMPSkinRuntime.turnPage`): `Value - 1` on page 0 is the last.

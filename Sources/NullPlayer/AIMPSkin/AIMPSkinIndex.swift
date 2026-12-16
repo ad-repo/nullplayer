@@ -368,6 +368,14 @@ struct AIMPSkinIndex: Sendable {
     /// The form called `name`, read; the main form for nil.
     func form(_ name: String?) -> AIMPSkinItem? { forms[name ?? ""] }
 
+    /// Whether the skin declares `name` under its own name: a provider, a group or an item. The one
+    /// test a press, a right-click and a script's press all ask, so AIMP's name for it is the player's
+    /// only where the skin declares nothing of that name. Controls are not among them: they compile
+    /// before `byName` is filled, so a restyle reads a control's name as the load did.
+    func isDeclared(_ name: String) -> Bool {
+        providers[name] != nil || groups[name] != nil || names.items.contains(name)
+    }
+
     /// `text` compiled: the skin's own as it loaded, anything else (a wheel's step) now.
     func expression(_ text: String) -> AIMPSkinExpression? { names.expression(text) }
 

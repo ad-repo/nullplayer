@@ -56,23 +56,23 @@ extension SkinFileCatalogue {
         return skin.url
     }
 
-    /// Deletes an installed skin, every file of its name, off the main thread; removing the selected
-    /// one clears the selection.
+    /// Deletes an installed skin, every file of its name, off the main thread, all or none (`removeAll`).
+    /// Removing the selected one clears the selection.
     func removeSkin(named name: String) async throws {
         guard let skin = skin(named: name) else { throw SkinFileCatalogueError.notInstalled(family: Self.family, name: name) }
-        for file in Self.skinFiles(named: skin.name, in: folder) { try await folder.remove(file) }
+        let files = Self.skinFiles(named: skin.name, in: folder)
+        let folder = folder
+        try await Task.detached(priority: .userInitiated) { try folder.removeAll(files) }.value
         selection.forget(name)
     }
 
     /// Installs `file` under its own name, replacing the skin of that name, once `validate` passes the
     /// copy being committed. Its extension is kept when it is one of the family's, else the first.
-    /// Selecting it is the caller's.
+    /// Selecting it is the caller's. All or none, as `installAll`: a cleanup that fails puts the
+    /// installed skin back.
     static func install(_ file: URL, into folder: SkinInstallFolder,
                         validate: (URL) async throws -> Void) async throws -> InstalledSkinFile {
-        let skin = destination(of: file, in: folder)
-        try await folder.commit(file, to: skin.url, suffix: "." + skin.url.pathExtension, validate: validate)
-        try await removeOtherFiles(of: skin, in: folder, remove: folder.remove)
-        return skin
+        try await installAll([file], into: folder, validate: validate)[0]
     }
 
     /// `install` for several files at once, all or none (a zip's skins): each copy committed is
@@ -89,7 +89,7 @@ extension SkinFileCatalogue {
         let files = files.filter { names.insert(key($0.deletingPathExtension().lastPathComponent)).inserted }
         let skins = files.map { destination(of: $0, in: folder) }
         try await folder.commitAll(zip(files, skins).map { ($0, $1.url, "." + $1.url.pathExtension) }, validate: validate) { setAside in
-            for skin in skins { try await removeOtherFiles(of: skin, in: folder, remove: setAside) }
+            for skin in skins { try removeOtherFiles(of: skin, in: folder, setAside: setAside) }
         }
         return skins
     }
@@ -107,11 +107,11 @@ extension SkinFileCatalogue {
     /// One whose extension the name prefers to the skin's would still be the skin, so failing to
     /// remove it fails the install; one it does not prefer is left if it will not go.
     private static func removeOtherFiles(of skin: InstalledSkinFile, in folder: SkinInstallFolder,
-                                         remove: (URL) async throws -> Void) async throws {
+                                         setAside: (URL) throws -> Void) throws {
         let files = skinFiles(named: skin.name, in: folder)
         let ownRank = rank(of: skin.url)
         for other in files where !isSameFile(other, skin.url) {
-            if rank(of: other) < ownRank { try await remove(other) } else { try? await remove(other) }
+            if rank(of: other) < ownRank { try setAside(other) } else { try? setAside(other) }
         }
     }
 
