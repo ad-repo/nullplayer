@@ -50,6 +50,10 @@ corpus render sweep for the whole batch, not one sweep per row.
 13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
     engine feature), 42, 24.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
+15. **PR #1027's review, below S2** (S3 and S4, by area): 134 (script engine), 135 (loading),
+    136 (layout and state), 137 (painting), 138 (windows and shared seams), 139 (tests). Ride along
+    with the block that touches the file, as 14 does; the S1 and S2 findings are in
+    `docs/aimp/pr-1027-review/`.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
 under Wine: 20, 27, 57, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
@@ -58,7 +62,7 @@ Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
-### Not ranked by reach (93–133)
+### Not ranked by reach (93–139)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
@@ -66,7 +70,8 @@ is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts)
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
 (A97–A104) left; 128 and 129 are what #1025's
 CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
-are what A117 left.
+are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 and S2 findings are in
+`docs/aimp/pr-1027-review/`).
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -240,6 +245,52 @@ are what A117 left.
     Reach not measured; no gate skin shows one. **Done when** AIMP 5.40 is seen drawing such a tag in
     such a display, and NullPlayer measures and paints it the same, through one inset rule.
 
+134. **Script engine follow-ups from PR #1027's review** (2026-12-16, each verified against the
+    code at `71256c64`; the reviewers' text and file:line evidence are in `docs/aimp/pr-1027-review/findings/`, `1-script.md`,
+    verdicts in `verified-ranked.tsv`). S3: `script#4` (a host `ask()` appended per call, then
+    scanned: quadratic in one tick, about 1e8 comparisons), `script#5` (a script seek that is not
+    finite reaches the cast session unclamped), `script#7` (a program-level `var Data`, `Arguments`
+    or `EventData` is shadowed by the injected event objects, `Run.swift:146-151`). S4: `script#8`
+    to `#12`. **Done when** each is fixed or closed with a reason.
+135. **Loading and format-reader follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
+    `4-loading.md`). S3: `load#2` (a 64-frame AIMP 3.0 dock chain nests about 16K `item()` calls
+    on the worker stack), `load#4` (`AIMPNode.descendants` copies at every level, called about six
+    times a load), `load#6` (the reader chosen by a missing `AIMPMainForm.xml`, the decision
+    repeated). S4: `load#5`, `#7`, `#9` to `#14`, `#16` to `#18`, and `load#15`'s smaller points
+    (the non-zip import skips the extension check; `.inflatesPastDeclaredSize` maps to AM0002).
+    `load#3` is row 16's B1. **Done when** each is fixed or closed with a reason.
+136. **Layout, dataflow and state follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
+    `2-layout.md`). S3: `layout#3` (`opening` shared by two measure cases), `#5` (scattered depth
+    guards, a literal `depth < 8` three times), `#7`, `#8` (the page-gate rule in three places, with
+    different empty-gate answers), `#9`, `#10` (control ids made from `Int.min` and negatives),
+    `#13` (`fittedSize` reads the current state, then lays out the start state, unexplained). S4:
+    `layout#2`, `#4`, `#11`, `#14` to `#27`. `layout#1` and `#12` are row 16's key-frame rules and
+    natural-size search. **Done when** each is fixed or closed with a reason.
+137. **Painting follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `3-painting.md`).
+    S3: `paint#3` (a 4096-px spectrogram allocates 64 MB twice per frame), `paint#6` (a `bitz`
+    stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
+    65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
+    `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
+138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review** (2026-12-16,
+    verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`). S3: `win#3` (a 30-line state `didSet`), `win#4`
+    (action dispatch's `default` re-enters `perform`; no live loop today), `win#6`, `win#7`,
+    `win#10`, `win#14` (refit state across two files), `win#15`, `win#17` (getters that refresh rows),
+    `win#28` (`AIMPSkinSizing` loads `fixedWidth` from an empty state; intent unknown), `pr#7` (the
+    playing file's tags re-parsed per track start; `LibraryTrack.publisher` read only by AIMP),
+    `pr#10` (`dockingFrame(of:)` threaded through `WindowManager`), `pr#13` (waveform columns
+    computed on main). S4: `win#5`, `#8`, `#9`, `#12`, `#13`, `#16`, `#18`, `#19`, `#21` to `#23`,
+    `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`. `win#11`, `#24` are row 42 (b);
+    `win#20` is row 12. `win#30` was wrong (the library lookup is synchronised). **Done when** each
+    is fixed or closed with a reason.
+139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
+    `7-tests-b-scripts.md`). S3: `testA#1`, `#2` (tests use the process's shared `AudioEngine`;
+    verified **not** the running app's, so no user queue or audio is touched, but state couples
+    tests), `testA#3` (a visible form window is minimized to the Dock on every run), `#5`, `#10`
+    to `#17`, `#22`, `#28`, `#29`; `testB#6` to `#10`, `#12`, `#31`. S4: `testA#9`, `#18` to `#21`,
+    `#23` to `#27`, `#30` to `#37`; `testB#13`, `#29`, `#30`, `#32`, `#36` to `#38`. The four tests
+    that can pass when they should not are S2 (`docs/aimp/pr-1027-review/S2-high.md`). **Done when**
+    each is fixed or closed with a reason.
+
 ### Measured by the static index (75)
 
 Rows 75 onward are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
@@ -350,7 +401,9 @@ split by parallel workers sharing one file.
     `AIMPSkinControl+Input`'s `press`; a lamp's `Value = N` (`AIMPSkinControl.selectedPosition`)
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
-    although no script owns them.
+    although no script owns them. PR #1027's review (verified, `win#20`): AIMP actions are dispatched
+    in four places (`AIMPSkinAudioEngineHost.perform`, `+Assigned`, `AIMPSkinMainView+Mouse`,
+    `AIMPSkinRuntime`); one dispatch keyed by performer would hold them.
 16. **Structural findings from review round 3** (deferred by the owner, listed in the
     AIMP PR's description): the window layer's frame feedback,
     clock and list interaction (A3–A8, A10); the index built from a half-built copy of itself (B1);
@@ -359,6 +412,11 @@ split by parallel workers sharing one file.
     layout's `Look`, key-frame rules, settle loops, raw geometry and painter boilerplate (C5–C11,
     C14, C15); and, from A103, the natural-size search, the AIMP 3.0
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
+    PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
+    before `hold()` fills `byName`, so `isDeclared` misses them at load and a restyle resolves
+    differently), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
+    natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
+    `docs/aimp/pr-1027-review/findings/`.
 
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
@@ -399,7 +457,9 @@ split by parallel workers sharing one file.
     copies one file at a time, so an interruption can leave a partial batch ((c), a superseded load's
     error, closed as A48). Each needs a
     decision on how far to go; none seen in use. CodeRabbit round 12 adds: removal takes a separate
-    path and can overlap a replacement of the same catalogue name.
+    path and can overlap a replacement of the same catalogue name. PR #1027's review (verified) adds: an install that
+    throws after placing the skin leaves it installed with the selection unchanged (`win#11`), and a
+    removal that throws mid-way leaves a partly removed skin (`win#24`), `SkinFileCatalogue.swift`.
 43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedWidth(of:)`
     returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
     above the page; a row form with two clients, one holding such a page, would be held to the

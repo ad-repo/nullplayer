@@ -1,0 +1,204 @@
+id	verdict	severity	reach	reason
+paint#2	PARTLY	S1	masked control ~20,000 px a side	Int trap unreachable (geometry held to +/-1e6); mask context uncapped in area (~1.6 GB)
+paint#7	CONFIRMED	S1	crafted skin with 5-6 maximal pictures	cyclic working set above residentPixels re-decodes every picture every frame (policy call)
+script#1	CONFIRMED	S1	any script testing a large set literal in a loop	set literal members, contains and in scans uncharged; ~2e9 evaluations per tick possible
+script#2	PARTLY	S1	scripts calling BindingsGetDataAsText/Set('Template') in a loop	host calls uncharged; input capped at 4 KB (not 64 KB); @Lng expansion uncapped; ~1.3 GB text churn per tick
+script#3	CONFIRMED	S1	scripts writing many array elements	each element write copies the whole dictionary; O(n^2), one step charged
+script#6	PARTLY	S1	hostile .acs5 with many large scripts, at load	node cap per script; bounded by the 2 GiB load budget (~2.7e8 nodes of parse CPU), not unbounded
+load#1	CONFIRMED	S1	hostile .acs5 listing many large forms	no load-wide node budget; ~1e9 retained nodes possible
+load#15	CONFIRMED	S1	importing a hostile .zip at its 4 GiB limit	~8 GiB transient disk (stage + install copy); also no extension check and wrong error code (S4)
+testB#4	CONFIRMED	S1	any aimp_corpus_crawl.py run	downloads and extraction of third-party archives with no size/ratio/count bound
+testB#5	CONFIRMED	S1	users with a Matrix*-named skin	skin-pick-matrix.py cleanup deletes Matrix* skins in the real support folder without checking they pre-existed
+layout#6	CONFIRMED	S2	users with a multi-row selection who type a quick search	setSearch clears the whole selection, against its documented rule
+paint#1	CONFIRMED	S2	large picture decoded near the 2 GiB resident limit	decode before budget admit, unlocked; multi-frame repack copies; bounded transient spike
+paint#4	CONFIRMED	S2	window resizing / many control sizes	32-entry mask cache with no byte bound
+paint#5	CONFIRMED	S2	huge or infinite BlurLevel	sigma unclamped; CoreImage behaviour at that sigma not run
+pr#1	PARTLY	S2	Audion, Sonique, Original, AIMP keys	ungated chord guard in MainWindowKeys.perform (WinampModern not affected) [user accepted shared changes]
+pr#2	PARTLY	S2	Classic keys	unconditional chord check in Classic keyDown; not a duplicate (Classic never calls perform) [user accepted]
+pr#3	PARTLY	S2	Audion/Sonique side heights	hostsForeignSkin broadens defaultSideWindowHeight; other uses pre-existed [user accepted]
+pr#4	CONFIRMED	S2	WMP/Audion/Sonique/cube EQ width	== .winampModern became hostsForeignSkin [user accepted]
+pr#5	CONFIRMED	S2	every WMP switch	placement forget moved into the async load; library opens at once [user accepted]
+pr#6	CONFIRMED	S2	recording spanning an AIMP mode switch	AIMP host stop() ends the app-wide recorder [user decided intended]; 7 observers removed only in stop(), no deinit
+win#1	CONFIRMED	S2	.wal/.wmz/cube/AIMP hidden windows	reopen beside the skin after a switch [user accepted shared changes]
+win#2	CONFIRMED	S2	Audion/Sonique switches	placement forget and on-screen rescue [user accepted]
+win#29	CONFIRMED	S2	every family's context menu	Effects submenu everywhere [user accepted; in CHANGELOG]
+load#8	CONFIRMED	S2	hostile .acs4 near 1 GiB, or .acsp	~2 GiB transient copy before any budget; main.ini/preview inflate uncharged
+testA#4	CONFIRMED	S2	one XCTAssertNil(hint("Library"))	HitTestTests:285 passes for a missing target
+testA#6	CONFIRMED	S2	corpus runs	CorpusLoadTests:90 try? continue skips skins that fail to load in the determinism test
+testA#7	CONFIRMED	S2	every run	AudioEngineHostTests:19 equality never checked when the clock moved
+testA#8	CONFIRMED	S2	failed-install test	CatalogueTests catch {} passes on any error
+testB#1	CONFIRMED	S2	every launch.sh run	pkill -x NullPlayer also matches the installed /Applications/NullPlayer.app (executable 'NullPlayer'), so launch.sh kills it
+testB#2	PARTLY	S2	capture.sh/enumerate_skins.sh with only the installed app open	pgrep -x picks the installed app and drives it over MCP; window-interaction-matrix's case inherits from #1
+testB#3	CONFIRMED	S2	close_search fallback only	window title spliced into AppleScript source; quote breaks it, crafted title injects
+testB#16	CONFIRMED	S2	hand runs on a hostile .acs4	aimp_test_skin.py inflate uncapped, table slices truncate, '.'/'..' names pass
+layout#1	CONFIRMED	S3	-	key() 140-line frame/mask inference chain
+layout#3	CONFIRMED	S3	-	opening closure shared by .frame/.opening
+layout#5	CONFIRMED	S3	-	scattered re-entrancy/depth guards, literal depth < 8
+layout#7	PARTLY	S3	-	across predicate duplicated; threshold rules differ (window vs room)
+layout#8	CONFIRMED	S3	-	page-gate predicate in three places with differing empty-gate policy
+layout#9	CONFIRMED	S3	-	Moves .provider(nil); class-name string matching
+layout#10	CONFIRMED	S3	-	magic negative/Int.min control ids
+layout#13	CONFIRMED	S3	-	fittedSize mixes current and start state undocumented
+paint#3	CONFIRMED	S3	4096-px spectrogram at 30 fps	64 MB allocated twice per draw, uncached
+paint#6	PARTLY	S3	crafted bitz stream	1 GB reserve request before inflate (virtual, once per decode)
+paint#12	CONFIRMED	S3	hostile font tables or large Height	font size scales ~65535x with only a floor
+pr#7	CONFIRMED	S3	AIMP track starts	re-parse; LibraryTrack.publisher read only by AIMP
+pr#10	CONFIRMED	S3	-	dockingFrame threaded through WindowManager; AIMP-only effect
+pr#13	CONFIRMED	S3	AIMP track changes	waveform columns computed on main
+win#3	CONFIRMED	S3	-	30-line state didSet in AIMPSkinRuntime
+win#4	CONFIRMED	S3	latent	action dispatch default re-enters perform; no live loop today
+win#6	CONFIRMED	S3	-	AIMP library logic in shared WindowManager paths
+win#7	PARTLY	S3	-	defer-or-run idiom repeated (helper at WindowManager:1199)
+win#10	CONFIRMED	S3	-	.aimp added to many family switches
+win#11	CONFIRMED	S3	install that errors after placing	install not atomic with cleanup
+win#14	CONFIRMED	S3	-	refit state machine across files
+win#15	CONFIRMED	S3	-	AIMPSkinSizing nested ternary and held state
+win#17	CONFIRMED	S3	-	getters with side effects (refreshRows)
+win#20	CONFIRMED	S3	-	action dispatch in four places
+win#24	CONFIRMED	S3	remove that throws mid-way	skin removal not atomic
+win#28	CONFIRMED	S3	-	fixedWidth from empty state at load; intent unknown
+script#4	PARTLY	S3	-	EQ/preamp replace dedups; quadratic only via ask() appends, ~1e8 worst case
+script#5	PARTLY	S3	casting with a non-finite script seek	local playback guarded; casting forwards raw time unclamped
+script#7	CONFIRMED	S3	skins declaring program-level var data/arguments/eventdata	injected names shadow the skin's own declarations
+load#2	PARTLY	S3	64-frame dock chain	stack-depth risk (~16K nested calls); frame count capped
+load#3	CONFIRMED	S3	control names that are also action/player keys, or restyled	controls built before byName is filled; restyle resolves differently
+load#4	CONFIRMED	S3	hostile deep documents	descendants() copies at every level, called many times
+load#6	PARTLY	S3	archives with main.ini and no form	reader chosen by absence; decision repeated (no double negative)
+testA#1	PARTLY	S3	every swift test run; in-process state only	Engine is process-local (no TEST_HOST, WindowManager.swift:275): the user's real queue is not wiped; inject a fresh AudioEngine still right
+testA#2	PARTLY	S3	in-process test-order coupling	Shared engine EQ/SRS writes real; 'alters live audio' and 'fails if music playing' wrong (xctest engine not the app's)
+testA#3	PARTLY	S3	every swift test run on a display	Deck alpha 0, but materializer form windows are visible and testAMinimizedFormGoes miniaturizes one to the Dock; NSScreen deps real
+testA#5	CONFIRMED	S3	every run on a display	orderInUnseen orders invisible windows front at real frames
+testA#10	CONFIRMED	S3	-	A4 514 pinned against AIMP's 516 (row 110); three rules in one test
+testA#11	CONFIRMED	S3	-	mask test checks only non-nil
+testA#12	CONFIRMED	S3	-	'steps' test checks only .page kind
+testA#13	CONFIRMED	S3	-	0.6 s run-loop spin with background scripts
+testA#14	CONFIRMED	S3	-	'read once per level' not counted
+testA#15	PARTLY	S3	-	probe harness in a test file, asserts nothing; ~20 flags not 25
+testA#16	CONFIRMED	S3	-	ACLIMG32 builder copied 8+ places; AIMPTestProject has one
+testA#17	CONFIRMED	S3	-	container builders in four files
+testA#22	CONFIRMED	S3	-	two corpus root resolvers can drift
+testA#28	CONFIRMED	S3	-	least size asserted only >= 200/150
+testA#29	CONFIRMED	S3	-	error checks match description text / any throw
+testB#6	PARTLY	S3	SurfaceRoutingTests runs	real visible windows ordered front during the test; torn down after
+testB#7	PARTLY	S3	opt-in only	EQ sweep and feature index are documented opt-in generators in the test target; not hidden passes
+testB#8	CONFIRMED	S3	-	~300 lines of analysis logic in AIMPStaticDemandTests
+testB#9	PARTLY	S3	-	Template and meter-scale pins stated as AIMP fact; 'AIMPSkinHostTests' does not exist
+testB#10	CONFIRMED	S3	-	LinkAdd budget >= 3 (Builtins:139); isEmpty-only; fixed-time windows
+testB#11	CONFIRMED	S3	-	catch {} catch-alls
+testB#12	CONFIRMED	S3	partial corpus	XCTSkip inside a 13-skin loop drops the rest silently
+testB#14	CONFIRMED	S3	every debug-build script	quit/backup/restore copied in 5 places; drift already happened (launch.sh uses -x)
+testB#23	CONFIRMED	S3	-	aimp_visual_pair.sh always exits 0
+testB#28	CONFIRMED	S3	-	short must-not-happen timing gates
+testB#31	CONFIRMED	S3	-	fatalError after XCTFail aborts the whole test run
+testB#33	CONFIRMED	S3	-	try? XCTUnwrap + guard return passes silently
+layout#2	CONFIRMED	S4	-	AIMPSkinLayout.swift 880 lines; placement only
+layout#4	CONFIRMED	S4	-	layout(_:in:) nested closures and edge vars
+layout#11	CONFIRMED	S4	-	Control built then mutated
+layout#12	CONFIRMED	S4	-	naturalSize 82-line ladder
+layout#14	CONFIRMED	S4	-	playlistIndices fresh array per call
+layout#15	PARTLY	S4	-	test-only static text(of:read:); Pages.every used by a test
+layout#16	CONFIRMED	S4	-	hand-built targets
+layout#17	CONFIRMED	S4	-	gauge tuple spelled out four times
+layout#18	CONFIRMED	S4	-	hashes squeezed into Double (missed refresh at worst)
+layout#19	PARTLY	S4	-	loop-cut set per read is runtime state, not precomputable
+layout#20	CONFIRMED	S4	-	dock-site parser side effect; mixed case folding
+layout#21	CONFIRMED	S4	-	popup mapping repeated
+layout#22	CONFIRMED	S4	-	scrollsFittingTabs special case in key()
+layout#23	CONFIRMED	S4	-	AIMPSkinDock.none shadows Optional.none
+layout#24	CONFIRMED	S4	-	types in the wrong files
+layout#25	CONFIRMED	S4	-	doc on the wrong struct
+layout#26	CONFIRMED	S4	-	hand-kept merge field list
+layout#27	CONFIRMED	S4	-	var dock never reassigned; declaration order
+paint#8	CONFIRMED	S4	-	two band splitters
+paint#9	CONFIRMED	S4	-	20-case draw dispatcher with inline bodies
+paint#10	CONFIRMED	S4	-	drawWaveForm vs drawWaveform names
+paint#11	CONFIRMED	S4	-	files with several concerns
+paint#13	PARTLY	S4	-	per-cell loop duplication; Painter.swift:56 not a lit-frame case
+paint#14	PARTLY	S4	-	opacity/blend test repeated; trace cost only under tracing
+paint#15	CONFIRMED	S4	-	lane ternaries duplicated
+paint#16	CONFIRMED	S4	-	per-frame gradient/colour space/font
+paint#17	CONFIRMED	S4	-	as! casts on app-built attributes
+paint#18	CONFIRMED	S4	-	stacked doc comments
+paint#19	CONFIRMED	S4	-	bitmap whole-file copy and extra pass
+paint#20	CONFIRMED	S4	-	run() name overload
+paint#21	CONFIRMED	S4	-	per-frame backdrop copy and re-typesetting
+pr#8	PARTLY	S4	-	probe seam in draw path; traces are DEBUG-only (overstated)
+pr#9	CONFIRMED	S4	-	as! on app-built attributes; invariant holds
+pr#11	CONFIRMED	S4	-	AIMP row padding/background in shared browser; AIMP-only today
+pr#12	CONFIRMED	S4	-	render-thread append within reserved capacity; no allocation in practice
+pr#14	PARTLY	S4	-	WaveformSource vs private cacheDescriptor; not reusable as is
+pr#15	PARTLY	S4	-	carry logic mixing; 30 s already named
+pr#16	CONFIRMED	S4	-	skin rule in shared MCP scanner
+pr#17	PARTLY	S4	-	recording settings read UserDefaults directly; SoundEffects takes no defaults either
+pr#18	CONFIRMED	S4	-	Feedback largest/area/chosen legibility
+pr#19	CONFIRMED	S4	-	worker thread retains self; O(n) removeFirst
+pr#20	PARTLY	S4	-	submenuItem placement; a member copy remains in LibraryBrowserActions
+win#5	CONFIRMED	S4	-	hide-surfaces loop special cases
+win#8	CONFIRMED	S4	-	two overhang mechanisms (WMP and AIMP)
+win#9	CONFIRMED	S4	-	WindowManager privates widened
+win#12	CONFIRMED	S4	-	boolean switching flag
+win#13	CONFIRMED	S4	-	+Mouse file does five jobs
+win#16	CONFIRMED	S4	-	materializer coordinate frames, overloads
+win#18	CONFIRMED	S4	-	menus built in window controller extension
+win#19	CONFIRMED	S4	-	String?? return
+win#21	CONFIRMED	S4	-	recording rule in runtime; gauges in same file
+win#22	CONFIRMED	S4	-	nested ternary
+win#23	PARTLY	S4	-	pass-through local closure; repeated SRS post
+win#25	CONFIRMED	S4	-	library host ownership
+win#26	CONFIRMED	S4	-	stacked doc comments (one belongs elsewhere)
+win#27	CONFIRMED	S4	-	cryptic map
+script#8	CONFIRMED	S4	-	expression depth per Run; 32 x 256 bound unmeasured
+script#9	CONFIRMED	S4	-	debug-only assert for the deep-stack precondition
+script#10	PARTLY	S4	-	counter-move window loop duplicated; one branch intentionally different
+script#11	CONFIRMED	S4	-	122-line set() switch
+script#12	CONFIRMED	S4	-	pass-through setPreamp; providers re-sorted per settle pass
+load#5	CONFIRMED	S4	-	136-line index builder
+load#7	PARTLY	S4	-	load(data:) ~110 lines; checkFrames not applied twice
+load#9	CONFIRMED	S4	-	file names don't match contents
+load#10	CONFIRMED	S4	-	double-optional storage
+load#11	CONFIRMED	S4	-	warning pop by count diff
+load#12	PARTLY	S4	-	small duplicates (language default twice, not three)
+load#13	CONFIRMED	S4	-	three exhaustive role switches (compiler enforces)
+load#14	CONFIRMED	S4	-	dialect flags from proxies
+load#16	PARTLY	S4	-	zlib/xor placement
+load#17	CONFIRMED	S4	-	mapped file truncated during load
+load#18	CONFIRMED	S4	-	indentation nit
+testA#9	CONFIRMED	S4	-	comment says 751, code uses 793
+testA#18	CONFIRMED	S4	-	BMP/u32 duplicates (AIMPTestProject.u32 returns Data, not drop-in)
+testA#19	PARTLY	S4	-	cross-class fixture reach; FileInfoText:81 wrong; skin() used in ~20 files
+testA#20	PARTLY	S4	-	duplicate delegate doubles; playlistCommands is a required member, not unused
+testA#21	CONFIRMED	S4	-	rects/find helpers duplicated
+testA#23	CONFIRMED	S4	-	program wrapper copied
+testA#24	CONFIRMED	S4	-	refreshRows closure copied four times
+testA#25	CONFIRMED	S4	-	misnamed/misfiled tests
+testA#26	CONFIRMED	S4	-	comment contradicts assertion
+testA#27	CONFIRMED	S4	-	nil==nil comparisons (primary assertions still fail)
+testA#30	CONFIRMED	S4	-	NullPlayer policy pinned without label
+testA#31	PARTLY	S4	-	oversized test files (hold-sizing block starts ~:310)
+testA#32	CONFIRMED	S4	-	shadowed helper names
+testA#33	CONFIRMED	S4	-	comment hygiene
+testA#34	CONFIRMED	S4	-	strong capture in onGiveUp; ?? nil
+testA#35	CONFIRMED	S4	-	hard-coded coordinates
+testA#36	CONFIRMED	S4	-	2,999 asserts in a loop
+testA#37	CONFIRMED	S4	-	awkward expressions; production-style extension in a test file
+testB#13	PARTLY	S4	-	fixture duplication (wide() is not a plain duplicate; picture has no alpha param)
+testB#15	CONFIRMED	S4	-	encoded / in crawl names; write fails, no traversal
+testB#17	PARTLY	S4	-	capture.sh streams (no memory risk); mktemp leak; stdin reader not identified
+testB#18	CONFIRMED	S4	-	predictable /tmp log names
+testB#19	CONFIRMED	S4	-	launch.sh quit loop unbounded
+testB#20	CONFIRMED	S4	-	AIMP_SETTLE spliced into perl source
+testB#21	CONFIRMED	S4	-	non-numeric PIDs dropped silently
+testB#22	PARTLY	S4	-	winhelper accepts NaN/inf; negative scroll count traps
+testB#24	CONFIRMED	S4	-	makegif bare names / unvalidated size
+testB#25	CONFIRMED	S4	-	readability of a correct check
+testB#26	CONFIRMED	S4	-	duplicate keys in the function-map table
+testB#27	CONFIRMED	S4	-	shared singletons, safe under serial runs
+testB#29	CONFIRMED	S4	-	assumeIsolated in a predicate closure (latent)
+testB#30	CONFIRMED	S4	-	reads corpus path directly, bypassing AIMPCorpusSkin
+testB#32	CONFIRMED	S4	-	misplaced doc comment
+testB#34	CONFIRMED	S4	-	single-element loop
+testB#35	CONFIRMED	S4	-	stateVersion pin is an intended tripwire, not a defect
+testB#36	CONFIRMED	S4	-	temp folders never removed
+testB#37	CONFIRMED	S4	-	AIMP tests use WMP test support
+testB#38	CONFIRMED	S4	-	loose pixel tolerance
+win#30	WRONG	-	-	findTrack is dataQueue.sync: synchronized
