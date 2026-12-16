@@ -11,6 +11,9 @@ struct AIMPNode: Sendable {
     let attributes: [String: String]
     let children: [AIMPNode]
     let text: String?
+
+    /// It and every node under it: what a load is charged for it (`AIMPSkinPolicy.loadXMLNodes`).
+    var nodeCount: Int { children.reduce(1) { $0 + $1.nodeCount } }
     /// The `property` children by `name`, first one winning: a property's nested properties
     /// (`Fonts`' `Normal`, a resource's `ID`).
     let named: [String: AIMPNode]

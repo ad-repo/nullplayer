@@ -233,6 +233,7 @@ final class AIMPSkinLayout {
     /// A form, or its item `rootName`, laid out at `size`; nil for a form or item the skin lacks.
     func tree(size: CGSize, item rootName: String? = nil, form formName: String? = nil) -> Tree? {
         guard let form = skin.index.form(formName) else { return nil }
+        skin.pixelBudget.beginFrame()
         let root: AIMPSkinItem
         if let rootName {
             guard let item = form.item(named: rootName) else { return nil }

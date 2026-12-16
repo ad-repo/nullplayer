@@ -8,6 +8,8 @@ enum AIMPSkinImportError: LocalizedError {
     case hiddenName(String)
     /// A symbolic link: installed, it would stay a link to a file outside the catalogue.
     case symbolicLink(String)
+    /// The skins of a zip need more room than the skins folder's volume has.
+    case noRoom(needed: Int64, available: Int64)
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +19,9 @@ enum AIMPSkinImportError: LocalizedError {
             return "“\(name)” is a hidden file; rename it so its name does not start with a dot."
         case let .symbolicLink(name):
             return "“\(name)” is a link; import the skin file it points to."
+        case let .noRoom(needed, available):
+            let format = { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+            return "The skins need \(format(needed)) of disk space; \(format(available)) is free."
         }
     }
 }
@@ -65,6 +70,13 @@ struct AIMPSkinImporter: SkinFileCatalogue {
             // Every skin of the zip loads, as the copy being committed, before any is installed: one
             // that does not leaves the installed skins as they were, not some of them replaced.
             let files = try Self.unzipSkins(source, into: staging)
+            // Each is copied in beside its destination while the staging folder still holds it: a zip
+            // at its 4 GiB limit takes that twice, so the copies are checked against the room left.
+            try folder.ensureExists()
+            if let available = try? folder.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                .volumeAvailableCapacityForImportantUsage {
+                try Self.checkRoom(for: files, available: available)
+            }
             let skins = try await Self.installAll(files, into: folder, validate: Self.validate)
             guard !skins.isEmpty else { throw AIMPSkinImportError.noSkinInZip(source.lastPathComponent) }
             return skins
@@ -88,6 +100,12 @@ struct AIMPSkinImporter: SkinFileCatalogue {
             last = Task.detached { _ = try? await task.value }
             return task
         }
+    }
+
+    /// Throws `noRoom` when `files` together are larger than `available` bytes.
+    static func checkRoom(for files: [URL], available: Int64) throws {
+        let needed = files.reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        guard needed <= available else { throw AIMPSkinImportError.noRoom(needed: needed, available: available) }
     }
 
     /// A copy being committed is a skin when it loads.

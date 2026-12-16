@@ -232,7 +232,7 @@ extension AIMPSkinPainter {
         paint(image, in: rect)
         let inner = rect.insetBy(dx: 2, dy: 2)
         let spectrum = host.feedback.spectrum
-        guard inner.width > 2, !spectrum.isEmpty, host.player.playState == .playing else { return }
+        guard inner.width > 2, AIMPSkinPolicy.isDrawable(inner.size), !spectrum.isEmpty, host.player.playState == .playing else { return }
         let channel = trace.channel == "ssRight" ? host.feedback.levelR : trace.channel == "ssLeft" ? host.feedback.levelL
             : max(host.feedback.levelL, host.feedback.levelR)
         let bands = 12

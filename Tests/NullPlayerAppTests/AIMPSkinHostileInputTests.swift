@@ -1,7 +1,7 @@
 import XCTest
 @testable import NullPlayer
 
-/// One crafted skin per loading limit (`AIMPSkinPolicy`, `AM0002`–`AM0009`): each is refused with its
+/// One crafted skin per loading limit (`AIMPSkinPolicy`, `AM0002`–`AM0009`, `AM0013`): each is refused with its
 /// code, cheaply, before the work the limit guards against. The script, layout and dataflow limits
 /// have their own (`AIMPSkinScriptTests`, `AIMPSkinModelTests`: the step, depth, text and expression
 /// limits; a dock site naming its own form; a concatenator ladder).
@@ -95,12 +95,39 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     func testScriptsShareTheLoadsInflationBudget() throws {
         let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("Big.fsxml", Data(count: 64))]))
         var findings: [AIMPSkinFinding] = []
-        var inflated = AIMPSkinPolicy.loadInflatedBytes - 63
-        XCTAssertThrowsError(try AIMPSkinScript.Library(archive, inflated: &inflated, findings: &findings)) { error in
+        var inflated = AIMPSkinPolicy.loadInflatedBytes - 63, nodes = 0
+        XCTAssertThrowsError(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings)) { error in
             XCTAssertEqual((error as? AIMPSkinFinding)?.code, .inflatedTooLarge)
         }
         inflated = AIMPSkinPolicy.loadInflatedBytes - 64
-        XCTAssertNoThrow(try AIMPSkinScript.Library(archive, inflated: &inflated, findings: &findings), "exactly the limit")
+        XCTAssertNoThrow(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings), "exactly the limit")
+    }
+
+    /// AM0013: documents that each fit `xmlNodes` but together pass the load's node total: the one
+    /// past it is not kept, and the load fails (`loadXMLNodes`, smaller here).
+    func testDocumentsPastTheLoadsNodeBudgetFailTheLoad() throws {
+        let form = Data("<form><i/><i/></form>".utf8)
+        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("A.xml", form), ("B.xml", form)]))
+        let documents = AIMPSkinDocuments(archive, nodeLimit: 5)
+        XCTAssertNotNil(documents.node("A.xml"))
+        XCTAssertEqual(documents.nodes, 3)
+        XCTAssertNoThrow(try documents.checkBudget())
+        XCTAssertNil(documents.node("B.xml"), "past the total, not kept")
+        XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .tooManyNodes) }
+    }
+
+    /// AM0013: a script's tree is charged to the same node total as the documents.
+    @MainActor func testScriptsShareTheLoadsNodeBudget() throws {
+        let script = AIMPSkinScriptTests.fsxml(try AIMPTestProject.node("<program/>"))
+        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("S.fsxml", script)]))
+        var findings: [AIMPSkinFinding] = []
+        var inflated = 0, nodes = AIMPSkinPolicy.loadXMLNodes
+        XCTAssertThrowsError(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings)) { error in
+            XCTAssertEqual((error as? AIMPSkinFinding)?.code, .tooManyNodes)
+        }
+        inflated = 0
+        nodes = AIMPSkinPolicy.loadXMLNodes - 1
+        XCTAssertNoThrow(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings), "exactly the limit")
     }
 
     /// AM0005: each document read is charged to the load's inflation budget, once: a cached read of

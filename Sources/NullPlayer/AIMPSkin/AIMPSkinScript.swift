@@ -97,7 +97,9 @@ enum AIMPSkinScript {
         /// `inflated`: what the load has inflated so far, counted from the sizes the container
         /// declares (`AIMPSkinPolicy.loadInflatedBytes`, the pictures' too); each script is charged
         /// before it is inflated, and a skin whose scripts take it past the limit does not load.
-        init(_ archive: AIMPSkinArchive, inflated: inout Int, findings: inout [AIMPSkinFinding]) throws {
+        /// `nodes`: the XML nodes the load has read so far, which each script's tree adds to
+        /// (`AIMPSkinPolicy.loadXMLNodes`); past it the skin does not load either.
+        init(_ archive: AIMPSkinArchive, inflated: inout Int, nodes: inout Int, findings: inout [AIMPSkinFinding]) throws {
             for ext in [".script", ".fsxml"] {
                 for (name, entry) in archive.entries.sorted(by: { $0.key < $1.key }) where name.hasSuffix(ext) {
                     let stem = String(name.dropLast(ext.count))
@@ -109,8 +111,12 @@ enum AIMPSkinScript {
                         // A script that does not inflate is unreadable as one that does not decode is.
                         let data = try archive.payload(entry)
                         guard data.prefix(8) == Data("FSXMLBIN".utf8) else { continue }
-                        programs[stem] = try compile(parse(data))
+                        let tree = try parse(data)
+                        try AIMPSkinDocuments.charge(nodes: tree.nodeCount, to: &nodes)
+                        programs[stem] = try compile(tree)
                         unreadable[stem] = nil
+                    } catch let finding as AIMPSkinFinding where finding.code == .tooManyNodes {
+                        throw finding
                     } catch {
                         if programs[stem] == nil { unreadable[stem] = "\(error)" }
                         findings.append(AIMPSkinFinding(.entryUnreadable, "\(entry.name): \(error)"))

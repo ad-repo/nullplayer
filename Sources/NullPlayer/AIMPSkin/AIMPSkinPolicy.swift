@@ -33,6 +33,15 @@ enum AIMPSkinPolicy {
     /// at most `decodedPixels`. The window holds a form to four times its natural size
     /// (`AIMPSkinSizing`), but the renderer is the engine's own entry and does not rely on it.
     static let frameSide = 32_768
+
+    /// Whether a bitmap, or a loop over the columns, of `size` (a control's rect, which script and
+    /// markup geometry let reach ±1,000,000) is within what a frame may draw: finite, each side at
+    /// most `frameSide`, the whole at most `decodedPixels`. A control's mask is made at its full size.
+    static func isDrawable(_ size: CGSize) -> Bool {
+        let side = CGFloat(frameSide)
+        return size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0
+            && size.width <= side && size.height <= side && size.width * size.height <= CGFloat(decodedPixels)
+    }
     /// The most device pixels a form's frame may have to be drawn at a retina scale (`renderScale`): past
     /// it the frame draws at 1 (IZOT's 1558×1086 deck drew 16 fps at 2 and 30 at 1).
     static let maximumFramePixels: CGFloat = 4_000_000
@@ -43,6 +52,9 @@ enum AIMPSkinPolicy {
     /// AM0009. Nesting and node count of one binary or text XML document.
     static let xmlDepth = 256
     static let xmlNodes = 1_000_000
+    /// AM0013, per load: the XML nodes every document and compiled script read together. Each is
+    /// held to `xmlNodes`, but `Schema.xml` may list 32,768 forms, each read and kept.
+    static let loadXMLNodes = 4_000_000
 }
 
 /// What a `.zip` of skins is held to before a byte of it is written (`AIMPSkinImporter.unzipSkins`):
@@ -109,6 +121,8 @@ enum AIMPSkinDiagnosticCode: String, Sendable {
     case unsupportedFormat = "AM0011"
     /// A `.zip` import past `SkinZipLimits.aimpSkins`, or a skin in it failing its CRC or size.
     case zipRejected = "AM0012"
+    /// The documents and scripts a load reads hold more than `loadXMLNodes` together.
+    case tooManyNodes = "AM0013"
 }
 
 /// One finding. A fatal one is thrown; warnings ride on the loaded skin.

@@ -25,7 +25,8 @@ header checked), every `.lng` through `INIFile` (`INIFile+AIMP`).
 | `AM0009` | if the main form | malformed or over-deep XML (`xmlDepth` 256, `xmlNodes` 1,000,000) |
 | `AM0010` | yes | no `AIMPMainForm.xml` |
 | `AM0011` | yes | a container this engine does not read: an `ACSP` version other than 2 or 3 (Dark Lagoon's scrambled `0x20`), or an unknown header kind |
-| `AM0012` | yes (import) | a `.zip` import past `SkinZipLimits.aimpSkins` (`SkinZipExtraction`; entries, total bytes, a ratio past 200:1 above 1 MiB), or a skin in it failing its CRC or size. A skin over the file limit in a zip is `AM0002` |
+| `AM0012` | yes (import) | a `.zip` import past `SkinZipLimits.aimpSkins` (`SkinZipExtraction`; entries, total bytes, a ratio past 200:1 above 1 MiB), or a skin in it failing its CRC or size. A skin over the file limit in a zip is `AM0002`. A zip whose skins need more room than the skins folder's volume has free is refused before any is copied in (`AIMPSkinImportError.noRoom`, not a code) |
+| `AM0013` | yes | the documents and compiled scripts a load reads hold more than `loadXMLNodes` (4,000,000) XML nodes together, each within `xmlNodes` (Soot, the largest measured, reads about 65,000) |
 
 ## Limits past loading
 
@@ -34,10 +35,11 @@ Not codes: what a loaded skin is held to while it runs, each tested by an input 
 
 | Limit | What it bounds |
 |---|---|
-| `Budget.stepLimit` (20,000), `depthLimit` (32), `byteLimit` (4 MiB) | one tick's or event's script work: steps, call depth, and the bytes of text its `+`, `Insert`, `Format` and string built-ins read and make |
+| `Budget.stepLimit` (20,000), `depthLimit` (32), `byteLimit` (4 MiB) | one tick's or event's script work: steps, call depth, and the bytes of text its `+`, `Insert`, `Format`, string built-ins, host and member calls read and make, and each member of a set as it is made or scanned (`in`, a `case` label), a byte each. An array's element is written in place |
 | `Run.textLimit` (64 KiB), `formatWidthLimit` (1,024), `expressionDepthLimit` (256) | one text a script makes, one `Format` field, one expression's nesting (refused at compile) |
-| `storedTextLimit` (4 KiB), `storedKeyLimit` (256), `longestPropertyPath` (256), `deepestPropertyPath` (8) | what scripts keep: `ConfigSet`'s store and one object's properties; a `Set` on a name the skin has no object of is ignored |
-| `frameSide` (32,768 px) | the frame `AIMPSkinRenderer.frame` draws, each side, and at most `decodedPixels` in all |
+| `storedTextLimit` (4 KiB), `storedKeyLimit` (256), `longestPropertyPath` (256), `deepestPropertyPath` (8) | what scripts keep: `ConfigSet`'s store and one object's properties (a template's `@Lng:` expansion too); a `Set` on a name the skin has no object of is ignored |
+| `frameSide` (32,768 px) | the frame `AIMPSkinRenderer.frame` draws, each side, and at most `decodedPixels` in all; and, by `AIMPSkinPolicy.isDrawable`, a control's mask (past it the control draws unmasked), a waveform's and an oscilloscope's columns |
+| `residentPixels` per frame | a frame (one layout pass) whose own pictures pass the budget starves it: no picture decodes after, those not resident draw nothing, logged once (`AIMPSkinPixelBudget`). The largest decks draw well under it (IZOT ~295 Mpx playing) |
 | `AIMPSkinWorker.stackSize` (16 MB) | the stack layout and scripts run on, asserted in debug builds (`hasDeepStack`) |
 
 ## Tolerated

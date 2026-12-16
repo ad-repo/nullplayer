@@ -15,7 +15,10 @@ what the app installs from). It gets:
                 skin file found, so a duplicate names the first file of its content
 
 A re-run only fetches what is not in downloads/ or screenshots/. Archives are read by bsdtar (zip,
-rar, 7z), nested archives included; a zip member's name not flagged UTF-8 is read as cp866, as the
+rar, 7z), nested archives included, each checked from its listing before it is extracted (`check`:
+the app's `SkinZipLimits.aimpSkins`, a skin allowed the zip's whole 4 GiB, as the corpus holds a
+3.1 GB one), and each extracted file held to that by the kernel; a download is held to 4 GiB, the
+crawl to `CRAWL_BYTES`; a zip member's name not flagged UTF-8 is read as cp866, as the
 catalog's Russian zips write them. The page fetch is the `.wal` crawler's (`wal_corpus_crawl.get`,
 `pmap`); the layout is AIMP's own, since a skin here is one file, not a directory to repack.
 
@@ -23,7 +26,7 @@ The corpus this made (797 skins, rev c20baa3c) is `docs/aimp/corpus-manifest.tsv
 against it with `scripts/aimp_corpus_check.sh`, and measure it with
 `scripts/aimp_skin_census.sh <out> --corpus <outdir>/skins`.
 """
-import hashlib, html, os, pathlib, re, subprocess, sys, tempfile, unicodedata, urllib.parse, urllib.request
+import hashlib, html, os, pathlib, re, resource, shutil, subprocess, sys, tempfile, threading, unicodedata, urllib.parse, urllib.request
 
 sys.dont_write_bytecode = True  # no scripts/__pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I drops the script dir
@@ -32,6 +35,11 @@ from wal_corpus_crawl import UA, get, pmap
 SITE = "https://aimp.ru"
 SKIN_EXT = (".acs5", ".acs4", ".acs3", ".acs", ".acs2", ".acs4proj")
 ARCHIVE_EXT = (".zip", ".rar", ".7z")
+# What a hostile catalog entry may cost (`SkinZipLimits.aimpSkins`, but an entry as large as the whole:
+# the corpus holds a 3.1 GB skin). A download is held to ZIP_BYTES too, and every one together to CRAWL_BYTES.
+ZIP_ENTRIES, ZIP_BYTES, ZIP_RATIO, ZIP_RATIO_FLOOR = 32_768, 4 << 30, 200, 1 << 20
+CRAWL_BYTES = 32 << 30
+_crawled, _crawled_lock = [0], threading.Lock()
 # One catalog card's fields, each the first group of its pattern (None where it does not match).
 FIELDS = {"rec": r'rec_id=(\d+)">', "title": r'rec_id=\d+">([^<]*)</a></h1>', "size": r"\| ([\d.,]+ [KMG]B) \|",
           "shot": r'href="(/files/[^"]*_full\.jpg)"', "version": r"App Version</b>: v?([\d.]+)",
@@ -50,9 +58,16 @@ def save(path, prefix):
     with urllib.request.urlopen(req, timeout=600) as r:
         tmp = prefix.parent / f".tmp-{prefix.name}"
         got = 0
-        with open(tmp, "wb") as f:
-            while chunk := r.read(1 << 20): f.write(chunk); got += len(chunk)
         declared = r.headers.get("Content-Length")
+        if declared is not None and int(declared) > ZIP_BYTES: raise OSError(f"{path}: {declared} bytes, past {ZIP_BYTES}")
+        with open(tmp, "wb") as f:
+            while chunk := r.read(1 << 20):
+                got += len(chunk)
+                with _crawled_lock: _crawled[0] += len(chunk); crawled = _crawled[0]
+                if got > ZIP_BYTES or crawled > CRAWL_BYTES:
+                    f.close(); tmp.unlink()
+                    raise OSError(f"{path}: past {ZIP_BYTES} bytes, or the crawl past {CRAWL_BYTES}")
+                f.write(chunk)
         if declared is not None and got != int(declared):
             tmp.unlink()
             raise OSError(f"{path}: {got} of {declared} bytes")
@@ -87,36 +102,67 @@ def skin_name(name):
     return name[:-1] if name.lower().endswith(".acs2") else name
 
 
-def entries_of(download):
-    """(name, bytes) of the skin files in one download: an archive's, or the skin file itself."""
+def entries_of(download, tmp):
+    """(name, path) of the skin files in one download: an archive's, extracted under `tmp`, or the
+    skin file itself."""
     low = download.name.lower()
     if low.endswith(ARCHIVE_EXT):
-        return list(skins_in(download))
+        return list(skins_in(download, tmp, [ZIP_BYTES]))
     if low.endswith(SKIN_EXT):
-        return [(skin_name(download.name.split("-", 1)[1]), download.read_bytes())]
+        return [(skin_name(download.name.split("-", 1)[1]), download)]
     return []
 
 
-def skins_in(archive, depth=0):
-    """(name, bytes) of every skin file in `archive`, recursing into archives inside it. An archive
-    bsdtar does not extract cleanly raises OSError, so none of its entries (nor those of an archive
-    it holds) reach the corpus. A symlink entry is skipped: its target is not the archive's."""
-    with tempfile.TemporaryDirectory() as tmp:
-        if subprocess.run(["bsdtar", "--options", "zip:hdrcharset=CP866", "-xf", str(archive), "-C", tmp],
-                          capture_output=True).returncode:
-            raise OSError(f"{archive.name}: bsdtar could not extract it cleanly")
-        for p in sorted(pathlib.Path(tmp).rglob("*")):
-            low = p.name.lower()
-            if p.is_symlink() or not p.is_file() or "__macosx" in str(p).lower(): continue
-            if low.endswith(SKIN_EXT): yield skin_name(p.name), p.read_bytes()
-            elif low.endswith(ARCHIVE_EXT) and depth < 3: yield from skins_in(p, depth + 1)
+def check(archive, budget):
+    """Raises OSError when `archive`'s listing passes the limits: more than ZIP_ENTRIES entries, more
+    than `budget[0]` bytes (what the download has left, which it takes), or past ZIP_RATIO times its
+    own size above ZIP_RATIO_FLOOR. Each extracted file is also held to ZIP_BYTES by the kernel
+    (`skins_in`), should a header understate it."""
+    listed = subprocess.run(["bsdtar", "-tvf", str(archive)], capture_output=True)
+    if listed.returncode: raise OSError(f"{archive.name}: bsdtar could not list it")
+    sizes = [int(line.split(None, 8)[4]) for line in listed.stdout.splitlines() if line.strip()]
+    total = sum(sizes)
+    if len(sizes) > ZIP_ENTRIES: raise OSError(f"{archive.name}: {len(sizes)} entries, past {ZIP_ENTRIES}")
+    if total > budget[0]: raise OSError(f"{archive.name}: expands to {total} bytes, past the {budget[0]} left")
+    if total > ZIP_RATIO_FLOOR and total > ZIP_RATIO * max(1, archive.stat().st_size):
+        raise OSError(f"{archive.name}: expands past {ZIP_RATIO}:1")
+    budget[0] -= total
+
+
+def _file_size_limit():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (ZIP_BYTES, ZIP_BYTES))
+
+
+def skins_in(archive, tmp, budget, depth=0):
+    """(name, path) of every skin file in `archive`, extracted under `tmp`, recursing into archives
+    inside it; every archive of one download shares `budget` (`check`). An archive past the limits,
+    or that bsdtar does not extract cleanly, raises OSError, so none of its entries (nor those of an
+    archive it holds) reach the corpus. A symlink entry is skipped: its target is not the archive's."""
+    check(archive, budget)
+    out = tempfile.mkdtemp(dir=tmp)
+    if subprocess.run(["bsdtar", "--options", "zip:hdrcharset=CP866", "-xf", str(archive), "-C", out],
+                      capture_output=True, preexec_fn=_file_size_limit).returncode:
+        raise OSError(f"{archive.name}: bsdtar could not extract it cleanly")
+    for p in sorted(pathlib.Path(out).rglob("*")):
+        low = p.name.lower()
+        if p.is_symlink() or not p.is_file() or "__macosx" in str(p).lower(): continue
+        if low.endswith(SKIN_EXT): yield skin_name(p.name), p
+        elif low.endswith(ARCHIVE_EXT) and depth < 3: yield from skins_in(p, tmp, budget, depth + 1)
+
+
+def sha256(path):
+    """`path`'s sha256, read a MiB at a time."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20): digest.update(chunk)
+    return digest.hexdigest()
 
 
 def destination(skins, rec, name, sha):
     """`name` in skins/, else `<rec>-<name>`, else `<rec>-<n>-<name>`: the first that is unused or
     already holds the bytes of `sha`."""
     dest, n = skins / name, 1
-    while dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() != sha:
+    while dest.exists() and sha256(dest) != sha:
         dest = skins / (f"{rec}-{name}" if n == 1 else f"{rec}-{n}-{name}")
         n += 1
     return dest
@@ -146,17 +192,18 @@ def crawl(out):
 
     seen, rows, empty, unreadable = {}, [], [], []
     for rec, title, version, size, archive in sorted(done, key=lambda d: int(d[0])):
-        try: files = entries_of(archive)
-        except OSError as e:
-            unreadable.append(f"{rec} {e}"); continue
-        if not files: empty.append(f"{rec} {archive.name}")
-        for name, data in files:
-            sha = hashlib.sha256(data).hexdigest()
-            if sha not in seen:
-                dest = destination(out / "skins", rec, name, sha)
-                dest.write_bytes(data)
-                seen[sha] = dest.name
-            rows.append("\t".join([rec, title, version, size or "", archive.name, seen[sha], sha]))
+        with tempfile.TemporaryDirectory() as tmp:
+            try: files = entries_of(archive, tmp)
+            except OSError as e:
+                unreadable.append(f"{rec} {e}"); continue
+            if not files: empty.append(f"{rec} {archive.name}")
+            for name, path in files:
+                sha = sha256(path)
+                if sha not in seen:
+                    dest = destination(out / "skins", rec, name, sha)
+                    shutil.copyfile(path, dest)
+                    seen[sha] = dest.name
+                rows.append("\t".join([rec, title, version, size or "", archive.name, seen[sha], sha]))
     (out / "manifest.tsv").write_text("rec_id\ttitle\tversion\tsize\tdownload\tskin\tsha256\n" + "\n".join(rows) + "\n")
     print(f"{len(done)} downloaded, {len(failed)} failed {failed}; {len(seen)} unique skin files from {len(rows)} entries; "
           f"{len(unreadable)} unreadable (none of their entries kept); {len(empty)} downloads with no skin file:")
@@ -186,11 +233,20 @@ def selftest():
         # A member name not flagged UTF-8, in cp866, as the catalog's Russian zips write them (zipfile
         # flags any non-ASCII name UTF-8, so the name's bytes are put in after).
         outer.write_bytes(outer.read_bytes().replace(b"SKIF.acs4", "Скиф.acs4".encode("cp866")))
-        assert sorted(skins_in(outer)) == [("Minimal.acs", b"m"), ("Nested.acs3", b"n"), ("Скиф.acs4", b"s")], list(skins_in(outer))
+        def read(archive, budget=None):
+            work = tempfile.mkdtemp(dir=tmp)
+            return sorted((n, p.read_bytes()) for n, p in skins_in(archive, work, budget or [ZIP_BYTES]))
+        assert read(outer) == [("Minimal.acs", b"m"), ("Nested.acs3", b"n"), ("Скиф.acs4", b"s")], read(outer)
+        # Past the limits, from the listing, before a byte is extracted: the download's budget, the ratio.
+        try: read(outer, [3]); raise AssertionError("an archive past its budget was extracted")
+        except OSError as e: assert "left" in str(e), e
+        with zipfile.ZipFile(tmp / "bomb.zip", "w", zipfile.ZIP_DEFLATED) as z: z.writestr("Bomb.acs5", b"\0" * (4 << 20))
+        try: read(tmp / "bomb.zip"); raise AssertionError("a bomb was extracted")
+        except OSError as e: assert "200:1" in str(e), e
         # Two members, the second's data cut short: bsdtar extracts the first and exits 1.
         with zipfile.ZipFile(tmp / "two.zip", "w") as z: z.writestr("Good.acs3", b"g" * 500); z.writestr("Bad.acs3", b"b" * 500)
         cut = tmp / "cut.zip"; cut.write_bytes((tmp / "two.zip").read_bytes()[:-200])
-        try: list(skins_in(cut)); raise AssertionError("a damaged archive yielded entries")
+        try: read(cut); raise AssertionError("a damaged archive yielded entries")
         except OSError: pass
 
         # A body shorter than its Content-Length is an error and leaves nothing behind; a whole one is saved.
@@ -209,6 +265,14 @@ def selftest():
             except OSError: pass
             assert not list(tmp.glob("9-*")), list(tmp.glob("9-*"))
             assert save("/full/Full.acs3", tmp / "9-").name == "9-Full.acs3"
+            # A body past ZIP_BYTES is stopped as it streams, and leaves nothing behind.
+            global ZIP_BYTES
+            ZIP_BYTES, limit = 1500, ZIP_BYTES
+            try:
+                try: save("/big/Big.acs3", tmp / "8-"); raise AssertionError("a download past its limit was saved")
+                except OSError: pass
+            finally: ZIP_BYTES = limit
+            assert not list(tmp.glob("8-*")) and not list(tmp.glob(".tmp-8-*")), list(tmp.glob("*8-*"))
         finally:
             SITE = site; server.shutdown()
 

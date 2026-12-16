@@ -8,6 +8,12 @@ import os
 /// alternative reels, one set shown at a time), of which a window draws a fraction. When a decode
 /// would pass the budget, the pictures drawn longest ago are let go, to decode again if drawn again.
 ///
+/// One frame (one layout pass, `beginFrame`) whose own pictures pass the budget would let go of
+/// pictures it drew and decode them all again every frame: a crafted skin's gigabyte a frame. The
+/// first such frame starves the budget: from then on no picture decodes, those not resident draw
+/// nothing, and it is logged once. The photo-realistic decks draw well under it a frame (IZOT's
+/// playing frame ~295 Mpx of its 1.1 Gpx).
+///
 /// One lock for all of a skin's pictures: a skin loads and measures its forms off the main thread
 /// and draws on a background queue, and a decode must not race the eviction it causes. Unchecked,
 /// unlike the skin's other caches (each a value behind its own `OSAllocatedUnfairLock`): this lock
@@ -19,6 +25,10 @@ final class AIMPSkinPixelBudget: @unchecked Sendable {
     private var resident = 0
     private var clock = 0
     private var decoded: [ObjectIdentifier: Resident] = [:]
+    /// The layout pass under way (`beginFrame`), 0 before the first.
+    fileprivate private(set) var frame = 0
+    /// Whether a frame has needed more than `limit`: nothing decodes after.
+    fileprivate private(set) var starved = false
 
     private struct Resident {
         weak var pixels: AIMPSkinPixels?
@@ -34,15 +44,21 @@ final class AIMPSkinPixelBudget: @unchecked Sendable {
 
     fileprivate func locked<T>(_ body: () -> T) -> T { lock.withLock(body) }
 
+    /// A layout pass begins (`AIMPSkinLayout.tree`): what it draws is one frame's pictures.
+    func beginFrame() { lock.withLock { frame += 1 } }
+
+    /// Whether a frame has needed more pixels than the budget holds (`starved`).
+    var isStarved: Bool { lock.withLock { starved } }
+
     /// A tick of the clock that orders pictures by when they were last drawn. Under the lock.
     fileprivate func tick() -> Int {
         clock += 1
         return clock
     }
 
-    /// Room for `count` pixels of `pixels`, letting the least recently drawn others go first.
-    /// Under the lock.
-    fileprivate func admit(_ pixels: AIMPSkinPixels, count: Int) {
+    /// Room for `count` pixels of `pixels`, letting the least recently drawn others go first; false,
+    /// and the budget starved, when that would let go of one this frame drew. Under the lock.
+    fileprivate func admit(_ pixels: AIMPSkinPixels, count: Int) -> Bool {
         // A picture released since it was admitted gives back its charge: left in, a new picture at
         // its address would replace its entry and the charge would never be subtracted.
         for (id, entry) in decoded where entry.pixels == nil {
@@ -53,12 +69,18 @@ final class AIMPSkinPixelBudget: @unchecked Sendable {
             // Scanned in place: no filtered copy of the table per picture let go.
             guard let (id, oldest) = decoded.lazy.filter({ $0.key != ObjectIdentifier(pixels) })
                 .min(by: { ($0.value.pixels?.lastUse ?? 0) < ($1.value.pixels?.lastUse ?? 0) }) else { break }
+            if frame > 0, oldest.pixels?.lastFrame == frame {
+                starved = true
+                NSLog("AIMPSkin: one frame draws more than %d pixels of pictures; pictures no longer decode", limit)
+                return false
+            }
             oldest.pixels?.evict()
             resident -= oldest.count
             decoded[id] = nil
         }
         resident += count
         decoded[ObjectIdentifier(pixels)] = Resident(pixels: pixels, count: count)
+        return true
     }
 }
 
@@ -116,6 +138,8 @@ final class AIMPSkinPixels: @unchecked Sendable {
 
     // Under the budget's lock.
     fileprivate var lastUse = 0
+    /// The budget's frame it was last drawn in.
+    fileprivate var lastFrame = 0
     private var strip: Strip?
     private var failed = false
     private var measured: Flags?
@@ -163,7 +187,8 @@ final class AIMPSkinPixels: @unchecked Sendable {
     private func residentStrip() -> Strip? {
         let (resident, gaveUp) = budget.locked { () -> (Strip?, Bool) in
             lastUse = budget.tick()
-            return (strip, failed)
+            lastFrame = budget.frame
+            return (strip, failed || budget.starved)
         }
         if let resident { return resident }
         guard !gaveUp else { return nil }
@@ -176,7 +201,7 @@ final class AIMPSkinPixels: @unchecked Sendable {
                 failed = true
                 return nil
             }
-            budget.admit(self, count: width * height)
+            guard budget.admit(self, count: width * height) else { return nil }
             strip = made
             return made
         }

@@ -273,7 +273,8 @@ struct AIMPSkinCanvas {
     /// Frame `frame` of `picture` filled into `size` as the picture fills, as a grayscale mask; made
     /// once per frame and size (`AIMPSkinImage.mask`).
     static func mask(_ picture: AIMPSkinImage, frame: Int, size: CGSize) -> CGImage? {
-        picture.mask(frame: frame, width: Int(size.width), height: Int(size.height)) {
+        guard AIMPSkinPolicy.isDrawable(size) else { return nil }
+        return picture.mask(frame: frame, width: Int(size.width), height: Int(size.height)) {
             guard let shape = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                         bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

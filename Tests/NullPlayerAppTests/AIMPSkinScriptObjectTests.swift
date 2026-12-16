@@ -51,6 +51,27 @@ final class AIMPSkinScriptObjectTests: XCTestCase {
         XCTAssertEqual(trimmed.state.script["Label"].text, "Duration")
     }
 
+    /// A template's `@Lng:` keys expand to no more than a template may hold: a few bytes of keys
+    /// naming a long string of the skin's are not kept, and the template stays as it was.
+    func testATemplatesLanguageExpansionIsHeldToTheStoredLimit() throws {
+        let form = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls><control class="TextDisplay" name="Label"><properties><property name="Template" value="Old"/>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control></controls>
+        </item></items></layout>
+        """
+        let long = String(repeating: "y", count: AIMPSkinTemplate.textLimit + 1)
+        let lng = try XCTUnwrap("[Skin]\r\n1=\(long)\r\n2=Short\r\n".data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 })
+        let skin = try AIMPSkinScriptTests.skin(form: form, files: [("English.lng", lng)])
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <callstmt>\(found("Label", "Set", "Template", "@Lng:2;"))</callstmt><callstmt>\(found("Label", "Set", "Template", "@Lng:1;"))</callstmt>
+        </compoundstmt></procedure></program>
+        """)))
+        XCTAssertEqual(engine.state.script["Label"].text, "Short", "the long expansion is not kept")
+    }
+
     /// The skin's own counter `acPlayerPlay` is not AIMP's Play; an undeclared action name still runs.
     func testExecuteOnADeclaredNameIsNotAIMPsAction() throws {
         let engine = try run("<callstmt>\(found("acPlayerPlay", "Execute"))</callstmt><callstmt>\(found("acPlayerStop", "Execute"))</callstmt>",

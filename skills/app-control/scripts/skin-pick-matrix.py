@@ -19,7 +19,8 @@ own load evidence names the skin, and a window is on screen. One row per cell, t
 `SKIN-PICK MATRIX PASS|FAIL: n/m cells` and a matching exit status.
 
 It quits any running NullPlayer, saves and restores the debug `NullPlayer` defaults domain, and
-deletes the `Matrix*` skins the load pass imports. The load pass types into the open panel, so the
+deletes the `Matrix*` skins the load pass imports. It imports them into the real support folder, so it
+refuses to start while a skin of any of those names is installed: the cleanup would delete it. The load pass types into the open panel, so the
 build is brought to the front for it; leave the keyboard alone while it runs."""
 import os, re, shutil, subprocess, sys, tempfile, time
 
@@ -199,6 +200,11 @@ def run(pid, load_dir, load):
     return 1 if fails else 0
 
 def main():
+    # The cleanup below deletes these names: one already installed is the user's, not this run's.
+    taken = [os.path.join(d, f) for _, f, d in LOADS.values() if os.path.lexists(os.path.join(SUPPORT, d, f))]
+    if taken:
+        print(f"SETUP FAIL: {', '.join(taken)} already installed in {SUPPORT}; rename them first, as the run deletes them")
+        return 1
     sh("defaults", "export", "NullPlayer", BASE, check=True)
     pid = None
     try:

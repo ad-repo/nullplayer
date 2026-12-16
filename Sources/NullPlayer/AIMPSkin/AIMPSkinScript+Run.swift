@@ -123,6 +123,15 @@ extension AIMPSkinScript {
             scopes[scopes.count - 1][name] = value
         }
 
+        /// The array `name` holds, taken out of its scope (`Value.none` left in its place), so the
+        /// caller's write does not copy it; empty when it holds no array. `assign` puts it back.
+        private func takeArray(_ name: String) -> [Int: Value] {
+            guard let i = scopes.indices.last(where: { scopes[$0][name] != nil }),
+                  case .array(let elements) = scopes[i][name] else { return [:] }
+            scopes[i][name] = Value.none
+            return elements
+        }
+
         /// One of the skin's variables, as last written by any of its scripts, else as declared.
         private func skinVariable(_ name: String) -> Value? {
             guard let variable = skin.index.variables[name] else { return nil }
@@ -229,14 +238,14 @@ extension AIMPSkinScript {
             case .assignElement(let name, let index, let value):
                 let value = try evaluate(value)
                 let index = AIMPSkinFormat.integer(try evaluate(index).number)
-                // An array declared through a type alias starts as a plain variable.
-                var elements: [Int: Value] = [:]
-                if case .array(let existing) = lookup(name) ?? .none { elements = existing }
+                // An array declared through a type alias starts as a plain variable. Taken out of
+                // its scope before the write, so the write is in place, not a copy of the array.
+                var elements = takeArray(name)
                 elements[index] = value
                 assign(name, .array(elements))
             case .assignProperty(let target, let property, let value):
                 let value = try evaluate(value)
-                _ = try method(try evaluate(target), .set, [.string(property), value])
+                _ = try charged([.string(property), value]) { try method(try evaluate(target), .set, $0) }
             case .call(let designator):
                 _ = try evaluate(designator)
             case .attempt(let body, let handler, let cleanup):
@@ -306,7 +315,10 @@ extension AIMPSkinScript {
         /// end, as Pascal's does (Pioneer RT-909's level scale picks a frame by `0..9`, `10..19`…):
         /// numbers by value, a character range (`'a'..'z'`) by its text.
         private func contains(_ members: [SetMember], _ value: Value) throws -> Bool {
-            try members.contains { member in
+            // Each member is charged, a byte each, as a range's are: a statement is one step, and one
+            // test of a set of many members in a loop scanned billions uncharged.
+            try engine.budget.charge(members.count)
+            return try members.contains { member in
                 switch member {
                 case .value(let option): return try evaluate(option).string == value.string
                 case .range(let low, let high):
@@ -341,6 +353,7 @@ extension AIMPSkinScript {
             // members are charged to the budget before they are made, a byte each: a statement is one
             // step, and one set of many ranges made millions of values in it.
             case .set(let members):
+                try engine.budget.charge(members.count)
                 let values = try members.flatMap { member -> [Value] in
                     switch member {
                     case .value(let value): return [try evaluate(value)]
@@ -390,6 +403,7 @@ extension AIMPSkinScript {
             func truth(_ condition: Bool) -> Value { .number(condition ? 1 : 0) }
             guard let numeric = op.numeric else {
                 guard case .array(let members) = right else { return .number(0) }
+                try engine.budget.charge(members.count)
                 return truth(members.values.contains { $0.string == left.string })
             }
             // `nil` and a binding handle compare by identity: both read as '' as text, so
@@ -440,6 +454,15 @@ extension AIMPSkinScript {
             return result
         }
 
+        /// A host or member call's result for `args`, its text in and out charged as a built-in's is
+        /// (`called`): a file-info read returns kilobytes a call.
+        private func charged(_ args: [Value], _ body: ([Value]) throws -> Value) throws -> Value {
+            try engine.budget.charge(args.reduce(0) { $0 + $1.textBytes })
+            let result = try body(args)
+            try engine.budget.charge(result.textBytes)
+            return result
+        }
+
         /// Whether a comparison is numeric: a number against a number, or against text that reads as one.
         /// Whether `left` and `right` are one handle, when either is `nil` or a binding handle; nil when
         /// neither is, and they compare as values do.
@@ -475,13 +498,13 @@ extension AIMPSkinScript {
                 case .member(let member, let arguments, let subscripts):
                     let arguments = try arguments.map(evaluate)
                     guard let subscripts else {
-                        value = try method(value, member, arguments)
+                        value = try charged(arguments) { [value] in try method(value, member, $0) }
                         continue
                     }
                     if value.isObject {
-                        value = try method(value, member, arguments + subscripts.map(evaluate))
+                        value = try charged(arguments + subscripts.map(evaluate)) { [value] in try method(value, member, $0) }
                     } else {
-                        value = try method(value, member, arguments)
+                        value = try charged(arguments) { [value] in try method(value, member, $0) }
                         if let first = subscripts.first { value = element(of: value, AIMPSkinFormat.integer(try evaluate(first).number)) }
                     }
                 }
@@ -511,9 +534,9 @@ extension AIMPSkinScript {
                 for (i, argument) in call.arguments.enumerated() { if let variable = argument.variable { writingBack[i] = variable } }
                 return try run(index, arguments: args, writingBack: writingBack)
             case .builtin(let builtin): return write(try called(builtin, args), to: call.arguments)
-            case .host(let host): return try self.host(host, args)
+            case .host(let host): return try charged(args) { try self.host(host, $0) }
             case .unresolved:
-                if let target = withObjects.last { return try method(target, Member(call.name), args) }
+                if let target = withObjects.last { return try charged(args) { try method(target, Member(call.name), $0) } }
                 throw Unsupported(what: "call \(call.name)")
             }
         }

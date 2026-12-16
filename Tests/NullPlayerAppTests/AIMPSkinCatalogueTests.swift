@@ -25,6 +25,18 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
     }
 
+    /// A zip's skins are copied in beside the staged ones: they are checked against the room the
+    /// skins folder's volume has first, and refused with what they need when they do not fit.
+    func testAZipsSkinsNeedingMoreRoomThanIsFreeAreRefused() throws {
+        try touch("A.acs5", "B.acs5")
+        let skins = ["A.acs5", "B.acs5"].map { folder.appendingPathComponent($0) }
+        XCTAssertNoThrow(try AIMPSkinImporter.checkRoom(for: skins, available: 2))
+        XCTAssertThrowsError(try AIMPSkinImporter.checkRoom(for: skins, available: 1)) { error in
+            guard case let .noRoom(needed, available)? = error as? AIMPSkinImportError else { return XCTFail("\(error)") }
+            XCTAssertEqual([needed, available], [2, 1])
+        }
+    }
+
     func testAMissingSelectionAndAnUnknownRemovalNameTheFamily() async throws {
         let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
         importer.selection.select("Gone")

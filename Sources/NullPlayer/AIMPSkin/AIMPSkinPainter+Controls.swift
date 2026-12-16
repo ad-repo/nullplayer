@@ -247,7 +247,7 @@ extension AIMPSkinPainter {
     /// A waveform as a column of a pixel's bar per point of `rect`, each its peak's height about
     /// the middle: the part already `played` in `content`, the rest in it at two fifths.
     func drawWaveform(_ peaks: [UInt16], played: Double, content: UInt32, rest: UInt32? = nil, in rect: CGRect) {
-        guard !peaks.isEmpty, rect.width >= 1, rect.height >= 1 else { return }
+        guard !peaks.isEmpty, rect.width >= 1, rect.height >= 1, AIMPSkinPolicy.isDrawable(rect.size) else { return }
         let columns = Int(rect.width), split = rect.minX + rect.width * CGFloat(min(1, max(0, played)))
         let faded = rest ?? (content & 0x00FF_FFFF) | (UInt32(Double(content >> 24) * 0.4) << 24)
         for (column, peak) in WaveformDrawing.makeColumnAmplitudes(samples: peaks, pixelWidth: columns).enumerated() {

@@ -41,6 +41,31 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(decodes, 4, "the second decodes again")
     }
 
+    /// Pictures drawn in another frame are let go for a new one; a frame whose own pictures pass the
+    /// budget starves it instead of letting go of what it drew (which would decode them all again
+    /// every frame): the picture past it draws nothing, and nothing decodes after.
+    func testAFramePastTheBudgetStarvesItRatherThanDecodingEveryFrame() throws {
+        let budget = AIMPSkinPixelBudget(limit: 20)
+        var decodes = 0
+        let pictures = (0..<4).map { _ in
+            Self.ase(width: 10, height: 1, frames: 1, stacked: false, budget: budget) { _, _ in 1 } onDecode: { decodes += 1 }
+        }
+        budget.beginFrame()
+        XCTAssertNotNil(pictures[0].frame(0))
+        XCTAssertNotNil(pictures[1].frame(0))
+        budget.beginFrame()
+        XCTAssertNotNil(pictures[2].frame(0), "the last frame's pictures go for this one's")
+        XCTAssertNotNil(pictures[1].frame(0))
+        XCTAssertFalse(budget.isStarved)
+        XCTAssertNil(pictures[3].frame(0), "a third picture in one frame: past the budget")
+        XCTAssertTrue(budget.isStarved)
+        XCTAssertNotNil(pictures[2].frame(0), "this frame's pictures stay")
+        budget.beginFrame()
+        let before = decodes
+        XCTAssertNil(pictures[0].frame(0), "starved: nothing decodes again")
+        XCTAssertEqual(decodes, before)
+    }
+
     /// A picture released while decoded gives its charge back: left in the budget, the charge was
     /// never subtracted, and live pictures were let go early.
     func testAReleasedPictureGivesBackItsPixels() throws {
@@ -293,6 +318,20 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual([0, 4].map(blue), [10, 10], "the top five rows keep their size")
         XCTAssertEqual([5, 30, 47].map(blue), [20, 20, 20], "the stretched rows and what lies between take the rest")
         XCTAssertEqual([52, 59].map(blue), [30, 30], "the bottom eight rows keep their size, at the bottom")
+    }
+
+    /// A control's mask is made at its size, which script and markup geometry let reach a million
+    /// pixels a side: one past `frameSide` a side, or `decodedPixels` in all, is not made (the
+    /// control draws unmasked), and one within is.
+    func testAMaskPastTheFrameLimitsIsNotMade() throws {
+        let u32 = AIMPTestProject.u32
+        let pixels = Data(repeating: 255, count: 4 * 4 * 4)
+        let data = Data("ACLIMG32".utf8) + Data(count: 8) + Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(4) + u32(4) + pixels
+        let image = try AIMPSkinImage(data, name: "mask.img", budget: AIMPSkinPixelBudget()) { data }
+        let side = CGFloat(AIMPSkinPolicy.frameSide)
+        XCTAssertNotNil(AIMPSkinCanvas.mask(image, frame: 0, size: CGSize(width: 40, height: 20)))
+        XCTAssertNil(AIMPSkinCanvas.mask(image, frame: 0, size: CGSize(width: side + 1, height: 1)), "a side past frameSide")
+        XCTAssertNil(AIMPSkinCanvas.mask(image, frame: 0, size: CGSize(width: side, height: side)), "past decodedPixels in all")
     }
 
     /// Stretch spans take the place of the margins: a tall picture that names margins and spans that

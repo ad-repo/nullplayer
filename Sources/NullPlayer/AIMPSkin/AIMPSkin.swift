@@ -154,6 +154,8 @@ struct AIMPSkin: Sendable {
     let strings: [String: String]
     /// Decoded images by lowercased entry name; DPI variants (`-120`, `-144`…) are left out.
     let images: [String: AIMPSkinImage]
+    /// What `images` decode within, one budget for the skin (`AIMPSkinPixelBudget`).
+    let pixelBudget: AIMPSkinPixelBudget
     let findings: [AIMPSkinFinding]
     /// Every script, compiled once as the skin loads (off the main thread): scripts run every
     /// frame while playing.
@@ -378,7 +380,8 @@ enum AIMPSkinLoader {
         }
 
         var scriptFindings: [AIMPSkinFinding] = []
-        let scripts = try AIMPSkinScript.Library(archive, inflated: &documents.inflated, findings: &scriptFindings)
+        let scripts = try AIMPSkinScript.Library(archive, inflated: &documents.inflated, nodes: &documents.nodes,
+                                                 findings: &scriptFindings)
         scriptFindings.forEach(documents.record)
         let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
         switch generation {
@@ -396,7 +399,7 @@ enum AIMPSkinLoader {
         // A form read past the load's budget is not left out: the skin does not load.
         try documents.checkBudget()
         var skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
-                        strings: strings, images: images, findings: documents.findings, scripts: scripts, index: index,
+                        strings: strings, images: images, pixelBudget: budget, findings: documents.findings, scripts: scripts, index: index,
                         fontShelf: fontShelf)
         // Each window's natural size, measured with trial frames here, off the main thread, rather
         // than when the window shows the skin.
