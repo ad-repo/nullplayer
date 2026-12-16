@@ -9,40 +9,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 - **Next** is ranked by how many corpus skins a row reaches, measured by the census
   (`reference/harness.md`); a row moves to the archive, numbered, in the change that closes it.
 
-## Open for the maintainer (review round 4)
-
-Behaviour the round-4 rework gave up or changed, listed for the maintainer to accept or reject; none
-is decided here.
-
-1. **The skin's library controls with no stand-in** (blocker 1). The library lists are NullPlayer's
-   browser, which has its own tabs, search and row menus. These skin controls are left inert:
-   - `pmMLGroupingPresets` (AIMP's grouping presets) and `pmMLDelete` (remove from library), and the
-     tree's and table's own right-click menus (`pmMLGroupingTree`, `pmMLTable`): a key naming one
-     is dimmed, shows the "Not available in NullPlayer" tooltip, and opens nothing. Measured: 266,
-     264, 266 and 266 skins (and `pmMLTableViews` 217; `function-map.md`);
-   - a skin search box bound to `MLTable` or `MLGroupingTree`: drawn empty, takes no click;
-   - read-outs of `MLTable` `Count`/`Duration`/`Size` and of `GroupingPresets`: read nothing, so
-     a library window's status line shows `0 / 0:00:00 / 0.00 MB` and its grouping caption is
-     empty (every gate skin's `MusicLibraryFrame`). The browser shows its own counts; hiding the
-     skin's, or feeding them from the browser's current list, is the maintainer's call;
-   - skin keys drawn over a list (Chroma's add/remove/sort buttons on its table) sit under the
-     opaque browser and cannot be reached; a glass layer over the list (Alchemy) blurs only the
-     fill.
-3. **Behaviour changes in the skin playlist's menus** (follow-up 11): `pmSorting` now opens the
-   builder's Misc section (Sort ▸, File Info, EQ profile, row fields) instead of AIMP's flat sort
-   list (which had By Duration and Shuffle); `pmAdd` uses the builder's URL / folder / files prompts.
-4. **The deck growing carries NullPlayer's windows too:** `carryWindowsDockedBelow` moves every snap
-   target docked under the deck (NullPlayer's playlist or EQ under it), where AIMP's own
-   `followBottomEdge` moved only the skin's forms.
-5. **A script's speed snaps to 1× near it** (item 6, one value command): the host's 1× detent
-   (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
-   `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
-   clamped them already.
-7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
-   `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
-   as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
-   playing row two rows from the top on every track change. Not checked against AIMP itself.
-
 ## Corpus survey (2026-11-02)
 
 A locally collected copy of the aimp.ru PC-skins catalog (819 records; the downloader is kept outside the repository): 740 new skins
@@ -59,19 +25,17 @@ slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
 ## Groupings
 
 Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
-one verification run, so its rows close together in one branch. A row sits in one block; "M<n>" is
-item n of *Open for the maintainer*. Block 4 is cheap and independent; 8 and 9 each close on one
+one verification run, so its rows close together in one branch. A row sits in one block. Block 4 is cheap and independent; 8 and 9 each close on one
 corpus render sweep for the whole batch, not one sweep per row.
 
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 96
    (`prvPlayerState.Action`).
 4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
    one capture.
-5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): M1 (inert library controls), 95
-   (script dock/undock), 89 (Find in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
-   M1 needs the maintainer's call first; the rest can go ahead.
+5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): 95 (script dock/undock), 89 (Find
+   in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
 6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
-   with headers), 79 (AIMP 2 playlists), M7.
+   with headers), 79 (AIMP 2 playlists).
 7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
    45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
    scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
@@ -80,11 +44,11 @@ corpus render sweep for the whole batch, not one sweep per row.
    behind one sweep, run with the maintainer's go-ahead.
 9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115.
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
-    one seam), 54, 57, M4.
+    one seam), 54, 57.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
 12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
 13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
-    engine feature), M3, M5, 42, 24.
+    engine feature), 42, 24.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
@@ -100,7 +64,7 @@ These rows are not ranked by census reach: 93's, 95's and 100's reach is not mea
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
 is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
 what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
-(A97–A104) left; 125 is what block 2's review (A106–A109) left; 128 and 129 are what #1025's
+(A97–A104) left; 128 and 129 are what #1025's
 CodeRabbit round left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
@@ -240,12 +204,6 @@ CodeRabbit round left.
     far from the originals; MMD3_Rainbow.acs5 shows no VisualizationFrame and a 381-px playlist
     (AIMP 383). AIMP 5.40's own rendering of the `.acs5` files is not captured. **Done when** each is
     captured in AIMP 5.40 and matched.
-125. **The library table's `Duration` reads `0:00:00`** (found by block 2's review, 2026-12-14): a
-    display bound to `MLTable` `Duration` formats a value that is always 0 (`AIMPSkinDataflow` reads
-    every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
-    nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
-    nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
-
 128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
     player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
     (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
@@ -493,5 +451,5 @@ split by parallel workers sharing one file.
     blue since an item's `State` picks its texture's frame (the border's active frame is solid
     blue, centre included). AIMP 5.40 fills both grey (51,51,51) and shows the blue only as a 1-px
     border (`out/review-896/fam/act3` captures, active and inactive). The live app hosts
-    NullPlayer's browser there (round-4 item 1), which may cover it. **Done when** the live
+    NullPlayer's browser there (A115, item 1), which may cover it. **Done when** the live
     FLAT DARK library shows no texture through the pane, as AIMP's capture does.

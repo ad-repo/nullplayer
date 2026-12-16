@@ -508,4 +508,4 @@ bracket is text.
 
 `LayoutSplitView` dragging, `AllowColoration` tinting,
 bundled fonts, scripts beyond the subset; bookmarks, playlist manager, several playlists; the skin's
-library grouping presets, delete and search boxes (`tasks/AIMP_TASKS.md`, *Open for the maintainer*).
+library grouping presets, delete and search boxes (accepted as inert, `docs/aimp/backlog-archive.md` A115).

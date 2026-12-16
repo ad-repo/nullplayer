@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A115.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A117.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1318,3 +1318,42 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   46, 44, lit on 47, 45, 43. A `Button`'s `Flashing` (18 in six sample skins: `acPlayerStop.Flashing`,
   `acPlayerRadioCapture.Flashing`) is not drawn and not measured. Tests
   `testATimeDisplaysColonsBlinkWhileItsFlashingIsOn`, `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A115. Behaviour the round-4 rework gave up or changed, accepted as it is** (the maintainer,
+  2026-12-16). Items M1, M3, M4, M5 and M7 of *Open for the maintainer*, verbatim (M2 and M6 were
+  removed earlier, M8 closed by `bfd2e026`):
+
+  1. **The skin's library controls with no stand-in** (blocker 1). The library lists are NullPlayer's
+     browser, which has its own tabs, search and row menus. These skin controls are left inert:
+     - `pmMLGroupingPresets` (AIMP's grouping presets) and `pmMLDelete` (remove from library), and the
+       tree's and table's own right-click menus (`pmMLGroupingTree`, `pmMLTable`): a key naming one
+       is dimmed, shows the "Not available in NullPlayer" tooltip, and opens nothing. Measured: 266,
+       264, 266 and 266 skins (and `pmMLTableViews` 217; `function-map.md`);
+     - a skin search box bound to `MLTable` or `MLGroupingTree`: drawn empty, takes no click;
+     - read-outs of `MLTable` `Count`/`Duration`/`Size` and of `GroupingPresets`: read nothing, so
+       a library window's status line shows `0 / 0:00:00 / 0.00 MB` and its grouping caption is
+       empty (every gate skin's `MusicLibraryFrame`). The browser shows its own counts; hiding the
+       skin's, or feeding them from the browser's current list, is the maintainer's call;
+     - skin keys drawn over a list (Chroma's add/remove/sort buttons on its table) sit under the
+       opaque browser and cannot be reached; a glass layer over the list (Alchemy) blurs only the
+       fill.
+  3. **Behaviour changes in the skin playlist's menus** (follow-up 11): `pmSorting` now opens the
+     builder's Misc section (Sort ▸, File Info, EQ profile, row fields) instead of AIMP's flat sort
+     list (which had By Duration and Shuffle); `pmAdd` uses the builder's URL / folder / files prompts.
+  4. **The deck growing carries NullPlayer's windows too:** `carryWindowsDockedBelow` moves every snap
+     target docked under the deck (NullPlayer's playlist or EQ under it), where AIMP's own
+     `followBottomEdge` moved only the skin's forms.
+  5. **A script's speed snaps to 1× near it** (item 6, one value command): the host's 1× detent
+     (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
+     `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
+     clamped them already.
+  7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
+     `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
+     as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
+     playing row two rows from the top on every track change. Not checked against AIMP itself.
+- **A116. Row 125, closed by A115** (2026-12-16): the table's read-outs reading nothing is M1's accepted behaviour. Verbatim:
+
+  125. **The library table's `Duration` reads `0:00:00`** (found by block 2's review, 2026-12-14): a
+      display bound to `MLTable` `Duration` formats a value that is always 0 (`AIMPSkinDataflow` reads
+      every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
+      nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
+      nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
