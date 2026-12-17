@@ -147,11 +147,20 @@ read from the app (`playback-snapshot.sh`, the MCP server, `winhelper windows`, 
 | 6a, 6b | family switch (`--switch-to`, with the Spectrum Analyzer and Library Browser shown) | the new main window holds one size over 5 s of 100 ms samples (A119), and no window overlaps it by more than 20 pt (A118; a deck's shadow margin is up to 16 pt) |
 | 12 | restore (`--restore`) | the same skin, and identical window frames, after ⌘Q and a relaunch |
 
-An `INFO` row is not a pass. In the record it reads `NOT COVERED`, with its reason. Then check by hand
-what the driver cannot, on the families the branch touches: text in a search or edit field
-replaces the caption rather than being drawn over it (the AIMP 142 pattern), and the skin's own
-transport buttons (Route C, at coordinates from a probe), since the driver uses the MCP server for
-transport.
+An `INFO` row is not a pass. In the record it reads `NOT COVERED`, with its reason. Then two checks
+the driver can't make, because it drives transport through the MCP server:
+
+- **The skin's own transport buttons:** `skills/merge-qualification/scripts/transport-check.sh
+  [skin …]` (~30 s a skin, real clicks, so ask first). It presses each representative skin's own
+  Prev, Pause, Play and Next and reads the player after each press. The button points were measured
+  from each family's probe and are listed in the script with their sources. A window that isn't
+  the measured size fails, and the script clicks nothing for that skin. Re-measure that row from
+  its probe; never estimate a point from a screenshot.
+- **Text entry, by hand:** click a search or edit field, type, and capture it 1.5 s later. The
+  typed text must replace the caption, not be drawn over it (the AIMP 142 pattern). On Soot's
+  all-in-one view the box is `cafSearchEdit` at 50,5 190x40 window points
+  (`AIMP_RENDER_TARGETS` with `AIMP_RENDER_ITEM=AioBody`). The box's black fill is AIMP 101 and
+  its missing caption is AIMP 46, both known.
 
 Then, for the same skins: the window chrome check (§ *Window chrome check* below, ~30 s a skin
 with `WINDOWS=`) and `window-census.sh <the representative skins> --shots`, which opens every
