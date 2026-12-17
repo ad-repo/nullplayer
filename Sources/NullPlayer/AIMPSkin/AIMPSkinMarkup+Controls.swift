@@ -174,11 +174,19 @@ extension AIMPControlClass {
         let props = node.properties
         func integer(_ name: String) -> Int? { Int(props[name]?.reference ?? "") }
         let name = node["class"] ?? ""
+        // Read as `AIMPSkinControl.maskFrame` is: the `Skin`'s, else its resource's (Windows Media
+        // Player 11's gloss, frame 2, over its cover).
+        let coverFrame = (props["Skin"]?["CoverFrame"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.coverFrame })
+            .flatMap { Int($0) }
         func keyed(_ role: Key.Role) -> Key {
             // A panel's `Color` fills it, and so does an extended text display's: FLAT DARK's track
             // info, a clear black box behind each line as AIMP 5.40 draws it.
-            Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
-                fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"))
+            let fixedFrame = integer("Frame") ?? 0
+            // A panel's `CoverFrame` past the frame it shows goes over it (`Key.coverFrame`); 0 and
+            // -1 change nothing.
+            return Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
+                       fixedFrame: fixedFrame, framesPerState: integer("FramesPerState"),
+                       coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 && $0 != fixedFrame ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
         func slider(seek: Bool) -> AIMPControlClass {
@@ -193,10 +201,6 @@ extension AIMPControlClass {
         let spectrum = Spectrum(columns: integer("ColumnsCount") ?? 16, indent: CGFloat(integer("ColumnsIndent") ?? 1),
                                 color: AIMPSkinColor(props["Color"]), peakColumns: props["PeakColumns"]?.reference,
                                 peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)))
-        // Read as `AIMPSkinControl.maskFrame` is: the `Skin`'s, else its resource's (Windows Media
-        // Player 11's gloss, frame 2, over its cover).
-        let coverFrame = (props["Skin"]?["CoverFrame"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.coverFrame })
-            .flatMap { Int($0) }
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return

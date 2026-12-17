@@ -174,14 +174,16 @@ extension AIMPSkinScript {
                 let alpha = args.count > 3 ? Int(Swift.max(0, Swift.min(255, number(3)))) : 255
                 return value(.number(Self.argb(hue: number(0), saturation: number(1), value: number(2), alpha: alpha)))
             case .colorToHSV:
-                // `ColorToHSV(Color, var H, S, V)`: hue 0–360, saturation and value 0–100.
+                // `ColorToHSV(Color, var H, S, V)`: hue 0–360, saturation and value 0–1, of an ARGB
+                // colour, as `HSVToColor` takes them back (DEFIX Hi-End puts its picker's cursor at
+                // `S * 179`, `(1 - V) * 179`; Soot clamps its backdrop's to 0–1).
                 let c = UInt32(truncatingIfNeeded: integer(0))
-                let r = Double(c & 0xFF) / 255, g = Double((c >> 8) & 0xFF) / 255, b = Double((c >> 16) & 0xFF) / 255
+                let r = Double((c >> 16) & 0xFF) / 255, g = Double((c >> 8) & 0xFF) / 255, b = Double(c & 0xFF) / 255
                 let high = Swift.max(r, g, b), low = Swift.min(r, g, b), d = high - low
                 var h = 0.0
                 if d > 0 { h = high == r ? 60 * ((g - b) / d).truncatingRemainder(dividingBy: 6) : high == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4) }
                 if h < 0 { h += 360 }
-                return (.none, [1: .number(h.rounded()), 2: .number(high > 0 ? (d / high * 100).rounded() : 0), 3: .number((high * 100).rounded())])
+                return (.none, [1: .number(h.rounded()), 2: .number(high > 0 ? d / high : 0), 3: .number(high)])
             case .colorToString: return value(.string(String(format: "$%08X", UInt32(truncatingIfNeeded: integer(0)))))
             case .stringToColor:
                 let s = text(0)
@@ -300,10 +302,13 @@ extension AIMPSkinScript {
             return out
         }
 
-        /// `HSVToColor`: hue 0–360, saturation and value 0–100, as an ARGB number with `alpha` (0–255).
+        /// `HSVToColor`: hue 0–360, saturation and value 0–1, as an ARGB number with `alpha` (0–255).
+        /// Every corpus call passes 0–1: the Onkyos' and Sony's backlights `Position / 100`, Kantaris's
+        /// picker `X / 179`, Antares's spectrum `State, 1, 1`; AIMP 5.40 lights the M-504's VU dials
+        /// `HSVToColor(140, 1, 0.99)`, green.
         static func argb(hue: Double, saturation: Double, value: Double, alpha: Int = 255) -> Double {
-            let h = hue.truncatingRemainder(dividingBy: 360) / 60, v = value / 100
-            let c = v * saturation / 100, x = c * (1 - Swift.abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = v - c
+            let h = hue.truncatingRemainder(dividingBy: 360) / 60, v = value
+            let c = v * saturation, x = c * (1 - Swift.abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = v - c
             let (r, g, b): (Double, Double, Double) = h < 1 ? (c, x, 0) : h < 2 ? (x, c, 0) : h < 3 ? (0, c, x)
                 : h < 4 ? (0, x, c) : h < 5 ? (x, 0, c) : (c, 0, x)
             func byte(_ f: Double) -> Int { AIMPSkinFormat.integer(((f + m) * 255).rounded()) }

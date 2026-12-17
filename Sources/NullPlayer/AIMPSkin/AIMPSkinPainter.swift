@@ -123,6 +123,8 @@ final class AIMPSkinPainter {
             print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
         }
         placed.controls.forEach(drawClipped)
+        // A panel's `CoverFrame` over it and what it holds (the Onkyo M-504's VU dial).
+        if case .key(let key, _, _, _) = placed.look, let cover = key.coverFrame { paint(placed.image, in: placed.rect, frame: cover) }
     }
 
     /// `placed`, within its `cut` where it has one (the item or control holding it).
