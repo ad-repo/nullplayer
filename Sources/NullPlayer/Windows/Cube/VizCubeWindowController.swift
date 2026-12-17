@@ -122,7 +122,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         isWantedOpen = true
         guard current == nil else { return }
         // No window yet, so UI Size fits to the main screen: the screen the cube is centred on when it opens.
-        guard let cube = VizCubeWindowController(edge: CubeGeometry.uiSizeEdge(on: nil))
+        guard let cube = VizCubeWindowController(edge: CubeTurntable.uiSizeEdge(on: nil))
         else { return NSSound.beep() }
         current = cube
         cube.showWindow(nil)
@@ -251,7 +251,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     /// Every face onto UI Size's edge, or the largest that fits the window's screen. On a UI Size change,
     /// and again when a turn settles, since a change mid-turn (Idle Rotation included) waits for that.
     @objc private func followUISize() {
-        let size = CubeSize(edge: CubeGeometry.uiSizeEdge(on: window?.screen))
+        let size = CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))
         guard !turntable.isTurning, size != turntable.geometry.size else { return }
         turntable.fit(to: size)
         for surface in faces.values { surface.setFrameSize(NSSize(width: size.width, height: size.height)) }

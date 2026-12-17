@@ -98,7 +98,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             }
             load(skin.archiveURL, on: controller)
         }
-        turntable.fit(to: clampedSize(CubeSize(edge: CubeGeometry.uiSizeEdge(on: window?.screen))))
+        turntable.fit(to: clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))))
         applySizes(to: CubeFace.allCases)
         layout()
         focusFront()
@@ -205,7 +205,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     /// Every face onto UI Size's edge, within every face's limits. On a UI Size change, and again when a
     /// turn settles, since a change mid-turn (Idle Rotation included) waits for that.
     private func followUISize() {
-        let size = clampedSize(CubeSize(edge: CubeGeometry.uiSizeEdge(on: window?.screen)))
+        let size = clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen)))
         guard !isTurning, size != geometry.size else { return }
         turntable.fit(to: size)
         applySizes(to: CubeFace.allCases)

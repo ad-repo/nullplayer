@@ -186,6 +186,13 @@ final class CubeTurntable {
                                              minimumFace: geometry.size.faceSize(front)), display: true)
     }
 
+    /// UI Size's edge, fitted to `screen` (the main screen while a cube has no window yet). Both cubes size
+    /// through this, so the screen rule is one rule.
+    static func uiSizeEdge(on screen: NSScreen?) -> CGFloat {
+        CubeGeometry.fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
+                                visible: (screen ?? NSScreen.main)?.visibleFrame)
+    }
+
     /// Both cubes onto `size` (the caller clamps it to its faces), with the front plane where the live view sits.
     func fit(to size: CubeSize) {
         geometry.size = size

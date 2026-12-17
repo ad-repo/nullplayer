@@ -18,9 +18,9 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 
 | File | What it owns |
 |---|---|
-| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits; `edge(uiScale:)`, both cubes' edge at a UI Size; `uiSizeEdge(on:)`, that edge fitted to a screen), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`, and the window maths (`requiredWindowSide`, `sceneScale(in:)`, `windowFrame(around:visible:minimumFace:)`). Tested in `CubeGeometryTests`. |
+| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits; `edge(uiScale:)`, both cubes' edge at a UI Size), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`, and the window maths (`requiredWindowSide`, `sceneScale(in:)`, `windowFrame(around:visible:minimumFace:)`). Tested in `CubeGeometryTests`. |
 | `Windows/Cube/CubeView.swift` | `CubeView` (content view; the six real skin views are its subviews), `CubeLayerView` (layer-hosting 3D scene: per face a mirror, a hosted-subview overlay, and one layer per shared kind at that face's holder), `CubeWindow` (interceptor for ⌥-drag and ⌘-arrows). |
-| `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`, and `fit(to:)` sets both cubes' size and centre depth. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
+| `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`, `uiSizeEdge(on:)` is UI Size's edge fitted to a screen, and `fit(to:)` sets both cubes' size and centre depth. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
 | `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, the shared-surface handover when a snap settles, ⌥-drag and the hidden title-bar drag (`intercept`); a `CubeTurntableHost`. |
 | `Windows/Cube/CubeWindowController+Menus.swift` | The face menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
 | `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`owner: .standalone` — its engine choice is its own and never written to the app's `visualizationEngineType`, no Fullscreen/Close; see `VisualizationSurfaceOwner`), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
@@ -54,7 +54,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
     `VisualizationGLView.renderOffscreenImage`) at its own size, flipped (bottom row first) and
     aspect-filled into each visible face's engine holder.
   - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
-- **Size is UI Size** (`CubeGeometry.uiSizeEdge(on:)`: 400 points at 100%, cut to the screen by
+- **Size is UI Size** (`CubeTurntable.uiSizeEdge(on:)`: 400 points at 100%, cut to the screen by
   `fittedEdge`), applied through `applyUIScale` for cPro-Cube (synchronous: `applyDoubleSize` reads its
   window size straight after) and `.doubleSizeDidChange` for the Viz Cube; neither cube has a size of its own or saves one.
   The leftover `cubeSize` and `vizCubeEdge` UserDefaults keys are never read; harmless, no migration.
@@ -120,7 +120,7 @@ leaves it open.
 - **Tooltip.** Both cubes' faces carry `CubeTurntable.moveTooltip` ("⌘-drag to move the cube"): on the Viz Cube it is set on each
   face's `VisualizationGLView` (it covers the surface, and a covered view's tooltip never shows), on
   cPro-Cube on each face's `WinampModernMainView` in `install`.
-- **Size.** UI Size's edge (`CubeGeometry.uiSizeEdge(on:)`), followed on `.doubleSizeDidChange` while open;
+- **Size.** UI Size's edge (`CubeTurntable.uiSizeEdge(on:)`), followed on `.doubleSizeDidChange` while open;
   the faces are cut to the screen it opens on or is sized on (`CubeGeometry.fittedEdge`: the visible
   frame less the 24-point margin), so 300% on a 720-point screen shows a smaller cube. Both cubes size
   in `followUISize`, which waits out a turn (Idle Rotation's drift included: an AX menu click is not
