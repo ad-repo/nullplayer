@@ -123,8 +123,11 @@ final class AIMPSkinPainter {
             print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
         }
         placed.controls.forEach(drawClipped)
-        // A panel's `CoverFrame` over it and what it holds (the Onkyo M-504's VU dial).
-        if case .key(let key, _, _, _) = placed.look, let cover = key.coverFrame { paint(placed.image, in: placed.rect, frame: cover) }
+        // A panel's `CoverFrame` over it and what it holds (the Onkyo M-504's VU dial), mirrored as
+        // its picture is; not again where it is the frame the panel shows.
+        if case .key(let key, let frame, _, _) = placed.look, let cover = key.coverFrame, cover != frame {
+            mirrored(control, in: placed.rect) { paint(placed.image, in: placed.rect, frame: cover) }
+        }
     }
 
     /// `placed`, within its `cut` where it has one (the item or control holding it).
@@ -152,18 +155,25 @@ final class AIMPSkinPainter {
         return true
     }
 
-    /// One shown control where the layout put it, as it decided it looks.
-    private func draw(_ placed: AIMPSkinLayout.Control) {
-        let control = placed.control, rect = placed.rect, image = placed.image
-        // A mirrored control (Akai GX-R60's right reel: the left's strip, flipped and run backwards,
-        // so both turn the same way).
+    /// `body` drawn mirrored as `control` is: Akai GX-R60's right reel, the left's strip flipped
+    /// and run backwards so both turn the same way.
+    private func mirrored(_ control: AIMPSkinControl, in rect: CGRect, _ body: () -> Void) {
         let flipX = control.flipX, flipY = control.flipY
-        if flipX || flipY {
-            context.saveGState()
-            context.translateBy(x: flipX ? rect.minX + rect.maxX : 0, y: flipY ? rect.minY + rect.maxY : 0)
-            context.scaleBy(x: flipX ? -1 : 1, y: flipY ? -1 : 1)
-        }
-        defer { if flipX || flipY { context.restoreGState() } }
+        guard flipX || flipY else { return body() }
+        context.saveGState()
+        context.translateBy(x: flipX ? rect.minX + rect.maxX : 0, y: flipY ? rect.minY + rect.maxY : 0)
+        context.scaleBy(x: flipX ? -1 : 1, y: flipY ? -1 : 1)
+        body()
+        context.restoreGState()
+    }
+
+    /// One shown control where the layout put it, as it decided it looks, mirrored as it is.
+    private func draw(_ placed: AIMPSkinLayout.Control) {
+        mirrored(placed.control, in: placed.rect) { drawUnmirrored(placed) }
+    }
+
+    private func drawUnmirrored(_ placed: AIMPSkinLayout.Control) {
+        let control = placed.control, rect = placed.rect, image = placed.image
         switch placed.look {
         case .key(let key, let frame, let caption, let glyphFirst):
             drawKey(control, key, image: image, frame: frame, caption: caption, glyphFirst: glyphFirst, in: rect)

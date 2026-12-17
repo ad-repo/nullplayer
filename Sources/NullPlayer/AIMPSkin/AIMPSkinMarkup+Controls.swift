@@ -181,12 +181,11 @@ extension AIMPControlClass {
         func keyed(_ role: Key.Role) -> Key {
             // A panel's `Color` fills it, and so does an extended text display's: FLAT DARK's track
             // info, a clear black box behind each line as AIMP 5.40 draws it.
-            let fixedFrame = integer("Frame") ?? 0
-            // A panel's `CoverFrame` past the frame it shows goes over it (`Key.coverFrame`); 0 and
-            // -1 change nothing.
-            return Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
-                       fixedFrame: fixedFrame, framesPerState: integer("FramesPerState"),
-                       coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 && $0 != fixedFrame ? $0 : nil } : nil)
+            // A panel's `CoverFrame` goes over it (`Key.coverFrame`) where it is not the frame it
+            // shows (`AIMPSkinPainter`); 0 and -1 change nothing.
+            Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
+                fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"),
+                coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
         func slider(seek: Bool) -> AIMPControlClass {
