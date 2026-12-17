@@ -96,6 +96,7 @@ func requireNullPlayer(at p: CGPoint, verb: String) {
 /// copy. A keystroke or first click sent to the wrong app reads exactly like a dead control, so this
 /// exits non-zero unless `pid` is frontmost afterwards.
 func raise(pid: Int) {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid_t(pid) { print("frontmost \(pid)"); return }
     let script = "tell application \"System Events\" to set frontmost of (first process whose unix id is \(pid)) to true"
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -495,6 +496,15 @@ case "screens":
         let v = s.visibleFrame
         print("\(Int(v.minX))\t\(Int(top - v.maxY))\t\(Int(v.width))\t\(Int(v.height))\t\(s.backingScaleFactor)")
     }
+case "stopped":
+    // stopped <x> <y>: the user's stop signal for a script that drives the mouse. Exits 0 and says
+    // why when Escape is held or the pointer is more than 3 pt from where the script last left it
+    // (the user took the mouse); exits 1 otherwise. Posts nothing.
+    guard args.count == 4, let x = Double(args[2]), let y = Double(args[3]) else { fail("usage: winhelper stopped <x> <y>") }
+    if CGEventSource.keyState(.combinedSessionState, key: 53) { print("stopped: Escape held"); exit(0) }
+    let at = CGEvent(source: nil)?.location ?? CGPoint(x: x, y: y)
+    if abs(at.x - x) > 3 || abs(at.y - y) > 3 { print("stopped: pointer moved to \(Int(at.x)),\(Int(at.y))"); exit(0) }
+    exit(1)
 case "raise":
     guard args.count == 3, let pid = Int(args[2]) else { fail("usage: winhelper raise <pid>") }
     raise(pid: pid)
@@ -618,6 +628,6 @@ case "resizedrag":
                interval: interval / 1000, captures: captures, every: every)
 default:
     FileHandle.standardError.write(
-        "usage: winhelper windows|screens|raise|park|capture|capture-all|capture-region|click|dblclick|clickdiff|dblclickdiff|scroll|key|move|drag|resizedrag\n".data(using: .utf8)!)
+        "usage: winhelper windows|screens|stopped|raise|park|capture|capture-all|capture-region|click|dblclick|clickdiff|dblclickdiff|scroll|key|move|drag|resizedrag\n".data(using: .utf8)!)
     exit(1)
 }

@@ -47,6 +47,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `window-census`: every sub-window's default size and position, per skin or across the corpus
 - `thermo-nuclear-code-quality-review`: the strict maintainability lens every code review uses
 - `pre-pr-review`: the procedure before every PR — the fresh-agent review, who decides the findings, testing the fixes, the PR's Code quality review section — then the CodeRabbit round and the merge
+- `merge-qualification`: the behaviour pass before a merge into main — build, sweeps, a UI flow per family, the less often run checks, and every finding checked against `tasks/`
 
 ## Logging Issues
 

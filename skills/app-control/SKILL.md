@@ -257,6 +257,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `bento_tabs.sh --all [--from <n>] [--count <n>]` / `--list` | the same over every corpus (gold, silver, bronze) and installed skin that loads the ClassicPro engine — about 100, ~2 min each, a skin's own MAKI timers can make it far slower on a debug build — one `PASS`/`FAIL`/`SKIP` line each, the distinct violations under a `FAIL`; `BENTO_TABS_SKIN_LIMIT` (default 600 s) stops one that hangs. `--list` prints the skins |
 | `osascript menu.applescript windowitems <pid>` | one `index\|name\|enabled\|checked` line per Windows-menu window toggle — block 1 minus Main Window, Debug Console and Recreate Windows (Debug), plus a `.wal` skin's own windows |
 | `osascript menu.applescript toggle <pid> <index> <name>` | presses (`AXPress`, menu unopened) Windows item `index`, erroring (exit non-zero, nothing clicked) if its name is no longer `name` |
+| `winhelper stopped <x> <y>` | the user's stop for a script that drives the mouse: exits 0 and says why when Escape is held or the pointer is more than 3 pt from where the script last left it; exits 1 otherwise. Posts nothing |
 | `winhelper screens` | each display's `visibleFrame` as `x y w h scale`, in the same top-left points as `windows` |
 
 - **A skin window's drop shadow is never a row.** Each `.wmz`/`.wal` window carries a click-through
@@ -563,25 +564,46 @@ The trap unregisters and deletes the bundle.
 
 ### Window open / stretch / close matrix
 
-**Disabled (2026-12-16, `tasks/MISC_TASKS.md` M130).** The maintainer watched it click only the
-desktop, for minutes, skin after skin, with no way to interrupt it. The script exits at once. Do not
-run it or work around the exit until M130 is fixed. Check one window's open, stretch or close by
-driving that window with `winhelper` (Route C), at coordinates from a probe or a capture.
+```bash
+skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv> [app args…]
+WINDOWS="Playlist Editor,Equalizer" skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv>   # only those
+```
 
-What it did, kept for whoever fixes it:
+**Ask before running it, and tell the user how to stop it: move the mouse, or hold Escape.** Before
+every step it checks that the pointer is where it last left it (`winhelper stopped`). On the first
+move it logs `STOPPED`, prints `MATRIX <skin>: STOPPED (…)` and exits 3, so a loop over skins
+must stop on exit 3. A quit app ends the run. Every press is logged to `<out.tsv>.presses.tsv`
+(`posted`, or `refused` with winhelper's reason).
+
+It once clicked what looked like the desktop for minutes, skin after skin, with no way to stop it
+(2026-12-16). Its opacity check never ran: it captured to `.drawn.png`, `screencapture`
+refuses to write a file whose name starts with a dot, and a failed capture let every point through.
+So the close search clicked all 42 corner points per close, including a skin's shadow margin and
+anti-aliased rim. Those are drawn at alpha 4 to 75 (Kenwood KX-800's corner, measured 2026-12-17),
+look like the desktop, and pass the window-rectangle guard. Now a failed capture presses nothing
+and logs `capture-failed`, and it presses only **opaque** art (alpha ≥ 250 in the
+window's capture), tries the likeliest close point first (12 pt in, 10 pt down), and stops after
+`CLOSE_CLICKS` presses (default 12). Every wait polls for its change and then for a still frame, because a
+closing window shrinks before it goes, and a frame read mid-animation reads as a click that resized
+it. Measured 2026-12-17 on Kenwood KX-800, Playlist Editor and Equalizer: 22 s for both, every close
+`CLOSED` at the first press, 7 presses, all posted on the windows. A mouse move during a full run
+stopped it at the next step (11 s in, exit 3). An Accessibility hit test was tried as the guard and rejected:
+it answers from the app's own Accessibility tree, reporting NullPlayer at alpha 4 and nothing on
+opaque art.
 
 For each Windows-menu window it opens the window, closes it, reopens it, drags five edges (bottom-right,
 bottom, right, left, top) by 40 pt and closes it again; the main window is stretched and closed last.
-Each skin takes about 7 minutes and prints one line: `MATRIX <skin>: N closed, N not-closed,
+It prints one line per skin: `MATRIX <skin>: N closed, N not-closed,
 N hidden-but-checked`. Rows (`skin window step result detail`) are appended to the TSV, so a set of
 skins can share one file.
 
 - **A close is verified, not inferred.** `CLOSED` means the window is off screen, its Windows-menu
   item is unchecked, and Accessibility does not report it minimized. Leaving the on-screen list
   alone proves nothing, because a minimize or `orderOut` looks the same.
-- **The close target is searched for.** The search clicks the top-right corner from the outside
-  in, down to 40 pt: up to 42 clicks per close, and a window with no close target takes all 42,
-  at both sizes. That is why it is a chrome regression check and not a per-skin test. Never run
+- **The close target is searched for.** The search clicks opaque points of the top-right corner,
+  down to 40 pt, likeliest first: up to `CLOSE_CLICKS` (12) per close, and a window with no close
+  target takes all of them, at both sizes. A window whose edges are not opaque (a shadow margin) is
+  not dragged; its rows read `transparent`. That is why it is a chrome regression check and not a per-skin test. Never run
   it during a skin intake or triage. The target moves by mode: Classic's 9×9 box, a gloss frame's corner hit area,
   a `.wal` skin's art. Sonos Rooms and Waveform sit 10 pt down, and a stretched Classic EQ
   letterboxes its art, pushing the close about 20 pt down. A miss that shades, resizes or minimizes

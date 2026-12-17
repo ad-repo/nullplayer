@@ -276,9 +276,9 @@ Applies after the headless pass is clean. Same inventory, now on screen.
    - **disagree** → class W: view `draw`, hierarchy, layer backing, frame, ordering, compositing.
 4. Run the automated window check on the skin: `skills/app-control/scripts/window-census.sh <skin>
    --shots` (where every window opens and how big it is, compared with the screen). Do **not** run
-   `window-interaction-matrix.sh`, here or anywhere: it is disabled (`tasks/MISC_TASKS.md` M130).
-   It blind-clicked up to 42 corner points per window, twice, on the assumption that a close
-   button was there. A skin's close is an inventory row: click it once, in step 2. Lay the
+   `window-interaction-matrix.sh` here: its close search clicks up to 12 corner points per window,
+   twice, on the assumption that a close button is there (it is a chrome regression check, see
+   `merge-qualification`). A skin's close is an inventory row: click it once, in step 2. Lay the
    shots out beside the reference with `scripts/review_sheet.py <sheet.png> <shots>/*.png --ref
    <reference> --scale 2`, and open the sheet. Each shot is drawn over magenta, so a missing
    background is visible; an image viewer shows alpha 0 as white or black. Judge it by

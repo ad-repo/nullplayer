@@ -180,7 +180,7 @@ check per fix: each costs ~20 minutes (interaction is most of it), and the user 
 The orchestrator runs the scan itself and starts one worker for the fix pass; nothing else needs
 a worker. Every call re-sends the whole context, so use the one-call scripts, never click by hand
 (one hand-driven click is one tool call), and never run `window-interaction-matrix.sh` on an
-intake skin (its close search blind-clicks every window's corner). Carry on from step to step
+intake skin (its close search clicks up to 12 corner points per window, twice). Carry on from step to step
 without asking; the turn ends while a worker runs, on a blocker, or at the hand-over.
 
 ## What this skill routes to
