@@ -138,7 +138,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             return NSSound.beep()
         }
         libraryPictures[face] = nil
-        turntable.fit(to: clampedSize(geometry.size))
+        turntable.fit(to: clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))))
         applySizes(to: CubeFace.allCases)
         layout()
         CubeState.faceSkinNames = loadedSkinNames

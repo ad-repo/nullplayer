@@ -81,7 +81,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
   about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
   or the window going out of sight, snaps it to the face most forward. Debug builds log `Cube: idle
-  …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
+  …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click is not input (it posts no HID event), so a click made while it drifts leaves the drift running; see *Menus by Accessibility* below.
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
   (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
   centred (`CubeTurntable.centreWindowOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
