@@ -14,14 +14,27 @@ extension WindowManager {
     /// docked below `oldDockingFrame` (`dockingFrame(of:)` before the change, taken with the insets
     /// then in effect) moves by however far the window's docking bottom edge moved. For a skin window
     /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin, a UI
-    /// scale change, which scales its insets too). Its child windows (`updateDockedChildWindows`) are
-    /// left out: AppKit moved them with it already.
+    /// scale change, which scales its insets too). A child window (`updateDockedChildWindows`) is left
+    /// out only where AppKit already carried it, its top now nearer the new bottom edge than the old:
+    /// a resize that holds the top-left corner does not move it (an AIMP skin replacing the 96-pt
+    /// placeholder deck left the window docked under it over the skin's deck, row 140).
     func carryWindowsDockedBelow(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
-        let deltaY = dockingFrame(of: window).minY - oldDockingFrame.minY
+        let newBottom = dockingFrame(of: window).minY
+        let deltaY = newBottom - oldDockingFrame.minY
         guard deltaY != 0 else { return }
         let children = window.childWindows ?? []
+        let carried = { (child: NSWindow) in
+            Self.isCarried(top: self.dockingFrame(of: child).maxY, from: oldDockingFrame.minY, to: newBottom)
+        }
         shiftWindowsDocked(below: oldDockingFrame,
-                           among: snapTargetWindows().filter { $0 !== window && !children.contains($0) }, by: deltaY)
+                           among: snapTargetWindows().filter { $0 !== window && !(children.contains($0) && carried($0)) },
+                           by: deltaY)
+    }
+
+    /// Whether a window whose top edge is at `top` already follows a bottom edge that moved from
+    /// `oldBottom` to `newBottom`: nearer the new edge than the old.
+    static func isCarried(top: CGFloat, from oldBottom: CGFloat, to newBottom: CGFloat) -> Bool {
+        abs(top - newBottom) < abs(top - oldBottom)
     }
 
     /// Moves the windows of `candidates` docked below `frame` (directly or transitively, within

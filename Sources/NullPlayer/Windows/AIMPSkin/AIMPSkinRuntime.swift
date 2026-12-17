@@ -238,11 +238,16 @@ final class AIMPSkinRuntime {
     /// closed, measures nothing.
     private var autoHiddenBy: [ObjectIdentifier: Set<String>] = [:]
 
-    func noteAutoHidden(_ hidden: Set<String>, by view: AIMPSkinMainView) {
+    /// Holds the bindings' set still where it and the deck's size feed each other (row 141).
+    private var autoHideHold = AIMPSkinAutoHideHold()
+
+    func noteAutoHidden(_ hidden: Set<String>, by view: AIMPSkinMainView, clock: Double) {
         autoHiddenBy[ObjectIdentifier(view)] = hidden
         let onScreen = Set(views.filter(\.isOnScreen).map(ObjectIdentifier.init))
         let union = autoHiddenBy.filter { onScreen.contains($0.key) }.values.reduce(into: Set<String>()) { $0.formUnion($1) }
-        if union != state.script.autoHidden { state.script.autoHidden = union }
+        if let settled = autoHideHold.settle(union, current: state.script.autoHidden, clock: clock) {
+            state.script.autoHidden = settled
+        }
     }
 
     /// Each view's gauges, eased frame by frame toward what it last drew.

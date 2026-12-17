@@ -115,7 +115,10 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    editor saved (Soot's trigger is saved hidden). Bindings and scripts read it hidden from the
    next frame on (`AIMPSkinState.Script.autoHidden`, which the runtime gathers from the windows on screen:
    Soot's size triggers drive scripted counters, so the frame cannot settle it alone; the probe
-   settles the scripts and draws again when it changed).
+   settles the scripts and draws again when it changed). A deck sized to what it shows can feed that
+   round and round (Soot's `AioTrigger`, hidden, hides the AIO pane, the deck narrows, and narrow it
+   shows the trigger again: 410 ↔ 752 px every frame, A119); a set offered back within a second of the
+   one before holds what either hides until a frame offers another (`AIMPSkinAutoHideHold`).
    `AIMPSkinAlignment` holds these rules once: which children take part (a tabbed group's pages by what
    is measured), what they add up to, each edge's order and the clients' shares. `AIMPSkinLayout`
    lays out and measures by them, a frame's size (`size`) and the least (`leastSize`) by one rule

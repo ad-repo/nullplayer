@@ -329,7 +329,7 @@ final class AIMPSkinMainView: NSView {
         // already drawn at the cap, `renderScale`) moves the band too: it is in view points.
         if outlineMayMove || sizingBounds.isEmpty || viewResized {
             refreshSizingBounds()
-            refreshVisibleEdges()
+            refreshVisibleEdges(carryingDocked: true)
         }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
         if drawnFrame != nil { onFrameShown?() }
@@ -342,7 +342,7 @@ final class AIMPSkinMainView: NSView {
     /// a change draws again), the hover rects, the playlist's rows, the library area, the gauges.
     /// True when the library area moved, for the caller to report once the frame's crop settles.
     private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) -> Bool {
-        runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self)
+        runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self, clock: clock)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
         notePlaylistRows(feedback?.playlistRows)
         let libraryMoved = noteLibraryArea(feedback?.libraryArea)
@@ -393,7 +393,7 @@ final class AIMPSkinMainView: NSView {
         if hasContent != (output.drawnBounds != nil) || firstMeasure {
             hasContent = output.drawnBounds != nil
             // A form's window opened on this change is placed by its visible edges (`dockingInsets`).
-            refreshVisibleEdges()
+            refreshVisibleEdges(carryingDocked: true)
             delegate?.skinViewDidChangeContent(self)
         }
     }
@@ -529,11 +529,22 @@ final class AIMPSkinMainView: NSView {
     /// first frames before its window exists, and the window is placed beside the deck by them. A
     /// window showing more than it draws (a fixed form's whole canvas) docks by its drawing, as one
     /// cropped to it would: the clear canvas around it is inset too, however wide.
-    private func refreshVisibleEdges() {
-        guard let drawnFrame else { return visibleEdgeInsets = NSEdgeInsets() }
-        let edge = drawnFrame.visibleEdgeInsets(of: contentRect, farthest: 40)
-        visibleEdgeInsets = NSEdgeInsets(top: contentRect.minY - shownRect.minY + edge.top, left: contentRect.minX - shownRect.minX + edge.left,
-                                         bottom: shownRect.maxY - contentRect.maxY + edge.bottom, right: shownRect.maxX - contentRect.maxX + edge.right)
+    /// `carryingDocked`: where no refit follows to carry them (a skin's first measured frame finding
+    /// its shadow margin, an outline that moved at the same size), the windows docked to the old
+    /// visible edges follow the new ones (row 140: placed against the previous edges, they were
+    /// left a margin off and no longer docked).
+    private func refreshVisibleEdges(carryingDocked: Bool = false) {
+        let oldDocking = carryingDocked ? window.map(WindowManager.shared.dockingFrame(of:)) : nil
+        if let drawnFrame {
+            let edge = drawnFrame.visibleEdgeInsets(of: contentRect, farthest: 40)
+            visibleEdgeInsets = NSEdgeInsets(top: contentRect.minY - shownRect.minY + edge.top, left: contentRect.minX - shownRect.minX + edge.left,
+                                             bottom: shownRect.maxY - contentRect.maxY + edge.bottom, right: shownRect.maxX - contentRect.maxX + edge.right)
+        } else {
+            visibleEdgeInsets = NSEdgeInsets()
+        }
+        if let oldDocking, let window, WindowManager.shared.dockingFrame(of: window) != oldDocking {
+            delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking, shown: shownRect)
+        }
     }
 
     /// Whether the skin shows a mostly opaque pixel at `point` (view points): where its visible edge is.

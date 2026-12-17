@@ -30,8 +30,8 @@ corpus render sweep for the whole batch, not one sweep per row.
 
 3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 96
    (`prvPlayerState.Action`).
-4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder). Both on Soot,
-   one capture.
+4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder), 142 (typed
+   text over the caption). All on Soot, one capture.
 5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): 95 (script dock/undock), 89 (Find
    in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
 6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
@@ -62,7 +62,7 @@ Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
-### Not ranked by reach (93–139)
+### Not ranked by reach (93–142)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
@@ -71,7 +71,7 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
 (A97–A104) left; 128 and 129 are what #1025's
 CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
 are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 and S2 findings are in
-`docs/aimp/pr-1027-review/`).
+`docs/aimp/pr-1027-review/`); 142 is what the pre-merge UI regression of PR #1027 left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -287,6 +287,15 @@ are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 a
     `#23` to `#27`, `#30` to `#37`; `testB#13`, `#29`, `#30`, `#32`, `#36` to `#38`. The four tests
     that can pass when they should not are S2 (`docs/aimp/pr-1027-review/S2-high.md`). **Done when**
     each is fixed or closed with a reason.
+142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
+    2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
+    narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
+    window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
+    the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
+    either the flag is not set while the field types or the painted frame is not redrawn; not traced.
+    Escape clears it and the caption is right again. Not S2-9's (that change touches only
+    `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
+    on Soot.
 
 ### Measured by the static index (75)
 

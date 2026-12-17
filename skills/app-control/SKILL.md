@@ -563,13 +563,12 @@ The trap unregisters and deletes the bundle.
 
 ### Window open / stretch / close matrix
 
-Does every window open, stretch and close through the real UI? Run this after any change to window
-chrome, title-bar hit testing, edge resizing (`ResizableWindow`, `BorderlessWindow`) or close handling:
+**Disabled (2026-12-16, `tasks/MISC_TASKS.md` M130).** The maintainer watched it click only the
+desktop, for minutes, skin after skin, with no way to interrupt it. The script exits at once. Do not
+run it or work around the exit until M130 is fixed. Check one window's open, stretch or close by
+driving that window with `winhelper` (Route C), at coordinates from a probe or a capture.
 
-```bash
-skills/app-control/scripts/window-interaction-matrix.sh aquamp.wsz /tmp/np-matrix/m.tsv
-TAG=-titlebars skills/app-control/scripts/window-interaction-matrix.sh modern:NeonWave /tmp/np-matrix/m.tsv -hideTitleBars NO
-```
+What it did, kept for whoever fixes it:
 
 For each Windows-menu window it opens the window, closes it, reopens it, drags five edges (bottom-right,
 bottom, right, left, top) by 40 pt and closes it again; the main window is stretched and closed last.

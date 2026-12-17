@@ -1,4 +1,9 @@
 #!/bin/bash
+# DISABLED (2026-12-16, tasks/MISC_TASKS.md M130): it clicked only the desktop, for minutes, skin
+# after skin, and could not be interrupted. It exits here until M130 is fixed; do not bypass this.
+echo "window-interaction-matrix.sh is disabled: it clicks the desktop and cannot be interrupted (tasks/MISC_TASKS.md M130)." >&2
+exit 1
+
 # window-interaction-matrix.sh <skin> <out.tsv> [app args…]
 #
 # Opens, stretches and closes every Windows-menu window of one skin, then the main window, through

@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A118.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A120.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1382,3 +1382,42 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Mac's stand-in for Segoe UI), close key at 676..726, scroll bar at 705..726. The same slot rule opens Яндекс.Музыка
   4.0.5 at 760x426, its AIMP 5.40 capture's size (1510 before: a 750-px layer, margin −750). Flo 4K's
   slip and Mode 2 are unchanged. The height (AIMP 648, NullPlayer 535) is row 132. Tests `AIMPSkinScriptedWindowTests` (8).
+- **A118. A window docked under the outgoing deck lands on the AIMP deck after a family switch**
+    (PR #1027 UI regression, 2026-12-16, `b3067cb9`, debug build). Reproduced every time: Classic
+    aquamp, Spectrum Analyzer shown, Snap To Default (main 728,512; Playlist 728,657; Analyzer
+    728,802), then Skins › AIMP › Soot: the deck is 728,512 410x700 and the analyzer moves to 728,608
+    = the deck's top plus 96, the placeholder deck's height (`AIMPSkinMainWindowController.placeholderSize`).
+    The docked window is carried below the placeholder, and when the skin's deck replaces it the window
+    is not carried again (`carryWindowsDockedBelow`), so it sits over the deck and stays there in every
+    family after. Same from Sonique (AD-SILK → Mayak-203: analyzer 720,645 → 720,394). Seen once, not
+    reproduced: after Sonique → Mayak-203 → Soot → A4 → Flo 4K → Kenwood, the analyzer at x=−538,
+    the deck's left shift (686 → 0) applied to it too. **Done when** a window docked under the
+    outgoing deck is docked under the AIMP deck's real frame, measured with `winhelper windows` through
+    that switch.
+  Closed 2026-12-16: the deck's resize holds its top-left corner, so AppKit does not move a child
+  window docked under it; `carryWindowsDockedBelow` left every child out, and the window docked under
+  the placeholder stayed there. A child is now left out only where AppKit carried it (its top nearer
+  the new bottom edge than the old, `WindowManager.isCarried`), and a deck whose visible edges move
+  without a refit (a skin's first measured frame finding its shadow margin, Soot's 5 px) carries what
+  docked to the old ones (`AIMPSkinMainView.refreshVisibleEdges(carryingDocked:)`). Live: Classic,
+  Snap To Default, then Soot: deck 728,324 410x700, analyzer docked at 1019 (the visible edge; the
+  pair rescued up as one, as it ran past the screen); then A simple series 493, Kenwood KX-800 652
+  (its 16 px margin), Mayak-203 1040, A simple series 256, each the deck's visible bottom.
+  `skin-mode-switch-test.sh "Spectrum Analyzer"` 17/17. Test `testAChildIsLeftOutOnlyWhereAppKitCarriedIt`.
+- **A119. Soot's deck flips between 410 and 752 pt wide, several times a second, after a family switch
+    with the library shown** (PR #1027 UI regression, 2026-12-16). Reproduced on `b3067cb9` and on
+    `b3f8b459` (before the S1 fixes), so not the review's: Classic aquamp, Library Browser shown, then
+    Skins › AIMP › Soot. Sampling `winhelper windows` every 100 ms gives 9–12 frames at 410x700 and
+    20–28 at 752x700 (the deck with and without its library pane); the pointer is off the deck, and
+    moving the deck fully on screen or hiding the analyzer changes nothing. `AIMP_RESIZE_TRACE=1`
+    logs hidden forms re-adopted over and over (`window=0x0`: 731x535, 410x450, 400x277). A fresh
+    launch on Soot with the library shown is steady at 410x700. **Done when** the same switch leaves
+    the deck one size, sampled for 5 s.
+  Closed 2026-12-16: the deck sizes itself to what it shows and `AutoHide` hides what does not fit
+  that size, so the two fed each other (`AIMP_RESIZE_TRACE` and a trace of `noteAutoHidden`: the
+  bindings' set flipping between {AioTrigger, liPlVerticalTabsTrigger}, 410 px, and {liAioInfo,
+  liAioPillChannels}, 752 px, every frame). AIMP's window keeps the user's size, so it cannot loop.
+  `AIMPSkinAutoHideHold`: a frame offering back the set before last within a second holds what either
+  set hides until a frame offers another (Soot settles at 410x700, as it opens). Live: Classic,
+  Library Browser shown, Classic → Soot 4/4 steady at 410x700 (12–28 of 30 samples at 752 before);
+  a widen drag still opens the AIO layout, 745x490, steady. Tests `AIMPSkinAutoHideHoldTests` (3).
