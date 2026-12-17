@@ -32,7 +32,8 @@ minute per skin**, so the full corpus takes 5–6 hours.
 
 State all of this in one message and wait for the user's go-ahead:
 
-- **Skin count and time estimate.**
+- **Skin count and time estimate.** A run that comes back unusable is not re-run until its cause is
+  fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
 - **It takes over the machine.** The script clicks the menu bar and raises the app for the whole run.
   The user should not use the mouse or keyboard meanwhile, or clicks land in the wrong app.
 - **It quits any running debug build**, including another session's. Name the pid if one is up

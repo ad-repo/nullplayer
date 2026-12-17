@@ -2,6 +2,8 @@
 
 Moved verbatim from `reference/harness.md` on 2026-09-25; that file is the router. Read it first.
 
+A sweep that comes back unusable is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
+
 ### A sweep draws each view once, so it cannot see a per-frame cost
 
 **W155 is the worked case and it cost a live session.** W154 gave every `<BUTTONGROUP>`'s base sheet

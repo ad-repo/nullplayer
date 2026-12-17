@@ -146,7 +146,7 @@ for every sweep twice. Brief it with the rows, these rules, and `skin-triage` Ph
 
 - Fix each row at its root, general and named after the skin that showed it; commit with the
   ledger row moved.
-- Run `scripts/wal_fix_check.sh <base> <out>` once, after all the fixes: it picks only the sweeps
+- Run `scripts/wal_fix_check.sh <base> <out>` once (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first), after all the fixes: it picks only the sweeps
   the diff can reach and serves the baseline from the run store. A difference in a skin that varies
   between runs of one build (OrbFace, -MfS3-, CopperdeckII, Aria_of_the_Soul, Invicta,
   winampmodern566, Cpro_Winamp_Modern, Quadelic, CPro_Winamp_for_Mac_Sync, WinampAzenis2,

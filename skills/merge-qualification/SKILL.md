@@ -40,6 +40,10 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
   - a corpus-wide sweep.
 - **A limit the user sets holds for the whole session.** If they say "cast once", that still holds
   after "finish the testing". Report what the one run showed, even if it settled nothing.
+- **Never re-run a long operation to get around a bad first run.** If a sweep, a baseline capture,
+  the matrix or a census turns out unusable, first find why and fix that cause in this skill or the
+  script, and only then run it once more. If you can't fix it, record the check as INCONCLUSIVE
+  with the reason and tell the user; don't re-run it.
 - **Don't drive the GUI while the user is using the machine.** A keystroke that goes to the wrong
   app goes into their browser or terminal.
 - **Measure, don't eyeball** (`live-ui-testing`). Each result rests on something you can name: a
@@ -53,7 +57,9 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    read-only). It prints `HAVE` or `MISSING` for the debug build, 1x and 2x displays,
    Accessibility, each kind of cast device, each media server, the Wine reference players and
    ffmpeg. A check whose target is `MISSING` goes in the plan as SKIPPED (no target), not as a
-   question for the user. See § *Missing targets*.
+   question for the user. See § *Missing targets*. `HAVE` means the device answered discovery,
+   not that a cast to it works: the Samsung TV is listed as `dlnaTV` and still took no cast on
+   2026-12-17. Only the cast test decides.
 2. Get the changed files:
    `git fetch origin && git diff --name-only origin/main...HEAD`.
 3. Use the table below to map each touched path to the checks it needs. Anything under `App/`,
@@ -117,6 +123,11 @@ $Q aquamp $O/classic --switch-to aimp:soot            # --switch-to: a skin in a
 $Q aimp:soot $O/aimp --switch-to aquamp               # …one per representative skin (§ 1)
 $Q --restore $O/restore                               # once: ⌘Q with Save State on, relaunch, compare
 ```
+
+Run it under bash, not zsh, from the repo root: `lib/mcp.sh` finds itself through `BASH_SOURCE`.
+`--switch-to` takes the name the Skins menu shows, so Metal is `"Original › Brushed Steel"`, not
+the `metal:` form `launch.sh` takes. A name the menu doesn't hold fails step 6 instead of passing
+6a and 6b on the old skin.
 
 Each run takes about 1.5 minutes. It plays music aloud and posts real clicks: a library tab click,
 a library row double-click, and a drag of the main window. Each step prints one row,
@@ -182,6 +193,9 @@ How to read the rows (`app-control` § *Window open / stretch / close matrix*):
   Bars on have no close target.
 - A stretch result of `resize`, `move` or `none` is recorded, not judged.
 - A `transparent` edge was not dragged, because that edge is a shadow margin.
+- `NO-WINDOW` is expected where a family shows that window as a tab of its main window: the `.wal`
+  Playlist, the AIMP Playlist and the Sonique Equalizer. It reads `NOT COVERED (a tab)`, and is
+  not a failure.
 
 For a regression, compare against the same run on `origin/main`, through the worktree A/B that
 section describes.
@@ -211,8 +225,18 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   scripts/audion_render_sweep.sh capture <o>/audion-head --allow-dirty && scripts/audion_render_sweep.sh compare <o>/audion-base <o>/audion-head
   ```
 
+  **Check the noise files before you capture anything.** `wal_fix_check.sh` sets run-to-run noise
+  apart only for the keys recorded in `$WAL_RUNS_ROOT/{render,interaction,motion}/noise.txt`
+  (`winamp-modern-skin-guide/reference/harness.md` § *The noise file*). If one is missing or empty,
+  put a second baseline capture into the plan (§ 1) for that sweep, with its time. It needs
+  `--fresh`: without it the store just serves the first run again, and the log says so
+  (`from the run store`).
+  That run fills the file. Hundreds of changed rows that turn out to be noise are the sign this
+  step was skipped. Fix the plan for next time and classify what you have; don't re-run the sweep.
+
   For AIMP, run `AIMP_SKIN=<file or small folder> swift test --filter AIMPRenderDumpTests` on the
-  named skins only, never the whole corpus.
+  named skins only, never the whole corpus. Until AIMP is on `origin/main` there is no before side:
+  record it as a dump, checked by looking, not as a comparison.
 
   A diff in `.wal` or `.wmz` is unclassified until someone classifies it. In Classic, Original,
   Audion and Sonique a diff is a defect (`skin-subsystem-blueprint`).
@@ -231,8 +255,8 @@ what it proves. Record every one you leave out, with the reason.
 | Visualization cast | `skills/cast-testing/scripts/viscast-test.sh` | ~6 min. Relaunches the app and uses the TVs, so **ask first** |
 | Sonos grouping | `scripts/test_sonos_grouping.sh` | plays in a room, so **ask first** |
 | Plex API scripts | `scripts/test_plex_rate.swift`, `test_plex_rating.swift`, `test_plex_track_metadata.swift` | need a Plex server; `test_plex_rate` **writes a rating** |
-| Finder open | `skills/app-control/scripts/finder-open-matrix.sh` (`--family`, `--scenario`) | ~17 min for every family (~3 for Classic). It takes over the machine, so **ask first**. The last full run (72 rows, 2026-11-24) passed, so any FAIL is a regression |
-| MCP live | `skills/mcp-server/scripts/mcp-smoke.sh`, then the cheap-model `claude -p … --model haiku` check | read-only |
+| Finder open | `skills/app-control/scripts/finder-open-matrix.sh` (`--family`, `--scenario`) | ~17 min for every family (~3 for Classic). It takes over the machine, so **ask first**. The last full run (83 rows, 2026-12-17) passed, so any FAIL is a regression |
+| MCP live | with the app running (`launch.sh`): `skills/mcp-server/scripts/mcp-smoke.sh`, then the cheap-model `claude -p … --model haiku` check | read-only |
 | Release bundle | `./scripts/build_dmg.sh`, then `scripts/validate_notices.sh` | slow. Only for `Frameworks/`, packaging or dependency changes |
 | 1x display | the `non-retina-fixes` skill on a 1x screen | only when the preflight shows `display-1x`; otherwise see § *Missing targets* |
 | Oracle compares | `scripts/sonique_oracle_compare.py`, `audion_oracle_compare.py`, `aimp_visual_diff.py` | only for a touched family, on the named skins |
@@ -285,7 +309,10 @@ anything, go through these steps in order:
    archive, search the history: `git log --oneline -S '<symptom or symbol>' -- tasks/MISC_TASKS.md`.
 5. **Decide whether the branch caused it.** Run the same step on `origin/main`, through
    `scripts/baseline_worktree.sh <dir> origin/main` and that worktree's debug build. If it also
-   reproduces there, it was already there before the branch.
+   reproduces there, it was already there before the branch. To replay a `ui-flow.sh` step there,
+   run the branch's copy of `ui-flow.sh` with `QUAL_APP_TREE=<the worktree>` set, so it launches the
+   base build while keeping this branch's driver, `lib/mcp.sh` and winhelper. Don't use the worktree's own scripts:
+   `origin/main` may not have them.
 6. **Give it one class:**
 
 | Class | Meaning | Action | Blocks the merge? |

@@ -42,6 +42,7 @@ capture() {
     [ -n "$out" ] || usage
     [ -d "$corpus" ] || { echo "audion_render_sweep: no corpus at $corpus" >&2; exit 1; }
     audion_require_clean_tree audion_render_sweep "$allow_dirty"
+    source "$(dirname "$0")/lib/sweep_lock.sh"
 
     rm -rf "$out/png"; mkdir -p "$out/png"
     echo "audion_render_sweep capture started $(date '+%F %T') — not finished" > "$out/INCOMPLETE"

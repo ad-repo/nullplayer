@@ -571,7 +571,8 @@ skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv> [app ar
 WINDOWS="Playlist Editor,Equalizer" skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv>   # only those
 ```
 
-**Ask before running it, and tell the user how to stop it: move the mouse, or hold Escape.** Before
+**Ask before running it, and tell the user how to stop it: move the mouse, or hold Escape.** A run
+that went wrong is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first). Before
 every step it checks that the pointer is where it last left it (`winhelper stopped`). On the first
 move it logs `STOPPED`, prints `MATRIX <skin>: STOPPED (…)` and exits 3, so a loop over skins
 must stop on exit 3. A quit app ends the run. Every press is logged to `<out.tsv>.presses.tsv`

@@ -11,6 +11,7 @@
 # library double-click. Exit 1 if any step failed.
 set -u
 R=$(cd "$(dirname "$0")/../../.." && pwd)
+APP=${QUAL_APP_TREE:-$R}   # the tree whose debug build is tested; a baseline worktree replays a step on origin/main
 WH=$R/skills/app-control/scripts/winhelper; SNAP=$R/skills/app-control/scripts/playback-snapshot.sh
 [ -x "$WH" ] || "$R/skills/app-control/scripts/build.sh" >/dev/null
 MODE=flow; SWITCH=
@@ -30,7 +31,7 @@ show() { mcp window "$(python3 -c 'import json,sys; print(json.dumps({"name":sys
 
 if [ "$MODE" = restore ]; then
   # Quit through the app's own Quit (⌘Q to the pid) with Save State on, relaunch, compare.
-  "$R/scripts/kill_build_run.sh" --debug --log "$LOG" -- -rememberStateEnabled YES >/dev/null 2>&1 </dev/null
+  "$APP/scripts/kill_build_run.sh" --debug --log "$LOG" -- -rememberStateEnabled YES >/dev/null 2>&1 </dev/null
   sleep 12; PID=$(pgrep -nf '/\.build/.*/NullPlayer( |$)')
   [ -n "$PID" ] || { step 12 restore FAIL "no app after launch"; exit 1; }
   S0=$(mcp_current 2>/dev/null | tr '\t' ' ')
@@ -39,7 +40,7 @@ if [ "$MODE" = restore ]; then
   "$WH" raise "$PID" >/dev/null; "$WH" key "$PID" 12 command >/dev/null
   for i in $(seq 50); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
   kill -0 "$PID" 2>/dev/null && { step 12 restore FAIL "⌘Q did not quit the app"; exit 1; }
-  "$R/scripts/kill_build_run.sh" --debug --log "$LOG.2" -- -rememberStateEnabled YES >/dev/null 2>&1 </dev/null
+  "$APP/scripts/kill_build_run.sh" --debug --log "$LOG.2" -- -rememberStateEnabled YES >/dev/null 2>&1 </dev/null
   sleep 12; PID=$(pgrep -nf '/\.build/.*/NullPlayer( |$)')
   S1=$(mcp_current 2>/dev/null | tr '\t' ' ')
   rows | cut -f3-8 | sort > "$OUT/after.tsv"
@@ -50,7 +51,7 @@ if [ "$MODE" = restore ]; then
 fi
 
 # 1 launch, with the library row trace on
-L=$(LIBRARY_ROW_TRACE=1 "$R/skills/app-control/scripts/launch.sh" "$SKIN" --log "$LOG" 2>&1 | tail -1)
+L=$(LIBRARY_ROW_TRACE=1 "$APP/skills/app-control/scripts/launch.sh" "$SKIN" --log "$LOG" 2>&1 | tail -1)
 case "$L" in LAUNCH\ PASS*) step 1 launch PASS "$L" ;; *) step 1 launch FAIL "$L"; exit 1 ;; esac
 PID=$(echo "$L" | sed -n 's/.*pid \([0-9]*\).*/\1/p'); sleep 6
 # The main window: what is left once every other window is hidden (the listing is front to back).
@@ -139,7 +140,9 @@ mcp play "$(python3 -c 'import json,sys; print(json.dumps({"query":sys.argv[1]})
 NEW=$(comm -13 <(echo "$B") <(ids) | head -1); VW=$([ -n "$NEW" ] && rows | awk -F'\t' -v id="$NEW" '$1==id {print $8" "$5"x"$6}')
 tail -n +"$M" "$LOG" | grep -q 'VideoPlayerView: Playing' && VP=1 || VP=0
 [ -n "$VW" ] && [ "$VP" = 1 ] && step 10 video PASS "window '$VW' opened, VideoPlayerView: Playing" || step 10 video FAIL "new window '${VW:-none}', VideoPlayerView: Playing logged=$VP"
-show "Video Player" 0; mcp transport '{"action":"stop"}' >/dev/null 2>&1
+show "Video Player" 0; mcp transport '{"action":"stop"}' >/dev/null 2>&1; sleep 1
+# a video window left open would sit over the main window in step 6b and read as a switch defect
+[ -n "$NEW" ] && ids | grep -qx "$NEW" && step 10c video-close FAIL "the Video Player window ($NEW) stayed open after Windows ▸ Video Player off"
 
 # 11 radio
 mcp play '{"query":"groove salad"}' > "$OUT/radio.txt" 2>&1; sleep 8
@@ -152,7 +155,14 @@ mcp play "$(python3 -c 'import json,sys; print(json.dumps({"query":sys.argv[1]})
 # window sits on top of it
 if [ -n "$SWITCH" ]; then
   show "Spectrum Analyzer" 1; show "Library Browser" 1; sleep 2
+  C0=$(mcp_current | tr '\t' ' ')
   P=$(mcp skin "$(python3 -c 'import json,sys; print(json.dumps({"name":sys.argv[1]}))' "$SWITCH")" 2>&1 | head -1); sleep 3
+  C1=$(mcp_current | tr '\t' ' ')
+  # a name the Skins menu doesn't hold changes nothing, and 6a/6b would then pass on the old skin
+  case "$P" in ERROR*) SW=0 ;; *) [ "$C1" != "$C0" ] && SW=1 || SW=0 ;; esac
+  if [ "$SW" = 0 ]; then
+    step 6 switch FAIL "'$SWITCH' did not switch: $P; skin still '$C1' (a menu name, e.g. 'Original › Brushed Steel')"
+  else
   # the main window is titled "NullPlayer" or "NullPlayer — <family>"; "NullPlayer Analyzer" and the like are not it
   for i in $(seq 50); do rows | awk -F'\t' '($8 == "NullPlayer" || index($8, "NullPlayer — ") == 1) {print $5"\t"$6; exit}'; sleep 0.1; done | sort | uniq -c > "$OUT/switch-sizes.txt"
   N=$(wc -l < "$OUT/switch-sizes.txt" | tr -d ' ')
@@ -163,5 +173,6 @@ if [ -n "$SWITCH" ]; then
   # was 96 pt.
   O=$(rows | awk -F'\t' '($8 == "NullPlayer" || index($8, "NullPlayer — ") == 1) && !x {x=$3;y=$4;w=$5;h=$6} {r[NR]=$0} END {for (i in r) {split(r[i],f,"\t"); if (!(f[8] == "NullPlayer" || index(f[8], "NullPlayer — ") == 1) && f[2]==0 && f[3]<x+w-20 && f[3]+f[5]>x+20 && f[4]<y+h-20 && f[4]+f[6]>y+20) print f[8]" at "f[3]","f[4]" "f[5]"x"f[6]}}' | tr '\n' ';')
   [ -z "$O" ] && step 6b switch-overlap PASS "no window over the new main window" || step 6b switch-overlap FAIL "over the main window: $O"
+  fi
 fi
 exit $FAILED

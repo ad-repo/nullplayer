@@ -132,6 +132,12 @@ For UI or playback work, in addition to `swift test`, manually exercise local an
   `winamp-modern-skin-guide/reference/harness.md` § *Debugging a live defect* — the reference
   implementation of that workflow. A new subsystem skill carries a *Debugging a live defect*
   section routing there from day one; see `skin-subsystem-blueprint`.
+- **Never re-run a long operation to get around a bad first run.** A corpus sweep, a baseline
+  capture, a census, the window matrix, the Finder open matrix, a long test pass: if a run turns
+  out unusable, find why and fix that cause in the skill or script it followed, then run it once
+  more. If the cause can't be fixed, record the check as inconclusive and tell the user. Never
+  start a second run first. This binds subagents too: a prompt that hands one a long operation
+  says so.
 - Never diff against local `main` — it goes stale and silently sweeps other people's merged work
   into the result. Review and diff a branch against `origin/main` (`git fetch origin` first, then
   `git diff origin/main...HEAD`); for a PR, take the diff from `gh pr diff <N>`, which is

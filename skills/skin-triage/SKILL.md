@@ -32,6 +32,7 @@ Thoroughness means every row gets a verdict, not that measurement goes on until 
 - **Instruments are frozen during a pass.** Use the probes and sweeps that exist. Build a new one
   only when a row cannot be measured any other way. Build it in one step, prove it on one known
   control, and go back to the pass. No plan or doc rewriting mid-pass.
+- **A long run is never repeated to get around a bad first one.** Fix the cause first (CLAUDE.md § *Rules*).
 - **Every measurement answers a fix decision.** Before running one, name the row it settles and
   what you will do with each answer. If no answer would change what you do next, skip it.
 - **A blocker is fixed when it is found**, not after the inventory is finished: a startup abort, or

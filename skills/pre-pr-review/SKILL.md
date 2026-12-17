@@ -60,7 +60,8 @@ address and implement the fixes"). The author agent never takes this route on it
 
 ## 3. Test the fixes
 
-Whoever implemented them, the author agent tests the fixed branch before it is committed:
+Whoever implemented them, the author agent tests the fixed branch before it is committed. A long
+check that comes back unusable is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
 
 - Review the fix diff line by line.
 - Run the full suite.

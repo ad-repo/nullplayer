@@ -263,6 +263,7 @@ work as it does to `.wal`. What AIMP adds:
   seen working**, and none whose answer would not change what you do next. The oracle is for
   deciding what the skin means when the files cannot (A4 Negative's player under 800 px took three
   AIMP captures, not a survey).
+- **A sweep or oracle pass that comes back unusable is not re-run until its cause is fixed** (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
 
 ## Symptom → file
 

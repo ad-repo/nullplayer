@@ -44,6 +44,7 @@ archives=$(printf '%s' "$list" | grep -c .)
 
 key=$(wal_run_key "$list" "$rev") || exit 1
 wal_store_serve motion "$key" "$out" "$fresh" "$rev" && exit 0
+source "$(dirname "$0")/lib/sweep_lock.sh"
 
 wal_require_clean_tree wal_motion_sweep "$allow_dirty" || exit 1
 
