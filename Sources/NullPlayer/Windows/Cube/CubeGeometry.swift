@@ -1,5 +1,6 @@
 import CoreGraphics
 import QuartzCore
+import AppKit
 import simd
 
 /// One face of the cube. Raw values are the face numbers the menu and the saved state use.
@@ -176,6 +177,13 @@ struct CubeGeometry {
     static func fittedEdge(_ edge: CGFloat, visible: CGRect?) -> CGFloat {
         guard let visible else { return edge }
         return min(edge, min(visible.width, visible.height).rounded(.down) - 24)
+    }
+
+    /// UI Size's edge, fitted to `screen` (the main screen while a cube has no window yet). Both cubes size
+    /// through this, so the screen rule is one rule.
+    static func uiSizeEdge(on screen: NSScreen?) -> CGFloat {
+        fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
+                   visible: (screen ?? NSScreen.main)?.visibleFrame)
     }
 
     /// How squarely a face looks at the eye: 1 head on, 0 edge on, negative turned away.

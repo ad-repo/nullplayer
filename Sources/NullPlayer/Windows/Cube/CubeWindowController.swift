@@ -98,8 +98,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             }
             load(skin.archiveURL, on: controller)
         }
-        geometry = CubeGeometry(size: CubeSize(edge: uiSizeEdge), front: front)
-        resize(to: geometry.size)
+        turntable.fit(to: clampedSize(CubeSize(edge: CubeGeometry.uiSizeEdge(on: window?.screen))))
         applySizes(to: CubeFace.allCases)
         layout()
         focusFront()
@@ -139,7 +138,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             return NSSound.beep()
         }
         libraryPictures[face] = nil
-        resize(to: geometry.size)
+        turntable.fit(to: clampedSize(geometry.size))
         applySizes(to: CubeFace.allCases)
         layout()
         CubeState.faceSkinNames = loadedSkinNames
@@ -203,27 +202,14 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - Size
 
-    /// UI Size's edge, or the largest that fits the window's screen.
-    private var uiSizeEdge: CGFloat {
-        CubeGeometry.fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
-                                visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
-    }
-
     /// Every face onto UI Size's edge, within every face's limits. On a UI Size change, and again when a
     /// turn settles, since a change mid-turn (Idle Rotation included) waits for that.
     private func followUISize() {
-        let size = clampedSize(CubeSize(edge: uiSizeEdge))
+        let size = clampedSize(CubeSize(edge: CubeGeometry.uiSizeEdge(on: window?.screen)))
         guard !isTurning, size != geometry.size else { return }
-        resize(to: size)
+        turntable.fit(to: size)
         applySizes(to: CubeFace.allCases)
         layout()
-    }
-
-    /// The cube onto `size` within every face's limits, with the front plane where the live view
-    /// sits: a clamp that grew the cube would otherwise leave the front face's mirror bigger than it.
-    private func resize(to size: CubeSize) {
-        geometry.size = clampedSize(size)
-        geometry.centreDepth = geometry.size[front.depthAxis] / 2
     }
 
     private func clampedSize(_ size: CubeSize) -> CubeSize {

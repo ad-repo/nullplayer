@@ -186,6 +186,12 @@ final class CubeTurntable {
                                              minimumFace: geometry.size.faceSize(front)), display: true)
     }
 
+    /// Both cubes onto `size` (the caller clamps it to its faces), with the front plane where the live view sits.
+    func fit(to size: CubeSize) {
+        geometry.size = size
+        geometry.centreDepth = size[front.depthAxis] / 2
+    }
+
     /// A "Face N" menu item was hovered: turn to its face, and check it. Both cubes' menus.
     func highlightFace(in menu: NSMenu, _ item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace else { return }
