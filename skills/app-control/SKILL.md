@@ -268,7 +268,9 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
   window's own rect is cropped out of it against its shadow row (`cropped-from-group`).
 - **A press lands only on NullPlayer.** `click`, `dblclick`, `clickdiff`, `scroll` and the first
   point of `drag` exit 1 and post nothing unless the frontmost window under that point belongs to
-  NullPlayer. An empty lookup reads as 0 in shell arithmetic: on 2026-09-27 an unchecked
+  NullPlayer. A point off every screen is refused too, even under a NullPlayer window parked
+  there: the window server clamps it to the screen's edge, where it lands on something else
+  (Audion's Library Browser tabs at x=2499 on an 1800-pt screen, 2026-12-17). An empty lookup reads as 0 in shell arithmetic: on 2026-09-27 an unchecked
   `read … < <(winhelper windows | grep …)` clicked the menu bar and dragged from the screen's
   top-left corner, and hung Finder and the Dock. Check the lookup anyway (`[ -n "$X" ] || exit 1`).
   The Dock can hold a transparent full-screen window above every app (seen 2026-10-08, macOS 27),

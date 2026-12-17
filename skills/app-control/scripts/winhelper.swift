@@ -68,6 +68,12 @@ func visibleFrameContains(_ p: CGPoint) -> Bool {
 }
 
 func requireNullPlayer(at p: CGPoint, verb: String) {
+    // A point off every screen is clamped to the screen's edge by the window server, so the press
+    // lands somewhere else — even when a NullPlayer window parked off-screen covers it.
+    let top = NSScreen.screens.first?.frame.maxY ?? 0
+    guard NSScreen.screens.contains(where: { s in
+        CGRect(x: s.frame.minX, y: top - s.frame.maxY, width: s.frame.width, height: s.frame.height).contains(p)
+    }) else { fail("\(verb) refused: (\(Int(p.x)),\(Int(p.y))) is off every screen — nothing posted") }
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
     for w in list {
         guard let b = w[kCGWindowBounds as String] as? [String: Any],

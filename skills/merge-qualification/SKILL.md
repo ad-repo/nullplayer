@@ -1,6 +1,6 @@
 ---
 name: merge-qualification
-description: The qualification pass a branch goes through before it merges into main. It covers the build and full suite, the headless sweeps the diff reaches, a live UI flow on one skin per family the branch touches, the less often run checks (casting, Finder open, release bundle, 1x displays), and the window open, stretch and close matrix. A preflight records what this machine lacks (cast devices, servers, a 1x screen) as gaps rather than passes. Every defect it finds is checked against the open and archived rows in `tasks/` before anything is filed. Use before merging or "landing" a branch, when asked for a pre-merge regression, a qualification run, a release-candidate check or a "UI regression" of a PR.
+description: The qualification pass a branch goes through before it merges into main. UI testing is its core and runs first after the build and suite: scripts/ui-flow.sh drives a measured live flow on one skin per family the branch touches (playback, docking, library, visualization, EQ, video, radio, a family switch, quit and restore), then the window open, stretch and close matrix and the window census. After that come the headless render sweeps against origin/main and the less often run checks (casting, Finder open, release bundle, 1x displays). A preflight records what this machine lacks as gaps, not passes, and every defect found is checked against the open and closed rows in `tasks/` before anything is filed. Use before merging or "landing" a branch, or when asked for a pre-merge regression, a qualification run, a release-candidate check or a "UI regression" of a PR.
 ---
 
 # Merge qualification
@@ -18,6 +18,13 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
 
 - **The debug build only** (`app-control` § *Rule zero*). Launch with
   `skills/app-control/scripts/launch.sh`, and trust its `LAUNCH PASS` line and nothing else.
+- **UI testing is the core of this pass, and it comes first.** The order is the plan (§ 1), the
+  build and suite (§ 2, minutes), then the UI flow (§ 3) at once. The headless sweeps (§ 4) run
+  after the UI flow, never ahead of it: on a 10-core machine they take every core, and live checks
+  under that load misread.
+- **Keep driving until the pass is done.** A background job is not progress. Never end a turn with
+  a status line while checks are still to run: end it only for a question the user must answer, or
+  with the finished record.
 - **Diff against `origin/main`**: `git fetch origin` first, then `git diff --stat origin/main...HEAD`.
   Never diff against local `main`.
 - **Mouse-driving scripts can be stopped.** Tell the user before each one starts: moving the mouse
@@ -73,74 +80,73 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
 | Touched | Required checks |
 |---|---|
 | anything | § 2 in full, and § 3's flow on the Classic skin |
-| `App/`, `Windows/` shared, `Data/`, `Audio/` | § 3 on every family, plus the skin-switching checks |
-| a skin engine (`Skin/`, `ModernSkin/`, `WinampModern/`, `WMPSkin/`, `AudionFace/`, `SoniqueSkin/`, `AIMPSkin/`) | that family's sweep (§ 2) and its § 3 flow; if it is shared, every family |
-| `Casting/`, cast menus | § 4's cast checks (ask first) |
-| `application(_:openFiles:)`, launch order, `Info.plist` document types | § 4's Finder open matrix (ask first) |
-| `Plex/`, `Jellyfin/`, `Emby/`, `Subsonic/`, `StreamingAudioPlayer` | § 2's stream test, and the CONTRIBUTING backend checklist |
+| `App/`, `Windows/` shared, `Data/`, `Audio/` | § 3 on every family, with `--switch-to`, plus the skin-switching scripts |
+| a skin engine (`Skin/`, `ModernSkin/`, `WinampModern/`, `WMPSkin/`, `AudionFace/`, `SoniqueSkin/`, `AIMPSkin/`) | its § 3 flow and that family's sweep (§ 4); if it is shared, every family |
+| `Casting/`, cast menus | § 5's cast checks (ask first) |
+| `application(_:openFiles:)`, launch order, `Info.plist` document types | § 5's Finder open matrix (ask first) |
+| `Plex/`, `Jellyfin/`, `Emby/`, `Subsonic/`, `StreamingAudioPlayer` | § 4's stream test, and the CONTRIBUTING backend checklist |
 | `CLI/` | `cli-end-test.sh` |
 | `MCP*` | `MCPServerTests`, `mcp-smoke.sh` |
-| `Frameworks/`, `Package.resolved`, packaging scripts | § 4's release bundle |
+| `Frameworks/`, `Package.resolved`, packaging scripts | § 5's release bundle |
 
-## 2. Build, suite and headless checks (Route A, no GUI)
+## 2. Build and suite (minutes, no GUI)
 
-Run these first. A failure here stops the pass, because nothing live can be trusted on a build
-that does not pass them.
+A failure here stops the pass: nothing live can be trusted on a build that does not pass it.
 
 ```bash
 source scripts/lib/swiftpm.sh && swift build ${SWIFTPM_ARGS[@]+"${SWIFTPM_ARGS[@]}"}   # rebuilds BIN
-swift test                                        # full suite; record the pass/fail/skip counts
+swift test                                        # full suite, ~6 min; record the pass/fail/skip counts
 scripts/validate_winamp_modern_backlog.sh         # if tasks/ changed
 scripts/aimp_corpus_check.sh                      # if AIMP is touched: the local corpus matches the manifest
 skills/cli/scripts/cli-end-test.sh                # if CLI/ or Audio/ is touched; needs no devices
 ```
 
-- **Golden images.** `WinampModernGoldenImageTests` and `WMPOutlineGoldenImageTests` run inside
-  `swift test`. If one fails, it is a finding. Never regenerate one to make it pass (`testing`).
-- **Family render sweeps** (only for a touched engine; **ask before any whole-corpus run**). Build a
-  baseline with `scripts/baseline_worktree.sh <dir> origin/main`, capture both sides, then compare:
-  - `.wal`: `scripts/wal_fix_check.sh origin/main <out>` picks the sweeps the diff needs.
-  - `.wmz`: `scripts/wmp_render_sweep.sh capture|compare`.
-  - Audion: `scripts/audion_render_sweep.sh capture|compare`.
-  - AIMP: `AIMP_SKIN=<file or small folder> swift test --filter AIMPRenderDumpTests`, run on the
-    named skins and never the whole corpus.
+`swift test` may run in the background while § 3 starts: it uses a few cores, not all of them.
+**Golden images** (`WinampModernGoldenImageTests`, `WMPOutlineGoldenImageTests`) run inside it. If
+one fails, it is a finding. Never regenerate one to make it pass (`testing`).
 
-  A diff in `.wal` or `.wmz` is unclassified until someone classifies it. In Classic, Original,
-  Audion and Sonique a diff is a defect (`skin-subsystem-blueprint`).
-- **Server streaming** (only if a server is configured):
-  `skills/app-control/scripts/stream-pause-seek-test.py`, with the album taken from
-  `scripts/testdata.sh servers`. `ABORT` means the run proved nothing. It is not a pass.
+## 3. The UI flow (live, one run per family)
 
-## 3. The UI flow (live, one launch per family)
-
-Run this once per representative skin. Before each launch:
+Run `skills/merge-qualification/scripts/ui-flow.sh` once per representative skin, then the window
+chrome check and the census for the same skins, then the restore check once:
 
 ```bash
 scripts/testdata.sh ensure
-skills/app-control/scripts/launch.sh <skin> --log /tmp/np-qual-<family>.log
+Q=skills/merge-qualification/scripts/ui-flow.sh; O=/tmp/np-qual/ui
+$Q aquamp $O/classic --switch-to aimp:soot            # --switch-to: a skin in another family
+$Q aimp:soot $O/aimp --switch-to aquamp               # …one per representative skin (§ 1)
+$Q --restore $O/restore                               # once: ⌘Q with Save State on, relaunch, compare
 ```
 
-After each launch, use the MCP server for setup (`C=skills/mcp-server/scripts/mcp-call.sh`) and
-`winhelper` to measure (`app-control` § Routes B, C and E). Mark the log before each step and read
-from the mark.
+Each run takes about 1.5 minutes. It plays music aloud and posts real clicks: a library tab click,
+a library row double-click, and a drag of the main window. Each step prints one row,
+`STEP <id> <name> PASS|FAIL|INFO <evidence>`, and the rows are kept in `<outdir>/steps.tsv`. State is
+read from the app (`playback-snapshot.sh`, the MCP server, `winhelper windows`, captures, the
+`LIBRARY ROWS` trace), never judged by eye.
 
-| # | Step | How | Pass means |
-|---|---|---|---|
-| 1 | Launch | `launch.sh` | `LAUNCH PASS` with the right family and skin |
-| 2 | Playback | play, pause, seek, next, previous, volume, through the skin's own controls (Route C, coordinates from a probe) | `playback-snapshot.sh` shows the state changed, and `level mainMixerPeak` is not silent while playing |
-| 3 | Every window | `$C window '{"name":"<w>","show":true}'` for each `windowitems` row, then off | a new `winhelper windows` row that is on screen (`reachable`) and does not cover the main window, and no row left over after it is hidden |
-| 4 | Window chrome | § *Window chrome check*, on the windows the branch touches plus Playlist and Equalizer | see that section |
-| 5 | Docking | Snap To Default, then drag the main window | docked windows move with it (measure their frames before and after) |
-| 6 | Family switch with a docked window and the library open | pick a skin in another family through the Skins menu | the windows docked below are under the new deck's **visible** bottom, and the deck's size stays the same over 5 s of 100 ms samples (A118, A119) |
-| 7 | Library browser | `LIBRARY_ROW_TRACE=1`, then click a row, double-click it, and run a search | the `LIBRARY ROWS` lines follow, and the double-clicked row plays |
-| 8 | Text entry | type into any search or edit field the skin has | the typed text replaces the caption and is not drawn over it (the AIMP 142 pattern) |
-| 9 | Visualizations, EQ, Playlist | open each one with music playing | two captures 6 s apart differ (the vis moves), an EQ slider changes the snapshot's EQ, and a playlist double-click plays |
-| 10 | Video | `NULLPLAYER_PLAY=$(scripts/testdata.sh path video-short)` | the video window opens and plays (`video-playback`) |
-| 11 | Radio | play one station | metadata arrives, and stop/start reconnects (`radio-streaming`) |
-| 12 | Quit and restore | quit with Save State on, then relaunch **without** `launch.sh` (`kill_build_run.sh --debug`) | the same skin, windows and frames (`app-state`) |
+| Row | Step | Pass means |
+|---|---|---|
+| 1 | launch | `LAUNCH PASS` for that family and skin |
+| 2a–2f | playback | playing; pause; seek +30 s moves at least 25 s; next and previous move the queue index; volume 30 reads 0.30; `mainMixerPeak` is above 0.001 (sound, measured) |
+| 5 | docking | a drag of the main window by its top centre moves every window touching it by the same amount. `INFO` when nothing is docked, or when there is no drag area at the top centre |
+| 7a, 7b | library | a clicked tab shows as selected in the trace; a double-clicked list row plays. `INFO` in artwork view, which has no rows, or for a browser with no trace |
+| 9a, 9b | visualization, EQ | two captures of the Spectrum Analyzer 3 s apart differ; an EQ preset applies |
+| 10 | video | a video opens a new window, and `VideoPlayerView: Playing` is logged |
+| 11 | radio | a SomaFM station plays with metadata |
+| 6a, 6b | family switch (`--switch-to`, with the Spectrum Analyzer and Library Browser shown) | the new main window holds one size over 5 s of 100 ms samples (A119), and no window overlaps it by more than 20 pt (A118; a deck's shadow margin is up to 16 pt) |
+| 12 | restore (`--restore`) | the same skin, and identical window frames, after ⌘Q and a relaunch |
 
-On top of the per-family flow, run these once if the branch touches skin switching or window sizing
-(each is about 3 to 10 minutes of mouse use, so get a yes first):
+An `INFO` row is not a pass. In the record it reads `NOT COVERED`, with its reason. Then check by hand
+what the driver cannot, on the families the branch touches: text in a search or edit field
+replaces the caption rather than being drawn over it (the AIMP 142 pattern), and the skin's own
+transport buttons (Route C, at coordinates from a probe), since the driver uses the MCP server for
+transport.
+
+Then, for the same skins: the window chrome check (§ *Window chrome check* below, ~30 s a skin
+with `WINDOWS=`) and `window-census.sh <the representative skins> --shots`, which opens every
+Windows-menu window and records where it lands (~1 minute a skin). After that, run these once if
+the branch touches skin switching or window sizing (each is 3 to 10 minutes of mouse use, so get
+a yes first):
 
 - `skills/app-control/scripts/skin-pick-matrix.py`, or with `--no-load` if the keyboard is not free.
   It ends with `SKIN-PICK MATRIX PASS`.
@@ -148,8 +154,6 @@ On top of the per-family flow, run these once if the branch touches skin switchi
 - `skills/app-control/scripts/size-isolation-test.sh`.
 - `.wal` skins with tabs: `skills/app-control/scripts/bento_tabs.sh --skin <name>`.
 - Any touched `.wal` skin: `scripts/wal_live_smoke.sh <skin>`.
-- `window-census.sh <the representative skins> --shots` (through the `window-census` skill). Its
-  rows can be compared with a census taken on `origin/main`.
 
 ### Window chrome check
 
@@ -186,7 +190,37 @@ If the user declines the matrix, check one window by hand. Use `winhelper drag` 
 point, then one `winhelper click` on the close button, at a point taken from a probe or a capture.
 Read the result back with `winhelper windows` and `menu.applescript windowitems`.
 
-## 4. Less often run checks
+## 4. Headless sweeps (after the UI flow)
+
+These take every core, so they run once § 3 is done. **Ask before any whole-corpus run.**
+
+- **Family render sweeps** (only for a touched engine). The "before" side comes from a worktree
+  at `origin/main`; capture it there, then run the "after" side in the branch:
+
+  ```bash
+  B=<a sibling dir>; scripts/baseline_worktree.sh "$B" origin/main      # ~1 min, links Frameworks
+  # before, in the worktree (each prints a "stored as" key; --allow-dirty is for the framework links)
+  (cd "$B" && scripts/wal_render_sweep.sh capture <o>/wal-render --allow-dirty --shards 10)       # ~2 min
+  (cd "$B" && scripts/wal_interaction_sweep.sh <o>/wal-interaction --allow-dirty --shards 30)    # ~17 min
+  (cd "$B" && scripts/wal_motion_sweep.sh <o>/wal-motion --allow-dirty --shards 10)              # ~2 min
+  (cd "$B" && scripts/wmp_render_sweep.sh capture <o>/wmp-base --allow-dirty)
+  (cd "$B" && scripts/audion_render_sweep.sh capture <o>/audion-base --allow-dirty)
+  # after, in the branch
+  scripts/wal_fix_check.sh origin/main <o>/wal-check      # serves the stored base, runs the branch
+  scripts/wmp_render_sweep.sh capture <o>/wmp-head --allow-dirty && scripts/wmp_render_sweep.sh compare <o>/wmp-base <o>/wmp-head --summary
+  scripts/audion_render_sweep.sh capture <o>/audion-head --allow-dirty && scripts/audion_render_sweep.sh compare <o>/audion-base <o>/audion-head
+  ```
+
+  For AIMP, run `AIMP_SKIN=<file or small folder> swift test --filter AIMPRenderDumpTests` on the
+  named skins only, never the whole corpus.
+
+  A diff in `.wal` or `.wmz` is unclassified until someone classifies it. In Classic, Original,
+  Audion and Sonique a diff is a defect (`skin-subsystem-blueprint`).
+- **Server streaming** (only if a server is configured):
+  `skills/app-control/scripts/stream-pause-seek-test.py`, with the album taken from
+  `scripts/testdata.sh servers`. `ABORT` means the run proved nothing. It is not a pass.
+
+## 5. Less often run checks
 
 Pick these by what the branch touches. Each one has its own skill, which says what it needs and
 what it proves. Record every one you leave out, with the reason.
@@ -208,7 +242,7 @@ what it proves. Record every one you leave out, with the reason.
 
 People qualify branches on different machines. A check whose target the preflight reports `MISSING`
 is not attempted. Its record row reads `SKIPPED (no target: <what>)`, and it is **never** `PASS`.
-Each SKIPPED row is one of the record's *gaps* (§ 6). The verdict names them, so someone who has
+Each SKIPPED row is one of the record's *gaps* (§ 7). The verdict names them, so someone who has
 the target can run that row before the merge, or the user can accept the gap.
 
 - **Cast devices** (Chromecast, DLNA TV, Sonos): their scripts already need a named device. With
@@ -229,7 +263,7 @@ the target can run that row before the merge, or the user can accept the gap.
 - **Accessibility**: without it, no live UI check runs. Fix that before anything else. It is not a gap
   to accept.
 
-## 5. Triage every finding against `tasks/`
+## 6. Triage every finding against `tasks/`
 
 A finding is anything that failed, any diff, and anything that looked wrong. Before you file
 anything, go through these steps in order:
@@ -265,7 +299,7 @@ anything, go through these steps in order:
 Number a new row the way its file's header says. For example, the archive's *Issuing a number*
 section holds the next free id. Write a **Done when** for it. Never reuse a number.
 
-## 6. The qualification record
+## 7. The qualification record
 
 Put this in the PR description under a **Qualification** section, after *Code quality review*:
 
