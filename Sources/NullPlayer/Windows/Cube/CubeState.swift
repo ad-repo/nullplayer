@@ -1,9 +1,8 @@
 import Foundation
 
-/// What the cube remembers between launches: the six skins, the size and the face in front.
+/// What the cube remembers between launches: the six skins and the face in front. Its size is UI Size's.
 enum CubeState {
     private static let skinsKey = "cubeFaceSkins"
-    private static let sizeKey = "cubeSize"
     private static let frontKey = "cubeFront"
     private static let idleRotationKey = "cubeIdleRotation"
     private static let browseModesKey = "cubeBrowseModes"
@@ -43,18 +42,6 @@ enum CubeState {
             guard !installed.contains(name) else { return name }
             defer { next += 1 }
             return next < unused.count ? unused[next] : installed[(next - unused.count) % installed.count]
-        }
-    }
-
-    static var size: CubeSize? {
-        get {
-            guard let values = UserDefaults.standard.array(forKey: sizeKey) as? [Double], values.count == 3
-            else { return nil }
-            return CubeSize(width: values[0], height: values[1], depth: values[2])
-        }
-        set {
-            UserDefaults.standard.set(newValue.map { [Double($0.width), Double($0.height), Double($0.depth)] },
-                                      forKey: sizeKey)
         }
     }
 

@@ -98,19 +98,13 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             }
             load(skin.archiveURL, on: controller)
         }
-        geometry = CubeGeometry(size: CubeState.size ?? openingSize(), front: front)
+        geometry = CubeGeometry(size: CubeSize(edge: uiSizeEdge), front: front)
         resize(to: geometry.size)
         applySizes(to: CubeFace.allCases)
         layout()
         focusFront()
         NSLog("Cube: loaded %d faces, front %d, size %@", faceViews.count, front.rawValue,
               "\(geometry.size)")
-    }
-
-    /// A cube on the front skin's own size: its longer side.
-    private func openingSize() -> CubeSize {
-        let frontSize = faceViews[front]?.renderer.canvasSize ?? CGSize(width: 400, height: 300)
-        return CubeSize(edge: max(frontSize.width, frontSize.height))
     }
 
     private func cubeFace(of controller: WinampModernMainWindowController) -> CubeFace? {
@@ -209,13 +203,20 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - Size
 
-    /// Every face onto a cube of `edge`, within every face's limits.
-    func setEdge(_ edge: CGFloat) {
-        guard !isTurning else { return NSSound.beep() }
-        resize(to: CubeSize(edge: edge))
+    /// UI Size's edge, or the largest that fits the window's screen.
+    private var uiSizeEdge: CGFloat {
+        CubeGeometry.fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
+                                visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
+    }
+
+    /// Every face onto UI Size's edge, within every face's limits. On a UI Size change, and again when a
+    /// turn settles, since a change mid-turn (Idle Rotation included) waits for that.
+    private func followUISize() {
+        let size = clampedSize(CubeSize(edge: uiSizeEdge))
+        guard !isTurning, size != geometry.size else { return }
+        resize(to: size)
         applySizes(to: CubeFace.allCases)
         layout()
-        CubeState.size = geometry.size
     }
 
     /// The cube onto `size` within every face's limits, with the front plane where the live view
@@ -386,6 +387,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         if changed { faceViews[front]?.needsLayout = true }
         focusFront()
         CubeState.front = front
+        followUISize()
         // NullPlayer's own windows wear the front skin's palette, and the menus route to it.
         if changed { NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil) }
     }
@@ -475,8 +477,8 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - SkinSizedMainWindow
 
-    /// UI Size does not reach the cube in this version: its size is the faces'.
-    func applyUIScale(_ scale: CGFloat) {}
+    /// UI Size is the cube's size (`followUISize`).
+    func applyUIScale(_ scale: CGFloat) { followUISize() }
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size }
 
     // MARK: - NSWindowDelegate

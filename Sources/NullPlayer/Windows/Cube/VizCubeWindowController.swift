@@ -3,7 +3,6 @@ import AppKit
 /// What the Viz Cube remembers between launches. Keys of its own, apart from cPro-Cube's (`CubeState`).
 enum VizCubeState {
     private static let enginesKey = "vizCubeEngines"
-    private static let edgeKey = "vizCubeEdge"
     private static let frontKey = "vizCubeFront"
     private static let idleRotationKey = "vizCubeIdleRotation"
 
@@ -24,14 +23,6 @@ enum VizCubeState {
             }
         }
         set { UserDefaults.standard.set(newValue.map(\.rawValue), forKey: enginesKey) }
-    }
-
-    static var edge: CGFloat {
-        get {
-            let saved = UserDefaults.standard.double(forKey: edgeKey)
-            return saved > 0 ? saved : 500
-        }
-        set { UserDefaults.standard.set(Double(newValue), forKey: edgeKey) }
     }
 
     static var front: CubeFace {
@@ -120,6 +111,8 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         layout()
         turntable.centreWindowOnScreen()
         turntable.idleRotationDidChange()
+        NotificationCenter.default.addObserver(self, selector: #selector(followUISize), name: .doubleSizeDidChange,
+                                               object: nil)
         NSLog("VizCube: opened, front %d, edge %.0f, engines %@", turntable.front.rawValue, edge,
               engines.map(\.rawValue).joined(separator: ", "))
     }
@@ -129,7 +122,8 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     static func show() {
         isWantedOpen = true
         guard current == nil else { return }
-        guard let cube = VizCubeWindowController(edge: VizCubeState.edge) else { return NSSound.beep() }
+        guard let cube = VizCubeWindowController(edge: CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor))
+        else { return NSSound.beep() }
         current = cube
         cube.showWindow(nil)
         cube.faces[cube.turntable.front]?.resumeRendering()
@@ -210,6 +204,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     func turntableDidSettle(from old: CubeFace) {
         layout()
         VizCubeState.front = turntable.front
+        followUISize()
     }
 
     // MARK: - Input
@@ -253,12 +248,12 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         return menu
     }
 
-    /// Every face onto a cube of `chosen`, or the largest that fits the window's screen. The choice is saved
-    /// as picked, so a larger screen gets it back.
-    func setEdge(_ chosen: CGFloat) {
-        guard !turntable.isTurning else { return NSSound.beep() }
-        VizCubeState.edge = chosen
-        let edge = CubeGeometry.fittedEdge(chosen, visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
+    /// Every face onto UI Size's edge, or the largest that fits the window's screen. On a UI Size change,
+    /// and again when a turn settles, since a change mid-turn (Idle Rotation included) waits for that.
+    @objc private func followUISize() {
+        let edge = CubeGeometry.fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
+                                           visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
+        guard !turntable.isTurning, edge != self.edge else { return }
         turntable.geometry.size = CubeSize(edge: edge)
         turntable.geometry.centreDepth = edge / 2
         for surface in faces.values { surface.setFrameSize(NSSize(width: edge, height: edge)) }
