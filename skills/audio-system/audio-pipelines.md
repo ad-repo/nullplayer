@@ -172,7 +172,7 @@ do not dip: `mainMixerNode.outputVolume` for local playback (inside `applyNormal
 
 ## Volume Normalization
 
-When enabled via **Playback Options → Volume Normalization**, tracks are analyzed and gain-adjusted to achieve consistent perceived loudness.
+When enabled via **Playback → Effects → Volume Normalization**, tracks are analyzed and gain-adjusted to achieve consistent perceived loudness.
 
 ### Algorithm
 

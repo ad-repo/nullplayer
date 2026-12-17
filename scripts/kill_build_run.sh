@@ -33,13 +33,14 @@ if [[ ! -d "Frameworks/VLCKit.framework" ]] || [[ ! -f "Frameworks/libprojectM-4
     echo ""
 fi
 
-echo "🔄 Stopping any running NullPlayer instances..."
-# Kill only the NullPlayer binary, not processes with nullplayer in path
-pkill -9 -x NullPlayer 2>/dev/null || true
+echo "🔄 Stopping any running NullPlayer builds..."
+# Only a NullPlayer SwiftPM built (.build/…/NullPlayer, either layout, either config): never the
+# installed /Applications/NullPlayer.app, whose executable has the same name, nor the test bundle.
+pkill -9 -f '/\.build/.*/NullPlayer( |$)' 2>/dev/null || true
 sleep 1
 
 # Wait for any lingering processes to fully terminate
-while pgrep -x NullPlayer > /dev/null 2>&1; do
+while pgrep -f '/\.build/.*/NullPlayer( |$)' > /dev/null 2>&1; do
     echo "⏳ Waiting for previous instance to terminate..."
     sleep 0.5
 done

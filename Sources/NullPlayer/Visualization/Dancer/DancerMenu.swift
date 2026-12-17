@@ -29,12 +29,6 @@ private func actionItem(_ title: String, on: Bool = false, enabled: Bool = true,
     return item
 }
 
-private func submenuItem(_ title: String, _ submenu: NSMenu) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-    item.submenu = submenu
-    return item
-}
-
 private func radioItem<T>(_ choice: RadioChoice<T>, title: String, apply: @escaping (T) -> Void) -> NSMenuItem {
     actionItem(title, on: choice.on, enabled: choice.enabled) { apply(choice.value) }
 }

@@ -12,7 +12,7 @@
 #
 # The chain enters every mode from another mode and switches skin within every mode:
 #   Ice → anemone → Classic → Classic' → Original → Original' → Metal → Metal' → .wal → .wal' →
-#   .wmz (anemone) → Ice → Audion → Audion' → Classic
+#   .wmz (anemone) → Ice → Audion → Audion' → AIMP → AIMP' → Classic
 # Before every switch the window is resized by +38x28, so a leak is visible. After every switch:
 #   open      the window is still open
 #   no-leak   its size is not the size it had just before the switch
@@ -23,7 +23,6 @@
 # `NullPlayer` defaults domain.
 cd "$(dirname "$0")/../../.." || exit 1
 WH=skills/app-control/scripts/winhelper
-MA=skills/app-control/scripts/menu.applescript
 ITEM=${1:?usage: skin-mode-switch-test.sh \"<Windows menu item>\" [--expected <census windows.tsv>...]}
 shift
 # Optional: `window-census.sh` windows.tsv files for the chain's skins. A switch into another mode must
@@ -52,7 +51,9 @@ defaults export NullPlayer "$BASE" || { echo "SWITCH-TEST FAIL: could not save t
 trap 'quit_debug; restore_defaults' EXIT
 die() { echo "ABORT: $*" >&2; echo "SWITCH-TEST FAIL (aborted)"; exit 1; }
 
-item_field() { osascript $MA windowitems "$PID" | awk -F'|' -v n="$ITEM" -v f="$1" '$2==n{print $f}'; }
+# The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.
+. skills/app-control/scripts/lib/mcp.sh
+item_open() { mcp window '{"filter":"current"}' 2>/dev/null | grep -qF "✓ $ITEM"; }
 is_main() { [[ "$1" == "NullPlayer" || "$1" == "NullPlayer — "* ]]; }
 title_re() {
   case "$ITEM" in
@@ -72,11 +73,13 @@ find_window() {
   ROW=""; return 1
 }
 size_of() { echo "$ROW" | awk -F'\t' '{print $5"x"$6}'; }
-open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2!=0' | grep -c .; }
+# Menus only (the pop-up menu layer, 101): a skin's own floating window is not a menu (cPro's
+# 219x80 layer-3 window opens about 3 s after the skin loads).
+open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2==101' | grep -c .; }
 
 ensure_open() {
-  if [ "$(item_field 4)" != "1" ]; then
-    osascript $MA toggle "$PID" "$(item_field 1)" "$ITEM" >/dev/null || die "toggle $ITEM"
+  if ! item_open; then
+    mcp_window_show "$ITEM" >/dev/null || die "toggle $ITEM"
     sleep 5
   fi
   find_window || die "cannot find the $ITEM window"
@@ -156,15 +159,21 @@ switch() {  # switch <label> <mode> <expect> <kind: skin|mode> <submenu> [<skin>
   local label=$1 mode=$2 expect=$3 kind=$4 sub=$5 skin=$6 before after
   resize; before=$(size_of); OWN="$OWN
 $CUR_SKIN|$before"
+  local mark; mark=$(wc -l < "$LOG")
   if [ "$kind" = mode ]; then
-    osascript $MA mode "$PID" "$sub" >/dev/null || die "Skins > $sub > Switch to"
+    mcp_family "$sub" >/dev/null || die "Skins > $sub > Switch to"
     sleep 10
-    skin=$(osascript $MA current "$PID" "$sub")
+    skin=$(mcp_current | cut -f2)
   else
-    osascript $MA skin "$PID" "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
-    sleep 8
+    # Returns once the skin has loaded.
+    mcp_pick_row "$sub" "$skin" >/dev/null || die "Skins > $sub > $skin"
+    sleep 2
   fi
   CUR_SKIN=${skin:-?$sub}; CUR_SUB=$sub
+  # An AIMP skin that fails to load leaves the unskinned panel, whose size proves nothing.
+  if [ "$mode" = aimp ] && ! tail -n +$((mark + 1)) "$LOG" | grep -qF "AIMPSkin: loaded '$CUR_SKIN."; then
+    row "$label → $CUR_SKIN" "$before" "" "FAIL  no AIMPSkin: loaded line"; FAILS=$((FAILS + 1)); return
+  fi
   if find_window; then after=$(size_of); else after=""; fi
   local shown=$label; [ "$RESIZED" = 1 ] || shown="$label (not resized)"
   verdict "$shown → $CUR_SKIN" "$before" "$after" "$CUR_SKIN" "$mode" "$expect"
@@ -177,7 +186,7 @@ echo "== $ITEM"
 skills/app-control/scripts/launch.sh Ice.wmz --log "$LOG" | tail -1 | grep -q PASS || die "launch Ice"
 PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "no debug pid"
 for k in $(defaults read NullPlayer | grep -o '"hostedInteriorSize3[^"]*"' | tr -d '"'); do defaults delete NullPlayer "$k"; done
-osascript $MA closeaux "$PID" >/dev/null
+mcp_windows_off >/dev/null
 CUR_SKIN=Ice; CUR_SUB="Media Player"
 ensure_open
 row "switch" "before" "after" "result"
@@ -186,15 +195,18 @@ switch ".wmz → Classic"        classic  change mode "Classic"
 switch "Classic (in place)"    classic  keep   skin "Classic" "$(other aquamp 'base-2.91 (1)')"
 switch "Classic → Original"    original change mode "Original"
 switch "Original (in place)"   original keep   skin "Original" "$(other NeonWave ArcticMinimal)"
-switch "Original → Metal"      metal    keep   mode "Original-Metal"
-switch "Metal (in place)"      metal    keep   skin "Original-Metal" "$(other 'Brushed Steel' Gunmetal)"
+# Original-Metal has no submenu of its own: its skins are listed in Original's.
+switch "Original → Metal"      metal    keep   skin "Original" "Brushed Steel"
+switch "Metal (in place)"      metal    keep   skin "Original" "$(other 'Brushed Steel' Gunmetal)"
 switch "Metal → .wal"          wal      change mode "Modern"
 switch ".wal (in place)"       wal      change skin "Modern" "$(other Firefox 2222-cPro__Bento)"
 switch ".wal → .wmz"           wmz      change mode "Media Player"
 switch ".wmz (in place)"       wmz      change skin "Media Player" "$(other Ice anemone)"
 switch ".wmz → Audion"         audion   change mode "Audion Faces"
 switch "Audion (in place)"     audion   keep   skin "Audion Faces" "$(other AppleClassic Agitator)"
-switch "Audion → Classic"      classic  change mode "Classic"
+switch "Audion → AIMP"         aimp     change mode "AIMP"
+switch "AIMP (in place)"       aimp     change skin "AIMP" "$(other 'A simple series' 28_Kenwood_KX-800)"
+switch "AIMP → Classic"        classic  change mode "Classic"
 echo
 if [ "$FAILS" = 0 ]; then echo "SWITCH-TEST PASS"; exit 0; fi
 echo "SWITCH-TEST FAIL ($FAILS)"; exit 1

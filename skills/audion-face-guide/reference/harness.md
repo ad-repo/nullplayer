@@ -79,8 +79,8 @@ skills/app-control/scripts/launch.sh "audion:Black Bar"   # LAUNCH PASS: audion 
 |---|---|
 | `AUDION_PLACE_TRACE=1` | Logs `[place/tile] hosted <frame>` each time the shared tiler places one of NullPlayer's windows beside a face (`WindowManager.positionSubWindow`). |
 
-`skills/app-control/scripts/skin-mode-switch-test.sh` runs `.wmz → Audion → Audion' → Classic`
-at the end of its chain; `skin-pick-matrix.py` picks AppleClassic and Agitator; `window-census.sh`
+`skills/app-control/scripts/skin-mode-switch-test.sh` runs `.wmz → Audion → Audion' → AIMP`
+near the end of its chain; `skin-pick-matrix.py` picks AppleClassic and Agitator; `window-census.sh`
 takes `audion`. Long face lists are A–Z submenus, which `menu.applescript`'s `skin` and `current`
 verbs reach into.
 

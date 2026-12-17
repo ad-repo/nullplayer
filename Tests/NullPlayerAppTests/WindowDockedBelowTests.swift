@@ -38,6 +38,16 @@ final class WindowDockedBelowTests: XCTestCase {
                        "both windows under the frame first, then the one under them; never the hidden one")
     }
 
+    /// Row 140: an AIMP deck replacing its 96-pt placeholder (bottom 561 → −43, AppKit's y up) with
+    /// its top-left held does not move its child windows, so a child still at the old edge is moved;
+    /// one AppKit carried, now at the new edge, is not moved twice, however small the change.
+    func testAChildIsLeftOutOnlyWhereAppKitCarriedIt() {
+        XCTAssertFalse(WindowManager.isCarried(top: 561, from: 561, to: -43), "left at the placeholder's edge")
+        XCTAssertTrue(WindowManager.isCarried(top: -43, from: 561, to: -43), "already at the deck's edge")
+        XCTAssertTrue(WindowManager.isCarried(top: 98, from: 100, to: 98), "carried by a 2 pt change")
+        XCTAssertFalse(WindowManager.isCarried(top: 100, from: 100, to: 98), "not carried by a 2 pt change")
+    }
+
     func testNothingDockedIsEmpty() {
         let away = window(NSRect(x: 0, y: 0, width: 50, height: 50))
         XCTAssertTrue(WindowManager.windowsDocked(below: NSRect(x: 0, y: 400, width: 50, height: 50),

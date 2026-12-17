@@ -28,6 +28,7 @@
 # two passes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib/wal_corpus.sh
 
 base=${1:?usage: wal_fix_check.sh <base-rev> <outdir> [--dry-run]}
 out=${2:?usage: wal_fix_check.sh <base-rev> <outdir> [--dry-run]}
@@ -77,7 +78,6 @@ if [[ $behave == 1 ]]; then
     scripts/wal_${name}_sweep.sh "$d/base" --rev "$base" --shards "$shards" > "$d/base.log" 2>&1 \
       || { echo "$name: no stored baseline for $base (see $d/base.log); capture it once in a worktree" >&2; exit 3; }
     scripts/wal_${name}_sweep.sh "$d/after" --allow-dirty --shards "$shards" > "$d/after.log" 2>&1
-    diff <(sort "$d/base/$name.tsv") <(sort "$d/after/$name.tsv") > "$d/diff.txt" || true
-    echo "$name: $(grep -c '^[<>]' "$d/diff.txt" || true) changed rows -> $d/diff.txt"
+    echo "$name: $(wal_noise_split "$name" "$d/base/$name.tsv" "$d/after/$name.tsv" "$d") -> $d/diff.txt"
   done
 fi

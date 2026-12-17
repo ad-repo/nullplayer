@@ -230,6 +230,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return controller is AudionFaceMainWindowController
             case .sonique:
                 return controller is SoniqueSkinMainWindowController
+            case .aimp:
+                return controller is AIMPSkinMainWindowController
             case .cube:
                 return controller is CubeWindowController
             }
@@ -319,6 +321,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationWillTerminate(_ notification: Notification) {
         windowManager.audioEngine.flushActiveRadioSession()
+        // A knob turned in the last half second is saved now rather than lost.
+        windowManager.audioEngine.soundEffectsController.savePending()
 
         // No rip or YouTube download outlives the app (an orphaned ffmpeg keeps encoding for hours).
         RipJobCenter.shared.terminateAll()

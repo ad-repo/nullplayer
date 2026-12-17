@@ -1,6 +1,6 @@
 ---
 name: skin-triage
-description: The canonical test-and-fix procedure for a skin in every skin family (Classic, Original, Original-Metal, Winamp Modern .wal, Windows Media Player .wmz, Audion faces) — headless first over every window, control and component, blockers and unlockers fixed as they are found, a reference-image matching loop run to completion, then the live UI. Fixed phase order, the technique for each phase, the evidence that closes it, and a fill-in record. Use when a user reports a skin that looks or behaves wrong, when asked to test, fix or bring up a skin, or when picking up a skin backlog row.
+description: The canonical test-and-fix procedure for a skin in every skin family (Classic, Original, Original-Metal, Winamp Modern .wal, Windows Media Player .wmz, Audion faces, AIMP) — headless first over every window, control and component, blockers and unlockers fixed as they are found, a reference-image matching loop run to completion, then the live UI. Fixed phase order, the technique for each phase, the evidence that closes it, and a fill-in record. Use when a user reports a skin that looks or behaves wrong, when asked to test, fix or bring up a skin, or when picking up a skin backlog row.
 ---
 
 # Triaging a skin
@@ -32,6 +32,7 @@ Thoroughness means every row gets a verdict, not that measurement goes on until 
 - **Instruments are frozen during a pass.** Use the probes and sweeps that exist. Build a new one
   only when a row cannot be measured any other way. Build it in one step, prove it on one known
   control, and go back to the pass. No plan or doc rewriting mid-pass.
+- **A long run is never repeated to get around a bad first one.** Fix the cause first (CLAUDE.md § *Rules*).
 - **Every measurement answers a fix decision.** Before running one, name the row it settles and
   what you will do with each answer. If no answer would change what you do next, skip it.
 - **A blocker is fixed when it is found**, not after the inventory is finished: a startup abort, or
@@ -70,6 +71,7 @@ Phase 5 onward only for the rows the scan files.
 | `.wal` | the skin's own artwork, `screenshot.png`, `.m`/MAKI | unclassified | `WinampModernRenderDumpTests`, interaction + motion sweeps | `winamp-modern-skin-guide/reference/harness.md` | `tasks/WINAMP5_TASKS.md`, `skins.md` |
 | `.wmz` | the skin's own artwork, markup, JScript | unclassified | `WMPRenderDumpTests` | `wmp-skin-guide/reference/harness.md` | `tasks/WMP_TASKS.md`, `reference/skins/` |
 | Audion | the FaceKit oracle | a defect unless a listed departure | `AudionFaceRenderDumpTests` | `audion-face-guide/reference/harness.md` | `tasks/AUDION_TASKS.md` |
+| AIMP | the skin's own artwork and XML/script, the catalog's `*_full.jpg` screenshot | unclassified | `AIMPRenderDumpTests`, `AIMPCorpusLoadTests` (load gate) | `aimp-skin-guide/reference/harness.md` | `tasks/AIMP_TASKS.md`, `docs/aimp/backlog-archive.md`, `aimp-skin-guide/reference/skins/` |
 
 Classic and Original are finished engines: work on any other family that moves them is a regression,
 whatever the argument (CLAUDE.md § Rules). An all-modes change the user asked for is not.
@@ -95,6 +97,7 @@ Applies always. Two questions: has this been seen, and what should it look like?
 2. **Collect every reference image**, in this order of authority:
    - the reporter's own screenshot of the intended look;
    - Audion: the FaceKit oracle render of each state;
+   - AIMP: the catalog page's `*_full.jpg` screenshot (`aimp-skin-guide/reference/harness.md` § *Corpus*);
    - images shipped in the archive — `screenshot.png`, `preview*`, `*.jpg`/`*.png` at the root,
      readme images;
    - a published screenshot the user points at.
@@ -113,7 +116,7 @@ places searched.
 
 ## Phase 2 — Headless inventory: the denominator
 
-Applies to `.wal`, `.wmz`, Audion. Classic/Original: do the static half (sprite sheets present and
+Applies to `.wal`, `.wmz`, Audion, AIMP. Classic/Original: do the static half (sprite sheets present and
 the size `SkinElements` expects; `skin.json` elements against `original-skin-guide`) and go to
 Phase 6.
 
@@ -137,6 +140,7 @@ The dump command is the family's *triage inventory dump*, kept with its flags:
 | `.wal` | `winamp-modern-skin-guide/reference/harness.md` § *Debugging a skin* |
 | `.wmz` | `wmp-skin-guide/reference/harness/probe-flags.md` § *The probe flags* |
 | Audion | `audion-face-guide/reference/harness.md` § *The harness* |
+| AIMP | `aimp-skin-guide/reference/harness.md` § *Flags* (`AIMP_RENDER_OUT`, `AIMP_RENDER_ITEMS`, `AIMP_RENDER_TARGETS`) |
 
 **Confirm it took:** an inventory table with a row per window, control and component, and the count
 of each — the denominator every later verdict is out of.
@@ -160,15 +164,19 @@ grep sweep output for them.
 | `.wal` | the interaction sweep over a folder holding only this skin (`harness.md` § *The interaction sweep*), then the click/hover and state flags in § *Debugging a skin*, and `wal_motion_sweep.sh` (§ *The motion sweep*) |
 | `.wmz` | the click/hover and state flags in `harness/probe-flags.md`; a control's corpus-wide reach by `harness/live-loop.md` § *Auditing one authored control* |
 | Audion | `audion-face-guide/reference/harness.md` § *Probe flags*; the oracle per state |
+| AIMP | `AIMP_RENDER_TARGETS`, then `AIMP_RENDER_HIT` at each control's frame centre (it must name that control, else `unreachable`: `AIMP_RENDER_CLICK` takes a name and skips the hit test), then `AIMP_RENDER_CLICK`/`AIMP_RENDER_WHEEL`/`AIMP_RENDER_HOVER` per control, `AIMP_RENDER_PAGES`/`AIMP_RENDER_COUNTERS` per state, and `AIMP_RENDER_LIVE` for every safe control at once (`aimp-skin-guide/reference/harness.md` § *Flags*); no flag drags, double-clicks or right-clicks, so each drag (slider, knob, seek bar), each playlist double-click and each right-click are driven live in Phase 7 |
 
 **Test every button.** Every control in every window, layout, view, tab and drawer gets every gesture
 it can take, and **driven rows = Phase 2 control count**. Use the sweep first. Then drive whatever
-the sweep skipped with the point probes (`RENDER_CLICK`, `WMP_RENDER_CLICK`, `AUDION_RENDER_CLICK`)
+the sweep skipped with the point probes (`RENDER_CLICK`, `WMP_RENDER_CLICK`, `AUDION_RENDER_CLICK`, `AIMP_RENDER_CLICK`)
 at each control's frame centre. **Prove each instrument before the pass**: one known-good control per
 gesture (click, drag, hover, right-click) must read `works`; an instrument fixed mid-pass voids every
 verdict before it. The `.wal` sweep skips controls no script listens to (plain
 `action=` buttons, script-free sliders and toggles) and covers only each open window's opening
-layout. Classic and Original buttons are driven live in Phase 7.
+layout. Classic and Original buttons are driven live in Phase 7. A gesture sent to Phase 7 because
+no headless flag takes it (every Classic and Original button, and AIMP's drags, playlist
+double-clicks and right-clicks in the family table above) reads `pending live`: it needs no proven instrument here and
+does not hold Phase 3 open; Phase 7 gives it its verdict.
 
 Prove each instrument with one positive line before trusting its silence, and take the noise control
 the sweep documents (a second baseline run) before reading a flipped verdict as real. **A `works`
@@ -176,7 +184,7 @@ verdict means something changed, not that it changed correctly**: open the after
 control's gesture and check that the result is the intended one.
 
 **Confirm it took:** driven control rows equal the Phase 2 control count, and every row carries a
-verdict and the tool output that earned it; none reads "not tried".
+verdict and the tool output that earned it (or `pending live`, above); none reads "not tried".
 
 ## Phase 4 — Blockers and unlockers: rank before fixing
 
@@ -269,10 +277,9 @@ Applies after the headless pass is clean. Same inventory, now on screen.
    - **disagree** → class W: view `draw`, hierarchy, layer backing, frame, ordering, compositing.
 4. Run the automated window check on the skin: `skills/app-control/scripts/window-census.sh <skin>
    --shots` (where every window opens and how big it is, compared with the screen). Do **not** run
-   `window-interaction-matrix.sh` here. It is the regression check for a change to window chrome,
-   edge resizing or close handling (`app-control` § *Window open / stretch / close matrix*). It
-   blind-clicks up to 42 corner points per window, twice, on the assumption that a close button
-   is there. A skin's close is an inventory row: click it once, in step 2. Lay the
+   `window-interaction-matrix.sh` here: its close search clicks up to 12 corner points per window,
+   twice, on the assumption that a close button is there (it is a chrome regression check, see
+   `merge-qualification`). A skin's close is an inventory row: click it once, in step 2. Lay the
    shots out beside the reference with `scripts/review_sheet.py <sheet.png> <shots>/*.png --ref
    <reference> --scale 2`, and open the sheet. Each shot is drawn over magenta, so a missing
    background is visible; an image viewer shows alpha 0 as white or black. Judge it by

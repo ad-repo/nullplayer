@@ -16,8 +16,8 @@ Base 2 skin", "use the rock eq preset"): every ask was done in **one** NullPlaye
 
 ## Turning it on
 
-- **nullPlayer ▸ MCP Server** in the app menu, and **Options ▸ MCP Server** (also under the
-  menu-bar Playback menu): one checkbox (`ContextMenuBuilder.mcpServerItem`), stored as
+- **nullPlayer ▸ MCP Server** in the app menu, and only there (not in the Playback menu since
+  2026-12-12, which made it a duplicate): one checkbox (`ContextMenuBuilder.mcpServerItem`), stored as
   `mcpServerEnabled`. Off until switched on in a release build; **on in a debug build** until
   switched off (`MCPServer.isEnabledPreference`), so agents can drive any debug launch. The
   `option` tool never lists it, so a model cannot switch itself off.
@@ -117,7 +117,7 @@ only with a measured reason.
 | `window` | list, show or hide windows | **Windows menu** |
 | `skin` | list or switch skins and families, next or previous | **Skins menu** |
 | `visualization` | every visual choice for every window | **Visuals menu** |
-| `option` | gapless, crossfade, normalization… | **Options menu** |
+| `option` | gapless, crossfade, and under `Effects ›` normalization, SRS, the sound effects… | **Options menu** |
 
 Every menu tool takes `filter`: the rows whose path contains it, or `filter:"current"` for the ticked
 rows on the live branch (`MCPMenu.Entry.isCurrent`). The Skins menu ticks the family on screen *and*
@@ -154,7 +154,7 @@ the artist, local first.
 
 Taste says what the user likes; the **Model Analysis Index** says what they have, across every
 enabled library on every source. It is part of serving MCP: `MCPServer.start` brings it up to date
-in the background, and Options ▸ Model Analysis Index shows its status and has Sync Now and a
+in the background, and nullPlayer ▸ Model Analysis Index shows its status and has Sync Now and a
 checkbox per library. A friend's shared Plex library is listed there unticked.
 
 - `browse {kind:"collection"}` gives the counts plus the genre and decade spread, with how much of
@@ -196,8 +196,19 @@ per-family code. A new menu item reaches models with no change here.
 `MCPMenu.entries` leaves out these items:
 - Disabled items.
 - Custom-view items (the Sonos room checkboxes).
-- Items ending in `...`/`…`, which open a dialog for a person.
+- Items ending in `...`/`…`, which open a dialog for a person, unless the item picks a skin file
+  (an Audion face is called `drop...`).
 - The MCP Server item itself.
+
+Two hooks on `MCPMenu.Source` keep tool-specific behaviour out of the shared menu code:
+- **`settle`**, what a pick waits for before it answers (300 ms when not given). `skin` uses
+  `MCPSkinLoad.settle`: a skin file that loads after the click (`.wal`, `.wmz`, Audion, Sonique,
+  AIMP) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
+  is the file picked, up to 60 s, then `Done: … ✓ (loaded)`; a timeout is an error naming what is on
+  screen. It reads shared state only, so no family's load path changes. A family switch does not wait.
+- **`all`**, the rows `name:"all"` sets at once with the toggle (`setAll`, each row fired at most
+  once on a fresh menu). `window` uses the Windows-menu rows tagged `ContextMenuBuilder.windowToggleTag`
+  except Main Window, so `window {name:"all", show:false}` never touches Window Shadows or UI Size.
 
 ## Adding or changing a tool
 

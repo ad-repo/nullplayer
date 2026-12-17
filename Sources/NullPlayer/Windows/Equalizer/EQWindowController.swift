@@ -42,10 +42,11 @@ class EQWindowController: NSWindowController, EQWindowProviding {
             let mainFrame = mainWindow.frame
             let multiplier = WindowManager.shared.classicScaleMultiplier
             let eqHeight = Skin.eqWindowSize.height * multiplier
-            // A `.wal` player is the skin's own width, not the classic 275, and the view keeps its
-            // aspect: under Clock V2.76's 597-wide player it drew 343 wide between clear margins
-            // that took no clicks, and the close corner was one of them.
-            let width = WindowManager.shared.uiMode.controllerFamily == .winampModern
+            // A foreign skin's player is the skin's own canvas, not the classic 275, and the view keeps
+            // its aspect: under Clock V2.76's 597-wide player it drew 343 wide between clear margins
+            // that took no clicks, and the close corner was one of them; under Kenwood KX-800's
+            // 1218-wide deck the same, and Flo 4K's 24-wide bar left it a sliver.
+            let width = WindowManager.shared.uiMode.controllerFamily.hostsForeignSkin
                 ? Skin.eqWindowSize.width * multiplier : mainFrame.width
             let newFrame = NSRect(
                 x: mainFrame.minX,

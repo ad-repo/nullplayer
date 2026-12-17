@@ -160,6 +160,11 @@ Unpack `SoniquePortable.zip` from the archive, create a prefix with
 `drive_c/Sonique/`, and copy the corpus into `drive_c/Sonique/skins/`. Copy a skin added to the
 corpus there too; the capture refuses one that is missing.
 
+Then cut the prefix off from the home folder as the AIMP oracle's is (`aimp-skin-guide`
+`reference/harness.md` § *Rebuilding the oracle install*, step 6), with two differences: also `rm`
+any `d::`-style raw-disk links Wine made for attached disks, and the harness's skins are under
+`C:\Sonique`, so it needs none of the home links.
+
 ## The oracle sweep
 
 The render probe's every mode of every skin against the oracle's capture of the corpus, against a

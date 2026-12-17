@@ -1,0 +1,586 @@
+import AppKit
+
+/// One loaded skin, running: its scripts' state, what the player shows, and the scripts and timers
+/// that move between them. The window controller owns one per skin and every view showing one of
+/// the skin's forms (the deck, its speakers, its playlist) draws from it and changes it, so there is
+/// one state rather than a copy per window kept in step. The scripts run off the main thread
+/// (`scripts`); what they change of the state comes back to it here.
+@MainActor
+final class AIMPSkinRuntime {
+    let skin: AIMPSkin
+
+    /// The player as the engine last reported it (`update(player:)`).
+    private(set) var player: AIMPSkinPlayerSnapshot
+    private var playlistMatches: AIMPSkinHostState.PlaylistMatches?
+
+    /// What a script reads outside a frame (a click's handler, a key's counter, the load scripts):
+    /// the player, with no window's feedback.
+    var host: AIMPSkinHostState { host(feedback: .init()) }
+
+    /// The skin's state and the player as bindings read them, outside a frame.
+    var flow: AIMPSkinDataflow { AIMPSkinDataflow(skin: skin, host: host, state: state) }
+
+    /// What `view`'s frame reads at `clock`: the player, with the skin's meters and the window's
+    /// pointer, gauges and last frame's measurements.
+    func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
+        if hasSpectrogram { spectrogram.record(spectrum, at: clock) }
+        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectrum,
+                                             spectrogram: spectrogram,
+                                             pointer: view.pointer, hoverRects: view.hoverRects,
+                                             playlistRowsShown: view.playlistRowsShown,
+                                             gaugeLevels: gaugesBy[ObjectIdentifier(view)]?.levels ?? [:]))
+    }
+
+    private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
+        AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places,
+                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)))
+    }
+
+    /// Where each form's window is, by form name, as the scripts read it.
+    private var places: [String: CGRect] {
+        Dictionary(views.compactMap { view in view.scriptPlace.map { (view.scriptName, $0) } },
+                   uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The skin's own state (tab pages, counters, script variables).
+    var state = AIMPSkinState() {
+        didSet {
+            guard state != oldValue else { return }
+            if state.lists.playlistSearch != oldValue.lists.playlistSearch { matchPlaylist() }
+            if state.script.config != oldValue.script.config { records?.setConfig(state.script.config) }
+            onStateChange?()
+            // Timers, animators and lamps move every frame; only the rest can change what shows,
+            // so only then does the next frame measure it again.
+            if state.layoutMoved(from: oldValue) { views.forEach { $0.invalidateContent() } }
+            // A page turned or an item shown anywhere (another window's key, a script, a menu) may
+            // change what a window needs: Kantaris-Teyp's settings window shows its main window's
+            // track-info panel; LX-tix's main-window keys show its settings and equalizer panels.
+            let turned = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
+            let shown = state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible)
+            // A form docked in a dock site shown or hidden, docked or undocked, is measured as a page
+            // turn is in a window the user sizes, and as an item shown in a fixed one: AIMP 5.40 gives
+            // back its site's room and takes it again (Bliss Compact Dark's 450x647 window is 450x247
+            // with its docked playlist closed; fixed Himera's 1261x700 is 907x700).
+            let sites = skin.index.siteOf.keys.contains { form in
+                state.script[form].visible != oldValue.script[form].visible || state.script[form].docked != oldValue.script[form].docked
+            }
+            // A counter an item's `Visibility` reads moves the layout as a page turn does: A4's third
+            // layout and its fourth dock the same forms and differ only by `Theme_Style`, which shows
+            // one bottom panel or the other (775 against 928 px wide in AIMP 5.40).
+            let counted = layoutCounters.contains { state.script[$0].counter != oldValue.script[$0].counter }
+            let pages = turned || sites || counted
+            // An item's size or margins a script set refit a fixed window as an item shown does: AIMP
+            // 5.40 sizes Soot's settings window to its rows once its timer has measured their captions.
+            let sized = state.script != oldValue.script && state.script.layouts != oldValue.script.layouts
+            if pages || shown || sized { views.forEach { $0.refit(pages: pages, shown: shown || sites || sized) } }
+            // A change a tick makes is drawn by that tick; any other runs one on the next turn.
+            if !ticking { scheduleTick() }
+        }
+    }
+
+    /// The counters an item's `Visibility` binding reads directly.
+    private lazy var layoutCounters: Set<String> = Set(skin.index.byName.values.flatMap { element -> [String] in
+        guard case .item(let item) = element else { return [] }
+        return item.gates.compactMap(\.source).filter { name in
+            if case .counter? = skin.index.providers[name]?.kind { return true }
+            return false
+        }
+    })
+
+    /// The latest output levels and spectrum, drawn on the next animation frame.
+    var levels = (left: 0.0, right: 0.0)
+    var spectrum: [Double] = []
+    /// The spectrum as each frame drew it, kept only for a skin with a spectrogram.
+    private var spectrogram = AIMPSkinSpectrumHistory()
+    private lazy var hasSpectrogram = skin.index.byName.values.contains { element in
+        if case .control(let control) = element, case .spectrogram = control.kind { return true }
+        return false
+    }
+
+    /// Where what the skin asks of the player goes (from a key, a control, a timer or a script): the
+    /// window controller's wiring. A view sends its commands through `perform`.
+    var onAction: ((AIMPSkinCommand) -> Void)?
+    /// The state or the player moved (the controller shows and hides the skin's windows by it).
+    var onStateChange: (() -> Void)?
+    /// The clock started (true) or stopped: the skin's meters are measured only while it runs.
+    var onClockChange: ((Bool) -> Void)?
+
+    /// Where the skin's scripts run: off the main thread, each job from the state the last left.
+    private(set) lazy var scripts = AIMPSkinScriptScheduler(skin: skin) { [weak self] in self?.state ?? AIMPSkinState() }
+
+    /// What is kept of this skin across launches (its windows, sizes, visualization mode), by its
+    /// installed name; nil keeps nothing (the probe's and tests' runtimes).
+    let records: AIMPSkinStore.Skin?
+
+    /// `player`: the player now (a new skin's scripts load against it).
+    init(skin: AIMPSkin, player: AIMPSkinPlayerSnapshot, records: AIMPSkinStore.Skin? = nil) {
+        self.skin = skin
+        self.player = player
+        self.records = records
+        matchPlaylist()
+        // AIMP 5.40's visualization is off until chosen: a skin's visualization display shows its
+        // own picture (4X's triangle, Kantaris's "AIMP PLAYER"; AIMP_TASKS.md row 81).
+        state.script.visualMode = records?.visualMode ?? .off
+        state.script.config = records?.config ?? [:]
+    }
+
+    /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
+    func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }
+
+    /// What the visualization screen draws (its right-click menu), kept for the skin.
+    func setVisual(_ mode: AIMPVisualMode) {
+        state.script.visualMode = mode
+        records?.setVisualMode(mode)
+    }
+
+    /// What the player shows now. A changed playlist (a new build of it) chooses no row, unless
+    /// only its file sizes filled in; a new track scrolls the skin's own playlist to it
+    /// (`placePlayingRow`).
+    func update(player new: AIMPSkinPlayerSnapshot) {
+        let old = player
+        guard new != old else { return }
+        player = new
+        let playlistMoved = new.playlist != old.playlist
+        if playlistMoved { matchPlaylist() }
+        var state = self.state
+        if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
+        if new.playlistIndex != old.playlistIndex { followsPlayingRow = true }
+        placePlayingRow(in: &state)
+        // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
+        // not only a change of the skin's own state (which tells it itself, `state`).
+        let stateMoved = state != self.state
+        self.state = state
+        if !stateMoved { onStateChange?() }
+        scheduleTick()
+        updateClock()
+    }
+
+    /// Whether a new build of the playlist only filled in file sizes (read off the main thread after
+    /// a rebuild, for the totals): the same tracks in the same rows, so a row chosen meanwhile stays
+    /// chosen. Each row keeps its title, length, folder and type, and its size unless it had none:
+    /// two tracks of one title and length from different folders, or of different sizes, swapped,
+    /// are a move. A build whose rows are all the same moved its tracks (`AIMPSkinAudioEngineHost`
+    /// builds anew only for a change), so it is not one; nor is one whose tracks moved (`order`),
+    /// though its sizes filled in with it: two entries of one file swapped read the same.
+    static func onlySizesMoved(_ new: AIMPSkinPlayerSnapshot.Playlist, _ old: AIMPSkinPlayerSnapshot.Playlist) -> Bool {
+        guard new.order == old.order, new.rows.count == old.rows.count, new.rows != old.rows else { return false }
+        return zip(new.rows, old.rows).allSatisfy { new, old in
+            new.title == old.title && new.seconds == old.seconds && new.group == old.group && new.codec == old.codec
+                && (old.bytes == 0 || new.bytes == old.bytes)
+        }
+    }
+
+    /// How many rows the skin's playlist showed in its last frame; nil before one.
+    private var playlistRows: Int?
+    /// A track change (or a skin just loaded) whose playing row still has to be scrolled to: it
+    /// waits for a frame to say how many rows the playlist shows.
+    private var followsPlayingRow = true
+
+    /// A window's playlist showed `rows` rows (`AIMPSkinMainView.notePlaylistRows`).
+    func notePlaylistRows(_ rows: Int) {
+        playlistRows = rows
+        guard followsPlayingRow else { return }
+        var state = self.state
+        placePlayingRow(in: &state)
+        self.state = state
+    }
+
+    /// Scrolls the skin's own playlist to the playing track, among the rows its quick search
+    /// leaves, by the rule every family's playlist follows (`PlayingRowPlacement`): the least scroll
+    /// that shows it, or under shuffle the row centred.
+    private func placePlayingRow(in state: inout AIMPSkinState) {
+        guard followsPlayingRow, let visible = playlistRows else { return }
+        followsPlayingRow = false
+        let shown = host.playlistIndices(matching: state.lists.playlistSearch)
+        guard player.playlistIndex >= 0, let row = shown.firstIndex(of: player.playlistIndex) else { return }
+        state.lists.playlistTop = PlayingRowPlacement(shuffle: player.shuffle)
+            .firstRow(showing: row, visibleRows: visible, firstRow: state.lists.playlistTop, rowCount: shown.count)
+    }
+
+    /// The quick search's matches, worked out once per playlist and search: the window asks every
+    /// frame. Stale ones (another search, an earlier playlist) are not answered from.
+    private func matchPlaylist() {
+        let search = state.lists.playlistSearch
+        playlistMatches = .init(search: search, generation: player.playlist.generation, indices: host.playlistIndices(matching: search))
+    }
+
+    /// The views drawing this skin's forms; the deck's (`formName` nil) gives the clock its pointer.
+    private var views: [AIMPSkinMainView] { attached.compactMap(\.view) }
+    private var attached: [WeakView] = []
+    private struct WeakView { weak var view: AIMPSkinMainView? }
+
+    /// The quick search key in a window with no search box: the playlist's, in another window that
+    /// draws the playlist (a companion form's). False when none does.
+    func beginPlaylistSearch(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.beginSearch(of: .playlist) }
+    }
+
+    /// Show Playing in a window with no playlist of its own: the window that draws the playlist does it.
+    func showPlayingRow(except view: AIMPSkinMainView) -> Bool {
+        views.contains { $0 !== view && $0.showPlayingRow() }
+    }
+
+    func attach(_ view: AIMPSkinMainView) {
+        attached.removeAll { $0.view == nil || $0.view === view }
+        attached.append(WeakView(view: view))
+        updateClock()
+    }
+
+    func detach(_ view: AIMPSkinMainView) {
+        attached.removeAll { $0.view == nil || $0.view === view }
+        autoHiddenBy[ObjectIdentifier(view)] = nil
+        gaugesBy[ObjectIdentifier(view)] = nil
+        updateClock()
+    }
+
+    /// What `AutoHide` hid in each view's form as last drawn. The skin's bindings read the items
+    /// hidden in the windows on screen (`AIMPSkinState.Script.autoHidden`): a docked form's own window,
+    /// closed, measures nothing.
+    private var autoHiddenBy: [ObjectIdentifier: Set<String>] = [:]
+
+    /// Holds the bindings' set still where it and the deck's size feed each other (row 141).
+    private var autoHideHold = AIMPSkinAutoHideHold()
+
+    func noteAutoHidden(_ hidden: Set<String>, by view: AIMPSkinMainView, clock: Double) {
+        autoHiddenBy[ObjectIdentifier(view)] = hidden
+        let onScreen = Set(views.filter(\.isOnScreen).map(ObjectIdentifier.init))
+        let union = autoHiddenBy.filter { onScreen.contains($0.key) }.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        if let settled = autoHideHold.settle(union, current: state.script.autoHidden, clock: clock) {
+            state.script.autoHidden = settled
+        }
+    }
+
+    /// Each view's gauges, eased frame by frame toward what it last drew.
+    private var gaugesBy: [ObjectIdentifier: AIMPSkinGauges] = [:]
+
+    /// `view` drew `gauges` at `clock`: its levels move toward them.
+    func easeGauges(_ gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge], drawnBy view: AIMPSkinMainView, clock: Double) {
+        gaugesBy[ObjectIdentifier(view), default: AIMPSkinGauges()].ease(gauges, playing: player.playState == .playing, clock: clock)
+    }
+
+    /// The skin's load scripts, once, with the actions they ask for.
+    func start() { run(.load) }
+
+    /// Stops the clock and drops the scripts' work still to land; the skin is going.
+    func stop() {
+        scripts.cancel()
+        tickScheduled = false
+        // Paused, a skin timer's wake may be due: it would run a frame for a skin that is gone.
+        timerWake?.invalidate()
+        timerWake = nil
+        guard let clock else { return }
+        clock.invalidate()
+        self.clock = nil
+        onClockChange?(false)
+    }
+
+    // MARK: - The clock
+
+    /// The one clock every window of the skin runs on: 30 frames a second while playing and on
+    /// screen; nothing otherwise, where a change runs a single tick instead, and a skin timer
+    /// due wakes it (`wakeForTimers`).
+    private var clock: Timer?
+    /// The wake-up for the next skin timer due while the clock is stopped.
+    private var timerWake: Timer?
+    /// Set while a tick's scripts' changes are taken: the state they settle is drawn by that tick.
+    private var ticking = false
+    private var tickScheduled = false
+
+    /// Whether any of the skin's windows has a running line.
+    private lazy var hasRunningLine: Bool = {
+        func holds(_ item: AIMPSkinItem) -> Bool {
+            item.controls.contains { $0.kind.key?.role == .runningLine } || item.items.contains(where: holds)
+        }
+        return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
+    }()
+
+    /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
+    /// or covered by other windows draws nothing, runs no scripts and measures no levels.
+    func updateClock() {
+        // The clock is for a window; the probe's windowless views tick on their own.
+        let seen = views.contains { $0.window != nil && $0.isSeen }
+        // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
+        // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
+        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
+        guard wanted != (clock != nil) else {
+            // Stopped and seen again with a skin timer running but no wake armed (it came due while
+            // every window was hidden, which arms none): one tick runs it and arms the next.
+            if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
+            // Every window hidden or covered: a wake armed while one was seen is dropped.
+            if !views.contains(where: \.isSeen) {
+                timerWake?.invalidate()
+                timerWake = nil
+            }
+            return
+        }
+        clock?.invalidate()
+        clock = nil
+        timerWake?.invalidate()
+        timerWake = nil
+        if wanted {
+            // In the common modes, so it keeps running while a button is held: AppKit tracks a held
+            // mouse in its event-tracking mode, where a default-mode timer waits, and the skin's own
+            // timers run here (Sony TC-RX80's REW/FF seek every 100 ms while held).
+            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            clock = timer
+        } else {
+            levels = (0, 0)
+            scheduleTick()
+        }
+        onClockChange?(wanted)
+    }
+
+    /// One tick on the next turn, however many changes ask for it before then; while the clock runs,
+    /// its next tick draws them.
+    func scheduleTick() {
+        guard clock == nil, !tickScheduled else { return }
+        tickScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.tickScheduled else { return }
+                self.tick()
+            }
+        }
+    }
+
+    /// One frame of the skin: due timers fire, visualization handlers run, then scripts whose input
+    /// moved, over what the deck shows at `clock`; when they have run (off the main thread), every
+    /// window draws once. The actions the scripts ask for go out last, so what they change is drawn
+    /// by the next tick, never inside this one.
+    func tick(at clock: Double? = nil, woken: Bool = false) {
+        tickScheduled = false
+        let deck = views.first { $0.formName == nil }
+        let now = clock ?? deck?.scheduler.probeClock ?? CACurrentMediaTime()
+        let drawn = deck.map { host(drawnBy: $0, clock: now) } ?? host(feedback: .init(clock: now))
+        let asked = CACurrentMediaTime()
+        scripts.run([.frame], host: drawn, coalesces: true) { [weak self] outcomes in
+            guard let self, let outcome = outcomes.first else { return }
+            self.ticking = true
+            self.apply(outcome.changes)
+            self.ticking = false
+            // A window off screen (a docked form's own) draws only to measure its content. Woken
+            // for a timer alone, a frame that changed nothing draws nothing.
+            if !(woken && outcome.changes.isEmpty) {
+                for view in self.views where view.isOnScreen || view.contentDirty { view.render(clock: now) }
+            }
+            self.send(outcome, byUser: false)
+            self.wakeForTimers(after: now, late: CACurrentMediaTime() - asked)
+        }
+    }
+
+    /// While the clock is stopped (nothing playing), the skin's timers still run, as AIMP's do: a
+    /// tick when the next one is due, at most ten a second. Soot's volume ring shows on a volume
+    /// change and its 2.1-s timer hides it; stopped, it stayed. `late`: how long the frame's scripts
+    /// took to land after `now` was read, taken off the wait so the timer fires when it is due.
+    private func wakeForTimers(after now: Double, late: Double) {
+        timerWake?.invalidate()
+        timerWake = nil
+        guard clock == nil, let due = nextTimerDue(), views.contains(where: \.isSeen) else { return }
+        let delay = max(0.1, due - now - max(0, late))
+        let wake = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.clock == nil else { return }
+                self.timerWake = nil
+                self.tick(woken: true)
+            }
+        }
+        RunLoop.main.add(wake, forMode: .common)
+        timerWake = wake
+    }
+
+    /// When the next skin timer that drives something fires (`AIMPSkinScript.Engine.fireTimers`),
+    /// on the clock its last firing was read on; nil when none is running. One with no `Action`
+    /// link does nothing when it fires: Kantaris-Teyp's `Forward` and `Backward`, every 100 ms,
+    /// woke a stopped deck to redraw it ten times a second.
+    private func nextTimerDue() -> Double? {
+        let flow = self.flow
+        return skin.index.timers.compactMap { name, timer -> Double? in
+            guard !timer.bindings.all("Action").isEmpty else { return nil }
+            let script = state.script[name]
+            if script.timerEnabled == false { return nil }
+            if let gate = timer.bindings["Accessibility"], flow.value(of: gate) == 0 { return nil }
+            let interval = AIMPSkinFormat.tickedInterval(script.timerInterval ?? timer.interval ?? AIMPSkinIndex.Provider.defaultInterval)
+            return (state.animation[name].timerFired ?? 0) + interval
+        }.min()
+    }
+
+    /// What the scripts changed, over the state as it stands now.
+    private func apply(_ changes: AIMPSkinState.Changes) {
+        guard !changes.isEmpty else { return }
+        var state = self.state
+        changes.apply(to: &state)
+        self.state = state
+    }
+
+    /// Sends what the scripts ask of the player. The first job whose budget ran out is logged: the
+    /// scripts it stopped run again when their input next moves, rather than stalling anything now.
+    /// Scripts the user's input did not run (the frame's, timers', load handlers') may not ask for an
+    /// action that needs it (`AIMPAction.needsUserInput`).
+    private func send(_ outcome: AIMPSkinScript.Outcome, byUser: Bool) {
+        if outcome.spentBudget, !reportedSpentBudget {
+            reportedSpentBudget = true
+            NSLog("AIMPSkin: '%@' scripts ran out of their per-frame budget", skin.name)
+        }
+        for command in outcome.commands {
+            if !byUser, case .action(let action) = command, action.needsUserInput { continue }
+            perform(command, byUser: byUser)
+        }
+    }
+    private var reportedSpentBudget = false
+
+    /// Runs `job` as an event (with its own budget, unless inside `asOneEvent`): what it changes and
+    /// asks for is taken when it lands, then `done` hears whether it did anything. `byUser`: a press
+    /// of the user's asked for it, not the pointer passing over (`AIMPAction.needsUserInput`).
+    private func run(_ job: AIMPSkinScript.Job, byUser: Bool = true, done: (@MainActor (Bool) -> Void)? = nil) {
+        let asked = Asked(job: job, byUser: byUser && job != .load, done: done)
+        if event != nil {
+            event?.append(asked)
+        } else {
+            run([asked])
+        }
+    }
+
+    /// A job, whether the user's press asked for it, and what hears whether it did anything.
+    private typealias Asked = (job: AIMPSkinScript.Job, byUser: Bool, done: (@MainActor (Bool) -> Void)?)
+
+    private func run(_ jobs: [Asked]) {
+        guard !jobs.isEmpty else { return }
+        scripts.run(jobs.map(\.job), host: host) { [weak self] outcomes in
+            for (outcome, asked) in zip(outcomes, jobs) {
+                self?.apply(outcome.changes)
+                self?.send(outcome, byUser: asked.byUser)
+                asked.done?(outcome.didSomething)
+            }
+        }
+    }
+
+    /// The jobs `asOneEvent` is gathering.
+    private var event: [Asked]?
+
+    /// Runs `body` as one event: every script it runs shares one budget (a pointer move over several
+    /// controls' handlers), and they go to the scripts' queue together.
+    func asOneEvent(_ body: () -> Void) {
+        guard event == nil else { return body() }
+        event = []
+        body()
+        let jobs = event ?? []
+        event = nil
+        run(jobs)
+    }
+
+    /// A command the user's input asks of the player directly (a click, a drag, the wheel, a held
+    /// key, a list row played), or a script, timer or handler asks for. AIMP's window actions
+    /// (`AIMPAction.performer`) go to the deck's view, which does them as a click on it
+    /// does; the rest go to the player.
+    /// `byUser` false for a script's command: a script's Stop stops playback but leaves a recording
+    /// running; only the user's Stop (or Record) ends one, and opens its tag dialog.
+    func perform(_ command: AIMPSkinCommand, byUser: Bool = true) {
+        if byUser, case .action(.playerStop) = command { AudioRecorder.shared.stop() }
+        if case .action(let action) = command, action.performer != .player,
+           let deck = views.first(where: { $0.formName == nil }) {
+            deck.perform(action)
+        } else {
+            onAction?(command)
+        }
+    }
+
+    // MARK: - Changing the state
+
+    /// Moves a skin counter to `position` and runs what its scripts ask for.
+    func setCounter(_ name: String, to position: Int) { run(.setCounter(name, to: position)) }
+
+    /// Runs a skin event handler with `sender` as `Sender`, and the actions it asks for; `done`
+    /// hears whether it did anything, once it has run. `byUser` false for the pointer's handlers
+    /// (entering, moving over, leaving): they may not ask for what only a press may.
+    func runHandler(_ handler: String, sender: String, arguments: [String: Double] = [:], byUser: Bool = true,
+                    done: (@MainActor (Bool) -> Void)? = nil) {
+        run(.handle(handler, sender: sender, arguments: arguments), byUser: byUser, done: done)
+    }
+
+    /// Moves a skin counter as `step` says from its position, wrapped by its `Module`: a click on a
+    /// counter key, or `notches` of the wheel.
+    func stepCounter(_ name: String, by step: AIMPSkinStep, notches: Int = 1) {
+        run(.stepCounter(name, by: step, notches: notches))
+    }
+
+    /// Moves a skin counter `steps` positions, stopping at its ends.
+    func moveCounter(_ name: String, by steps: Int) { run(.moveCounter(name, by: steps)) }
+
+    /// Turns a tabbed group to the page `step` gives from the current one, wrapped to its tab count.
+    func turnPage(_ group: String, by step: AIMPSkinStep) {
+        let flow = self.flow
+        let count = flow.skin.index.groups[group]?.count ?? 0
+        guard count > 0 else { return }
+        let current = Double(flow.activePage(group))
+        // A skin's step expression may evaluate to anything (`AIMPSkinStep.next` holds it to an `Int`).
+        let next = AIMPSkinFormat.integer(step.next(from: current) ?? current)
+        showPage(group, AIMPSkinDataflow.wrappedPage(next, count: count))
+    }
+
+    /// Steps tabbed group `group` `steps` pages from the one shown, stopping at its ends (the wheel
+    /// over a selector); false for a group with no pages.
+    func stepPage(_ group: String, by steps: Int) -> Bool {
+        let flow = self.flow
+        let count = skin.index.groups[group]?.count ?? 0
+        guard count > 0 else { return false }
+        showPage(group, min(max(flow.activePage(group) + steps, 0), count - 1))
+        return true
+    }
+
+    /// Shows page `page` of tabbed group `group`, a click's or the wheel's; a mirrored page's group
+    /// turns with it (`AIMPSkinIndex.mirrors`), as one change: what watches the state never sees
+    /// one group turned and its mirror not.
+    func showPage(_ group: String, _ page: Int) {
+        let flow = self.flow
+        var state = self.state
+        state.turn(group, to: page, mirroring: true, flow: flow)
+        self.state = state
+    }
+
+    /// Shows a hidden item, or hides a shown one; for a form NullPlayer's window stands for
+    /// (`AIMPSkinDataflow.standIn`), opens or closes that window.
+    func toggle(_ item: String) {
+        if let stand = flow.standIn(for: item) { return perform(.action(stand.opens)) }
+        setVisible(item, flow.value(item, "Visibility") == 0)
+    }
+
+    /// Shows or hides a form or item over its bindings (`AIMPSkinState.override`).
+    func setVisible(_ name: String, _ visible: Bool) { setVisible([(name, visible)]) }
+
+    /// Shows or hides several forms or items as one change, each over its bindings as they stood
+    /// before it.
+    func setVisible(_ changes: [(name: String, visible: Bool)]) {
+        guard !changes.isEmpty else { return }
+        let flow = self.flow
+        var state = self.state
+        for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
+        self.state = state
+    }
+}
+
+/// One window's gauges, eased toward their values at the skin's reaction speeds, per thirtieth of a
+/// second gone by; while not playing they show their values as they are.
+struct AIMPSkinGauges {
+    /// A gauge's value in a frame and how fast it may rise and fall toward it, in its units per
+    /// thirtieth of a second (`AIMPSkinFrame.gauges`).
+    typealias Gauge = (value: Double, up: Double, down: Double)
+
+    private(set) var levels: [AIMPSkinControl.ID: Double] = [:]
+    /// The clock they were last eased at.
+    private var clock: Double?
+
+    mutating func ease(_ gauges: [AIMPSkinControl.ID: Gauge], playing: Bool, clock: Double) {
+        defer { self.clock = clock }
+        guard playing, !gauges.isEmpty else { return levels = [:] }
+        let steps = min(10, max(0, (clock - (self.clock ?? clock)) * 30))
+        var eased: [AIMPSkinControl.ID: Double] = [:]
+        for (id, gauge) in gauges {
+            let level = levels[id] ?? gauge.value
+            eased[id] = level + min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
+        }
+        levels = eased
+    }
+}

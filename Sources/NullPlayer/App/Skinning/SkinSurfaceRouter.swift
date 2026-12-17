@@ -15,8 +15,8 @@ enum SkinSurface: CaseIterable {
 /// the fallback for every surface `drawsSurface` answers false for.
 ///
 /// One conformer per family, picked by `WindowManager.skinSurfaceRouter`'s switch on the family:
-/// `.wal`'s `WinampModernSurfaceCoordinator`, `.wmz`'s `WMPSkinSurfaceRouter` and Sonique's controller
-/// (its navigator drawer is its equaliser).
+/// `.wal`'s `WinampModernSurfaceCoordinator`, `.wmz`'s `WMPSkinSurfaceRouter`, Sonique's controller
+/// (its navigator drawer is its equaliser) and AIMP's (the skin's own playlist and library forms).
 protocol SkinSurfaceRouter {
     /// Whether the skin draws this surface itself, so NullPlayer must not open its own window for it.
     func drawsSurface(_ surface: SkinSurface) -> Bool
@@ -38,4 +38,11 @@ protocol SkinSurfaceRouter {
 extension SkinSurfaceRouter {
     func toggleClosesSurface(_ surface: SkinSurface) -> Bool { true }
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool { false }
+}
+
+/// A router whose skin draws a library browser the Plex browser's tabs and History also set: the
+/// browse mode lives in the skin's browser, so `WindowManager.plexBrowserBrowseMode` goes through it.
+/// Only the routers that draw one conform; `libraryBrowseMode` is nil while the skin draws none.
+protocol SkinLibraryBrowseProviding: AnyObject {
+    var libraryBrowseMode: Int? { get set }
 }

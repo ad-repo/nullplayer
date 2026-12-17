@@ -59,6 +59,15 @@ class EmbeddedLibraryBrowserSurface {
     func applyStyle(_ style: SkinnedSurfaceStyle) {
         guard !isTornDown else { return }
         browser.applyStyle(style)
+        // The browser leaves its tab row unpainted, and over a skin it covers more than the lists:
+        // Bliss Dark SMod's bare pane above its tree showed there as a dark box. Solid in the lists' colour.
+        view.layer?.backgroundColor = style.background.cgColor
+    }
+
+    /// Points the host adds to each row (an AIMP skin's row spacing), before content scale.
+    func applyRowPadding(_ points: CGFloat) {
+        guard !isTornDown else { return }
+        browser.embeddedRowPadding = max(0, points)
     }
 
     func applyContentScale(_ scale: CGFloat) {

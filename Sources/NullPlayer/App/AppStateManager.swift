@@ -897,7 +897,7 @@ class AppStateManager {
         if runningMode == .wmp {
             (wm.mainWindowController as? WMPMainWindowController)?.reloadSelectedSkin()
         }
-        (wm.mainWindowController as? any SingleCanvasMainWindow)?.reloadSelectedSkin()
+        (wm.mainWindowController as? any SkinFileMainWindow)?.reloadSelectedSkin()
         
         // Restore audio output device
         if let deviceUID = state.selectedOutputDeviceUID {
@@ -995,8 +995,13 @@ class AppStateManager {
                 // Restore browse mode after the browser window is shown and view is ready
                 if let browseMode = savedBrowseMode {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        wm.plexBrowserBrowseMode = browseMode
-                        NSLog("AppStateManager: Restored browser browse mode: %d", browseMode)
+                        // A skin still holding the library open (AIMP, until it loads) holds the mode
+                        // with it, after the held open.
+                        let restore = {
+                            wm.plexBrowserBrowseMode = browseMode
+                            NSLog("AppStateManager: Restored browser browse mode: %d", browseMode)
+                        }
+                        if wm.skinSurfaceRouter?.deferUntilSkinLoads(.library, restore) != true { restore() }
                     }
                 }
             } else {
@@ -1318,7 +1323,7 @@ class AppStateManager {
             controller.restoreFrame(correctedMainFrame ?? NSRectFromString(frameString),
                                     skinName: state.wmpSkinName, viewID: state.wmpViewID)
         } else if let frameString = state.mainWindowFrame,
-                  let controller = wm.mainWindowController as? any SingleCanvasMainWindow {
+                  let controller = wm.mainWindowController as? any SkinFileMainWindow {
             // The face or skin decides the size; the saved frame places its top-left.
             controller.restoreFrame(correctedMainFrame ?? NSRectFromString(frameString))
         } else if let frameString = state.mainWindowFrame,

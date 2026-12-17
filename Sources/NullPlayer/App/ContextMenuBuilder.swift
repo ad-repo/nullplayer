@@ -17,7 +17,7 @@ class ContextMenuBuilder {
     /// decision, not a default*.
     static func supportsSkinnedAuxiliaryWindows(for mode: PlayerUIMode) -> Bool {
         switch mode.controllerFamily {
-        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .cube: return true
+        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
         }
     }
     
@@ -49,6 +49,10 @@ class ContextMenuBuilder {
             menu.addItem(shuffleItem)
             menu.addItem(NSMenuItem.separator())
         }
+
+        // The signal processing options, as in the Playback menu, in every family.
+        menu.addItem(buildEffectsMenuItem())
+        menu.addItem(NSMenuItem.separator())
 
         // Output Devices submenu
         if includeOutputDevices {
@@ -92,6 +96,8 @@ class ContextMenuBuilder {
         minimizeAll.target = MenuActions.shared
         menu.addItem(minimizeAll)
         menu.addItem(NSMenuItem.separator())
+
+        addRecordingMenu(to: menu)
 
         // Quit
         let exit = NSMenuItem(title: "Quit", action: #selector(MenuActions.exit), keyEquivalent: "")
@@ -240,11 +246,9 @@ class ContextMenuBuilder {
         menu.addItem(alwaysOnTop)
 
         // Where NullPlayer's own windows open: the classic width, or the width of whatever player
-        // the skin draws. A default only — a size saved for the skin still wins. `.wal` and `.wmz`
-        // only: Classic and Original always match (`nativeWindowDefaultWidth`). Not the cube, whose
-        // window is its turning square rather than a player.
-        let family = wm.uiMode.controllerFamily
-        if family == .winampModern || family == .wmp {
+        // the skin draws. A default only — a size saved for the skin still wins
+        // (`PlayerUIControllerFamily.offersMatchMainWindowWidth`).
+        if wm.uiMode.controllerFamily.offersMatchMainWindowWidth {
             let matchWidth = NSMenuItem(title: "Match Main Window Width", action: #selector(MenuActions.toggleMatchMainWindowWidth), keyEquivalent: "")
             matchWidth.target = MenuActions.shared
             matchWidth.state = wm.matchesMainWindowWidth ? .on : .off
@@ -308,6 +312,7 @@ class ContextMenuBuilder {
                                   action: #selector(MenuActions.toggleWinampModernSkinMenuEntry(_:)),
                                   keyEquivalent: "")
             item.target = MenuActions.shared
+            item.tag = WindowToggleItem.tag
             item.representedObject = entry.target
             item.state = entry.isOn ? .on : .off
             item.isEnabled = entry.isEnabled
@@ -349,6 +354,8 @@ class ContextMenuBuilder {
 
         menu.addItem(NSMenuItem.separator())
 
+        addRecordingMenu(to: menu)
+
         let rememberState = NSMenuItem(title: "Save State on Quit", action: #selector(MenuActions.toggleRememberState), keyEquivalent: "")
         rememberState.target = MenuActions.shared
         rememberState.state = AppStateManager.shared.isEnabled ? .on : .off
@@ -361,6 +368,14 @@ class ContextMenuBuilder {
 
         menu.autoenablesItems = false
         return menu
+    }
+
+    /// Recording ▸ and a separator, in the one family with a Record key (AIMP's `acPlayerRadioCapture`):
+    /// the player's context menu and the menu bar's Playback menu both carry it.
+    private static func addRecordingMenu(to menu: NSMenu) {
+        guard WindowManager.shared.uiMode.controllerFamily.hasRecordKey else { return }
+        menu.addItem(MainActor.assumeIsolated { AudioRecorderUI.settingsMenuItem() })
+        menu.addItem(NSMenuItem.separator())
     }
 
     // MARK: - Sleep Timer Submenu
@@ -740,6 +755,7 @@ class ContextMenuBuilder {
 
     private static func buildWindowItem(_ title: String, visible: Bool, action: Selector, enabled: Bool = true) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.tag = WindowToggleItem.tag
         item.target = MenuActions.shared
         item.state = visible ? .on : .off
         item.isEnabled = enabled
@@ -865,6 +881,9 @@ class ContextMenuBuilder {
         }
         if AppCapabilities.supports(.soniqueSkinMode) {
             uiMenu.addItem(skinFamilyItem(.sonique, menu: buildSoniqueSkinsMenu()))
+        }
+        if AppCapabilities.supports(.aimpSkinMode) {
+            uiMenu.addItem(skinFamilyItem(.aimp, menu: buildAIMPSkinsMenu()))
         }
         if AppCapabilities.supports(.cubeMode) {
             uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.familyMenu()))
@@ -1231,56 +1250,16 @@ class ContextMenuBuilder {
         gaplessItem.state = engine.gaplessPlaybackEnabled ? .on : .off
         optionsMenu.addItem(gaplessItem)
         
-        let normalizeItem = NSMenuItem(title: "Volume Normalization", action: #selector(MenuActions.toggleVolumeNormalization), keyEquivalent: "")
-        normalizeItem.target = MenuActions.shared
-        normalizeItem.state = engine.volumeNormalizationEnabled ? .on : .off
-        optionsMenu.addItem(normalizeItem)
+        // Everything that processes the signal: EQ Profiles, SRS, tuning, speed, normalization and the
+        // sound effects.
+        optionsMenu.addItem(buildEffectsMenuItem())
 
-        // Lets an AI client drive the player (`skills/mcp-server`). Off by default.
-        optionsMenu.addItem(mcpServerItem())
-        optionsMenu.addItem(analysisIndexItem())
-
-        // Reference Tuning submenu
-        let tuningRoot = NSMenuItem(title: "Reference Tuning", action: nil, keyEquivalent: "")
-        tuningRoot.submenu = buildReferenceTuningMenu()
-        if engine.isAnyCastingActive {
-            tuningRoot.isEnabled = false
-            tuningRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(tuningRoot)
-
-        // Playback Speed submenu
-        let speedRoot = NSMenuItem(title: "Playback Speed", action: nil, keyEquivalent: "")
-        speedRoot.submenu = buildPlaybackSpeedMenu()
-        if engine.isAnyCastingActive {
-            speedRoot.isEnabled = false
-            speedRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(speedRoot)
-
-        // Balance submenu
-        let balanceRoot = NSMenuItem(
-            title: "Balance: \(balanceDisplayName(engine.balance))",
-            action: nil,
-            keyEquivalent: ""
-        )
-        balanceRoot.submenu = buildBalanceMenu()
+        let balanceRoot = submenuItem("Balance: \(balanceDisplayName(engine.balance))", buildBalanceMenu())
         if engine.isAnyCastingActive {
             balanceRoot.isEnabled = false
             balanceRoot.toolTip = "Not available while casting"
         }
         optionsMenu.addItem(balanceRoot)
-
-        // SRS submenu: WOW Effect, TruBass and Headphones
-        let srsRoot = NSMenuItem(title: "SRS", action: nil, keyEquivalent: "")
-        srsRoot.submenu = buildSRSMenu()
-        if engine.isAnyCastingActive {
-            srsRoot.isEnabled = false
-            srsRoot.toolTip = "Not available while casting"
-        }
-        optionsMenu.addItem(srsRoot)
-
-        MainActor.assumeIsolated { optionsMenu.addItem(EQProfileMenu.playbackOptionsItem(castingActive: engine.isAnyCastingActive)) }
 
         optionsMenu.addItem(NSMenuItem.separator())
 
@@ -4200,16 +4179,19 @@ class MenuActions: NSObject {
     @objc func setSRSWOWLevel(_ sender: NSMenuItem) {
         guard let level = sender.representedObject as? Double else { return }
         WindowManager.shared.audioEngine.wmpWOWController.setMenuLevel(level, wow: true)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     @objc func setSRSTruBassLevel(_ sender: NSMenuItem) {
         guard let level = sender.representedObject as? Double else { return }
         WindowManager.shared.audioEngine.wmpWOWController.setMenuLevel(level, wow: false)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     @objc func toggleSRSHeadphones() {
         let srs = WindowManager.shared.audioEngine.wmpWOWController
         srs.setSpeakerSize(srs.speakerSize == 0 ? 1 : 0)
+        NotificationCenter.default.post(name: .srsSettingsDidChange, object: nil)
     }
 
     // MARK: - Reference Tuning

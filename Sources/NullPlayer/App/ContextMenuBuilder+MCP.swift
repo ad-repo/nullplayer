@@ -1,6 +1,6 @@
 import AppKit
 
-/// The MCP Server switch, in the Options menu and the app menu. The MCP server is its own concern
+/// The MCP Server switch and the Model Analysis Index, in the app menu (nullPlayer ▸) only. The MCP server is its own concern
 /// (`skills/mcp-server`); the menu only shows and flips it, so the builder file stays about menus.
 extension ContextMenuBuilder {
     static let mcpServerItemTitle = "MCP Server"

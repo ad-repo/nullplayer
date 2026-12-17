@@ -469,6 +469,12 @@ func setEQBand(_ band: Int, gain: Float) {
 }
 ```
 
+The whole-EQ setters (`setEQEnabled`, `setPreamp`, `setClassicEQ`, so presets) post
+`.eqChangedOutsideEqualizer` with the engine as its object, so everything showing the EQ follows a
+change made anywhere else, stopped or not: the Equalizer windows reload their sliders, and an AIMP
+skin's EQ key, sliders and curve redraw (`AIMPSkinAudioEngineHost`, which observes its own engine).
+`setEQBand` does not post: the slider being dragged already shows it.
+
 ## Reference Tuning and Playback Speed
 
 Reference Tuning shifts playback pitch by a precise cents offset to retune content from one reference frequency to another (e.g. A=440 → A=432). It is implemented as a shared `PitchTuningController` (`Audio/PitchTuningController.swift`) that owns the local `AVAudioUnitTimePitch` node and creates one configured streaming pitch node per AudioStreaming player. This keeps the primary and Sweet Fades crossfade streaming graphs independent while driving all nodes from the same state.
@@ -477,7 +483,7 @@ Playback Speed is also owned by `PitchTuningController`, but it is a tempo/time-
 
 ### Graph placement
 
-Local graph: `playerNode + crossfadePlayerNode → mixerNode → profileNode → localPitchNode → eqNode → WOW → mainMixerNode` (the profile node is `eq-profiles`'). Placing the pitch node **after** the mixer means a single node handles both the primary and crossfade players, and the spectrum tap on `mixerNode` keeps capturing pre-pitch (source) frequencies — the analyzer shows the source content's spectrum, not the shifted output. This is a deliberate trade-off; moving the tap onto `localPitchNode` would invert it.
+Local graph: `playerNode + crossfadePlayerNode → mixerNode → profileNode → localPitchNode → eqNode → sound effects → WOW → mainMixerNode` (the profile node is `eq-profiles`'). Placing the pitch node **after** the mixer means a single node handles both the primary and crossfade players, and the spectrum tap on `mixerNode` keeps capturing pre-pitch (source) frequencies — the analyzer shows the source content's spectrum, not the shifted output. This is a deliberate trade-off; moving the tap onto `localPitchNode` would invert it.
 
 Streaming graph: each `StreamingAudioPlayer` receives its own node from `PitchTuningController.makeStreamingPitchNode()` and attaches it between the profile node and the EQ node, the same place as the local chain (AudioStreaming wires custom nodes in attach order). These streaming pitch nodes only carry Reference Tuning cents: they always keep `node.rate = 1.0`. Streaming tempo is applied through AudioStreaming's own private `rateNode` via `StreamingAudioPlayer.rate` / `AudioPlayer.rate`. This avoids double-applying rate when Reference Tuning and Playback Speed are used together.
 
@@ -520,11 +526,26 @@ Casting paths (Sonos / Chromecast / DLNA) hand the remote renderer a stream URL 
 
 ## WMP WOW and TruBass
 
-**Playback Options ▸ SRS** (and a `.wmz`'s SRS controls) drive an optional stereo butterfly and bass
+**Playback ▸ Effects ▸ SRS** (and a `.wmz`'s SRS controls) drive an optional stereo butterfly and bass
 enhancement stage after EQ/tuning in both audio pipelines. Read [the design and implementation reference](../wmp-skin-guide/reference/audio-enhancements.md)
 before changing `WMPWOWAudioUnit`, `WMPTruBassDSP`, or their graph integration. The controller follows
 Reference Tuning’s per-player node ownership. It is app-wide in every skin family and persists in
 UserDefaults (`srsEnabled`, `srsWOWLevel`, `srsTruBassLevel`, `srsSpeakerSize`).
+
+## Sound effects: echo, reverb, flanger, chorus
+
+**Playback ▸ Effects** (`ContextMenuBuilder+Effects.swift`) and an AIMP skin's effect knobs drive
+`SoundEffectsController` (`Audio/SoundEffects.swift`), one app-wide setting in every skin family,
+persisted as JSON under `soundEffects`. Its nodes sit between the EQ and WOW in both pipelines, in
+signal order: `ModulationAudioUnit` (the flanger, then the chorus: `ModulatedDelayKernel`, a delay
+line swept by a slow sine, 1 ms + depth for the flanger with feedback, 15 ms + depth for the chorus
+with none and the right channel a quarter cycle behind), Apple's `AVAudioUnitDelay` (echo, its
+repeats low-passed at 6 kHz) and `AVAudioUnitReverb` (a factory preset). Each comes from an
+`AudioUnitFanout`, one local node and one per AudioStreaming player, as WOW's does; graph
+replacement makes fresh local nodes (`replaceLocalNodes`). An effect is heard while it is on, at its
+Mix: off, Apple's two are bypassed and the kernel skips its line, so the chain is the dry signal
+sample for sample (`SoundEffectsTests`). A reverb's preset is reloaded only when its room changes,
+not on every turn of a knob. VLC's video audio bypasses both engines, as for the EQ.
 
 ## Spectrum Analyzer
 
@@ -756,6 +777,46 @@ For a screen-only audio defect, read `skills/testing/SKILL.md` and `skills/winam
 HTTP/HTTPS URLs with MP3, AAC, Ogg Vorbis
 
 **M4A Limitation:** Only "fast-start" optimized M4A files supported. Non-optimized M4A (moov atom at end) will fail. Fix with: `ffmpeg -i input.m4a -movflags +faststart output.m4a`
+
+## Recording (`AudioRecorder`)
+
+AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever the app plays.
+- **Capture point:** a `ProcessAudioTap(role: .recording)` (unmuted) on the app's own output, so the local
+  engine, the streaming engine and VLC's video audio are all heard after the EQ, pitch and WOW.
+  Tapping an engine instead cannot reach video. Casting stops local audio, so nothing is recorded
+  then; a pause records silence.
+- **Line level:** the tap hears the signal after the volume, so each buffer is multiplied by
+  `AudioRecorder.gain(forVolume:video:)`: 1/volume for both engines, 1/volume³ while a video plays,
+  as VLC applies its volume cubed (measured with a tone; the local engine and a stream recorded
+  identically at 100/40/20% and 60/30%). The volume counts as no lower than 0.05 and is polled at
+  20 Hz, through the `gain` closure the caller of `toggle(gain:report:)` supplies (AIMP's host): the
+  recorder reads no window state itself. At 0 or muted the recording is silence.
+- **File:** a float CAF in `AudioRecorder.folder` (`recording.folder`, else
+  `~/Music/NullPlayer Recordings/`), written by `ExtAudioFileWriteAsync` (primed off the IO
+  thread). Stop encodes it with ffmpeg to `RecordingFormat.saved` (`recording.format`) through
+  `RecordingEffects.saved` and deletes the CAF, then hands the outcome to the caller's `report`
+  (`AudioRecorder.Event`: not started, kept as CAF, encoded). `AudioRecorderUI.present` shows it:
+  an alert, or `RipTagsPanel` with its Add to Library box. Without ffmpeg, or if it fails, the CAF
+  is kept and the alert says where. A quit leaves the CAF.
+- **Threads:** the IO proc retains a `RecordingWriter` (file, gain, scratch buffers, first write
+  error, behind one lock it holds through each write), never the `RecordingSession`, so nothing it
+  touches is freed under it whatever order the HAL stops and destroys in; `finish()` takes the file
+  out under the lock before closing it. The gain is set before the tap starts, so no buffer is
+  written at the wrong level.
+- **Failures:** `ExtAudioFileWriteAsync` and the close report errors late; the first is kept. The
+  50 ms timer stops a failed recording (the Record key goes dark) and reports
+  `Event.failed`: "Recording Incomplete", the partial CAF kept, not encoded.
+- **Names:** `Recording yyyy-MM-dd HH.mm.ss.SSS`, to the millisecond, so two starts never share a
+  CAF; the encoded file keeps the name.
+- **Who ends it:** Record again, the user's Stop, leaving AIMP mode, or a quit (left as CAF). A
+  skin script's or timer's Stop stops playback but not a recording (`AIMPSkinRuntime.perform(_:byUser:)`).
+- **Effects** (`RecordingEffects`, ffmpeg filters only, no new dependency): Cassette Effect at
+  three strengths (head bump, low-pass at 15/12.5/9 kHz, tanh soft clip, `vibrato` wow at 0.6 Hz
+  and flutter at 7 Hz, pink hiss about 71/65/57 dB down mixed in as a second `lavfi` input), and
+  Remove Hiss (`afftdn`, 6/12/24 dB), which runs first. Every setting is encoded through real
+  ffmpeg in `AudioRecorderTests`. The settings menu is `AudioRecorderUI.settingsMenuItem()`;
+  `ContextMenuBuilder.addRecordingMenu` puts it in the player menu and the menu bar's Playback menu,
+  gated there once on `controllerFamily == .aimp`.
 
 ## Playback Reporters
 

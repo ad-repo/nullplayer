@@ -250,6 +250,7 @@ class StreamingAudioPlayer {
         ),
         profileNode: AVAudioUnitEffect? = nil,
         pitchNode: AVAudioUnitTimePitch? = nil,
+        soundEffectNodes: [AVAudioUnitEffect] = [],
         wowNode: AVAudioUnitEffect? = nil
     ) {
         self.eqConfiguration = eqConfiguration
@@ -272,11 +273,12 @@ class StreamingAudioPlayer {
         balanceNode.outputVolume = 1.0
 
         // AudioStreaming chains custom nodes in attach order, so this array IS the signal path:
-        // balance → EQ profile → pitch → EQ → WMP enhancements, matching the local chain
+        // balance → EQ profile → pitch → EQ → sound effects → WMP enhancements, matching the local chain
         // (`AudioEngine.localEffectChain`). AudioStreaming's own private `rateNode`
         // (AVAudioUnitTimePitch) is bypassed while player.rate == 1.0, so the Reference Tuning
         // pitch node does not stack two active time-pitch units in normal playback.
-        player.attach(nodes: [balanceNode, profileNode, pitchNode, eqNode, wowNode].compactMap { $0 })
+        let chain: [AVAudioNode?] = [balanceNode, profileNode, pitchNode, eqNode] + soundEffectNodes + [wowNode]
+        player.attach(nodes: chain.compactMap { $0 })
 
         // Set up spectrum analysis
         setupSpectrumAnalyzer()

@@ -17,7 +17,7 @@ extension MCPTools {
     private static var notBuilt: String {
         AnalysisIndexSync.running != nil
             ? "The Model Analysis Index is still syncing your libraries. Try again in a minute."
-            : "Nothing in the Model Analysis Index yet: Options ▸ Model Analysis Index ▸ Sync Now."
+            : "Nothing in the Model Analysis Index yet: nullPlayer ▸ Model Analysis Index ▸ Sync Now."
     }
 
     /// The collection in four lines.

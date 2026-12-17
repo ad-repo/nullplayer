@@ -228,19 +228,23 @@ on drive(argv, targetPid)
 
       else if act is "current" then
         -- The checked skin in a submenu: which skin a mode switch landed on. Every family submenu
-        -- lists its skins after its last divider (`buildSkinFamilyMenu`), so only that block is
-        -- read: options above it are checked too, such as "Reimport ClassicPro Engine...".
+        -- lists its skins after the divider that follows "Group Skins Alphabetically"
+        -- (`buildSkinFamilyMenu`), in one or more sections (Original's, then Metal's), so only
+        -- those are read: options above them are checked too, such as "Reimport ClassicPro Engine...".
         set subName to item 3 of argv
         set sm to menu 1 of menu item subName of menu 1 of menu bar item "Skins" of menu bar 1
         set {nms, mks, places} to my familyItems(sm)
         set found to ""
+        set afterToggle to false
+        set inSkins to false
         repeat with i from 1 to count of nms
           set nm to item i of nms
           if nm is missing value or nm is "" then
-            set found to ""
+            if afterToggle then set inSkins to true
           else
+            if nm is "Group Skins Alphabetically" then set afterToggle to true
             set mk to item i of mks
-            if mk is not missing value and mk is not "" then set found to nm
+            if inSkins and mk is not missing value and mk is not "" then set found to nm
           end if
         end repeat
         return found

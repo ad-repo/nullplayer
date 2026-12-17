@@ -26,7 +26,6 @@
 # on exit, so the run leaves no sizes behind; the installed app is never touched.
 cd "$(dirname "$0")/../../.." || exit 1
 WH=skills/app-control/scripts/winhelper
-MA=skills/app-control/scripts/menu.applescript
 A=${1:-Ice}; B=${2:-anemone}
 LOG=/tmp/np-size-isolation.log
 BASE=$(mktemp -t np-size-isolation-defaults).plist
@@ -61,10 +60,14 @@ stored() {  # the interior saved for the analyser under a `.wmz` skin, as WxH, o
     | tr -d ' ;\n' | sed -E 's/.*h=([0-9.]+).*w=([0-9.]+).*/\2x\1/; s/^\{\}$//' | grep . || echo none
 }
 all_keys() { defaults read NullPlayer 2>/dev/null | grep -o '"hostedInteriorSize3[^"]*"' | sort | tr '\n' ' '; }
-open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2!=0' | grep -c .; }
+# Menus only (the pop-up menu layer, 101): a skin's own floating window is not a menu (cPro's
+# 219x80 layer-3 window opens about 3 s after the skin loads).
+open_menus() { $WH windows --pid "$PID" | awk -F'\t' '$2==101' | grep -c .; }
 check_no_menu() { check "$1: menus left open" "$(open_menus)" 0; }
 
-spectrum_item() { osascript $MA windowitems "$PID" | awk -F'|' -v f="$1" '$2=="Spectrum Analyzer"{print $f}'; }
+# The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.
+. skills/app-control/scripts/lib/mcp.sh
+spectrum_open() { mcp window '{"filter":"current"}' 2>/dev/null | grep -q '✓ Spectrum Analyzer$'; }
 size_of() { echo "$ROW" | awk -F'\t' '{print $5"x"$6}'; }
 main_row() { $WH windows --pid "$PID" | awk -F'\t' '$2==0 && ($8=="NullPlayer" || $8 ~ /^NullPlayer — /)' | head -1; }
 
@@ -72,11 +75,11 @@ main_row() { $WH windows --pid "$PID" | awk -F'\t' '$2==0 && ($8=="NullPlayer" |
 # window — every other window is closed — so no per-mode title is assumed.
 analyser() {
   local others
-  if [ "$(spectrum_item 4)" != "1" ]; then
-    osascript $MA toggle "$PID" "$(spectrum_item 1)" "Spectrum Analyzer" >/dev/null || die "Spectrum Analyzer toggle"
+  if ! spectrum_open; then
+    mcp window '{"name":"Spectrum Analyzer","show":true}' >/dev/null || die "Spectrum Analyzer toggle"
     sleep 5
   fi
-  [ "$(spectrum_item 4)" = "1" ] || die "the Spectrum Analyzer did not open"
+  spectrum_open || die "the Spectrum Analyzer did not open"
   others=$($WH windows --pid "$PID" | awk -F'\t' '$2==0 && $8!="NullPlayer" && $8 !~ /^NullPlayer — /')
   [ "$(echo "$others" | grep -c .)" = "1" ] || die "expected exactly one window besides the player, got: $(echo "$others" | cut -f1,5,6 | tr '\n' ' ')"
   ROW=$others; ANA=$(echo "$ROW" | cut -f1)
@@ -97,8 +100,10 @@ resize_analyser() {
   analyser
 }
 
-switch_skin() { osascript $MA skin "$PID" "Media Player" "$1" >/dev/null || die "Skins > Media Player > $1"; sleep 8; }
-switch_mode() { osascript $MA mode "$PID" "$1" >/dev/null || die "Skins > $1 > Switch to"; sleep 10; }
+# A skin pick returns once the skin has loaded; a family switch returns before the family's own
+# skin has, so it keeps its wait.
+switch_skin() { mcp_pick_row "Media Player" "$1" >/dev/null || die "Skins > Media Player > $1"; sleep 2; }
+switch_mode() { mcp_family "$1" >/dev/null || die "Skins > $1 > Switch to"; sleep 10; }
 
 echo "== launch $A"
 skills/app-control/scripts/launch.sh "$A.wmz" --log "$LOG" | tail -1 | grep -q PASS || die "launch $A"
@@ -106,7 +111,7 @@ PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "n
 # Start from nothing saved for either skin, so every expectation below is this run's own.
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$A").SpectrumWindow" 2>/dev/null
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$B").SpectrumWindow" 2>/dev/null
-osascript $MA closeaux "$PID" >/dev/null
+mcp_windows_off >/dev/null
 analyser; A_DEFAULT=$(size_of)
 echo "      $A default: $A_DEFAULT"
 resize_analyser; A_RESIZED=$(size_of)

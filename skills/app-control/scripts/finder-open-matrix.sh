@@ -6,7 +6,7 @@
 #   skills/app-control/scripts/finder-open-matrix.sh [--family f[,f…]] [--scenario n[,n…]]
 #                                                    [--out <dir>] [--no-build] [--keep]
 #
-# Families: classic modern metal wal wmz audion sonique (default: all).
+# Families: classic modern metal wal wmz audion sonique aimp (default: all).
 # Scenarios:
 #   0  registry: which registered com.nullplayer.app copy LaunchServices launches (nothing is launched)
 #   1  cold open, Remember State on, a different session saved
@@ -16,7 +16,7 @@
 #   5  type matrix (m4a flac ogg opus wav cue m3u pls): accepted, and a declared document type
 #   6  video (mp4 mov mkv): cold, warm, mixed with an mp3, and a declared document type
 #   7  cold into Compact Mode, then Compact Window
-# Default: classic 0-7; modern and metal 1 3 6 7; wal wmz audion sonique 1 3 6. An explicit
+# Default: classic 0-7; modern and metal 1 3 6 7; wal wmz audion sonique aimp 1 3 6. An explicit
 # --scenario applies to every selected family (0 runs once).
 #
 # Prints `PASS|FAIL <family> <row>: <evidence>` per row and `FINDER-OPEN MATRIX PASS|FAIL (p/n)`;
@@ -37,7 +37,7 @@ WH=$SCRIPTS/winhelper
 LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 D=NullPlayer
 
-FAMILIES="classic modern metal wal wmz audion sonique"
+FAMILIES="classic modern metal wal wmz audion sonique aimp"
 SCEN=""; OUT=""; BUILD=1; KEEP=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -147,6 +147,7 @@ family_setup() { # sets UIMODE, FAM_ENV, FAM_ARGS; writes what launch.sh writes,
     wmz)     UIMODE=wmp; defaults write $D wmpSkinName -string corona; defaults delete $D wmpSkinViewID 2>/dev/null ;;
     audion)  UIMODE=audion; FAM_ARGS=(-audionFacePath "$SUPPORT/AudionFaces/Black Bar") ;;
     sonique) UIMODE=sonique; defaults write $D soniqueSkinName -string BlueEyes ;;
+    aimp)    UIMODE=aimp; defaults write $D aimpSkinName -string 28_Kenwood_KX-800 ;;
     *) echo "finder-open-matrix: unknown family $FAM" >&2; exit 2 ;;
   esac
 }
@@ -159,6 +160,7 @@ family_confirmed() { # the skin-loaded evidence launch.sh's PASS table names
     wmz)     [ "$(defaults read $D wmpSkinName 2>/dev/null)" = corona ] && defaults read $D wmpSkinViewID >/dev/null 2>&1 ;;
     audion)  logged "AudionFace: loaded 'Black Bar'" ;;
     sonique) logged "SoniqueSkin: loaded 'BlueEyes.sgf'" ;;
+    aimp)    logged "AIMPSkin: loaded '28_Kenwood_KX-800.acs3'" ;;
   esac
 }
 default_scenarios() {

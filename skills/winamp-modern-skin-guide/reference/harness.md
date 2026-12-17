@@ -665,6 +665,7 @@ so the way to see what it did to them is a before/after capture across the whole
 **The baseline is the engine's previous guess, not Winamp**: a skin that moves may have been
 repaired as easily as broken, and each difference is classified against the skin's own artwork and
 script — `skin-subsystem-blueprint` § *A sweep diff is unclassified, not a regression* is the method.
+A sweep that comes back unusable is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
 `WINAMP_MODERN_WAL` takes a **directory** as well as a single archive (B72, 2026-08-30) and loops the
 corpus inside one invocation, the way `WINAMP_MODERN_DRAG_PROBE` always has. Measured over the 69 skins then installed: **69 skins in
 ~100 seconds**, against ~25 minutes for the shell loop it replaces.
@@ -727,7 +728,13 @@ run against the stored one) can only differ by noise, so it appends every differ
 <path>`) and invariant line (`inv <line>`) there. Every other `compare` lists those as `NOISE`, with
 their maxdelta, apart from the `DIFF`s. Take a `--fresh` noise run once per corpus change, not once per
 session. A noise image is still printed: a real change to one of those images reads as a much larger
-maxdelta than its noise. The interaction and motion sweeps have no `compare` and no noise file yet.
+maxdelta than its noise. The interaction and motion sweeps keep theirs as row keys in
+`runs/interaction/noise.txt` and `runs/motion/noise.txt` (the columns that name a row: skin..hit,
+skin..layout). A `--fresh` run stored over one with the same key appends every row that differs
+between the two (`wal_noise_record`), and `wal_fix_check.sh` prints the changed rows minus those
+(`diff.txt`) and the noise rows apart (`noise-diff.txt`, via `wal_noise_split`). An empty noise file
+means the comparison can't tell noise from change: plan one `--fresh` run up front, never a re-run
+after the fact.
 
 **Lifetime: one batch.** The run store is deleted when a batch closes (`skills/skin-intake`): the next admission changes the gold+silver set, so every stored key is dead, and the first `--fresh` compare of the new batch rebuilds the noise file.
 

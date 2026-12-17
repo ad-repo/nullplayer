@@ -19,7 +19,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "gaplessPlaybackEnabled", "getEQBand", "getPreamp", "initializeCastPlayback",
         "insertTracksAfterCurrent", "isAnyCastingActive", "isAudioCastRoutingActive",
         "isCastingActive", "isEQEnabled", "isHeadless", "isStreamingPlayback", "lastReportedTime",
-        "loadFiles", "loadFolder", "loadTracks", "magnitudesNeeded", "moveTrack", "moveTracks",
+        "loadFiles", "loadFolder", "loadTracks", "magnitudesNeeded", "matchingEQPreset", "moveTrack", "moveTracks",
         "next", "pause", "pauseCastPlayback", "pauseFadeEnabled", "play", "playNow", "playTrack",
         "playbackSpeed", "playlist", "previous", "readPlaybackSnapshot", "removeBeatConsumer",
         "removeFullStereoConsumer", "removeMagnitudesConsumer", "removeSpectrumConsumer",
@@ -32,7 +32,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",
         "tuningController", "upcomingIndices", "updateCastPosition", "videoTrackDidEnd", "volume",
-        "volumeNormalizationEnabled", "wmpWOWController"
+        "volumeNormalizationEnabled", "wmpWOWController", "soundEffectsController"
     ]
 
     /// Engine state the rest of the app reads but never writes. The engine's own changes to it also

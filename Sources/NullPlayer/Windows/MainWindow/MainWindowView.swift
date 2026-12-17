@@ -73,12 +73,12 @@ enum MainWindowVisMode: String, CaseIterable {
     static let originalDefaultsKey = "modernMainWindowVisMode"
 
     /// The running family's mode key; nil where the main window isn't a NullPlayer visualizer
-    /// (`.wal`, `.wmz`, Audion and Sonique draw their own, and hide the Main Window vis menu).
+    /// (`.wal`, `.wmz`, Audion, Sonique and AIMP draw their own, and hide the Main Window vis menu).
     static func defaultsKey(for family: PlayerUIControllerFamily) -> String? {
         switch family {
         case .classic: return classicDefaultsKey
         case .nullPlayerModern: return originalDefaultsKey
-        case .winampModern, .wmp, .audion, .sonique, .cube: return nil
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return nil
         }
     }
 }
@@ -1902,6 +1902,8 @@ class MainWindowView: NSView {
             }
             return
         }
+        // Any other chord with ⌘, ⌥ or ⌃ is no player key (`MainWindowKeys.isChord`).
+        if MainWindowKeys.isChord(event) { return super.keyDown(with: event) }
 
         if mainVisMode == .visClassicExact,
            let overlay = metalOverlay,

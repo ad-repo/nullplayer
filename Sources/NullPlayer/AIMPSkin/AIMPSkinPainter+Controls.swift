@@ -1,0 +1,260 @@
+import CoreGraphics
+import Foundation
+
+/// Keys, captions, sliders, digit strips and tabs, as the layout decided they look.
+extension AIMPSkinPainter {
+
+    /// Where a key's picture bigger than the key every way, with nothing to slice it by, is drawn:
+    /// not squeezed, but at its own size, AIMP 5.40 growing the key to it from the sides it is
+    /// anchored to, from its middle on a side anchored both ways or neither (Unsquareable's repeat
+    /// and shuffle: 31×31 frames on floating 13×13 keys, their 13-px glyphs filling them;
+    /// Telefunken Magnetophon 77's and Sharp GF-777's keys, grown right and down from their
+    /// top-left anchors). Nil for any other key, drawn into `rect`. The key's click targets use the
+    /// same rect, so a hit mask the picture's size maps onto the picture as drawn.
+    static func ownSizeRect(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        key.isKey ? ownSizeRect(control, image: image, in: rect) : nil
+    }
+
+    /// Where any other control's picture bigger than it every way, with nothing to slice it by, is
+    /// placed: at its own size, grown as a key's (`ownSizeRect(_:_:image:in:)`), so its mask, hit
+    /// targets and nested controls follow. AIMP 5.40 draws them whole: Antares' 206×206 speaker cones
+    /// on 16×16 animators, Pioneer RT-707's reel, 7themes' cover; Sharp GF-777's and Yupiter-203's
+    /// grown controls match AIMP's captures to the pixel. Unlike a key, one with no size is left as it is: AIMP was seen growing keys, not a 0×0
+    /// animator (Telefunken Magnetophon 77's `AnimatorLeft`, 1×1 frames).
+    static func ownSizeRect(placing control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        if case .key(let key) = control.kind, key.isKey { return nil }
+        return rect.isEmpty ? nil : ownSizeRect(control, image: image, in: rect)
+    }
+
+    private static func ownSizeRect(_ control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
+        guard let image, image.fill == .stretch, image.margins == .init(), image.drawnStretch == nil,
+              image.frameSize.width > rect.width, image.frameSize.height > rect.height else { return nil }
+        let size = image.frameSize, a = control.placement?.anchors ?? [1, 1, 0, 0]
+        func grown(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
+            near && !far ? low : far && !near ? high - length : (mid - length / 2).rounded(.down)
+        }
+        let x = grown(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
+        let y = grown(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
+        return CGRect(x: x, y: y, width: size.width, height: size.height)
+    }
+    /// A key, or a control drawn as one: its picture at `frame`, a panel's fill, its caption.
+    func drawKey(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, frame: Int, caption: String,
+                 glyphFirst: Bool, in rect: CGRect) {
+        // A panel's `Color` fills it under its picture (Unsquareable's light theme: a #DDDDDD panel
+        // over the whole customize window).
+        if key.fill != nil { canvas.fill(rect, argb: argb(key.fill)) }
+        // `glyphFirst`: its centred glyph at its left (`AIMPSkinLayout.Look.key`).
+        if glyphFirst, let image {
+            let size = image.frameSize
+            paint(image, in: CGRect(x: rect.minX, y: rect.midY - (size.height / 2).rounded(), width: size.width, height: size.height), frame: frame)
+        } else if let own = Self.ownSizeRect(control, key, image: image, in: rect) {
+            paint(image, in: own, frame: frame)
+        } else {
+            paint(image, in: rect, frame: frame)
+        }
+        guard key.showsText, !caption.isEmpty else { return }
+        let text = control.text, font = self.font(text.font)
+        // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays).
+        if key.role == .textDisplay, text.wraps {
+            canvas.draw(canvas.lines(caption, font: font, width: rect.width), font: font, in: rect, alignment: text.alignment)
+            return
+        }
+        // A key's caption sits in its picture's content margins, centred unless its `Alignment` says
+        // otherwise (FLAT DARK's text keys); a display's `Alignment` (`taCenter`, `taRightJustify`)
+        // places its text in its box; a running line scrolls what does not fit, a display ends it in "...".
+        let isButton = key.role == .button, running = key.role == .runningLine
+        let box = isButton ? image.map { $0.contentMargins.inset(rect) } ?? rect : rect
+        // A display sized to its text sets it past its picture's left content margin too (FLAT
+        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it).
+        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(max(0, image?.contentMargins.left ?? 0)) : 0
+        let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
+        canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
+                    centeredIn: alignment == .center ? box : nil,
+                    clippedTo: isButton ? nil : rect, overflow: running ? .scroll : key.role == .textDisplay ? .ellipsize : .clip,
+                    rightAligned: alignment == .right, alignedIn: isButton ? box : nil)
+    }
+
+    /// `places` frames of a digit strip (0–9 first), zero-padded, left to right, each overlapping
+    /// the last by `-indent`. A one-digit display of a one-frame image is a picture the value picks.
+    func drawDigits(_ image: AIMPSkinImage?, value: Double, digits: AIMPControlClass.Digits, in rect: CGRect) {
+        guard let image else { return }
+        let number = max(0, AIMPSkinFormat.integer(value))
+        let size = image.frameSize, indent = CGFloat(digits.indent), declared = min(digits.places ?? 0, Self.mostPlaces)
+        // No `Digits`: as many as the box holds, the number to the right, the places before it
+        // blank when the strip has a blank (TEAC CD-RW890's VOLUME and minutes: three in 57 px,
+        // 13 frames, the last blank); a counter's higher places roll off. A box one digit wide is a
+        // number label instead: it grows to the left of the box to hold the number (RealPlayer 11's
+        // "44 kHz" and "320 kbps", set against their labels).
+        let fits = Int((rect.width + indent) / max(1, size.width + indent))
+        let places = declared > 0 ? declared : fits <= 1 ? String(number).count : fits
+        let blank = declared > 0 ? nil : image.frameCount >= 13 ? 12 : image.frameCount == 11 ? 10 : nil
+        let text = String(String(number).suffix(places))
+        let padded = String(repeating: blank == nil ? "0" : " ", count: max(0, places - text.count)) + text
+        let overflow = declared > 0 ? 0 : CGFloat(max(0, places - max(1, fits))) * (size.width + indent)
+        for (i, character) in padded.enumerated() {
+            let x = rect.minX - overflow + CGFloat(i) * (size.width + indent)
+            paint(image, in: CGRect(x: x, y: rect.minY, width: size.width, height: size.height), frame: character.wholeNumberValue ?? blank ?? 0)
+        }
+    }
+
+    /// The most places a skin's `Digits` declares that a digit strip or time display pads to: a
+    /// `Digits` of a billion would pad a billion glyphs. Readouts declare a handful (GREEX's sleep
+    /// timer eight).
+    static let mostPlaces = 64
+
+    /// A 13-frame strip: digits 0–9, then the separator, the minus and a blank. `Digits` places show
+    /// the seconds as [-]MM:SS, right-aligned, `IndentBetweenDigits` apart (Denon's -4 packs six 20-px
+    /// glyphs into its 100-px box).
+    func drawTime(_ image: AIMPSkinImage?, seconds: Int, digits: AIMPControlClass.Digits, colons: Bool, in rect: CGRect) {
+        guard let image else { return }
+        // Eight places or more hold hours too (GREEX's sleep timer, `00:00:00`).
+        let text = (digits.places ?? 0) >= 8
+            ? String(format: "%02d:%02d:%02d", (seconds / 3600) % 100, (seconds / 60) % 60, seconds % 60)
+            : String(format: "%02d:%02d", (seconds / 60) % 100, seconds % 60)
+        let places = min(max(0, digits.places ?? text.count), Self.mostPlaces)
+        let glyphs = String(repeating: " ", count: max(0, places - text.count)) + text
+        let size = image.frameSize, step = size.width + CGFloat(digits.indent)
+        for (i, character) in glyphs.enumerated() {
+            let frame = character.wholeNumberValue ?? (character == ":" && colons ? 10 : character == "-" ? 11 : 12)
+            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * step, y: rect.minY, width: size.width, height: size.height), frame: frame)
+        }
+    }
+
+    /// A page selector's cells across from its left, the shown page's lit (its second frame).
+    func drawPageSelector(_ image: AIMPSkinImage?, count: Int, shown: Int, in rect: CGRect) {
+        guard let image else { return }
+        let size = image.frameSize
+        for i in 0..<count {
+            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * size.width, y: rect.minY, width: size.width, height: size.height),
+                  frame: i == shown ? 1 : 0)
+        }
+    }
+
+    /// The track's rating: its star picture (empty, lit, …) in each of `ratingCells`, lit up to the rating.
+    func drawRating(_ image: AIMPSkinImage?, rating: Int, indent: CGFloat, in rect: CGRect) {
+        guard let image else { return }
+        for (i, cell) in Self.ratingCells(star: image.frameSize, indent: indent, in: rect).enumerated() {
+            paint(image, in: cell, frame: i < rating ? 1 : 0)
+        }
+    }
+
+    /// Where a rating's stars go: five, `indent` apart (negative overlaps them), fewer if the strip
+    /// is too narrow, at least one. AIMP 5.40 draws MESS v1.1's 38-px stars at -10, five in 150 px,
+    /// and hm Touch's 12-px stars at 0, five in 60.
+    static func ratingCells(star: CGSize, indent: CGFloat, in rect: CGRect) -> [CGRect] {
+        let step = star.width + indent
+        let fits = step > 0 ? Int((rect.width + indent) / step) : 5
+        return (0..<min(5, max(1, fits))).map {
+            CGRect(x: rect.minX + CGFloat($0) * max(0, step), y: rect.minY, width: star.width, height: star.height)
+        }
+    }
+
+    /// A slider's track, its progress frame up to `fraction`, and its thumb there.
+    func drawSlider(_ slider: AIMPControlClass.Slider, image: AIMPSkinImage?, fraction: Double, thumb: AIMPSkinImage?, in rect: CGRect) {
+        // `SliderVertical`, or any slider turned upright (Kenwood KX-4520's EQ: `Orientation` oVertical).
+        let vertical = slider.isVertical
+        // A track drawn centred runs the slider's length at its own thickness (Unsquareable's
+        // customize sliders: a 10×5 line under a 350-px slider).
+        // Across it, the track's slice margins place it: equal ones centre it, a picture sliced only
+        // at its far side sits at the near edge. AIMP 5.40 draws Unsquareable's 36-px text-strip
+        // sliders (a 10×3 line sliced 0 above, 1 below) as a 1-px line at the strip's top, not
+        // through the track title, and its customize sliders (10×5, sliced 2 and 2) centred.
+        // A track sliced only along its length fills the slider across, as AIMP 5.40 drew a synthetic
+        // 40×8 track sliced 6 and 6 over a 20-px slider.
+        var lane = rect
+        let m = image?.margins ?? .init()
+        let (near, far) = vertical ? (CGFloat(m.left), CGFloat(m.right)) : (CGFloat(m.top), CGFloat(m.bottom))
+        let slicedAlongOnly = near + far == 0 && m != .init()
+        if let image, image.fill == .center, image.hasPixels, !slicedAlongOnly {
+            let thickness = vertical ? image.frameSize.width : image.frameSize.height
+            let share = near + far > 0 ? near / (near + far) : 0.5
+            let room = (vertical ? rect.width : rect.height) - thickness
+            let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
+            lane = vertical
+                ? CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
+                : CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
+            // Along it, the track is drawn as its picture fills (`AIMPSkinCanvas.paint`): by its columns
+            // or margins, else at its own size, centred. AIMP 5.40 keeps J.R ThunderStorm's 50-px seek
+            // track (columns 17 and 30) round-ended over its 218-px slider, and draws Unminable's volume
+            // glyph as a dot and three bars; stretched whole, the one tapered and the other smeared.
+            paint(image, in: lane)
+        } else {
+            paint(image, in: rect)
+        }
+        // A vertical slider fills from the bottom; its thumb, either way, rides inside the track, as
+        // a Windows trackbar's (Technics SL-1200's volume; Soot's 200-px seek-bar tail, whose bright
+        // end meets the playhead only so; AIMP Modern's volume thumb stays off its mute key at 0).
+        let filled = vertical
+            ? CGRect(x: rect.minX, y: rect.maxY - (rect.height * fraction).rounded(), width: rect.width, height: (rect.height * fraction).rounded())
+            : CGRect(x: rect.minX, y: rect.minY, width: (rect.width * fraction).rounded(), height: rect.height)
+        // The progress frame is the track's lit twin: revealed up to the value, never squeezed.
+        if let image, image.frameCount > 1, filled.width > 0, filled.height > 0 {
+            context.saveGState()
+            context.clip(to: filled)
+            // A centred track's lit frame runs its lane as the track does (Unsquareable's red line).
+            paint(image, in: lane, frame: 1)
+            context.restoreGState()
+        }
+        if let thumb { paint(thumb, in: AIMPSkinPainter.thumbRect(in: rect, thumb: thumb.frameSize, fraction: fraction, vertical: vertical)) }
+    }
+
+    /// Where a slider's thumb of size `s` sits in its track at `fraction`: across it centred, along
+    /// it over the track's length less its own (top for 1 when upright). A track shorter than its
+    /// thumb holds it still, centred: the travel, negative, ran it backwards (Loreen's EQ bands,
+    /// squeezed in a window opened too short, rose as their band fell).
+    static func thumbRect(in rect: CGRect, thumb s: CGSize, fraction: Double, vertical: Bool) -> CGRect {
+        let travel = vertical ? rect.height - s.height : rect.width - s.width
+        let along = travel >= 0 ? (travel * (vertical ? 1 - fraction : fraction)).rounded() : (travel / 2).rounded()
+        return vertical
+            ? CGRect(x: rect.minX + ((rect.width - s.width) / 2).rounded(), y: rect.minY + along, width: s.width, height: s.height)
+            : CGRect(x: rect.minX + along, y: rect.minY + ((rect.height - s.height) / 2).rounded(), width: s.width, height: s.height)
+    }
+
+    /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
+    /// its library), its tab lit.
+    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, caption: String, image: AIMPSkinImage?, in rect: CGRect) {
+        paint(image, in: rect)
+        let tabImage = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
+        let size = tabImage?.frameSize ?? CGSize(width: rect.width, height: 20)
+        let vertical = rect.height > rect.width
+        // A row of tabs: as wide as its caption needs, at least its picture.
+        let font = self.font(tabs.font)
+        let width = vertical ? rect.width : min(rect.width, max(size.width, canvas.width(caption, font: font) + 24))
+        // The tab at its picture's height, the control cutting off what runs past it: AIMP Modern
+        // v3.63's 35-px library tab in a 25-px control set 9 px above its row, its caption centred on
+        // the whole tab, in the part that shows.
+        let box = CGRect(x: rect.minX, y: rect.minY, width: width, height: vertical ? min(rect.height, size.height) : size.height)
+        context.saveGState()
+        context.clip(to: rect)
+        paint(tabImage, in: box, frame: (tabImage?.frameCount ?? 1) > 1 ? 1 : 0)
+        canvas.draw(caption, font: font, at: CGPoint(x: box.minX + 6, y: box.midY), centeredIn: box, clippedTo: box.intersection(rect))
+        context.restoreGState()
+    }
+
+    /// The playlist tabs: NullPlayer has the one playlist, its tab lit (the active frame, the
+    /// second), at the start of the row or the top of the column.
+    func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in rect: CGRect) {
+        paint(image, in: rect)
+        let tab = self.image(tabs.optionsPicture)
+        let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
+        let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
+        paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
+        let inner = tabs.offsets?.inset(box) ?? box
+        canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
+                    centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner)
+    }
+
+    /// A waveform as a column of a pixel's bar per point of `rect`, each its peak's height about
+    /// the middle: the part already `played` in `content`, the rest in it at two fifths.
+    func drawWaveform(_ peaks: [UInt16], played: Double, content: UInt32, rest: UInt32? = nil, in rect: CGRect) {
+        guard !peaks.isEmpty, rect.width >= 1, rect.height >= 1, AIMPSkinPolicy.isDrawable(rect.size) else { return }
+        let columns = Int(rect.width), split = rect.minX + rect.width * CGFloat(min(1, max(0, played)))
+        let faded = rest ?? (content & 0x00FF_FFFF) | (UInt32(Double(content >> 24) * 0.4) << 24)
+        for (column, peak) in WaveformDrawing.makeColumnAmplitudes(samples: peaks, pixelWidth: columns).enumerated() {
+            let peak = CGFloat(peak) / CGFloat(UInt16.max)
+            let height = max(1, (rect.height * peak).rounded())
+            let x = rect.minX + CGFloat(column)
+            canvas.fill(CGRect(x: x, y: rect.midY - height / 2, width: 1, height: height), argb: x < split ? content : faded)
+        }
+    }
+}

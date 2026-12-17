@@ -21,7 +21,7 @@ class EQView: NSView {
     private var isAuto = false
     
     /// Preamp value (-12 to +12)
-    private var preamp: Float = 0
+    private(set) var preamp: Float = 0
     
     /// Band values (-12 to +12)
     private(set) var bands: [Float] = Array(repeating: 0, count: 10)

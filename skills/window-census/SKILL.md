@@ -1,6 +1,6 @@
 ---
 name: window-census
-description: Measure where every NullPlayer sub-window opens and how big it is, per skin or across the whole skin corpus (Classic, Original, Original-Metal, .wal, .wmz), and report the findings — which windows open too large, off screen, or fail to close back. Use when asked to run the window census, baseline default window sizes, compare default sizes across skins or families, or check whether a sizing change moved any skin's defaults.
+description: Measure where every NullPlayer sub-window opens and how big it is, per skin or across the whole skin corpus (Classic, Original, Original-Metal, .wal, .wmz, Audion, AIMP), and report the findings — which windows open too large, off screen, or fail to close back. Use when asked to run the window census, baseline default window sizes, compare default sizes across skins or families, or check whether a sizing change moved any skin's defaults.
 ---
 
 # Window census
@@ -32,7 +32,8 @@ minute per skin**, so the full corpus takes 5–6 hours.
 
 State all of this in one message and wait for the user's go-ahead:
 
-- **Skin count and time estimate.**
+- **Skin count and time estimate.** A run that comes back unusable is not re-run until its cause is
+  fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
 - **It takes over the machine.** The script clicks the menu bar and raises the app for the whole run.
   The user should not use the mouse or keyboard meanwhile, or clicks land in the wrong app.
 - **It quits any running debug build**, including another session's. Name the pid if one is up

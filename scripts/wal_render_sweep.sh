@@ -102,6 +102,7 @@ capture() {
     local key
     key=$(wal_run_key "$list" "$rev") || exit 1
     wal_store_serve render "$key" "$out" "$fresh" "$rev" && return 0
+    source "$(dirname "$0")/lib/sweep_lock.sh"
 
     # The pair of passes is what is being compared, so an uncommitted difference between them is
     # exactly the thing this guard is for.

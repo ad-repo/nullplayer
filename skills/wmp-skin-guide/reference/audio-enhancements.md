@@ -42,7 +42,7 @@ in UserDefaults (`srsEnabled`, `srsWOWLevel`, `srsTruBassLevel`, `srsSpeakerSize
 constructs it with `.standard`; tests construct it without defaults. It does not reuse or overwrite
 graphic-EQ, tuning, or normalization preferences.
 
-**Playback Options ▸ SRS** is the app-wide surface: WOW Effect and TruBass level submenus (Off / 25 /
+**Playback ▸ Effects ▸ SRS** is the app-wide surface: WOW Effect and TruBass level submenus (Off / 25 /
 50 / 75 / 100) and a Headphones toggle (speaker 0 ↔ 1). A level shows Off unless `enabled` and above
 zero. Because one `enabled` flag gates both effects, `WMPWOWController.setMenuLevel` zeroes the
 other effect when a level is chosen while disabled, and the flag follows whether either level is

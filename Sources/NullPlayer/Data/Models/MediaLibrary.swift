@@ -41,6 +41,8 @@ struct LibraryTrack: Identifiable, Codable, Hashable {
 
     /// Transient — populated from `track_artists` table, not persisted via Codable.
     var artists: [(name: String, role: ArtistRole)] = []
+    /// Transient — read from the file's tags by `parseMetadata` (an AIMP skin shows it), not stored.
+    var publisher: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, url, title, artist, album, albumArtist, genre, year
@@ -690,7 +692,7 @@ class MediaLibrary {
         
         // Create track with metadata outside lock
         var track = LibraryTrack(url: url)
-        parseMetadata(for: &track)
+        LibraryMetadataReader.parseMetadata(for: &track)
         let signature = signatureFromFileSystem(url: url, fallbackFileSize: track.fileSize)
         
         var didAdd = false
@@ -1736,7 +1738,7 @@ class MediaLibrary {
                     }
                     track.fileSize = file.fileSize
                     autoreleasepool {
-                        self.parseMetadata(for: &track)
+                        LibraryMetadataReader.parseMetadata(for: &track)
                     }
                     let signature = self.signature(for: file)
                     metadataResultsQueue.sync {
@@ -2067,158 +2069,6 @@ class MediaLibrary {
         }
     }
 
-    // MARK: - Metadata Parsing
-
-    /// Parse metadata for a track using AVFoundation
-    private func parseMetadata(for track: inout LibraryTrack) {
-        let asset = AVAsset(url: track.url)
-        
-        // Get duration
-        track.duration = CMTimeGetSeconds(asset.duration)
-        
-        // Get file size if not already set by discovery.
-        if track.fileSize <= 0,
-           let attributes = try? FileManager.default.attributesOfItem(atPath: track.url.path) {
-            track.fileSize = attributes[.size] as? Int64 ?? 0
-        }
-        
-        // Parse common metadata
-        for format in asset.availableMetadataFormats {
-            let metadata = asset.metadata(forFormat: format)
-            
-            for item in metadata {
-                guard let key = item.commonKey?.rawValue else { continue }
-                
-                switch key {
-                case AVMetadataKey.commonKeyTitle.rawValue:
-                    if let title = item.stringValue, !title.isEmpty {
-                        track.title = title
-                    }
-                case AVMetadataKey.commonKeyArtist.rawValue:
-                    track.artist = item.stringValue
-                case AVMetadataKey.commonKeyAlbumName.rawValue:
-                    track.album = item.stringValue
-                case AVMetadataKey.commonKeyCreationDate.rawValue:
-                    if let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
-                        track.year = year
-                    }
-                default:
-                    break
-                }
-            }
-        }
-        
-        // Parse ID3 specific metadata
-        let id3Metadata = asset.metadata(forFormat: .id3Metadata)
-        for item in id3Metadata {
-            if let key = item.key as? String {
-                switch key {
-                case "TCON":  // Genre
-                    track.genre = item.stringValue
-                case "TIT1":  // Content group / grouping
-                    track.grouping = item.stringValue
-                case "TCOM":  // Composer
-                    track.composer = item.stringValue
-                case "COMM":  // Comment
-                    track.comment = item.stringValue
-                case "TBPM":  // BPM
-                    if let bpmString = item.stringValue {
-                        track.bpm = Int(bpmString)
-                    }
-                case "TKEY":  // Musical key
-                    track.musicalKey = item.stringValue
-                case "TCOP":  // Copyright
-                    track.copyright = item.stringValue
-                case "TSRC":  // ISRC
-                    track.isrc = item.stringValue
-                case "TRCK":  // Track number
-                    if let trackStr = item.stringValue {
-                        // Handle "1/10" format
-                        let parts = trackStr.split(separator: "/")
-                        if let first = parts.first, let num = Int(first) {
-                            track.trackNumber = num
-                        }
-                    }
-                case "TPOS":  // Disc number
-                    if let discStr = item.stringValue {
-                        let parts = discStr.split(separator: "/")
-                        if let first = parts.first, let num = Int(first) {
-                            track.discNumber = num
-                        }
-                    }
-                case "TPE2":  // Album artist
-                    track.albumArtist = item.stringValue
-                default:
-                    break
-                }
-            }
-        }
-        
-        // Album artist is NOT a common key and lives under container-specific keys:
-        // Vorbis "ALBUMARTIST"/"album_artist" (FLAC/OGG), iTunes "aART" (M4A/ALAC), ID3
-        // "TPE2" (MP3 — already handled above). Without this, FLAC albumArtist stays nil and
-        // the library groups albums by per-track artist, fragmenting one album into many.
-        if (track.albumArtist ?? "").isEmpty {
-            outer: for format in asset.availableMetadataFormats {
-                for item in asset.metadata(forFormat: format) {
-                    let raw = ((item.key as? String) ?? "") + " " + (item.identifier?.rawValue ?? "")
-                    let k = raw.lowercased()
-                    if k.contains("albumartist") || k.contains("album_artist")
-                        || k.contains("aart") || k.contains("tpe2") {
-                        if let v = item.stringValue, !v.isEmpty {
-                            track.albumArtist = v
-                            break outer
-                        }
-                    }
-                }
-            }
-        }
-
-        // Track/disc numbers aren't common keys either: FLAC/OGG store Vorbis
-        // "TRACKNUMBER"/"DISCNUMBER" (value often "1/10"), M4A uses "trkn"/"disk", ID3 uses
-        // TRCK/TPOS (already handled above). Without this, FLAC tracks come back with no
-        // track number and lose their album ordering.
-        if track.trackNumber == nil || track.discNumber == nil {
-            func leadingInt(_ item: AVMetadataItem) -> Int? {
-                if let s = item.stringValue,
-                   let first = s.split(whereSeparator: { !$0.isNumber }).first,
-                   let n = Int(first) {
-                    return n
-                }
-                return item.numberValue?.intValue
-            }
-            for format in asset.availableMetadataFormats {
-                for item in asset.metadata(forFormat: format) {
-                    let k = (((item.key as? String) ?? "") + " " + (item.identifier?.rawValue ?? "")).lowercased()
-                    if track.trackNumber == nil, k.contains("tracknumber") || k.contains("trkn") {
-                        track.trackNumber = leadingInt(item)
-                    } else if track.discNumber == nil, k.contains("discnumber") || k.contains("disk") {
-                        track.discNumber = leadingInt(item)
-                    }
-                }
-            }
-        }
-
-        // Get audio format info
-        if let audioTrack = asset.tracks(withMediaType: .audio).first {
-            if let formatDescriptions = audioTrack.formatDescriptions as? [CMFormatDescription],
-               let formatDesc = formatDescriptions.first {
-                let audioDesc = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc)
-                if let desc = audioDesc?.pointee {
-                    track.sampleRate = Int(desc.mSampleRate)
-                    track.channels = Int(desc.mChannelsPerFrame)
-                }
-            }
-
-            // Estimate bitrate
-            if track.duration > 0 {
-                track.bitrate = Int(Double(track.fileSize * 8) / track.duration / 1000)
-            }
-        }
-
-        track.rebuildArtistRoles()
-    }
-    
     // MARK: - Persistence (SQLite-backed — individual mutations are persisted immediately via store)
 
     private func loadLibrary() {

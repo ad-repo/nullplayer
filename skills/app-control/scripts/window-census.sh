@@ -6,7 +6,7 @@
 #   skills/app-control/scripts/window-census.sh --list <families>     # print the skin list, run nothing
 #
 # <skin> is anything launch.sh takes. <families> is a comma list of classic, wal, wmz, original,
-# metal, audion, or `all`: every installed skin of those families, classic/wal/wmz as `name.ext` (the
+# metal, audion, aimp, or `all`: every installed skin of those families, classic/wal/wmz as `name.ext` (the
 # extension pins the family, so a name found in two families never fails as ambiguous). Geometry is top-left global points (`winhelper windows`).
 # Each item is toggled on, measured, and toggled off again before the next, so every row is
 # independent of the order. Output in <dir> (default /tmp/np-window-census/<timestamp>/):
@@ -45,6 +45,9 @@ enumerate() {
       done | sort -uf ;;
     audion)    # installed face folders; selected by folder name
       for d in "$SUPPORT/AudionFaces"/*/; do [ -f "$d/index.json" ] && echo "audion:$(basename "$d")"; done | sort -f ;;
+    aimp)      # installed skins, selected by name: one name is one skin, whatever its extension
+      find "$SUPPORT/AIMPSkins" -maxdepth 1 -type f \( -iname '*.acs' -o -iname '*.acs3' -o -iname '*.acs4' -o -iname '*.acs5' \) \
+        | while IFS= read -r f; do f=$(basename "$f"); echo "aimp:${f%.*}"; done | sort -uf ;;
     metal)     # code-defined finishes (ModernSkinLoader.builtInMetalSkinNames) + user folders
       { grep -o 'builtInMetalSkinNames = \[[^]]*\]' Sources/NullPlayer/ModernSkin/ModernSkinLoader.swift \
           | grep -o '"[^"]*"' | tr -d '"'
@@ -55,9 +58,9 @@ enumerate() {
 families() {
   local f; for f in $(tr ',' ' ' <<<"$1"); do
     case "$f" in
-      all) enumerate classic; enumerate original; enumerate metal; enumerate wal; enumerate wmz; enumerate audion ;;
-      classic|original|metal|wal|wmz|audion) enumerate "$f" ;;
-      *) echo "window-census.sh: unknown family '$f' (classic, original, metal, wal, wmz, audion, all)" >&2; exit 2 ;;
+      all) enumerate classic; enumerate original; enumerate metal; enumerate wal; enumerate wmz; enumerate audion; enumerate aimp ;;
+      classic|original|metal|wal|wmz|audion|aimp) enumerate "$f" ;;
+      *) echo "window-census.sh: unknown family '$f' (classic, original, metal, wal, wmz, audion, aimp, all)" >&2; exit 2 ;;
     esac
   done
 }
@@ -199,17 +202,22 @@ for SKIN in "${SKINS[@]}"; do
   PID=$(sed -n 's/.* pid \([0-9]*\) .*/\1/p' <<<"$LINE")
 
   "$WH" raise "$PID" >/dev/null
-  osascript "$MENU" closeaux "$PID" >/dev/null 2>&1
+  # A baseline with auxiliary windows still open would file their first toggle as open-at-baseline.
+  if ! CLEAN=$( ( . "$HERE/lib/mcp.sh"; mcp_windows_off ) 2>&1 ); then
+    echo "CENSUS $SKIN: could not close auxiliary windows — $(clean "$CLEAN")"; FAILED=1
+    printf '%s\t%s\t\t0\t\t\t\t\t\t\t\t\t\t\t\t%s\n' "$RUN" "$SKIN" "$(clean "$CLEAN")" >>"$SKN"
+    continue
+  fi
   # Skins cross-fade and fill their texts from timers; a shot before ~10 s of playback catches
   # placeholders and half-faded strings (skills/skin-intake, B301/B302).
   [ "$SHOTS" = 1 ] && sleep 10
   wait_stable "$TMP/base"
-  # Main is the largest baseline row. The baseline may hold more than main when closeaux gives up
+  # Main is the largest baseline row. The baseline may hold more than main when a window won't close
   # (a fixed EQ, a .wmz in-view surface); main only anchors the overlaps-main figure.
   read -r MID MX MY MW MH < <(awk -F'\t' '{print $5*$6, $1, $3, $4, $5, $6}' "$TMP/base" | sort -rn | head -1 | cut -d' ' -f2-)
   ITEMS=$(osascript "$MENU" windowitems "$PID" 2>&1)
 
-  # Baseline rows: main, plus anything closeaux could not close.
+  # Baseline rows: main, plus anything that would not close.
   while IFS=$'\t' read -r id _ x y w h _ t; do
     role=baseline; [ "$id" = "$MID" ] && role=main
     SHOT=""

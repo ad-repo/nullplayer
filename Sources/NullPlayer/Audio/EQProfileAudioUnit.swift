@@ -356,19 +356,13 @@ final class EQProfileKernel {
 
 /// One instance per graph. Control writes take a lock; rendering only tries it, and takes a new set
 /// only between fades, never waiting on the UI thread.
-final class EQProfileAudioUnit: AUAudioUnit, @unchecked Sendable {
+final class EQProfileAudioUnit: AUAudioUnit, HostedEffectUnit, @unchecked Sendable {
     static let component = AudioComponentDescription(componentType: kAudioUnitType_Effect,
         componentSubType: 0x6e717066, componentManufacturer: 0x4e756c6c,
         componentFlags: 0, componentFlagsMask: 0)
-    private static let registration: Void = {
-        AUAudioUnit.registerSubclass(EQProfileAudioUnit.self, as: component,
-                                     name: "NullPlayer: EQ Profile", version: 1)
-    }()
+    static let displayName = "NullPlayer: EQ Profile"
 
-    static func makeNode() -> AVAudioUnitEffect {
-        _ = registration
-        return AVAudioUnitEffect(audioComponentDescription: component)
-    }
+    static func makeNode() -> AVAudioUnitEffect { HostedEffectNode.make(Self.self) }
 
     private var input: AUAudioUnitBus!
     private var output: AUAudioUnitBus!

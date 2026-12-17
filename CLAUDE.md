@@ -27,6 +27,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `wmp-skin-guide`: Windows Media Player `.wmz`/`.wms` loading, rendering, scripting, menus, state, and WMP-owned windows
 - `audion-face-guide`: Panic Audion faces — a FaceKit port with a FaceKit oracle, so a diff against the oracle is a defect
 - `sonique-skin-guide`: Sonique `.sgf` skins — the decoded format, the corpus, and real Sonique under Wine as the oracle
+- `aimp-skin-guide`: AIMP `.acs5`/`.acs4`/`.acs3` skins — the decoded format, the script engine, and real AIMP under Wine as the oracle
 - `cube-mode`: six ClassicPro `.wal` skins on one turnable cube — faces, mirrors, the content the cube owns
 - `plex-integration`, `jellyfin-integration`, `subsonic-integration`, `emby-integration`: media servers
 - `sonos-casting`, `chromecast-casting`: casting protocols and debugging; `cast-testing`: live CLI casting checks against the LAN's TVs; `visualization-cast`: casting the Visualizations window live
@@ -46,6 +47,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `window-census`: every sub-window's default size and position, per skin or across the corpus
 - `thermo-nuclear-code-quality-review`: the strict maintainability lens every code review uses
 - `pre-pr-review`: the procedure before every PR — the fresh-agent review, who decides the findings, testing the fixes, the PR's Code quality review section — then the CodeRabbit round and the merge
+- `merge-qualification`: the behaviour pass before a merge into main — build, sweeps, a UI flow per family, the less often run checks, and every finding checked against `tasks/`
 
 ## Logging Issues
 
@@ -54,7 +56,7 @@ never a new file, a code comment, or prose handed back. (GitHub issues are for u
 issue a PR must link; see `CONTRIBUTING.md`.)
 
 - `WMP_TASKS.md` (`.wmz`), `WINAMP5_TASKS.md` (`.wal`), `AUDION_TASKS.md` (Audion faces),
-  `SONIQUE_TASKS.md` (`.sgf`), and `MISC_TASKS.md` for everything else, including the local library.
+  `SONIQUE_TASKS.md` (`.sgf`), `AIMP_TASKS.md` (AIMP skins), and `MISC_TASKS.md` for everything else, including the local library.
   Classic and Original have no backlog of their own; their rows go in `MISC_TASKS.md`.
 - Read the file's header before adding a row: it says how a row is numbered and laid out, and where
   closed rows go (usually that family's archive, in the change that closes them).
@@ -68,7 +70,7 @@ Sources/NullPlayer/
 ├── App/, Windows/                         App lifecycle and UI
 ├── Audio/, Casting/                       Playback, EQ, and casting
 ├── StreamRipper/, Radio/                  Downloading and radio
-├── Skin/, ModernSkin/, WinampModern/, WMPSkin/, AudionFace/, SoniqueSkin/  Skin engines
+├── Skin/, ModernSkin/, WinampModern/, WMPSkin/, AudionFace/, SoniqueSkin/, AIMPSkin/  Skin engines
 ├── Plex/, Subsonic/, Jellyfin/, Emby/      Server integrations
 ├── Visualization/, Cava/, PeppyMeter/, Waveform/  Visuals
 └── Data/Models/, Utilities/               Models and local library
@@ -130,6 +132,12 @@ For UI or playback work, in addition to `swift test`, manually exercise local an
   `winamp-modern-skin-guide/reference/harness.md` § *Debugging a live defect* — the reference
   implementation of that workflow. A new subsystem skill carries a *Debugging a live defect*
   section routing there from day one; see `skin-subsystem-blueprint`.
+- **Never re-run a long operation to get around a bad first run.** A corpus sweep, a baseline
+  capture, a census, the window matrix, the Finder open matrix, a long test pass: if a run turns
+  out unusable, find why and fix that cause in the skill or script it followed, then run it once
+  more. If the cause can't be fixed, record the check as inconclusive and tell the user. Never
+  start a second run first. This binds subagents too: a prompt that hands one a long operation
+  says so.
 - Never diff against local `main` — it goes stale and silently sweeps other people's merged work
   into the result. Review and diff a branch against `origin/main` (`git fetch origin` first, then
   `git diff origin/main...HEAD`); for a PR, take the diff from `gh pr diff <N>`, which is

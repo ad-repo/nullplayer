@@ -112,8 +112,42 @@ wal_store_put() {
     echo "$2" > "$3/key"
     local stored="$WAL_RUNS_ROOT/$1/$2" staging="$WAL_RUNS_ROOT/$1/.staging-$$"
     mkdir -p "$WAL_RUNS_ROOT/$1" && rm -rf "$staging"
+    # A --fresh run over a stored one of the same key is two runs of one build: every row that
+    # differs is noise, kept so later comparisons set it apart instead of anyone re-running a sweep.
+    [ -f "$stored/$1.tsv" ] && wal_noise_record "$1" "$stored/$1.tsv" "$3/$1.tsv"
     { cp -cR "$3" "$staging" 2>/dev/null || cp -R "$3" "$staging"; } && touch "$staging/.complete" \
         && rm -rf "$stored" && mv "$staging" "$stored" && echo "$1: stored as $2"
+}
+
+# Run-to-run noise of the interaction and motion sweeps, kept per kind in WAL_RUNS_ROOT/<kind>/noise.txt
+# as row keys: the columns that name a row (interaction: skin..hit, motion: skin..layout), so a row
+# whose result varies between runs of one build is noise whichever value it lands on.
+wal_noise_cols() { case "$1" in interaction) echo 7 ;; motion) echo 3 ;; *) return 1 ;; esac; }
+
+# wal_noise_record <kind> <a.tsv> <b.tsv>: add the keys of every row that differs between two runs of
+# the same build.
+wal_noise_record() {
+    local cols noise="$WAL_RUNS_ROOT/$1/noise.txt"
+    cols=$(wal_noise_cols "$1") || return 0
+    mkdir -p "$WAL_RUNS_ROOT/$1" && touch "$noise"
+    { cat "$noise"; diff <(sort "$2") <(sort "$3") | sed -n 's/^[<>] //p' | cut -f1-"$cols" || true; } \
+        | sort -u > "$noise.tmp" && mv "$noise.tmp" "$noise"
+    echo "$1: noise list now $(grep -c . "$noise") rows -> $noise"
+}
+
+# wal_noise_split <kind> <base.tsv> <after.tsv> <outdir>: the changed rows, minus known noise, into
+# <outdir>/diff.txt (`< ` base, `> ` after); the noise rows into <outdir>/noise-diff.txt. Prints the counts.
+wal_noise_split() {
+    local cols noise="$WAL_RUNS_ROOT/$1/noise.txt"
+    cols=$(wal_noise_cols "$1") || return 1
+    mkdir -p "$WAL_RUNS_ROOT/$1" && touch "$noise"
+    rm -f "$4/diff.txt" "$4/noise-diff.txt"
+    diff <(sort "$2") <(sort "$3") | grep '^[<>] ' | awk -F'\t' -v cols="$cols" -v real="$4/diff.txt" \
+        -v noisy="$4/noise-diff.txt" 'FILENAME == ARGV[1] { known[$0]; next }
+        { key = substr($1, 3); for (i = 2; i <= cols; i++) key = key FS $i
+          if (key in known) print > noisy; else print > real }' "$noise" - || true
+    touch "$4/diff.txt" "$4/noise-diff.txt"
+    echo "$(grep -c . "$4/diff.txt") changed rows, $(grep -c . "$4/noise-diff.txt") more known noise"
 }
 
 # wal_store_serve <kind> <key> <outdir> <fresh> <rev>: the shared front half of every sweep. Serves a

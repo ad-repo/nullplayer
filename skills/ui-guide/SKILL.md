@@ -582,7 +582,7 @@ The offscreen buffer approach processes pixels at native resolution before scali
 7. **Tile seams on non-Retina** - visible lines at tile boundaries on 1x displays; requires background fill, overlap, and careful draw order (see non-retina-fixes skill)
 8. **Setting `NSTextField.backgroundColor` alone** - it is inert unless `drawsBackground = true`
 9. **Trusting a requested window frame without checking the result** - required Auto Layout constraints in the content tree can derive a larger minimum size, causing `setFrame` to return a different frame silently. Hidden views still contribute constraints; `isHidden` does not remove them, so remove the view from the hierarchy when its constraints must stop applying. Log the requested frame next to `window.frame` before theorising. See `winamp-modern-skin-guide/reference/components/video.md` for the worked 395pt case.
-10. **Leaving `.resizable` on a `ResizableWindow`** - from macOS 27, AppKit claims a press near a borderless `.resizable` window's frame in `super.sendEvent` and runs its own resize loop, so the view never gets `mouseDown`: a Classic close button in the top-right corner showed a resize cursor and ignored clicks. Create one with `ResizableWindow(contentRect:)`, which is `[.borderless, .miniaturizable]`; `.resizable` is held only during native fullscreen (`toggleFullScreen` adds it, exit drops it), which needs it to fill the screen, and `detectEdges` owns every edge, including the 3pt frame band AppKit used to supply on the right and top edges. Measure with `winhelper drag` at 1-14pt in from each edge before changing those bands, and run `app-control/scripts/window-interaction-matrix.sh` (see `app-control` § *Window open / stretch / close matrix*) to confirm every window still opens, stretches and closes.
+10. **Leaving `.resizable` on a `ResizableWindow`** - from macOS 27, AppKit claims a press near a borderless `.resizable` window's frame in `super.sendEvent` and runs its own resize loop, so the view never gets `mouseDown`: a Classic close button in the top-right corner showed a resize cursor and ignored clicks. Create one with `ResizableWindow(contentRect:)`, which is `[.borderless, .miniaturizable]`; `.resizable` is held only during native fullscreen (`toggleFullScreen` adds it, exit drops it), which needs it to fill the screen, and `detectEdges` owns every edge, including the 3pt frame band AppKit used to supply on the right and top edges. Measure with `winhelper drag` at 1-14pt in from each edge before changing those bands, and drive the windows those bands belong to with `winhelper` to confirm they still open, stretch and close (or with `window-interaction-matrix.sh`; move the mouse to stop it).
 
 ## Key Files
 
@@ -835,7 +835,7 @@ geometry as an exact match.
   ordered below it, holding a blur of the window's outline with the outline knocked back out.
   AppKit's own (`hasShadow`) is not used on a skin window: it traces every non-zero alpha pixel,
   and macOS draws a hard rim along that edge — around a face's baked-in soft shadow, for one (#527).
-- `.wal`, `.wmz`, Audion and Sonique attach it to their engine's outline (their skills). Classic, Original
+- `.wal`, `.wmz`, Audion, Sonique and AIMP attach it to their engine's outline (their skills). Classic, Original
   and every shared window — playlist, EQ, library, visualizers, video — set
   `window.hasSkinShadow = true` (`Windows/Shared/NSWindow+SkinShadow.swift`): the outline is the
   content view's layer tree rendered at one pixel per point, and an opaque window's is its frame.

@@ -41,8 +41,9 @@ final class PlaylistDropTests: XCTestCase {
         XCTAssertEqual(tracks.map(\.title), ["One", "Two", "single"])
     }
 
-    /// Cue sheets alone are taken and delivered at once, and not at all when they name no tracks.
-    func testCueSheetsAloneAreDeliveredAtOnceAndOnlyWithTracks() throws {
+    /// Cue sheets alone are taken, read off the main thread and delivered on it after the drop
+    /// returns, and not at all when they name no tracks.
+    func testCueSheetsAloneAreDeliveredLaterAndOnlyWithTracks() throws {
         try Data().write(to: folder.appendingPathComponent("album.flac"))
         let cue = folder.appendingPathComponent("album.cue")
         try "FILE \"album.flac\" WAVE\nTRACK 01 AUDIO\n    TITLE \"One\"\n    INDEX 01 00:00:00\n"
@@ -50,10 +51,45 @@ final class PlaylistDropTests: XCTestCase {
         let empty = folder.appendingPathComponent("empty.cue")
         try "".write(to: empty, atomically: true, encoding: .utf8)
         var delivered: [[Track]] = []
-        XCTAssertTrue(PlaylistDrop.gather([empty]) { delivered.append($0) })
-        XCTAssertTrue(delivered.isEmpty)
-        XCTAssertTrue(PlaylistDrop.gather([cue]) { delivered.append($0) })
+        let none = expectation(description: "nothing from the empty sheet")
+        none.isInverted = true
+        XCTAssertTrue(PlaylistDrop.gather([empty]) { _ in none.fulfill() })
+        let one = expectation(description: "the sheet's track")
+        XCTAssertTrue(PlaylistDrop.gather([cue]) {
+            XCTAssertTrue(Thread.isMainThread)
+            delivered.append($0)
+            one.fulfill()
+        })
+        XCTAssertTrue(delivered.isEmpty, "nothing is delivered before the drop returns")
+        wait(for: [one], timeout: 5)
+        // The empty sheet's read has had as long, and a little more; it delivers nothing.
+        wait(for: [none], timeout: 0.2)
         XCTAssertEqual(delivered.map { $0.map(\.title) }, [["One"]])
+    }
+
+    /// Drops of cue sheets alone are delivered in the order they were dropped, so a window that
+    /// replaces its queue with each ends on the last drop's tracks.
+    func testCueSheetsAloneAreDeliveredInDropOrder() throws {
+        try Data().write(to: folder.appendingPathComponent("album.flac"))
+        var sheets: [URL] = []
+        for index in 0..<8 {
+            let cue = folder.appendingPathComponent("album\(index).cue")
+            // The first sheets are the longest to read, so out of order they would land last.
+            let tracks = (0..<(8 - index) * 50).map { "TRACK \($0 + 1) AUDIO\n    TITLE \"S\(index)\"\n    INDEX 01 00:00:00\n" }
+            try ("FILE \"album.flac\" WAVE\n" + tracks.joined()).write(to: cue, atomically: true, encoding: .utf8)
+            sheets.append(cue)
+        }
+        var order: [String] = []
+        let all = expectation(description: "every drop")
+        all.expectedFulfillmentCount = sheets.count
+        for sheet in sheets {
+            XCTAssertTrue(PlaylistDrop.gather([sheet]) {
+                order.append($0.first?.title ?? "")
+                all.fulfill()
+            })
+        }
+        wait(for: [all], timeout: 10)
+        XCTAssertEqual(order, (0..<8).map { "S\($0)" })
     }
 
     /// A named file and a folder holding it and one more: delivered once, on the main thread, the

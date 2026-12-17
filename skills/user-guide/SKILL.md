@@ -376,6 +376,22 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
 
+### Recording (AIMP skins)
+
+An AIMP skin's Record key records whatever NullPlayer plays (local files, streams, radio, video
+audio), with the EQ and effects, at a fixed level whatever the volume. The key lights while
+recording. Record again, or Stop, ends it: the recording is encoded and the tag editor opens, with
+an Add to Library checkbox. The player menu's **Recording** submenu sets it all up before you
+record:
+- **File Type** (MP3, AAC, FLAC, Apple Lossless) and **Bitrate** (MP3 320/256/192/128, AAC
+  256/192/128; greyed out for the lossless types, which keep the recording exactly);
+- **Cassette Effect** (Off, Light, Medium, Heavy): makes the recording sound like a cassette, more
+  worn the heavier it is, with **Tape Hiss** and **Wow & Flutter** each switchable;
+- **Remove Hiss** (Off, Light, Medium, Heavy): for recording a real tape;
+- **Save To:** the folder recordings go in, `~/Music/NullPlayer Recordings/` until you choose one.
+
+Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
+
 ## Command Line (CLI)
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and
@@ -403,8 +419,7 @@ multi-source media routing", not a "CLI browser". Every flag: the `cli` skill.
 
 ## AI Control (MCP Server)
 
-**nullPlayer ▸ MCP Server** in the app menu, or **Options ▸ MCP Server** (also in the menu-bar
-Playback menu; off by default) lets an AI client
+**nullPlayer ▸ MCP Server** in the app menu (off by default) lets an AI client
 drive the running player: Claude, Claude Code, or any Model Context Protocol host, including small
 local models. Clients connect to `http://127.0.0.1:8766/mcp`, or run
 `/Applications/NullPlayer.app/Contents/MacOS/NullPlayer --mcp-stdio`, which opens NullPlayer in the
@@ -418,7 +433,7 @@ and switch skins, windows, visualizations and playback options. Ask it for recom
 should I listen to tonight?"): it reads your top, recent and long-unplayed artists from the play
 history and checks its picks against your library. Details: `../mcp-server/SKILL.md`.
 
-**Model Analysis Index** (under MCP Server in the same menus) lets the client answer questions
+**Model Analysis Index** (under MCP Server in the same menu) lets the client answer questions
 about everything you own: "what's my collection like?", "which of my albums have I never played?",
 "what artists am I missing that I'd like?". While the MCP server is on, NullPlayer keeps an index of
 every library on every source, refreshed in the background when MCP starts if the index is more than a day old. The menu shows its status
@@ -494,9 +509,9 @@ Equalizer window never changes a profile, and a profile never changes it.
 - **Seeing it:** a queue row whose track has a profile running shows **∿** before its title — as
   does a Library row (track, album, artist, station or downloaded video) whose every track runs one — and
   **File Info** ends with an *EQ Profile:* line (e.g. `Warm (album)`, `Off (track)`, `None`).
-- **Turning it off — Playback ▸ EQ Profiles ▸ Enabled** (on by default): off, no assigned profile
+- **Turning it off — Playback ▸ Effects ▸ EQ Profiles ▸ Enabled** (on by default): off, no assigned profile
   is applied; assignments are kept. The Studio still plays its edit while open.
-- **Clearing assignments — Playback ▸ EQ Profiles:** **Unassign Profile ▸** lists each assigned
+- **Clearing assignments — Playback ▸ Effects ▸ EQ Profiles:** **Unassign Profile ▸** lists each assigned
   profile with what it is set on (`Warm — 1 artist, 2 albums, 5 tracks`; an album counts once, Off
   is not listed) and, after a confirm, removes it everywhere. **Remove All Assignments…** clears
   every assignment, Off included. Both keep the profiles, cannot be undone, and stay available
@@ -536,11 +551,21 @@ other local effects are not.
     kick keeps it
 - **Fade on Pause/Resume** (on by default): pause and resume fade over 0.3 s instead of cutting off.
   The play/pause state changes at once; only the sound fades
-- **Volume Normalization**: Consistent loudness (-14dB target)
-- **Reference Tuning**: Pitch-shift playback to a different reference frequency. Presets for Off, 432 Hz, 440 Hz, and a Custom… dialog (source/target Hz, ±2400 cents). Applies to local files and HTTP streams; unavailable while casting because remote renderers have no local audio graph to insert the pitch shifter into. Persists across launches; the CLI also accepts `--tuning`, `--tuning-source`, and `--tuning-offset-cents` as session-only overrides.
-- **Playback Speed**: Tempo-preserving speed control from `0.25×` to `4.0×`, with presets plus Custom…. Applies to local files and HTTP streams; unavailable while casting. Persists across launches.
-- **SRS**: **WOW Effect** (stereo widening) and **TruBass** (bass enhancement), each Off / 25% / 50% / 75% / 100%, plus a **Headphones** toggle that tunes TruBass for headphones (off = normal speakers). App-wide in every skin, shared with a `.wmz`'s SRS controls, persisted across launches, unavailable while casting. DSP: `../wmp-skin-guide/reference/audio-enhancements.md`.
-- **EQ Profiles ▸**: **Enabled** (on/off for assigned EQ profiles; unavailable while casting), **Unassign Profile ▸**, **Remove All Assignments…** and **Equalizer Studio…**; see *EQ Profiles* above.
+- **Effects ▸**: everything that processes the playing signal, in every skin family; also in the
+  player's right-click menu, and AIMP skins' `acMainDSPManagerSoundEffects` opens it:
+  - **EQ Profiles ▸**: **Enabled** (on/off for assigned EQ profiles; unavailable while casting), **Unassign Profile ▸**, **Remove All Assignments…** and **Equalizer Studio…**; see *EQ Profiles* above.
+  - **SRS**: **WOW Effect** (stereo widening) and **TruBass** (bass enhancement), each Off / 25% / 50% / 75% / 100%, plus a **Headphones** toggle that tunes TruBass for headphones (off = normal speakers). App-wide in every skin, shared with a `.wmz`'s SRS controls, persisted across launches, unavailable while casting. DSP: `../wmp-skin-guide/reference/audio-enhancements.md`.
+  - **Reference Tuning**: Pitch-shift playback to a different reference frequency. Presets for Off, 432 Hz, 440 Hz, and a Custom… dialog (source/target Hz, ±2400 cents). Applies to local files and HTTP streams; unavailable while casting because remote renderers have no local audio graph to insert the pitch shifter into. Persists across launches; the CLI also accepts `--tuning`, `--tuning-source`, and `--tuning-offset-cents` as session-only overrides.
+  - **Playback Speed**: Tempo-preserving speed control from `0.25×` to `4.0×`, with presets plus Custom…. Applies to local files and HTTP streams; unavailable while casting. Persists across launches.
+  - **Volume Normalization**: Consistent loudness (-14dB target)
+  - **Echo**, **Reverb**, **Flanger**, **Chorus**: each a submenu with **On** and its settings as
+    labelled groups. Echo: Mix 25/50/75%, Delay 50/125/250/500 ms, Feedback Low/Medium/High. Reverb:
+    Mix, Room (Small Room, Medium Hall, Large Hall, Cathedral: Apple's presets). Flanger: Mix, Speed
+    Slow/Medium/Fast, Depth Low/High, Feedback Low/High. Chorus: Mix, Speed, Depth. An effect's title
+    is ticked while it is on. All four are off until turned on, unavailable while casting, persist
+    across launches, and are what
+    an AIMP skin's Echo, Reverb, Flanger and Chorus knobs turn (the knob is the Mix, 0 off).
+  - **Sound Effects Off**: turns the four off, keeping their settings.
 - **Balance**: Stereo pan submenu (slider plus Left / Center / Right presets), backed by `engine.balance` and mirrored by the classic Balance Slider sprite. Gives Original and Original-Metal UI and menu-only/Compact workflows access to balance without a face slider. Persists across launches.
 - **Save State on Quit**: Restores window layout, audio/EQ state, and playlist contents, but not the selected track, seek position, or playing state. See `../app-state/SKILL.md` for the complete persistence and reset policy.
 
@@ -817,6 +842,12 @@ visual mode.
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
   stop, **S** shuffle, **R** repeat, and **L / E / P** show/hide Library / Equalizer / Playlist.
   Classic has only the keys above (`MainWindowView.keyDown`).
+- **AIMP skins**: every one of the skin's windows takes the Original keys above, plus AIMP's
+  **F1 / F2** previous / next, **F3** or **Cmd+F** the skin's quick search, and **Cmd+↓ / Cmd+↑**
+  its visualization display's mode. **Return** plays and **Delete** removes the skin playlist's
+  selected rows from any of its windows; ↑/↓ move the selection in the window that shows it.
+- A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
+  never skip, pause or stop.
 - **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
   (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
   arrows.

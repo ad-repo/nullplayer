@@ -112,11 +112,13 @@ struct ManagedSkinWindow {
     var snapTarget = true
 }
 
-/// A main window that is one skin canvas and nothing else (`PlayerUIControllerFamily.isSingleCanvas`):
-/// it loads the selected skin itself, and the skin decides its size, so a restored frame places only
-/// its top-left. The family supplies its selection, its loader and what to show; choosing, reloading
-/// and resetting the skin are shared.
-protocol SingleCanvasMainWindow: NSWindowController, SkinSizedMainWindow {
+/// A main window that shows one skin file it loads itself (Audion's faces and Sonique's skins, both
+/// `PlayerUIControllerFamily.isSingleCanvas`, and AIMP's skins, which may open windows of their own):
+/// the skin decides its size, so a restored frame places
+/// only its top-left. The family supplies its selection, its loader and what to show; choosing,
+/// reloading and resetting the skin are shared. Nothing here assumes the skin is the family's only
+/// window.
+protocol SkinFileMainWindow: NSWindowController, SkinSizedMainWindow {
     associatedtype Skin
     var skinLoad: SkinLoadTask { get }
     var skinSelection: SkinSelection { get }
@@ -132,7 +134,7 @@ protocol SingleCanvasMainWindow: NSWindowController, SkinSizedMainWindow {
     /// Shows `shown`, or with nil the family's fallback, saying why when `error` is set.
     func present(_ shown: (skin: Skin, url: URL)?, error: Error?)
 
-    // The Skins menu (`SingleCanvasMainWindow+SkinsMenu`).
+    // The Skins menu (`SkinFileMainWindow+SkinsMenu`).
     associatedtype Importer: SkinFileImporting
     /// The mode the family's window runs in, and the feature that gates it.
     static var mode: PlayerUIMode { get }
@@ -143,7 +145,7 @@ protocol SingleCanvasMainWindow: NSWindowController, SkinSizedMainWindow {
     func importFromPanel()
 }
 
-/// What the Skins menu needs of a single-canvas family's installed skins.
+/// What the Skins menu needs of a skin-file family's installed skins (`SkinFileMainWindow`).
 protocol SkinFileImporting {
     var folder: SkinInstallFolder { get }
     var selection: SkinSelection { get }
@@ -152,42 +154,61 @@ protocol SkinFileImporting {
     @MainActor func removeSkin(named name: String) async throws
 }
 
-extension SingleCanvasMainWindow {
+extension SkinFileMainWindow {
     func restoreFrame(_ frame: NSRect) {
         guard frame != .zero, let window else { return }
         window.setFrameTopLeftPoint(NSPoint(x: frame.minX, y: frame.maxY))
     }
 
     /// Loads the saved selection off the main thread, or shows the family's fallback when there is
-    /// none or it fails.
-    func reloadSelectedSkin() {
+    /// none or it fails. `switching`: a skin switch within the mode (chosen, imported), whose
+    /// windows are placed afresh beside the skin as presented, as a `.wal` or `.wmz` switch places
+    /// them. Launch passes nothing and its windows reopen where left.
+    func reloadSelectedSkin(switching: Bool = false) {
         let url: URL?
         do {
             url = try selectedSkinURL()
         } catch {
             skinLoad.cancel()
-            return present(nil, error: error)
+            return presentOnScreen(nil, error: error, switching: switching)
         }
         guard let url else {
             skinLoad.cancel()
-            return present(nil, error: nil)
+            return presentOnScreen(nil, error: nil, switching: switching)
         }
         skinLoad.run({ try await Self.loadSkin(at: url) },
-                     done: { [weak self] skin in self?.present((skin, url), error: nil) },
-                     failed: { [weak self] error in self?.present(nil, error: error) })
+                     done: { [weak self] skin in
+                         self?.presentOnScreen((skin, url), error: nil, switching: switching)
+                     },
+                     failed: { [weak self] error in
+                         self?.presentOnScreen(nil, error: error, switching: switching)
+                     })
+    }
+
+    /// `present`, then every window brought back within reach. The window is the skin's size and
+    /// keeps its top-left corner across a switch, so a smaller skin after one wider or taller than
+    /// the screen, left with that corner past an edge, would otherwise open wholly off screen. After
+    /// `present` returns, so the windows a switch carries open are rescued too.
+    ///
+    /// A switch forgets the placement before `present`, not when the load starts: a window the user
+    /// opens while the incoming skin is still loading must not keep the outgoing skin's frame.
+    private func presentOnScreen(_ shown: (skin: Skin, url: URL)?, error: Error?, switching: Bool) {
+        if switching { WindowManager.shared.forgetSkinWindowPlacement() }
+        present(shown, error: error)
+        WindowManager.shared.ensureAllWindowsOnScreen()
     }
 
     func selectSkin(named name: String) {
         skinSelection.select(name)
-        reloadSelectedSkin()
+        reloadSelectedSkin(switching: true)
     }
 
     func resetToUnskinned() {
         skinLoad.cancel()
         skinSelection.reset()
-        present(nil, error: nil)
+        presentOnScreen(nil, error: nil, switching: true)
     }
 }
 
-extension AudionFaceMainWindowController: SingleCanvasMainWindow {}
-extension SoniqueSkinMainWindowController: SingleCanvasMainWindow {}
+extension AudionFaceMainWindowController: SkinFileMainWindow {}
+extension SoniqueSkinMainWindowController: SkinFileMainWindow {}

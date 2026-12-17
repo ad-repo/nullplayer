@@ -366,6 +366,7 @@ extension AudioEngine {
         playbackGeneration += 1
         streamingPlayer?.stop()
         playerNode.stop()
+        soundEffectsController.resetTails()
         // The stop discarded any successor scheduled behind the track, so its record goes too.
         clearGaplessSuccessor()
         resetLocalCrossfadeStateForDirectPlayback()

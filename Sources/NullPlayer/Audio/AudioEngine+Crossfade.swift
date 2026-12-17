@@ -157,6 +157,7 @@ extension AudioEngine {
             eqConfiguration: activeEQConfiguration,
             profileNode: eqProfileController.makeStreamingNode(),
             pitchNode: tuningController.makeStreamingPitchNode(),
+            soundEffectNodes: soundEffectsController.makeStreamingNodes(),
             wowNode: wmpWOWController.makeStreamingNode()
         )
         crossfadeStreamingPlayer?.rate = tuningController.rate

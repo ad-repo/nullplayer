@@ -61,7 +61,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
 
     required init?(coder: NSCoder) { nil }
 
-    // MARK: - Choosing a skin (`SingleCanvasMainWindow`)
+    // MARK: - Choosing a skin (`SkinFileMainWindow`)
 
     var skinSelection: SkinSelection { importer.selection }
     func selectedSkinURL() throws -> URL? { try importer.selectedSkinURL() }
@@ -78,7 +78,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
 
     func importSkin(from url: URL) {
         skinLoad.run({ [importer] in try await importer.importSkin(from: url) },
-                     done: { [weak self] _ in self?.reloadSelectedSkin() },
+                     done: { [weak self] _ in self?.reloadSelectedSkin(switching: true) },
                      failed: { error in
                          let alert = NSAlert()
                          alert.messageText = "“\(url.lastPathComponent)” could not be loaded."

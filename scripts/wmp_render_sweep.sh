@@ -122,6 +122,7 @@ capture() {
         git status --short >&2
         exit 1
     fi
+    source "$(dirname "$0")/lib/sweep_lock.sh"
 
     mkdir -p "$out/png"
     # A completion marker, removed only by a capture that got to the end. A run killed with its own

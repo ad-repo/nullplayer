@@ -1,0 +1,1423 @@
+# AIMP skins backlog archive
+
+Closed entries moved out of [`AIMP_TASKS.md`](../../tasks/AIMP_TASKS.md) so the live backlog stays a
+list of work that is still open. Every row below is preserved **verbatim**, including the evidence it
+was closed on.
+
+## Issuing a number
+
+**The next free number is A120.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
+review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). Check this file before reusing any number: the live
+backlog is a list of *open* work and says nothing about which numbers are spent.
+
+## Closed
+
+- A1 Loader and model: `.acs5`, `.acs4`, `.acs4proj`; `ACLIMG32`; `SXML`/`BXML`/text XML; bounded by
+  `AIMPSkinPolicy` (`AM0001`–`AM0011`).
+- A2 Static renderer: item docking and flow, `PlaceInfo`, nine-slice, buttons, captions, sliders,
+  filmstrip sliders, visibility bindings with expressions.
+- A3 In-app probe: census and render (`reference/harness.md`). Kanono and Vega MP-120 render close
+  to their screenshots; Soot does not (script-driven).
+- A4 Deck corpus (2026-10-31): 45 non-4K deck skins from the aimp.ru catalog with their screenshots
+  (kept outside the repo). 12 `.acs5` and 18 `.acs4` installed in the corpus
+  folder; 16 `.acs3` set aside. 27 of 30 render.
+- A5 The mode: `PlayerUIMode.aimp` / `PlayerUIControllerFamily.aimp` (single canvas, own runtime);
+  `AIMPSkinMainWindowController` (a `SingleCanvasMainWindow`) and `AIMPSkinMainView`; hover and
+  pressed frames; actions mapped to NullPlayer (`AIMPSkinAudioEngineHost`); volume and seek drags;
+  `.acs5`/`.acs4`/`.zip` import; the Skins › AIMP submenu. Auxiliary windows: the shared
+  controllers in the neutral style, as Audion's.
+
+- A6 Skin state and scripts: tab pages turned by keys, `Schema.xml` providers evaluated
+  (`AIMPSkinDataflow`), `DigitsDisplay`, text templates, resource aliases, and a first FastScript
+  interpreter (`AIMPSkinScript`). Vega: cassette stickers change with the tape-type keys, the song
+  shows on the cassettes that print it, and the tape counter runs.
+
+- A7 Corpus batch (2026-10-31), ranked by how many skins each item reached:
+  - all 30 decks render (`.myimg`, AM0005/AM0007 measured, zero-size docked items);
+  - control types: `TimeDisplay`, `SpectrumDisplay`, `Gauge`, `Animator`, nested controls;
+  - interaction: hit masks (the frame left after whole `FramesPerState` runs), tab selectors,
+    script event handlers, script counters, skin timers (`LogicalOperatorTimer`);
+  - FastScript: scopes, nested routines, `with`, loops, `exit`, `const`, arrays, sets, math,
+    `Delete`, indexed properties (`Data.Spectrum[ch, i]`). Every corpus script runs
+    (`AIMP_RENDER_SCRIPTS=1`);
+  - scripts drive the EQ (`BandValueN`, `PreampValue`), balance, speed, effects; handlers run on
+    track start/finish and on bound values; visualization handlers kick speaker cones and fade
+    color-music lamps;
+  - companion windows (speakers, amplifiers, EQ units, remotes, color music) beside the deck;
+  - `EqualizerDisplay`, `CoverArtDisplay`, `IsActive` (pointer over), tooltips from `Hint`;
+  - actions: open files, DSP/EQ window, seek, speed, stay on top, track info.
+
+- A8 `.acs3` (2026-11-01): the container (keys from the name when there is no preview) and
+  `ASEIMG32` images; 15 of the 16 corpus decks render close to their screenshots. Panels docked
+  side by side size the window (Sony ES-Style Silver 2).
+
+- A14 Scripts the crawl stopped on (2026-11-02): a counter's state parameter under any name,
+  units without `Execute`, `var` initializers and parameter defaults (Soot's started at 0),
+  `BindingsGetDataAsText3`, neutral `ExecuteColorPicker`/`ApplySkin`/`Randomize`. Crawled scripts:
+  3,231 → 3,238 of 3,250 run; the 12 left are docking (`Next` 6).
+
+- A12 The skin's own playlist and library windows (2026-11-02): companions over NullPlayer's
+  windows, sizable, maximizable; quick search, playlist and library menus, tabs, vertical scroll
+  bars, formatted totals; `AIMPSkinLibrary` groups NullPlayer's library by AIMP's presets for the
+  `MLGroupingTree` and `MLTable`. `reference/layout.md` § *Playlist and library windows*.
+
+- A11 Draw order and dynamics (2026-11-01): items' pictures first, then every control, an item's
+  own before its children's (the Mayaks' level bars over their meter glass; GX-77's PLM key,
+  AIMP-Cassette's keys, Pioneer's cassette title show); unanchored controls with no margins
+  centre (every cassette's reel hubs); gauges ease at their `ReactionSpeedLevelUp`/`Down` (Denon
+  Classic Style's peak bars); `Checked` reads an action's state (Denon's mute held).
+  `PlaylistTabs` draw one lit "Playlist" tab (Sony ES-Style Silver 2's column, GX-77's paper tab).
+  Regression renders must compare RGB: `ImageChops.difference(...).getbbox()` on RGBA images
+  looks only at alpha.
+
+- A17 AIMP 2 skins (2026-11-02): the `ACSP` package (`.acs`, versions 2 and 3), its Windows bitmaps
+  (magenta key, straight alpha), and `main.ini` (both versions' sections, `MainLayout.xml`,
+  `PlaylistLayout.xml`) read into the AIMP 3.0 model `AIMPSkinLegacy` builds forms from: the player
+  over the docked playlist, all-in-one equalizers in the window, the others a window right of it
+  that `EQBtn` opens. 165 of the catalog's 166 render (was 0); the last is a scrambled version
+  (`0x20`). The 168 AIMP 3.0 skins render unchanged. `reference/format.md` § *AIMP 2*. Left: AIMP's
+  default pictures for objects a skin leaves out (Strong's NEXT and EQ keys show the red
+  placeholders under them), the effect sliders (echo, reverb, flanger, chorus), the sleep timer,
+  the detached playlist window (`PlsTopDock`), the tray control and quick file info.
+
+- A10 AIMP 3.0 skins (2026-11-01): the `ACS3 02` container, `MySknImg` images, and `MainFrame.xml` +
+  `main.ini` read into the form tree (`AIMPSkinLegacy`). Vega AIO v1.01, an all-in-one player with
+  its own playlist, renders close to its screenshot. Its window sizes from its right and bottom
+  edges; wider, the info panel shows the EQ curve, preamp and EQ switch, then the file details.
+  Left: quick search, the second playlist line, `QFI`/`TrayControl`/`DropWheel` frames.
+
+- A9 Polish pass (2026-11-01), from a corpus census of every binding, popup, class and pin:
+  skin playlists (embedded and GX-77's window) with scroll bar; popup menus by name (EQ presets,
+  Add); held keys (`ActionOnHold`, `ActionOnLongClick`) and release handlers; disabled keys;
+  right-click `ContextMenu` values; track details, text providers and template functions; digit
+  boxes; selector spreads; masked-slider masks; flat-frame key masks; cover windows as companions;
+  oscilloscopes; ratings; `PLWin`/`InfoBox`/`Menu` window names.
+
+- A13 Dock sites and a polish pass from the user's 96 installed skins (2026-11-03): `LayoutDockSite`
+  holds the form it names, and scripts dock, undock and move items at run time (`AIMPSkinDockSites`; Bliss Compact Dark, DEFIX Hi-End, KibTech, New.VK,
+  Arctur, M.Jukebox, A4's playlists); animators with no `AnimationInterval` hold their first frame
+  (RealPlayer 11's VU meter flashed white 20 times a second); one-digit number labels grow left to
+  hold the number ("44 kHz", "320 kbps"); `BitRate` read either case; `prvPlayingFileInfo.Duration`;
+  Tahoma for unnamed fonts ("M.Library" fits its key); `[COLOR]`/`[B]`/`[I]`/`[U]` text markup;
+  `StringOperatorConcatenatorNotificator`, a concatenator with no `Expression`, `%UserTemplateN`;
+  playlist fonts given as one value per state (W10's and New.VK's rows were white on white).
+
+- A15 Containers read by their own fields (2026-11-02): the `.acs4`/`.acs3` key comes from the
+  scrambled `3SCA` marker in the header, the body from the metadata block's `u32` length, and the
+  strings are UTF-16LE (Cyrillic names and descriptions past 255 characters read whole). Every
+  `.acs4` and `.acs3` of the crawl opens, with no key search: 61 skins more load (`.acs3` keys 50,
+  `.acs4` zlib 7, `.acs5` counts 4); `.acs3` kinds 1/3/5/6 in `reference/format.md` § *Containers*.
+
+- A16 Pictures decode when drawn, within a resident budget, and AIMP 3.0 BMP skins (2026-11-02):
+  `AIMPSkinPixelBudget` holds at most `decodedPixels` decoded per skin, letting the least recently
+  drawn go; AM0007 now refuses only one image over it. Frames are views into one buffer (a
+  side-by-side strip repacked), not copies beside the strip. `.acs3` kind 1's `.bmp` pictures decode
+  (`AIMPSkinBitmap`) and take their frames from `main.ini`. 9 of the 10 over-budget decks load
+  (Mayak-203: 1.1 Gpx of pictures, ~240 Mpx resident, peak RSS 2.4 GB in the probe, as Technics
+  SL-1200's 2.2 GB); the 23 BMP skins render.
+
+- A18 Tab pages, hidden windows, declared placement (2026-11-03): a tabbed group starts on its first
+  page not saved hidden, else its first, and a page shows by being active (Unsquareable's playlist
+  view, RealPlayer 10–15's equalizer window, Kantaris-Teyp's transport); a window whose items all
+  start hidden is sized by them (K-2's open glass lid, LX-tix's equalizer and settings); `Schema.xml`'s
+  `Placement` opens a window left of, above, right of or below the deck (K-2's lid and speakers,
+  Sharp GF-777's handle and antenna, 27 skins' equalizers); a dock site shows while its form does
+  (Telos's transport panel no longer lies under its hidden equalizer) and an empty one is hidden;
+  several `laClient` siblings share their parent side by side (Office 2016's ribbon, Red Bias,
+  Play Music AIO's header; 134 corpus skins); an unbound `TextDisplay` shows its `Template` (window
+  titles and labels: 4,874 displays in 279 skins); `[COLOR=rrggbb]` without `#`, `[URL]` markup.
+
+- A19 Modern-skin layout (2026-11-03): each edge docks its items by `AlignmentLevel` (Denon Classic
+  Style's playlist tool bar under its captions, TASCAM CD-RW750's running line inside its frame);
+  undocked items run down from the top; several `laClient` items share the row (`ldHorizontal` by
+  default, at least what they hold needs); pictureless items are as big as their children laid out;
+  key captions centre in
+  their content margins; FLAT DARK's caption and
+  menu, Red Bias's columns and Soot's transport row lay out. Pictures fill as their `draw` chunk
+  says (stretched, tiled, centred: glyphs on flat keys); `BlendingModeOpacity` is a control's
+  opacity; tabbed groups follow their `ActivePage` binding (Soot's playlist page). Colours inline
+  and through resource chains; `NightMode` from the Mac's appearance (the automatic themes);
+  sizable main forms open at their `InitialSize` or docked minimum (Unsquareable, Office 2016,
+  Pandemic's playlist); displays wrap (`WordWrap`, `MultiLine`) and size to their text;
+  `BlurredGlass` blurs what is under it inside its mask; AIMP's own `@Lng:Section\Key;` strings
+  read as words; shared clients hold at least what their children need (LX-tix's info panel);
+  `AutoHide` by `AutoHideParentSizeThreshold`, read back by bindings on the next frame; controls
+  clip themselves and their children to their `MaskFrame` (A4's glyph keys); a commutator with no
+  `Expression` passes its first value; language strings inside bound templates; sizeless tab pages
+  fill their group; `CoverArtDisplay` `BlurLevel`; `AutoHide` items show whenever they fit (Soot
+  turns all-in-one at 550 px); a provider's `Action` pin is an event, not run at load (Soot's
+  volume ring); masks made once per frame and size.
+
+- A20 Fifth review round (behaviour kept, renders unchanged): docking by `Alignment` is one model,
+  `AIMPSkinAlignment` (participants, sizes added up, level order, client shares), that the painter's
+  layout and item sizes, the renderer's natural and least sizes and AIMP 3.0's translator all
+  measure by; `AutoHide` is a docking rule there, no longer a reading of `Visible`; a colour is read
+  one way (`AIMPSkin.color(of:)`), AIMP 3.0's and AIMP 2's Delphi colours turned ARGB as their forms
+  are read; a frame lays its items out once; blurred covers are made once; Night Mode follows the
+  Mac's appearance as it changes; companions open beside the deck by one function.
+
+- A21 Pre-PR quality review, findings 2, 4, 11 and 12 (behaviour kept, renders unchanged on the
+  745-skin catalogue): forms, controls and providers read once into typed models
+  (`AIMPSkinItem`, `AIMPSkinControl`, `AIMPSkinIndex.Provider`, `AIMPSkinLink`); AIMP actions one
+  enum (`AIMPAction`); a frame laid out (`AIMPSkinLayout`), then painted one explicit layer at a
+  time, its click targets, tooltips and named rects read from the layout; each item measured once
+  a frame; `naturalSize` a plain search with its thresholds in `AIMPSkinPolicy`.
+
+- A22 Pre-PR quality review, findings 7, 8, 9, 14, 15 and 17 (behaviour kept, renders unchanged
+  on the 745-skin catalogue): the skin state in three parts (`script`, `animation`, `lists`), a
+  layout move any change outside `animation`; the host state split into the engine's
+  `AIMPSkinPlayerSnapshot` (its playlist compared by build), the window's `AIMPSkinFrameFeedback`
+  and the runtime's match cache, the probe's sample player in the test target; the engine host's
+  snapshot a pure read, track starts and finishes counted on the engine's events; the shared types
+  `Sendable`, the caches behind `OSAllocatedUnfairLock` but the pixel budget's; node readers
+  scoped to AIMP types; `AIMPSkinAlignment` and `AIMPSkinDockSites` named apart; one seek clamp.
+
+- A23 Pre-PR quality review round 2, findings 2–6, 36, 37, the expressions of 9 and the scripts'
+  part of 38 (renders unchanged on the 745-skin catalogue, scripts 3,489 of 3,489): each script
+  compiled once as the skin loads into a typed tree (`AIMPSkinScript+Syntax`), a tree it does not
+  take an `AM0008` warning; one `AIMPSkinScript.Engine` per tick or event owns the state, actions,
+  budget and guards (a counter's script that moves its own counter only moves it, in `settle` too;
+  AIMP's EQ bands asked for once per NullPlayer band, at the mean of their latest values); a run
+  that stops undoes itself; `Unsupported` passes through a skin's `except`, one `finally`;
+  `FindObject` resolved once into a `HostObject` and `Set`/`Get` into a `Property`; `prvPitch`'s
+  `Set('Position')` moves the speed as its knob does (it was dropped); the built-ins one table;
+  `Arguments`, `Data`, `EventData` and `TASEBindings` typed values; binding sets hold
+  `AIMPSkinLink`s; `AIMPSkinStep` sorted on the compiled expression, whose operators are enums;
+  the harness's dry run in the test target.
+
+- A24 Pre-PR quality review round 2, findings 9 (INI), 10, 11, 12, 29, 30, 32, 33, 34, 39, the
+  loader's part of 38 and the cue part of 22 (2026-11-03; renders unchanged on the 745-skin
+  catalogue but for seven AIMP 2 spectrums): one byte cursor (`AIMPSkinBytes`), one inflater
+  (`AIMPSkinZlib`), one INI reader (`AIMPSkinINI`, case-insensitive: AIMP 2's `[Skin_OPtions]`
+  now gives seven skins their declared spectrum colour and bar count); the legacy readers give typed
+  `Object`s to one `Translator`; every document read through `AIMPSkinDocuments`, so a malformed
+  legacy form is its `AM0009` and a version 3 `.acs` never gets version 2's layout; one
+  `AIMPSkinImage` initializer, typed stretch columns, decodes outside the budget's lock, frame
+  flags read once when a picture is first laid out (not at load: that cost 25% of load time); `.zip` imports bounded (`AM0012`); the library source apart from the
+  engine host, lookups from its build, `LibraryTrack` sorted by `LibraryTextSorter`; dropped cue
+  sheets read off main.
+
+- A25 Pre-PR quality review round 2, findings 1, 7, 8, 9 (colour and font), 13, 16 (AIMP's part),
+  17, 18, 19, 20, 23 (in part), 24 (in part), 25, 26, 27, 28, 31 (margins), 35 and 38 (menus): the
+  frame scheduler keeps one pending input and takes frames by generation; a skin switch stops,
+  tears down, installs, then starts; the meter runs with the clock; controls have an identity the
+  pointer and gauges key by; the control's class carries its settings and the layout resolves one
+  `Look` the painter switches on, over `AIMPSkinCanvas`; bindings resolved once into
+  `AIMPSkinSource`; docking and text alignment typed; one colour and one font reader (26 catalogue
+  equalizer displays now draw the curve their `ColorCurve` gives as its own value);
+  `AIMPSkinCompanionWindows`; form names and popups typed. Renders otherwise unchanged on the
+  745-skin catalogue.
+
+- A26 Pascal ranges in `case` labels and sets (`0..9:`, `X in [1..20]`) hold everything between
+  their ends, as Pascal's do; they matched their two ends only. 58 scripts in 15 catalogue skins:
+  the level meters of Pioneer RT-909, Ода-102, Dual C828 and Orbita-002 stayed dark while playing.
+
+- A27 AIMP apart from shared code (2026-11-03, the owner's choice): other families' code back to
+  upstream, AIMP carrying its own copies (`AIMPSkinArtworkLoader`, the EQ popup's preset apply,
+  `AIMPSkinMenuItem`, `AIMPSkinDroppedMedia`, `AIMPSkinImporter`'s catalogue). `WindowManager`
+  routes the skin's own playlist and library through one AIMP hook (`SkinDrawnLists`); Sonique's
+  `SkinDrawnEqualizer` is upstream's. Behaviour and the 745-skin catalogue renders unchanged.
+- A28 Review round 3 (2026-11-03, the owner's choice: real defects and speed now, structure deferred):
+  one resource resolver for images, colours and fonts (fonts follow `ID` aliases and script
+  repoints, keeping their own settings on top); one `@Lng:` expander (an unknown key reads empty);
+  display text by the link's typed source (list totals, sleep-timer times); concatenators compared
+  by their inputs and read as their text; one operator core for scripts and bindings (bitwise on
+  whole numbers, division by zero raises in scripts); item sizes parsed once and measured with
+  child and page margins; a main form opens with room for the form docked in it (65 catalogue
+  windows no longer cut their playlist); `AIMPSkinCache` computing outside its lock; scripts
+  `@MainActor` with a 20,000-step budget. Hit masks measured at 0.6% of draw time and left.
+- A29 Scripts off the main thread (review round 4, blocker 4): every script job (a tick, the load, a
+  click's or a pointer's handlers, a counter key) runs on the AIMP queue the frames draw on
+  (`AIMPSkinScriptScheduler`), over a copy of the state and the player's snapshot, and hands the
+  main actor back only what it changed (`AIMPSkinState.Changes`, key by key, applied over the state
+  as it stands then) and the `AIMPSkinCommand`s it asked for. One request is out at a time, so each
+  starts from what the last left; ticks waiting give way to the latest. A held key's handler answers
+  whether it did anything when it lands (the Onkyos' remote panels then drag the window). The probe
+  runs them inline, so renders, script counts and live-run actions are unchanged. The main thread's
+  CPU per playing frame (`AIMP_RENDER_MAIN=1`, debug build) went from 1.30 ms to 0.34 ms on average
+  over the gate corpus, and from 6.47 ms to 0.22 ms on its busiest (Technics Audio System).
+- A30 Shared helpers in place of AIMP's copies (review round 4, blocker 2): the cover-art loader
+  (`TrackArtworkLoader`), the EQ popup's preset apply (`EQPreset.apply(to:)`), `ClosureMenuItem` for
+  `AIMPSkinMenuItem`, the meter level through `PeppyMeterLevels.dbfs`, `PlaylistDrop` for
+  `AIMPSkinDroppedMedia`, `INIFile` for `AIMPSkinINI`, `BMPParser.Header` in `AIMPSkinBitmap`,
+  `SkinFileCatalogue` and `SkinZipExtraction` under `AIMPSkinImporter`, the Skins menu's actions
+  (`SkinFileFamilyActions`). Each shared change landed first with its own tests and the
+  other families' corpora unchanged; AIMP's gate unchanged.
+- A31 A multi-window family (review round 4, blocker 3): `.aimp` is no longer `isSingleCanvas`. The
+  skin's form windows join `WindowManager`'s managed windows, raise order and Snap To Default through
+  branches gated on `.aimp`, as `.wmz`'s views do; the deck is a centre-stack member as a `.wmz`
+  player is. `SkinAuxiliaryWindows` is gone.
+- A32 Form windows through a materializer (review round 4, blocker 3): `AIMPSkinFormWindowMaterializer`
+  replaces `AIMPSkinCompanionWindows`. Views are made with the skin, windows lazily when a form is
+  first wanted; placement is once, the user's stored place over the skin's declared one, always
+  through `WindowManager.rescuedOrigin`; the deck growing in place carries what is docked under it
+  through `WindowManager.carryWindowsDockedBelow` (NullPlayer's windows too, which
+  `followBottomEdge` left behind). Per skin, `SkinWindowStore` keeps each form window's place and
+  whether each form other than the playlist and library was last shown. A form placed where the
+  skin says is kept wholly on the deck's screen and, where that covers another of its windows (or,
+  moved up onto the screen, the deck), goes beside it (`clearOf`): Tascam Fireone's playlist and
+  library, both below a deck near the screen's foot, opened part off screen and on top of each other.
+- A33 The shared surface route (review round 4, blocker 3): the controller is a `SkinSurfaceRouter`
+  for the playlist and library, docked or windowed; `SkinDrawnList(s)`, `routeSkinDrawnList`,
+  `deferUntilSkinDrawnListsLoad`, `skinDrawnListVisibility`, `isNativeWindowVisible` and
+  `closeNativeWindow` are gone. A skin switch carries the routed answer and closes NullPlayer's
+  windows the skin draws through `dismissFallbackSurfacesTheSkinProvides`.
+- A34 No second library (review round 4, blocker 1, engine half): a `MLGroupingTree` or `MLTable`
+  lays out as `Look.libraryArea` (the list's fill) with a `.libraryArea` target carrying the list's
+  colours. `AIMPSkinLibrary`, `AIMPSkinLibrarySource`, the library state in `AIMPSkinState.Lists`,
+  the tree and table drawing, `AIMPSkinCommand.playLibraryTrack`, `AIMPSkinIndex.showsLibrary`, the
+  library's row clicks, wheel, Return and menus, and `AIMPSkinLibraryTests` are gone.
+  `acMusicLibraryAddFiles` and `pmMLMisc` keep adding files or folders and rescanning
+  (`AIMPSkinAudioEngineHost.addFilesOrFoldersToLibrary`). Renders: library list areas show their
+  fill instead of rows.
+- A35 The real library browser in the skin's lists (review round 4, blocker 1): `AIMPSkinLibraryHost`
+  keeps one `EmbeddedLibraryBrowserSurface` per skin and mounts it over the union of the lists'
+  areas in whichever view shows them (the library window, the deck, a docked site), at the view's
+  scale, in the lists' colours through `SkinnedSurfaceStyle`; the view's `hitTest` gives it its
+  clicks. Every source NullPlayer's library window has (local, Plex, Jellyfin, Emby, Subsonic,
+  radio) shows in the skin's library window.
+- A36 The skin playlist's menu and File Info are NullPlayer's (review round 4, follow-up 11): the
+  playlist selects several rows (`AIMPSkinState.Lists.playlistSelection` and `playlistAnchor`: click,
+  Shift for a range, Command to add or take out; Delete removes them all, Return plays the first).
+  `AIMPSkinPlaylistMenuTarget` answers `PlaylistMenuBuilder`: its menu on a right-click and behind
+  `pmPlaylistMain`/`pmMisc`, `removeMenu` behind `pmDelete`, `miscMenu` behind `pmSorting`, and
+  `promptAddURL/Directory/Files` behind `pmAdd`. File Info is `fileInfoAlert` (with the EQ line),
+  for the one selected row, else the playing track; `AIMPSkinAudioEngineHost.showTrackInfo` is gone.
+- A37 One typed record per object (review round 4, item 6): 18 name-keyed dictionaries and sets
+  (13 of `AIMPSkinState.Script`'s parts, all five of `Animation`'s) are one `AIMPSkinState.Object` (page, counter,
+  shown, auto-hidden, restyled properties, expression, docked, parent, timer switch, interval and
+  gate, margins, text) and one `Motion` (timer fired, script inputs, frame, stepped, opacity) per
+  object name; resource aliases, variables and config stay keyed as they belong to no object.
+  `AIMPSkinState.Changes` merges part by part of each record, so a page main turned and a counter
+  the scripts moved on the same object both stay. Renders, scripts and live-run actions unchanged.
+- A38 One value command (review round 4, item 6): `AIMPSkinCommand`'s `.volume`, `.balance`,
+  `.speed`, `.equalizerBand(dB:)`, `.preamp(dB:)`, `.position` and `.setValue` are one
+  `.set(AIMPSkinProvider, Double)`, 0–1 as a control bound to the provider reads it back. Scripts'
+  AIMP units (−1…1, dB, multipliers) are turned into it where they are set
+  (`AIMPSkinProvider.value(script:)`, its inverse for `Get`); `AIMPSkinAudioEngineHost` alone turns
+  0–1 into the engine's units. A script's seek stays `.seek(seconds:)`, a transport move held a
+  second short of the end. A script's speed now snaps to 1× within ±3% of it, as the knob and the
+  pitch script always did (open point 5). The probe's live run now sets its player's volume from a
+  script's ask as the host always did (it took only sliders' before): Sony TC-MR2's volume script
+  reads it back and asks once more, 17 → 18 actions; the commands asked are otherwise the same.
+- A39 A form's `Visibility` bound to a counter (part of open row 9): a companion form whose
+  `Schema.xml` entry binds its `Visibility` to a counter's `Position` follows the counter as it turns
+  (`AIMPSkinIndex.windowCounters`, applied in `movingCounter`), never at load. AIMP 5.40 on TASCAM
+  CD-RW750: the playlist opens shown with `PL_Counter` at 0, PLST's first press turns the counter to
+  1 with nothing to change, the second hides it; EQUALIZER shows the EQ docked above the deck.
+- A40 AIMP 3's short template fields, as AIMP 5.40 shows them on a test skin: `%TN` the track number
+  (empty untagged), `%TC` the clock `HH:mm:ss`, `%DC` today `yyyy.MM.dd`, `%RT` and `%Rating` `-` (no
+  play statistics), `%IN` two digits ("01" of 1 and of 101; Mutter's `01.MP3`). A `FileInfo` link with
+  an `Expression` reads its text as a number (Sony Media Tower's `%IN` through `Value MOD 10000`: 1).
+- A41 `LogicalOperatorMultiplexer`: `Result` is the `ValueN` its 1-based `Switch` picks (7 corpus
+  skins: FLAT DARK's length/remaining read-out, the Elfa and Jupiter reels, Electronica's needle).
+- A42 `PageSelector` (M5, Red Bias, A4, Soot): a cell a frame wide per page of the group its `Action`
+  link's `Pages` names, from the control's top left, the shown page lit (frame 1); a click on a cell
+  shows its page. Matched AIMP 5.40's pixels on a Tunes test skin carrying M5's dots.
+- A43 `SpectrogramDisplay` (27 corpus skins): 33.5 px a second right to left, AIMP's frequency scale
+  (100 Hz 1.8% up, 1 kHz 17.4%, 10 kHz 75.5%), `ColorBackground` toward `ColorContent` by level,
+  flips; its link makes no difference. Measured with tones, 1-s bursts and 6 dB steps.
+- A44 Library row spacing (BECHA's `clfRowContentOffsetsMode`, about 24 skins): the counter script's
+  `Style.RowContentOffsets` on `MLTable` (8, 4, 2 a side) grows the embedded browser's rows by what
+  passes 2 + 2.
+- A45 **An AIMP skin switch never re-places NullPlayer's windows** (family-gap audit, 2026-12-10).
+  `.wal` (`WinampModernMainWindowController.loadSkin`) and `.wmz` (`selectInstalledSkin`,
+  `importSkin`, `resetToUnskinned`) call `WindowManager.forgetSkinWindowPlacement()` on an
+  in-mode switch; `SkinFileMainWindow`'s `selectSkin(named:)`, `resetToUnskinned` and AIMP's import
+  do not, so a closed window reopens at the frame it had beside the previous skin. Live (debug
+  build, 1800×1130): Analyzer opened under A simple series (350×169 deck at 720,298) at
+  720,467 350×145, closed; switched to 28_Kenwood_KX-800 (1218×344 deck, same corner) and reopened:
+  720,467 350×145, on top of the new deck. The PR 960 shape; the seam is `SkinFileMainWindow`
+  (`App/MainWindowProviding.swift`), which Audion and Sonique share, so a fix there needs the
+  user's permission for those families. **Done when** a window reopened after an AIMP skin switch
+  is placed afresh beside the new deck, as after a `.wmz` switch. Closed 2026-12-10: `SkinFileMainWindow.reloadSelectedSkin(switching: true)` (a choice, an import) and `resetToUnskinned` forget the placement as the skin is presented; live, the Analyzer reopened after the Kenwood switch at 729,626, where a fresh Kenwood launch puts it; Sonique (2moons → 8C8-HQ) and Audion (Wood Pill → Co-Audion-8) reopen it under the new skin.
+- A46 **Match Main Window Width applies in AIMP mode but cannot be turned off there** (family-gap
+  audit, 2026-12-10). `WindowManager.nativeWindowDefaultWidth` honours `matchMainWindowWidth` in
+  every `hostsForeignSkin` family but the cube; the Windows menu offers the toggle only for
+  `.winampModern || .wmp` (the Windows menu's Match Main Window Width item, `ContextMenuBuilder`). Live: with the preference on (as a
+  `.wmz` session leaves it), A simple series' Analyzer opened 350 wide (the deck's width, not 275)
+  and the Windows menu had no Match Main Window Width item. Audion and Sonique read the same way.
+  **Done when** AIMP mode either offers the toggle or ignores the preference, the menu and
+  `nativeWindowDefaultWidth` agreeing on one family list. Closed 2026-12-10: `PlayerUIControllerFamily.offersMatchMainWindowWidth` (`.wal`, `.wmz`) is the one list the menu and `nativeWindowDefaultWidth` read; live, with the preference on, A simple series' Analyzer opened 344 (classic) with no menu item, and corona's opened 596 with the item shown.
+  Narrowed the same day (second pre-PR review, family isolation): Audion and Sonique follow the
+  preference again as before, so for them the menu (`offersMatchMainWindowWidth`) and
+  `nativeWindowDefaultWidth` still disagree; the width reads `family != .cube && family != .aimp`.
+  Making the two agree in Audion and Sonique needs the maintainer's OK for those families.
+- A47 **NullPlayer's side windows take their default height from the AIMP deck** (family-gap audit,
+  2026-12-10). `WindowManager.defaultSideWindowHeight` measures from classic's 145-pt strip for
+  `.wal`, the cube and `.wmz` (`walEngineController != nil || is WMPMainWindowController`), whose
+  comment says a canvas player's own height is no baseline; AIMP falls to `mainFrame.height × 4`.
+  Live: Visualizations, docked left of 28_Kenwood_KX-800's 344-pt deck and reopened, came back
+  550×869 (4 × 344 clamped to the screen); beside a `.wal`/`.wmz` player it is 580. Audion and
+  Sonique fall through the same way. **Done when** a docked library or Visualizations window beside
+  an AIMP deck opens at the classic-strip height. Closed 2026-12-10: `defaultSideWindowHeight`
+  measures from the classic strip for every `hostsForeignSkin` family (the user permitted the Audion
+  and Sonique change); live, Visualizations beside the lone Kenwood deck opens and reopens 550×580, as
+  beside corona. Audion and Sonique do reach it: `verticalStackBounds` is non-zero whenever a main
+  window exists, so the docked-side frames do not return nil, and the library's reopen path
+  (`dockedLibraryReopenFrame`) is not gated by family.
+- **A48. Superseded load's failure** (CodeRabbit #6 round 6, K13): a skin load replaced by a newer
+  one that then fails can still swap the window to the fallback skin. The fix belongs in
+  `SkinLoadTask`, shared with Audion and Sonique, so it needs the maintainer's OK. Closed
+  2026-12-10, with the maintainer's OK for Audion and Sonique: `SkinLoadTask.run` reports no error
+  from a load that was cancelled, whatever it threw; `SkinLoadTaskTests` fails without the guard
+  (the superseded load's `failed` ran) and passes with it. Row 42's (c), the same defect from
+  CodeRabbit round 9, closed with it.
+- **A49. A script cannot read or set a form window's place and size** (ad-repo/nullplayer#957,
+  2026-12-10). `FindObject('<form>').Get/Set('Left'|'Top'|'Width'|'Height')` reads 0 and moves
+  nothing, so -Flo- 4K v2.13, a bar its `OnLoaded` script widens to the screen (AIMP 5.40: 3840×21
+  on a 3840-px display), stays at its 24×22 minimum: the render sweep prints `RENDER 24x22` for
+  `-Flo-4K-acs5.png`. 23 catalogue skins script these properties (the issue lists them). How AIMP
+  counts them (screen pixels, which display, the frame or the drawn part) is unmeasured. **Done
+  when** `Get` and `Set` follow AIMP 5.40 for Flo 4K and one playlist-placing skin (Pioneer
+  RT-707), held to the form's `SizeMinimal`/`SizeMaximal`.
+  Closed 2026-12-10: `Get` reads each form window's place (`AIMPSkinHostState.places`, of its
+  canvas, in skin pixels on its screen's visible area), `Set` places it through the window
+  controller (`AIMPSkinCommand.place`: the deck moved or sized, a companion's move kept as its place
+  from the deck, so one not shown yet opens there), a fixed form keeps a scripted size through
+  refits and across launches, `ConfigSet` is kept per skin, `CurrentDPI` reads 96, and a skin's
+  first show opens its deck centred (inferred from Flo's script, not measured). Live on an 1800-pt
+  screen: Flo 4K opens 1800×22 and keeps it on relaunch; Pioneer RT-707's playlist opens at the
+  deck's corner +423, +87. Ten of the 16 placing skins open at the same sizes with and without the
+  change (an A/B switch in one build). How AIMP counts these across monitors is unmeasured.
+- **A50. FLAT DARK track info** fixed (live pass 5, 2026-11-30): `FileInfo` visibility links,
+  `ARGBToColor`/`ColorToARGB` four- and five-argument forms, scripts reading `Color`/`Font.Color`,
+  `AutoSize` `csWidth`, `TextDisplayEx` fills. Its player bar's title page shows only while the
+  pointer is off the bar; the probe reads `IsActive` on, so no render covers it.
+- **A51. Flat font style bits** (live pass 5; settled 2026-11-30): measured in AIMP 5.40 under
+  Wine with a test skin (`Tahoma,…,17,n`, n = 1, 2, 4, 8): 1 italic, 2 bold, 4 underline,
+  8 strikeout, for every flat `name,colour,height,style` font (AIMP 3.0 `main.ini` and XML layouts
+  alike). NullPlayer now draws italic, bold and underline; strikeout is not drawn yet. Mac OS X
+  Style's style-2 rows look plain in AIMP because its bundled Lucida Grande has no bold under
+  Wine; NullPlayer draws them bold.
+- **A52. Sony ES-Style Silver 2's VU / PM1 / PM2 keys** (live pass 2026-11-30): done, no bug. They
+  turn the `Indicator` group's page and move the green lamp, in NullPlayer and in AIMP 5.40; the
+  user confirmed the lamp moves. The meter pages look nearly alike, so the switch is easy to miss.
+- **A53. Unsquareable's small view** (live pass 2026-11-30): done. Checked in AIMP 5.40 under
+  Wine (light and dark, after its caption's back arrow). (a) A centre-drawn slider track sits
+  across the slider where its slice margins put it: equal (or none) centre it, Unsquareable's
+  10×3 text-strip line sliced 0 above and 1 below sits at the strip's top edge, its red progress
+  with it; the lit frame of a centred track now runs its lane as the track does
+  (`AIMPSkinPainter.drawSlider`). (b) A key's picture bigger than the key every way, with no slice
+  margins, draws at its own size, the key grown from its anchored sides (from the middle on a side
+  anchored both ways or neither): Unsquareable's 31×31 repeat/shuffle frames on floating 13×13
+  keys; Sharp GF-777's edit key, Groover's menu glyph, Terran's library key, RealPlayer 10's logo
+  match AIMP the same way (`AIMPSkinPainter.drawKey`). Left open: AIMP places Unsquareable's
+  floating repeat/shuffle keys about 17 px further in than NullPlayer (anchors 0,0,0,0).
+- **A54. Bold where AIMP draws regular** (review of the style-bit round, 2026-11-30; settled the same
+  day). (a) Not a rule: a controlled test in AIMP 5.40 under Wine (Koyna v4.1's row font swapped
+  between `Arial,…,13,2`, `Tahoma,…,13,2`, `Verdana,…,13,2` and `Arial,…,13,0`; style 5 too) draws
+  style 2 bold every time, style 5 italic and underlined. Wine has none of Arial, Verdana or
+  Segoe UI and draws their bold in a narrow fallback face, which read as "regular" beside our Mac
+  bold in the captures of Light WMP12 Aero, Waingro, OREN, Dreaminess, Origami, Vkmini, MI-SK and
+  Experience; on Windows those are bold, as we draw them. (b) Done: a bold ask on a face the skin
+  ships only in regular, not one Windows has a bold of, draws that face emboldened (stroked in
+  its own colour, a pixel apart) where it fell to the Mac's bold system face: Karo Block's Segoe
+  Print labels, iMac Dark Mod's Droid Serif header, Arctur's, 8-bit's, GT's and Koyna's digital
+  faces, Cute's and Radiance Z's pixel fonts now match their AIMP 5.40 captures. (c) Kept: Mac OS X
+  Style's Lucida Grande and A4 Negative's "Segoe UI Semibold" are missing under Wine, so the
+  captures' regular weight is Wine's; Windows draws them bold. Strikeout (bit 8) is still not drawn.
+- **A55. The AIMP 5.40 oracle can't be rebuilt** (tooling review, 2026-12-01). The skill and rows 20,
+  23, 27, 44–47 cite measurements made in AIMP 5.40 under Wine. No install exists on this machine,
+  and nothing documents one. Wine itself is here (`~/Applications/Wine Devel.app`, the Sonique
+  oracle's). **Done when** `reference/harness.md` has a § *Rebuilding the oracle install* like
+  `sonique-skin-guide/reference/harness.md`'s (its own prefix under
+  `Application Support/NullPlayer/AIMPOracle`, the AIMP 5.40 installer, the skins folder) and one
+  earlier measurement is reproduced from it.
+  Closed 2026-12-10: `reference/harness.md` § *The oracle* and § *Rebuilding the oracle install*
+  (AIMP v5.40.2731, the 64-bit no-installer zip: no wizard; the 32-bit build shows no window under
+  Wine 11.18), `scripts/aimp_oracle.sh` opens a skin by writing `[Skins] Skin=` in the portable
+  profile's `AIMP.ini` before launch. Reproduced: hovering Aurorae v1.6's `MenuBtn` shows AIMP's
+  tooltip "Main menu", as `menuHints` has it.
+- **A56. The function map can't be regenerated from the repository** (PR #971 CodeRabbit round,
+  2026-12-11). `reference/function-map.md`'s rows were generated from `aimp_demand.sh`'s output
+  by a script kept outside the repository, whose `notes` table holds each row's counterpart,
+  status, oracle and note. After a re-measure, rows can only be edited by hand, and
+  `aimp_demand.sh --check` guards coverage, not the reach column. **Done when** the generator is
+  checked in under `scripts/` with its notes, and the map's rows are its output.
+  Closed 2026-12-11: `scripts/aimp_function_map.py` (the generator, its `notes` table) regenerates
+  the map's 422 rows byte-identical from the kept inputs (`AIMPCorpus/function-map-849f97d1/`);
+  `reference/harness.md` § *Corpus measurement* says how.
+- **A57. Smaller mappable actions**, by reach: `acPlaylistShowPlayable` 85 (scroll to the playing
+  track), `acVisualFullScreen` 37, playlist save and open (`acPlaylistSave` 22,
+  `acPlaylistSaveAsTrackList` 19, `acMainAddPlaylist` 17, `acMainOpenPlaylist` 5), ratings
+  (`acPlayableFileSetMark0`–`5`, 18), the queue (`acQueueManager` 15,
+  `acPlaylistRemoveSelectedFromQueue` 7, `acQueueClear` 6, `acPlaylistAddSelectedToQueue` 4),
+  `acMainOpenFolder` 13, `acPlayableFileFindInML` 13, `acMainDSPManagerVolumeNormalization` 9.
+  Closed 2026-12-11: wired as the maintainer assigned them (`docs/aimp/control-assignments.md`,
+  `feature/aimp-control-defaults`); the queue removes stay dimmed, as assigned (NullPlayer's queue
+  is the playlist). The function map has 238 mapped rows, from 122.
+- **A58. The visualization display shows the skin's picture in AIMP, a spectrum in NullPlayer.** AIMP
+  5.40 shows the display's picture (EuphoriaLux2's emblem, 4X's triangle, Dark night's "Aimp",
+  Yellow's "AIMP", Kantaris's "AIMP PLAYER"); NullPlayer draws its analyser over it.
+  **Classified** with music (`01-hackbeat.mp3`, 2026-12-11, `pairs/2026-12-11-vis-music`): the
+  picture is what AIMP draws while its visualization is off, and off is its default. The display's
+  right-click menu on 4X reads Fullscreen Visualization, **(disabled)** (ticked), Album Art,
+  Analog Meter - Classic, Analog Meter - Night; picking Analog Meter draws two VU meters in the
+  display. AIMP 5.40 as installed has no spectrum for that display; the skins' small analysers
+  (4X's orange bars, EuphoriaLux2's right-hand meter) are separate elements and move with music in
+  both players. **Done when** the maintainer picks NullPlayer's default there: the skin's picture,
+  as AIMP, with its analyser as a choice, or the analyser as now.
+  Closed 2026-12-11: the maintainer chose AIMP's behaviour. A skin's visualization display is off
+  until chosen (`AIMPSkinRuntime`: `.off` where no choice is kept for the skin), so it shows the
+  skin's picture; its right-click menu lists (disabled), Spectrum, Oscilloscope and VU Meters, the
+  one in use ticked and kept per skin, above NullPlayer's Visualizations menu
+  (`AIMPSkinMainWindowController.visualizationMenu`; `AIMPVisualModeTests`). The display's own
+  `PopupMenu`, `pmDisplay`, opens that menu, as AIMP 5.40's does (corrected from Elapsed / Remaining,
+  a misreading of the name, at the maintainer's word).
+- **A59. Show Playing from a companion-window playlist does nothing** (CodeRabbit on #979; 2026-12-11).
+  The key on the main deck reaches `showPlayingRow` on the deck, which has no playlist, so the
+  companion playlist stays where it was (`AIMPSkinMainView+Mouse`; `AIMPSkinRuntime.perform` sends
+  the action to the deck). **Done when** the key selects and scrolls to the playing row in the view
+  that holds the playlist, with that view's row metrics; the embedded playlist is unchanged.
+  Closed 2026-12-11 (PR #988, CodeRabbit round): with no playlist in the window, Show Playing and the
+  quick search key go to the window that draws the playlist (`AIMPSkinRuntime.showPlayingRow(except:)`,
+  `beginPlaylistSearch(except:)`); `AIMPSkinCrossWindowKeysTests` fails without it. Its scroll still
+  ignores group headers: row 91.
+- **A60. A library form a script docks at runtime was still read as undocked** (left from the
+  library-window change, 2026-12-11). Closed 2026-12-11: the library surface reads the form's live dock state
+  (`AIMPSkinSurfaceSource(_:flow:)`, `AIMPSkinDataflow.isDocked`), so a script's `Dock` or `Undock` moves it;
+  `AIMPSkinLibraryFormTests` runs `FindObject(...).Dock`/`.Undock` through the script engine and fails without it.
+  The row as it stood (left from the library-window change, 2026-12-11): A skin's library form never opens a window of its own;
+    `AIMPSkinSurfaceSource` counts it as the skin's only where its dock site starts it docked
+    (`AIMPSkinIndex.startsDocked`, the static `InitialDocked`). A library site that starts undocked
+    and that a script then docks (`FindObject(...).Dock`, the `ThemeSettingLayout` pattern) shows the
+    skin's library in the deck, while the library key and the View menu still open NullPlayer's
+    window beside it. Seen by reading the code, not yet on a corpus skin. **Done when** the library
+    surface follows the form's live dock state (`AIMPSkinDataflow.isDocked`), checked with a test
+    skin whose script docks its library.
+- **A61. The EQ preset's name read empty** (`prvEqualizer.Preset` as a `DisplayValue`, 60 uses; and
+  row 48(b), AIMP 3.0's floating equalizer's preset box). Closed 2026-12-11: the pin reads as text
+  the name of the built-in preset the EQ is set to (`AudioEngine.matchingEQPreset`, within 0.05 dB of
+  what `EQPreset.apply(to:)` sets), "Custom" for any other curve (`AIMPSkinPlayerSnapshot.eqPreset`,
+  through `AIMPSkinDataflow.formatted`); AIMP 3.0's `DSPBox` is a key showing it in its `Font` that
+  opens the presets menu (Crysis 2 Nanosuite: AIMP 5.40 writes "General", its flat default, where
+  NullPlayer writes "Flat"; seen live as Flat, Custom and Rock through the MCP `eq` tool). Also
+  closes row 34's tail: a skin's band write now posts `.eqChangedOutsideEqualizer`, so NullPlayer's
+  open Equalizer window follows it (`AIMPSkinAudioEngineHostTests`). AIMP draws the box's text
+  regular where the skin names a bold Tahoma; NullPlayer draws it bold.
+  The row as it stood: **The EQ preset's name reads empty** (`prvEqualizer.Preset` as a
+    `DisplayValue`, 60 uses): a skin's preset label shows nothing. The rest of the row is wired (the
+    maintainer's assignment, 2026-12-11, `docs/aimp/control-assignments.md`): the curve's `Action`
+    opens the Equalizer, the preset key opens the presets menu, `Auto` switches EQ Profiles, and
+    bands and preamp read as values (0–100). Samples: 7themes, AIMP Bento.
+- **A62. An equalizer display's preamp line is dashed and drawn over the curve** (Sento EQ fix,
+  2026-12-07). Closed 2026-12-11. The row's premise was wrong: AIMP 5.40 draws the display the same
+  with the EQ on and off (Crysis 2 Nanosuite captured both ways, `FFTEqualizer` 0 and 1 in the
+  oracle's `AIMP.ini`, pixel for pixel alike). With the preamp moved off the curve (`FFTEqualizer.Preamp=6`)
+  the curve is a solid 1-px line and the preamp line is dashed 3 px on, 1 off; flat, the preamp's
+  dashes cover the curve, which shows in the gaps: the "dotted curve" the captures showed.
+  `AIMPSkinPainter.drawEqualizer` now draws the curve at 1 px, then the preamp dashed over it; the
+  probe's flat Crysis display matches AIMP's 1-in-4 pattern. Not measured: the dash's phase, and why
+  +6 moved AIMP's preamp line down 8 px.
+  The row as it stood: **AIMP draws an equalizer display's curve dotted while the equalizer is
+    off** (Sento EQ fix, 2026-12-07). The captures of PipBoy F4, Mere v1.3 and Sento Dark Elegance
+    (EQ off, flat) show the curve as a dotted line; NullPlayer draws it solid. **Done when** an
+    `EqualizerDisplay` draws as AIMP 5.40 does in both states, checked on a skin captured with the
+    equalizer on.
+- **A63. The controls held for the maintainer** (row 88). Closed 2026-12-11. The tray toggle
+  (`acFormsToggleTrayControlVisibility`) is Minimize All, the maintainer's choice (an alias of
+  `acMainMinimize`). A key whose `Hint` names an action and that has a `PopupMenu` now opens the menu
+  on a left click (`AIMPSkinControl.Input.press`): AIMP 5.40 under Wine opened Mayak-203's tone menu
+  and RealPlayer 11's search menu so, taking neither hinted action. That moves 37 targets in 16
+  skins (`AIMPSkinHitTestTests.testAHintedKeyWithAMenuOpensTheMenu` fails without it), Soot's
+  `cpfRepeat` among them, which now runs its own `RepeatBtnHandler` rather than the plain repeat
+  toggle. IZOT's tone knobs agree with AIMP (a right click resets, no menu). Bare `prvEqualizer` is
+  an index miscount (row 97); `prvPlayerState.Action` is row 96.
+  The row as it stood: 88. **The controls row 88 held for the maintainer: none needs a function now; three need AIMP 5.40**
+      (2026-12-11, each read in its skins). The tray toggle (`acFormsToggleTrayControlVisibility`) is
+      wired: Minimize All, the maintainer's choice. The rest need no assignment:
+      - `prvEqualizer`, named bare (53 skins): the index's miscount, not a gap. -Flo-4K's script calls
+        `FindObject('prvEqualizer').Set('BandValue1', …)`, which the script bridge answers; AIMPshield's
+        four "bare" uses are its `Curve` and `Preset` keys, Akai GX-77 Grey's are band pins. Left: the
+        index should credit them (`aimp_feature_index.sh`), so the map stops listing it.
+      - The tone menus (`EqualiserToneControlMenu`, `EqualiserTone2ControlMenu`,
+        `EqualiserTone5ControlMenu`, `ToneControlMenu`) are the skins' own `CustomContextMenu`s, which
+        NullPlayer builds, and every item is answered (a skin counter: two-band tone control or the
+        equalizer; `acMainDSPManagerEQ`). Two defects keep them from opening, measured with the probe,
+        EQ on: Mayak-203's `ToneControlMenuBtn` (a `Switch` with no `Action`, its `Hint` bound to
+        `acEqualizerSwitch`) is read as the EQ switch, so a left click turns the EQ off instead of
+        opening the menu; IZOT's Bass and Treble knobs' `ContextMenu` reset (to 60) takes the right
+        click, so in its default two-band mode the menu that switches back cannot be reached.
+      - `prvPlayerState.Action` as a `Visibility` (20 skins): seek bars shown while a track can be
+        sought (AimpModern's `TraySeek`), read as 0 today.
+      Checked in AIMP 5.40 under Wine (EQ on, 2026-12-11): IZOT agrees with NullPlayer (a right click on
+      Bass puts it back to centre and opens no menu), so it is no defect. Mayak-203 differs: a left
+      click on the tone key opens the skin's menu ("Low and High Frecuency" ticked, "Bas and
+      Enhancer") and leaves the EQ on. The fix tried, a `PopupMenu` before the `Hint`'s action in
+      `AIMPSkinControl.Input.press`, moves 37 targets in 16 skins (RealPlayer 10–15, MMD3_blue,
+      Kantaris-Teyp, the PlsManBtn of Elfa/K-2/Pioneer/Rostov/Yupiter, Akai-GX-77-4K, Technics-RS-1700-4K;
+      Soot's `cpfRepeat` would become its script handler), so it was not kept until a `Button` of that
+      shape (RealPlayer 11's `FindBtn`) is clicked in AIMP too.
+      **Done when** Mayak-203's tone key opens its menu as AIMP's does, with the 16 skins' keys checked
+      against AIMP, and AimpModern's tray seek bar shows and hides as AIMP's does, stopped and playing.
+- **A64. `BlurredGlass` blurred far more than AIMP's: Himera's running line was unreadable**
+  (row 99). Closed 2026-12-12. Wine's captures are AIMP's 1× frame doubled pixel for pixel, so they
+  were read back at 1× and NullPlayer's 2× captures averaged down to compare per skin px. Three
+  points, each against AIMP 5.40: Himera 1.1's running line (`BlurLevel` 6), from the 2026-12-11
+  pairing, sigma 0.6 skin px (the 95th-percentile step of its text's edges, 0.462 of the text's
+  contrast per skin px, is what AIMP's own unglassed time text blurred at 0.6 gives, 0.464); its two
+  meter glasses (`BlurLevel` 8), 0.7, fitted over their LEDs with the probe rendering the glass at
+  forced sigmas; and W10's glass over the cover behind its icon bar (`BlurLevel` 100), 3.0, captured
+  anew playing `03-funkorama.mp3` (the one music test file with cover art;
+  `AIMPOracle/pairs/2026-12-12-glass`) and matched against the live debug build at forced sigmas
+  (mean error 5.0 at 3, 5.6 at 2 and 4, 15.8 at the old 25). `AIMPSkinCanvas.blurSigma` is now
+  3 · (level / 100)^0.57 skin px (6 → 0.60, 8 → 0.71, 50 → 2.0, 100 → 3.0), the device scale
+  multiplying the sigma rather than the level; `AIMPSkinImageTests.testAGlassBlursAsAIMPs`. It
+  replaces `level / 4`, whose 100 → 25 the engine started with, unmeasured. In the live debug build
+  Himera's running line reads 0.508 per skin px against AIMP's 0.462 (0.215 before). The same curve
+  blurs a `CoverArtDisplay`: Soot's `BlurLevel` 100 backdrop, captured in AIMP on the same track,
+  is as light as NullPlayer's now. Levels between 8 and 100 are the curve's, not measured: the one
+  level-50 glass over a cover in the captures (Mei Music's) is hidden in that skin's default style.
+  The row as it stood: 99. **A light `BlurredGlass` blurs far more than AIMP's: Himera's running line is unreadable**
+      (2026-12-12, the user's report on Himera 1.1). Himera lays `razm_runningline`, a `BlurredGlass`
+      with `BlurLevel` 6 and no picture, exactly over its `RunningLine`. NullPlayer blurs at sigma
+      `BlurLevel / 4` skin px (1.5, calibrated at `BlurLevel` 100 on W10), so the text smears. AIMP 5.40
+      under Wine (`AIMPOracle/pairs/2026-12-11-corpus/aimp/Himera 1.1_0.png`) leaves it nearly crisp:
+      the steepest edge rises 0.50 of the text's contrast per device pixel, against 0.61 for Himera's
+      unglassed artist line and 0.13 in NullPlayer's capture of the same pair. So AIMP's blur is not
+      linear in `BlurLevel` at the low end, or a glass with no picture does less. Himera's two meter
+      glasses (`BlurLevel` 8, no picture) are the same case. **Done when** AIMP 5.40's blur is measured
+      at a few `BlurLevel`s (a copy of Himera with the running line's level edited), the mapping fits
+      those points and W10's, and Himera's running line measures within 0.1 of AIMP's steepness.
+- **A65. The AIMP tests put windows on the user's screen** (row 92). Closed 2026-12-12. The form-window, docking and library-host tests order their windows in at alpha 0 (the
+  materializer's form windows set to 0 after each `update`, before the run loop draws them), and the
+  surface-routing tests build `AIMPSkinMainWindowController(loader: nil)`: the 88 × 88 panel a
+  full run flashed mid-screen was `SkinLoadingOverlay`, held by `present` and by the controller's
+  `SkinLoadTask`. Measured as the row says, a 5 ms window-list poll over a whole `swift test --filter
+  AIMP` run (557 tests): 30 visible `xctest` windows before, none after (every window it lists has
+  alpha 0).
+  The row as it stood: 92. **The AIMP tests put windows on the user's screen** (2026-12-11). While `swift test --filter
+      "AIMPSkinFormWindowMaterializerTests|AIMPSkinDockingTests|AIMPSkinLibraryHostTests"` ran, a
+      5 ms window-list poll saw the `xctest` process show 60x30 windows at (820,699) and (8,534) for
+      about 150 ms each, plus about 30 more at 0x0 fading in. The user saw them as a small white
+      block flashing around the screen and took it for an app defect. Those tests call `orderFront`
+      on real windows (`AIMPSkinFormWindowMaterializerTests:21`, `AIMPSkinDockingTests:115`,
+      `AIMPSkinLibraryHostTests:68,127`). **Done when** a full AIMP test run shows no `xctest`
+      window on screen, measured the same way: parked off screen at alpha 0, or not ordered in where
+      the test does not need it.
+- **A66. The feature index listed `prvEqualizer` bare** (row 97). Closed 2026-12-12. `AIMPStaticDemandTests` credits a script's `FindObject` of the equalizer as the script bridge's
+  object (`HostObject.Kind.equalizer`); `testAScriptsEqualizerObjectIsCredited`. The index at
+  `429ff81e` (`AIMPCorpus/function-map-429ff81e/`) reads `prvEqualizer` answered in all 53 skins. The
+  map's row is the generator's for it, `mapped` through the script bridge, not a bare `partial` row:
+  an answered provider keeps a row of its own, so "no bare row" read as "no `partial` miscount". Only
+  that row was taken: the rest of the regenerated map differs by drift from earlier work, row 103.
+  The row as it stood: 97. **The feature index lists `prvEqualizer` bare** (53 skins (112), left from A63): it counts a
+      script's `FindObject('prvEqualizer')` and the `Curve`/`Preset` keys under the bare name, so the
+      map shows it `partial` though every use read is answered. **Done when** `aimp_feature_index.sh`
+      credits them and the regenerated map has no bare `prvEqualizer` row.
+- **A67. The catalog's AIMP 2 skins didn't import** (row 52). Closed 2026-12-12. `AIMPSkinImporter.fileExtensions` takes `acs2` (after `acs`), and the probe and the feature index's
+  own lists follow. The real `Minimal.zip` (catalog id 504), imported through
+  `AIMPSkinImporter.importSkins` into a scratch folder, installs `Minimal.acs2`, is listed as
+  `Minimal`, and the probe renders it (FORMAT `acsp`, its deck and playlist drawn); not launched in
+  the app, since that installs it into the maintainer's corpus folder, which
+  `aimp_corpus_check.sh` would then flag.
+  The row as it stood: 52. **The catalog's AIMP 2 skins don't import** (crawl, 2026-12-01). aimp.ru ships AIMP 2 skins as
+      `.acs2`: 131 of its 752 zips. They are `ACSP` packages (magic `ACSP 03`), which the engine reads,
+      but `AIMPSkinImporter.fileExtensions` lists only `acs5 acs4 acs3 acs`:
+      `AIMPSkinImporter.unzipSkins` on the catalog's `Minimal.zip` (one member, `Minimal.acs2`) returns
+      no skins, so importing it from the menu installs nothing. **Done when**
+      importing `Minimal.zip` (catalog id 504) installs and shows the skin.
+- **A68. The AIMP corpus crawler was standalone** (row 51). Closed 2026-12-12. `scripts/aimp_corpus_crawl.py` is in the repository, rebuilt from the run's own bytecode (the
+  source was lost; a `.pyc` of an earlier copy remained) on `wal_corpus_crawl`'s fetch (`get`,
+  `pmap`). Its layout stays AIMP's: a skin is one file, not a directory for `crawl` to repack, so
+  `crawl` itself is not used, and the output is the same. Run over APFS clones of the downloads and
+  screenshots, its `manifest.tsv` is byte-identical to `docs/aimp/corpus-manifest.tsv` and its
+  `skins/` passes `aimp_corpus_check.sh` (797 rows match). The two faults: a page adding no record
+  ends the listing, and zip names not flagged UTF-8 are read as cp866 (`bsdtar --options
+  zip:hdrcharset=CP866`). Also: names kept NFC, sizes with a thousands comma, `.acs2` named `.acs`.
+  `harness.md` says how to rebuild the corpus.
+  The row as it stood: 51. **The AIMP corpus crawler is standalone** (2026-12-01). The script that produced the 797-skin
+      corpus (`scripts/aimp_corpus_crawl.py`, kept out of the repo until this row lands) carries its own
+      download, unpack and manifest code, where `wmp_corpus_crawl.py` supplies
+      only sources and a skin test on top of `wal_corpus_crawl.crawl`. Two faults it hit, and the shared
+      code may already handle: aimp.ru serves the last page again for any page past the end, and its
+      zips name members in cp866. **Done when** it is rebuilt on `wal_corpus_crawl` with the same
+      output, and `reference/harness.md` stops saying "No downloader ships in the repository".
+- **A69. The load gate's baseline covered no corpus on this machine** (row 49). Closed 2026-12-12. Re-recorded from a census at `375f38da` over `AIMPSkins` (797 skins, 793 `ok`, the four
+  deliberate rejections; the census identical to `census-c20baa3c.tsv`). The gate already reads
+  `AIMPSkins` by default; `harness.md` § *Local assets* now says how to rebuild that folder (the
+  crawler, then its `skins/` moved in).
+  The row as it stood: 49. **The load gate's baseline covers no corpus on this machine** (tooling review, 2026-12-01).
+      `corpus-baseline.tsv` records 45 skins, and the 745-skin crawl the survey above quotes no longer
+      exists. The new crawl (797 skins, rev `c20baa3c`) now sits in `AIMPSkins`, the folder the gate
+      runs over by default (moved there from `AIMPCorpus/skins`, 2026-12-01): `793/797 loaded, 4
+      rejected, 751 unranked`, every script running (4,022 of 4,022). Census kept at
+      `AIMPCorpus/census-c20baa3c.tsv` (`scripts/aimp_skin_census.sh <out> --corpus <folder>`). The 4 rejections are deliberate limits: `AM0002` ASC AS6002S
+      (3.1 GB), `AM0006` JD_Vifaru, `AM0007` Reloop RP-7000 GLD 4K, `AM0011` Dark Lagoon. AIMP 5.40 opens all four (the 2026-12-11 pairing, `harness.md`). **Done when**
+      the baseline is re-recorded from that corpus and `reference/harness.md` names the folder and how
+      to rebuild it (follow `.wmz`: `wmp_corpus.CORPUS` names a fixed folder).
+- **A70. The pairing missed a skin whose main window AIMP covers with its own, or does not list** (row 84). Closed 2026-12-12. `aimp_oracle.sh` moves a window that hides more than half of another beside it (System Events;
+  Wine follows) and lists every AIMP window, capturing all but Wine's 1 × 1 placeholders;
+  `aimp_visual_diff.py` also tries the box of every listed window, since a Wine capture takes in
+  related windows wherever they stand (Redly's Skin options 600 pt off its deck, still in its
+  capture). Re-paired: Redly, Terran, G.O.A.T., CREEX, Genter v1.7, Jango, Amazonite (run string),
+  AIMPshield and Euphoria_Lux_Compact all `ok`, each main window whole; Kenwood KX-800 and
+  EuphoriaLux2 `ok` as before. Left: the `aimp-offscreen` skins (row 105) and Euphoria_Lux_Compact's
+  width (row 104). The whole corpus was not re-paired (about 10 hours).
+  The row as it stood: 84. **The pairing misses a skin whose main window AIMP covers with its own, or does not list.** 46
+      of 797 are `aimp-covered` (G.O.A.T. 56% masked, Redly and Terran 100%): another AIMP window
+      opens in front of the main one (Redly's Skin options, Terran's library frame). 11 are
+      `aimp-unaligned`: the capture takes in a window the oracle's listing lacks, because its own
+      capture failed (Amazonite, CREEX, Genter, Jango, Nesu Mulih, bbm-aio and metrox1.5 list the main
+      window alone; AIMPshield, MMD3, Premiere v1.1 and Trident 3 list others too). 2 are
+      `aimp-no-main`: no AIMP window carries the track's caption. Euphoria_Lux_Compact's listing has no
+      main window (its Skin options and playlist), and -Flo-4K's only its "Flo Quik Guide", which opens
+      over its screen-wide bar. 26 are `aimp-offscreen`: the main window reaches past Wine's screen
+      (the 4K decks, Denon_Classic_Style, K-2); a bigger Wine desktop would take them. **Done when**
+      the pairing moves or closes the covering window before the capture and the listing carries every
+      window it captured.
+- **A71. Certification leftovers** (row 17). Closed 2026-12-12. Not work: probe reach, kept so a later run can tell it from new gaps. Moved to `harness.md`'s
+  `AIMP_RENDER_LIVE` row, where the probe's reach is described.
+  The row as it stood: 17. **Certification leftovers** (local certification run 2026-11-27, 505 of 722 certified): keys a skin shows
+      only behind a delayer or a page the probe's click run does not reach (Lumin's `Button_Size_Inc`,
+      Mirillis's `Button16` behind `masa2`), and state frames no host state reaches. Probe reach, not
+      rendering; listed so a later run can tell them from new gaps.
+- **A72. Recording what NullPlayer plays** (row 67). Closed 2026-12-12, the maintainer's assignment:
+  Record records whatever NullPlayer plays, like a cassette deck in a stereo. `AudioRecorder` taps
+  the app's own output (`ProcessAudioTap`, unmuted), so local files, streams, radio and video audio
+  are all recorded after the EQ and effects, at line level (each buffer divided by the volume's
+  gain: linear for both engines, cubed for VLC's video audio, measured with a tone).
+  Stop (the Record key again, or AIMP's Stop) encodes it with ffmpeg to the format, effects
+  (Cassette Effect, Remove Hiss) and folder chosen under Recording in the player menu, and opens the Stream Ripper's tag dialog with an Add to
+  Library checkbox. `acPlayerRadioCapture` and `…SingleTrack` read available and light while
+  recording (`PlayerPin.recording`).
+  The row as it stood: 67. **Recording the playing stream** (`acPlayerRadioCapture`, 599 skins (2,371); `…SingleTrack` 3),
+      the old Next 1's "28 skins". It reads unavailable (`AIMPSkinSource`'s `actionAvailable`), so its
+      keys dim. No counterpart: the Stream Ripper rips a URL through yt-dlp, not the stream playing.
+      Samples: -Flo-4K, 220V AIO v1.0.0, 28_Kenwood_KX-800. A gap until NullPlayer can record a stream.
+- **A73. The sound effects: Echo, Reverb, Flanger, Chorus** (row 69). Closed 2026-12-12, the
+  maintainer's assignment. `SoundEffectsController` (`Audio/SoundEffects.swift`) runs Apple's
+  `AVAudioUnitDelay` and `AVAudioUnitReverb` and NullPlayer's own `ModulationAudioUnit` (flanger, then
+  chorus, one swept-delay kernel) between the EQ and WOW, in the local graph and every streaming
+  player, through `AudioUnitFanout` (now generic over the node, so Apple's units fan out as NullPlayer's
+  do). AIMP's `prvEcho`, `prvReverb`, `prvFlanger` and `prvChorus` are typed providers
+  (`AIMPSkinProvider.soundEffect`): a knob or slider is the effect's Mix, 0 off; their read-outs and a
+  script's `Position` read and set the same; nothing is locked. One **Effects ▸** submenu of the
+  Playback menu (and of the player's right-click menu, every family) gathers EQ Profiles, SRS,
+  Reference Tuning, Playback Speed, Volume Normalization and the four effects (Balance stays in the
+  Playback menu: the maintainer, 2026-12-12, after the row's sketch had moved it);
+  `acMainDSPManagerSoundEffects` opens it. The MCP `option` tool's paths gain `Effects ›`; a row's
+  title names its group where two groups share a choice (`Flanger › Depth Low`, `Feedback Low`). Not done, with the reason: a
+  key that toggles an effect by its `Action` — the 163 dumpable corpus skins with an effect have
+  none (their effect controls are 589 sliders and animators; 12 keys name one only as a `Hint`).
+  Kenwood KX-800 names no effect (True Bass and Enhancer only), so the live check used WMP8
+  (`.acs4`), whose EQUALIZER form has all four sliders. Checked live, 2026-12-12: dragging each
+  slider turned its effect on (the menu ticked it); Effects ▸ Echo ▸ On off sent Echo's slider back
+  to 0, and Chorus dragged to 0 turned it off; Kenwood KX-4520's effect reset (each effect's
+  `Position` set to 0) did not run on load, and the effects stayed on; they carried across AIMP →
+  Classic (aquamp) → `.wal` (cPro Bento), where the menu set Echo's Mix and Delay, Reverb's Room and
+  Flanger's Feedback. Recorded with WMP8's Record key (`AudioRecorder`) over 440 Hz tone bursts
+  (0.2 s on, 0.3 s off): dry, the gaps' level is 0.001 of the bursts' and a burst's level spreads
+  0.001; Echo fills the gaps to 0.235 and Reverb to 0.096; Flanger spreads a burst's level 0.274 and
+  Chorus 0.199; each back to 0.001–0.002 once off. `SoundEffectsTests` renders the same chain
+  offline.
+  The row as it stood: 69. **The sound-effect knobs: Echo, Reverb, Flanger, Chorus** (gap; **assigned** by the maintainer
+      2026-12-12, after being deferred 2026-12-11). Reach, from the 797-skin feature index
+      (`function-map-429ff81e`): `prvEcho` 215 skins, `prvReverb` 212, `prvFlanger` 189, `prvChorus` 142;
+      230 skins have at least one, 137 all four. NullPlayer draws them locked
+      (`AIMPSkinLayout+Controls.swift`). True Bass and Enhancer (160, 149; seen in AIMP 5.40 on IZOT and
+      Kenwood KX-800) are already the WOW effect's TruBass and WOW levels (2026-12-11,
+      `docs/aimp/control-assignments.md`): the wheel over Kenwood's BASS and ENHANCER sets
+      `srsTruBassLevel` and `srsWOWLevel` to 25 in five notches, measured live.
+      - **Engine (decided):** no new package.
+        - **Echo:** `AVAudioUnitDelay` (delay time, feedback, wet/dry, low-pass on the repeats).
+        - **Reverb:** `AVAudioUnitReverb` (a factory preset and wet/dry). Port Freeverb (public
+          domain) as a kernel only if the presets sound too canned.
+        - **Flanger and chorus:** one modulated-delay kernel of NullPlayer's own (a delay line swept by
+          a slow LFO): a flanger is 1–10 ms with feedback, a chorus 15–30 ms, slower and deeper, with
+          none. Same shape as `WMPWOWKernel`/`WMPWOWAudioUnit`.
+        - All four reach the local engine and every streaming player through `AudioUnitFanout`, as
+          WOW and EQ Profiles do. VLC's video audio bypasses both engines, as for the EQ.
+        - Rejected: AudioKit's SoundpipeAudioKit (a large dependency for two small effects) and
+          ffmpeg's `aecho`/`flanger`/`chorus` (offline only).
+      - **The skin's knobs:** each knob is its effect's **Mix**, 0 = off, so turning one up from 0
+        switches the effect on. A key bound to an effect's `Action` toggles it.
+      - **Menu (decided: one Effects menu, every setting of each effect, compact):** every playback
+        signal-processing option moves into one **Effects ▸** submenu of the Playback menu
+        (`ContextMenuBuilder.buildOptionsMenu`), with submenus from there (the maintainer, 2026-12-12).
+        The four new effects each get one submenu, their settings inline as labelled groups (section
+        headers), so nothing is deeper than two levels below Effects:
+        ```
+        Effects ▸   EQ Profiles ▸            (moved from the Playback menu)
+                    SRS ▸                    (moved: WOW, TruBass)
+                    Reference Tuning ▸       (moved)
+                    Playback Speed ▸         (moved)
+                    Balance ▸                (moved)
+                    Volume Normalization     (moved)
+                    ───
+                    Echo ▸      ✓ On
+                                Mix       25% · 50% · 75%
+                                Delay     50 · 125 · 250 · 500 ms
+                                Feedback  Low · Medium · High
+                    Reverb ▸    ✓ On
+                                Mix       25% · 50% · 75%
+                                Room      Small Room · Medium Hall · Large Hall · Cathedral
+                    Flanger ▸   ✓ On
+                                Mix · Speed (Slow · Medium · Fast) · Depth (Low · High) · Feedback (Low · High)
+                    Chorus ▸    ✓ On
+                                Mix · Speed (Slow · Medium · Fast) · Depth (Low · High)
+                    ───
+                    Sound Effects Off        (the four above)
+        ```
+        Rooms are Apple's presets only; none is made up (no Bathroom: Apple has no such preset).
+        A knob's Mix and the menu's Mix are the same setting. Each effect's submenu title carries a
+        check while it is on.
+        - **Stays out of Effects:** Gapless Playback, Sweet Fades and Fade on Pause/Resume shape track
+          changes, not the signal; Repeat, Shuffle, Radio, Timer and Sleep Timer are not processing.
+          Recording keeps its own menu (its Cassette Effect and Remove Hiss act on the file, not on
+          playback).
+        - **Follows from the move:** the MCP server's `option` tool lists these items from
+          `buildOptionsMenu` (`MCPTools+Menus.swift`), so their paths gain `Effects ›`: update
+          `skills/mcp-server` and its tests. AIMP's `acMainDSPManagerSoundEffects` (`.soundEffectsMenu`,
+          `AIMPSkinMainView+Mouse.swift`) opens the Effects menu instead of SRS alone.
+      - **In every family (the maintainer's decision and cross-family permission, 2026-12-12):** the
+        Effects menu is not gated. It shows in the menu bar's Playback menu and the player's
+        right-click menu (`ContextMenuBuilder`) for Classic, Original, `.wal`, `.wmz`, Audion, Sonique
+        and AIMP alike, and the effects play in all of them. AIMP's knobs are one more way to set
+        them. An effect stays as it was left across skin and family switches; nothing turns it off
+        but its own setting. Every effect is off (Mix 0) until the user turns one on, so no family
+        sounds different by default.
+      - **Done when** the four knobs turn their effects on and set their Mix, live (Kenwood KX-800 and
+        one skin with all four), the Effects menu above holds every option it lists and sets every parameter in every family (checked in
+        Classic, `.wal` and AIMP at least), and a tone recorded through each effect (`AudioRecorder`)
+        shows it applied.
+- **A74. An AIMP 3.0 skin's own spectrum, and the picture its bars show** (row 102). Closed
+  2026-12-12. Not a coordinate flip: ABP Black has two spectra, AIMP's own `Spectrum` (135x67,
+  rising) and under it `SpectrumClone1` (`ClassSpectrum`, 135x16, `Orientation=1`, its reflection).
+  An object with no `[CustomObjects]` class fell through to its picture as a key, so only the
+  hanging reflection drew. AIMP's own `Spectrum` is now read as `ClassSpectrum` is
+  (`AIMPSkinAIMP3.Kind`), as AIMP 2's already was. Its bars reveal the `<name>Peaks` picture where
+  the skin has one, else `Color`: AIMP 5.40's capture in the 2026-12-11 pairing
+  (`AIMPOracle/pairs/2026-12-11-corpus`, a 60 Hz tone) draws ABP Black's bar in `SpectrumPeaks`'s
+  own greys, (23,22,22) down to (15,16,15), not `Color`'s (84,80,84), and ABP White's pale, not its
+  orange `Color`. `Orientation=1` hangs the bars and keeps the picture as stored
+  (`Spectrum.hangs`, no longer a whole-control `flipY`): AIMP's reflection is darkest at its top, as
+  `SpectrumClone1Peaks` is stored. Left to right is low to high frequency in both, so nothing is
+  mirrored. Seen live on ABP Black playing music (`03-funkorama.mp3`); test
+  `testAIMPsOwnSpectrumDrawsItsPeaksPictureAndHangsWithoutFlipping`. Reach (AIMP 3.0 skins with
+  their own `Spectrum`, or a `<name>Peaks` picture) not measured.
+- **A75. The visualization's on state as a gate** (row 71). Closed 2026-12-12.
+  `prvVisual.DisplayValue` read as a number is whether the skin's visualization display runs a mode
+  (`AIMPSkinSource.visualizationOn`, from `AIMPSkinState.script.visualMode`): 0 while off, AIMP 5.40's
+  default (A58), 1 once Spectrum, Oscilloscope or VU Meters is chosen. A4's `VisualIcon` (`not Value`)
+  shows while off. Test `testDisplayValueReadsWhetherAModeRuns`. What AIMP reads for a chosen mode was
+  not captured under Wine. A4's visualization key, whose site starts undocked, opens NullPlayer's
+  analyzer and lights while it is open (`AIMPSkinDataflow.standIn`, seen live on A4, 2026-12-12).
+- **A76. The function map regenerates without hand edits** (row 103). Closed 2026-12-12. Its root:
+  the static index counted a form answered only when the skin's own window opens, so the library
+  forms NullPlayer's library window serves (`musiclibraryframe`, 195 skins) read as gaps, and every
+  regeneration had to be hand-corrected. `AIMPStaticDemandTests` now counts a form answered where
+  one of NullPlayer's own windows serves it (its library window for a form holding the library's
+  lists, `AIMPSkinLoader.role(of:)`; the windows `AIMPFormRole.windowStand` names), test
+  `testAFormNullPlayersWindowServesIsAnswered`. The `prvBookmarks` rows left unanswered in 2 skins
+  are reads no key acts on; their note says so. The map is regenerated whole from one index run at
+  `60811a1c` (797 archives, 793 load; the four that fail are ASC_AS6002S, over the 1 GB limit, and
+  the known Dark Lagoon, JD_Vifaru and Reloop RP-7000 GLD 4K), and `aimp_demand.sh --check` reports
+  409 rows, 0 problems. Four control-assignment rows are used only by those four skins and no
+  longer in the demand (`acFormsToggleTrayControlVisibility`, `acPlaylistCloseOthers`,
+  `unavailable`, `pmPlayingFileBookmarks`); their reach stays as last measured.
+- **A77. A4's deck sized as AIMP sizes it** (reported by the maintainer, no open row). Closed
+  2026-12-12. A4's playlist key hid the docked playlist and the deck went to 276x212, the key itself
+  cut off, and no Layout in its skin settings widened it again. Four causes, each fixed where it
+  lives, each checked side by side with AIMP 5.40 under Wine playing `03-funkorama.mp3`:
+  - a page turn that moved only the least height took the pages' width side by side (69 px for A4)
+    as the least width, holding the deck to 276; only a turn that moves that width takes it now
+    (`AIMPSkinSizing.turn`), and a turn that moves only the least width is taken too;
+  - the least size counted parts `AutoHide` hides when the window is small: A4's full player
+    (threshold 762) held the deck to 788 where AIMP opens it at 428x516. Such a part takes no room
+    now, and a part bound to show while it is hidden takes its room when the least size, measured
+    once without, is under its threshold (`AIMPSkinLayout.leastWindowSize`): A4's compact player
+    yes, Bliss Dark SMod's classic caption (switcher threshold 908, least 920) no. Of the 793
+    loading skins, 10 changed least size: A4 428x514, JB and Touch50px 820x500, Neon Light
+    655x555, Red_House 640x670, Unsquareable 667x474 and ZiX 441x465 (each the size AIMP opened it
+    at in the 2026-12-11 pairing), W8 Dark 1010x605 (AIMP's least, dragged, is 1010x650: row 108),
+    Red_Bias 800x699 (824 before; its least could not be read from AIMP, whose deck took no edge
+    drag). Bliss Dark SMod and Green meadow, dragged to their least in AIMP (920x565, 911x555),
+    keep theirs;
+  - A4's layout keys run `Theme_ClickHandler`, which sets the layout and then the deck's `Width` and
+    `Height` to 1 if `Get('WindowState')` reads `wsNormal`: NullPlayer read nothing there, and a
+    size set while the new layout was being measured was clamped to the old one. `WindowState`
+    reads `wsNormal` or `wsMaximized` (`AIMPSkinHostState.maximized`), and a script's size waits for
+    a measure under way (`Refits.placesWaiting`);
+  - the third layout and the fourth differ only by the `Theme_Style` counter, which no refit
+    followed: a counter an item's `Visibility` reads now refits as a page turn does
+    (`AIMPSkinRuntime.layoutCounters`).
+  Side by side (canvas sizes; AIMP | NullPlayer with the first cause fixed alone | all four):
+  open 428x516 | 788x492 | 428x514;
+  playlist hidden 428x234 | 788x212 (276x212 before any) | 428x234; layout 2 522x544 | 788x522 | 522x544; layout 3
+  775x662 | 788x662 | 778x662; layout 4 928x619 | 788x662, cut off | 928x444 (row 107); layout 1
+  428x234 | 788x212 | 428x234. Tests `testA4sPlaylistKeyAndLayoutsKeepTheDeckWideEnough`,
+  `testAnAutoHidePartTakesNoRoomInTheLeastSize`, `testAFormsWindowStateReadsWhetherItIsMaximized`.
+  Left: rows 107–110.
+- **A78. Kenwood KX-800's seek bar shows no position, though seeking with it works** (reported by the
+  maintainer, 2026-12-12; read from the skin, not yet measured against AIMP). Its `SeekBar`
+  (`SliderHorizontal`, 245 × 9 at 211,157 in `AIMPMainForm`) binds only `prvPlayerState`'s
+  `Action` pin, with no `Position` or `Progress`, and names a `SkinThumb`
+  (`SeekBar.SkinThumb`) that the archive does not hold (only `SeekBar.Skin.myimg`, 35 KB, is
+  there). `AIMPRenderDumpTests` with `AIMP_RENDER_STATE=playing` draws it as a flat track with no
+  progress. Unread: whether AIMP takes a slider's position from its `Action` provider when no
+  position pin is bound, and how many frames `SeekBar.Skin` has (a second frame may be the
+  played part). **First** dump the image's frames (`AIMP_DUMP_FILES`) and pair Kenwood in AIMP
+  5.40 while playing (`reference/harness.md` § *The oracle*). **Done when** the bar shows the
+  playing position as AIMP's does, and the same reading is checked on the corpus's other
+  `Action`-only sliders (the static index). Sample: 28_Kenwood_KX-800.
+  Closed 2026-12-12: not a defect, AIMP 5.40 shows no position there either. `SeekBar.Skin` is four
+  stacked 245x9 frames, the first three wholly clear (alpha 0) and the fourth the hatched strip, and
+  `SeekBar.SkinThumb` is not in the archive: the skin draws no played part and no thumb. In the
+  2026-12-11 corpus pairing (`AIMPOracle/pairs/2026-12-11-corpus`, `tone60.wav`, AIMP's counter
+  at 00:10 of 60 s, so the played part would end near x 252), AIMP's and NullPlayer's bar agree
+  pixel for pixel, per skin pixel, from x 205 to 367, where AIMP's playlist window covers the
+  rest. No code change, so the other `Action`-only sliders were not swept. Drawing a position
+  AIMP does not draw would be the maintainer's call.
+- **A79. Hotkeys across every window, sampled across versions** (2026-12-01). Compare AIMP's keys with
+  `.wal`'s and `.wmz`'s; add `AIMP_KEY_TRACE` as WMP's `offer keydown` trace; build a per-window key
+  matrix over about 20 skins; and check them against AIMP 5.40 (the oracle: `reference/harness.md` § *The oracle*). Playlist navigation
+  already landed in #853 (`AIMPSkinMainView.playlistMove`: ↑/↓ while a row is selected, Page Up/Down,
+  Home/End, Shift extends), so the matrix checks it rather than building it. **Done when** each
+  confirmed defect is a row of its own.
+  Closed 2026-12-12. `AIMP_KEY_TRACE=1` logs each key a skin window takes as `[aimp/key] form=
+  mac= chars= mods= -> <route>` (`AIMPSkinMainView.performKey`: `playlist.move`, `.play`, `.remove`,
+  `main-keys`, `unhandled`). AIMP's keys are the application's, not the skin's: none of the 1,683
+  scripts of the 797 installed skins (dumped with `AIMP_DUMP_MATCH='\.fsxml$'`) names a key event, a
+  virtual key or a shortcut, and the feature index's bindings name none but `acOptionHotkeys`,
+  where `.wal` skins bind accelerators and `.wmz` skins raise `onkeydown`. AIMP 5.40's defaults were
+  read off its Preferences › Hot keys page on the oracle. Every AIMP window runs the same route, so
+  the matrix is by window role, not by skin: a deck with no playlist (Kenwood KX-800), the skin's
+  playlist window (Kenwood's `PLWin`) and a deck with its playlist docked (EuphoriaLux2), each
+  driven with `winhelper key` and read from the trace; Return and Delete on the deck were checked
+  in AIMP 5.40 on Kenwood, its playlist window open and closed. In a view that draws the playlist,
+  ↑/↓ with a row selected, Page Up/Down, Home/End, Shift+↓, Return and Delete act on the selection. Found: Return and Delete on a deck
+  with no playlist do not act on the selection, as AIMP's do (row 111); AIMP's default hotkeys
+  and NullPlayer's main-window keys disagree, the maintainer's call (row 112); ⌘, ⌥ and ⌃ chords
+  fire the main-window keys, in shared code (`MISC_TASKS.md` M124). The same as every family, so
+  not logged: NullPlayer's equalizer window beside a skin takes no player key. The 20-skin sample
+  was not run: no skin changes the route.
+- **A80. Return and Delete in a skin window that draws no playlist leave the playlist alone** (found by
+  the hotkey matrix, A79, 2026-12-12). AIMP 5.40 on Kenwood KX-800: with a row selected in its
+  playlist window (`PLWin`) and the deck clicked, Return played that row and Delete (`VK_DELETE`)
+  removed it; with `PLWin` closed, Return on the deck still played the selection. Its Hot keys
+  page lists them as *Playlist: selected files* › Play selected file (Enter) and *Playlist: files
+  deletion* › Remove selected files (Del), keys of the application, not of one window. NullPlayer
+  (`AIMP_KEY_TRACE=1`, Kenwood's deck): Return `main-keys` (it stops, `MainWindowKeys`), Delete
+  `unhandled`. A view that draws the playlist already acts on its selection (Kenwood's `PLWin`,
+  EuphoriaLux2's deck: `playlist.play`, `playlist.remove`). Unread: what AIMP's Return does on the
+  deck with nothing selected. Reach not measured (skins whose deck draws no playlist but which
+  have a playlist form). **Done when** Return and Delete on Kenwood's deck act on the skin
+  playlist's selection as AIMP's do, gated on `.aimp` (`AIMPSkinMainView.performKey`), with a test.
+  Sample: 28_Kenwood_KX-800.
+  Closed 2026-12-12. `AIMPSkinMainView.performKey` reads the skin playlist's selection (the
+  runtime's, shared by its windows) for Return and Delete in every view, not only one that draws the
+  playlist; ↑/↓, the pages and Home/End stay the drawing view's. A chord (⌘, ⌥, ⌃) is neither key.
+  Seen on Kenwood's deck (`AIMP_KEY_TRACE`): a row selected in `PLWin`, Return `playlist.play` played
+  it, Delete `playlist.remove` took it out. With nothing selected Return still stops. Not unit
+  tested: the route needs a window controller; the selection keys are the menu's tested commands.
+- **A81. AIMP's default hotkeys or NullPlayer's main-window keys** (maintainer's call; found by the
+  hotkey matrix, A79, 2026-12-12). Every AIMP window answers NullPlayer's main-window keys
+  (`MainWindowKeys`: space, Return stop, ←/→ seek, ↓/↑ volume, z x c v b, s, r, l e p). AIMP 5.40's
+  Hot keys page (Preferences, read on the oracle's profile, defaults unchanged) disagrees on some:
+  `V` is Mute (NullPlayer: stop); seek and volume are Ctrl+←/→ and Ctrl+↓/↑, plain arrows being
+  the playlist's (NullPlayer: plain arrows seek and step the volume, ⌘-arrows are unhandled in AIMP
+  mode, where they are the visualization keys in Classic and `.wal`); `R` is Track repeat, one
+  track (NullPlayer's repeat is the playlist's); Alt+Enter is Fullscreen Visualization (NullPlayer:
+  ⌥Return stops, row M124). AIMP binds keys NullPlayer leaves unanswered though it has the
+  function: F1/F2 previous/next, F3 quick search (the skin's search box, `AIMPSkinSearchField`),
+  Ctrl+M the music library, `Q` add to queue, Ctrl+Del remove all, Shift+0–3 sort. `Z X C B` are
+  unbound in AIMP. **Done when** the maintainer picks which scheme AIMP mode uses, key by key, and
+  what they pick is wired (Ctrl reads as ⌘, as Select All's ⌘A does).
+  Closed 2026-12-12, decided by the maintainer: NullPlayer's main-window keys stay wherever the two
+  disagree (`v` stops; the plain arrows seek and step the volume), and AIMP's are added where they
+  leave a key free (`AIMPSkinMainView.hotkey`): F1/F2 previous and next, F3 and ⌘F the quick search
+  (the action the skin's QS key runs, so the box in whichever window draws it), ⌘↓/⌘↑ the
+  visualization display's mode (`acVisualNext`/`acVisualPrev`; its modes have no styles, so ⌘←/⌘→
+  do nothing). Not taken: Alt+Enter, Ctrl+M (⌘M is macOS's Minimize; `l` opens the library), Ctrl+N/
+  Ctrl+Z (one playlist, no undo), `Q`, Ctrl+Del, the Shift sorts. The shared-key defect it found,
+  `MISC_TASKS.md` M124 (⌘, ⌥ and ⌃ chords firing the main-window keys: ⌘Z previous, ⌘C pause, ⌘V
+  stop, ⌘E the equalizer), closed with it, with the maintainer's permission for the five families
+  it changes: `MainWindowKeys.perform` refuses a chord (`isChord`), which the Modern main window,
+  Audion, Sonique and AIMP call, and Classic's `MainWindowView.keyDown` does the same after its
+  visualization keys. `.wal` and `.wmz` are untouched (`.wal`'s accelerator already refused ⌘).
+  Seen: on Kenwood's deck F2 `acPlayerNextTrack`, F3 and ⌘F `acSearchQuick` (the caret in `PLWin`'s
+  search box), ⌘↓ `acVisualNext`, ⌘Z and ⌘C `unhandled`; on the Classic skin Aj, ⌘X left the player
+  stopped and `x` played. Tests `testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree`,
+  `testAChordIsNoMainWindowKey` (fails without the guard: ⌘Z answered true).
+- **A82. Picture content margins read unsigned** (live pass 5): `AIMPSkinImage` reads `layt`'s content
+    margins as u32, so FLAT DARK's `-1` top margin is 4294967295. Only `csWidth` text displays clamp
+    it; keys inset by it as read. Read them signed and triage the renders.
+  Closed 2026-12-13: `layt`'s content margins are read as `i32` (`AIMPSkinBytes.i32`), and the key
+  caption's 64-px clamp is gone; `autoSized` counts only positive ones. Corpus: AMP's "MENU" (as
+  AIMP draws it), G.O.A.T.'s ± keys and Lumin's settings checkboxes gain their captions; nothing
+  else moves.
+- **A83. Stretch-row seams and squeezing** (stretch rows, live pass 2026-11-29): a rect of fractional
+    height (Windows Media Player 8's thumb, 95.67 px) puts a piece boundary mid-pixel, leaving a 1-px
+    seam; round piece positions in `paint(_:stretching:down:in:)` (the column path too). Rects shorter
+    than the picture (IpplePlay, Silver grey) and tile-filled pictures are unverified against AIMP.
+  Closed 2026-12-13: piece positions in `paint(_:stretching:down:in:)` round to whole pixels (the
+  last piece ends where the rect does). W8 Light's seam column (alpha 191) is opaque; Clear_gray and
+  Vertical move by subpixel edges. Test `testStretchPiecesInAFractionalRectLeaveNoSeam` (fails
+  without). The unverified half went to row 115: AIMP draws short and tiled span pictures
+  differently from NullPlayer on a synthetic skin, but the corpus disagrees.
+- **A84. Strikeout is not drawn** (left from A51 and A54, 2026-11-30): AIMP 5.40 under Wine draws font
+    style bit 8 as strikeout (a test skin, `Tahoma,…,17,8`); NullPlayer draws italic, bold and
+    underline only. **Done when** a flat font with bit 8 draws struck through, checked against that
+    test skin.
+  Closed 2026-12-13: style bit 8 (`fsStrikeOut` in a declared Style) sets `AIMPSkinFont.strikeout`;
+  `AIMPSkinCanvas` rules each struck run, `underlineThickness` thick, half the x-height above the
+  baseline, in the run's colour. Checked against AIMP 5.40 on a synthetic skin
+  (`scripts/aimp_test_skin.py`, Tahoma 17 style 8): the rule 6 rows below the text's top and 1 px
+  thick in both. Test `testAStruckOutFontRulesThroughItsText`.
+- **A85. Centred slider tracks' lit frame** (D41, not applied): drawing frame 1 along the centred
+    track fixes J.R Thunder Storm, Unfavourable and M.Jukebox but distorts J.River's cap, FL Skino's
+    volume and Unminable's 1-px volume bars; needs a rule that fits both.
+  Closed 2026-12-13: a centred track and its lit frame are drawn in their lane by `paint` (the
+  picture's columns or margins, else its own size), not stretched whole. Against the 2026-12-11
+  pairing captures (playing): J.R ThunderStorm 21.95 to 19.78 (round caps, as AIMP),
+  Polymeric_Sunrise 106.6 to 16.9, Mac OS X Style 23.1 to 12.4, Black & Neon 17.9 to 10.7, FLSkino
+  9.78 to 7.05 and Unminable Dark 16.58 to 16.28 (fresh captures, the library moved aside;
+  Unminable's volume glyph a dot and three bars, as AIMP's): the row's feared losses did not
+  reproduce. J.River is not in the corpus. Test `testACentredTrackKeepsItsCapsAlongItsLane` (fails
+  without).
+- **A86. An empty cover art slot: AIMP draws its default picture, NullPlayer nothing.** With no
+    album art AIMP 5.40 fills the slot with an AIMP triangle (GrooveM (Black), FUi_Dark, 7themes);
+    NullPlayer leaves the skin's background. Whether that picture is the skin's own or AIMP's is
+    unread; if AIMP's, NullPlayer has no picture to take. Corpus reach unmeasured.
+  Closed 2026-12-13: the picture is the skin's own frame 0 (FUi_Dark's `CoverArtDisplay.Skin`: the
+  triangle, then a shadow, a blank and its mask). With no artwork NullPlayer now paints frame 0,
+  then the `CoverFrame` where one is named, whatever the mask: AIMP 5.40 draws WMP9's note under its
+  gloss, and AMP's ALBUM ART card and Unminable's glyph though their frame 0 is also the mask (fresh
+  no-art captures). 168 corpus renders change; checked by eye against AIMP: Infinite, WMP9,
+  FUi_Dark, GrooveM, 7themes, Kantaris, Pandemic, RealPlayer 11, AMP, Unminable match. Left for row
+  114: AyonPlayerBlack, AIMPshield, Comfortable. Test
+  `testWithoutArtFrameZeroShowsUnderTheCoverFrame` (fails without).
+- **A87. Other controls whose picture is bigger than they are every way** (#892, 2026-12-04). Keys
+    (`AIMPSkinPainter.ownSizeRect`) and, since #892, animators draw such a picture at its own size,
+    as AIMP 5.40 does. A census of the 745 crawl skins finds the same shape on other classes, still
+    squeezed into their declared rect: `DigitsDisplay` 29 controls, `StateDisplay` 11, `Gauge` 9
+    (Antares v1.7's VU needles, 222x220 frames on 184x190 gauges), `Panel` 9, `Switch` 5 and a few
+    more. Animators with a `Size` of 0 are left as they are (Telefunken Magnetophon 77's 1x1
+    `AnimatorLeft`). The two classes grow by different routes (#892 review): a key keeps its
+    declared rect and the painter and its hit target grow it, an animator is placed grown by the
+    layout; one predicate deciding it in the layout, its geometry moved out of the painter, would let
+    `drawKey`, the hit rect and the mask all read the placed rect. **Done when** each class is checked
+    against AIMP 5.40, those AIMP draws whole are drawn so through one layout rule, and no
+    capture-matched window is further from AIMP.
+  Closed 2026-12-13: `AIMPSkinPainter.ownSizeRect(placing:)`, the layout's rule, now grows any
+  control but a key (keys keep the painter's route, which matches AIMP). 10 corpus renders change,
+  every one with a capture closer to AIMP: Sharp GF-777 23.1 to 0.0 and Yupiter-203 23.9 to 0.0 (to
+  the pixel), Pioneer RT-707 56.2 to 9.9 (its reel whole), Orbita-002C, Vesna-205-1, 7themes' cover,
+  Euphoria's search box. Antares' VU gauge does not move (its picture is not one this rule takes).
+  Test `testOtherControlsGrowButKeysKeepTheirPlace`. Partly met: keys still grow by the painter's
+  route (`ownSizeRect(_:_:key:)`, for `drawKey` and the hit rect), so the two routes the row named
+  remain; one layout rule for keys too is left as a follow-up.
+- **A88. Centred slider tracks and rows against margins** (#874 review, 2026-12-03). A centred slider
+    track is drawn by its own lane (`AIMPSkinPainter+Controls`, the track's line stretched whole along
+    the slider), not by its stretch columns or the margins-stretch rule `AIMPSkinCanvas.paint` now
+    follows for other pictures; and stretch rows still give way to nine-slice margins while columns
+    no longer do. Both were tested in AIMP 5.40 only on keys and textures. **Done when** a synthetic
+    slider track (columns; margins along its length) and a tall scroll-bar picture with rows and
+    margins are drawn in AIMP 5.40 under Wine and NullPlayer matches.
+  Closed 2026-12-13 by a synthetic skin (`scripts/aimp_test_skin.py`: Unminable Dark plus a centred
+  40×8 track sliced 6 and 6 along its length on a 150×20 slider, a 12×60 picture sliced 5 and 5 with
+  spans at 20 and 40, and its 60×12 twin), drawn in AIMP 5.40 and compared run by run. The track
+  along its length already matched; across, AIMP fills the slider's height, so a track sliced only
+  along fills across. The tall picture is stretched whole by AIMP, margins and spans alike: spans
+  that are on take the margins' place (`AIMPSkinImage.margins`). The columns twin already matched.
+  Corpus: M.Jukebox10's seek track 19.0 to 11.0; six renders within noise. Tests
+  `testATrackSlicedOnlyAlongItsLengthFillsTheSliderAcross`,
+  `testStretchSpansTakeThePlaceOfTheMargins` (both fail without).
+- **A89. Texture tint by `ColorID`:** a texture resource can name a theme colour that AIMP tints it with;
+    NullPlayer draws it untinted. M5 (1246) shows its light panels behind its dark-theme text, so the
+    info window's title and the bottom bar's icons vanish.
+  Closed 2026-12-13, already fixed: textures are tinted by their `ColorID` (`AIMPSkin`,
+  `AIMPSkinImage.tinted`); M5's info title and bottom-bar icons draw in the probe. AIMP opens M5 in
+  its light theme, NullPlayer dark: noted on row 82.
+- **A90. Play-key glow on DS and Zelon:** NullPlayer draws a glowing ring around the play key where
+    AIMP 5.40's capture shows it dark (gate m9; predates the nine-frame key fix).
+  Closed 2026-12-13, no longer reproduces: AIMP 5.40 stopped captures of DS and Zelon. DS's
+  transport row is pixel-identical to the probe's render (mean difference 0.0); Zelon's play key is
+  dark in both, and the playing captures agree too. The nine-frame key fix closed it.
+- **A91. Unverified lit-tab frame** (live pass 5): AIMP 3.0 tabs now draw `TabCtrlTab`'s second frame
+    of two (matched in AIMP 5.40 for Glass Elegant, beats by dr. dre, Crysis 2, GREEX, iTunes 10, AIMP
+    Win7). Vega AIO's tab turned from none to a pale pill; it has no capture.
+  Closed 2026-12-13, verified: AIMP 5.40 opened Vega AIO at 580×500 (its saved `Position`,
+  `AIMP_KEEP_STATE`) draws its playlist tab as the same pale arrow pill NullPlayer draws (mean
+  difference 2.98; the caption sits ~5 px further left in AIMP, text placement, not the frame).
+- **A92. Picture clipping leftovers** (CodeRabbit #6 round 2, D43/D44): clipping nine-slice and fixed
+    pieces to their rect brought 21 catalogue renders closer to AIMP 5.40 but 4 farther: Origami
+    (a gray strip AIMP draws is gone), Comfortable (a 2-px strip appears), Infinite (toolbar frame
+    lines become button frames) and AIMP Modern's playlist corner. Find the rule AIMP uses there.
+  Closed 2026-12-13, no rule found: with both overflow clips switched off, a corpus sweep
+  changes 18 renders, none of Origami, Comfortable, Infinite or AIMP Modern. Of the two with
+  captures, W8 Dark goes closer unclipped and WZP SilverchromeHD farther: no rule to change.
+  Comfortable's remaining gap, its cover box, is row 114.
+- **A93. Side-by-side strips with stretch columns** (CodeRabbit #6 round 8, M2): the painter picks the
+    stretch axis from the frame size, the image reader from the whole picture; reading them alike
+    would turn 5 installed pictures (Windows Media Player 11/12 SB `button53`/`button54`, Kantaris
+    `button47`) to rows. Measure in AIMP 5.40 first.
+    All five are hover keys whose resting frame is clear (WMP12BS's `Button53`, 432×200 in four
+    108×200 frames, anchored top and bottom): only a hover in AIMP, in a window taller than its
+    design, can show the axis (2026-12-13).
+  Closed 2026-12-13, fixed: spans that fit down a picture and not across one of its frames are its
+  rows (`AIMPSkinImage.stretchRows`, measured against the frame's width, not the strip's). AIMP
+  5.40, WMP 12 BS opened 669×815 (its saved `Position`, `AIMP_KEEP_STATE`) on its Now Playing page
+  (the `AnaGroup` key): hovering `Button53`, a 634-px key, draws its glyph at (64, 370)–(118, 425),
+  54×55, its own size. NullPlayer's render of the same state, page and hover draws it in exactly that
+  box (54×176 before). No resting render in the corpus changes; the five pictures are hover keys.
+  Test `testAStretchedCentredPictureIsDrawnOverTheWholeRect` (its tall-strip check fails without).
+- **A94. Empty keys over other keys** (layout round, 2026-11-29): an empty key now passes a click to a
+    key under it and takes it where nothing is under it (FLAT DARK's "Got It!"). RealPlayer 11's
+    transport-row gaps now hit its A-B key instead of moving the window; unmeasured in AIMP.
+  Closed 2026-12-13, fixed: in AIMP 5.40 a drag from the gap between RealPlayer 11's Next and
+  seek-back keys moves the window, stopped or playing; the A-B key does not take it. A key bound to an
+  AIMP action by its `Action` pin that draws nothing at rest or pressed now offers no click target
+  (`AIMPSkinLayout+Controls`), so the keys under it keep theirs and a gap moves the window: live in
+  the debug build, a 40-px drag from the gap moves it 40 px. Not a key run by its script that looks
+  the same: Astra-205's switch B2 (four frames, blank but the fourth, `OnMouseDown`) stopped
+  playback in AIMP 5.40 when clicked, and keeps its click. Kvadro Light's Close, which a first count
+  took for the same case, is drawn at rest and hit on its pixels. In the corpus the rule reaches the
+  A-B key of RealPlayer 10/11/12/15, WMP 11 Beta, 11, 12 BS, 12 Beta X and 12 Basit, and WinPlay
+  Glass's two. Test `testAnABKeyDrawnOnlyDisabledTakesNoClickInItsGaps` (fails without).
+- **A95. K-2's knob dots** (live pass 2026-11-30): AIMP 5.40 turns the ПОИСК knob's dot toward the
+    pointer as it hovers (its `SearchSlider1`); NullPlayer keeps it still. Unmeasured beyond one
+    capture.
+  Closed 2026-12-13, not reproduced: in AIMP 5.40 K-2's ПОИСК knob draws the same, pixel for pixel,
+  with the pointer resting inside it left, right, above and below, as with the pointer away (a click
+  on its 30/17 switch changed the deck, so input was reaching AIMP). NullPlayer also draws it the
+  same under the pointer (`testAKeysHitMaskIsNotItsHotFrame`).
+- **A96. A `TextDisplay` with only a `Caption` is drawn, where AIMP draws nothing** (found closing
+    A84, 2026-12-13). A synthetic skin's two `TextDisplay`s with a `Caption`, a `Font` and no
+    binding or `Skin` showed "Strike Hxg" in NullPlayer and nothing in AIMP 5.40 (the same text as
+    captioned `Button`s drew in both). Corpus reach unmeasured. **Done when** the census counts such
+    displays and NullPlayer draws them as AIMP does.
+  Closed 2026-12-13, no corpus reach: no `TextDisplay` in the corpus has a `Caption` (0 of 797 skins
+  through the probe, and 0 of AIMP 5.40's own 716 `.acs5` conversions in the oracle's profile), so
+  only a synthetic skin can show the difference. Nothing to change until a skin does.
+- **A97. A run that goes past its holder's bottom is flipped** (#882, 2026-12-03). AIMP 3.0 items with no
+    `Align` run down their holder; AIMP keeps the run going past the holder's bottom, NullPlayer's
+    run cursor is a `CGRect` whose height goes negative there and is standardised (`minY`). hm Touch:
+    `Texture1` (display backdrop, 103 px down) holds `Texture3` (118 px down) and then `Texture2`
+    (margins 74,-227,14,0, 30 px tall); AIMP 5.40 fills the title-bar gap with `Texture2` at
+    174,24 324×30 (103 + 148 − 227), NullPlayer places it at 174,-54, above the window, so the gap
+    stays dark. Reading the cursor raw (`origin`/`size`) gives hm Touch's 174,24 and moves PipBoy F4
+    v1.11's height 591 → 569 (AIMP 555), but collapses Gilly AIO and Gilly AIO M&G Dark 632 → 66
+    (AIMP 588): their layout at a small measuring rect then runs items upward. **Done when** hm
+    Touch's title bar is filled as in AIMP 5.40 (`vcap/782-hm_Touch.acs3`) with no capture-matched
+    window further from AIMP in a corpus sweep.
+  Closed 2026-12-13, fixed earlier: hm Touch's `Texture2` now sits at 174,24 324×30, as AIMP 5.40's, and its
+  title bar is filled as in the capture: the dock-from-four-edges rework (67743c57) and the
+  pulled-back item's slot (83b3a339) read the run as AIMP does. PipBoy F4 v1.11 (569, AIMP 555)
+  and Gilly AIO (632, AIMP 588) are still off; row 119.
+- **A98. A client in what an overrun leaves** (#882 review, 2026-12-03). Once docked or run items overrun
+    their holder, what is left has a negative height; NullPlayer standardises it before taking a
+    client's margins off it. Nesu Mulih v2.69's `PlaylistFrame` (`laClient`, margins 0,-468,0,0,
+    under its 500-px deck) is drawn at y 22; AIMP 5.40 draws it at 46, which reading that leftover
+    raw gives. The #882 review held the raw read as risky (a client there grows by its margins), so
+    it was not kept. **Done when** a client's place in an overrun leftover matches AIMP 5.40 for Nesu
+    Mulih (`vcap/372-Nesu_Mulih_v2.69.acs3`) with no capture-matched window further from AIMP.
+  Closed 2026-12-13, fixed earlier: Nesu Mulih v2.69's `PlaylistFrame` is placed at 14,46, as AIMP 5.40's
+  (the same rework as A97). What is drawn over what there is row 120.
+- **A99. MMD3 Rainbow's ColorThemesFrame is 25 px short** (layout round, 2026-11-29): NullPlayer opens it
+    215x169, AIMP 5.40 at 215x194 (as its EqualizerFrame). Its `ColorThemesFrameButoon` (laClient,
+    `AlignmentMargins` 14,-169,0,25) then ends at y 144, not 169, so the item's clip cuts its
+    SWITCH key (y 142-154) to a black sliver that AIMP draws whole. Likely the negative top margin
+    counted in the form's height (169 + 25 = 194 if it is not); unmeasured.
+  Closed 2026-12-13, fixed: a form `Schema.xml` opens beside the deck (`Placement` left or right) opens as
+  tall as the deck's natural size less the placement's top and bottom margins, where its layout
+  takes the height (`AIMPSkinWindowMeasure.placedSize`); one whose client says `AllowResizeByHeight`
+  False or gives a `SizeMaximal` height takes none (`AIMPSkinLayout.stretchesDown`, its `excludes`
+  predicate), nor does an AIMP 3.0 skin's equalizer (`AIMPSkinDialect.placedFormsTakeDeckHeight`).
+  MMD3 Rainbow's ColorThemesFrame opens 215x194, its SWITCH key whole. Synthetic skins in AIMP 5.40 beside Arctur's 281-px deck: 270 whatever the
+  controls' design size (169 or 219, or none), 241 with a top margin of 40, 169 with `Placement` 3;
+  MNXA's equalizer (518 = 529 − 11) and Arctur's (270) agree, EuphoriaLux2's (174, one locked item)
+  and Smoke_And_Flame's (131, a locked client) keep their own. Measured (load and measure, no
+  render) over all 627 skins with a height-locked item against the rule left out: 7 windows' opening
+  sizes move, and no deck's held height. AIMP 5.40 opens six of them so (MMD3's colour themes 194,
+  Kantaris-Teyp's speakers 423, CD-BOX's playlist 503, vinyl's instruments 542, bbm-aio's playlist
+  control 522); CD-BOX's equalizer (178) has no key that shows it in AIMP. A first cut moved eight
+  more the wrong way (Kvadro's options 175 → 351, Sambakati's, Siveria's, Sprout's and slim's
+  equalizers), which AIMP keeps: synthetic clients capped by `SizeMaximal` at 400 or 250 tall stay
+  169, one capped only across stretches, one not sizable stretches; AIMP 3.0's equalizers keep their
+  own. Tests `testAFormBesideTheDeckTakesTheDecksHeightLessItsMargins` and
+  `testWindowsBesideTheDeckOpenAsAIMPOpensThem` (fail without). Above or below the deck is row 121.
+- **A100. Unsquareable's floating repeat/shuffle keys** (left from A53, 2026-11-30): AIMP 5.40 places
+    them about 17 px further in than NullPlayer (anchors 0,0,0,0). **Done when** their place
+    matches an AIMP 5.40 capture of the small view.
+  Closed 2026-12-13, not reproduced: in a fresh AIMP 5.40 capture of the small view (reached by the
+  caption's back arrow; the full view it opens first is row 45) the five keys' glyph centres are
+  71.25, ~199, ~338, ~475 and 604.25; NullPlayer at the same 677-px width draws them at 72.5, 201.5,
+  338.5, 473.5 and 604.5, within about 2 px. The window's own width is row 122.
+- **A101. AIMP 3.0 width-only fixed forms** (live pass 5): a root layout that says neither side resizes
+    now fixes the window (Glass Elegant, Karo Block, Saturn, Magmatic: 6 catalogue skins, checked
+    in AIMP 5.40 for Glass Elegant). One that fixes only its width (Millenium) still sizes both ways.
+  Closed 2026-12-13, fixed: an AIMP 3.0 layout that locks one side keeps it and sizes by the other
+  (`AIMPSkinAIMP3.read`, the index's sizing `locksWidth`/`locksHeight`). AIMP 5.40 grows Millenium
+  AIO v1.0 (`<layout AllowResizeByWidth="0">`) 408 → 468 from its bottom edge and only moves it from
+  its right; live in the debug build, the same (408 → 458, a right-edge drag moves it). Test
+  `testAnAIMP3LayoutLockingItsWidthSizesByHeightAlone` (fails without).
+- **A102. Height of width-fixed decks** (live pass 5): a top item spanning the window with
+    `AllowResizeByWidth` False now fixes the window's width (113 catalogue skins newly fixed; checked
+    in AIMP 5.40 for Euphoria Lux, X-Metal, Dark v1.7, Qodux, Pandemic and Koyna). AIMP also kept
+    Euphoria Lux's height when its bottom edge was dragged; NullPlayer still sizes it by height.
+  Closed 2026-12-13, not reproduced: AIMP 5.40 sizes EuphoriaLux2 by its bottom edge while its playlist
+  is docked in it (380x406 → 466), and holds it at 380x195, taking no height drag, once its playlist
+  key hides it; the "kept its height" was that. NullPlayer does both (`collapsedHeight` 195). Test
+  `testEuphoriaLuxIsHeldWithItsPlaylistHidden`.
+- **A103. Sizing left from review round 3 (C1):** `AIMPSkinRenderer`'s natural-size search, the AIMP 3.0
+    translator's synthetic `SizeMinimal` and the list-growth loop are still separate from the one
+    measure; Arctur (×3) leaves the natural size before a docked form's minimum is applied.
+  Closed 2026-12-13, not reproduced: Arctur v5, b v5 and b d v5 open at 874x281, 281 and 282, as in AIMP
+  5.40's pairing captures. The measures still being separate is structural; it moved to row 16.
+- **A104. A texture-less panel beside a picture is not measured** (#857, 2026-12-02). A form sized by a
+    picture in a `laClient` item counts the tile strips docked around it (`NaturalSize.searched`),
+    but not a docked panel that has only a `SizeMinimal` and no texture: once a picture sizes the
+    form, `largest` is not read. Counting such panels by `AIMPSkinLayout.size` was tried and dropped:
+    it double-counted Tunes' library tree pane (606 → 640, AIMP 607) and both of W8 Dark's alternate
+    80-px title bars (510 → 590, AIMP 510), and shrank Siren's playlist window (530 → 385). Reach:
+    2 of 703 forms in 323 skins (AIMP 5.40's `.acs5` conversions of the captured `.acs3` skins, plus
+    the crawl's `.acs4`/`.acs5`): Bento v2.1's and MMD3 Rainbow v2's main forms, a docked panel with
+    no texture of its own, sized by a `SizeMinimal` in it, beside a client holding a picture. **Done
+    when** such a panel counts once, checked against the AIMP 5.40 captures (`vcap`), with no window
+    further from AIMP.
+  Closed 2026-12-13, not reproduced: AIMP 5.40's conversions open in NullPlayer as MMD3_Rainbow.acs5
+  381x216, AIMP's size, and AIMP Bento.acs5 346x423, where AIMP opens it 346x317: too tall, not
+  short, so no uncounted panel shows. That overrun is row 123.
+- **A105. The 4K decks reach past Wine's screen in the pairing** (left from A70): 26 skins were
+    `aimp-offscreen` in the 2026-12-11 corpus run (the 4K decks, Denon_Classic_Style, K-2, -Flo-4K's
+    screen-wide bar); Wine's screen is the Mac's main display, 1800 × 1169 pt here, and a capture is
+    clipped at its edge. **Done when** the pairing runs AIMP on a screen that holds them (a larger
+    Wine virtual desktop, or a display that size) and those skins pair `ok` or with a finding.
+  Closed 2026-12-14, not done: dropped by the maintainer (no display that size, not a priority).
+- **A106. The playlist's total length is `h:mm:ss`; AIMP writes `00:00:01:00`.** For a one-minute
+    playlist AIMP 5.40's status line reads `00:00:01:00`, NullPlayer's `0:01:00`
+    (`AIMPSkinFormat.hours`, reached from `.player(.playlistDuration)` and `.table(.duration)`).
+    Samples: EuphoriaLux2, Yellow v1.1, 4X, Dark night v1.0.1, WMP8. Corpus (*OCR*): AIMP writes
+    `00:00:01:00` in 394 skins (169 `.acs3`, 125 `.acs`, 93 `.acs4`, 7 `.acs5`), NullPlayer's main
+    window `0:01:00` in 349 of them. What AIMP writes past 24 hours (a day field?) is unverified.
+  Closed 2026-12-14: AIMP 5.40 writes the read-out `dd:hh:mm:ss` (a test skin, Lumin's, over thirteen
+  2:05:00 tracks: `01:03:05:05`, and `00:02:05:00` for one), the group header `1:03:05:05` from a day
+  (`AIMPSkinFormat.days`, `length`). Lumin's status line now reads `00:01:35:00` in the probe. Tests
+  `testPlaylistLengthsCountDays`, `testDisplayNumbersFormatByWhatTheLinkReads`.
+- **A107. Some skins' times are `mm:ss` in AIMP, `m:ss` in NullPlayer.** Lumin's deck reads `00:10` and
+    `01:00` in AIMP 5.40, `0:10` and `1:00` in NullPlayer (`AIMPSkinFormat.minutes`); GrooveM
+    (Black)'s `01:00` likewise. Corpus (*OCR*): 44 skins (22 `.acs4`, 22 `.acs3`) show one time with
+    two-digit minutes in AIMP and one-digit in NullPlayer's main window (the same time, a second
+    either way), among them CYBERWAVE (Calibri Font), GrooveM (Black), Lumin, Nexus, Singularity,
+    Urania, Yandex.Music; 199 others show the time with two-digit minutes in both. Unclassified:
+    which read-out or skin key picks two-digit minutes is unread.
+  Closed 2026-12-14: the key is the template: `%time(MS;:;)` (Lumin's and GrooveM's times) is `mm:ss`
+  in AIMP 5.40, and `%time(HMS;:;)` `hh:mm:ss`, every field two digits or more; `Z` drops zero hours
+  and the leading zero (a test skin, Lumin's two time displays given each spec: `00:00:11`, `125:00`,
+  `0:12`, `2:05:00`). Lumin's deck now reads `01:48` and `06:00` in the probe. Test
+  `testTimeTemplatesPadEveryFieldUnlessZeroesAreLeftOut`.
+- **A108. Captions a script sets:** Telos's options form shows `@Lng:48;`, `@Lng:49;`, `@Lng:1;`; text a
+    script assigns does not go through the `@Lng:` expander (5 skins set an `'@Lng:` string). Bliss
+    AIO's status line lacks its `%Bitrate` (a template field not resolved): the feature index now
+    finds `%Bitrate` known (`AIMPSkinTemplate.knows`), so recheck that half on screen.
+  Closed 2026-12-14: the captions are templates Telos's `GWStrings` script sets
+  (`Set('Template', '@Lng:48;')`), now expanded as the markup's are (`AIMPSkinScript+HostBridge`);
+  its options form reads "Title", "Artist" and its tip in the probe. Bliss AIO's status line reads
+  "Now playing at 320 kbps" in the probe. Test `testATemplateAScriptSetsReadsTheSkinsStrings`.
+- **A109. Tag fields NullPlayer does not read**: `%Publisher` 8 skins, `%BPM` 5, `%Comment` 5, `%Composer` 5
+    read empty (`AIMPSkinTemplate.knows`): `Track` carries no such tags. AIMP 5.40 shows a file's
+    publisher, BPM and composer (a test skin, 2026-12-14: `B2Pub`, `123`, `B2Comp`); its comment, as
+    `ffmpeg` writes it, showed empty, so what AIMP reads for `%Comment` is unverified. `%F`, `%D` and
+    `%v` were settled 2026-12-14 (block 2). **Done when** the playing track's publisher, BPM, composer
+    and comment reach the snapshot and these fields read them (the tag reading is shared code: the
+    maintainer's call). Samples: AIMPshield, BLACK-ONIX, ClassicStyle v 3.5.16.
+  Closed 2026-12-14: the AIMP host reads the playing file's composer, comment and BPM with the
+  library's own parser (`MediaLibrary.parseMetadata`) and its publisher (ID3 `TPUB`) by AVFoundation,
+  once per track off main (`AIMPSkinAudioEngineHost.tags`); `Track` is unchanged. The comment is ID3
+  `COMM`: `ffmpeg` writes `comment=` as a `TXXX` frame, which is why AIMP showed none. Tests
+  `testTheHostReadsTheTagsTrackDoesNotCarry`, `testFileAndStatisticsFieldsReadThePlayingTrack`.
+- **A110. Keys with no `Hint` show no tooltip** (777 skins; 74 actions). AIMP 5.40 titles such a key by
+    its action, hotkey included: IZOT's `StopBtn` shows "Stop playback", its `PrevBtn` "Previous
+    track (F1)" (`harness.md` § *The oracle*, hover). `AIMPSkinDataflow.hint` returns nil without a
+    `Hint` binding, though `AIMPAction.title` exists. Widest: `acSearchQuick` 487, `acSearchAdvanced`
+    459, `acOptionShutdown` 453, `acMainShowMusicLibrary` 354, `acOptions` 343. Samples: -Flo-4K,
+    220V AIO v1.0.0, 3,5''.
+  Closed 2026-12-15: a key with no `Hint`, or a `Hint` naming an action, is titled by
+  `AIMPAction.title(named:)`, read by the name the skin wrote: the table's words where it sets them
+  (the assigned controls name what NullPlayer does: `acOptionShutdown` "Sleep timer"), else AIMP
+  5.40's own from its `Langs/english.lng`, section `[AIMP]`, the action's `.h` hint before its
+  caption (`AIMPAction+English.swift`, 131 names: `acSearchQuick` "Quick Search (start / continue)",
+  `acOptions` "Preferences", `acPlayerStop` stays the table's "Stop"). An action NullPlayer lacks is
+  named too, with the unavailable note. Seen live on 8-bit v21: its `Button9` (`acOptionSkins`, no
+  `Hint`) shows "Interface settings". `english.lng` has no words for the `acMainShow…` actions and
+  AIMP's hotkey suffix is not added: row 126 (A113). Test `testAKeyWithNoHintIsTitledByItsAction`.
+- **A111. The sleep timer's read-outs read 0:00** (`prvSleepTime.Time`, `.Flashing` 158,
+    `prvScheduler.*` 11): `PlayerPin.sleepTimer` reads 0, so a skin's scheduler display never shows
+    NullPlayer's timer. The keys are wired (the maintainer's assignment, 2026-12-11,
+    `docs/aimp/control-assignments.md`): `acOptionShutdown` and `pmStopOptions` open the Sleep Timer
+    menu, `acPlayerStopAtEnd` and `acPlayerPauseOnNextTrack` set or cancel it at the end of the
+    track. **Done when** the read-outs show `SleepTimerManager`'s time left. Samples: 220V AIO
+    v1.0.0, 4X, 8-bit v21.
+  Closed 2026-12-15: `prvSleepTime.Time`, `prvScheduler.Time` and `.DisplayValue` read the seconds
+  a timed sleep timer has left (`AIMPSkinPlayerSnapshot.sleepTimerSeconds`, 0 for one set to the end
+  of the track or queue), and `prvSleepTime.Flashing`, `prvScheduler.Flashing` and `.State` and
+  `acOptionShutdown.State` read 1 while one is set (`PlayerPin.sleepTimerOn`; A4 lights its
+  scheduler key by it). The host refreshes on `SleepTimerManager.stateDidChangeNotification`, so a
+  timer set while stopped shows at once, and its countdown still ticks while stopped: the timer posts
+  a change each second, and the host's refresh schedules the render. AIMP 3.0's `SleepTime` display
+  reads the same pin. Seen live on 8-bit v21 playing: its
+  `SleepTime` read `00:00:00`, then `00:14:58` a moment after a 15-minute timer was set. A
+  `Flashing` target is not drawn: row 127 (A114). Test `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A112. The track's source as a gate** (`prvPlayingFileInfo.Source`, 99 skins (349), mappable): keys
+    and displays whose `Visibility` follows it (file or stream) read 0. Samples: -Flo-4K, A4
+    Negative, A4.
+  Closed 2026-12-15: `prvPlayingFileInfo.Source` (and `prvQFI.Source`) reads 0 for a local file and
+  1 for a stream, any track whose URL is not a file (`PlayerPin.stream`), as the skins read it: A4
+  Negative hides its rating and shows its stream label while it is not 0, A4 enables Open Folder only
+  at 0. Unverified against AIMP 5.40 for a server's track. Test
+  `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A113. Keys whose action `english.lng` has no words for show no tooltip, and none names its hotkey**
+    (left by A110, 2026-12-15). A key with no `Hint` is titled by `AIMPAction.title(named:)`: the
+    table's words, else AIMP's `[AIMP]` section of `english.lng`. That section has no entry for
+    `acMainShowMusicLibrary` (354 skins in row 66's count), `acMainShowPlaylist`,
+    `acMainShowEqualizer`, `acPlaylistShow`, `acMusicLibraryShow`, `acEqualizerShow` or
+    `acVisualizationShow`, so their keys still show nothing; AIMP 5.40's words for them are unread.
+    AIMP also adds the hotkey (IZOT's `PrevBtn`: "Previous track (F1)"); NullPlayer adds none.
+    And the table's own words win where it sets them, so IZOT's `StopBtn` reads "Stop" where AIMP's
+    reads "Stop playback": AIMP's words would misname the reassigned controls
+    (`acSendToAudioConverter` is Show in Finder, `acPlayerRepeat` repeats the playlist), so which
+    table titles give way to AIMP's is a per-action call. **Done when** those keys are hovered in
+    AIMP 5.40 under Wine and NullPlayer shows the same words, and the maintainer decides whether a
+    key shows NullPlayer's own shortcut and which table titles keep NullPlayer's words.
+  Closed 2026-12-15, measured in AIMP 5.40 under Wine on a test skin (8-bit v21 with six keys
+  swapped to `acMainShowMusicLibrary`, `acMainShowPlaylist`, `acMainShowEqualizer`,
+  `acPlaylistShow`, `acMusicLibraryShow` and `acEqualizerShow`, no `Hint`, hovered between Stop,
+  Prev and Next as positive controls) and on 8-bit v21 itself: those six keys show no tooltip, so
+  NullPlayer's none matches. AIMP's tooltip is its words, then `[On]`/`[Off]` for a switch, then
+  the hotkey: "Track repeat [Off] (R)", "Shuffle [Off] (S)", "Stay on top [Off] (Alt+W)", "Mute
+  [Off] (V)", "Play/Pause (Space)", "Previous track (F1)", "Stop playback", "Open file(s)". NullPlayer
+  now builds it the same way (`AIMPAction.Tooltip`, `AIMPAction+Tooltip.swift`): the state for
+  shuffle, repeat, stay on top and mute, and the key that does the action in a skin's window,
+  NullPlayer's own (`AIMPAction.keys`: F1, F2, F3, ⌘↓, ⌘↑, Space, X, C, V, S, R, the arrows), since
+  NullPlayer's `v` stops where AIMP's mutes. The table's words for what NullPlayer does as AIMP does
+  are AIMP's now (Play/Pause, Stop playback, Open file(s), Seek forward/backward); Repeat, Exit
+  and the assigned controls keep NullPlayer's. Seen live on 8-bit v21: "Shuffle [Off] (S)",
+  "Previous track (F1)", "Mute [Off]", "Stop playback (V)". Tests
+  `testAKeyWithNoHintIsTitledByItsAction`, `testAIMPsHotkeysTakeOnlyTheKeysNullPlayerLeavesFree`.
+- **A114. A display's `Flashing` is not drawn** (seen closing A111, 2026-12-15). 4X's and 8-bit v21's
+    `SleepTime` bind `prvSleepTime.Flashing` to their `Flashing`, A4 Negative its scheduler keys'
+    `acOptionShutdown.State`; the pin now reads 1 while a sleep timer is set, but nothing reads a
+    `Flashing` target, so the display stays lit. What AIMP 5.40 flashes, and at what rate, is
+    unmeasured. **Done when** 8-bit v21's `SleepTime` is captured in AIMP 5.40 with a timer set, and
+    NullPlayer flashes it as AIMP does.
+  Closed 2026-12-15: AIMP 5.40 under Wine, a 3-hour sleep timer set in its Scheduler, blinks the
+  colons of 8-bit v21's `SleepTime` once a second, shown on the odd seconds of the countdown
+  (`02:59:57`, `02 59 56`, `02:59:55`), and shows them steadily with no timer (`00:00:00`); and
+  blinks Glass_AIMP's clock (`prvSystemTime.Flashing`) twice a second, lit in each second's first
+  half (`16:56:30`, `16 56 30`, `16:56:31`). So `Flashing` is a blink phase: a `TimeDisplay` hides
+  its colons while its `Flashing` reads non-zero (`Look.time`'s `colons`); the sleep timer's
+  (`PlayerPin.sleepTimerFlash`) is non-zero on the countdown's even seconds, the clock's
+  (`clockFlash`, until then whole seconds) in each half second's second half, on the frame's
+  free-running clock. 32 time displays in about 20 skins bind the clock's `Flashing` (TDA Sound
+  System, AimpModern, Antares, Kantaris-Teyp2). Seen live on 8-bit v21 in NullPlayer: blank on 48,
+  46, 44, lit on 47, 45, 43. A `Button`'s `Flashing` (18 in six sample skins: `acPlayerStop.Flashing`,
+  `acPlayerRadioCapture.Flashing`) is not drawn and not measured. Tests
+  `testATimeDisplaysColonsBlinkWhileItsFlashingIsOn`, `testSleepTimerAndSourcePinsReadThePlayer`.
+- **A115. Behaviour the round-4 rework gave up or changed, accepted as it is** (the maintainer,
+  2026-12-16). Items M1, M3, M4, M5 and M7 of *Open for the maintainer*, verbatim (M2 and M6 were
+  removed earlier, M8 closed by `bfd2e026`):
+
+  1. **The skin's library controls with no stand-in** (blocker 1). The library lists are NullPlayer's
+     browser, which has its own tabs, search and row menus. These skin controls are left inert:
+     - `pmMLGroupingPresets` (AIMP's grouping presets) and `pmMLDelete` (remove from library), and the
+       tree's and table's own right-click menus (`pmMLGroupingTree`, `pmMLTable`): a key naming one
+       is dimmed, shows the "Not available in NullPlayer" tooltip, and opens nothing. Measured: 266,
+       264, 266 and 266 skins (and `pmMLTableViews` 217; `function-map.md`);
+     - a skin search box bound to `MLTable` or `MLGroupingTree`: drawn empty, takes no click;
+     - read-outs of `MLTable` `Count`/`Duration`/`Size` and of `GroupingPresets`: read nothing, so
+       a library window's status line shows `0 / 0:00:00 / 0.00 MB` and its grouping caption is
+       empty (every gate skin's `MusicLibraryFrame`). The browser shows its own counts; hiding the
+       skin's, or feeding them from the browser's current list, is the maintainer's call;
+     - skin keys drawn over a list (Chroma's add/remove/sort buttons on its table) sit under the
+       opaque browser and cannot be reached; a glass layer over the list (Alchemy) blurs only the
+       fill.
+  3. **Behaviour changes in the skin playlist's menus** (follow-up 11): `pmSorting` now opens the
+     builder's Misc section (Sort ▸, File Info, EQ profile, row fields) instead of AIMP's flat sort
+     list (which had By Duration and Shuffle); `pmAdd` uses the builder's URL / folder / files prompts.
+  4. **The deck growing carries NullPlayer's windows too:** `carryWindowsDockedBelow` moves every snap
+     target docked under the deck (NullPlayer's playlist or EQ under it), where AIMP's own
+     `followBottomEdge` moved only the skin's forms.
+  5. **A script's speed snaps to 1× near it** (item 6, one value command): the host's 1× detent
+     (±3%) now applies to `prvSpeed`/`prvTempo` set by a script too, as it did to the knob and to
+     `prvPitch` scripts. A script's EQ and preamp writes are clamped to ±12 dB at 0–1, as the engine
+     clamped them already.
+  7. **The skin playlist follows the playing track by the shared rule** (upstream #718,
+     `PlayingRowPlacement`): the least scroll that shows the row, or the row centred under shuffle,
+     as Classic, Original, `.wal` and `.wmz` do; a skin just loaded follows it too. It used to put the
+     playing row two rows from the top on every track change. Not checked against AIMP itself.
+- **A116. Row 125, closed by A115** (2026-12-16): the table's read-outs reading nothing is M1's accepted behaviour. Verbatim:
+
+  125. **The library table's `Duration` reads `0:00:00`** (found by block 2's review, 2026-12-14): a
+      display bound to `MLTable` `Duration` formats a value that is always 0 (`AIMPSkinDataflow` reads
+      every `.table` pin as 0), so it shows `0:00:00` where `layout.md` says the table's pins read
+      nothing. Reach not measured. **Done when** the pin reads the library browser's shown length, or
+      nothing, as decided with the maintainer's M1 (the library controls with no stand-in).
+- **A117. A script's `SizeMinimal` wider than its window overflows it** (left by the Flo 4K fix,
+    2026-12-14). A size a script sets lays the frame out but leaves the window as it is (Flo 4K's
+    slip fills its bar exactly). Soot 4.0.1's `SetCustomLabelsDelayed`, run by its timer after load,
+    sets its settings pane to its labels' measured widths (1555 + 205 px in the probe), wider than
+    the 1482-px settings window: the pane runs past the right edge and its close key and scroll bar
+    are cut off. AIMP 5.40 likely widens the form to its new least size; not measured. **Done when**
+    Soot's settings window is captured in AIMP 5.40 after load, and NullPlayer sizes it the same.
+  Closed 2026-12-14, fixed: AIMP 5.40 (CT 107) shows Soot's settings window 727x648 once its timer
+  has run, the side pane 200 px (+5 border), rows at x 230 and 460, the close key at its top right,
+  nothing cut off. The script's inputs read nothing in NullPlayer: `ActualWidth` of its hidden caption
+  templates and of the side pane and `AlignmentMargins.Left`/`.Right` all read the item's visibility,
+  1 (rows 230 and 220, pane 452, dialog layer 453 with margin −453), and the layout ignored the
+  margin: the layer's written −736 gave the pane 283 px more, 1555. And the window opened at 1482, the 736-px
+  dialog layer counted beside the panes without its −736 margin. Now `ActualWidth`/`ActualHeight` read
+  what is laid out (`AIMPSkinScript.Engine.actualSize`; a control shown nowhere by its `PlaceInfo`,
+  as wide as its text when it sizes to it), an item's `AlignmentMargins.<side>` reads as set else
+  written, a `\n` in a control's template breaks the line (Soot alone of 788 skins writes one;
+  its templates are six captions a line, written 114 px tall), a script's `AlignmentMargins` lays out
+  the frame and both measures as its sizes do, a bare minimum beside others counts in its slot, and a
+  fixed window refits to its scripts' sizes (`AIMPSkinRenderer.scriptedNatural`: one that opens at its
+  least takes the new least, one sized by its picture only grows). NullPlayer: 731x535, rows at 230 and
+  460 (230 and 248 wide, AIMP's second 244: NullPlayer's captions measure a few pixels wider in the
+  Mac's stand-in for Segoe UI), close key at 676..726, scroll bar at 705..726. The same slot rule opens Яндекс.Музыка
+  4.0.5 at 760x426, its AIMP 5.40 capture's size (1510 before: a 750-px layer, margin −750). Flo 4K's
+  slip and Mode 2 are unchanged. The height (AIMP 648, NullPlayer 535) is row 132. Tests `AIMPSkinScriptedWindowTests` (8).
+- **A118. A window docked under the outgoing deck lands on the AIMP deck after a family switch**
+    (PR #1027 UI regression, 2026-12-16, `b3067cb9`, debug build). Reproduced every time: Classic
+    aquamp, Spectrum Analyzer shown, Snap To Default (main 728,512; Playlist 728,657; Analyzer
+    728,802), then Skins › AIMP › Soot: the deck is 728,512 410x700 and the analyzer moves to 728,608
+    = the deck's top plus 96, the placeholder deck's height (`AIMPSkinMainWindowController.placeholderSize`).
+    The docked window is carried below the placeholder, and when the skin's deck replaces it the window
+    is not carried again (`carryWindowsDockedBelow`), so it sits over the deck and stays there in every
+    family after. Same from Sonique (AD-SILK → Mayak-203: analyzer 720,645 → 720,394). Seen once, not
+    reproduced: after Sonique → Mayak-203 → Soot → A4 → Flo 4K → Kenwood, the analyzer at x=−538,
+    the deck's left shift (686 → 0) applied to it too. **Done when** a window docked under the
+    outgoing deck is docked under the AIMP deck's real frame, measured with `winhelper windows` through
+    that switch.
+  Closed 2026-12-16: the deck's resize holds its top-left corner, so AppKit does not move a child
+  window docked under it; `carryWindowsDockedBelow` left every child out, and the window docked under
+  the placeholder stayed there. A child is now left out only where AppKit carried it (its top nearer
+  the new bottom edge than the old, `WindowManager.isCarried`), and a deck whose visible edges move
+  without a refit (a skin's first measured frame finding its shadow margin, Soot's 5 px) carries what
+  docked to the old ones (`AIMPSkinMainView.refreshVisibleEdges(carryingDocked:)`). Live: Classic,
+  Snap To Default, then Soot: deck 728,324 410x700, analyzer docked at 1019 (the visible edge; the
+  pair rescued up as one, as it ran past the screen); then A simple series 493, Kenwood KX-800 652
+  (its 16 px margin), Mayak-203 1040, A simple series 256, each the deck's visible bottom.
+  `skin-mode-switch-test.sh "Spectrum Analyzer"` 17/17. Test `testAChildIsLeftOutOnlyWhereAppKitCarriedIt`.
+- **A119. Soot's deck flips between 410 and 752 pt wide, several times a second, after a family switch
+    with the library shown** (PR #1027 UI regression, 2026-12-16). Reproduced on `b3067cb9` and on
+    `b3f8b459` (before the S1 fixes), so not the review's: Classic aquamp, Library Browser shown, then
+    Skins › AIMP › Soot. Sampling `winhelper windows` every 100 ms gives 9–12 frames at 410x700 and
+    20–28 at 752x700 (the deck with and without its library pane); the pointer is off the deck, and
+    moving the deck fully on screen or hiding the analyzer changes nothing. `AIMP_RESIZE_TRACE=1`
+    logs hidden forms re-adopted over and over (`window=0x0`: 731x535, 410x450, 400x277). A fresh
+    launch on Soot with the library shown is steady at 410x700. **Done when** the same switch leaves
+    the deck one size, sampled for 5 s.
+  Closed 2026-12-16: the deck sizes itself to what it shows and `AutoHide` hides what does not fit
+  that size, so the two fed each other (`AIMP_RESIZE_TRACE` and a trace of `noteAutoHidden`: the
+  bindings' set flipping between {AioTrigger, liPlVerticalTabsTrigger}, 410 px, and {liAioInfo,
+  liAioPillChannels}, 752 px, every frame). AIMP's window keeps the user's size, so it cannot loop.
+  `AIMPSkinAutoHideHold`: a frame offering back the set before last within a second holds what either
+  set hides until a frame offers another (Soot settles at 410x700, as it opens). Live: Classic,
+  Library Browser shown, Classic → Soot 4/4 steady at 410x700 (12–28 of 30 samples at 752 before);
+  a widen drag still opens the AIO layout, 745x490, steady. Tests `AIMPSkinAutoHideHoldTests` (3).

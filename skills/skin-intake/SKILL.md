@@ -146,7 +146,7 @@ for every sweep twice. Brief it with the rows, these rules, and `skin-triage` Ph
 
 - Fix each row at its root, general and named after the skin that showed it; commit with the
   ledger row moved.
-- Run `scripts/wal_fix_check.sh <base> <out>` once, after all the fixes: it picks only the sweeps
+- Run `scripts/wal_fix_check.sh <base> <out>` once (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first), after all the fixes: it picks only the sweeps
   the diff can reach and serves the baseline from the run store. A difference in a skin that varies
   between runs of one build (OrbFace, -MfS3-, CopperdeckII, Aria_of_the_Soul, Invicta,
   winampmodern566, Cpro_Winamp_Modern, Quadelic, CPro_Winamp_for_Mac_Sync, WinampAzenis2,
@@ -180,7 +180,7 @@ check per fix: each costs ~20 minutes (interaction is most of it), and the user 
 The orchestrator runs the scan itself and starts one worker for the fix pass; nothing else needs
 a worker. Every call re-sends the whole context, so use the one-call scripts, never click by hand
 (one hand-driven click is one tool call), and never run `window-interaction-matrix.sh` on an
-intake skin (its close search blind-clicks every window's corner). Carry on from step to step
+intake skin (its close search clicks up to 12 corner points per window, twice). Carry on from step to step
 without asking; the turn ends while a worker runs, on a blocker, or at the hand-over.
 
 ## What this skill routes to

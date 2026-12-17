@@ -185,6 +185,19 @@ $C play '{"query":"kid a"}'; $C now_playing
 - It fires the app's own menu items (`ContextMenuBuilder` → `NSApp.sendAction`), so the action is
   the one a pick runs, with no Accessibility, no frontmost app and no keystroke that can land in
   the user's browser. Prefer it to `menu.applescript` for setup.
+- **Scripts source `scripts/lib/mcp.sh`** with `PID` set to the build they launched: `mcp <tool>
+  '<json>'` (fails on an error reply, and refuses unless that pid is the one listening on the MCP
+  port, so the installed app is never driven), `mcp_pick_row <family> <skin>` (an exact row, by ref),
+  `mcp_family`, `mcp_current`, `mcp_skin_rows`, `mcp_window_show`, `mcp_windows_off`. `capture.sh`, `enumerate_skins.sh`,
+  `groupshot.py`, `size-isolation-test.sh` and `skin-mode-switch-test.sh` drive the app through it;
+  the window census and interaction matrix use it to clear windows, and keep the menu toggles they test.
+- **A skin pick waits for the load.** For a skin file that loads after the click (`.wal`, `.wmz`,
+  Audion, Sonique, AIMP), `skin` returns once no load holds the loader and the skin on screen is
+  the one picked, replying `Done: … ✓ (loaded)`, or fails after 60 s naming what is on screen
+  (`MCPSkinLoad`). A family switch ("Switch to …") does not wait for the family's own skin.
+- **`window {name:"all", show:false}`** hides every window but the main one: the rows the Windows
+  menu tags as windows (`ContextMenuBuilder.windowToggleTag`), never Window Shadows, UI Size or
+  another setting, and never a checked-but-disabled window a skin pins open.
 - It does **not** test the menu or the click. A defect in opening, drawing or hit-testing a menu,
   or anything a gesture causes, is still Route C; and items that open a dialog (titles ending in
   "…": *Load … Skin...*) are not exposed, so `menu.applescript load` stays the way to answer one.
@@ -244,6 +257,7 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
 | `bento_tabs.sh --all [--from <n>] [--count <n>]` / `--list` | the same over every corpus (gold, silver, bronze) and installed skin that loads the ClassicPro engine — about 100, ~2 min each, a skin's own MAKI timers can make it far slower on a debug build — one `PASS`/`FAIL`/`SKIP` line each, the distinct violations under a `FAIL`; `BENTO_TABS_SKIN_LIMIT` (default 600 s) stops one that hangs. `--list` prints the skins |
 | `osascript menu.applescript windowitems <pid>` | one `index\|name\|enabled\|checked` line per Windows-menu window toggle — block 1 minus Main Window, Debug Console and Recreate Windows (Debug), plus a `.wal` skin's own windows |
 | `osascript menu.applescript toggle <pid> <index> <name>` | presses (`AXPress`, menu unopened) Windows item `index`, erroring (exit non-zero, nothing clicked) if its name is no longer `name` |
+| `winhelper stopped <x> <y>` | the user's stop for a script that drives the mouse: exits 0 and says why when Escape is held or the pointer is more than 3 pt from where the script last left it; exits 1 otherwise. Posts nothing |
 | `winhelper screens` | each display's `visibleFrame` as `x y w h scale`, in the same top-left points as `windows` |
 
 - **A skin window's drop shadow is never a row.** Each `.wmz`/`.wal` window carries a click-through
@@ -254,7 +268,9 @@ read -r WID _ X Y W H _ < <("$WH" windows --pid "$PID" --size 289x283)   # the s
   window's own rect is cropped out of it against its shadow row (`cropped-from-group`).
 - **A press lands only on NullPlayer.** `click`, `dblclick`, `clickdiff`, `scroll` and the first
   point of `drag` exit 1 and post nothing unless the frontmost window under that point belongs to
-  NullPlayer. An empty lookup reads as 0 in shell arithmetic: on 2026-09-27 an unchecked
+  NullPlayer. A point off every screen is refused too, even under a NullPlayer window parked
+  there: the window server clamps it to the screen's edge, where it lands on something else
+  (Audion's Library Browser tabs at x=2499 on an 1800-pt screen, 2026-12-17). An empty lookup reads as 0 in shell arithmetic: on 2026-09-27 an unchecked
   `read … < <(winhelper windows | grep …)` clicked the menu bar and dragged from the screen's
   top-left corner, and hung Finder and the Dock. Check the lookup anyway (`[ -n "$X" ] || exit 1`).
   The Dock can hold a transparent full-screen window above every app (seen 2026-10-08, macOS 27),
@@ -466,7 +482,7 @@ change to `HostedWindowBorderLayout`, the mode-switch rebuild, or a native windo
 
 `skills/app-control/scripts/skin-mode-switch-test.sh "<window>" [--expected <census windows.tsv>…]`
 is the cross-mode form. The window stays **open** through a chain that enters every mode from
-another (Classic, Original, Metal, `.wal`, `.wmz`) and switches skin within each. It is resized
+another (Classic, Original, Metal, `.wal`, `.wmz`, Audion, AIMP) and switches skin within each. It is resized
 before every switch, and after each one:
 - the window must still be open;
 - it must not keep the previous size (a leak);
@@ -484,10 +500,12 @@ stretch across a skin change, as it always has. Pick windows by how their size i
 `skills/app-control/scripts/skin-pick-matrix.py` checks the Skins menu's family switching through the
 real menus: a skin picked in every family from every other family, every "Switch to …" item, and
 "Load … Skin..." through the open panel. Each cell must tick the target family and skin, log a
-`reloadUI` switch exactly when the family changed, and show the family's own load evidence. 53
-cells, about three minutes, ending `SKIN-PICK MATRIX PASS|FAIL`. It saves and restores the debug
-defaults domain and deletes the `Matrix*` skins it imports. The load pass types into the open panel,
-so keep the keyboard free. Run it after any change to a Skins-menu action or to `reloadUI`.
+`reloadUI` switch exactly when the family changed, and show the family's own load evidence. Six
+families (Classic, Original, Modern, Media Player, Audion Faces, AIMP; Metal's skins sit in
+Original's submenu), 74 cells, about ten minutes, ending `SKIN-PICK MATRIX PASS|FAIL`. It saves and
+restores the debug defaults domain and deletes the `Matrix*` skins it imports. The load pass types
+into the open panel, so keep the keyboard free, or pass `--no-load` to skip it (66 cells). Run it
+after any change to a Skins-menu action or to `reloadUI`.
 
 ### Finder open matrix
 
@@ -548,26 +566,47 @@ The trap unregisters and deletes the bundle.
 
 ### Window open / stretch / close matrix
 
-Does every window open, stretch and close through the real UI? Run this after any change to window
-chrome, title-bar hit testing, edge resizing (`ResizableWindow`, `BorderlessWindow`) or close handling:
-
 ```bash
-skills/app-control/scripts/window-interaction-matrix.sh aquamp.wsz /tmp/np-matrix/m.tsv
-TAG=-titlebars skills/app-control/scripts/window-interaction-matrix.sh modern:NeonWave /tmp/np-matrix/m.tsv -hideTitleBars NO
+skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv> [app args…]
+WINDOWS="Playlist Editor,Equalizer" skills/app-control/scripts/window-interaction-matrix.sh <skin> <out.tsv>   # only those
 ```
+
+**Ask before running it, and tell the user how to stop it: move the mouse, or hold Escape.** A run
+that went wrong is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first). Before
+every step it checks that the pointer is where it last left it (`winhelper stopped`). On the first
+move it logs `STOPPED`, prints `MATRIX <skin>: STOPPED (…)` and exits 3, so a loop over skins
+must stop on exit 3. A quit app ends the run. Every press is logged to `<out.tsv>.presses.tsv`
+(`posted`, or `refused` with winhelper's reason).
+
+It once clicked what looked like the desktop for minutes, skin after skin, with no way to stop it
+(2026-12-16). Its opacity check never ran: it captured to `.drawn.png`, `screencapture`
+refuses to write a file whose name starts with a dot, and a failed capture let every point through.
+So the close search clicked all 42 corner points per close, including a skin's shadow margin and
+anti-aliased rim. Those are drawn at alpha 4 to 75 (Kenwood KX-800's corner, measured 2026-12-17),
+look like the desktop, and pass the window-rectangle guard. Now a failed capture presses nothing
+and logs `capture-failed`, and it presses only **opaque** art (alpha ≥ 250 in the
+window's capture), tries the likeliest close point first (12 pt in, 10 pt down), and stops after
+`CLOSE_CLICKS` presses (default 12). Every wait polls for its change and then for a still frame, because a
+closing window shrinks before it goes, and a frame read mid-animation reads as a click that resized
+it. Measured 2026-12-17 on Kenwood KX-800, Playlist Editor and Equalizer: 22 s for both, every close
+`CLOSED` at the first press, 7 presses, all posted on the windows. A mouse move during a full run
+stopped it at the next step (11 s in, exit 3). An Accessibility hit test was tried as the guard and rejected:
+it answers from the app's own Accessibility tree, reporting NullPlayer at alpha 4 and nothing on
+opaque art.
 
 For each Windows-menu window it opens the window, closes it, reopens it, drags five edges (bottom-right,
 bottom, right, left, top) by 40 pt and closes it again; the main window is stretched and closed last.
-Each skin takes about 7 minutes and prints one line: `MATRIX <skin>: N closed, N not-closed,
+It prints one line per skin: `MATRIX <skin>: N closed, N not-closed,
 N hidden-but-checked`. Rows (`skin window step result detail`) are appended to the TSV, so a set of
 skins can share one file.
 
 - **A close is verified, not inferred.** `CLOSED` means the window is off screen, its Windows-menu
   item is unchecked, and Accessibility does not report it minimized. Leaving the on-screen list
   alone proves nothing, because a minimize or `orderOut` looks the same.
-- **The close target is searched for.** The search clicks the top-right corner from the outside
-  in, down to 40 pt: up to 42 clicks per close, and a window with no close target takes all 42,
-  at both sizes. That is why it is a chrome regression check and not a per-skin test. Never run
+- **The close target is searched for.** The search clicks opaque points of the top-right corner,
+  down to 40 pt, likeliest first: up to `CLOSE_CLICKS` (12) per close, and a window with no close
+  target takes all of them, at both sizes. A window whose edges are not opaque (a shadow margin) is
+  not dragged; its rows read `transparent`. That is why it is a chrome regression check and not a per-skin test. Never run
   it during a skin intake or triage. The target moves by mode: Classic's 9×9 box, a gloss frame's corner hit area,
   a `.wal` skin's art. Sonos Rooms and Waveform sit 10 pt down, and a stretched Classic EQ
   letterboxes its art, pushing the close about 20 pt down. A miss that shades, resizes or minimizes
@@ -593,7 +632,7 @@ hand-off and what to report. This section is the instrument.
 
 ```bash
 skills/app-control/scripts/window-census.sh aquamp corona 2222-cPro__Bento modern:NeonWave "metal:Brushed Steel" [--shots] [--out <dir>] [--no-play]
-skills/app-control/scripts/window-census.sh --all wal,wmz          # every installed skin of those families
+skills/app-control/scripts/window-census.sh --all wal,wmz          # every installed skin of those families (also classic, original, metal, audion, aimp)
 skills/app-control/scripts/window-census.sh --list all             # print the skin list, launch nothing
 ```
 
