@@ -126,7 +126,7 @@ each family's remembered skin; at a menu's top level "current" follows only the 
 choice: the cube ticks the face in front, and all six faces stay current.
 
 - `name:"random"` fires an unticked row among `filter`'s, drawn only from groups of 8+ choices (a
-  letter's skins, a face's skins), never a setting group like `cPro-Cube › Size`.
+  family's or a face's skins, letter groups pooled), never a setting group like `cPro-Cube › Size`.
 - A filter or a missed name in one menu tool lists the other menu tools with matches
   (`MCPMenu.elsewhere`). "make a cpro cube with random skins" once went to `visualization` (Viz
   Cube) because nothing pointed at `skin`; with the hint, the family list in `skin`'s description and

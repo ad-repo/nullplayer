@@ -29,9 +29,7 @@ extension ContextMenuBuilder {
         }
         for (index, section) in sections.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
-            let rows = groupsSkinsAlphabetically
-                ? groupedAlphabetically(section, over: groupedSkinsFlatListLimit) : section
-            rows.forEach(menu.addItem)
+            groupedRows(section).forEach(menu.addItem)
         }
         return menu
     }
@@ -43,10 +41,16 @@ extension ContextMenuBuilder {
         UserDefaults.standard.object(forKey: groupSkinsAlphabeticallyKey) as? Bool ?? true
     }
 
-    private static func skinMenuItem(_ title: String, _ action: Selector,
-                                     representedObject: Any? = nil, isOn: Bool = false) -> NSMenuItem {
+    /// `items` as a family's list shows them: A–Z submenus when the setting is on, otherwise as given.
+    static func groupedRows(_ items: [NSMenuItem]) -> [NSMenuItem] {
+        groupsSkinsAlphabetically ? groupedAlphabetically(items, over: groupedSkinsFlatListLimit) : items
+    }
+
+    /// A menu item whose action runs on `target`; the Skins menus' default, and the cube's own menu passes its target.
+    static func skinMenuItem(_ title: String, _ action: Selector?, representedObject: Any? = nil,
+                             isOn: Bool = false, target: AnyObject = MenuActions.shared) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = MenuActions.shared
+        item.target = target
         item.representedObject = representedObject
         if isOn { item.state = .on }
         return item

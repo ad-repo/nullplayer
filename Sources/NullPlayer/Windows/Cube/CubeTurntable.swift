@@ -199,7 +199,7 @@ final class CubeTurntable {
         geometry.centreDepth = size[front.depthAxis] / 2
     }
 
-    /// A "Face N" menu item was hovered: turn to its face, and check it. Both cubes' menus.
+    /// A "Face N" menu item was hovered: turn to its face, and check it. Used by the Viz Cube's menu.
     func highlightFace(in menu: NSMenu, _ item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace else { return }
         turn(to: face)

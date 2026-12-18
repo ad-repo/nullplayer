@@ -178,18 +178,28 @@ enum MCPMenu {
             if ["random", "any", "surprise me", "shuffle"].contains(MCPMatch.normalize(typed)) {
                 // A list of choices (a letter's skins, a face's skins, an engine's presets), never a
                 // short setting group such as cPro-Cube › Size.
-                let groups = Dictionary(grouping: rows) { $0.path.components(separatedBy: " › ").dropLast().joined(separator: " › ") }
+                // A letter group ("A", "B"…) is display only: a face's skins are one pool, not one per letter.
+                let groups = Dictionary(grouping: rows) { entry -> String in
+                    entry.path.components(separatedBy: " › ").dropLast().filter { $0.count != 1 }.joined(separator: " › ")
+                }
                 guard let entry = groups.values.filter({ $0.count >= 8 }).joined().filter({ $0.item.state != .on }).randomElement() else {
                     throw MCPToolError("Nothing to pick at random\(args.string("filter").map { " among rows matching \"\($0)\"" } ?? ""). Pass a filter such as \"Face 2\".")
                 }
                 return try await fire(entry, menu: menu, settle: settle)
             }
             var wanted = typed
+            var listedRef: Int?
             if let ref = Int(typed.trimmingCharacters(in: CharacterSet(charactersIn: "# "))) {
                 guard case .menuItem(let path) = try MCPRefs.target(ref).target else {
                     throw MCPToolError("#\(ref) is not a \(noun). Call \(name) {} to list them.")
                 }
                 wanted = path
+                listedRef = ref
+            }
+            // A ref names the row listed, so it must still be that row: a fuzzy match could fire another
+            // (a grouping change moves a row's path). Rejected before anything is fired.
+            if let listedRef, !all.contains(where: { $0.path == wanted }) {
+                throw MCPToolError("#\(listedRef) (\(wanted)) is no longer in the \(noun) list. Call \(name) {} to list them again.")
             }
             guard let entry = all.first(where: { $0.path == wanted }) ?? match(wanted, in: all) else {
                 let near = MCPMatch.suggestions(wanted, in: all.map(\.path))

@@ -53,16 +53,18 @@ print(json.dumps(a))' "$offset" "$filter")") || return 1
 
 # The skin rows of `mcp_rows` output on stdin, as ref TAB family TAB skin. A skin row is
 # "Family › Skin", or "Family › X › Skin" under a one-character alphabetical group. Any other shape,
-# and any title in MCP_NON_SKIN, is a setting or a command (cPro-Cube › Face 1: ..., Modern ›
+# and any title in MCP_NON_SKIN (or MCP_CUBE_NON_SKIN under cPro-Cube), is a setting or a command (cPro-Cube › Face 1: ..., Modern ›
 # Waveform Seeker, Modern › Color Themes › X). The one list the enumerator and the picks share.
 MCP_NON_SKIN='^(Switch to |Load |Get More |Open |Import |Reimport |Download |Engine: |Skin Colors|Skin Settings|Spectrum Analyzer$|Waveform Seeker$|Restore Default Tabs$|Color Themes$|Views$|Mode$|Remove |No skins |Group Skins Alphabetically$|Reset Skin to Default$)'
+# cPro-Cube's own settings: a skin named "Zen Mode" in any other family is still a skin.
+MCP_CUBE_NON_SKIN='^(Idle Rotation|Zen Mode|Center on Screen)$'
 mcp_skin_items() {
   # $1 replaces the title pattern to leave out; '^$' leaves out nothing.
-  awk -F' › ' -v OFS='\t' -v re="${1:-$MCP_NON_SKIN}" '{
+  awk -F' › ' -v OFS='\t' -v re="${1:-$MCP_NON_SKIN}" -v cre="${1:-$MCP_CUBE_NON_SKIN}" '{
     ref = $0; sub(/ .*/, "", ref)
     line = $0; sub(/^#[0-9]+ (✓ )?/, "", line)
     n = split(line, p, " › ")
-    if (n == 2 && p[2] !~ re) print ref, p[1], p[2]
+    if (n == 2 && p[2] !~ re && !(p[1] == "cPro-Cube" && p[2] ~ cre)) print ref, p[1], p[2]
     else if (n == 3 && length(p[2]) == 1) print ref, p[1], p[3]
   }'
 }
