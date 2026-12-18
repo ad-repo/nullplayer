@@ -19,11 +19,13 @@ final class WriteTagsToFileTests: XCTestCase {
         XCTAssertFalse(text?.detail.contains("Saved in the library") ?? true)
     }
 
-    /// An album save stores the tracks the library still has, so the alert says the others were saved.
-    func testAnAlbumWithARemovedTrackSaysTheOthersWereSaved() {
+    /// An album save stores the tracks the library still has, which may be none, so the alert never claims
+    /// that other tracks were saved.
+    func testAnAlbumWithARemovedTrackDoesNotClaimTheOthersWereSaved() {
         let text = WriteTagsToFile.alertText(saved: false, failures: ["2.mp3: The file is missing."], count: 4)
         XCTAssertEqual(text?.title, "Not All Saved in the Library")
-        XCTAssertTrue(text?.detail.contains("the others were saved") ?? false)
+        XCTAssertFalse(text?.detail.contains("the others were saved") ?? true)
+        XCTAssertTrue(text?.detail.contains("tracks still in the library were") ?? false)
         XCTAssertTrue(text?.detail.hasSuffix("The tags were not written to:\n2.mp3: The file is missing.") ?? false)
     }
 

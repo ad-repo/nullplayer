@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import NullPlayer
 
@@ -128,6 +129,17 @@ final class FileTagsTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), target.path)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(),
                        [link.lastPathComponent, target.lastPathComponent].sorted())
+    }
+
+    /// An episode's show, season and episode written to an MP4 are what a library scan reads back, so a
+    /// rescan after a tag save does not revert them to what the filename says.
+    func testAnEpisodesTVTagsAreReadBackByTheScan() throws {
+        let file = try fixture("aac-in-m4a.m4a")
+        try FileTags.write(["TVSHOW": "Repro Show", "TVSEASON": "3", "TVEPISODE": "7"], to: file)
+        let tv = MediaLibrary.iTunesTVFields(AVAsset(url: file).metadata(forFormat: .iTunesMetadata))
+        XCTAssertEqual(tv.show, "Repro Show")
+        XCTAssertEqual(tv.season, 3)
+        XCTAssertEqual(tv.episode, 7)
     }
 
     /// A copy of a fixture in the test's own directory.

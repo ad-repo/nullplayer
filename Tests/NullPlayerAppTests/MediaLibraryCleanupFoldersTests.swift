@@ -25,11 +25,22 @@ final class MediaLibraryCleanupFoldersTests: XCTestCase {
         let discovered: Set<String> = ["/Music/a.mp3"]
         let cleaned = MediaLibrary.foldersToClean(folders, watchRoots: roots, discoveredPaths: discovered)
         XCTAssertEqual(Set(cleaned), ["/Music", "/Music/Old"])
-        let protected = MediaLibrary.protectedWatchRoots(roots, cleanFolders: cleaned)
+        let protected = MediaLibrary.protectedWatchRoots(roots, discoveredPaths: discovered)
         XCTAssertEqual(protected, ["/Music/Share"])
         XCTAssertFalse(MediaLibrary.isCleanableRow("/Music/Share/gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
         XCTAssertTrue(MediaLibrary.isCleanableRow("/Music/Old/gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
         XCTAssertTrue(MediaLibrary.isCleanableRow("/Music/gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
+    }
+
+    /// A nested root that still has files is not protected: rescanning only its parent (Rescan on `/Music`)
+    /// cleans a file deleted inside it.
+    func testAPopulatedNestedRootIsCleanedWhenItsParentIsRescanned() {
+        let roots = [["/Music"], ["/Music/Share"]]
+        let discovered: Set<String> = ["/Music/a.mp3", "/Music/Share/live.mp3"]
+        let cleaned = MediaLibrary.foldersToClean(["/Music"], watchRoots: roots, discoveredPaths: discovered)
+        let protected = MediaLibrary.protectedWatchRoots(roots, discoveredPaths: discovered)
+        XCTAssertEqual(protected, [])
+        XCTAssertTrue(MediaLibrary.isCleanableRow("/Music/Share/gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
     }
 
     /// Both forms of a symlinked root are protected: an ancestor in the alias form (`/tmp`) cannot reach an
@@ -38,7 +49,7 @@ final class MediaLibraryCleanupFoldersTests: XCTestCase {
         let roots = [["/tmp/R", "/private/tmp/R"]]
         let cleaned = MediaLibrary.foldersToClean(["/tmp", "/tmp/R"], watchRoots: roots, discoveredPaths: ["/tmp/x.mp3"])
         XCTAssertEqual(cleaned, ["/tmp"])
-        let protected = MediaLibrary.protectedWatchRoots(roots, cleanFolders: cleaned)
+        let protected = MediaLibrary.protectedWatchRoots(roots, discoveredPaths: ["/tmp/x.mp3"])
         XCTAssertFalse(MediaLibrary.isCleanableRow("/tmp/R/gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
         XCTAssertTrue(MediaLibrary.isCleanableRow("/tmp/x-gone.mp3", cleanFolders: cleaned, protectedRoots: protected))
     }

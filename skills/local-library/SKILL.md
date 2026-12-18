@@ -472,7 +472,8 @@ judged per **watch root** (`MediaLibrary.foldersToClean`): a root with no discov
 inside it keeps its rows, whatever another root in the same scan found, because an unmounted volume is an
 empty mount point (a `cover.jpg` alone does not count). Watch roots may nest (`/Music` and `/Music/Share`), so a
 protected root's subtree is also kept from a cleaned ancestor (`MediaLibrary.isCleanableRow`): an empty `/Music/Share`
-keeps its rows while `/Music` is cleaned. An ordinary emptied subfolder that is not a watch root is still cleaned. Cleanup is skipped entirely when discovery could not
+keeps its rows while `/Music` is cleaned. Only an empty nested root is protected (`protectedWatchRoots`): a nested root
+that still has files is cleaned through a rescan of its parent like any subfolder. An ordinary emptied subfolder that is not a watch root is still cleaned. Cleanup is skipped entirely when discovery could not
 read part of the tree (`LocalFileDiscoveryResult.unreadable`: an unlistable folder or an unreadable subfolder
 is no evidence that its files are gone). An emptied subfolder under a present root is genuinely empty, so its
 rows are cleaned. The consequence: a watch root with no media or playlist file left is not cleaned by a rescan;

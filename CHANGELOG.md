@@ -67,6 +67,7 @@
 
 ### Fixes
 
+- **A TV episode's show, season and episode number are read from the file.** They used to come only from the filename, so an episode whose tags were edited with Write tags to file on went back to the filename's show and season the next time the library re-read it (#361).
 - **An MP3's year is read correctly from a full ID3v2.3 date.** A date such as 2018-03-04 is
   stored as a year and a day-month pair, and the library took the day-month ("0403") as the year,
   showing 403. A file changed in another app also now gets its new year, album artist and track

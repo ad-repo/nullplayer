@@ -44,11 +44,12 @@ enum WriteTagsToFile {
         guard !failures.isEmpty || !saved else { return nil }
         let list = failures.prefix(5).joined(separator: "\n") + (failures.count > 5 ? "\n…and \(failures.count - 5) more" : "")
         if saved { return ("Tags Not Written to File", "Saved in the library, but not in:\n" + list) }
-        // An album save stores the tracks the library still has, so only the removed ones go unsaved.
+        // An album save stores the tracks the library still has; it may have none left, so the alert does not
+        // claim the others were saved.
         let title = count == 1 ? "Not Saved in the Library" : "Not All Saved in the Library"
         let detail = (count == 1
             ? "It was removed from the library while the editor was open, so the library was not changed."
-            : "Some of these tracks were removed from the library while the editor was open; the others were saved.")
+            : "Tracks removed from the library while the editor was open were not saved; tracks still in the library were.")
             + (failures.isEmpty ? "" : "\n\nThe tags were not written to:\n" + list)
         return (title, detail)
     }

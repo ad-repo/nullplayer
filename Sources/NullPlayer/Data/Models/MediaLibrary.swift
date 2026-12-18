@@ -1140,11 +1140,14 @@ class MediaLibrary {
         }
     }
 
-    /// The watch-root forms whose subtrees keep their rows: a root none of whose forms is cleaned. A cleaned
-    /// folder that is a strict ancestor of such a root must not reach its rows (`/Music` over an empty
-    /// `/Music/Share`), so `isCleanableRow` keeps them.
-    static func protectedWatchRoots(_ watchRoots: [[String]], cleanFolders: [String]) -> [String] {
-        watchRoots.filter { forms in !forms.contains { cleanFolders.contains($0) } }.flatMap { $0 }
+    /// The watch-root forms whose subtrees keep their rows: a root with nothing discovered inside it (an
+    /// unmounted share is an empty mount point). A cleaned folder that is a strict ancestor of such a root
+    /// must not reach its rows (`/Music` over an empty `/Music/Share`), so `isCleanableRow` keeps them. A
+    /// nested root that has files is not protected, so a rescan of its parent still cleans what is gone there.
+    static func protectedWatchRoots(_ watchRoots: [[String]], discoveredPaths: Set<String>) -> [String] {
+        watchRoots.filter { forms in
+            !forms.contains { form in discoveredPaths.contains { isPath($0, insideFolderPath: form) } }
+        }.flatMap { $0 }
     }
 
     /// Whether a row under a cleaned folder may be removed. A row inside a protected watch root is kept when
@@ -1596,7 +1599,7 @@ class MediaLibrary {
             let watchRootForms = self.watchFoldersSnapshot.map { [$0.path, WatchFolderMonitor.realPath($0.path)] }
             let cleanFolderPaths = Self.foldersToClean(cleanFolderPathSet, watchRoots: watchRootForms, discoveredPaths: discoveredPaths)
             // A protected (empty) watch root's rows stay, even under a cleaned ancestor (`isCleanableRow`).
-            let protectedRoots = Self.protectedWatchRoots(watchRootForms, cleanFolders: cleanFolderPaths)
+            let protectedRoots = Self.protectedWatchRoots(watchRootForms, discoveredPaths: discoveredPaths)
 
             // Cleanup is skipped when discovery could not read part of the tree (evidence of absence is
             // missing). A watch root with nothing discovered in it is left out per root (`foldersToClean`).
@@ -2012,6 +2015,14 @@ class MediaLibrary {
 
     /// Scan a single video file, classify it as a movie or TV episode, and add it to the library.
     /// Classification priority: iTunes TV atoms → SxxExx filename pattern → parent "Season N" folder → movie.
+    /// The iTunes TV atoms: tvsh (show), tvsn (season), tves (episode number), tven (episode title). An atom's
+    /// key is its four-char code as a number, so they are matched by identifier.
+    static func iTunesTVFields(_ items: [AVMetadataItem]) -> (show: String?, season: Int?, episode: Int?, episodeTitle: String?) {
+        func value(_ atom: String) -> AVMetadataItem? { items.first { $0.identifier?.rawValue == "itsk/" + atom } }
+        return (value("tvsh")?.stringValue, value("tvsn")?.numberValue?.intValue,
+                value("tves")?.numberValue?.intValue, value("tven")?.stringValue)
+    }
+
     private func scanVideoFile(at url: URL, signature: FileScanSignature? = nil) {
         let path = url.path
 
@@ -2048,17 +2059,11 @@ class MediaLibrary {
             }
         }
 
-        // iTunes TV atoms: tvsh (show), tvsn (season), tves (episode number), tven (episode title)
-        for item in asset.metadata(forFormat: .iTunesMetadata) {
-            guard let key = item.key as? String else { continue }
-            switch key {
-            case "tvsh": tvShowName = item.stringValue
-            case "tvsn": tvSeasonNumber = item.numberValue?.intValue
-            case "tves": tvEpisodeNumber = item.numberValue?.intValue
-            case "tven": if titleFromMetadata == nil { titleFromMetadata = item.stringValue }
-            default: break
-            }
-        }
+        let tv = Self.iTunesTVFields(asset.metadata(forFormat: .iTunesMetadata))
+        tvShowName = tv.show
+        tvSeasonNumber = tv.season
+        tvEpisodeNumber = tv.episode
+        if titleFromMetadata == nil { titleFromMetadata = tv.episodeTitle }
 
         let filename = url.deletingPathExtension().lastPathComponent
 
