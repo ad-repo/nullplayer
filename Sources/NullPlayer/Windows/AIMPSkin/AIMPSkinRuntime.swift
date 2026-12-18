@@ -123,17 +123,35 @@ final class AIMPSkinRuntime {
         state.script.visualMode = records?.visualMode ?? .off
         state.script.config = records?.config ?? [:]
         // Where the skin's counters were left, before its load scripts run, as AIMP restores them,
-        // wrapped by the `Module` the skin declares now; a name the skin no longer declares a counter
-        // (a skin update dropped it) is skipped.
-        for (name, position) in records?.counters ?? [:] where skin.index.providers[name]?.kind.isCounter == true {
+        // wrapped by the `Module` the skin declares now.
+        let flow = self.flow
+        for (name, position) in records?.counters ?? [:] where keepsCounter(name) {
             state.script[name].counter = flow.wrapped(position, counter: name)
         }
     }
 
-    /// Keeps where the skin's counters were left (`AIMPSkinStore.Skin.counters`). Called as the skin
-    /// goes (a skin switch, the app quitting), not as they move, as AIMP writes them only as it
-    /// closes: an animation's counter moves every frame (Denon Classic Style's `Frame_L_Counter`).
-    func keepCounters() { records?.setCounters(state.script.objects.values(\.counter)) }
+    /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
+    /// dropped is not one; nor is a bound counter, which takes its binding's value as the skin loads
+    /// (AIMP 5.40 sets Denon Classic Style's `Speakers_Counter` back to its commutator's), and held
+    /// would no longer follow it.
+    private func keepsCounter(_ name: String) -> Bool {
+        guard let provider = skin.index.providers[name], provider.kind.isCounter else { return false }
+        return provider.bindings["Position"] == nil
+    }
+
+    /// Keeps where the skin's counters were left (`AIMPSkinStore.Skin.counters`): those away from
+    /// their `PositionDefault`, as AIMP 5.40 writes them (Denon Classic Style's `Dur_Counter`, default 9,
+    /// is written at 0; at 9 it is not). Called as the skin goes (a skin switch, the app quitting), not
+    /// as they move, as AIMP writes them only as it closes: an animation's counter moves every frame
+    /// (Denon Classic Style's `Frame_L_Counter`).
+    func keepCounters() {
+        guard let records else { return }
+        let flow = self.flow
+        records.setCounters(state.script.objects.values(\.counter).filter { name, position in
+            guard keepsCounter(name), let provider = skin.index.providers[name] else { return false }
+            return position != flow.wrapped(provider.positionDefault, counter: name)
+        })
+    }
 
     /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
     func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }

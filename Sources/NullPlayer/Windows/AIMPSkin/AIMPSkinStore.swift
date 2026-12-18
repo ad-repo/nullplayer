@@ -59,14 +59,12 @@ struct AIMPSkinStore {
 
         func setConfig(_ config: [String: String]) { setRecord(config, Keys.config, SkinWindowStore.skinKey(name)) }
 
-        /// Where the skin's counters were left, those away from 0, by name, as AIMP 5.40 keeps a counter's
-        /// `Position` from one session to the next (Denon Classic Style's progress bar and running line).
+        /// Where the skin's counters were left, by name, as AIMP 5.40 keeps a counter's `Position` from
+        /// one session to the next (Denon Classic Style's progress bar and running line). Which are
+        /// kept is the runtime's (`AIMPSkinRuntime.keepCounters`).
         var counters: [String: Int] { record(Keys.counters, SkinWindowStore.skinKey(name)) ?? [:] }
 
-        /// Replaces what is kept; a counter at 0 is dropped, as AIMP writes none at 0.
-        func setCounters(_ counters: [String: Int]) {
-            setRecord(counters.filter { $0.value != 0 }, Keys.counters, SkinWindowStore.skinKey(name))
-        }
+        func setCounters(_ counters: [String: Int]) { setRecord(counters, Keys.counters, SkinWindowStore.skinKey(name)) }
 
         /// True the first time the skin is shown, and from then on false: AIMP opens a skin's main form
         /// centred on its screen then, which Flo 4K's load script works the screen's width out from.
