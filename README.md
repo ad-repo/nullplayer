@@ -44,9 +44,6 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 ### General Features
 
 - Library browser for Plex, Jellyfin, Emby, Navidrome/Subsonic, YouTube and local files, with List, Cover Flow and Tiles views
-  - Right-click a track for **Go to Artist** or **Go to Album**
-  - Rate albums and tracks from an album opened in Flow or Tiles
-  - Set your own artist, YouTube channel and radio station pictures, or find an artist's photo online
 - 21-band EQ (Original/Original-Metal) and 10-band EQ (Classic, Modern)
 - [EQ profiles](#quick-start-eq-profiles) — saved 31-band EQ curves with separate left and right channels and a parametric stage, assigned to tracks, albums or artists and applied whenever they play
 - [EQ Cast](#quick-start-eq-cast) — casts to Sonos and Chromecast with the track's EQ profile applied, by rendering the track with its profile first
