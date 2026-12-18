@@ -30,8 +30,9 @@ struct AIMPSkin: Sendable {
         /// Where `Schema.xml` opens it beside its master (`Placement`), when it says.
         var declaredPlacement: DeclaredPlacement?
         /// The form it opens beside: the deck's, or the Mini Player's for its children
-        /// (`TrayControlFlow`), which show with it (`AIMPSkinFormWindowMaterializer.update`).
-        var master = AIMPFormRole.mainForm
+        /// (`TrayControlFlow`), which show with it (`AIMPSkinFormWindowMaterializer.update`). Nil for the
+        /// Mini Player itself, which has no master: it opens in the deck's place.
+        var master: String? = AIMPFormRole.mainForm
         /// Where it opens beside the deck when `Schema.xml` does not say: where the skin's layout puts
         /// it (AIMP 2's equalizer, right of the player), else from its name (`LSpeaker`,
         /// `SpeakerRightWindow`).
@@ -186,6 +187,11 @@ struct AIMPSkin: Sendable {
 
     /// The skin's Mini Player (`AIMPFormRole.miniPlayerForm`), in a window of its own, if it has one.
     var miniPlayer: Companion? { companions.first { $0.name == AIMPFormRole.miniPlayerForm && $0.ownWindow } }
+
+    /// Whether `name` is a child of the Mini Player (its `master` is `TrayControl`), shown with it.
+    func isMiniPlayerChild(_ name: String) -> Bool {
+        companions.contains { $0.name == name && $0.master == AIMPFormRole.miniPlayerForm }
+    }
 
     /// The resource `reference` names, through its aliases: `links` a script repointed, read before
     /// the skin's own, and a `Resource` holding no value that names another resource, by `link`
@@ -456,17 +462,18 @@ enum AIMPSkinLoader {
         for entry in schema?.child("forms")?.children("form") ?? [] {
             guard let name = entry["name"], forms[name] == nil else { continue }
             let formRole = AIMPFormRole(name)
-            let master = entry["master"] ?? (formRole == .miniPlayer ? AIMPFormRole.mainForm : "")
-            guard (master == AIMPFormRole.mainForm && !formRole.isNullPlayers) || master == AIMPFormRole.miniPlayerForm,
-                  let form = documents.node(name + ".xml") else { continue }
+            let isMiniPlayer = formRole == .miniPlayer
+            let master = entry["master"]
+            let opens = isMiniPlayer || (master == AIMPFormRole.mainForm && !formRole.isNullPlayers) || master == AIMPFormRole.miniPlayerForm
+            guard opens, let form = documents.node(name + ".xml") else { continue }
             let props = entry.properties.mapValues { $0["value"] ?? "" }
             let role = Self.role(of: form)
             if role == .library { continue }  // see above
             let title = props["DisplayName"].map { AIMPSkinLanguage.expanded($0, strings: strings) } ?? AIMPFormRole.title(ofForm: name, role: role)
             var companion = AIMPSkin.Companion(name: name, title: title,
-                                               initiallyVisible: props["InitialVisible"] != "False" && formRole != .miniPlayer, role: role)
+                                               initiallyVisible: props["InitialVisible"] != "False" && !isMiniPlayer, role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
-            companion.master = master
+            companion.master = isMiniPlayer ? nil : master
             companions.append(companion)
             forms[name] = form
         }

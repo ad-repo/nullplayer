@@ -1454,7 +1454,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   (`AIMPFormRole.miniPlayerForm`, `AIMPSkin.miniPlayer`); the maintainer chose what opens it
   (2026-12-18): the deck's Minimize and the tray toggle (`AIMPSkinMainWindowController.showMiniPlayer`,
   else Minimize All as before) and the context menu's "Mini Player". Shown, it stands in the deck's
-  place: the deck goes, its forms with it (`placeDeck`, `AIMPSkinFormWindowMaterializer.update`), and
+  place: the deck goes, its forms with it (`syncDeckWithMiniPlayer`, `AIMPSkinFormWindowMaterializer.update`), and
   NullPlayer's own windows (the equalizer, the library browser) are hidden as a minimize sends them,
   the maintainer's call, coming back where they were with the deck (`hideDeck`, `restoreDeck`); its
   `RestoreFromTray` key, unticking it, or the deck brought back another way (Windows ▸ Main Window)

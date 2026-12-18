@@ -84,7 +84,7 @@ measuring budget applies unchanged: § *Do not over-measure*.
     and wires them. Popup menus are `AIMPSkinPopup`.
   - **The Mini Player** is the skin's `TrayControl` form (`AIMPFormRole.miniPlayerForm`), listed in
     `Schema.xml` with no `master` and loaded as a companion that starts hidden. It stands in the
-    deck's place: the controller hides the deck while it shows (`placeDeck`), the deck's forms going
+    deck's place: the controller hides the deck while it shows (`syncDeckWithMiniPlayer`), the deck's forms going
     with it and NullPlayer's own windows hidden until the deck comes back (`hideDeck`, `restoreDeck`),
     and the materializer shows it only while the deck is hidden, first in the screen's bottom-right
     corner (AIMP 5.40). Minimize (`acMainMinimize`, the tray toggle) shows it where the skin has one

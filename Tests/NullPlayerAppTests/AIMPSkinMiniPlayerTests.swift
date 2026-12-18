@@ -65,11 +65,13 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
     /// The Mini Player's window opens only while the deck is hidden, in the screen's bottom-right
     /// corner (AIMP 5.40 on Red House); its bar only while asked (the pointer over it, or pinned), on
     /// its top edge as `Placement` 1 says; the deck's own forms go with the deck.
-    func testTheMiniPlayerStandsInTheDecksPlaceWithItsBar() throws {
+    /// A 100x40 deck with a 40x30 speaker beside it, a hidden 80x30 Mini Player and its 80x10 bar on
+    /// its top edge, each drawn in one colour.
+    private func deckWithMiniPlayer() throws -> AIMPSkin {
         let block = { (name: String, w: Int, h: Int) in
             #"<layout><items><item name="\#(name)"><properties><property name="Size" value="\#(w),\#(h)"/><property name="Color" value="-1"/></properties></item></items></layout>"#
         }
-        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([
             ("AIMPMainForm.xml", block("Deck", 100, 40)),
             ("Schema.xml", """
             <schema><forms><form name="Speaker" master="AIMPMainForm"><properties><property name="Placement" value="0" margins="0,0,0,0"/></properties></form>
@@ -77,6 +79,10 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
             """),
             ("Speaker.xml", block("Cabinet", 40, 30)), ("TrayControl.xml", block("Remote", 80, 30)), ("TrayControlFlow.xml", block("Bar", 80, 10)),
         ]))
+    }
+
+    func testTheMiniPlayerStandsInTheDecksPlaceWithItsBar() throws {
+        let skin = try deckWithMiniPlayer()
         let deck = SkinnedBorderlessWindow(contentRect: NSRect(x: 800, y: 400, width: 100, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         deck.isReleasedWhenClosed = false
         let deckView = AIMPSkinMainView()
@@ -123,6 +129,31 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(WindowManager.shared.dockingFrame(of: bar).minY, miniFrame.maxY, accuracy: 0.5, "on its top edge")
         update()
         XCTAssertFalse(bar.isVisible)
+    }
+
+    /// A skin that fails to load while the Mini Player shows leaves none to show: the deck comes back
+    /// rather than staying hidden with no window of the player on screen.
+    func testADeckHiddenForTheMiniPlayerComesBackWhenTheSkinGoes() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-mini-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let controller = AIMPSkinMainWindowController(importer: AIMPSkinImporter(directoryURL: folder, defaults: scopedDefaults()),
+                                                      store: AIMPSkinStore(defaults: scopedDefaults()), loader: nil)
+        defer {
+            controller.prepareForUITeardown()
+            controller.window?.orderOut(nil)
+        }
+        controller.present((try deckWithMiniPlayer(), folder.appendingPathComponent("Mini.acs5")), error: nil)
+        let measured = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { controller.forms.hasContent(AIMPFormRole.miniPlayerForm) }
+        }, object: nil)
+        wait(for: [measured], timeout: 10)
+        XCTAssertTrue(controller.showMiniPlayer())
+        XCTAssertTrue(controller.deckHiddenForMiniPlayer)
+
+        controller.present(nil, error: CocoaError(.fileReadCorruptFile))
+        XCTAssertFalse(controller.deckHiddenForMiniPlayer, "no skin, no Mini Player: the deck is back")
+        XCTAssertEqual(controller.window?.isVisible, true)
     }
 
     func testTheMiniPlayersKeysRestoreKeepOnTopAndMinimize() throws {

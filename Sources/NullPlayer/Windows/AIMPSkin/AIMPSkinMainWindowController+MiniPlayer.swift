@@ -1,0 +1,80 @@
+import AppKit
+
+// MARK: - The Mini Player
+
+extension AIMPSkinMainWindowController {
+    /// AIMP 5.40's minimize to the tray with the Mini Player on: the skin's Minimize key (and the tray
+    /// toggle, its alias) show the skin's Mini Player in the deck's place. False where the skin has
+    /// none drawing anything, or it is up already: the windows then go to the Dock.
+    func showMiniPlayer() -> Bool {
+        guard let runtime, let mini = runtime.skin.miniPlayer, forms.hasContent(mini.name),
+              !runtime.flow.isVisible(mini.name) else { return false }
+        runtime.setVisible(mini.name, true)
+        return true
+    }
+
+    /// The deck goes while the skin's Mini Player shows (its forms with it,
+    /// `AIMPSkinFormWindowMaterializer.update`) and comes back when it hides or the skin goes. A deck
+    /// brought back some other way (the Dock icon) hides the Mini Player; that hide updates the forms
+    /// itself, re-entrantly, as the state's change does. With no skin running (one that failed to load
+    /// while the Mini Player showed) there is no Mini Player: the deck comes back.
+    func syncDeckWithMiniPlayer(_ deck: NSWindow) {
+        let miniShown = runtime.map(showsMiniPlayer) ?? false
+        switch (miniShown, deckHiddenForMiniPlayer) {
+        case (true, false): hideDeck(deck)
+        case (false, true): restoreDeck(deck)
+        case (true, true) where deck.isVisible:
+            restoreDeck(deck)
+            runtime?.setVisible(AIMPFormRole.miniPlayerForm, false)
+        default: break
+        }
+    }
+
+    /// Whether `runtime`'s skin has a Mini Player drawing something and its state has it shown.
+    private func showsMiniPlayer(_ runtime: AIMPSkinRuntime) -> Bool {
+        runtime.skin.miniPlayer.map { runtime.flow.isVisible($0.name) && forms.hasContent($0.name) } ?? false
+    }
+
+    /// The deck goes, and NullPlayer's own windows with it (its equalizer, the library browser), as a
+    /// minimize sends them: AIMP hides every window of its own behind the Mini Player. The skin's
+    /// other forms are the materializer's, which hides them with the deck.
+    private func hideDeck(_ deck: NSWindow) {
+        deckHiddenForMiniPlayer = true
+        let skinWindows = forms.materializedAuxiliaryWindows
+        hiddenWithDeck = WindowManager.shared.visibleWindows().filter { window in
+            window !== deck && !skinWindows.contains { $0 === window }
+        }
+        deck.orderOut(nil)
+        hiddenWithDeck.forEach { $0.orderOut(nil) }
+    }
+
+    /// The deck and the windows `hideDeck` hid come back as they were.
+    private func restoreDeck(_ deck: NSWindow) {
+        deckHiddenForMiniPlayer = false
+        pointerLeavesMiniPlayer?.cancel()
+        pointerOverMiniPlayer = false
+        let hidden = hiddenWithDeck
+        hiddenWithDeck = []
+        deck.makeKeyAndOrderFront(nil)
+        hidden.forEach { $0.orderFront(nil) }
+    }
+
+    /// The pointer over the Mini Player or one of its children shows them; leaving, they go a moment
+    /// later, so crossing from the one onto the other keeps them.
+    func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {
+        guard let name = view.formName, let runtime,
+              name == AIMPFormRole.miniPlayerForm || runtime.skin.isMiniPlayerChild(name) else { return }
+        pointerLeavesMiniPlayer?.cancel()
+        if inside {
+            pointerOverMiniPlayer = true
+            updateCompanionVisibility()
+            return
+        }
+        let leave = DispatchWorkItem { [weak self] in
+            self?.pointerOverMiniPlayer = false
+            self?.updateCompanionVisibility()
+        }
+        pointerLeavesMiniPlayer = leave
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: leave)
+    }
+}
