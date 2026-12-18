@@ -43,12 +43,17 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 
 ### General Features
 
-- Library browser for Plex, Jellyfin, Emby, Navidrome/Subsonic, YouTube and local files, with List, Cover Flow and Tiles views; right-click a track for **Go to Artist** or **Go to Album**
+- Library browser for Plex, Jellyfin, Emby, Navidrome/Subsonic, YouTube and local files, with List, Cover Flow and Tiles views
+  - Right-click a track for **Go to Artist** or **Go to Album**
+  - Rate albums and tracks from the album screen
+  - Set your own artist, YouTube channel and radio station pictures, or find an artist's photo online
 - 21-band EQ (Original/Original-Metal) and 10-band EQ (Classic, Modern)
 - [EQ profiles](#quick-start-eq-profiles) — saved 31-band EQ curves with separate left and right channels and a parametric stage, assigned to tracks, albums or artists and applied whenever they play
 - [EQ Cast](#quick-start-eq-cast) — casts to Sonos and Chromecast with the track's EQ profile applied, by rendering the track with its profile first
-- Gapless + Sweet Fades (configurable crossfade), volume normalization, play speed (0.25×–4×), and Reference Tuning (432/440 Hz/custom)
-- SRS inspired audio enhancements: WOW stereo widening and TruBass low-frequency enhancement plus a Headphones profile for TruBass
+- Gapless + Sweet Fades (configurable crossfade, or fade out only), fade on pause/resume, volume normalization, play speed (0.25×–4×), and Reference Tuning (432/440 Hz/custom)
+- Audio effects in **Playback ▸ Effects**:
+  - Echo, Reverb, Flanger and Chorus
+  - SRS inspired enhancements: WOW stereo widening and TruBass low-frequency enhancement plus a Headphones profile for TruBass
 - Stream Ripper — a window that rips stream URLs in the background to original Opus/AAC, FLAC, MP3, or MP4 video, with history, cover art, `.cue` sheets from chapters, tag editing, and one-click add to the library (requires `yt-dlp` + `ffmpeg`)
 - Intelligent radio mix generation for all sources
 - Track Radio for the local library — right-click a track and choose **Start Track Radio** to queue tracks like it, scored from its tags (artist, genre, year, tempo, key, grouping) with no audio analysis
@@ -57,13 +62,22 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Sonos content filtering for unsupported lossless formats and improved playlist support
 - Sonos Rooms window for picking cast rooms and setting each room's volume individually
 - Drag-and-drop, macOS Now Playing integration, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
-- Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
+- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets
+- **Check for Updates…** in the nullPlayer menu
+- Control from outside the app:
+  - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
+  - MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): Claude or another MCP client can play, search, queue, set the EQ, change skins and recommend music
 
 ### Backend Support
 
 - Server integration for Plex, Jellyfin, Emby, YouTube and Navidrome/Subsonic with scrobbling
 - Local media library with metadata parsing, editing, and management
+  - **Write tags to file** in Edit Tags saves changes into the file, not just the library
+  - Watch folders update the library within seconds when files change in Finder, with no rescan
+  - Local `.m3u`, `.m3u8` and `.pls` playlists can be added on their own and are listed in the **Plists** tab
 - Mixed playlists — combine tracks or video from any sources (local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies, YouTube) into a single playlist
+  - Drag tracks to reorder them (Classic, Original and `.wal` playlists)
+  - Right-click ▸ **Show Artist** / **Show Album** chooses what each row shows
 - Internet radio (Shoutcast/Icecast) with live metadata and auto-reconnect
 - YouTube as a library source — search and subscribe to channels, browse uploads, download audio (FLAC/ALAC/MP3/AAC/Opus) or video up to 4K ad-free (requires `yt-dlp` + `ffmpeg`)
 
@@ -71,25 +85,29 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 
 - Classic mode: full `.wsz` Winamp 2.X skin support with window snapping and docking; scroll over the main window to step the volume 5%, or over the balance slider to step the balance 10%
 - Winamp Modern (`.wal`) skin support (Winamp 5.X and ClassicPro); the ClassicPro Windows plug-in engine is extracted from the user-supplied installer and runs natively on macOS
+  - **cPro-Cube** (**Skins ▸ cPro-Cube**): six ClassicPro skins on the faces of a 3D cube; drag or press ⌘-arrow to turn it, and every face keeps playing
+  - Click a skin's time readout to switch between elapsed and remaining
 - Original mode: JSON-based skin system with color theming, custom assets, procedural backgrounds, and bloom effects and full skinning documentation for authors
 - Original-Metal mode: seven brushed-metal finishes with backlit LCD displays
 - Windows Media Player mode: the only Mac player that runs WMP 7–12 `.wmz` skins, loaded through a bounded, isolated engine with a sandboxed JScript runtime; import, select, remove, and switch views from **Skins > Media Player**, or fall back to a built-in unskinned player
 - Panic Audion faces: the 2021 face archive, drawn by a port of Panic's own FaceKit viewer and checked against it face by face; every face button drives NullPlayer, and its windows take their colours from the face. Install and select from **Skins > Audion Faces**
 - Sonique 1.x `.sgf` skins: all three modes (navigator, mid and small) drawn from the skin, with the navigator's visual mode screen and equalizer drawer; checked against real Sonique 1.96 skin by skin. Install and select from **Skins > Sonique**
 - AIMP skins (`.acs5`, `.acs4`, `.acs3`, `.acs`): AIMP 3, 4 and 5 skins and AIMP 2's, drawn from the skin with its scripts running; the deck, playlist, equalizer and library windows drive NullPlayer, checked against real AIMP 5.40. Install and select from **Skins > AIMP**
-- Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique and AIMP skins with no restart or interuption in playback
+- Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique and AIMP skins with no restart or interuption in playback. Skin menus with more than 40 skins are grouped A–Z
 - Full development harness for debugging and reverse engineering Winamp 5, ClassicPro, and Windows Media Player skins, and for checking Audion faces against Panic's FaceKit, Sonique skins against real Sonique, and AIMP skins against real AIMP 5.40
-- Native nullplayer windows are themed to the host skin
+- Native nullplayer windows are themed to the host skin, with a diagonal resize cursor at their corners in every skin family
 
 ### Media Support
 
-- Audio codecs: MP3, FLAC, AAC, WAV, AIFF, ALAC, OGG, Opus (in `.m4a`)
+- Audio codecs: MP3, FLAC, AAC, WAV, AIFF, ALAC, OGG, Opus (`.opus` and in `.m4a`)
 - Video codecs: MKV, MP4, MOV, AVI, WebM, HEVC (VLCKit/libVLC)
 - `.cue` sheet support - virtual split cue/flac into ephemeral playlist items or optionally split to multiple tagged files on import
 
 ### Unique Nullplayer Windows
 
-- Visualizations -  ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, Art window with album art effects, and spectrum analyzer
+- Visualizations -  ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid, Art window with album art effects, and spectrum analyzer
+  - Viz Cube (**Windows ▸ Viz Cube**): six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
+  - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization and on the Viz Cube
 - Audio Analysis window — oscilloscope, stereo peak/RMS meters, scrolling Metal spectrogram
 - Cava spectrum analyzer — bar spectrum with mono/stereo modes, gradient presets, and configurable smoothing
 - PeppyMeter — skinnable analog VU meter with 25 templates and auto-switch mode
@@ -105,13 +123,16 @@ NullPlayer's visualizations span its windows, from the in-skin main-window displ
 - **Main Window** — 12 inline modes on the player's own display: Off, Classic 19-band, Cava bar, Enhanced, Ultra, Fire, JWST (deep-space), Lightning, Matrix, Snow, EKG, and the vis_classic analyzer port; cycle with a double-click or pick from **Visuals > Main Window > Mode**
 - **Spectrum Window** — dedicated 84-bar analyzer with 9 modes (Winamp/vis_classic/Enhanced/Ultra/Fire/JWST/Lightning/Matrix/Snow) and skin-matched styles
 - **Cava** — a cava-style bar spectrum (clean-room vDSP port) in its own window and inline in the main window, with mono/stereo modes, gradient color presets, and configurable bars, smoothing, and bass tilt
-- **ProjectM/MilkDrop** — 100+ bundled presets with OpenGL rendering and fullscreen support
+- **ProjectM/MilkDrop** — 100+ bundled presets with OpenGL rendering and fullscreen support; add your own `.milk` files to `~/Library/Application Support/NullPlayer/Presets/` (right-click ▸ **Open Presets Folder...**, **Rescan Presets**)
 - **Geiss** — port of Ryan Geiss's classic visualization with runtime controls (sensitivity, gamma, beat detection, palettes, auto-switch)
 - **Tripex** — Winamp-era 3D visualization port
 - **AVS (Advanced Visualization Studio)** — Winamp's AVS engine (libavs) with 34 bundled presets, your own `.avs` preset folder, auto-cycle, and a preset editor (**Edit Preset…**) that changes the running preset live: add, remove, reorder and toggle effects, edit every parameter and EEL code, save as `.avs` or export JSON
 - **Goom** — the classic XMMS-era Goom visualizer (Goom2k26 core): eighteen effects, stepped from the right-click menu (→ / ← / R) or auto-cycled. Seven are new to NullPlayer: Spiral, Vortex, Flower, Heart (pink heart scopes in heart-shaped ripples), Pentagram (a star in a circle, in star-shaped ripples), Ooh/Ugh (a red, black and white hellscape) and Inkblot (a black-and-white psychedelic Rorschach test: ink blotted on the beat and stirred into mirrored, marbled eddies, in seven ink-and-paper colour schemes). The eighteenth, 2k4, is the original 2004 Goom (goom2k4) with its classic tentacles, fireworks and zooms
 - **Corona** — the Sonique-era visualizer: particle flames that swirl and leap on the beat over a rippling reflection, in 31 palettes (the presets) plus a brighter **Blaze** mode
 - **Smear** — the Sonique visualizer in the style of G-Force: the picture flows through 60 scripted move maps (the presets) while scripted colour schemes, waveforms and particles come and go
+- **NullPlayer's own engines**:
+  - **NullPlayer-Fractal** — flights through 3D fractals and zooms into 2D ones, timed to the beat; eleven scenes and a **Render Scale** setting
+  - **NullPlayer-Fluid** — an acrylic paint pour that spreads on the beat, with three finishes, seven palettes and an Intensity setting
 - **Cast Visualization** — right-click the Visualizations window → **Cast Visualization** to play ProjectM, Geiss, Tripex, AVS or Goom on a Chromecast or DLNA TV, with the music; the window keeps its menu for switching engines and presets while the TV plays
 - **Album Art Visualizer** — 30 audio-reactive effects (Core Image) transforming album art in the Art window
 - **Winamp Modern (`.wal`) skins** — the skin draws its own in-skin visualizations, including workscope/oscilloscope analyzers and custom engine visuals (e.g. the MMD3 and ClassicPro beat visualizers) 
