@@ -372,7 +372,8 @@ enum AIMPSkinProbe {
                 pointed.feedback.pointer = .at(point)
                 pointed.feedback.hoverRects = first.namedRects
                 // The control under it lights as the window lights it.
-                let interaction = AIMPSkinInteraction(hovered: first.target(at: point)?.control)
+                var interaction = keyboard
+                interaction.hovered = first.target(at: point)?.control
                 frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: pointed, state: hovered,
                                                interaction: interaction)
                 (clickHost, clickState) = (pointed, hovered)

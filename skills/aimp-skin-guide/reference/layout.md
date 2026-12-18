@@ -454,7 +454,8 @@ inside a 1-pixel dotted rectangle in `FocusRectColor`, every other pixel of its 
 (`AIMPSkinCanvas.dots`), whatever has the keyboard. `FocusRectColor` is ARGB in `.acs3` too: 0,
 or a colour without alpha (DS v1.1), draws none; AIMP 3's `[Playlist]` `FocusColor` is a Delphi
 colour, 0 black (Polymeric Sunrise). Each new track, and the playing one when a skin loads, becomes
-the one row selected and focused (`AIMPSkinRuntime.followPlayingRow`).
+the one row selected and focused (`AIMPSkinRuntime.followPlayingRow`), when the quick search shows it;
+then Return plays it and Delete removes it, as AIMP 5.40 does (4X All-in-One).
 
 Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDelete` and
 `pmSorting` (its Remove and Misc sections, `.wal`'s `PE_REM` and `PE_MISC`), `pmAdd` (add a URL,

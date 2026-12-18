@@ -1452,7 +1452,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   outermost pixels of the row's fill, every other pixel lit from
   its top left corner (`AIMPSkinCanvas.dots`), whatever has the keyboard. Measured in AIMP 5.40
   under Wine: 4X's orange (237, 143, 30) exact, Aero Style's (128, 128, 255) exact; the focused row
-  is the last clicked or moved to by a key, and each new track. Tests `AIMPSkinPlaylistFocusTests`,
+  is the last clicked or moved to by a key, and each new track the quick search shows. Tests
+  `AIMPSkinPlaylistFocusTests`,
   `AIMPSkinAIMP3SurfacesTests.testAnAIMP3PlaylistsFocusColorIsItsFocusRectangle`. Verbatim:
 
   151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
@@ -1464,8 +1465,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   group header already); what was left closed with ad-repo/nullplayer#1057 (the playing and selected
   row's flat font, 4X's orange title) and with A124's change: a selected row wears its `…Focused`
   look while the list has the keyboard and its `…Inactive` one otherwise (CYBERWAVE's pink
-  (209, 59, 223) exact with AIMP's window in front), and each new track becomes the one row selected
-  and focused, as AIMP 5.40 moves both (4X, CYBERWAVE). For granny's light-green row matches its
+  (209, 59, 223) exact with AIMP's window in front), and each new track the quick search shows
+  becomes the one row selected and focused, as AIMP 5.40 moves both (4X, CYBERWAVE); Return then
+  plays it and Delete removes it, as in AIMP (4X All-in-One). For granny's light-green row matches its
   capture. Verbatim:
 
   80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
