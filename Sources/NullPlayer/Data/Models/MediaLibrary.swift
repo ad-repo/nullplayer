@@ -1124,17 +1124,36 @@ class MediaLibrary {
 
     /// Whether a scan may still commit `path`. A file under a watch folder the scan started with commits
     /// only while a watch folder still holds it, so a folder removed mid-scan gets no rows back. A folder
-    /// the library never watched (an Add Folder scan) is not gated: `watchedAtStart` does not hold it.
+    /// the library never watched (AIMP's Add files or folders scan) is not gated: `watchedAtStart` does not hold it.
     static func mayCommit(_ path: String, watchedAtStart: [String], watchedNow: [String]) -> Bool {
         !isPath(path, insideAnyFolderPaths: watchedAtStart) || isPath(path, insideAnyFolderPaths: watchedNow)
     }
 
     /// The folders whose rows a scan may clean, judged per watch root: a root with nothing discovered
-    /// inside it keeps its rows (an unmounted share is an empty mount point, and a root emptied on
-    /// purpose is not cleaned), whatever another root in the same scan found. Other folders are kept as given.
-    static func foldersToClean(_ folders: Set<String>, watchRoots: Set<String>, discoveredPaths: Set<String>) -> [String] {
+    /// inside it (under any of its forms) keeps its rows (an unmounted share is an empty mount point, and a
+    /// root emptied on purpose is not cleaned), whatever another root in the same scan found. Other folders
+    /// are kept as given. `watchRoots` holds each watch root's forms (stored and real) as one group.
+    static func foldersToClean(_ folders: Set<String>, watchRoots: [[String]], discoveredPaths: Set<String>) -> [String] {
         folders.filter { folder in
-            !watchRoots.contains(folder) || discoveredPaths.contains { isPath($0, insideFolderPath: folder) }
+            guard let forms = watchRoots.first(where: { $0.contains(folder) }) else { return true }
+            return forms.contains { form in discoveredPaths.contains { isPath($0, insideFolderPath: form) } }
+        }
+    }
+
+    /// The watch-root forms whose subtrees keep their rows: a root none of whose forms is cleaned. A cleaned
+    /// folder that is a strict ancestor of such a root must not reach its rows (`/Music` over an empty
+    /// `/Music/Share`), so `isCleanableRow` keeps them.
+    static func protectedWatchRoots(_ watchRoots: [[String]], cleanFolders: [String]) -> [String] {
+        watchRoots.filter { forms in !forms.contains { cleanFolders.contains($0) } }.flatMap { $0 }
+    }
+
+    /// Whether a row under a cleaned folder may be removed. A row inside a protected watch root is kept when
+    /// the folder reaching it strictly contains that root. A folder cleaned from inside the root still cleans it.
+    static func isCleanableRow(_ path: String, cleanFolders: [String], protectedRoots: [String]) -> Bool {
+        cleanFolders.contains { folder in
+            isPath(path, insideFolderPath: folder) && !protectedRoots.contains { root in
+                root != folder && isPath(root, insideFolderPath: folder) && isPath(path, insideFolderPath: root)
+            }
         }
     }
 
@@ -1574,8 +1593,10 @@ class MediaLibrary {
             // authorise cleanup of another root that went away mid-scan.
             let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(WatchFolderMonitor.realPath))
                 .filter(Self.isExistingDirectory)
-            let watchRootPaths = Set(self.watchFoldersSnapshot.map { WatchFolderMonitor.realPath($0.path) })
-            let cleanFolderPaths = Self.foldersToClean(cleanFolderPathSet, watchRoots: watchRootPaths, discoveredPaths: discoveredPaths)
+            let watchRootForms = self.watchFoldersSnapshot.map { [$0.path, WatchFolderMonitor.realPath($0.path)] }
+            let cleanFolderPaths = Self.foldersToClean(cleanFolderPathSet, watchRoots: watchRootForms, discoveredPaths: discoveredPaths)
+            // A protected (empty) watch root's rows stay, even under a cleaned ancestor (`isCleanableRow`).
+            let protectedRoots = Self.protectedWatchRoots(watchRootForms, cleanFolders: cleanFolderPaths)
 
             // Cleanup is skipped when discovery could not read part of the tree (evidence of absence is
             // missing). A watch root with nothing discovered in it is left out per root (`foldersToClean`).
@@ -1589,7 +1610,7 @@ class MediaLibrary {
             self.dataQueue.sync {
                 if !cleanFolderPaths.isEmpty && !discovery.unreadable {
                     self.tracks.removeAll { track in
-                        guard Self.isPath(track.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(track.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(track.url.path) else { return false }
                         self.tracksByPath.removeValue(forKey: track.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: track.url.path)
@@ -1598,7 +1619,7 @@ class MediaLibrary {
                         return true
                     }
                     self.movies.removeAll { movie in
-                        guard Self.isPath(movie.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(movie.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(movie.url.path) else { return false }
                         self.moviesByPath.removeValue(forKey: movie.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: movie.url.path)
@@ -1607,7 +1628,7 @@ class MediaLibrary {
                         return true
                     }
                     self.episodes.removeAll { episode in
-                        guard Self.isPath(episode.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(episode.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(episode.url.path) else { return false }
                         self.episodesByPath.removeValue(forKey: episode.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: episode.url.path)
@@ -1616,7 +1637,7 @@ class MediaLibrary {
                         return true
                     }
                     self.playlists.removeAll { playlist in
-                        guard Self.isPath(playlist.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(playlist.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(playlist.url.path) else { return false }
                         self.playlistsByPath.removeValue(forKey: playlist.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: playlist.url.path)
@@ -1729,8 +1750,12 @@ class MediaLibrary {
             var didVideoMutate = false
             for file in videoRescanTasks {
                 if isLibraryScan, self.scanGeneration != generation { break }
-                self.scanVideoFile(at: file.url, signature: self.signature(for: file))
-                didVideoMutate = true
+                // Checked before each video: a watch folder removed while this queue waited commits nothing.
+                // Resolved here, outside dataQueue, since watchFolderPaths touches the filesystem.
+                if !isLibraryScan || Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: self.watchFolderPaths()) {
+                    self.scanVideoFile(at: file.url, signature: self.signature(for: file))
+                    didVideoMutate = true
+                }
                 markProcessed(1)
             }
 

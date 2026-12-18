@@ -31,21 +31,25 @@ enum WriteTagsToFile {
     /// Alerts when the library or a file did not take the edit; silent when both did.
     @MainActor
     private static func report(saved: Bool, failures: [String], count: Int) {
-        guard !failures.isEmpty || !saved else { return }
-        let list = failures.prefix(5).joined(separator: "\n") + (failures.count > 5 ? "\n…and \(failures.count - 5) more" : "")
+        guard let text = alertText(saved: saved, failures: failures, count: count) else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        if saved {
-            alert.messageText = "Tags Not Written to File"
-            alert.informativeText = "Saved in the library, but not in:\n" + list
-        } else {
-            // An album save stores the tracks the library still has, so only the removed ones go unsaved.
-            alert.messageText = count == 1 ? "Not Saved in the Library" : "Not All Saved in the Library"
-            alert.informativeText = (count == 1
-                ? "It was removed from the library while the editor was open, so the library was not changed."
-                : "Some of these tracks were removed from the library while the editor was open; the others were saved.")
-                + (failures.isEmpty ? "" : "\n\nThe tags were not written to:\n" + list)
-        }
+        alert.messageText = text.title
+        alert.informativeText = text.detail
         alert.runModal()
+    }
+
+    /// The alert for a save of `count` items: nil when the library and every file took the edit.
+    static func alertText(saved: Bool, failures: [String], count: Int) -> (title: String, detail: String)? {
+        guard !failures.isEmpty || !saved else { return nil }
+        let list = failures.prefix(5).joined(separator: "\n") + (failures.count > 5 ? "\n…and \(failures.count - 5) more" : "")
+        if saved { return ("Tags Not Written to File", "Saved in the library, but not in:\n" + list) }
+        // An album save stores the tracks the library still has, so only the removed ones go unsaved.
+        let title = count == 1 ? "Not Saved in the Library" : "Not All Saved in the Library"
+        let detail = (count == 1
+            ? "It was removed from the library while the editor was open, so the library was not changed."
+            : "Some of these tracks were removed from the library while the editor was open; the others were saved.")
+            + (failures.isEmpty ? "" : "\n\nThe tags were not written to:\n" + list)
+        return (title, detail)
     }
 }

@@ -88,11 +88,11 @@ final class WatchFolderMonitor {
         let folders = pending.filter { folder in !pending.contains { folder.hasPrefix($0 + "/") } }
         guard !folders.isEmpty else { return }
         pending.removeAll()
+        // Revalidated here, on the monitor queue (folderToScan touches the filesystem, so never on main):
+        // a folder under a watch folder removed since it was queued is dropped, and the others still rescan.
+        let current = Set(folders.compactMap(folderToScan))
+        guard !current.isEmpty else { return }
         DispatchQueue.main.async { [self] in
-            // Checked again on main, against the roots now: a folder under a watch folder removed since it was
-            // queued is dropped, and the others in the batch are still rescanned.
-            let current = queue.sync { Set(folders.compactMap(folderToScan)) }
-            guard !current.isEmpty else { return }
             let urls = current.map { URL(fileURLWithPath: $0, isDirectory: true) }
             guard !rescan(urls) else { return }
             queue.asyncAfter(deadline: .now() + 5) { [self] in

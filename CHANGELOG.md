@@ -67,6 +67,10 @@
 
 ### Fixes
 
+- **An MP3's year is read correctly from a full ID3v2.3 date.** A date such as 2018-03-04 is
+  stored as a year and a day-month pair, and the library took the day-month ("0403") as the year,
+  showing 403. A file changed in another app also now gets its new year, album artist and track
+  numbers on the next scan, instead of keeping the old ones (#361).
 - **Saving tags no longer collapses the Library Browser.** The folders, artists, albums and shows
   you had open stay open after Edit Tags or Edit Album Tags.
 - **Edit Tags, See Tags, Rate and Start Track Radio work on a file the library has not scanned yet.**

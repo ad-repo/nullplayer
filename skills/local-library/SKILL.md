@@ -464,21 +464,27 @@ start synchronously, so events after it returns are seen. The rescan callback is
 rescans the deepest existing directory of each change, recursively, through `importMedia` with that
 directory as its cleanup path: a deleted folder is cleaned by rescanning its parent. A root that is not present is
 skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s. A batch is checked against the roots at each attempt (on
-main, and again on the retry): a folder under a watch root removed since it was queued is dropped, and the
+the monitor queue, never main, and again on the retry): a folder under a watch root removed since it was queued is dropped, and the
 rest of the batch still rescans. FSEvents does not see changes made to a share from another computer; Rescan still covers those.
 
 **Cleanup authority** (`importMedia`): only folders that exist at cleanup time are cleaned. Cleanup is
 judged per **watch root** (`MediaLibrary.foldersToClean`): a root with no discovered media or playlist file
 inside it keeps its rows, whatever another root in the same scan found, because an unmounted volume is an
-empty mount point (a `cover.jpg` alone does not count). Cleanup is skipped entirely when discovery could not
+empty mount point (a `cover.jpg` alone does not count). Watch roots may nest (`/Music` and `/Music/Share`), so a
+protected root's subtree is also kept from a cleaned ancestor (`MediaLibrary.isCleanableRow`): an empty `/Music/Share`
+keeps its rows while `/Music` is cleaned. An ordinary emptied subfolder that is not a watch root is still cleaned. Cleanup is skipped entirely when discovery could not
 read part of the tree (`LocalFileDiscoveryResult.unreadable`: an unlistable folder or an unreadable subfolder
 is no evidence that its files are gone). An emptied subfolder under a present root is genuinely empty, so its
 rows are cleaned. The consequence: a watch root with no media or playlist file left is not cleaned by a rescan;
 use Rescan after restoring a file, or remove the folder.
 
 **Commits during a scan** (`MediaLibrary.mayCommit`): a library scan of a watch folder that is removed while
-it runs commits nothing for that folder (discovery, the split pass, the video and metadata commits all check
-it). A scan of a folder the library never watched (an Add Folder scan) is not gated.
+it runs commits nothing for that folder (discovery, the split pass, the metadata commits, and each queued video
+before its scan starts, all check it). The one window left: a video already being probed when its folder is removed
+still stores its row, since `scanVideoFile` does not re-check at its commit. An Add Folder scan is gated too, because
+it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
+the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only
+playlists inside a watch root).
 Roots and changes are compared as real paths (`WatchFolderMonitor.realPath`, `realpath(3)`): a stored watch
 folder is in its `resolvingSymlinksInPath` form, which turns `/private/tmp` into `/tmp`, while FSEvents
 and discovery report `/private/tmp`. For the same reason `importMedia`'s cleanup matches rows against
@@ -494,7 +500,10 @@ used); on a volume that cannot clone (an SMB share, HFS+, exFAT) it is a full co
 save there takes as long as copying the movie. The cue splitter's per-track write is `inPlace`: the track was just cut
 by ffmpeg into the split's staging folder and is deleted on failure, so it skips the copy. A transaction
 on one file (read, changes, copy, save, replace) runs under that file's lock, keyed by its resolved path, so two
-saves of one file cannot interleave. A symbolic link is resolved first: the target is written and the link stays a link.
+saves of one file cannot interleave. The lock comes from one entry point, `FileTags.withFileLock`: the batch
+`FileTags.write(_:done:)` loop and `RipFileTags.write` (rip, recording and AIMP tag saves) both call it, and the
+single-file writer `FileTags.write(_:to:)` never takes it, since `NSLock` is not recursive. A batch edit whose file
+cannot be read (`read` returns nil) is a failure, not an empty tag set; a readable untagged file still reads as `[:]`. A symbolic link is resolved first: the target is written and the link stays a link.
 A replace is refused if the file changed on disk since the copy was made. A movie's write still copies the whole
 file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
 and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the

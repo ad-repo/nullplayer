@@ -17,6 +17,13 @@ enum LibraryMetadataReader {
             track.fileSize = attributes[.size] as? Int64 ?? 0
         }
     
+        // The year, album artist and track and disc numbers below are each taken from the first frame
+        // that has one, so a re-read (a file changed in another app, read again into its library row)
+        // starts them empty: kept from the row, a changed year in a v2.3 MP3 never reached the library.
+        if !asset.availableMetadataFormats.isEmpty {
+            track.year = nil; track.albumArtist = nil; track.trackNumber = nil; track.discNumber = nil
+        }
+
         // Parse common metadata
         for format in asset.availableMetadataFormats {
             let metadata = asset.metadata(forFormat: format)
@@ -34,7 +41,11 @@ enum LibraryMetadataReader {
                 case AVMetadataKey.commonKeyAlbumName.rawValue:
                     track.album = item.stringValue
                 case AVMetadataKey.commonKeyCreationDate.rawValue:
-                    if let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
+                    // ID3v2.3's TDAT is the day and month ("0403"), not a year, yet AVFoundation reports it
+                    // as the creation date; read as a year it gave 403, which a tag save then wrote to the
+                    // file. The year comes from TYER below.
+                    if item.identifier?.rawValue != "id3/TDAT",
+                       let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
                         track.year = year
                     }
                 case AVMetadataKey.commonKeyPublisher.rawValue:

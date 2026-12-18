@@ -40,6 +40,28 @@ final class FileTagsTests: XCTestCase {
         XCTAssertEqual(FileTags.read(file), [:])
     }
 
+    /// A batch edit of a file TagLib cannot read is reported as a failure, not written as an empty tag set.
+    func testABatchEditOfAFileThatCannotBeReadIsReportedNotSilentlyDropped() {
+        // Clearing a tag on a file that went away: no change could be computed, yet it must be reported.
+        let file = directory.appendingPathComponent("missing.mp3")
+        XCTAssertEqual(batchFailures([(file, ["TITLE": "T"], ["TITLE": ""])]), ["missing.mp3: The file is missing."])
+    }
+
+    /// A file that exists but that TagLib cannot open is reported as unreadable, not as missing.
+    func testABatchEditOfAnUnreadableFileSaysSo() throws {
+        let file = directory.appendingPathComponent("notes.txt")
+        try Data("not audio".utf8).write(to: file)
+        XCTAssertEqual(batchFailures([(file, [:], ["TITLE": "T"])]), ["notes.txt: NullPlayer can't read this file."])
+    }
+
+    private func batchFailures(_ edits: [(url: URL, saved: [String: String], edited: [String: String])]) -> [String] {
+        var result: [String] = []
+        let done = expectation(description: "batch done")
+        FileTags.write(edits, done: { failures in result = failures; done.fulfill() })
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
     func testTagFieldsReplaceOnlyTheTagsAndKeepTheLibraryRating() {
         var library = LibraryTrack(url: URL(fileURLWithPath: "/x.mp3"))
         library.title = "Old"; library.rating = 8; library.playCount = 3

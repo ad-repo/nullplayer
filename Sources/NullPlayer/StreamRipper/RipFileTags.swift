@@ -9,11 +9,12 @@ enum RipFileTags {
         ("GENRE", "Genre"), ("DATE", "Year"), ("TRACKNUMBER", "Track #"), ("COMMENT", "Comment"),
     ]
 
-    /// Writes `tags` into the file (an empty value clears that tag). With a sibling .cue, its
+    /// Writes `tags` into the file (an empty value clears that tag), under the file's lock (`FileTags.withFileLock`)
+    /// so it cannot interleave with a library batch save of the same file. With a sibling .cue, its
     /// PERFORMER lines follow the artist, since the splitter prefers them to the file's own; a
     /// cleared artist removes them.
     static func write(_ tags: [String: String], to file: URL) throws {
-        try FileTags.write(tags, to: file)
+        try FileTags.withFileLock(file) { try FileTags.write(tags, to: file) }
 
         let cue = file.deletingPathExtension().appendingPathExtension("cue")
         if let artist = tags["ARTIST"], let text = try? String(contentsOf: cue, encoding: .utf8) {

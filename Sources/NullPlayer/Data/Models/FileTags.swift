@@ -90,24 +90,39 @@ enum FileTags {
     }
 
     /// Brings each edited file in line with its edit (see `changes`) off the main thread, then
-    /// calls `done` on the main thread with a line per file that could not be written.
+    /// calls `done` on the main thread with a line per file that could not be read or written.
     static func write(_ edits: [(url: URL, saved: [String: String], edited: [String: String])],
                       done: @escaping @MainActor ([String]) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             var failures: [String] = []
             for edit in edits {
-                // The whole read-changes-copy-save-replace runs under the file's lock, so two saves of
-                // one file cannot interleave and lose one of the edits.
-                let gate = lock(for: edit.url.resolvingSymlinksInPath())
-                gate.lock()
-                defer { gate.unlock() }
-                let tags = changes(saved: edit.saved, edited: edit.edited, file: read(edit.url) ?? [:])
-                do { try write(tags, to: edit.url) } catch {
+                do {
+                    // The whole read-changes-copy-save-replace runs under the file's lock (`withFileLock`).
+                    try withFileLock(edit.url) {
+                        // A file that cannot be read is a failure, not an empty tag set: a readable
+                        // untagged file reads as [:], and its edits still go in.
+                        guard let current = read(edit.url) else {
+                            let exists = FileManager.default.fileExists(atPath: edit.url.path)
+                            throw failure(exists ? "NullPlayer can't read this file." : "The file is missing.")
+                        }
+                        try write(changes(saved: edit.saved, edited: edit.edited, file: current), to: edit.url)
+                    }
+                } catch {
                     failures.append("\(edit.url.lastPathComponent): \(error.localizedDescription)")
                 }
             }
             Task { @MainActor in done(failures) }
         }
+    }
+
+    /// The one entry point that takes a file's lock: the batch loop above and `RipFileTags.write` both run
+    /// their read-write under it, so two saves of one file cannot interleave and lose an edit. Not reentrant
+    /// (NSLock), so `write(_:to:)` itself never takes it.
+    static func withFileLock<T>(_ file: URL, _ body: () throws -> T) rethrows -> T {
+        let gate = lock(for: file.resolvingSymlinksInPath())
+        gate.lock()
+        defer { gate.unlock() }
+        return try body()
     }
 
     // ponytail: one lock per edited file, never removed; a few hundred NSLocks for a long session.
