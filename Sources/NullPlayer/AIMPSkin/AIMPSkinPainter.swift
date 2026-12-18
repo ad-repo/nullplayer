@@ -12,9 +12,12 @@ final class AIMPSkinPainter {
     let canvas: AIMPSkinCanvas
     var context: CGContext { canvas.context }
     var host: AIMPSkinHostState { flow.host }
+    /// Where the keyboard is, for the playlist's selected rows (`AIMPSkinInteraction.listFocused`).
+    let listFocus: AIMPSkinControl.Playlist.Focus
 
-    init(flow: AIMPSkinDataflow, context: CGContext) {
+    init(flow: AIMPSkinDataflow, context: CGContext, listFocused: Bool = false) {
         self.flow = flow
+        listFocus = listFocused ? .focused : .inactive
         canvas = AIMPSkinCanvas(context: context, clock: flow.host.feedback.clock, fonts: flow.skin.fontShelf)
     }
 

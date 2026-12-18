@@ -242,6 +242,22 @@ struct AIMPSkinCanvas {
         context.fill(rect)
     }
 
+    /// A 1-pixel dotted rectangle on `rect`'s outermost pixels, every other pixel lit from its top
+    /// left corner (Windows' focus rectangle); a clear colour draws nothing.
+    func dots(around rect: CGRect, argb: UInt32) {
+        guard argb >> 24 != 0, rect.width >= 1, rect.height >= 1 else { return }
+        let width = Int(rect.width), height = Int(rect.height)
+        var dots: [CGRect] = []
+        for x in 0..<width {
+            for y in Set([0, height - 1]) where (x + y) % 2 == 0 { dots.append(CGRect(x: rect.minX + CGFloat(x), y: rect.minY + CGFloat(y), width: 1, height: 1)) }
+        }
+        for y in 1..<max(1, height - 1) {
+            for x in Set([0, width - 1]) where (x + y) % 2 == 0 { dots.append(CGRect(x: rect.minX + CGFloat(x), y: rect.minY + CGFloat(y), width: 1, height: 1)) }
+        }
+        context.setFillColor(AIMPSkinText.color(argb))
+        context.fill(dots)
+    }
+
     // MARK: Masks
 
     /// Clips to `mask` (a grayscale image the size of `rect`) over `rect`, inside a saved state the

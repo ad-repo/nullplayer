@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A124.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A126.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124–A125 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1445,6 +1445,32 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B
       repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
       `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
+
+- **A124. Row 151, done** (2026-12-18): the focused row's dotted rectangle, in `FocusRectColor`
+  (ARGB in every XML format; 0 draws none, CYBERWAVE) or AIMP 3's `[Playlist]` `FocusColor` (Delphi;
+  0 black, Polymeric Sunrise), on the outermost pixels of the row's fill, every other pixel lit from
+  its top left corner (`AIMPSkinCanvas.dots`), whatever has the keyboard. Measured in AIMP 5.40
+  under Wine: 4X's orange (237, 143, 30) exact, Aero Style's (128, 128, 255) exact; the focused row
+  is the last clicked or moved to by a key, and each new track. Tests `AIMPSkinPlaylistFocusTests`,
+  `AIMPSkinAIMP3SurfacesTests.testAnAIMP3PlaylistsFocusColorIsItsFocusRectangle`. Verbatim:
+
+  151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
+      2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
+      both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
+      none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
+      entry in AIMP's colour, checked on those three against the pairing.
+- **A125. Row 80, done** (2026-12-18): stale in part (NullPlayer filled the playing row and lit its
+  group header already); what was left closed with ad-repo/nullplayer#1057 (the playing and selected
+  row's flat font, 4X's orange title) and with A124's change: a selected row wears its `…Focused`
+  look while the list has the keyboard and its `…Inactive` one otherwise (CYBERWAVE's pink
+  (209, 59, 223) exact with AIMP's window in front), and each new track becomes the one row selected
+  and focused, as AIMP 5.40 moves both (4X, CYBERWAVE). For granny's light-green row matches its
+  capture. Verbatim:
+
+  80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
+      the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
+      and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
+      4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
 
 ## Context moved out of the live backlog (2026-12-18)
 

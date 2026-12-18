@@ -216,12 +216,15 @@ final class AIMPSkinRuntime {
 
     /// Scrolls the skin's own playlist to the playing track, among the rows its quick search
     /// leaves, by the rule every family's playlist follows (`PlayingRowPlacement`): the least scroll
-    /// that shows it, or under shuffle the row centred.
+    /// that shows it, or under shuffle the row centred. It becomes the one row selected and the
+    /// focused one, as AIMP 5.40 moves both to each new track, over a row clicked meanwhile, and to
+    /// the playing one at launch (4X, CYBERWAVE, 2026-12-18).
     private func placePlayingRow(in state: inout AIMPSkinState) {
         guard followsPlayingRow, let visible = playlistRows else { return }
         followsPlayingRow = false
         let shown = host.playlistIndices(matching: state.lists.playlistSearch)
         guard player.playlistIndex >= 0, let row = shown.firstIndex(of: player.playlistIndex) else { return }
+        state.lists.select(player.playlistIndex)
         state.lists.playlistTop = PlayingRowPlacement(shuffle: player.shuffle)
             .firstRow(showing: row, visibleRows: visible, firstRow: state.lists.playlistTop, rowCount: shown.count)
     }

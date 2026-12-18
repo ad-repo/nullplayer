@@ -84,6 +84,9 @@ extension AIMPSkinControl {
         enum Row: String, Sendable, CaseIterable {
             case normal = "Normal", playing = "Playing", selected = "Selected", playingSelected = "PlayingSelected"
 
+            /// The rows a selection lights: the ones with a look of their own by focus.
+            static let selectedRows: [Row] = [.selected, .playingSelected]
+
             /// Its name in a flat key, `.acs3`'s and AIMP 3's form: none for the normal row, and
             /// `SelectedPlaying` for the playing and selected one, in the order of
             /// `ItemHighlightColorSelectedPlaying` (4X's orange title). The nested form
@@ -110,6 +113,15 @@ extension AIMPSkinControl {
         let fills: [Row: AIMPSkinColor]
         /// AIMP's second line, the track's format and size (`ItemLine2Fonts`), by row state.
         let detailFonts: [Row: AIMPSkinFont]
+        /// A selected row's own fill and fonts while the list has the keyboard or not, where the skin
+        /// declares them (`ItemBackgroundColors` `SelectedFocused`, `ItemLine1Fonts`
+        /// `PlayingSelectedInactive`); a row with none wears its plain ones (`fill(_:_:)`).
+        var focusFills: [Focus: [Row: AIMPSkinColor]] = [:]
+        var focusFonts: [Focus: [Row: AIMPSkinFont]] = [:]
+        var focusDetailFonts: [Focus: [Row: AIMPSkinFont]] = [:]
+        /// The dotted rectangle round the focused row (`FocusRectColor`, AIMP 3's `FocusColor`);
+        /// nil with none, as a `FocusRectColor` of 0 (CYBERWAVE).
+        var focusRect: AIMPSkinColor?
         /// A group's header (`HeaderFonts`), its picture under it (`HeaderBackground`) and its
         /// expand button (`HeaderExpandButtons`: collapsed, expanded).
         let headerFont: AIMPSkinFont
@@ -137,6 +149,18 @@ extension AIMPSkinControl {
         static func flatFontKey(_ line: String, _ row: Row) -> String {
             line + "Font" + row.flatSuffix
         }
+
+        /// Where the keyboard is, as AIMP 5.40 lights a selected row: `focused` while the list has it
+        /// (its window in front, the quick search not typed into), `inactive` otherwise. A row
+        /// state's own name followed by it names its look (`PlayingSelectedFocused`).
+        enum Focus: String, Sendable, CaseIterable {
+            case focused = "Focused", inactive = "Inactive"
+        }
+
+        /// A row's fill, its first line's font and its second's, by where the keyboard is.
+        func fill(_ row: Row, _ focus: Focus) -> AIMPSkinColor? { focusFills[focus]?[row] ?? fills[row] }
+        func font(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusFonts[focus]?[row] ?? fonts[row] }
+        func detailFont(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusDetailFonts[focus]?[row] ?? detailFonts[row] }
 
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(row, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format

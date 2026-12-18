@@ -152,6 +152,8 @@ extension AIMPSkinAIMP3 {
                 expandButtons: resources["HeaderExpandButtons"], marks: resources["ItemMarks"],
                 switches: resources["ItemSwitches"], headerSwitches: resources["ItemSwitches"])
             playlist.classic = index.dialect.classicPlaylist
+            // `[Playlist]`'s `FocusColor`, a Delphi colour like the rest (Aero Style's (128,128,255)).
+            playlist.focusRect = color("FocusRectColor")
             // `OverlayAlpha` sets it; with none, `[Playlist]`'s Delphi colour gives no alpha: none.
             playlist.overlayAlpha = resources["OverlayAlpha"].flatMap { Int($0) }
             if let alpha = playlist.overlayAlpha, alpha > 0 { playlist.overlay = color("OverlayColor") }

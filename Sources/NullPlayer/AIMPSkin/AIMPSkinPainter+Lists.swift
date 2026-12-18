@@ -41,8 +41,16 @@ extension AIMPSkinPainter {
         let playing = index == host.player.playlistIndex, selected = flow.state.lists.playlistSelection.contains(index)
         let state: AIMPSkinControl.Playlist.Row = playing && selected ? .playingSelected : playing ? .playing : selected ? .selected : .normal
         if let rowPicture = image(style.rowPicture), rowPicture.hasPixels { paint(rowPicture, in: line) }
-        canvas.fill(lit(line), argb: argb(style.fills[state]))
+        canvas.fill(lit(line), argb: argb(style.fill(state, listFocus)))
         return (index, row, line, state)
+    }
+
+    /// The dotted rectangle round the focused row, on its fill's outermost pixels, every other one
+    /// lit from its top left corner, in the skin's `FocusRectColor`; drawn wherever the keyboard
+    /// is, as AIMP 5.40 draws it (4X's orange, 2026-12-18).
+    private func drawFocusRect(_ style: AIMPSkinControl.Playlist, index: Int, around rect: CGRect) {
+        guard index == flow.state.lists.playlistFocus, let color = argb(style.focusRect) else { return }
+        canvas.dots(around: rect.integral, argb: color)
     }
 
     private static func time(_ seconds: Int) -> String {
@@ -57,7 +65,8 @@ extension AIMPSkinPainter {
     private func drawClassicRows(_ style: AIMPSkinControl.Playlist, rows: AIMPSkinLayout.Rows, shown: [Int], in rect: CGRect) {
         for slot in rows.slots {
             let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect)
-            guard let font = style.fonts[state].map({ self.font($0) }) else { continue }
+            drawFocusRect(style, index: index, around: line)
+            guard let font = style.font(state, listFocus).map({ self.font($0) }) else { continue }
             let time = Self.time(row.seconds), timeWidth = Self.timeWidth(time, font: font)
             canvas.draw(time, font: font, at: CGPoint(x: line.maxX - timeWidth, y: line.midY), centeredIn: nil, clippedTo: line)
             canvas.draw("\(index + 1). \(row.title)", font: font, at: CGPoint(x: line.minX + 3, y: line.midY), centeredIn: nil,
@@ -81,11 +90,11 @@ extension AIMPSkinPainter {
                 drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: switchX, textX: headerTextX,
                                 in: CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header))
             }
-            let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect) { line in
-                CGRect(x: textX - 2, y: line.minY, width: max(0, line.maxX - textX + 2), height: line.height)
-            }
-            guard let font = style.fonts[state].map({ self.font($0) }) else { continue }
-            let detail = style.detailFonts[state].map { self.font($0) } ?? font
+            let lit = { (line: CGRect) in CGRect(x: textX - 2, y: line.minY, width: max(0, line.maxX - textX + 2), height: line.height) }
+            let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect, lit: lit)
+            drawFocusRect(style, index: index, around: lit(line))
+            guard let font = style.font(state, listFocus).map({ self.font($0) }) else { continue }
+            let detail = style.detailFont(state, listFocus).map { self.font($0) } ?? font
             let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height))
             let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height))
             if let switches {

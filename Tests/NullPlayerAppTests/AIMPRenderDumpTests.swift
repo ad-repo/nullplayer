@@ -222,6 +222,8 @@ enum AIMPSkinProbe {
         }
         if let visual = env["AIMP_RENDER_VISUAL"].flatMap(AIMPVisualMode.init(rawValue:)) { state.script.visualMode = visual }
         var host = AIMPSkinHostState(player: .probe)
+        // AIMP's captures: its window in front, its playlist holding the keyboard.
+        let keyboard = AIMPSkinInteraction(listFocused: ProcessInfo.processInfo.environment["AIMP_RENDER_LIKE_AIMP"] == "1")
         if env["AIMP_RENDER_STATE"] == "playing" {
             host.player.playState = .playing
             // A smile on the EQ, and a test card for cover art: four coloured quarters.
@@ -259,7 +261,8 @@ enum AIMPSkinProbe {
                           group: "sample", codec: "MP3", sampleRate: 22050, bitrate: 32)
                 }, generation: 1)
                 host.player.playlistIndex = 0
-                state.lists.playlistSelection = [0]
+                // Selected and focused, the list holding the keyboard: AIMP's window in front.
+                state.lists.select(0)
                 (host.player.elapsedSeconds, host.player.durationSeconds) = (8, 158)
                 host.player.position = 8.0 / 158
                 (host.player.bitrate, host.player.sampleRate, host.player.channels, host.player.fileSize, host.player.mark) = (32, 22_050, 1, 628_869, .unrated)
@@ -342,12 +345,12 @@ enum AIMPSkinProbe {
                      + lamps.sorted { $0.key < $1.key }.prefix(4).map { "\($0.key)=\(Int($0.value))" }.joined(separator: " "))
             }
             var settled = scripts(host, ticked) { $0.settle() }.state
-            var frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled)
+            var frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, interaction: keyboard)
             // What `AutoHide` hid, as the window's next frame reads it.
             if let hidden = frame?.autoHidden, hidden != settled.script.autoHidden {
                 settled.script.autoHidden = hidden
                 settled = scripts(host, settled) { $0.settle() }.state
-                frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled)
+                frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, interaction: keyboard)
             }
             // `AIMP_RENDER_HOVER=x,y`: the pointer comes to rest there (enter, move), then redraw. A
             // click (`AIMP_RENDER_CLICK`) runs from what the hover left, on the frame it drew.
@@ -457,7 +460,7 @@ enum AIMPSkinProbe {
                 emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) "
                      + (size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"))
                 guard let size, let companionFrame = AIMPSkinRenderer.frame(skin, size: size, form: companion.name, host: host,
-                                                                            state: settled) else { continue }
+                                                                            state: settled, interaction: keyboard) else { continue }
                 let image = companionFrame.image
                 // A click on a companion's handler key: what its script did.
                 if let click = env["AIMP_RENDER_CLICK"], let target = companionFrame.targets.last(where: { $0.name == click }),

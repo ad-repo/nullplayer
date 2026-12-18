@@ -253,7 +253,7 @@ extension AIMPSkinAIMP3.Shape {
         }
         for (resource, key) in [("BackgroundColor", "BK"), ("ItemHighlightColorPlaying", "ABK"),
                                 ("ItemHighlightColorSelected", "SBK"), ("ItemHighlightColorSelectedPlaying", "SABK"),
-                                ("OverlayColor", "Overlay"), ("OverlayAlpha", "OverlayAlpha")] {
+                                ("OverlayColor", "Overlay"), ("OverlayAlpha", "OverlayAlpha"), ("FocusRectColor", "FocusColor")] {
             if let value = playlist[key] { resources[resource] = value }
         }
         let bar = Int(picture("PlaylistScroll")?.frameSize.width ?? 0)
