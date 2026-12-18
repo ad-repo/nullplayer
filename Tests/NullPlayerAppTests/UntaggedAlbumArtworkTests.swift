@@ -53,4 +53,15 @@ final class UntaggedAlbumArtworkTests: XCTestCase {
         let pipeBorrowed = await LocalArtwork.image(for: pipeNoArt)
         XCTAssertNil(pipeBorrowed, "an untagged file borrowed art when its artist name contains \"|\"")
     }
+
+    /// A "&" in an artist name must stay inside the search term (the iTunes lookup for an
+    /// artless local track's cover, #1033).
+    @MainActor
+    func testWebSearchKeepsAmpersandInsideTheTerm() throws {
+        let term = "Earth, Wind & Fire Earth Wind"
+        let url = try XCTUnwrap(LibraryArtwork.itunesSearchURL(term: term))
+        let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(items.first { $0.name == "term" }?.value, term)
+        XCTAssertEqual(items.first { $0.name == "entity" }?.value, "album")
+    }
 }
