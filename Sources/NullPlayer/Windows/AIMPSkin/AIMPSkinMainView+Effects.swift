@@ -11,7 +11,7 @@ extension AIMPSkinMainView {
     /// each drawing only while a track plays in a window on screen.
     func layoutEffects() {
         let shows = skinState.script.visualMode == .effects && shownRect.width > 0 && shownRect.height > 0
-        let rects = shows ? effectsAreas.map(viewRect).filter { !$0.isEmpty } : []
+        let rects = shows ? (drawnFrame?.visualizations ?? []).map(viewRect).filter { !$0.isEmpty } : []
         while effects.count > rects.count { effects.removeLast().removeFromSuperview() }
         let active = runtime?.player.playState == .playing && window?.isVisible == true
         for (index, rect) in rects.enumerated() {

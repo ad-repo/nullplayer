@@ -71,9 +71,7 @@ final class AIMPSkinMainView: NSView {
     private var libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
     /// The library table's row spacing when the area was last reported (`AIMPSkinLibraryHost.rowPadding`).
     private var libraryRowPadding: CGFloat = 0
-    /// The visualization displays in the last frame, in skin pixels, and the effects surfaces over
-    /// them (`AIMPSkinMainView+Effects`).
-    var effectsAreas: [CGRect] = []
+    /// The effects surfaces over the last frame's visualization displays (`AIMPSkinMainView+Effects`).
     var effects: [SkinEffectsSurfaceView] = []
 
     /// Window points per skin pixel.
@@ -351,7 +349,6 @@ final class AIMPSkinMainView: NSView {
         runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self, clock: clock)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
         notePlaylistRows(feedback?.playlistRows)
-        effectsAreas = feedback?.visualizations ?? []
         let libraryMoved = noteLibraryArea(feedback?.libraryArea)
         runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
         return libraryMoved
@@ -601,9 +598,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     /// Items for the top of the context menu (the skin's companion windows).
     func companionMenuItems() -> [NSMenuItem]
     /// NullPlayer's menu like the one a key's `PopupMenu` names (`AIMPSkinMainWindowController.popupMenu`);
-    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `window` the
-    /// one the menu opens on.
-    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu?
+    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `view` the one
+    /// the menu opens on (its window, and its effects menu).
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, from view: AIMPSkinMainView) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
     /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the

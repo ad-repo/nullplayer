@@ -440,7 +440,7 @@ extension AIMPSkinMainView {
         case .menu(.unavailable?): break
         case .menu(.jump?): perform(.searchQuick, at: point)
         case .menu(let popup):
-            (popup.flatMap { delegate?.menu(for: $0, clickedRow: nil, in: window) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
+            (popup.flatMap { delegate?.menu(for: $0, clickedRow: nil, from: self) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
@@ -544,7 +544,7 @@ extension AIMPSkinMainView {
         // Over the skin's playlist: NullPlayer's playlist menu, the row clicked selected first when it
         // is not already.
         if case .playlist = target.kind {
-            let menu = delegate?.menu(for: .playlist, clickedRow: playlistIndex(target, at: point), in: window) ?? contextMenu()
+            let menu = delegate?.menu(for: .playlist, clickedRow: playlistIndex(target, at: point), from: self) ?? contextMenu()
             menu.popUp(positioning: nil, at: convert(event.locationInWindow, from: nil), in: self)
             return
         }

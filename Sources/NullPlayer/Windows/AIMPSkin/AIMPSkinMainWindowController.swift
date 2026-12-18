@@ -629,11 +629,10 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
         return forms.menuItems(runtime.flow) { [weak runtime] name, visible in runtime?.setVisible(name, visible) }
     }
 
-    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? {
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, from view: AIMPSkinMainView) -> NSMenu? {
         guard runtime != nil else { return nil }
-        playlistMenu.window = window
-        let effects = (window?.contentView as? AIMPSkinWindowContent)?.skin.effectsMenu
-        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow, effects: effects) { [weak self] action in
+        playlistMenu.window = view.window
+        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow, effects: view.effectsMenu) { [weak self] action in
             self?.runtime?.perform(.action(action))
         }
     }

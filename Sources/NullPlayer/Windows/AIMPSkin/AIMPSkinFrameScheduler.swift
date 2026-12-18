@@ -84,11 +84,9 @@ final class AIMPSkinFrameScheduler {
         let hoverRects: [String: CGRect]
         let playlistRows: Int?
         let libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
-        let visualizations: [CGRect]
 
         init(_ frame: AIMPSkinFrame, hoverSources: Set<String>) {
             hoverRects = frame.namedRects.filter { hoverSources.contains($0.key) }
-            visualizations = frame.visualizations
             var rows: Int?
             var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
             // The largest target so far: its area, and its rect (`.zero` until one is seen, so the
