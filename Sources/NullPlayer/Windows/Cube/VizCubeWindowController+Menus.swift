@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Viz Cube's menu — show or hide it, "Face N ▸ engine", Size, Idle Rotation, Center on Screen —
+/// The Viz Cube's menu — show or hide it, "Face N ▸ engine", Idle Rotation, Center on Screen —
 /// the same choices as cPro-Cube's (`CubeWindowController.cubeMenu`), for the Visualizations menu and
 /// the cube's own right-click.
 extension VizCubeWindowController {
@@ -39,19 +39,6 @@ extension VizCubeWindowController {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-
-        let sizes = NSMenu()
-        for (title, edge) in CubeSize.menuEdges {
-            let choice = NSMenuItem(title: "\(title) (\(Int(edge)))", action: #selector(VizCubeMenuTarget.chooseSize(_:)),
-                                    keyEquivalent: "")
-            choice.target = target
-            choice.representedObject = edge
-            choice.state = VizCubeState.edge == edge ? .on : .off
-            sizes.addItem(choice)
-        }
-        let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
-        sizeItem.submenu = sizes
-        menu.addItem(sizeItem)
 
         let speeds = NSMenu()
         for speed in CubeIdleRotation.allCases {
@@ -98,12 +85,6 @@ final class VizCubeMenuTarget: NSObject, NSMenuDelegate {
         var engines = VizCubeState.engines
         engines[choice.face.rawValue] = choice.engine
         VizCubeState.engines = engines
-    }
-
-    @objc func chooseSize(_ sender: NSMenuItem) {
-        guard let edge = sender.representedObject as? CGFloat else { return }
-        if let cube = VizCubeWindowController.current { return cube.setEdge(edge) }
-        VizCubeState.edge = edge
     }
 
     @objc func chooseIdleRotation(_ sender: NSMenuItem) {

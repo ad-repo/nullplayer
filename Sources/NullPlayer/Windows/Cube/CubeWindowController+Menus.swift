@@ -1,6 +1,6 @@
 import AppKit
 
-/// The cube's menu — "Face N ▸ skin" and "Size ▸ edge" — for its own right-click and the Skins menu.
+/// The cube's menu — "Face N ▸ skin", Idle Rotation, Zen Mode — for its own right-click and the Skins menu.
 extension CubeWindowController {
     /// The cube on screen, or nil before cube mode is on.
     static var current: CubeWindowController? { WindowManager.shared.mainWindowController as? CubeWindowController }
@@ -30,23 +30,6 @@ extension CubeWindowController {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
-        let sizes = NSMenu()
-        // The nearest size is checked: a face's skin may not go as small as the size asked for, so the
-        // cube can be a little larger than the size picked.
-        let current = CubeState.size.flatMap { size in
-            CubeSize.menuEdges.min { abs($0.edge - size.width) < abs($1.edge - size.width) }?.edge
-        }
-        for (title, edge) in CubeSize.menuEdges {
-            let choice = NSMenuItem(title: "\(title) (\(Int(edge)))", action: #selector(CubeMenuTarget.chooseSize(_:)),
-                                    keyEquivalent: "")
-            choice.target = CubeMenuTarget.shared
-            choice.representedObject = edge
-            choice.state = current == edge ? .on : .off
-            sizes.addItem(choice)
-        }
-        sizeItem.submenu = sizes
-        menu.addItem(sizeItem)
         let idleItem = NSMenuItem(title: "Idle Rotation", action: nil, keyEquivalent: "")
         let speeds = NSMenu()
         for speed in CubeIdleRotation.allCases {
@@ -136,12 +119,6 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     }
 
     @objc func centreOnScreen() { CubeWindowController.current?.turntable.centreWindowOnScreen() }
-
-    @objc func chooseSize(_ sender: NSMenuItem) {
-        guard let edge = sender.representedObject as? CGFloat else { return }
-        if let cube = CubeWindowController.current { return cube.setEdge(edge) }
-        CubeState.size = CubeSize(edge: edge)
-    }
 
     @objc func chooseSkin(_ sender: NSMenuItem) {
         guard let choice = sender.representedObject as? Choice else { return }

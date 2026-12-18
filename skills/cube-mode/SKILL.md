@@ -7,7 +7,7 @@ description: Cube mode — six ClassicPro `.wal` skins on the faces of one turna
 
 Six ClassicPro (cPro) `.wal` skins on a cube in one borderless window. The face snapped forward is a
 live, interactive `.wal` player; the cube turns by drag, momentum or ⌘-arrow; **Skins ▸ cPro-Cube**
-switches to it, picks the skin on each face and sets the cube's size.
+switches to it and picks the skin on each face. The cube's size is UI Size's (below).
 
 **The rule: skins are costumes, the cube owns the content.** A face keeps what makes it that skin —
 its graph, scripts, chrome, and the page (tab) it has open. The library browser and the visualization
@@ -18,15 +18,15 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
 
 | File | What it owns |
 |---|---|
-| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits; `menuEdges`, both cubes' Size menu), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`, and the window maths (`requiredWindowSide`, `sceneScale(in:)`, `windowFrame(around:visible:minimumFace:)`). Tested in `CubeGeometryTests`. |
+| `Windows/Cube/CubeGeometry.swift` | Pure geometry: `CubeFace` bases, `CubeSize` (always a true cube, `clamped` to every face's limits; `edge(uiScale:)`, both cubes' edge at a UI Size), orientation, `facing`/`isVisible`, `projectedSize`, `trackballTurn`, `snapped`, `neighbour`, and the window maths (`requiredWindowSide`, `sceneScale(in:)`, `windowFrame(around:visible:minimumFace:)`). Tested in `CubeGeometryTests`. |
 | `Windows/Cube/CubeView.swift` | `CubeView` (content view; the six real skin views are its subviews), `CubeLayerView` (layer-hosting 3D scene: per face a mirror, a hosted-subview overlay, and one layer per shared kind at that face's holder), `CubeWindow` (interceptor for ⌥-drag and ⌘-arrows). |
-| `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
+| `Windows/Cube/CubeTurntable.swift` | Turning, for both cubes: the one `Motion` (pressed, moving, turning, or animating on `animate`'s frame timer: spin, snap, drift) that gestures, spin, snap, `turnQuarter` (⌘-arrows) and Idle Rotation move through; it owns `geometry` and `front`, `uiSizeEdge(on:)` is UI Size's edge fitted to a screen, and `fit(to:)` sets both cubes' size and centre depth. Its host (`CubeTurntableHost`) is told `turntableWillTurn`, `turntableDidStartTurning`, `turntableDidMove`, `turntableDrawFrame` (60 a second for as long as the cube turns, moving or held still) and `turntableDidSettle(from:)`. |
 | `Windows/Cube/CubeWindowController.swift` | Faces, size, layout, the shared-surface handover when a snap settles, ⌥-drag and the hidden title-bar drag (`intercept`); a `CubeTurntableHost`. |
-| `Windows/Cube/CubeWindowController+Menus.swift` | The face and Size menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
+| `Windows/Cube/CubeWindowController+Menus.swift` | The face menu (`cubeMenu`, `familyMenu`) and `CubeMenuTarget`, whose `willHighlight` turns the cube to a hovered Face N (`turn(to:)`) and moves the front-face check. |
 | `Windows/Cube/CubeZenBackdrop.swift` | Zen mode: a screen-filling window under the floating cube with its own `WinampModernVisualizationSurfaceView` (`owner: .standalone` — its engine choice is its own and never written to the app's `visualizationEngineType`, no Fullscreen/Close; see `VisualizationSurfaceOwner`), its keys, right-click menu and Escape; menu bar and Dock auto-hide. `CubeWindowController.setZen` owns it. |
-| `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, size, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
-| `Windows/Cube/VizCubeWindowController.swift` | The Viz Cube (below): six standalone surfaces, layout, the per-frame readback, input, open/close/toggle; `VizCubeState` (its own UserDefaults keys `vizCubeEngines`, `vizCubeEdge`, `vizCubeFront`, `vizCubeIdleRotation`). |
-| `Windows/Cube/VizCubeWindowController+Menus.swift` | The Viz Cube menu (`cubeMenu`: Show/Hide, Face N ▸ engine, Size, Idle Rotation, Center on Screen) for Visuals ▸ Visualizations ▸ Viz Cube and the cube's right-click, and `VizCubeMenuTarget`, whose `willHighlight` turns an open cube to a hovered Face N. |
+| `Windows/Cube/CubeState.swift` | What the cube remembers (UserDefaults: skins, front, each face's library browse mode); filling a face whose skin is not installed (`filling`: unused installed skins first, then the installed ones again, so one skin fills all six). |
+| `Windows/Cube/VizCubeWindowController.swift` | The Viz Cube (below): six standalone surfaces, layout, the per-frame readback, input, open/close/toggle; `VizCubeState` (its own UserDefaults keys `vizCubeEngines`, `vizCubeFront`, `vizCubeIdleRotation`). |
+| `Windows/Cube/VizCubeWindowController+Menus.swift` | The Viz Cube menu (`cubeMenu`: Show/Hide, Face N ▸ engine, Idle Rotation, Center on Screen) for Visuals ▸ Visualizations ▸ Viz Cube and the cube's right-click, and `VizCubeMenuTarget`, whose `willHighlight` turns an open cube to a hovered Face N. |
 | `Windows/WinampModern/WinampModernMainWindowController+Face.swift` | `WinampModernFaceHosting`; a face is a whole `.wal` controller built with `init(faceHosting:consumerID:surfaces:)` and owns no window. |
 | `Windows/WinampModern/WinampModernMainView+Hosting.swift` | `WinampModernViewHosting` — the seams a hosted view asks: active, title-bar drags, `displayLinkSource`, `mountsSharedSurfaces`, plus `holderRect(of:)`, `engineHolderID`. Every gate is `viewHosting != nil`; a `.wal` window has none. |
 | `Windows/WinampModern/WinampModernHostedSurfaces.swift` | The library browser and vis engine a bridge serves. A `.wal` load makes its own; the cube makes one for all six faces. |
@@ -54,11 +54,16 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
     `VisualizationGLView.renderOffscreenImage`) at its own size, flipped (bottom row first) and
     aspect-filled into each visible face's engine holder.
   - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
-- **Size comes from the menu** (`Size ▸ Extra Small 300 / Small 400 / Medium 500 / Large 600 / Extra Large 750`,
-  `setEdge`). Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
+- **Size is UI Size** (`CubeTurntable.uiSizeEdge(on:)`: 400 points at 100%, cut to the screen by
+  `fittedEdge`), applied through `applyUIScale` for cPro-Cube (synchronous: `applyDoubleSize` reads its
+  window size and docks NullPlayer's windows under it straight after, so a turn in progress, Idle
+  Rotation's drift included, ends at once first, `CubeTurntable.settleNow`; Debug logs `Cube: turn ended
+  at once`) and `.doubleSizeDidChange` for the Viz Cube; neither cube has a size of its own or saves one.
+  The leftover `cubeSize` and `vizCubeEdge` UserDefaults keys are never read; harmless, no migration.
+  Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
   size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
-  A size clamps to every face's limits, so the cube can come out larger than picked (317 for an
-  Extra Small whose skin stops there); the menu checks the nearest size.
+  A size clamps to every face's limits, so the cube can come out larger than UI Size gives (317 at
+  50% for a skin that stops there). A face skin's own `setScale` is not heard (`applyUIScaleRequest`).
 - **Each face has its own settings store.** A face loads its skin with `settingsScope` = its
   `consumerID`, so its `WinampModernConfiguration` namespace is `<skin>@cube_faceN` (`scope:`; `@`
   is a separator no archive name can produce). A scoped store is seeded once from the skin's own
@@ -78,7 +83,7 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   system-wide) every 0.5 s; at 30 s with the cube at rest and visible it drifts (`.animating(.drift, _)`)
   about a random axis that wanders at half the turn's rate (`CubeIdleRotation.rate`), and any input,
   or the window going out of sight, snaps it to the face most forward. Debug builds log `Cube: idle
-  …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click counts as input, so test it hands-off.
+  …s, drifting` and `Cube: input or hidden after drifting`. An AX menu click is not input (it posts no HID event), so a click made while it drifts leaves the drift running; see *Menus by Accessibility* below.
 - **Window.** Sized to the turning square (`requiredWindowSide`), cut to the screen; the scene shrinks
   (`sceneScale`) only when a turn's projection does not fit, so it is exactly 1 at rest. It opens
   centred (`CubeTurntable.centreWindowOnScreen`, also the menu's **Center on Screen**): `clampRestoredFrame` ignores the
@@ -117,9 +122,17 @@ leaves it open.
 - **Tooltip.** Both cubes' faces carry `CubeTurntable.moveTooltip` ("⌘-drag to move the cube"): on the Viz Cube it is set on each
   face's `VisualizationGLView` (it covers the surface, and a covered view's tooltip never shows), on
   cPro-Cube on each face's `WinampModernMainView` in `install`.
-- **Size.** The saved edge is kept as picked; the cube's faces are cut to the screen it opens on or is
-  sized on (`CubeGeometry.fittedEdge`: the visible frame less the 24-point margin), so Extra Large on a
-  720-point screen shows a smaller cube. It is not re-fitted when the window moves to another screen.
+- **Size.** UI Size's edge (`CubeTurntable.uiSizeEdge(on:)`), followed on `.doubleSizeDidChange` while open;
+  the faces are cut to the screen it opens on or is sized on (`CubeGeometry.fittedEdge`: the visible
+  frame less the 24-point margin), so 300% on a 720-point screen shows a smaller cube. Both cubes size
+  in `followUISize`, which skips a cube that is turning and runs again when the turn settles: the Viz
+  Cube's change waits out its turn (nothing docks to it), cPro-Cube's turn has already ended
+  (`settleNow`). It is otherwise not re-fitted when the window moves to another screen. A `.wal`
+  skin's `setScale` changes UI Size (`setUIScaleLevelForSkin`), so an open Viz Cube follows it like
+  every other NullPlayer window: deliberate (PR #1030), not a leak of the skin's reach.
+- **Driving a turn by key:** `winhelper key` goes to the key window, so after opening another
+  NullPlayer window raise the cube first (`System Events`, `perform action "AXRaise"` of its window,
+  the process by unix id); `defaults read NullPlayer cubeFront` shows whether the key turned it.
 - **Geiss, one face at a time.** Geiss keeps one core per process. A face whose engine change would give
   a second Geiss beeps and goes back to its engine (the menus and the face's own menu both), and a
   saved duplicate restores as its face's default (`VizCubeState.engines`). Geiss already running in a
@@ -140,7 +153,7 @@ leaves it open.
   or the vanishing point sits at the window's bottom-left.
 - **The window is transparent around the cube, and clicks there go to the window behind.** So the
   scene's own right-click menu (`CubeLayerView.onRightMouseDown`) is only reachable over a mirror,
-  mid-turn; at rest, Skins ▸ cPro-Cube is the way to the face and size menu.
+  mid-turn; at rest, Skins ▸ cPro-Cube is the way to the face menu.
 - **A face must not hold a shared surface it is not showing.** When every face kept its own entry,
   each of its `make`, layout, unmount and teardown paths could reach the browser another face was
   showing; the one seen live was a face's `make` path putting its own palette on it. Now only the
@@ -160,7 +173,7 @@ leaves it open.
   both neighbours.
 - **Mouse input only with the user's OK**, and only through `winhelper`, which refuses to press
   outside a NullPlayer window. A hand-rolled CGEvent drag once dragged a label in the user's browser.
-- **Menus by Accessibility:** Skins ▸ cPro-Cube ▸ Size and Face N via `System Events` menu-bar paths. The
+- **Menus by Accessibility:** Skins ▸ cPro-Cube ▸ Face N, and UI Size, via `System Events` menu-bar paths. The
   Windows menu's cPro tab items *add and remove* a tab from the strip (and re-add it at the end); they
   do not open it.
 - `bento_tabs.sh --no-launch click:<tab> …` drives the front face's tab strip (needs

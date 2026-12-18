@@ -98,19 +98,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             }
             load(skin.archiveURL, on: controller)
         }
-        geometry = CubeGeometry(size: CubeState.size ?? openingSize(), front: front)
-        resize(to: geometry.size)
+        turntable.fit(to: clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))))
         applySizes(to: CubeFace.allCases)
         layout()
         focusFront()
         NSLog("Cube: loaded %d faces, front %d, size %@", faceViews.count, front.rawValue,
               "\(geometry.size)")
-    }
-
-    /// A cube on the front skin's own size: its longer side.
-    private func openingSize() -> CubeSize {
-        let frontSize = faceViews[front]?.renderer.canvasSize ?? CGSize(width: 400, height: 300)
-        return CubeSize(edge: max(frontSize.width, frontSize.height))
     }
 
     private func cubeFace(of controller: WinampModernMainWindowController) -> CubeFace? {
@@ -145,7 +138,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
             return NSSound.beep()
         }
         libraryPictures[face] = nil
-        resize(to: geometry.size)
+        turntable.fit(to: clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))))
         applySizes(to: CubeFace.allCases)
         layout()
         CubeState.faceSkinNames = loadedSkinNames
@@ -209,20 +202,14 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - Size
 
-    /// Every face onto a cube of `edge`, within every face's limits.
-    func setEdge(_ edge: CGFloat) {
-        guard !isTurning else { return NSSound.beep() }
-        resize(to: CubeSize(edge: edge))
+    /// Every face onto UI Size's edge, within every face's limits. On a UI Size change, and again when a
+    /// turn settles, since a change mid-turn (Idle Rotation included) waits for that.
+    private func followUISize() {
+        let size = clampedSize(CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen)))
+        guard !isTurning, size != geometry.size else { return }
+        turntable.fit(to: size)
         applySizes(to: CubeFace.allCases)
         layout()
-        CubeState.size = geometry.size
-    }
-
-    /// The cube onto `size` within every face's limits, with the front plane where the live view
-    /// sits: a clamp that grew the cube would otherwise leave the front face's mirror bigger than it.
-    private func resize(to size: CubeSize) {
-        geometry.size = clampedSize(size)
-        geometry.centreDepth = geometry.size[front.depthAxis] / 2
     }
 
     private func clampedSize(_ size: CubeSize) -> CubeSize {
@@ -386,6 +373,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         if changed { faceViews[front]?.needsLayout = true }
         focusFront()
         CubeState.front = front
+        followUISize()
         // NullPlayer's own windows wear the front skin's palette, and the menus route to it.
         if changed { NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil) }
     }
@@ -475,8 +463,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - SkinSizedMainWindow
 
-    /// UI Size does not reach the cube in this version: its size is the faces'.
-    func applyUIScale(_ scale: CGFloat) {}
+    /// UI Size is the cube's size (`followUISize`). A turn ends first, at once: `applyDoubleSize` docks
+    /// NullPlayer's windows under the cube's frame straight after this, so the cube may not resize later.
+    func applyUIScale(_ scale: CGFloat) {
+        turntable.settleNow()
+        followUISize()
+    }
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size }
 
     // MARK: - NSWindowDelegate

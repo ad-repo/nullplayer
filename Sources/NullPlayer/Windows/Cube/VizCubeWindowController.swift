@@ -3,7 +3,6 @@ import AppKit
 /// What the Viz Cube remembers between launches. Keys of its own, apart from cPro-Cube's (`CubeState`).
 enum VizCubeState {
     private static let enginesKey = "vizCubeEngines"
-    private static let edgeKey = "vizCubeEdge"
     private static let frontKey = "vizCubeFront"
     private static let idleRotationKey = "vizCubeIdleRotation"
 
@@ -24,14 +23,6 @@ enum VizCubeState {
             }
         }
         set { UserDefaults.standard.set(newValue.map(\.rawValue), forKey: enginesKey) }
-    }
-
-    static var edge: CGFloat {
-        get {
-            let saved = UserDefaults.standard.double(forKey: edgeKey)
-            return saved > 0 ? saved : 500
-        }
-        set { UserDefaults.standard.set(Double(newValue), forKey: edgeKey) }
     }
 
     static var front: CubeFace {
@@ -71,8 +62,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     private var edge: CGFloat { turntable.geometry.size.width }
 
     /// Builds the six faces first, so a machine with no GL pixel format gives nil and no window at all.
-    private convenience init?(edge chosen: CGFloat) {
-        let edge = CubeGeometry.fittedEdge(chosen, visible: NSScreen.main?.visibleFrame)
+    private convenience init?(edge: CGFloat) {
         var faces: [CubeFace: WinampModernVisualizationSurfaceView] = [:]
         for face in CubeFace.allCases {
             guard let surface = WinampModernVisualizationSurfaceView(
@@ -120,6 +110,8 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         layout()
         turntable.centreWindowOnScreen()
         turntable.idleRotationDidChange()
+        NotificationCenter.default.addObserver(self, selector: #selector(followUISize), name: .doubleSizeDidChange,
+                                               object: nil)
         NSLog("VizCube: opened, front %d, edge %.0f, engines %@", turntable.front.rawValue, edge,
               engines.map(\.rawValue).joined(separator: ", "))
     }
@@ -129,7 +121,9 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     static func show() {
         isWantedOpen = true
         guard current == nil else { return }
-        guard let cube = VizCubeWindowController(edge: VizCubeState.edge) else { return NSSound.beep() }
+        // No window yet, so UI Size fits to the main screen: the screen the cube is centred on when it opens.
+        guard let cube = VizCubeWindowController(edge: CubeTurntable.uiSizeEdge(on: nil))
+        else { return NSSound.beep() }
         current = cube
         cube.showWindow(nil)
         cube.faces[cube.turntable.front]?.resumeRendering()
@@ -210,6 +204,7 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
     func turntableDidSettle(from old: CubeFace) {
         layout()
         VizCubeState.front = turntable.front
+        followUISize()
     }
 
     // MARK: - Input
@@ -253,15 +248,13 @@ final class VizCubeWindowController: NSWindowController, CubeTurntableHost {
         return menu
     }
 
-    /// Every face onto a cube of `chosen`, or the largest that fits the window's screen. The choice is saved
-    /// as picked, so a larger screen gets it back.
-    func setEdge(_ chosen: CGFloat) {
-        guard !turntable.isTurning else { return NSSound.beep() }
-        VizCubeState.edge = chosen
-        let edge = CubeGeometry.fittedEdge(chosen, visible: (window?.screen ?? NSScreen.main)?.visibleFrame)
-        turntable.geometry.size = CubeSize(edge: edge)
-        turntable.geometry.centreDepth = edge / 2
-        for surface in faces.values { surface.setFrameSize(NSSize(width: edge, height: edge)) }
+    /// Every face onto UI Size's edge, or the largest that fits the window's screen. On a UI Size change,
+    /// and again when a turn settles, since a change mid-turn (Idle Rotation included) waits for that.
+    @objc private func followUISize() {
+        let size = CubeSize(edge: CubeTurntable.uiSizeEdge(on: window?.screen))
+        guard !turntable.isTurning, size != turntable.geometry.size else { return }
+        turntable.fit(to: size)
+        for surface in faces.values { surface.setFrameSize(NSSize(width: size.width, height: size.height)) }
         layout()
     }
 

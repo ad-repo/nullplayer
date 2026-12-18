@@ -63,9 +63,8 @@ struct CubeSize: Equatable {
 
     init(edge: CGFloat) { self.init(width: edge, height: edge, depth: edge) }
 
-    /// The edges both cubes' Size menus offer, in points.
-    static let menuEdges: [(title: String, edge: CGFloat)] = [("Extra Small", 300), ("Small", 400), ("Medium", 500),
-                                                              ("Large", 600), ("Extra Large", 750)]
+    /// Both cubes' edge at a UI Size: 400 points at 100%. UI Size is the cubes' only size.
+    static func edge(uiScale: CGFloat) -> CGFloat { 400 * uiScale }
 
     subscript(axis: CubeAxis) -> CGFloat {
         get {

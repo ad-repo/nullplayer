@@ -186,6 +186,19 @@ final class CubeTurntable {
                                              minimumFace: geometry.size.faceSize(front)), display: true)
     }
 
+    /// UI Size's edge, fitted to `screen` (the main screen while a cube has no window yet). Both cubes size
+    /// through this, so the screen rule is one rule.
+    static func uiSizeEdge(on screen: NSScreen?) -> CGFloat {
+        CubeGeometry.fittedEdge(CubeSize.edge(uiScale: WindowManager.shared.uiScaleLevel.scaleFactor),
+                                visible: (screen ?? NSScreen.main)?.visibleFrame)
+    }
+
+    /// Both cubes onto `size` (the caller clamps it to its faces), with the front plane where the live view sits.
+    func fit(to size: CubeSize) {
+        geometry.size = size
+        geometry.centreDepth = size[front.depthAxis] / 2
+    }
+
     /// A "Face N" menu item was hovered: turn to its face, and check it. Both cubes' menus.
     func highlightFace(in menu: NSMenu, _ item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace else { return }
@@ -290,6 +303,15 @@ final class CubeTurntable {
             }
             cube.finishSnap(at: target)
         }
+    }
+
+    /// End a turn at once on the face most forward, as if its snap had finished (`turntableDidSettle`).
+    func settleNow() {
+        guard isTurning else { return }
+        #if DEBUG
+        NSLog("Cube: turn ended at once")
+        #endif
+        finishSnap(at: CubeGeometry.snapped(geometry.orientation))
     }
 
     private func finishSnap(at target: CubeFace) {

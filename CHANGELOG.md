@@ -26,6 +26,9 @@
   panel. It plays in the Visualizations window, a `.wal` skin's visualization box, a `.wmz` or
   Sonique effects area, and on the Viz Cube.
 
+- **Both cubes follow UI Size.** cPro-Cube and the Viz Cube no longer have a Size menu of their own:
+  UI Size sizes them (400 points at 100%, cut to fit the screen) (#1029).
+
 - **AVS plays FyrewurX, so "justin - fireworks kaliadascope mk 2" draws its fireworks.** The preset
   used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
   oops (Jimmy Cassis)'s port from foo_vis_avs (#974).
