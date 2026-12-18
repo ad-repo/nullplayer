@@ -301,13 +301,8 @@ enum CueAlbumSplitter {
             }
 
             // Publish the album only when every track is tagged; a failed publish fails the split.
-            if successCount == cue.entries.count && !anyWriteFailed {
-                for move in staged {
-                    do { try FileManager.default.moveItem(at: move.from, to: move.to) } catch {
-                        anyWriteFailed = true
-                        NSLog("CueAlbumSplitter: Failed to publish %@: %@", move.to.lastPathComponent, error.localizedDescription)
-                    }
-                }
+            if successCount == cue.entries.count && !anyWriteFailed && !publish(staged) {
+                anyWriteFailed = true
             }
             // Only exclude backing if ALL tracks succeeded (no partial writes)
             if successCount == cue.entries.count && !anyWriteFailed {
@@ -326,6 +321,27 @@ enum CueAlbumSplitter {
             NSLog("CueAlbumSplitter: Error during split: %@", error.localizedDescription)
             return SplitResult(backingFile: nil, trackFiles: [], skipWarnNotice: nil)
         }
+    }
+
+    /// Moves each staged track into the album folder, all or nothing: when a move fails, the tracks
+    /// already moved go back to staging, so no partial album is left for a scan to find. False on failure.
+    static func publish(_ staged: [(from: URL, to: URL)]) -> Bool {
+        var published: [(from: URL, to: URL)] = []
+        for move in staged {
+            do {
+                try FileManager.default.moveItem(at: move.from, to: move.to)
+                published.append(move)
+            } catch {
+                NSLog("CueAlbumSplitter: Failed to publish %@: %@", move.to.lastPathComponent, error.localizedDescription)
+                for done in published.reversed() {
+                    do { try FileManager.default.moveItem(at: done.to, to: done.from) } catch {
+                        NSLog("CueAlbumSplitter: Failed to roll back %@: %@", done.to.lastPathComponent, error.localizedDescription)
+                    }
+                }
+                return false
+            }
+        }
+        return true
     }
 
     // MARK: - Output Format

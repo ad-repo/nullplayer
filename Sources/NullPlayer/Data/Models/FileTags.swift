@@ -30,16 +30,21 @@ enum FileTags {
         return tags
     }
 
-    /// Sets each tag in `tags`, an empty value removing it; every other tag, the cover included,
-    /// stays as it was. By default the write goes to a copy beside the file, which then replaces
-    /// it, so a failure never leaves a half-written file. `inPlace` skips that copy, for a file
-    /// the caller just wrote and will discard on failure (a cue split's track).
     // ponytail: on APFS `copyItem` clones (a 2 GB file in 0.000 s, no space used); on a volume that
     // cannot clone (an SMB share, an HFS+ or exFAT drive) a movie's tag save copies the whole file,
     // the price of never leaving it half-written. Copy-free would need TagLib to write a journal.
-    static func write(_ tags: [String: String], to file: URL, inPlace: Bool = false) throws {
+    /// Sets each tag in `tags`, an empty value removing it; every other tag, the cover included,
+    /// stays as it was. By default the write goes to a copy beside the file, which then replaces
+    /// it, so a failure never leaves a half-written file. `inPlace` skips that copy, for a file
+    /// the caller just wrote and will discard on failure (a cue split's track). A symbolic link is
+    /// followed first: the copy and the swap then act on the file itself, and the link stays a link.
+    /// `beforeCheck` runs once the copy is saved, before the changed-on-disk check (a test's seam).
+    static func write(_ tags: [String: String], to target: URL, inPlace: Bool = false,
+                      beforeCheck: () -> Void = {}) throws {
         guard !tags.isEmpty else { return }
+        let file = target.resolvingSymlinksInPath()
         // The swap below needs only a writable folder, so it would replace a locked file.
+        guard FileManager.default.fileExists(atPath: file.path) else { throw failure("The file is missing.") }
         guard FileManager.default.isWritableFile(atPath: file.path) else { throw failure("The file is read-only.") }
         let before = version(of: file)
         let temp = file.deletingLastPathComponent()
@@ -59,6 +64,7 @@ enum FileTags {
         let saved = taglib_file_save(handle) != 0
         taglib_file_free(handle)
         guard saved else { throw failure("TagLib could not save the tags.") }
+        beforeCheck()
         // A newer version written while the copy was edited would be replaced by this copy: refuse.
         if !inPlace {
             guard version(of: file) == before else { throw failure("The file changed on disk, so its tags were not written.") }
@@ -92,7 +98,7 @@ enum FileTags {
             for edit in edits {
                 // The whole read-changes-copy-save-replace runs under the file's lock, so two saves of
                 // one file cannot interleave and lose one of the edits.
-                let gate = lock(for: edit.url)
+                let gate = lock(for: edit.url.resolvingSymlinksInPath())
                 gate.lock()
                 defer { gate.unlock() }
                 let tags = changes(saved: edit.saved, edited: edit.edited, file: read(edit.url) ?? [:])
@@ -158,34 +164,20 @@ extension LibraryTrack {
 }
 
 extension LibraryTrack {
-    /// This track with `edited`'s values for every field the tag panels edit (`EditTagsPanel.Field`,
-    /// the artwork URL included) in place of its own. Everything else (rating, play count, the file's
-    /// size) stays as the library holds it now, so a tag save never undoes a change made while the file
-    /// was being written.
-    func withTagFields(of edited: LibraryTrack) -> LibraryTrack {
+    /// This track with the tag fields `edited` changed from `original` (`EditTagsPanel.Field`, the
+    /// artwork URL included) taken from `edited`. A field the edit left alone keeps this track's
+    /// value, as does everything else (rating, play count, the file's size): a tag save never undoes
+    /// a change made to the row while its file was being written, nor another panel's save of another field.
+    func withTagFields(of edited: LibraryTrack, changedFrom original: LibraryTrack) -> LibraryTrack {
         var track = self
-        track.title = edited.title
-        track.artist = edited.artist
-        track.album = edited.album
-        track.albumArtist = edited.albumArtist
-        track.genre = edited.genre
-        track.year = edited.year
-        track.trackNumber = edited.trackNumber
-        track.discNumber = edited.discNumber
-        track.composer = edited.composer
-        track.comment = edited.comment
-        track.grouping = edited.grouping
-        track.bpm = edited.bpm
-        track.musicalKey = edited.musicalKey
-        track.isrc = edited.isrc
-        track.copyright = edited.copyright
-        track.musicBrainzRecordingID = edited.musicBrainzRecordingID
-        track.musicBrainzReleaseID = edited.musicBrainzReleaseID
-        track.discogsReleaseID = edited.discogsReleaseID
-        track.discogsMasterID = edited.discogsMasterID
-        track.discogsLabel = edited.discogsLabel
-        track.discogsCatalogNumber = edited.discogsCatalogNumber
-        track.artworkURL = edited.artworkURL
+        func take<Value: Equatable>(_ field: WritableKeyPath<LibraryTrack, Value>) {
+            if original[keyPath: field] != edited[keyPath: field] { track[keyPath: field] = edited[keyPath: field] }
+        }
+        take(\.title); take(\.artist); take(\.album); take(\.albumArtist); take(\.genre); take(\.year)
+        take(\.trackNumber); take(\.discNumber); take(\.composer); take(\.comment); take(\.grouping)
+        take(\.bpm); take(\.musicalKey); take(\.isrc); take(\.copyright); take(\.musicBrainzRecordingID)
+        take(\.musicBrainzReleaseID); take(\.discogsReleaseID); take(\.discogsMasterID); take(\.discogsLabel)
+        take(\.discogsCatalogNumber); take(\.artworkURL)
         return track
     }
 }

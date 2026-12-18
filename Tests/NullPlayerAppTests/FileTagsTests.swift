@@ -45,11 +45,67 @@ final class FileTagsTests: XCTestCase {
         library.title = "Old"; library.rating = 8; library.playCount = 3
         var edited = library
         edited.title = "New"; edited.artworkURL = "https://example.invalid/a.jpg"; edited.rating = nil; edited.playCount = 0
-        let merged = library.withTagFields(of: edited)
+        let merged = library.withTagFields(of: edited, changedFrom: library)
         XCTAssertEqual(merged.title, "New")
         XCTAssertEqual(merged.artworkURL, "https://example.invalid/a.jpg")
         XCTAssertEqual(merged.rating, 8)
         XCTAssertEqual(merged.playCount, 3)
+    }
+
+    /// A field the edit did not change keeps the row's current value, so a save never undoes another panel's edit.
+    func testTagFieldsTheEditLeftAloneKeepTheRowsCurrentValue() {
+        var loaded = LibraryTrack(url: URL(fileURLWithPath: "/x.mp3"))
+        loaded.title = "Old"; loaded.album = "Album"
+        var edited = loaded
+        edited.title = "New"
+        var current = loaded
+        current.album = "Renamed elsewhere"
+        let merged = current.withTagFields(of: edited, changedFrom: loaded)
+        XCTAssertEqual(merged.title, "New")
+        XCTAssertEqual(merged.album, "Renamed elsewhere")
+    }
+
+    /// Five saves of one file at once: each reads what the others wrote, so every edit lands.
+    func testConcurrentSavesOfOneFileKeepEveryEdit() throws {
+        let file = try fixture("silence.flac")
+        let edits: [(url: URL, saved: [String: String], edited: [String: String])] = [
+            ("TITLE", "T"), ("ARTIST", "A"), ("ALBUM", "L"), ("GENRE", "G"), ("COMMENT", "C"),
+        ].map { key, value in (file, [:], [key: value]) }
+        let done = expectation(description: "saves done")
+        done.expectedFulfillmentCount = edits.count
+        for edit in edits {
+            FileTags.write([edit], done: { failures in
+                XCTAssertEqual(failures, [])
+                done.fulfill()
+            })
+        }
+        wait(for: [done], timeout: 30)
+        let tags = try XCTUnwrap(FileTags.read(file))
+        XCTAssertEqual([tags["TITLE"], tags["ARTIST"], tags["ALBUM"], tags["GENRE"], tags["COMMENT"]],
+                       ["T", "A", "L", "G", "C"])
+    }
+
+    /// A file another app changed while the copy was being edited is refused, and its newer bytes stay.
+    func testAFileChangedOnDiskIsRefusedAndItsNewerBytesStay() throws {
+        let file = try fixture("silence.flac")
+        let newer = try Data(contentsOf: file) + Data([0])
+        XCTAssertThrowsError(try FileTags.write(["TITLE": "Mine"], to: file, beforeCheck: {
+            try? newer.write(to: file)
+        }))
+        XCTAssertEqual(try Data(contentsOf: file), newer)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [file.lastPathComponent])
+    }
+
+    /// A symbolic link is written through: the target gets the tags and the link stays a link.
+    func testASymbolicLinkIsWrittenThroughAndStaysALink() throws {
+        let target = try fixture("silence.flac")
+        let link = directory.appendingPathComponent("linked.flac")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        try FileTags.write(["TITLE": "Linked"], to: link)
+        XCTAssertEqual(FileTags.read(target)?["TITLE"], "Linked")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(),
+                       [link.lastPathComponent, target.lastPathComponent].sorted())
     }
 
     /// A copy of a fixture in the test's own directory.

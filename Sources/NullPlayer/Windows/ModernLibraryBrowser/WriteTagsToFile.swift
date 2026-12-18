@@ -12,24 +12,40 @@ enum WriteTagsToFile {
     }
 
     /// With the box ticked, brings each file in line with its edit first, so the library
-    /// records the file as it now is and a rescan does not read it again; then `saveToLibrary`.
-    /// A file that cannot be written is listed in an alert, and its library row is still saved.
+    /// records the file as it now is and a rescan does not read it again; then `saveToLibrary`, which
+    /// returns false when the library no longer has the row (removed while the editor was open).
+    /// A file that cannot be written is listed in an alert, and the library row is still saved.
+    /// The alert says what the library did, so it never claims a save that was refused.
     /// `saveButton` stays off while the files are written, so a second click starts no second write.
     @MainActor
     static func save(_ edits: [(url: URL, saved: [String: String], edited: [String: String])],
-                     checkbox: NSButton, saveButton: NSButton, saveToLibrary: @escaping @MainActor () -> Void) {
+                     checkbox: NSButton, saveButton: NSButton, saveToLibrary: @escaping @MainActor () -> Bool) {
         FileTags.writeToFile = checkbox.state == .on
-        guard checkbox.state == .on else { return saveToLibrary() }
+        guard checkbox.state == .on else { return report(saved: saveToLibrary(), failures: [], count: edits.count) }
         saveButton.isEnabled = false
         FileTags.write(edits) { failures in
-            saveToLibrary()
-            guard !failures.isEmpty else { return }
-            let alert = NSAlert()
-            alert.messageText = "Tags Not Written to File"
-            alert.informativeText = "Saved in the library, but not in:\n" + failures.prefix(5).joined(separator: "\n")
-                + (failures.count > 5 ? "\n…and \(failures.count - 5) more" : "")
-            alert.alertStyle = .warning
-            alert.runModal()
+            report(saved: saveToLibrary(), failures: failures, count: edits.count)
         }
+    }
+
+    /// Alerts when the library or a file did not take the edit; silent when both did.
+    @MainActor
+    private static func report(saved: Bool, failures: [String], count: Int) {
+        guard !failures.isEmpty || !saved else { return }
+        let list = failures.prefix(5).joined(separator: "\n") + (failures.count > 5 ? "\n…and \(failures.count - 5) more" : "")
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        if saved {
+            alert.messageText = "Tags Not Written to File"
+            alert.informativeText = "Saved in the library, but not in:\n" + list
+        } else {
+            // An album save stores the tracks the library still has, so only the removed ones go unsaved.
+            alert.messageText = count == 1 ? "Not Saved in the Library" : "Not All Saved in the Library"
+            alert.informativeText = (count == 1
+                ? "It was removed from the library while the editor was open, so the library was not changed."
+                : "Some of these tracks were removed from the library while the editor was open; the others were saved.")
+                + (failures.isEmpty ? "" : "\n\nThe tags were not written to:\n" + list)
+        }
+        alert.runModal()
     }
 }

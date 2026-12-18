@@ -246,13 +246,16 @@ class EditTagsPanel: NSWindow {
             close()
             return
         }
+        let loaded = track
         let edited = trackFromForm()
         WriteTagsToFile.save([(edited.url, saved.fileTags, edited.fileTags)], checkbox: writeToFileBox, saveButton: sender) { [self] in
-            // The row as the library holds it now, so a rating set while the file was written survives.
-            track = (MediaLibrary.shared.findTrack(byURL: edited.url) ?? edited).withTagFields(of: edited)
-            MediaLibrary.shared.updateTrack(track)
+            // The row as the library holds it now, with only the fields this edit changed from what the panel
+            // loaded, so a rating or another panel's edit made while the file was written survives.
+            track = (MediaLibrary.shared.findTrack(byURL: edited.url) ?? edited).withTagFields(of: edited, changedFrom: loaded)
+            let committed = MediaLibrary.shared.updateTrack(track)
             onSave?()
             close()
+            return committed
         }
     }
 

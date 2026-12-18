@@ -310,7 +310,7 @@ Switch the Library Browser source to "Local" to manage a persistent media librar
 
 **Watch folders (remembered folders):**
 - Folders added via "Add Folder..." are persisted in the library database
-- They are **watched**: a file added, changed or removed in Finder (or by another app) reaches the library within a few seconds, with no rescan (#361). A removal does not reach it while the watch folder itself is empty, because an unmounted volume looks the same: Rescan picks it up once the folder has files again. A share's changes made from another computer are not seen; Rescan picks those up
+- They are **watched**: a file added, changed or removed in Finder (or by another app) reaches the library within a few seconds, with no rescan (#361). A removal does not reach it while the watch folder itself holds no supported media or playlist file (a folder with only a `cover.jpg` counts as empty), because an unmounted volume looks the same: Rescan picks it up once the folder has files again. A share's changes made from another computer are not seen; Rescan picks those up
 - Press the **⟳ refresh button** to run an **incremental** re-scan of all remembered folders (new/changed/removed files only)
 - Fast ingest behavior: newly discovered files appear quickly with filename/basic info, then metadata (duration/tags/sample rate) fills in asynchronously
 - Duplicate detection and per-file signatures prevent unnecessary metadata re-parse for unchanged files

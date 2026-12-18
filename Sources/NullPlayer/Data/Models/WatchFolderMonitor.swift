@@ -12,8 +12,6 @@ final class WatchFolderMonitor {
     /// The watch folders' real paths (`MediaLibrary.realPath`): FSEvents reports, and discovery
     /// stores, `/private/tmp/x` for a folder the library names `/tmp/x`.
     private var roots: [String] = []
-    /// Advances only when the watched roots change: a rescan queued for the old roots is dropped.
-    private var generation = 0
     /// Changed directories not yet rescanned.
     private var pending = Set<String>()
     private let rescan: ([URL]) -> Bool
@@ -42,9 +40,7 @@ final class WatchFolderMonitor {
                 FSEventStreamRelease(stream)
                 self.stream = nil
             }
-            let newRoots = folders.map { Self.realPath($0.path) }
-            if newRoots != roots { generation += 1 }
-            roots = newRoots
+            roots = folders.map { Self.realPath($0.path) }
             guard !roots.isEmpty else { return }
             var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
                                                retain: nil, release: nil, copyDescription: nil)
@@ -92,17 +88,16 @@ final class WatchFolderMonitor {
         let folders = pending.filter { folder in !pending.contains { folder.hasPrefix($0 + "/") } }
         guard !folders.isEmpty else { return }
         pending.removeAll()
-        let urls = folders.map { URL(fileURLWithPath: $0, isDirectory: true) }
-        let batch = generation
         DispatchQueue.main.async { [self] in
-            // The roots changed after this batch was queued (a watch folder was removed): its folders
-            // may no longer be watched, so they are not rescanned.
-            guard queue.sync(execute: { batch == generation }) else { return }
+            // Checked again on main, against the roots now: a folder under a watch folder removed since it was
+            // queued is dropped, and the others in the batch are still rescanned.
+            let current = queue.sync { Set(folders.compactMap(folderToScan)) }
+            guard !current.isEmpty else { return }
+            let urls = current.map { URL(fileURLWithPath: $0, isDirectory: true) }
             guard !rescan(urls) else { return }
             queue.asyncAfter(deadline: .now() + 5) { [self] in
-                guard batch == generation else { return }
-                // Re-resolved now: a root that went away during the wait is dropped, not replayed.
-                pending.formUnion(folders.compactMap(folderToScan))
+                // Re-resolved on the next flush: a root that went away during the wait is dropped, not replayed.
+                pending.formUnion(current)
                 flush()
             }
         }

@@ -149,7 +149,7 @@ class EditVideoTagsPanel: NSWindow {
 
     @objc private func saveClicked(_ sender: NSButton) {
         let edit: (url: URL, saved: [String: String], edited: [String: String])
-        let saveToLibrary: () -> Void
+        let saveToLibrary: () -> Bool
         switch item {
         case .movie(let original):
             var movie = original
@@ -168,9 +168,10 @@ class EditVideoTagsPanel: NSWindow {
             saveToLibrary = { MediaLibrary.shared.updateEpisode(episode) }
         }
         WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
-            saveToLibrary()
+            let saved = saveToLibrary()
             onSave?()
             close()
+            return saved
         }
     }
 

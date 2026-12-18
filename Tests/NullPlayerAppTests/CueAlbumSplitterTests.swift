@@ -193,6 +193,69 @@ final class CueAlbumSplitterTests: XCTestCase {
         XCTAssertEqual(second["GENRE"], "Kept")
     }
 
+    /// Publishing moves every staged track into the album folder.
+    func testPublishMovesEveryStagedTrackIntoTheAlbumFolder() throws {
+        let stage = tempDirectory.appendingPathComponent("stage", isDirectory: true)
+        let album = tempDirectory.appendingPathComponent("album", isDirectory: true)
+        try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        let staged = ["1.flac", "2.flac"].map { name -> (from: URL, to: URL) in
+            let from = stage.appendingPathComponent(name)
+            try? "audio".write(to: from, atomically: true, encoding: .utf8)
+            return (from, album.appendingPathComponent(name))
+        }
+        XCTAssertTrue(CueAlbumSplitter.publish(staged))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: album.path).sorted(), ["1.flac", "2.flac"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: stage.path), [])
+    }
+
+    /// A publish whose second move fails takes the first track back to staging: no partial album remains.
+    func testAFailedPublishRollsBackTheTracksAlreadyMoved() throws {
+        let stage = tempDirectory.appendingPathComponent("stage", isDirectory: true)
+        let album = tempDirectory.appendingPathComponent("album", isDirectory: true)
+        try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        let first = stage.appendingPathComponent("1.flac")
+        try "audio".write(to: first, atomically: true, encoding: .utf8)
+        // Never written, so its move fails.
+        let missing = stage.appendingPathComponent("2.flac")
+        let staged: [(from: URL, to: URL)] = [
+            (first, album.appendingPathComponent("1.flac")),
+            (missing, album.appendingPathComponent("2.flac")),
+        ]
+        XCTAssertFalse(CueAlbumSplitter.publish(staged))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: album.path), [])
+        XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "audio")
+    }
+
+    /// A real split leaves no staging folder beside its tracks: the album folder holds only the finished files.
+    func testASplitLeavesOnlyFinishedTracksInTheAlbumFolder() throws {
+        guard CueAlbumSplitter.resolveToolPath("ffmpeg") != nil else { throw XCTSkip("needs ffmpeg") }
+        let backing = tempDirectory.appendingPathComponent("backing.flac")
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/silence.flac"),
+            to: backing)
+        let cueURL = tempDirectory.appendingPathComponent("album.cue")
+        try """
+        PERFORMER "Artist"
+        TITLE "Album"
+        FILE "backing.flac" WAVE
+        TRACK 01 AUDIO
+            TITLE "One"
+            INDEX 01 00:00:00
+        TRACK 02 AUDIO
+            TITLE "Two"
+            INDEX 01 00:00:07
+        """.write(to: cueURL, atomically: true, encoding: .utf8)
+
+        let tracks = CueAlbumSplitter.splitIfNeeded(cueURL: cueURL).trackFiles
+        XCTAssertEqual(tracks.count, 2)
+        let albumFolder = try XCTUnwrap(tracks.first?.deletingLastPathComponent())
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: albumFolder.path).sorted(),
+                       tracks.map(\.lastPathComponent).sorted())
+        XCTAssertTrue(tracks.allSatisfy { FileTags.read($0)?["TITLE"] != nil })
+    }
+
     func testOutputSubdirectoryNamedFromMetadata() throws {
         let cueContent = """
         PERFORMER "Pink Floyd"
