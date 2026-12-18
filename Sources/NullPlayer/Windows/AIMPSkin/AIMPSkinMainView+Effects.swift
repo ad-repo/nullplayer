@@ -13,7 +13,6 @@ extension AIMPSkinMainView {
         let shows = skinState.script.visualMode == .effects && shownRect.width > 0 && shownRect.height > 0
         let rects = shows ? (drawnFrame?.visualizations ?? []).map(viewRect).filter { !$0.isEmpty } : []
         while effects.count > rects.count { effects.removeLast().removeFromSuperview() }
-        let active = runtime?.player.playState == .playing && window?.isVisible == true
         for (index, rect) in rects.enumerated() {
             if index == effects.count {
                 let surface = SkinEffectsSurfaceView(frame: rect, selection: .aimp)
@@ -21,12 +20,24 @@ extension AIMPSkinMainView {
                 effects.append(surface)
             }
             if effects[index].frame != rect { effects[index].frame = rect }
-            effects[index].setActive(active)
         }
+        updateEffectsActivity()
+    }
+
+    /// Whether the surfaces draw: a track playing in a window on screen. The runtime calls this on
+    /// every playback and window change, not only on a drawn frame, so a window hidden mid-effect
+    /// stops its surface.
+    func updateEffectsActivity() {
+        let active = runtime?.player.playState == .playing && window != nil && isSeen
+        effects.forEach { $0.setActive(active) }
     }
 
     func updateEffectsSpectrum(_ levels: [Float]) { effects.forEach { $0.updateSpectrum(levels) } }
 
-    /// The effects' own menu (Effect ▸, then the running one's options); nil with no surface shown.
-    var effectsMenu: NSMenu? { effects.first?.buildMenu() }
+    /// The effects' own menu (Effect ▸, then the running one's options) of the display at `point`
+    /// (in this view), else the first's; nil with no surface shown.
+    func effectsMenu(at point: NSPoint?) -> NSMenu? {
+        let surface = point.flatMap { point in effects.first { $0.frame.contains(point) } } ?? effects.first
+        return surface?.buildMenu()
+    }
 }

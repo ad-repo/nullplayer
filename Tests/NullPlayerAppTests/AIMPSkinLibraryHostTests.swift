@@ -130,7 +130,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
             host.libraryArea(rect, colours: colours, in: view)
         }
         func companionMenuItems() -> [NSMenuItem] { [] }
-        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, from view: AIMPSkinMainView) -> NSMenu? { nil }
+        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
         func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
     }

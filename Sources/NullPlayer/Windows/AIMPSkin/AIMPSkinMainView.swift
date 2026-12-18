@@ -598,9 +598,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     /// Items for the top of the context menu (the skin's companion windows).
     func companionMenuItems() -> [NSMenuItem]
     /// NullPlayer's menu like the one a key's `PopupMenu` names (`AIMPSkinMainWindowController.popupMenu`);
-    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `view` the one
-    /// the menu opens on (its window, and its effects menu).
-    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, from view: AIMPSkinMainView) -> NSMenu?
+    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `point` where it
+    /// was, in `view`, which opens the menu (its window, and the effects menu of the display under it).
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
     /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the

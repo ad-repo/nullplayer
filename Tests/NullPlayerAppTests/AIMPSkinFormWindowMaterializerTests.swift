@@ -555,7 +555,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
 
         func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
         func companionMenuItems() -> [NSMenuItem] { [] }
-        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, from view: AIMPSkinMainView) -> NSMenu? { nil }
+        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
         func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
             materializer?.fitWindow(of: view, showing: oldShown)
         }

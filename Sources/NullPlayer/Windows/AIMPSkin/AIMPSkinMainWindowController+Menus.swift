@@ -8,7 +8,7 @@ extension AIMPSkinMainWindowController {
     /// rescanning it). `clickedRow` is the playlist row a right-click was over. Nil for the menus the
     /// view handles itself: a skin's own (`AIMPSkinMainView.menu`), and one with no stand-in, which
     /// opens nothing. `perform` runs an AIMP action as a key's would (the utilities' tag editor);
-    /// `effects` is the clicked window's effects menu (`AIMPSkinMainView.effectsMenu`).
+    /// `effects` is the clicked window's effects menu (`AIMPSkinMainView.effectsMenu(at:)`).
     @MainActor static func popupMenu(_ popup: AIMPSkinPopup, playlist: AIMPSkinPlaylistMenuTarget, clickedRow: Int?,
                                      effects: NSMenu? = nil,
                                      perform: @escaping @MainActor (AIMPAction) -> Void) -> NSMenu? {

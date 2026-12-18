@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **159**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **160**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -183,6 +183,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     frame meant over its text or value is missing. What AIMP 5.40 draws for each class (over the
     text? over a button's pressed frame?) is not measured. **Done when** AIMP 5.40 is captured for a
     text display, a running line and a button with a `CoverFrame`, and NullPlayer draws each the same.
+159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
+    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
+    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
+    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
+    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
+    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
+    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
     site; their key still opens NullPlayer's equalizer. **Done when** the key shows the skin's docked

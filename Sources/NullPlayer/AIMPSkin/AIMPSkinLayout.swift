@@ -815,7 +815,7 @@ extension AIMPSkinLayout {
                 targets.append(AIMPSkinTarget(control: .init(value: Int.min + targets.count), name: name,
                                               kind: .viewScroll(view: name, maxTop: placed.maxTop, thumb: 0), rect: visible))
             }
-            let first = targets.count, firstHint = hints.count, firstHandlers = mouseHandlers.count
+            let first = targets.count, firstHint = hints.count, firstHandlers = mouseHandlers.count, firstVisualization = visualizations.count
             placed.controls.forEach { read($0) }
             placed.items.forEach { read($0, isItem: true) }
             guard let clip else { return }
@@ -827,6 +827,10 @@ extension AIMPSkinLayout {
                 return shown.isNull || shown.isEmpty ? nil : AIMPSkinFrame.Hint(rect: shown, text: hint.text, control: hint.control)
             })
             mouseHandlers.replaceSubrange(firstHandlers..., with: Self.clipped(Array(mouseHandlers[firstHandlers...]), to: clip))
+            visualizations.replaceSubrange(firstVisualization..., with: visualizations[firstVisualization...].compactMap { rect in
+                let shown = rect.intersection(clip)
+                return shown.isNull || shown.isEmpty ? nil : shown
+            })
         }
 
         /// `areas` (click targets, mouse handlers) heard only within `clip` too, over any clip each
