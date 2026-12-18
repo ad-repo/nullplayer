@@ -280,7 +280,11 @@ they read.
 - `image(for: url)` — the file's embedded art (common, ID3 and iTunes metadata), else its album's,
   else a `cover` / `folder` / `front` / `album` `.jpg`/`.jpeg`/`.png` in its folder.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
-  beside any of them. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
+  beside any of them, skipping tracks with no album tag: those share one key per album artist, so
+  one file's art would show on every untagged file and the "Unknown Album" tile (#1033).
+- `imageOrWeb(for: track)` — `image(for:)`, else a video's film poster, else `LibraryArtwork.web`
+  (iTunes Search). Only the library background and Now Playing (so the Art window, Control Center
+  and `.wal` `<AlbumArt>`) use it; every other view stays offline. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
   matched "Yes" to "Yesterday".
 - **Picture overrides** cover artists (local and every server's), YouTube channels and radio
   stations. The row menu's **Set … Image...** / **Find … Image Online** (not for a station: the

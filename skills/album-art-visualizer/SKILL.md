@@ -68,8 +68,9 @@ Pixel: Pixelate, Scanlines, Datamosh, Blocky.
 - **The cover is `NowPlayingManager`'s** (`currentArtwork` + `artworkDidLoadNotification`) — the one
   fetch the app runs per track, the same image Control Center and a `.wal` `<AlbumArt>` show. A
   stream with an http `artworkThumb` (a radio station's logo) is fetched there too. The previous
-  cover stays up until the next arrives. A local file's cover is `LocalArtwork.image(for:)` (its
-  own, else its album's, else a folder image; see `local-library` § Local Artwork). A local file
+  cover stays up until the next arrives. A local file's cover is `LocalArtwork.imageOrWeb(for:)`:
+  its own, else its album's, else a folder image, else the iTunes Search cover the library
+  background shows (see `local-library` § Local Artwork). A local file
   with more than one embedded picture also loads them all (`LocalArtwork.embeddedImages(in:)`) for
   double-click cycling.
 - **Rating** goes through `TrackRatingService` (`isRateable`, `rating(for:)`, `setRating`), which

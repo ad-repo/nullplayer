@@ -118,6 +118,19 @@ enum LibraryArtwork {
         return image
     }
 
+    /// The iTunes Search request for one album term. The term is a query item, so `&` and `+` in
+    /// an artist or album name stay in the term instead of splitting the query.
+    static func itunesSearchURL(term: String) -> URL? {
+        var components = URLComponents(string: "https://itunes.apple.com/search")
+        components?.queryItems = [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "album"),
+            URLQueryItem(name: "limit", value: "1"),
+        ]
+        return components?.url
+    }
+
     /// An album cover from the iTunes Search API, for a track with no art of its own.
     static func web(artist: String?, album: String?, title: String?) async -> NSImage? {
         let searchTerm: String
@@ -133,10 +146,7 @@ enum LibraryArtwork {
 
         let cacheKey = NSString(string: "web:\(searchTerm)")
         if let cached = cache.object(forKey: cacheKey) { return cached }
-        guard let encoded = searchTerm.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://itunes.apple.com/search?term=\(encoded)&media=music&entity=album&limit=1") else {
-            return nil
-        }
+        guard let url = itunesSearchURL(term: searchTerm) else { return nil }
 
         do {
             let (data, _) = try await URLSession.shared.data(from: url)

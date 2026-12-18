@@ -315,8 +315,7 @@ class NowPlayingManager {
             
             // Load based on track source
             if track.url.isFileURL {
-                // Local file - extract embedded artwork
-                image = await LocalArtwork.image(for: track.url)
+                image = await LocalArtwork.imageOrWeb(for: track)
             } else if track.plexRatingKey != nil {
                 // Plex track - load from server
                 if let thumb = track.artworkThumb {

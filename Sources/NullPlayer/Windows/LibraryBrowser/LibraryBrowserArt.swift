@@ -291,9 +291,7 @@ final class LibraryBrowserArt: NSObject {
             guard let itemId = track.artworkThumb else { return nil }
             return await LibraryArtwork.emby(itemId: itemId)
         } else if track.url.isFileURL {
-            if let image = await LocalArtwork.image(for: track.url) { return image }
-            if track.mediaType == .video { return await LibraryArtwork.moviePoster(title: track.title, year: nil) }
-            return await LibraryArtwork.web(artist: track.artist, album: track.album, title: track.title)
+            return await LocalArtwork.imageOrWeb(for: track)
         } else if RadioManager.shared.isActive {
             return await LibraryArtwork.radio(for: track)
         } else if let thumb = track.artworkThumb {
