@@ -1447,8 +1447,9 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
 
 - **A124. Row 151, done** (2026-12-18): the focused row's dotted rectangle, in `FocusRectColor`
-  (ARGB in every XML format; 0 draws none, CYBERWAVE) or AIMP 3's `[Playlist]` `FocusColor` (Delphi;
-  0 black, Polymeric Sunrise), on the outermost pixels of the row's fill, every other pixel lit from
+  (ARGB in every XML format, `.acs3` too; 0 or a colour without alpha draws none: CYBERWAVE,
+  DS v1.1) or AIMP 3's `[Playlist]` `FocusColor` (Delphi; 0 black, Polymeric Sunrise), on the
+  outermost pixels of the row's fill, every other pixel lit from
   its top left corner (`AIMPSkinCanvas.dots`), whatever has the keyboard. Measured in AIMP 5.40
   under Wine: 4X's orange (237, 143, 30) exact, Aero Style's (128, 128, 255) exact; the focused row
   is the last clicked or moved to by a key, and each new track. Tests `AIMPSkinPlaylistFocusTests`,

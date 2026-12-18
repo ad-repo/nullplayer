@@ -113,14 +113,17 @@ extension AIMPSkinControl {
         let fills: [Row: AIMPSkinColor]
         /// AIMP's second line, the track's format and size (`ItemLine2Fonts`), by row state.
         let detailFonts: [Row: AIMPSkinFont]
-        /// A selected row's own fill and fonts while the list has the keyboard or not, where the skin
-        /// declares them (`ItemBackgroundColors` `SelectedFocused`, `ItemLine1Fonts`
-        /// `PlayingSelectedInactive`); a row with none wears its plain ones (`fill(_:_:)`).
-        var focusFills: [Focus: [Row: AIMPSkinColor]] = [:]
-        var focusFonts: [Focus: [Row: AIMPSkinFont]] = [:]
-        var focusDetailFonts: [Focus: [Row: AIMPSkinFont]] = [:]
-        /// The dotted rectangle round the focused row (`FocusRectColor`, AIMP 3's `FocusColor`);
-        /// nil with none, as a `FocusRectColor` of 0 (CYBERWAVE).
+        /// A selected row's own look while the list has the keyboard or not, where the skin declares
+        /// it (`ItemBackgroundColors` `SelectedFocused`, `ItemLine1Fonts` `PlayingSelectedInactive`);
+        /// what it leaves out is its plain state's (`fill(_:_:)`).
+        var focusLooks: [Focus: [Row: Look]] = [:]
+        struct Look: Sendable {
+            var fill: AIMPSkinColor?
+            var font: AIMPSkinFont?
+            var detailFont: AIMPSkinFont?
+        }
+        /// The dotted rectangle round the focused row (`FocusRectColor`, AIMP 3's `FocusColor`); a
+        /// clear one, as a `FocusRectColor` of 0 (CYBERWAVE), draws none.
         var focusRect: AIMPSkinColor?
         /// A group's header (`HeaderFonts`), its picture under it (`HeaderBackground`) and its
         /// expand button (`HeaderExpandButtons`: collapsed, expanded).
@@ -158,9 +161,9 @@ extension AIMPSkinControl {
         }
 
         /// A row's fill, its first line's font and its second's, by where the keyboard is.
-        func fill(_ row: Row, _ focus: Focus) -> AIMPSkinColor? { focusFills[focus]?[row] ?? fills[row] }
-        func font(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusFonts[focus]?[row] ?? fonts[row] }
-        func detailFont(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusDetailFonts[focus]?[row] ?? detailFonts[row] }
+        func fill(_ row: Row, _ focus: Focus) -> AIMPSkinColor? { focusLooks[focus]?[row]?.fill ?? fills[row] }
+        func font(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusLooks[focus]?[row]?.font ?? fonts[row] }
+        func detailFont(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusLooks[focus]?[row]?.detailFont ?? detailFonts[row] }
 
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(row, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format

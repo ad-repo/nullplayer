@@ -244,7 +244,8 @@ final class AIMPSkinMainView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// The window's coming to the front or leaving it: its playlist's selected rows change their
-    /// look (`AIMPSkinInteraction.listFocused`).
+    /// look (`AIMPSkinInteraction.listFocus`). Every form's view draws again, a playlist in it or
+    /// not; a view freed in its window leaves its two observers, which hold it weakly and do nothing.
     private var keyObservers: [NSObjectProtocol] = []
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -303,7 +304,7 @@ final class AIMPSkinMainView: NSView {
         if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
         var interaction = interaction
-        interaction.listFocused = window?.isKeyWindow == true && runtime.state.lists.searchEditing == nil
+        interaction.listFocus = window?.isKeyWindow == true && runtime.state.lists.searchEditing == nil ? .focused : .inactive
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
                                                        interaction: interaction, scale: renderScale, measures: contentDirty,
                                                        presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)

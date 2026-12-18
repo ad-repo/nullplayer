@@ -451,9 +451,10 @@ row that is not selected in `Playing`; a selected one in its `…Focused` look w
 keyboard (its window in front, the quick search not typed into) and its `…Inactive` one otherwise,
 else its plain state's (`.acs3` declares none); the focused row (the last clicked or moved to by a key)
 inside a 1-pixel dotted rectangle in `FocusRectColor`, every other pixel of its fill's edge
-(`AIMPSkinCanvas.dots`), whatever has the keyboard. `FocusRectColor` 0 draws none; AIMP 3's
-`[Playlist]` `FocusColor` is a Delphi colour, 0 black (Polymeric Sunrise). Each new track, and the
-playing one when a skin loads, becomes the one row selected and focused (`AIMPSkinRuntime.placePlayingRow`).
+(`AIMPSkinCanvas.dots`), whatever has the keyboard. `FocusRectColor` is ARGB in `.acs3` too: 0,
+or a colour without alpha (DS v1.1), draws none; AIMP 3's `[Playlist]` `FocusColor` is a Delphi
+colour, 0 black (Polymeric Sunrise). Each new track, and the playing one when a skin loads, becomes
+the one row selected and focused (`AIMPSkinRuntime.followPlayingRow`).
 
 Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDelete` and
 `pmSorting` (its Remove and Misc sections, `.wal`'s `PE_REM` and `PE_MISC`), `pmAdd` (add a URL,

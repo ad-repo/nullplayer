@@ -61,12 +61,13 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
         }
     }
 
-    /// `FocusRectColor` is ARGB in every format (4X's `.acs3` orange, -1208546); 0 draws none
-    /// (CYBERWAVE).
-    @MainActor func testTheFocusRectangleTakesFocusRectColorAndZeroIsNone() throws {
+    /// `FocusRectColor` is ARGB in every format, `.acs3` too: 4X's -1208546 is orange; 0 (CYBERWAVE)
+    /// and DS v1.1's 48383, with no alpha, are clear, and AIMP 5.40 draws neither.
+    @MainActor func testTheFocusRectangleTakesFocusRectColorAsARGB() throws {
         XCTAssertEqual(try playlist(#"<property name="FocusRectColor" value="-1208546"/>"#, delphi: true).focusRect, .argb(0xFFED_8F1E))
-        XCTAssertNil(try playlist(#"<property name="FocusRectColor" value="0"/>"#, delphi: true).focusRect)
-        XCTAssertNil(try playlist(#"<property name="FocusRectColor" value="0"/>"#).focusRect)
+        XCTAssertEqual(try playlist(#"<property name="FocusRectColor" value="48383"/>"#, delphi: true).focusRect, .argb(0x0000_BCFF))
+        XCTAssertEqual(try playlist(#"<property name="FocusRectColor" value="0"/>"#, delphi: true).focusRect, .argb(0))
+        XCTAssertEqual(try playlist(#"<property name="FocusRectColor" value="0"/>"#).focusRect, .argb(0))
         XCTAssertNil(try playlist("").focusRect)
     }
 

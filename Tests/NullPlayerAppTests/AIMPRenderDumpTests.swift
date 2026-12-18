@@ -223,7 +223,8 @@ enum AIMPSkinProbe {
         if let visual = env["AIMP_RENDER_VISUAL"].flatMap(AIMPVisualMode.init(rawValue:)) { state.script.visualMode = visual }
         var host = AIMPSkinHostState(player: .probe)
         // AIMP's captures: its window in front, its playlist holding the keyboard.
-        let keyboard = AIMPSkinInteraction(listFocused: ProcessInfo.processInfo.environment["AIMP_RENDER_LIKE_AIMP"] == "1")
+        let likeAIMP = env["AIMP_RENDER_LIKE_AIMP"] == "1"
+        let keyboard = AIMPSkinInteraction(listFocus: likeAIMP ? .focused : .inactive)
         if env["AIMP_RENDER_STATE"] == "playing" {
             host.player.playState = .playing
             // A smile on the EQ, and a test card for cover art: four coloured quarters.
@@ -255,7 +256,7 @@ enum AIMPSkinProbe {
             // `AIMP_RENDER_LIKE_AIMP=1`: AIMP 5.40's own sample session, as its captures show it, for
             // comparing with them: track 1 (2:38) playing and selected 8 s in, mono 22 kHz 32 kbps,
             // unrated, with no cover art.
-            if env["AIMP_RENDER_LIKE_AIMP"] == "1" {
+            if likeAIMP {
                 host.player.playlist = .init(rows: (1...24).map {
                     .init(title: "Sample Artist - Sample Track \($0)", seconds: 151 + $0 * 7, bytes: Int64((151 + $0 * 7) * 3980),
                           group: "sample", codec: "MP3", sampleRate: 22050, bitrate: 32)

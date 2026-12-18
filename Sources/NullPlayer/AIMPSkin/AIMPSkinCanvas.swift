@@ -247,13 +247,14 @@ struct AIMPSkinCanvas {
     func dots(around rect: CGRect, argb: UInt32) {
         guard argb >> 24 != 0, rect.width >= 1, rect.height >= 1 else { return }
         let width = Int(rect.width), height = Int(rect.height)
+        // The top and bottom rows, then the left and right columns between them; one when 1 wide.
+        let rows = height > 1 ? [0, height - 1] : [0], columns = width > 1 ? [0, width - 1] : [0]
         var dots: [CGRect] = []
-        for x in 0..<width {
-            for y in Set([0, height - 1]) where (x + y) % 2 == 0 { dots.append(CGRect(x: rect.minX + CGFloat(x), y: rect.minY + CGFloat(y), width: 1, height: 1)) }
+        func dot(_ x: Int, _ y: Int) {
+            if (x + y) % 2 == 0 { dots.append(CGRect(x: rect.minX + CGFloat(x), y: rect.minY + CGFloat(y), width: 1, height: 1)) }
         }
-        for y in 1..<max(1, height - 1) {
-            for x in Set([0, width - 1]) where (x + y) % 2 == 0 { dots.append(CGRect(x: rect.minX + CGFloat(x), y: rect.minY + CGFloat(y), width: 1, height: 1)) }
-        }
+        for y in rows { for x in 0..<width { dot(x, y) } }
+        for x in columns { for y in 1..<max(1, height - 1) { dot(x, y) } }
         context.setFillColor(AIMPSkinText.color(argb))
         context.fill(dots)
     }

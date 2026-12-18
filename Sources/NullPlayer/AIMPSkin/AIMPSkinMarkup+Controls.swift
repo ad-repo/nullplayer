@@ -99,13 +99,14 @@ extension AIMPSkinControl.Playlist {
         for focus in Focus.allCases {
             for row in Row.selectedRows {
                 let name = row.rawValue + focus.rawValue
-                focusFills[focus, default: [:]][row] = color("", "ItemBackgroundColors", name)
-                focusFonts[focus, default: [:]][row] = Self.declaredFont(resources, line: "ItemLine1", state: name, ids: ids)
-                focusDetailFonts[focus, default: [:]][row] = Self.declaredFont(resources, line: "ItemLine2", state: name, ids: ids)
+                let font = { (line: String) in Self.declaredFont(resources, line: line, state: name, ids: ids) }
+                focusLooks[focus, default: [:]][row] = Look(fill: color("", "ItemBackgroundColors", name),
+                                                            font: font("ItemLine1"), detailFont: font("ItemLine2"))
             }
         }
-        // ARGB whatever the format (4X's `.acs3` orange -1208546): 0 draws none (CYBERWAVE).
-        focusRect = resources["FocusRectColor"]?.reference == "0" ? nil : color("FocusRectColor", "FocusRectColor", "")
+        // ARGB in `.acs3` too, as AIMP 5.40 reads it: 4X's -1208546 is orange; one with no alpha is
+        // clear and draws none, as 0 (CYBERWAVE) and DS v1.1's 48383 do.
+        focusRect = AIMPSkinColor(resources["FocusRectColor"])
         classic = dialect.classicPlaylist
         // `OverlayAlpha` sets how strong it is; with none, a Delphi colour has no alpha to give
         // (Technophilia's and Gilly's `OverlayColor` 16777215 alone: no overlay in AIMP 5.40).
