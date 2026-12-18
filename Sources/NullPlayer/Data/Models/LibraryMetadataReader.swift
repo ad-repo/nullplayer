@@ -17,6 +17,13 @@ enum LibraryMetadataReader {
             track.fileSize = attributes[.size] as? Int64 ?? 0
         }
     
+        // The year, album artist and track and disc numbers below are each taken from the first frame
+        // that has one, so a re-read (a file changed in another app, read again into its library row)
+        // starts them empty: kept from the row, a changed year in a v2.3 MP3 never reached the library.
+        if !asset.availableMetadataFormats.isEmpty {
+            track.year = nil; track.albumArtist = nil; track.trackNumber = nil; track.discNumber = nil
+        }
+
         // Parse common metadata
         for format in asset.availableMetadataFormats {
             let metadata = asset.metadata(forFormat: format)
@@ -34,7 +41,11 @@ enum LibraryMetadataReader {
                 case AVMetadataKey.commonKeyAlbumName.rawValue:
                     track.album = item.stringValue
                 case AVMetadataKey.commonKeyCreationDate.rawValue:
-                    if let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
+                    // ID3v2.3's TDAT is the day and month ("0403"), not a year, yet AVFoundation reports it
+                    // as the creation date; read as a year it gave 403, which a tag save then wrote to the
+                    // file. The year comes from TYER below.
+                    if item.identifier?.rawValue != "id3/TDAT",
+                       let yearString = item.stringValue, let year = Int(yearString.prefix(4)) {
                         track.year = year
                     }
                 case AVMetadataKey.commonKeyPublisher.rawValue:
@@ -120,13 +131,19 @@ enum LibraryMetadataReader {
         // Track/disc numbers aren't common keys either: FLAC/OGG store Vorbis
         // "TRACKNUMBER"/"DISCNUMBER" (value often "1/10"), M4A uses "trkn"/"disk", ID3 uses
         // TRCK/TPOS (already handled above). Without this, FLAC tracks come back with no
-        // track number and lose their album ordering.
-        if track.trackNumber == nil || track.discNumber == nil {
+        // track number and lose their album ordering. M4A's year, "©day", has no common key
+        // either, so an M4A came back with no year from any tagger (#361).
+        if track.trackNumber == nil || track.discNumber == nil || track.year == nil {
             func leadingInt(_ item: AVMetadataItem) -> Int? {
                 if let s = item.stringValue,
                    let first = s.split(whereSeparator: { !$0.isNumber }).first,
                    let n = Int(first) {
                     return n
+                }
+                // M4A's "trkn" and "disk" are binary: two reserved bytes, then the number (UInt16).
+                if let data = item.dataValue, data.count >= 4 {
+                    let bytes = [UInt8](data)
+                    return Int(bytes[2]) << 8 | Int(bytes[3])
                 }
                 return item.numberValue?.intValue
             }
@@ -137,6 +154,9 @@ enum LibraryMetadataReader {
                         track.trackNumber = leadingInt(item)
                     } else if track.discNumber == nil, k.contains("discnumber") || k.contains("disk") {
                         track.discNumber = leadingInt(item)
+                    } else if track.year == nil, item.identifier == .iTunesMetadataReleaseDate,
+                              let year = item.stringValue.flatMap({ Int($0.prefix(4)) }) {
+                        track.year = year
                     }
                 }
             }

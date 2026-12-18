@@ -1,5 +1,5 @@
 {
-  "originHash" : "d3b9e225cbf3475f5572d87968f356b39efa9ac70776a9505464d7bd8d044900",
+  "originHash" : "d2b25ed240a842c9fbc9817fcfbcb794f66c4809fefcf540c0fcea296989181d",
   "pins" : [
     {
       "identity" : "audiostreaming",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "a729ee28fece29d80a749419d96df0693200f124",
         "version" : "1.4.4"
+      }
+    },
+    {
+      "identity" : "cxxtaglib",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sbooth/CXXTagLib.git",
+      "state" : {
+        "revision" : "9e499ea0a69d107791ac0a2fe9d6a59cf401c6f9",
+        "version" : "2.3.2"
       }
     },
     {

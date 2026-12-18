@@ -506,6 +506,9 @@ class MediaLibrary {
     /// Watch folders for automatic scanning (guarded by dataQueue)
     private var watchFolders: [URL] = []
 
+    /// Rescans what changes in the watch folders; told the folder list wherever it changes.
+    private let folderMonitor = WatchFolderMonitor(rescan: MediaLibrary.rescanChangedFolders)
+
     /// All local video files (movies) (guarded by dataQueue)
     private var movies: [LocalVideo] = []
 
@@ -698,6 +701,8 @@ class MediaLibrary {
         var didAdd = false
         var result: LibraryTrack?
         
+        // The store insert happens under the same lock as the memory publish: a rating set in between
+        // would otherwise update memory and match no stored row, and the insert would store nil.
         dataQueue.sync {
             if let existing = tracksByPath[path] {
                 result = existing
@@ -711,10 +716,10 @@ class MediaLibrary {
             }
             result = track
             didAdd = true
+            store.upsertTrack(track, sig: signature)
         }
         
         if didAdd {
-            store.upsertTrack(track, sig: signature)
             notifyChange()
         }
 
@@ -952,8 +957,10 @@ class MediaLibrary {
         }
     }
 
-    /// Update a track's metadata in the library (in-app only, no file write-back)
-    func updateTrack(_ track: LibraryTrack) {
+    /// Update a track's metadata in the library (in-app only, no file write-back). False when the
+    /// track is no longer in the library (removed while its editor was open): nothing is saved.
+    @discardableResult
+    func updateTrack(_ track: LibraryTrack) -> Bool {
         var normalizedTrack = track
         normalizedTrack.rebuildArtistRoles()
         var sig: FileScanSignature?
@@ -976,7 +983,7 @@ class MediaLibrary {
             // In-memory miss: browser edit panels can be opened before the cache loads a track.
             // Only append and persist if the row still exists in the DB — this prevents an editor
             // saving a stale snapshot from recreating a row that was deleted since the panel opened.
-            guard store.track(forURL: normalizedTrack.url) != nil else { return }
+            guard store.track(forURL: normalizedTrack.url) != nil else { return false }
             dataQueue.sync {
                 tracks.append(normalizedTrack)
                 tracksByPath[normalizedTrack.url.path] = normalizedTrack
@@ -986,10 +993,12 @@ class MediaLibrary {
         }
         store.upsertTrack(normalizedTrack, sig: sig)
         notifyChange()
+        return true
     }
 
-    /// Update a movie's metadata in the library (in-app only, no file write-back)
-    func updateMovie(_ movie: LocalVideo) {
+    /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone.
+    @discardableResult
+    func updateMovie(_ movie: LocalVideo) -> Bool {
         var sig: FileScanSignature?
         var didUpdate = false
         dataQueue.sync {
@@ -1000,10 +1009,12 @@ class MediaLibrary {
             didUpdate = true
         }
         if didUpdate { store.upsertMovie(movie, sig: sig); notifyChange() }
+        return didUpdate
     }
 
-    /// Update an episode's metadata in the library (in-app only, no file write-back)
-    func updateEpisode(_ episode: LocalEpisode) {
+    /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone.
+    @discardableResult
+    func updateEpisode(_ episode: LocalEpisode) -> Bool {
         var sig: FileScanSignature?
         var didUpdate = false
         dataQueue.sync {
@@ -1015,6 +1026,7 @@ class MediaLibrary {
             didUpdate = true
         }
         if didUpdate { store.upsertEpisode(episode, sig: sig); notifyChange() }
+        return didUpdate
     }
 
     /// Remove a movie from the library (file is not deleted)
@@ -1087,6 +1099,12 @@ class MediaLibrary {
         normalizedWatchFolderURL(url).path
     }
 
+    /// Whether a directory (or a link to one) is at `path`.
+    static func isExistingDirectory(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
     /// Whether a file path is in (or equals) a folder path.
     static func isPath(_ filePath: String, insideFolderPath folderPath: String) -> Bool {
         if folderPath == "/" { return true }
@@ -1096,6 +1114,50 @@ class MediaLibrary {
     /// Whether a file path is inside any folder path in the provided list.
     static func isPath(_ filePath: String, insideAnyFolderPaths folderPaths: [String]) -> Bool {
         folderPaths.contains { isPath(filePath, insideFolderPath: $0) }
+    }
+
+    /// The watch folders' paths as scan rows carry them: the stored form and the real path. `realPath`
+    /// touches the filesystem (slow on an offline share), so call this outside `dataQueue`, never inside it.
+    private func watchFolderPaths() -> [String] {
+        watchFoldersSnapshot.flatMap { [$0.path, WatchFolderMonitor.realPath($0.path)] }
+    }
+
+    /// Whether a scan may still commit `path`. A file under a watch folder the scan started with commits
+    /// only while a watch folder still holds it, so a folder removed mid-scan gets no rows back. A folder
+    /// the library never watched (AIMP's Add files or folders scan) is not gated: `watchedAtStart` does not hold it.
+    static func mayCommit(_ path: String, watchedAtStart: [String], watchedNow: [String]) -> Bool {
+        !isPath(path, insideAnyFolderPaths: watchedAtStart) || isPath(path, insideAnyFolderPaths: watchedNow)
+    }
+
+    /// The folders whose rows a scan may clean, judged per watch root: a root with nothing discovered
+    /// inside it (under any of its forms) keeps its rows (an unmounted share is an empty mount point, and a
+    /// root emptied on purpose is not cleaned), whatever another root in the same scan found. Other folders
+    /// are kept as given. `watchRoots` holds each watch root's forms (stored and real) as one group.
+    static func foldersToClean(_ folders: Set<String>, watchRoots: [[String]], discoveredPaths: Set<String>) -> [String] {
+        folders.filter { folder in
+            guard let forms = watchRoots.first(where: { $0.contains(folder) }) else { return true }
+            return forms.contains { form in discoveredPaths.contains { isPath($0, insideFolderPath: form) } }
+        }
+    }
+
+    /// The watch-root forms whose subtrees keep their rows: a root with nothing discovered inside it (an
+    /// unmounted share is an empty mount point). A cleaned folder that is a strict ancestor of such a root
+    /// must not reach its rows (`/Music` over an empty `/Music/Share`), so `isCleanableRow` keeps them. A
+    /// nested root that has files is not protected, so a rescan of its parent still cleans what is gone there.
+    static func protectedWatchRoots(_ watchRoots: [[String]], discoveredPaths: Set<String>) -> [String] {
+        watchRoots.filter { forms in
+            !forms.contains { form in discoveredPaths.contains { isPath($0, insideFolderPath: form) } }
+        }.flatMap { $0 }
+    }
+
+    /// Whether a row under a cleaned folder may be removed. A row inside a protected watch root is kept when
+    /// the folder reaching it strictly contains that root. A folder cleaned from inside the root still cleans it.
+    static func isCleanableRow(_ path: String, cleanFolders: [String], protectedRoots: [String]) -> Bool {
+        cleanFolders.contains { folder in
+            isPath(path, insideFolderPath: folder) && !protectedRoots.contains { root in
+                root != folder && isPath(root, insideFolderPath: folder) && isPath(path, insideFolderPath: root)
+            }
+        }
     }
 
     /// Folder-removal policy for path-level cleanup.
@@ -1125,6 +1187,7 @@ class MediaLibrary {
         if didAdd {
             NSLog("MediaLibrary: Added watch folder: %@", normalized.path)
             store.insertWatchFolder(normalized)
+            folderMonitor.watch(watchFoldersSnapshot)
         }
     }
     
@@ -1199,6 +1262,7 @@ class MediaLibrary {
               removedFolderPath, plan.trackURLs.count, plan.movieURLs.count, plan.episodeURLs.count,
               plan.playlistURLs.count)
         store.deleteWatchFolder(removedFolderPath)
+        folderMonitor.watch(watchFoldersSnapshot)
         store.deleteTracks(byURLs: Array(plan.trackURLs))
         store.deleteMovies(byURLs: Array(plan.movieURLs))
         store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
@@ -1354,7 +1418,7 @@ class MediaLibrary {
         NotificationCenter.default.post(name: Self.scanProgressNotification, object: 0.0)
     }
 
-    private func importMedia(
+    func importMedia(
         urls: [URL],
         recursiveDirectories: Bool,
         includeVideo: Bool,
@@ -1395,6 +1459,8 @@ class MediaLibrary {
 
             // Read cue-split preference for this scan
             let cueSplitOnImportEnabled = UserDefaults.standard.bool(forKey: "cueSplitOnImportEnabled")
+            // The watch folders this scan starts under: `mayCommit` drops what a folder removed mid-scan would add.
+            let watchedAtStart = isLibraryScan ? self.watchFolderPaths() : []
 
             // Stream discovery: process audio in 500-file batches as the enumerator yields them.
             // Tracks appear in the library immediately rather than waiting for full enumeration.
@@ -1411,8 +1477,9 @@ class MediaLibrary {
                 discoveredPaths.formUnion(audioBatch.map(\.path))
 
                 var batchAdded: [(track: LibraryTrack, sig: FileScanSignature?)] = []
+                let watchedNow = self.watchFolderPaths()
                 self.dataQueue.sync {
-                    for file in audioBatch {
+                    for file in audioBatch where Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: watchedNow) {
                         let signature = self.signature(for: file)
                         if self.tracksByPath[file.path] == nil {
                             let track = self.makeFastTrack(from: file)
@@ -1495,8 +1562,9 @@ class MediaLibrary {
                 }
                 if !splitFiles.isEmpty {
                     var splitAdded: [(track: LibraryTrack, sig: FileScanSignature?)] = []
+                    let watchedNow = self.watchFolderPaths()
                     self.dataQueue.sync {
-                        for file in splitFiles {
+                        for file in splitFiles where Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: watchedNow) {
                             guard self.tracksByPath[file.path] == nil else { continue }
                             let signature = self.signature(for: file)
                             let track = self.makeFastTrack(from: file)
@@ -1521,35 +1589,31 @@ class MediaLibrary {
             discoveredPaths.formUnion(discovery.videoFiles.map(\.path))
             discoveredPaths.formUnion(discovery.playlistFiles.map(\.path))
             // Do NOT add cue files to discovered paths — they are never imported as tracks or playlists
-            let cleanFolderPathSet = Set(cleanMissingFolderPaths)
-            let cleanFolderPaths = Array(cleanFolderPathSet)
+            // Each folder's real path too: discovery reports real paths, so under a symlinked
+            // root (`/tmp`) a deleted file never matched the folder and was never cleaned (#361).
+            // Only folders that exist now are cleaned: a folder that has gone (an unmounted share) is no
+            // evidence that its rows are stale, and cleanup is gated per folder, so a healthy root cannot
+            // authorise cleanup of another root that went away mid-scan.
+            let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(WatchFolderMonitor.realPath))
+                .filter(Self.isExistingDirectory)
+            let watchRootForms = self.watchFoldersSnapshot.map { [$0.path, WatchFolderMonitor.realPath($0.path)] }
+            let cleanFolderPaths = Self.foldersToClean(cleanFolderPathSet, watchRoots: watchRootForms, discoveredPaths: discoveredPaths)
+            // A protected (empty) watch root's rows stay, even under a cleaned ancestor (`isCleanableRow`).
+            let protectedRoots = Self.protectedWatchRoots(watchRootForms, discoveredPaths: discoveredPaths)
 
-            // Safety guard: if discovery found nothing at all but folders previously had content,
-            // the volume is likely unreachable (NAS offline, SMB mount stale, etc.). Skip cleanup
-            // to avoid wiping the entire library on a transient network failure.
-            // Use url.path directly — normalizedPath() calls standardizedFileURL which hits the
-            // filesystem per-file and holds dataQueue for seconds on network volumes, deadlocking
-            // the main thread. cleanFolderPaths are already normalized at the call site.
-            let existingCountInFolders: Int = self.dataQueue.sync {
-                guard !cleanFolderPaths.isEmpty else { return 0 }
-                let trackCount = self.tracks.filter { Self.isPath($0.url.path, insideAnyFolderPaths: cleanFolderPaths) }.count
-                let movieCount = self.movies.filter { Self.isPath($0.url.path, insideAnyFolderPaths: cleanFolderPaths) }.count
-                let episodeCount = self.episodes.filter { Self.isPath($0.url.path, insideAnyFolderPaths: cleanFolderPaths) }.count
-                let playlistCount = self.playlists.filter { Self.isPath($0.url.path, insideAnyFolderPaths: cleanFolderPaths) }.count
-                return trackCount + movieCount + episodeCount + playlistCount
+            // Cleanup is skipped when discovery could not read part of the tree (evidence of absence is
+            // missing). A watch root with nothing discovered in it is left out per root (`foldersToClean`).
+            if discovery.unreadable {
+                NSLog("MediaLibrary: Skipping cleanup (unreadable folder)")
             }
-            if discoveredPaths.isEmpty && existingCountInFolders > 0 {
-                NSLog("MediaLibrary: Scan returned 0 files but folders had %d existing entries — skipping cleanup (volume may be unreachable)", existingCountInFolders)
-                // Still need to finish scan bookkeeping below, just without removing anything.
-            }
-            let skipCleanup = discoveredPaths.isEmpty && existingCountInFolders > 0
 
             // Cleanup pass: remove stale files from watched folders (runs after full discovery
             // so discoveredPaths is complete). New tracks already visible from streaming above.
+            let watchedAtCommit = self.watchFolderPaths()
             self.dataQueue.sync {
-                if !cleanFolderPathSet.isEmpty && !skipCleanup {
+                if !cleanFolderPaths.isEmpty && !discovery.unreadable {
                     self.tracks.removeAll { track in
-                        guard Self.isPath(track.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(track.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(track.url.path) else { return false }
                         self.tracksByPath.removeValue(forKey: track.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: track.url.path)
@@ -1558,7 +1622,7 @@ class MediaLibrary {
                         return true
                     }
                     self.movies.removeAll { movie in
-                        guard Self.isPath(movie.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(movie.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(movie.url.path) else { return false }
                         self.moviesByPath.removeValue(forKey: movie.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: movie.url.path)
@@ -1567,7 +1631,7 @@ class MediaLibrary {
                         return true
                     }
                     self.episodes.removeAll { episode in
-                        guard Self.isPath(episode.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(episode.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(episode.url.path) else { return false }
                         self.episodesByPath.removeValue(forKey: episode.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: episode.url.path)
@@ -1576,7 +1640,7 @@ class MediaLibrary {
                         return true
                     }
                     self.playlists.removeAll { playlist in
-                        guard Self.isPath(playlist.url.path, insideAnyFolderPaths: cleanFolderPaths),
+                        guard Self.isCleanableRow(playlist.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(playlist.url.path) else { return false }
                         self.playlistsByPath.removeValue(forKey: playlist.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: playlist.url.path)
@@ -1586,7 +1650,7 @@ class MediaLibrary {
                     }
                 }
 
-                for file in discovery.videoFiles {
+                for file in discovery.videoFiles where Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: watchedAtCommit) {
                     let signature = self.signature(for: file)
                     let hasVideoEntry = self.moviesByPath[file.path] != nil || self.episodesByPath[file.path] != nil
                     if hasVideoEntry && self.scanSignaturesByPath[file.path] == signature {
@@ -1614,7 +1678,7 @@ class MediaLibrary {
                 // Watch folders are normalized on add and load, so url.path matches them. A folder
                 // removed while this scan ran must not bring its playlists back. Explicit imports
                 // (addPlaylistFiles, not a library scan) are outside any watch folder and kept.
-                let watchedFolderPaths = self.watchFolders.map(\.path)
+                let watchedFolderPaths = watchedAtCommit
                 var playlistsToUpsert: [(playlist: LocalPlaylist, sig: FileScanSignature?)] = []
                 for file in discovery.playlistFiles {
                     if isLibraryScan, !Self.isPath(file.path, insideAnyFolderPaths: watchedFolderPaths) {
@@ -1689,8 +1753,12 @@ class MediaLibrary {
             var didVideoMutate = false
             for file in videoRescanTasks {
                 if isLibraryScan, self.scanGeneration != generation { break }
-                self.scanVideoFile(at: file.url, signature: self.signature(for: file))
-                didVideoMutate = true
+                // Checked before each video: a watch folder removed while this queue waited commits nothing.
+                // Resolved here, outside dataQueue, since watchFolderPaths touches the filesystem.
+                if !isLibraryScan || Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: self.watchFolderPaths()) {
+                    self.scanVideoFile(at: file.url, signature: self.signature(for: file))
+                    didVideoMutate = true
+                }
                 markProcessed(1)
             }
 
@@ -1710,14 +1778,18 @@ class MediaLibrary {
                 didMetadataMutate = true
                 // Update dict (O(1) per track) — skip the O(N) firstIndex array scan here.
                 // The tracks array is synced in a single O(N) pass after metadataGroup.wait().
+                var committed: [(track: LibraryTrack, signature: FileScanSignature)] = []
+                let watchedNow = self.watchFolderPaths()
                 self.dataQueue.sync {
-                    for result in batch {
+                    for result in batch where Self.mayCommit(result.track.url.path, watchedAtStart: watchedAtStart, watchedNow: watchedNow) {
                         let path = result.track.url.path
                         self.tracksByPath[path] = result.track
                         self.scanSignaturesByPath[path] = result.signature
+                        committed.append(result)
                     }
                 }
-                let dbBatch = batch.map { (track: $0.track, sig: Optional($0.signature)) }
+                guard !committed.isEmpty else { return }
+                let dbBatch = committed.map { (track: $0.track, sig: Optional($0.signature)) }
                 self.store.upsertTracks(dbBatch)
                 NSLog("MediaLibrary: Flushed %d enriched tracks to DB", batch.count)
                 self.notifyChangeCoalesced()
@@ -1943,6 +2015,14 @@ class MediaLibrary {
 
     /// Scan a single video file, classify it as a movie or TV episode, and add it to the library.
     /// Classification priority: iTunes TV atoms → SxxExx filename pattern → parent "Season N" folder → movie.
+    /// The iTunes TV atoms: tvsh (show), tvsn (season), tves (episode number), tven (episode title). An atom's
+    /// key is its four-char code as a number, so they are matched by identifier.
+    static func iTunesTVFields(_ items: [AVMetadataItem]) -> (show: String?, season: Int?, episode: Int?, episodeTitle: String?) {
+        func value(_ atom: String) -> AVMetadataItem? { items.first { $0.identifier?.rawValue == "itsk/" + atom } }
+        return (value("tvsh")?.stringValue, value("tvsn")?.numberValue?.intValue,
+                value("tves")?.numberValue?.intValue, value("tven")?.stringValue)
+    }
+
     private func scanVideoFile(at url: URL, signature: FileScanSignature? = nil) {
         let path = url.path
 
@@ -1979,17 +2059,11 @@ class MediaLibrary {
             }
         }
 
-        // iTunes TV atoms: tvsh (show), tvsn (season), tves (episode number), tven (episode title)
-        for item in asset.metadata(forFormat: .iTunesMetadata) {
-            guard let key = item.key as? String else { continue }
-            switch key {
-            case "tvsh": tvShowName = item.stringValue
-            case "tvsn": tvSeasonNumber = item.numberValue?.intValue
-            case "tves": tvEpisodeNumber = item.numberValue?.intValue
-            case "tven": if titleFromMetadata == nil { titleFromMetadata = item.stringValue }
-            default: break
-            }
-        }
+        let tv = Self.iTunesTVFields(asset.metadata(forFormat: .iTunesMetadata))
+        tvShowName = tv.show
+        tvSeasonNumber = tv.season
+        tvEpisodeNumber = tv.episode
+        if titleFromMetadata == nil { titleFromMetadata = tv.episodeTitle }
 
         let filename = url.deletingPathExtension().lastPathComponent
 
@@ -2093,6 +2167,7 @@ class MediaLibrary {
             albumRatings = loadedAlbumRatings
             artistRatings = loadedArtistRatings
         }
+        folderMonitor.watch(normalizedWatchFolders)
         dataQueue.sync {
             tracks = loadedTracks
             watchFolders = normalizedWatchFolders

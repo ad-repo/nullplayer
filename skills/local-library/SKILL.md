@@ -448,6 +448,78 @@ running scan). Names sort in Finder's order through `LibraryTextSorter` with art
 (#543), and a symlinked folder is skipped by asking the item itself (`isSymbolicLinkKey`) — comparing
 resolved paths dropped every folder under a symlinked root such as `/tmp`.
 
+A file the library has not scanned yet (the watcher's few seconds, or a share changed from another
+computer) is still listed, as a placeholder `LibraryTrack(url:)` with no tags and an id the library
+does not know. A row action that needs the library's row (Edit Tags, See Tags, Rate, Start Track
+Radio) goes through `LibraryBrowserActions.imported(_:)`, which is `MediaLibrary.addTrack(url:)`: it
+returns the scanned row, or imports the file with its tags. Acting on the placeholder itself is
+#361: Edit Tags refused to save, Rate did nothing.
+
+### Watch-folder monitor
+`Data/Models/WatchFolderMonitor.swift`: one FSEvents stream over every watch folder (3 s latency, so
+a Finder copy of an album is one burst). `MediaLibrary` re-arms it wherever the folder list changes:
+`loadLibrary` (launch, restore, relocation), `addWatchFolder`, `removeWatchFolder`; `watch` runs the stream's
+start synchronously, so events after it returns are seen. The rescan callback is
+`MediaLibrary.rescanChangedFolders` (`MediaLibrary+WatchFolderRescan.swift`). Each burst
+rescans the deepest existing directory of each change, recursively, through `importMedia` with that
+directory as its cleanup path: a deleted folder is cleaned by rescanning its parent. A root that is not present is
+skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s. A batch is checked against the roots at each attempt (on
+the monitor queue, never main, and again on the retry): a folder under a watch root removed since it was queued is dropped, and the
+rest of the batch still rescans. FSEvents does not see changes made to a share from another computer; Rescan still covers those.
+
+**Cleanup authority** (`importMedia`): only folders that exist at cleanup time are cleaned. Cleanup is
+judged per **watch root** (`MediaLibrary.foldersToClean`): a root with no discovered media or playlist file
+inside it keeps its rows, whatever another root in the same scan found, because an unmounted volume is an
+empty mount point (a `cover.jpg` alone does not count). Watch roots may nest (`/Music` and `/Music/Share`), so a
+protected root's subtree is also kept from a cleaned ancestor (`MediaLibrary.isCleanableRow`): an empty `/Music/Share`
+keeps its rows while `/Music` is cleaned. Only an empty nested root is protected (`protectedWatchRoots`): a nested root
+that still has files is cleaned through a rescan of its parent like any subfolder. An ordinary emptied subfolder that is not a watch root is still cleaned. Cleanup is skipped entirely when discovery could not
+read part of the tree (`LocalFileDiscoveryResult.unreadable`: an unlistable folder or an unreadable subfolder
+is no evidence that its files are gone). An emptied subfolder under a present root is genuinely empty, so its
+rows are cleaned. The consequence: a watch root with no media or playlist file left is not cleaned by a rescan;
+use Rescan after restoring a file, or remove the folder.
+
+**Commits during a scan** (`MediaLibrary.mayCommit`): a library scan of a watch folder that is removed while
+it runs commits nothing for that folder (discovery, the split pass, the metadata commits, and each queued video
+before its scan starts, all check it). The one window left: a video already being probed when its folder is removed
+still stores its row, since `scanVideoFile` does not re-check at its commit. An Add Folder scan is gated too, because
+it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
+the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only
+playlists inside a watch root).
+Roots and changes are compared as real paths (`WatchFolderMonitor.realPath`, `realpath(3)`): a stored watch
+folder is in its `resolvingSymlinksInPath` form, which turns `/private/tmp` into `/tmp`, while FSEvents
+and discovery report `/private/tmp`. For the same reason `importMedia`'s cleanup matches rows against
+each folder's real path as well as its stored form; without it Rescan never cleaned a deleted file
+under a symlinked root.
+
+### Tags in files
+`Data/Models/FileTags.swift` is the app's one tag reader/writer for files: TagLib's C API
+(`import taglib_c`, from `sbooth/CXXTagLib`, LGPL-2.1, compiled in). Keys are TagLib property names.
+A write edits a hidden copy beside the file and swaps it in with `replaceItemAt`, so a failure never
+leaves a half-written file. On APFS the copy is a clone (measured: a 2 GB file in 0.000 s, no space
+used); on a volume that cannot clone (an SMB share, HFS+, exFAT) it is a full copy, so a movie's tag
+save there takes as long as copying the movie. The cue splitter's per-track write is `inPlace`: the track was just cut
+by ffmpeg into the split's staging folder and is deleted on failure, so it skips the copy. A transaction
+on one file (read, changes, copy, save, replace) runs under that file's lock, keyed by its resolved path, so two
+saves of one file cannot interleave. The lock comes from one entry point, `FileTags.withFileLock`: the batch
+`FileTags.write(_:done:)` loop and `RipFileTags.write` (rip, recording and AIMP tag saves) both call it, and the
+single-file writer `FileTags.write(_:to:)` never takes it, since `NSLock` is not recursive. A batch edit whose file
+cannot be read (`read` returns nil) is a failure, not an empty tag set; a readable untagged file still reads as `[:]`. A symbolic link is resolved first: the target is written and the link stays a link.
+A replace is refused if the file changed on disk since the copy was made. A movie's write still copies the whole
+file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
+and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the
+file first so `updateTrack` records its new signature and the watcher's rescan skips it; the alert says what the library took, since `updateTrack`/`updateMovie`/`updateEpisode` return false for a row removed while its editor was open), the
+rip/recording tag dialog (`RipFileTags`; AIMP's recordings and its Edit Tags on a file the library
+lacks open it too), and the cue splitter's per-track tags. The library panels write
+`FileTags.changes`, computed against the file's own tags at write time: every filled-in field the
+file does not already hold (so a field earlier saved to the library only catches up), and a removal
+only for a field this edit cleared, because the reader does not fill every field (an MP3 comment,
+Discogs and MusicBrainz IDs) and an empty form field must not clear the file's own value. A file's
+`2026-03-04` already holds the year 2026 and its `3/9` the track 3, so neither is cut short, and a
+track or disc number written alone keeps the file's total. A read-only file is refused, not replaced. `LibraryMetadataReader` reads M4A's year (`©day`) and binary `trkn`/`disk`, which it missed
+for every M4A before #361. Tests: `FileTagsTests` (MP3, M4A and FLAC round trips through the
+library's own reader), `CueAlbumSplitterTests.testSplitTracksAreTaggedFromTheCueAndTheSourceTags`.
+
 Column rows lay out their cells through `LibraryColumnVisibility.cellFrames`, in the list painter both
 browsers share (`LibraryBrowserListPainter.drawCells`): a title indents from the leading pad as a plain row does, and only by what the cells
 before it leave short of its depth; an artist or album row under track columns spans the empty `#` cell.

@@ -1,13 +1,13 @@
 import AppKit
 
-/// Edits a finished rip's tags and saves them into the file itself (`RipFileTags`), before the
-/// rip is split or added to the library. `onClose` runs once, after Save or Cancel. `accessory` is an
+/// Edits a file's own tags and saves them into the file (`RipFileTags`, over `FileTags`): a finished
+/// rip's or AIMP recording's, before it is split or added to the library, or a playing file the
+/// library does not have, from AIMP's tag editor. `onClose` runs once, after Save or Cancel. `accessory` is an
 /// optional view shown above the buttons (a recording's Add to Library checkbox), and `onSaved` runs
 /// after the tags are written.
 final class RipTagsPanel: NSPanel {
     var onClose: (() -> Void)?
     private let file: URL
-    private let jobID: String
     private let onSaved: ((URL) -> Void)?
     private var fields: [String: NSTextField] = [:]
     private let saveButton = NSButton(title: "Save", target: nil, action: nil)
@@ -18,9 +18,8 @@ final class RipTagsPanel: NSPanel {
     /// Open panels, kept alive until they close.
     private static var open: Set<RipTagsPanel> = []
 
-    init(file: URL, jobID: String, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
+    init(file: URL, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
         self.file = file
-        self.jobID = jobID
         self.accessory = accessory
         self.onSaved = onSaved
         super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
@@ -28,11 +27,11 @@ final class RipTagsPanel: NSPanel {
         title = "Edit Tags: \(file.lastPathComponent)"
         isReleasedWhenClosed = false
         buildUI()
-        // ffprobe runs off the main thread; Save waits until the fields are filled, and stays off
+        // The tags are read off the main thread; Save waits until the fields are filled, and stays off
         // if they could not be read.
         saveButton.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let tags = RipFileTags.read(file)
+            let tags = FileTags.read(file)
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard let tags else {
@@ -91,11 +90,11 @@ final class RipTagsPanel: NSPanel {
         let tags = fields.mapValues { $0.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
         saveButton.isEnabled = false
         saving = true
-        let file = file, jobID = jobID
+        let file = file
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let error: Error?
             do { try RipFileTags.write(tags, to: file); error = nil } catch let e { error = e }
-            StreamRipper.log(jobID, error.map { "tag save failed: \($0.localizedDescription)" } ?? "tags saved")
+            if let error { NSLog("RipTagsPanel: tag save failed: %@", StreamRipper.redacted(error.localizedDescription)) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.saving = false

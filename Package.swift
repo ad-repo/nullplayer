@@ -51,6 +51,8 @@ let package = Package(
         .package(url: "https://github.com/dimitris-c/AudioStreaming.git", from: "1.4.0"),
         // Lightweight HTTP server for local file casting
         .package(url: "https://github.com/swhitty/FlyingFox.git", from: "0.16.0"),
+        // TagLib (LGPL-2.1), built from source: reads and writes a file's own tags (FileTags)
+        .package(url: "https://github.com/sbooth/CXXTagLib.git", .upToNextMinor(from: "2.3.2")),
     ],
     targets: [
         .target(
@@ -307,6 +309,7 @@ let package = Package(
                 "CProjectM",
                 "CAubio",
                 "FlyingFox",
+                .product(name: "taglib", package: "CXXTagLib"),
             ],
             path: "Sources/NullPlayer",
             resources: [

@@ -50,9 +50,39 @@
 - **Rate albums and tracks from the album screen.** An album opened in Flow or Tiles shows stars for
   the album and each track: click one to rate, the current one to clear. **‹ Artists** beside ‹ Back
   goes straight back to the artist list, and right-clicking a cover gives **Open in Art Window**.
+- **New: Write tags to file.** Edit Tags, Edit Album Tags and a movie's or episode's Edit Tags have
+  a **Write tags to file** checkbox: ticked, your changes are saved into the file itself, where other
+  apps read them, as well as in the library. The file ends up matching the panel; a tag NullPlayer
+  does not read, such as an MP3's comment or a track total, is kept. A full date is kept only while
+  its year is unchanged (#361).
+- **New: watch folders are watched.** A file added, changed or removed in a watch folder in Finder
+  or another app reaches the library within seconds, with no rescan. A watch folder that comes back
+  empty is not cleaned by a rescan, since an unmounted volume looks the same (#361).
+- **One tag writer everywhere.** The tag dialog after a Stream Ripper rip or an AIMP recording, the
+  cue album splitter, and AIMP's tag editor now write tags with TagLib, as Edit Tags does: no ffmpeg
+  needed to tag a file, and an Ogg file's cover survives a tag edit. AIMP's tag editor on a playing
+  file the library does not have opens that file's own tags, instead of a read-only info sheet (#361).
+  A cue album backed by a raw `.aac` file now splits to FLAC: raw AAC holds no tags, so its split
+  tracks came out untagged.
 
 ### Fixes
 
+- **A TV episode's show, season and episode number are read from the file.** They used to come only from the filename, so an episode whose tags were edited with Write tags to file on went back to the filename's show and season the next time the library re-read it (#361).
+- **An MP3's year is read correctly from a full ID3v2.3 date.** A date such as 2018-03-04 is
+  stored as a year and a day-month pair, and the library took the day-month ("0403") as the year,
+  showing 403. A file changed in another app also now gets its new year, album artist and track
+  numbers on the next scan, instead of keeping the old ones (#361).
+- **Saving tags no longer collapses the Library Browser.** The folders, artists, albums and shows
+  you had open stay open after Edit Tags or Edit Album Tags.
+- **Edit Tags, See Tags, Rate and Start Track Radio work on a file the library has not scanned yet.**
+  A file copied into a watch folder in Finder shows in the Folders tab before a rescan; Edit Tags on
+  it used to refuse to save ("Track No Longer in Library"), See Tags showed only its file name, and
+  Rate did nothing. The file is now added to the library, with its tags, when you use one of these (#361).
+- **Rescan removes deleted files under a folder reached through a symlink.** A watch folder whose
+  path runs through a symlink (as `/tmp` does to `/private/tmp`) kept the rows of files deleted from
+  it, because the paths were compared in two different forms (#361).
+- **The library reads an M4A's year, track and disc number.** They were missed in every M4A, from
+  any tagger: AVFoundation gives the year no common key and the numbers as binary data (#361).
 - **Cmd+Z, Cmd+C and Cmd+V no longer skip, pause and stop.** A key pressed with Command, Option or
   Control held is no longer read as a player key in the main window, in Classic, Modern, Audion and
   Sonique (#1006).

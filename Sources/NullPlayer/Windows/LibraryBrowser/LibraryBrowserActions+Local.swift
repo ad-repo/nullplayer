@@ -9,17 +9,46 @@ import UniformTypeIdentifiers
 /// reload picks it up, so nothing here reloads the rows itself.
 extension LibraryBrowserActions {
 
+    /// The library's own row for `track`. A Folders-tab row for a file the library has not scanned
+    /// (copied into a watch folder in Finder, say) is a placeholder built from its URL alone: no tags,
+    /// and an id the library does not know, so editing, rating or seeding radio from it did nothing
+    /// (#361). Importing the file reads its tags; a scanned track comes back as it is. Reads the file,
+    /// so it is off main unless the caller is already off main.
+    nonisolated static func imported(_ track: LibraryTrack) -> LibraryTrack {
+        MediaLibrary.shared.addTrack(url: track.url) ?? track
+    }
+
+    /// Runs `body` on main with the library's row for `track`: a row the library has is used as it
+    /// is, and an unscanned file is imported on a background queue first.
+    private func withLibraryRow(_ track: LibraryTrack, _ body: @escaping @MainActor (LibraryTrack) -> Void) {
+        if let known = MediaLibrary.shared.findTrack(byURL: track.url) { return body(known) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let row = Self.imported(track)
+            DispatchQueue.main.async { MainActor.assumeIsolated { body(row) } }
+        }
+    }
+
     // MARK: - Tags
 
     func showTags(_ track: LibraryTrack) {
-        let panel = TagsPanel(track: track)
-        present(panel) { panel.show() }
+        let kind = ObjectIdentifier(TagsPanel.self)
+        let request = nextTagRequest(kind)
+        withLibraryRow(track) { row in
+            guard self.tagRequests[kind] == request else { return }
+            let panel = TagsPanel(track: row)
+            self.present(panel) { panel.show() }
+        }
     }
 
     func editTags(_ track: LibraryTrack) {
-        let panel = EditTagsPanel(track: track)
-        panel.onSave = { [weak model] in model?.reloadLocalBrowserAfterMetadataEdit() }
-        present(panel) { panel.show() }
+        let kind = ObjectIdentifier(EditTagsPanel.self)
+        let request = nextTagRequest(kind)
+        withLibraryRow(track) { row in
+            guard self.tagRequests[kind] == request else { return }
+            let panel = EditTagsPanel(track: row)
+            panel.onSave = { [weak model = self.model] in model?.reloadLocalBrowserAfterMetadataEdit() }
+            self.present(panel) { panel.show() }
+        }
     }
 
     func editAlbumTags(_ album: Album) {
@@ -32,6 +61,14 @@ extension LibraryBrowserActions {
         let panel = EditVideoTagsPanel(item: video)
         panel.onSave = { [weak model] in model?.reloadLocalBrowserAfterMetadataEdit() }
         present(panel) { panel.show() }
+    }
+
+    /// Numbers a Tags request of `kind`. An import that finishes after a newer request of the same kind
+    /// must not open its panel over that one, so only the newest request opens.
+    private func nextTagRequest(_ kind: ObjectIdentifier) -> Int {
+        let request = (tagRequests[kind] ?? 0) + 1
+        tagRequests[kind] = request
+        return request
     }
 
     /// Show `panel`, closing the last one of its kind.
@@ -47,13 +84,17 @@ extension LibraryBrowserActions {
     /// The library rates on 0–10; nil clears.
     private static func libraryRating(_ stars: Int) -> Int? { stars > 0 ? stars * 2 : nil }
 
-    func rateLocalTrack(_ trackId: UUID, stars: Int) {
+    func rateLocalTrack(_ track: LibraryTrack, stars: Int) {
         let rating = Self.libraryRating(stars)
-        MediaLibrary.shared.setRating(for: trackId, rating: rating)
-        replaceRow { type in
-            guard case .localTrack(var track) = type, track.id == trackId else { return nil }
-            track.rating = rating
-            return .localTrack(track)
+        withLibraryRow(track) { row in
+            MediaLibrary.shared.setRating(for: row.id, rating: rating)
+            self.replaceRow { type in
+                // Matched by URL: an unscanned Folders row keeps a placeholder id that the import replaced.
+                guard case .localTrack(let shown) = type, shown.url == row.url else { return nil }
+                var updated = row
+                updated.rating = rating
+                return .localTrack(updated)
+            }
         }
     }
 

@@ -18,7 +18,7 @@ enum AudioRecorderUI {
             // The checkbox's setting is kept when the tags are saved, and a ticked file joins the library.
             let addToLibrary = NSButton(checkboxWithTitle: "Add to Library", target: nil, action: nil)
             addToLibrary.state = UserDefaults.standard.bool(forKey: addToLibraryKey) ? .on : .off
-            RipTagsPanel(file: file, jobID: "recording", accessory: addToLibrary) { saved in
+            RipTagsPanel(file: file, accessory: addToLibrary) { saved in
                 let adds = addToLibrary.state == .on
                 UserDefaults.standard.set(adds, forKey: addToLibraryKey)
                 if adds { MediaLibrary.shared.addTracks(urls: [saved]) }

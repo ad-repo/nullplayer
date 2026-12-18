@@ -55,7 +55,8 @@ class EditAlbumTagsPanel: NSWindow {
     private let artworkImageView = NSImageView()
     private let artworkPlaceholderLabel = NSTextField(labelWithString: "No Artwork")
     var trackFinder: (URL) -> LibraryTrack? = { MediaLibrary.shared.findTrack(byURL: $0) }
-    var trackUpdater: (LibraryTrack) -> Void = { MediaLibrary.shared.updateTrack($0) }
+    var trackUpdater: (LibraryTrack) -> Bool = { MediaLibrary.shared.updateTrack($0) }
+    private let writeToFileBox = WriteTagsToFile.checkbox()
 
     convenience init(album: Album) {
         self.init(
@@ -168,9 +169,10 @@ class EditAlbumTagsPanel: NSWindow {
 
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelClicked))
         autoTagButton = NSButton(title: "Auto-Tag", target: self, action: #selector(autoTagClicked))
-        let saveButton = NSButton(title: "Save All Tracks", target: self, action: #selector(saveClicked))
+        let saveButton = NSButton(title: "Save All Tracks", target: self, action: #selector(saveClicked(_:)))
         saveButton.keyEquivalent = "\r"
 
+        actions.addArrangedSubview(writeToFileBox)
         actions.addArrangedSubview(cancelButton)
         actions.addArrangedSubview(autoTagButton)
         actions.addArrangedSubview(saveButton)
@@ -223,32 +225,44 @@ class EditAlbumTagsPanel: NSWindow {
         grid.addRow(with: [labelView, field])
     }
 
-    @objc private func saveClicked() {
-        persistEdits()
-        onSave?()
-        close()
+    @objc private func saveClicked(_ sender: NSButton) {
+        let pairs = editsFromForm()
+        let edits = pairs.map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
+        WriteTagsToFile.save(edits, checkbox: writeToFileBox, saveButton: sender) { [self] in
+            // Each track as the library holds it now, with only the fields this save changed (from what the
+            // track held at the click), so a rating or another panel's edit made while the files were written survives.
+            let saved = persistEdits(pairs.map { pair in
+                (trackFinder(pair.new.url) ?? pair.new).withTagFields(of: pair.new, changedFrom: pair.old)
+            })
+            onSave?()
+            close()
+            return saved
+        }
     }
 
-    @discardableResult
-    func persistEdits() -> [LibraryTrack] {
+    /// Each track as the library has it now, and as the form would save it.
+    private func editsFromForm() -> [(old: LibraryTrack, new: LibraryTrack)] {
         commitPendingEdits()
         let sharedPatch = sharedPatchFromForm()
-        var savedTracks: [LibraryTrack] = []
-
-        for track in editingTracks {
+        return editingTracks.map { track in
             let currentTrack = trackFinder(track.url) ?? track
             var updated = sharedPatch.applying(to: currentTrack)
             applyDirtyClears(to: &updated)
             if let perTrack = pendingPerTrackPatches[track.id] {
                 updated = perTrack.applying(to: updated)
             }
-            trackUpdater(updated)
-            savedTracks.append(updated)
+            return (currentTrack, updated)
         }
+    }
+
+    /// Saves `savedTracks`, the edits the Save click computed and wrote to the files. False when the
+    /// library no longer has one of them.
+    private func persistEdits(_ savedTracks: [LibraryTrack]) -> Bool {
+        let allSaved = savedTracks.map(trackUpdater).allSatisfy { $0 }
         editingTracks = savedTracks
         pendingPerTrackPatches.removeAll()
         lastAppliedAutoTagCandidateID = nil
-        return savedTracks
+        return allSaved
     }
 
     /// Clears fields on `track` that the user explicitly blanked out (dirty + empty).

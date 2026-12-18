@@ -4,6 +4,7 @@ import AppKit
 /// In-app only — no file write-back.
 class EditVideoTagsPanel: NSWindow {
     private let labelColumnWidth: CGFloat = 180
+    private let writeToFileBox = WriteTagsToFile.checkbox()
 
     enum VideoItem {
         case movie(LocalVideo)
@@ -101,8 +102,9 @@ class EditVideoTagsPanel: NSWindow {
         actionRow.alignment = .centerY
         actionRow.distribution = .fill
         actionRow.spacing = 8
+        actionRow.addArrangedSubview(writeToFileBox)
         actionRow.addArrangedSubview(NSButton(title: "Cancel", target: self, action: #selector(cancelClicked)))
-        let save = NSButton(title: "Save", target: self, action: #selector(saveClicked))
+        let save = NSButton(title: "Save", target: self, action: #selector(saveClicked(_:)))
         save.keyEquivalent = "\r"
         actionRow.addArrangedSubview(save)
         cv.addSubview(actionRow)
@@ -145,22 +147,32 @@ class EditVideoTagsPanel: NSWindow {
         grid.addRow(with: [labelView, field])
     }
 
-    @objc private func saveClicked() {
+    @objc private func saveClicked(_ sender: NSButton) {
+        let edit: (url: URL, saved: [String: String], edited: [String: String])
+        let saveToLibrary: () -> Bool
         switch item {
-        case .movie(var movie):
+        case .movie(let original):
+            var movie = original
             movie.title = fields["title"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? movie.title
             movie.year = intValue("year", fallback: movie.year)
-            MediaLibrary.shared.updateMovie(movie)
+            edit = (movie.url, original.fileTags, movie.fileTags)
+            saveToLibrary = { MediaLibrary.shared.updateMovie(movie) }
 
-        case .episode(var episode):
+        case .episode(let original):
+            var episode = original
             episode.title = fields["title"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? episode.title
             episode.showTitle = fields["showTitle"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? episode.showTitle
             if let season = intValue("season", fallback: episode.seasonNumber) { episode.seasonNumber = season }
             episode.episodeNumber = intValue("episode", fallback: episode.episodeNumber)
-            MediaLibrary.shared.updateEpisode(episode)
+            edit = (episode.url, original.fileTags, episode.fileTags)
+            saveToLibrary = { MediaLibrary.shared.updateEpisode(episode) }
         }
-        onSave?()
-        close()
+        WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
+            let saved = saveToLibrary()
+            onSave?()
+            close()
+            return saved
+        }
     }
 
     @objc private func cancelClicked() {
