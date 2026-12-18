@@ -311,7 +311,9 @@ extension AIMPSkinScript {
             let c = v * saturation, x = c * (1 - Swift.abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = v - c
             let (r, g, b): (Double, Double, Double) = h < 1 ? (c, x, 0) : h < 2 ? (x, c, 0) : h < 3 ? (0, c, x)
                 : h < 4 ? (0, x, c) : h < 5 ? (x, 0, c) : (c, 0, x)
-            func byte(_ f: Double) -> Int { AIMPSkinFormat.integer(((f + m) * 255).rounded()) }
+            // Each channel held to 0–1: a saturation or value past 1 (or below 0) would carry into
+            // the next byte, `HSVToColor(0, 1, 1.5)` a dark red instead of full red.
+            func byte(_ f: Double) -> Int { AIMPSkinFormat.integer((Swift.min(1, Swift.max(0, f + m)) * 255).rounded()) }
             return Double(alpha << 24 | byte(r) << 16 | byte(g) << 8 | byte(b))
         }
     }

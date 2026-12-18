@@ -187,6 +187,11 @@ extension AIMPSkinScriptTests {
         // Red and blue keep their places: a blue (hue 240) reads as blue, not red.
         let blue = try AIMPSkinScript.Builtin.colorToHSV.call([.number(Double(0xFF00_00FF))])
         XCTAssertEqual(blue.outputs[1]?.number ?? -1, 240, accuracy: 1)
+        // A value past 1 is full, not carried into the next byte; one below 0 is black, alpha kept.
+        let bright = try AIMPSkinScript.Builtin.hsvToColor.call([.number(0), .number(1), .number(1.5)])
+        XCTAssertEqual(UInt32(bright.value.number), 0xFFFF_0000)
+        let dark = try AIMPSkinScript.Builtin.hsvToColor.call([.number(0), .number(1), .number(-0.5)])
+        XCTAssertEqual(UInt32(dark.value.number), 0xFF00_0000)
     }
 
     /// Text work is charged by the byte: a loop copying a long text over and over, each pass under
