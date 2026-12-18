@@ -9,57 +9,50 @@ extension CubeWindowController {
 
     /// Usable before cube mode is on: a choice made then is saved and used when the cube opens.
     static func cubeMenu() -> NSMenu {
-        func item(_ title: String, _ action: Selector?, target: AnyObject = CubeMenuTarget.shared,
-                  isOn: Bool = false) -> NSMenuItem {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = action == nil ? nil : target
-            if isOn { item.state = .on }
-            return item
-        }
+        let target = CubeMenuTarget.shared
 
         // A cPro skin is a `.wal` skin, so it comes from, and lands in, the same place as Modern's.
         var options = [
-            item("Get More Skins...", #selector(MenuActions.getMoreWinampModernSkins), target: MenuActions.shared),
-            item("Open Skins Folder...", #selector(MenuActions.openWinampModernSkinsFolder), target: MenuActions.shared),
+            ContextMenuBuilder.skinMenuItem("Get More Skins...", #selector(MenuActions.getMoreWinampModernSkins)),
+            ContextMenuBuilder.skinMenuItem("Open Skins Folder...", #selector(MenuActions.openWinampModernSkinsFolder)),
         ]
         let speeds = NSMenu()
         for speed in CubeIdleRotation.allCases {
-            let choice = item(speed.title, #selector(CubeMenuTarget.chooseIdleRotation(_:)),
-                              isOn: CubeState.idleRotation == speed)
+            let choice = ContextMenuBuilder.skinMenuItem(speed.title, #selector(CubeMenuTarget.chooseIdleRotation(_:)),
+                                           isOn: CubeState.idleRotation == speed, target: target)
             choice.tag = speed.rawValue
             speeds.addItem(choice)
         }
-        let idleItem = item("Idle Rotation", nil)
+        let idleItem = ContextMenuBuilder.skinMenuItem("Idle Rotation", nil)
         idleItem.submenu = speeds
         options.append(idleItem)
         if let cube = current {
-            options.append(item("Zen Mode", #selector(CubeMenuTarget.toggleZen), isOn: cube.isZen))
-            options.append(item("Center on Screen", #selector(CubeMenuTarget.centreOnScreen)))
+            options.append(ContextMenuBuilder.skinMenuItem("Zen Mode", #selector(CubeMenuTarget.toggleZen),
+                                             isOn: cube.isZen, target: target))
+            options.append(ContextMenuBuilder.skinMenuItem("Center on Screen", #selector(CubeMenuTarget.centreOnScreen),
+                                             target: target))
         }
 
         let names = CubeState.faceSkinNames
         let skins = CubeState.classicProSkins()
         // A face is a slot, not a skin, so no face is checked: the check is on its skin, one level down.
         let faces: [NSMenuItem] = skins.isEmpty ? [] : CubeFace.allCases.map { face in
-            let row = item("Face \(face.rawValue + 1): \(names[face.rawValue])", nil)
-            row.representedObject = face
+            let row = ContextMenuBuilder.skinMenuItem("Face \(face.rawValue + 1): \(names[face.rawValue])", nil,
+                                        representedObject: face)
             let choices = skins.map { skin in
-                let choice = item(skin.name, #selector(CubeMenuTarget.chooseSkin(_:)),
-                                  isOn: names[face.rawValue] == skin.name)
-                choice.representedObject = CubeMenuTarget.Choice(face: face, url: skin.archiveURL)
-                return choice
+                ContextMenuBuilder.skinMenuItem(skin.name, #selector(CubeMenuTarget.chooseSkin(_:)),
+                                  representedObject: CubeMenuTarget.Choice(face: face, url: skin.archiveURL),
+                                  isOn: names[face.rawValue] == skin.name, target: target)
             }
             let submenu = NSMenu()
-            let rows = ContextMenuBuilder.groupsSkinsAlphabetically
-                ? ContextMenuBuilder.groupedAlphabetically(choices, over: ContextMenuBuilder.groupedSkinsFlatListLimit)
-                : choices
-            rows.forEach(submenu.addItem)
+            ContextMenuBuilder.groupedRows(choices).forEach(submenu.addItem)
             row.submenu = submenu
             return row
         }
 
         let switchItem = WindowManager.shared.uiMode == .cube ? nil
-            : item("Switch to \(PlayerUIMode.cube.displayName)", #selector(CubeMenuTarget.switchToCube))
+            : ContextMenuBuilder.skinMenuItem("Switch to \(PlayerUIMode.cube.displayName)",
+                                              #selector(CubeMenuTarget.switchToCube), target: target)
         let menu = ContextMenuBuilder.buildSkinFamilyMenu(switchItem: switchItem, options: options, skins: [faces])
         menu.delegate = CubeMenuTarget.shared
         return menu
@@ -76,7 +69,7 @@ final class CubeMenuTarget: NSObject, NSMenuDelegate {
     }
 
     /// Hovering "Face N" turns a running cube to that face, so the skin is picked for a face you see.
-    /// Unlike the Viz Cube's menu, no face is checked: these rows sit where a family lists its skins.
+    /// These rows sit where a family lists its skins, so none is checked.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         guard let face = item?.representedObject as? CubeFace else { return }
         CubeWindowController.current?.turntable.turn(to: face)
