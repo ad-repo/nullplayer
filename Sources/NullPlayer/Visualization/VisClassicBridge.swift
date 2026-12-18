@@ -21,6 +21,8 @@ final class VisClassicBridge {
         case wmpEffects
         /// The Sonique navigator's visual mode screen, the same surface as WMP's slot with its own keys.
         case soniqueEffects
+        /// An AIMP skin's visualization display, with its own keys.
+        case aimpEffects
 
         // Each key is `visClassic<Setting>.<case>`: renaming a case loses users' saved settings.
         var lastProfileNameKey: String { "visClassicLastProfileName.\(rawValue)" }
@@ -314,7 +316,7 @@ final class VisClassicBridge {
         // A `.wal` skin's `<vis>` box is a recess its author drew, and the analyzer that normally
         // lives there paints only its bars — an opaque black rectangle would cover the artwork.
         switch scope {
-        case .winampModernVisBox, .wmpEffects, .soniqueEffects: return true
+        case .winampModernVisBox, .wmpEffects, .soniqueEffects, .aimpEffects: return true
         case .spectrumWindow, .mainWindow: break
         }
         // Metal finishes default to a transparent vis_classic background so the analyzer

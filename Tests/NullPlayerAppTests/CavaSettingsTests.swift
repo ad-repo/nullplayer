@@ -498,7 +498,7 @@ final class CavaSettingsTests: XCTestCase {
     func testScopeRawValuesKeepSavedPreferenceKeys() {
         XCTAssertEqual(CavaSettings.Scope.allCases.map(\.rawValue),
                        ["window", "mainWindow", "compactWindow", "libraryWindow", "winampModernVisBox", "wmpEffects",
-                        "soniqueEffects"])
+                        "soniqueEffects", "aimpEffects"])
         XCTAssertEqual(CavaSettings.preferenceKeys(for: .cavaWindow).first, "cavaMode")
         XCTAssertEqual(CavaSettings.preferenceKeys(for: .wmpEffects).first, "cava.wmpEffects.mode")
         let visClassic: [VisClassicBridge.PreferenceScope] = [.spectrumWindow, .mainWindow, .winampModernVisBox, .wmpEffects,

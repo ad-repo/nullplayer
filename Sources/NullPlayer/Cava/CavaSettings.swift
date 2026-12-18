@@ -21,6 +21,8 @@ enum CavaSettings {
         case wmpEffects
         /// The Sonique navigator's visual mode screen, the same surface as WMP's slot with its own keys.
         case soniqueEffects
+        /// An AIMP skin's visualization display, its effects chosen from its right-click menu.
+        case aimpEffects
     }
 
     enum Mode: Int {
@@ -85,7 +87,7 @@ enum CavaSettings {
             return [12, 19, 24, 32]
         // A skin's `<vis>` is small — Big Bento's header boxes are ~100px wide — and Winamp's own
         // analyzer offers 19 or 75 bands there, so the useful range sits low.
-        case .winampModernVisBox, .wmpEffects, .soniqueEffects:
+        case .winampModernVisBox, .wmpEffects, .soniqueEffects, .aimpEffects:
             return [12, 19, 24, 32, 48]
         }
     }
@@ -113,7 +115,7 @@ enum CavaSettings {
         // unlike the main window's strip it stays switchable.
         let defaultMode: Mode
         switch scope {
-        case .libraryWindow, .winampModernVisBox, .wmpEffects, .soniqueEffects: defaultMode = .mono
+        case .libraryWindow, .winampModernVisBox, .wmpEffects, .soniqueEffects, .aimpEffects: defaultMode = .mono
         case .cavaWindow, .mainWindow, .compactWindow: defaultMode = .stereo
         }
         let preferenceKey = key(.mode, for: scope)
@@ -141,7 +143,7 @@ enum CavaSettings {
             return defaultBrowserBarCount
         case .cavaWindow, .mainWindow:
             return defaultBarCount
-        case .winampModernVisBox, .wmpEffects, .soniqueEffects:
+        case .winampModernVisBox, .wmpEffects, .soniqueEffects, .aimpEffects:
             return defaultWinampModernVisBarCount
         }
     }
@@ -402,6 +404,7 @@ enum CavaSettings {
         setHasCustomColors(false, for: .winampModernVisBox)
         setHasCustomColors(false, for: .wmpEffects)
         setHasCustomColors(false, for: .soniqueEffects)
+        setHasCustomColors(false, for: .aimpEffects)
         setTransparentBackground(defaultTransparency, customized: false)
     }
 

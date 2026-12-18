@@ -558,7 +558,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         refreshHostState()
     }
 
-    func updateSpectrum(_ levels: [Float]) { runtime?.spectrum = levels.map { Double($0) } }
+    func updateSpectrum(_ levels: [Float]) {
+        runtime?.spectrum = levels.map { Double($0) }
+        skinView.updateEffectsSpectrum(levels)
+        forms.updateEffectsSpectrum(levels)
+    }
 
     func skinDidChange() {}
     func windowVisibilityDidChange() {
@@ -628,7 +632,8 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu? {
         guard runtime != nil else { return nil }
         playlistMenu.window = window
-        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow) { [weak self] action in
+        let effects = (window?.contentView as? AIMPSkinWindowContent)?.skin.effectsMenu
+        return Self.popupMenu(popup, playlist: playlistMenu, clickedRow: clickedRow, effects: effects) { [weak self] action in
             self?.runtime?.perform(.action(action))
         }
     }

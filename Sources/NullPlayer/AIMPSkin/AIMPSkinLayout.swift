@@ -801,6 +801,8 @@ extension AIMPSkinLayout {
         var mouseHandlers: [AIMPSkinFrame.MouseHandlers] = []
         var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
         var searchFont: AIMPSkinFont?
+        /// The visualization displays' rects, as far as they draw (`AIMPSkinMainView+Effects`).
+        var visualizations: [CGRect] = []
 
         fileprivate mutating func read(_ placed: Item, isItem: Bool) {
             if isItem, let name = placed.item.name { namedRects[name] = placed.visible ?? placed.rect }
@@ -846,6 +848,10 @@ extension AIMPSkinLayout {
             targets += placed.cut.map { Self.clipped(placed.targets, to: $0) } ?? placed.targets
             gauges.merge(placed.gauges) { $1 }
             if case .search(_, let font, _) = placed.look { searchFont = font }
+            if case .visualization = placed.look {
+                let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
+                if !shown.isNull, !shown.isEmpty { visualizations.append(shown) }
+            }
             if let name = control.name {
                 namedRects[name] = placed.rect
                 // What a right-click does goes on the control's last target (`ContextMenu`). A control
@@ -882,7 +888,7 @@ extension AIMPSkinFrame {
         let offers = layout.offers
         self.init(image: image, targets: offers.targets, alpha: AIMPAlphaMask(image), hints: offers.hints, namedRects: offers.namedRects,
                   mouseHandlers: offers.mouseHandlers, gauges: offers.gauges, searchFont: offers.searchFont,
-                  autoHidden: layout.autoHidden, scale: scale)
+                  autoHidden: layout.autoHidden, visualizations: offers.visualizations, scale: scale)
     }
 }
 

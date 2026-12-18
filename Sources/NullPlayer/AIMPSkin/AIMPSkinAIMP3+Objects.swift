@@ -110,6 +110,9 @@ extension AIMPSkinAIMP3.Shape {
             // visualization over it otherwise; VisPrev and VisNext step it.
             var screen = Spec(name: name, placement: spec.placement)
             screen.type = .visualDisplay
+            // Its right click opens the visualization menu, as an AIMP 4 skin's `VisualDisplay`
+            // names `pmDisplay` (AIMP 5.40 on 4CarPC, ad-repo/nullplayer#1041).
+            screen.popupMenu = "pmDisplay"
             return backed(screen)
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }

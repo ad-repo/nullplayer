@@ -240,7 +240,8 @@ final class AIMPSkinPainter {
                 case .spectrum: drawSpectrum(spectrum, in: rect.insetBy(dx: 4, dy: 4))
                 case .scope: drawWaveForm(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
                 case .vu: drawMeters(in: rect, id: control.id)
-                case .off: break
+                // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
+                case .effects, .off: break
                 }
             }
             if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }

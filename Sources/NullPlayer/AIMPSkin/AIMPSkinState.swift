@@ -270,10 +270,11 @@ protocol AIMPSkinStateRecord: Equatable, Sendable {
 /// What AIMP's visualization screen (`VisualDisplay`; AIMP 2's `MultiDisplay`) shows. AIMP steps
 /// through its built-in visualizations with `acVisualNext` / `acVisualPrev` (AIMP 2's VisPrev and
 /// VisNext keys), and shows the skin's own picture when none runs. NullPlayer offers its spectrum, a
-/// scope, analog VU meters (PeppyMeter's) and none, in that order; the choice is kept per skin
-/// (`AIMPSkinStore`).
+/// scope, analog VU meters (PeppyMeter's), its visual effects (`effects`: Cava, vis_classic, ProjectM
+/// and the rest, `SkinEffectSelection.aimp`, drawn over the display by `SkinEffectsSurfaceView`) and
+/// none, in that order; the choice is kept per skin (`AIMPSkinStore`).
 enum AIMPVisualMode: String, CaseIterable, Sendable {
-    case spectrum, scope, vu, off
+    case spectrum, scope, vu, effects, off
 
     /// The mode `steps` along the cycle, wrapping.
     func stepped(by steps: Int) -> AIMPVisualMode {
