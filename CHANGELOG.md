@@ -29,6 +29,10 @@
 - **Both cubes follow UI Size.** cPro-Cube and the Viz Cube no longer have a Size menu of their own:
   UI Size sizes them (400 points at 100%, cut to fit the screen) (#1029).
 
+- **The cPro-Cube menu reads like every other skin family's.** **Skins ▸ cPro-Cube** now has Get
+  More Skins, Open Skins Folder and Group Skins Alphabetically, with each face's skins grouped A–Z.
+  The check marks each face's skin instead of the face in front (#1036).
+
 - **AVS plays FyrewurX, so "justin - fireworks kaliadascope mk 2" draws its fireworks.** The preset
   used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
   oops (Jimmy Cassis)'s port from foo_vis_avs (#974).
