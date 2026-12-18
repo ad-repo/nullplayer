@@ -105,11 +105,11 @@ extension AIMPSkinControl.Playlist {
     /// `ItemLine1Fonts`, in `.acs3`'s one value (W10, New.VK: `Segoe UI,6842472,13,0`) or declared,
     /// over the list's own default, Tahoma 13.
     /// The header's and second line's likewise (`line` `Header`, `ItemLine2`).
-    private static func font(_ resources: [String: AIMPNode], _ state: String, line: String,
+    private static func font(_ resources: [String: AIMPNode], _ row: Row, line: String,
                              ids: [String: AIMPSkinResource]) -> AIMPSkinFont? {
-        if let flat = AIMPSkinFont(flat: resources[Self.flatFontKey(line, state: state)]?.reference) { return flat }
+        if let flat = AIMPSkinFont(flat: resources[Self.flatFontKey(line, row)]?.reference) { return flat }
         let states = (resources[line + "Fonts"]?.named ?? [:])
-        guard let node = states[state] ?? states["Normal"] else { return nil }
+        guard let node = states[row.rawValue] ?? states[Row.normal.rawValue] else { return nil }
         // A state's `ID` is followed, so a theme's fonts reach the rows (M5's dark text in its
         // light theme); one that gives a clear colour keeps white: read so, Sony Media Tower
         // Reborn's rows drew nothing.
