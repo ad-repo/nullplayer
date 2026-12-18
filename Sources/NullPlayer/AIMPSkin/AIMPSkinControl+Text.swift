@@ -178,8 +178,8 @@ extension AIMPSkinControl {
             return library
         }
 
-        /// The same colours with the fill as the skin's frame shows it, `drawn`: a translucent fill
-        /// laid over the pane behind it (Bliss Dark SMod's 12% white over its dark grey), which the
+        /// The same colours with the fill as the skin's frame shows it, `drawn`: a clear or translucent
+        /// fill laid over the pane behind it (Bliss Dark SMod's tree, its rows `clNone`), which the
         /// browser over the lists must cover opaquely, the skin's keys under it hidden.
         func filled(as drawn: UInt32) -> Library {
             var library = self

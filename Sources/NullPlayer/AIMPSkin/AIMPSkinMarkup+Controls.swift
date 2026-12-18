@@ -132,16 +132,24 @@ extension AIMPSkinControl.Playlist {
 }
 
 extension AIMPSkinControl.Library {
-    init(_ props: [String: AIMPNode]) {
+    /// The list's colours as AIMP 5.40 draws them: its rows in `RowColor1` (and `RowColor2`, every
+    /// other row, which the browser has no room for), filling the list even with no rows (FUi Dark's
+    /// 43-px stripes), else `BackgroundColor` (`.acs5`); never `ColorContent` or `ColorText`, which
+    /// AIMP 5.40 sets aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under
+    /// its white rows). `delphi`: an `.acs4`'s colours are Delphi ones (`delphiLibraryColors`).
+    init(_ props: [String: AIMPNode], delphi: Bool = false) {
         func style(_ name: String) -> AIMPNode? {
             for group in ["StyleContent", "Style"] {
                 if let node = props[group]?.named[name] { return node }
             }
             return nil
         }
-        func source(_ name: String) -> AIMPSkinColor? { AIMPSkinColor(style(name)) }
-        sources = Sources(fill: source("ColorContent") ?? source("BackgroundColor"), selected: source("RowColorSelected"),
-                          selectedText: source("RowColorSelectedText"), rowText: source("RowColorText") ?? source("ColorText"))
+        func source(_ name: String) -> AIMPSkinColor? {
+            if delphi, let value = AIMPSkinColor.delphi(style(name)) { return .argb(value) }
+            return AIMPSkinColor(style(name))
+        }
+        sources = Sources(fill: source("RowColor1") ?? source("BackgroundColor"), selected: source("RowColorSelected"),
+                          selectedText: source("RowColorSelectedText"), rowText: source("RowColorText"))
         // Before any theme is read, a value the skin gives outright.
         self = resolved { color in
             guard case .argb(let argb)? = color, argb >> 24 != 0 else { return nil }
@@ -202,8 +210,8 @@ extension AIMPControlClass {
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return
-        case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props)); return
-        case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props)); return
+        case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props, delphi: dialect.delphiLibraryColors)); return
+        case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props, delphi: dialect.delphiLibraryColors)); return
         default: break
         }
         switch name {

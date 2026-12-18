@@ -35,23 +35,29 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// The player's EQ is AIMP 5's 20 bands, numbered from 0 (`.acs5`), rather than AIMP 4's 18 from
     /// 1 (`AIMPSkinPlayerSnapshot.eqBand`).
     var aimp5Equalizer: Bool
+    /// A library list's `Style` colours (`MLTable`'s, `MLGroupingTree`'s) are Delphi ones, opaque
+    /// (`.acs3`, `.acs4`: FUi's `RowColorSelected` 52479 is yellow, as AIMP 5.40's converter writes it
+    /// over as ARGB), rather than ARGB (`.acs5`).
+    var delphiLibraryColors: Bool
 
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
     init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
-         placedFormsTakeDeckHeight: Bool = true) {
+         placedFormsTakeDeckHeight: Bool = true, delphiLibraryColors: Bool = false) {
         (self.delphiColors, self.classicPlaylist, self.sizesBySkinState) = (delphiColors, classicPlaylist, sizesBySkinState)
         (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
             = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
         (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
+        self.delphiLibraryColors = delphiLibraryColors
     }
 
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
         self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
                   listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
-                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3)
+                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
+                  delphiLibraryColors: format == .acs3 || format == .acs4)
     }
 }
