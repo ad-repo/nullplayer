@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A120.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A124.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1421,3 +1421,121 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   set hides until a frame offers another (Soot settles at 410x700, as it opens). Live: Classic,
   Library Browser shown, Classic → Soot 4/4 steady at 410x700 (12–28 of 30 samples at 752 before);
   a widen drag still opens the AIO layout, 745x490, steady. Tests `AIMPSkinAutoHideHoldTests` (3).
+- **A120. Row 3, stale** (2026-12-18): `AutoHide` (`AIMPSkinLayout+AutoHide`, `AIMPSkinAutoHideHold`),
+  `LayoutSplitView` (`AIMPSkinMarkup+Items`, its splitter) and `BlurredGlass` (A64,
+  `AIMPSkinPainter+Displays`) are built; Soot's colouration is row 82. Verbatim:
+
+  3. **Modern skins** (Soot): `AutoHide`, `LayoutSplitView`, `BlurredGlass`, colouration.
+- **A121. Row 5, stale** (2026-12-18): scripts set `PlaceInfo.Margins.*` (`AIMPSkinScript+HostBridge`),
+  and a `RunningLine` scrolls (`AIMPSkinControl+Text`, `AIMPSkinDataflow+Controls`);
+  `MagnetRectOffsets` is row 10. Verbatim:
+
+  5. **Scripts moving controls** (`PlaceInfo.Margins.*`: Technics' music-light lamps shuffle,
+     speakers' `MagnetRectOffsets`), `RunningLine` scrolling.
+- **A122. Row 24, rejected** (2026-12-18): the review rejected it; nothing left to do. Verbatim:
+
+  24. **Window measuring on the main thread** (code quality review E1, rejected for now):
+      `AIMPSkinSizing`'s fit/refit build full layouts synchronously; moving them off main makes a
+      resize lag a frame.
+- **A123. Row 75, not work** (2026-12-18): a list of features AIMP has and NullPlayer does not;
+  `reference/function-map.md` and `docs/aimp/control-assignments.md` hold it. Verbatim:
+
+  75. **No NullPlayer feature to answer with** (no-ops, listed by reach for the day one lands): the
+      library's sources and scan task (`prvMusicLibraryManager.*` 264; the browser shows its own),
+      Last.fm (`prvScrobbler.*` 19). Bookmarks, A–B
+      repeat and the audio converter have stand-ins now (the maintainer's assignment, 2026-12-11,
+      `docs/aimp/control-assignments.md`): the playlist menu and Add to Queue, Repeat, Show in Finder.
+
+## Context moved out of the live backlog (2026-12-18)
+
+Verbatim from `AIMP_TASKS.md` before its reorder by priority.
+The live backlog now ranks rows by tier instead of the work blocks below; "block N" in the
+closed rows above means these blocks (blocks 2 and 9, closed earlier, are named where they close).
+Rows 26, 28, 42 and 48 were split, not moved: their parts that rank differently became rows
+145–149 on 2026-12-18, and each parent row names its split-off rows.
+
+### Groupings (the work blocks, retired)
+
+Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
+one verification run, so its rows close together in one branch. A row sits in one block. Block 4 is cheap and independent; 8 and 9 each close on one
+corpus render sweep for the whole batch, not one sweep per row.
+
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 96
+   (`prvPlayerState.Action`).
+4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder), 142 (typed
+   text over the caption). All on Soot, one capture.
+5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): 95 (script dock/undock), 89 (Find
+   in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
+6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
+   with headers), 79 (AIMP 2 playlists).
+7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
+   45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
+   scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
+8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 18, 43,
+   28, 119–124. Every row is "no capture-matched window further from AIMP": land them together
+   behind one sweep, run with the maintainer's go-ahead.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115,
+   143.
+10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
+    one seam), 54, 57.
+11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
+12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26, 144.
+13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
+    engine feature), 42, 24.
+14. **Code quality, ridden along with the block that touches the file**: 8, 16.
+15. **PR #1027's review, below S2** (S3 and S4, by area): 134 (script engine), 135 (loading),
+    136 (layout and state), 137 (painting), 138 (windows and shared seams), 139 (tests). Ride along
+    with the block that touches the file, as 14 does; the S1 and S2 findings are in
+    `docs/aimp/pr-1027-review/`.
+
+**One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
+under Wine: 20, 27, 57, 96, 100, 104, 114, 115, 143, 144. Input (hover, click) reaches Wine only while
+the Mac is unlocked.
+Batch them into one shot list and one Wine run before starting blocks 5 and 6.
+
+### Not ranked by reach (93–144)
+
+These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
+what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
+is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
+what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
+(A97–A104) left; 128 and 129 are what #1025's
+CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
+are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 and S2 findings are in
+`docs/aimp/pr-1027-review/`); 142 is what the pre-merge UI regression of PR #1027 left; 143 and
+144 are what PR #1032 (panel `CoverFrame`, `HSVToColor` in 0–1) left.
+
+### Measured by the static index (row 75, now A123)
+
+Rows 75 onward are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+§ *Corpus measurement*); each figure is skins (uses), and every name is a row of
+`reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
+
+### Corpus survey (2026-11-02)
+
+A locally collected copy of the aimp.ru PC-skins catalog (819 records; the downloader is kept outside the repository): 740 new skins
+beside the 46 installed, plus 46 duplicates, 67 non-skin records, 3 RAR, 3 failed downloads.
+By format: 175 `.acs4`, 169 `.acs3`, 168 AIMP 3.0 `.acs3` (`ACS3 02`), 67 `.acs5`, **166 `ACSP`**.
+
+Load + script census of the 579 AIMP 3–5 skins (probe, no render): **508 load (88%)**, scripts
+**3,044 of 3,250 run (93.7%)**. Its ranked gaps closed as A13–A17.
+
+Re-census after A13–A19 (2026-11-03, all 745 crawled skins incl. AIMP 2): **742 load**, scripts
+**3,489 of 3,489 run**. Left: Reloop RP-7000 GLD 4K (one 493-Mpx strip), JD_Vifaru (an 85,536-px
+slider frame, AM0006), Dark Lagoon (ACSP version byte 0x20).
+
+### Measured against AIMP 5.40 (rows 78–83, 89, 91)
+
+Rows 77–85 come from pairing real AIMP 5.40 with NullPlayer, both playing `tone60.wav` for 10 s:
+`scripts/aimp_visual_pair.sh` (`reference/harness.md` § *Pairing AIMP with NullPlayer*), first on a
+50-skin sample, then on the whole 797-skin corpus (2026-12-11, `feature/aimp-corpus-pairing`;
+sheets and `results.tsv` in `AIMPOracle/pairs/2026-12-11-corpus`; the statuses are the current
+`aimp_visual_diff.py`'s on the saved listings and captures, as `results.tsv` predates its `no-main`
+rule; Pure Black (пульсирующий TC) is scored against the music run its listing comes from).
+Corpus: 706 paired, 46 `aimp-covered`, 26 `aimp-offscreen`, 11 `aimp-unaligned` and 2
+`aimp-no-main` (A70), 6 not launched by NullPlayer (the
+four deliberate limits, which AIMP opens, A69; Kibtech and Tunes `.acs3`, whose `.acs4` namesake
+loads instead). Counts marked *OCR* are from Vision text recognition over every AIMP and NullPlayer
+capture (`ocr-v2.tsv`, run one file per batch, counted by `ocr_counts.py`, both beside the run): a
+floor, since small or stylised text is missed. The first `ocr.tsv`, kept beside them, has 286 lines
+split by parallel workers sharing one file.
