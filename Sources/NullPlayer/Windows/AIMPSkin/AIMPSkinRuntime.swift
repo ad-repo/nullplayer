@@ -122,7 +122,17 @@ final class AIMPSkinRuntime {
         // own picture (4X's triangle, Kantaris's "AIMP PLAYER"; AIMP_TASKS.md row 81).
         state.script.visualMode = records?.visualMode ?? .off
         state.script.config = records?.config ?? [:]
+        // Where the skin's counters were left, before its load scripts run, as AIMP restores them; a
+        // name the skin no longer declares a counter (a skin update dropped it) is skipped.
+        for (name, position) in records?.counters ?? [:] where skin.index.providers[name]?.kind.isCounter == true {
+            state.script[name].counter = position
+        }
     }
+
+    /// Keeps where the skin's counters were left (`AIMPSkinStore.Skin.counters`). Called as the skin
+    /// goes (a skin switch, the app quitting), not as they move, as AIMP writes them only as it
+    /// closes: an animation's counter moves every frame (Denon Classic Style's `Frame_L_Counter`).
+    func keepCounters() { records?.setCounters(state.script.objects.values(\.counter)) }
 
     /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
     func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }

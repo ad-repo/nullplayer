@@ -62,4 +62,34 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertFalse(store.skin("Flo").takeFirstShow())
         XCTAssertTrue(store.skin("Other").takeFirstShow())
     }
+
+    /// Where a skin's counters were left is kept per skin, those away from 0 only, as AIMP 5.40 writes
+    /// them to the skin's `.ini`: one set back to 0 since is dropped.
+    func testCountersAwayFromZeroArePerSkin() {
+        let store = AIMPSkinStore(defaults: scopedDefaults())
+        XCTAssertEqual(store.skin("Denon").counters, [:])
+        store.skin("Denon").setCounters(["ProgressBar_Counter": 1, "RunningLine_Counter": 0, "Frame_L_Counter": 7])
+        XCTAssertEqual(store.skin("Denon").counters, ["ProgressBar_Counter": 1, "Frame_L_Counter": 7])
+        XCTAssertEqual(store.skin("Onkyo").counters, [:])
+        store.skin("Denon").setCounters(["ProgressBar_Counter": 0])
+        XCTAssertEqual(store.skin("Denon").counters, [:], "a counter set back to 0 is no longer kept")
+    }
+
+    /// A runtime puts back the counters its skin still declares before its load scripts run, skipping
+    /// a name a skin update dropped or made something else, and keeps where they were left when asked.
+    @MainActor func testARuntimeRestoresAndKeepsItsSkinsCounters() throws {
+        let skin = try AIMPSkinScriptTests.skin(schema: """
+        <providers><provider name="Shown" class="LogicalOperatorCounter"/><provider name="Scripted" class="ScriptableOperatorCounter"/>
+          <provider name="NowATimer" class="LogicalOperatorTimer"/></providers>
+        """)
+        let records = AIMPSkinStore(defaults: scopedDefaults()).skin("Denon")
+        records.setCounters(["Shown": 1, "Scripted": 2, "NowATimer": 3, "Gone": 4])
+        let runtime = AIMPSkinRuntime(skin: skin, player: AIMPSkinPlayerSnapshot(), records: records)
+        XCTAssertEqual(runtime.state.script.objects.values(\.counter), ["Shown": 1, "Scripted": 2])
+        runtime.state.script["Shown"].counter = 0
+        runtime.state.script["Scripted"].counter = 5
+        XCTAssertEqual(records.counters, ["Shown": 1, "Scripted": 2, "NowATimer": 3, "Gone": 4], "kept only when asked, not as they move")
+        runtime.keepCounters()
+        XCTAssertEqual(records.counters, ["Scripted": 5])
+    }
 }
