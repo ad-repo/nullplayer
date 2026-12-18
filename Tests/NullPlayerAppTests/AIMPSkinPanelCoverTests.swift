@@ -31,7 +31,7 @@ final class AIMPSkinPanelCoverTests: XCTestCase {
         XCTAssertEqual(try Self.right(#"CoverFrame="1""#), "white", "frame 1 over the red")
     }
 
-    /// 0 (the frame it already shows) and -1 (none) draw nothing more.
+    /// 0 and -1 (none) draw nothing more.
     @MainActor func testACoverFrameOfZeroOrNoneChangesNothing() throws {
         XCTAssertEqual(try Self.right(#"CoverFrame="0""#), "red")
         XCTAssertEqual(try Self.right(#"CoverFrame="-1""#), "red")
@@ -40,6 +40,12 @@ final class AIMPSkinPanelCoverTests: XCTestCase {
     /// A cover that is the frame the panel shows is not drawn again over what it holds.
     @MainActor func testACoverFrameThePanelShowsIsNotDrawnAgain() throws {
         XCTAssertEqual(try Self.right(#"CoverFrame="1""#, panel: #"<property name="Frame" value="1"/>"#), "red")
+    }
+
+    /// 0 is none even over a panel showing another frame: frame 0's white left half is not drawn
+    /// over the red it holds.
+    @MainActor func testACoverFrameOfZeroOverAnotherFrameChangesNothing() throws {
+        XCTAssertEqual(try Self.right(#"CoverFrame="0""#, panel: #"<property name="Frame" value="1"/>"#, x: 25), "red")
     }
 
     /// A mirrored panel's cover is mirrored as its picture is: frame 1's white right half lands on

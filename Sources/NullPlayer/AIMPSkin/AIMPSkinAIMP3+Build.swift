@@ -84,7 +84,7 @@ extension AIMPSkinAIMP3 {
 
         private func kind(_ spec: Spec, bindings: AIMPSkinBindings) -> AIMPControlClass {
             func keyed(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass.Key {
-                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState)
+                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState, coverFrame: nil)
             }
             func key(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass { .key(keyed(role)) }
             func slider(seek: Bool) -> AIMPControlClass {

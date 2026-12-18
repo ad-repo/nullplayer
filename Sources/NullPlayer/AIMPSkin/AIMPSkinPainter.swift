@@ -114,7 +114,7 @@ final class AIMPSkinPainter {
         }
         let masked = clipToMask(placed)
         defer { if masked { context.restoreGState() } }
-        draw(placed)
+        mirrored(control, in: placed.rect) { draw(placed) }
         if AIMPSkinTrace.items {
             let rect = placed.rect
             let links = control.bindings.links.map {
@@ -123,11 +123,8 @@ final class AIMPSkinPainter {
             print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
         }
         placed.controls.forEach(drawClipped)
-        // A panel's `CoverFrame` over it and what it holds (the Onkyo M-504's VU dial), mirrored as
-        // its picture is; not again where it is the frame the panel shows.
-        if case .key(let key, let frame, _, _) = placed.look, let cover = key.coverFrame, cover != frame {
-            mirrored(control, in: placed.rect) { paint(placed.image, in: placed.rect, frame: cover) }
-        }
+        // Its cover over it and what it holds, mirrored as its picture is (`Control.cover`).
+        if let cover = placed.cover { mirrored(control, in: placed.rect) { paint(placed.image, in: placed.rect, frame: cover) } }
     }
 
     /// `placed`, within its `cut` where it has one (the item or control holding it).
@@ -167,12 +164,8 @@ final class AIMPSkinPainter {
         context.restoreGState()
     }
 
-    /// One shown control where the layout put it, as it decided it looks, mirrored as it is.
+    /// One shown control where the layout put it, as it decided it looks (`control` mirrors it).
     private func draw(_ placed: AIMPSkinLayout.Control) {
-        mirrored(placed.control, in: placed.rect) { drawUnmirrored(placed) }
-    }
-
-    private func drawUnmirrored(_ placed: AIMPSkinLayout.Control) {
         let control = placed.control, rect = placed.rect, image = placed.image
         switch placed.look {
         case .key(let key, let frame, let caption, let glyphFirst):

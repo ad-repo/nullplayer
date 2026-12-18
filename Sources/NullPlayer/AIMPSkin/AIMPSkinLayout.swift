@@ -46,6 +46,9 @@ final class AIMPSkinLayout {
         /// the VU meters' two needles (`AIMPSkinControl.ID.meter`).
         let gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]
         var controls: [Control]
+        /// The frame of its picture drawn over it and the controls it holds: a panel's `CoverFrame`
+        /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its backlight).
+        var cover: Int? = nil
     }
 
     /// How a control looks this frame, all the painter needs to draw it: its class's settings and

@@ -175,16 +175,15 @@ extension AIMPControlClass {
         func integer(_ name: String) -> Int? { Int(props[name]?.reference ?? "") }
         let name = node["class"] ?? ""
         // Read as `AIMPSkinControl.maskFrame` is: the `Skin`'s, else its resource's (Windows Media
-        // Player 11's gloss, frame 2, over its cover).
+        // Player 11's gloss, frame 2, over its cover). A negative one is none, for every class.
         let coverFrame = (props["Skin"]?["CoverFrame"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.coverFrame })
-            .flatMap { Int($0) }
+            .flatMap { Int($0) }.flatMap { $0 >= 0 ? $0 : nil }
         func keyed(_ role: Key.Role) -> Key {
             // A panel's `Color` fills it, and so does an extended text display's: FLAT DARK's track
             // info, a clear black box behind each line as AIMP 5.40 draws it.
-            // A panel's `CoverFrame` goes over it (`Key.coverFrame`) where it is not the frame it
-            // shows (`AIMPSkinPainter`); 0 and -1 change nothing.
             Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
                 fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"),
+                // A panel's 0 is none too: its cover is a frame past the one it rests on.
                 coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
