@@ -260,6 +260,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// for nil) is installed with its windows, then its load scripts run. Started beside the
     /// outgoing windows, its scripts showed and hid those.
     private func swapRuntime(to shown: (skin: AIMPSkin, url: URL)?) {
+        // Kept across a switch, where AIMP 5.40 drops them: switching back finds them as left.
+        runtime?.keepCounters()
         runtime?.stop()
         forms.teardown()
         libraryHost.teardown()
@@ -565,11 +567,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         updateCompanionVisibility()
     }
 
+    /// The app is quitting: the skin's counters are kept, as AIMP keeps them at a clean exit.
+    func prepareForTermination() { runtime?.keepCounters() }
+
     func prepareForUITeardown() {
         engineHost.stop()
         // After the form windows: each view's detach updates the clock, which a playing deck on
         // screen would start again.
         forms.teardown()
+        runtime?.keepCounters()
         runtime?.stop()
         libraryHost.teardown()
         levelModel.stop()

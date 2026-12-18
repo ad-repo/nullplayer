@@ -62,4 +62,46 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertFalse(store.skin("Flo").takeFirstShow())
         XCTAssertTrue(store.skin("Other").takeFirstShow())
     }
+
+    /// Where a skin's counters were left is kept per skin, as given: which are kept is the runtime's.
+    func testCountersArePerSkin() {
+        let store = AIMPSkinStore(defaults: scopedDefaults())
+        XCTAssertEqual(store.skin("Denon").counters, [:])
+        store.skin("Denon").setCounters(["ProgressVisible_Counter": 1, "Dur_Counter": 0])
+        XCTAssertEqual(store.skin("Denon").counters, ["ProgressVisible_Counter": 1, "Dur_Counter": 0])
+        XCTAssertEqual(store.skin("Onkyo").counters, [:])
+        store.skin("Denon").setCounters([:])
+        XCTAssertEqual(store.skin("Denon").counters, [:])
+    }
+
+    /// A runtime puts back the counters its skin still declares, bound to nothing, before its load
+    /// scripts run, wrapped by their `Module`; it keeps, when asked and not as they move, those away
+    /// from their `PositionDefault`, as AIMP 5.40 writes them: 0 kept where the default is 9, the
+    /// default not kept. A bound counter takes its binding's value as the skin loads, so is neither.
+    @MainActor func testARuntimeRestoresAndKeepsItsSkinsCounters() throws {
+        let skin = try AIMPSkinScriptTests.skin(schema: """
+        <providers><provider name="Shown" class="LogicalOperatorCounter"/><provider name="Scripted" class="ScriptableOperatorCounter"/>
+          <provider name="Shrunk" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider>
+          <provider name="Zeroed" class="LogicalOperatorCounter"><properties><property name="Module" value="100"/>
+            <property name="PositionDefault" value="9"/></properties></provider>
+          <provider name="Rested" class="LogicalOperatorCounter"><properties><property name="Module" value="100"/>
+            <property name="PositionDefault" value="9"/></properties></provider>
+          <provider name="Bound" class="LogicalOperatorCounter"><properties>
+            <property name="Bindings"><link Source="Shown" SourcePin="Position" TargetPin="Position"/></property></properties></provider>
+          <provider name="NowATimer" class="LogicalOperatorTimer"/></providers>
+        """)
+        let records = AIMPSkinStore(defaults: scopedDefaults()).skin("Denon")
+        let saved = ["Shown": 1, "Scripted": 2, "NowATimer": 3, "Gone": 4, "Shrunk": 4, "Zeroed": 0, "Bound": 1]
+        records.setCounters(saved)
+        let runtime = AIMPSkinRuntime(skin: skin, player: AIMPSkinPlayerSnapshot(), records: records)
+        XCTAssertEqual(runtime.state.script.objects.values(\.counter), ["Shown": 1, "Scripted": 2, "Shrunk": 1, "Zeroed": 0],
+                       "a position past the skin's Module now is wrapped; a bound counter is not restored")
+        runtime.state.script["Shown"].counter = 0
+        runtime.state.script["Scripted"].counter = 5
+        runtime.state.script["Rested"].counter = 9
+        runtime.state.script["Bound"].counter = 1
+        XCTAssertEqual(records.counters, saved, "kept only when asked, not as they move")
+        runtime.keepCounters()
+        XCTAssertEqual(records.counters, ["Scripted": 5, "Shrunk": 1, "Zeroed": 0])
+    }
 }

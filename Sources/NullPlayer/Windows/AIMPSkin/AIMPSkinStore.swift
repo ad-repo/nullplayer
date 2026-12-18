@@ -3,8 +3,9 @@ import AppKit
 /// What AIMP mode keeps of each installed skin, by its file name through `SkinWindowStore.skinKey`
 /// (never the name a skin embeds, which may be empty or shared by two skins): where each form window
 /// was left (`SkinWindowStore`, as `.wmz` keeps its views'), whether each form other than the playlist
-/// and library was last shown, the size the user gave a sizable form, and the visualization screen's
-/// mode. Restored on the rule `.wal` follows: what the user last decided wins over what the skin declares.
+/// and library was last shown, the size the user gave a sizable form, the visualization screen's
+/// mode, what its scripts keep with `ConfigSet`, and where its counters were left. Restored on the
+/// rule `.wal` follows: what the user last decided wins over what the skin declares.
 struct AIMPSkinStore {
     let defaults: UserDefaults
 
@@ -58,6 +59,13 @@ struct AIMPSkinStore {
 
         func setConfig(_ config: [String: String]) { setRecord(config, Keys.config, SkinWindowStore.skinKey(name)) }
 
+        /// Where the skin's counters were left, by name, as AIMP 5.40 keeps a counter's `Position` from
+        /// one session to the next (Denon Classic Style's progress bar and running line). Which are
+        /// kept is the runtime's (`AIMPSkinRuntime.keepCounters`).
+        var counters: [String: Int] { record(Keys.counters, SkinWindowStore.skinKey(name)) ?? [:] }
+
+        func setCounters(_ counters: [String: Int]) { setRecord(counters, Keys.counters, SkinWindowStore.skinKey(name)) }
+
         /// True the first time the skin is shown, and from then on false: AIMP opens a skin's main form
         /// centred on its screen then, which Flo 4K's load script works the screen's width out from.
         func takeFirstShow() -> Bool {
@@ -83,6 +91,7 @@ struct AIMPSkinStore {
         static let sizes = "aimpSkinSizes"
         static let visualModes = "aimpVisualModes"
         static let config = "aimpScriptConfig"
+        static let counters = "aimpCounters"
         static let shown = "aimpSkinsShown"
     }
 }
