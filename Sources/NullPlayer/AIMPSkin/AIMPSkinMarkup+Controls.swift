@@ -107,7 +107,7 @@ extension AIMPSkinControl.Playlist {
     /// The header's and second line's likewise (`line` `Header`, `ItemLine2`).
     private static func font(_ resources: [String: AIMPNode], _ state: String, line: String,
                              ids: [String: AIMPSkinResource]) -> AIMPSkinFont? {
-        if let flat = AIMPSkinFont(flat: resources[line + "Font" + (state == "Normal" ? "" : state)]?.reference) { return flat }
+        if let flat = AIMPSkinFont(flat: resources[Self.flatFontKey(line, state: state)]?.reference) { return flat }
         let states = (resources[line + "Fonts"]?.named ?? [:])
         guard let node = states[state] ?? states["Normal"] else { return nil }
         // A state's `ID` is followed, so a theme's fonts reach the rows (M5's dark text in its

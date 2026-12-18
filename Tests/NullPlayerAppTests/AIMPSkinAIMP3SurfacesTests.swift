@@ -185,6 +185,20 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertEqual(spectrum.color, .argb(AIMPSkinColor.argb(delphi: 255)), "the picture draws nothing: its `Color`")
     }
 
+    /// An AIMP 3.0 skin's `[Playlist]` `SelActHdr` is the playing and selected row's title font, carried
+    /// over to the list as its other rows' are (ad-repo/nullplayer#1057).
+    func testAnAIMP3PlaylistKeepsItsPlayingAndSelectedRowsFont() throws {
+        let skin = try Self.skin(pictureSettings: "[Playlist]\r\nNrmHdr=Tahoma,16777215,13,0\r\nSelActHdr=Tahoma,255,15,0\r\nSelAct=Tahoma,255,11,0\r\n")
+        let style = try XCTUnwrap(skin.index.byName.values.lazy.compactMap { item -> AIMPSkinControl.Playlist? in
+            guard case .control(let control) = item, case .playlist(let style) = control.kind else { return nil }
+            return style
+        }.first, "no playlist")
+        XCTAssertEqual(style.fonts[.playingSelected]?.height, 15)
+        XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,255,15,0")?.color)
+        XCTAssertEqual(style.detailFonts[.playingSelected]?.height, 11)
+        XCTAssertEqual(style.fonts[.normal]?.height, 13)
+    }
+
     private struct Missing: Error { let name: String }
 
     // MARK: - A synthetic AIMP 3.0 skin

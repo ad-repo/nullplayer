@@ -119,6 +119,13 @@ extension AIMPSkinControl {
         /// colour's own alpha.
         var overlayAlpha: Int?
 
+        /// A row's flat font key, as `.acs3` and AIMP 3 name it: `ItemLine1Font`, `ItemLine1FontPlaying`,
+        /// `ItemLine1FontSelected` and `ItemLine1FontSelectedPlaying`, in the order of
+        /// `ItemHighlightColorSelectedPlaying` (4X's orange title); the nested form says `PlayingSelected`.
+        static func flatFontKey(_ line: String, state: String) -> String {
+            line + "Font" + (state == Row.normal.rawValue ? "" : state == Row.playingSelected.rawValue ? "SelectedPlaying" : state)
+        }
+
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(state, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format
         /// wrote it. A row with none of its own takes the normal one's, over the list's own default,

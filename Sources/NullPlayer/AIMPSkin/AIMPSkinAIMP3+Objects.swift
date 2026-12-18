@@ -232,7 +232,7 @@ extension AIMPSkinAIMP3.Shape {
             ("ItemLine1Font", "NrmHdr", "Nrm", nil), ("ItemLine1FontPlaying", "ActHdr", "Act", "ABK"),
             ("ItemLine1FontSelected", "SelHdr", "Sel", "SBK"),
             // A playing and selected row is filled by `SABK` alone (`playlist(_:)`): with none, the list shows through.
-            ("ItemLine1FontPlayingSelected", "SelActHdr", "SelAct", "SABK"),
+            ("ItemLine1FontSelectedPlaying", "SelActHdr", "SelAct", "SABK"),
         ]
         for (resource, title, details, fill) in rows {
             if let font = playlist[title] {
@@ -243,7 +243,7 @@ extension AIMPSkinAIMP3.Shape {
         }
         // The details under it, in the plain fonts; a group's header in `Header`.
         for (resource, key) in [("ItemLine2Font", "Nrm"), ("ItemLine2FontPlaying", "Act"), ("ItemLine2FontSelected", "Sel"),
-                                ("ItemLine2FontPlayingSelected", "SelAct"), ("HeaderFont", "Header")] {
+                                ("ItemLine2FontSelectedPlaying", "SelAct"), ("HeaderFont", "Header")] {
             if let font = playlist[key] { resources[resource] = font }
         }
         for (resource, name) in [("HeaderExpandButtons", "PlaylistExpandButtons"), ("ItemSwitches", "PlaylistSwitches"),
