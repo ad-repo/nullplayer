@@ -7,7 +7,7 @@ import XCTest
 final class AIMPSkinLibraryColoursTests: XCTestCase {
     private func library(_ style: String, delphi: Bool) throws -> AIMPSkinControl.Library {
         let node = try AIMPTestProject.node("<property name=\"Style\">\(style)</property>")
-        return AIMPSkinControl.Library(["Style": node], delphi: delphi)
+        return AIMPSkinControl.Library(["Style": node], dialect: AIMPSkinDialect(delphiColors: false, delphiLibraryColors: delphi))
     }
 
     /// FUi v2.1.2's table: white rows, yellow selected ones, dark text; its `ColorContent` and
@@ -55,8 +55,11 @@ final class AIMPSkinLibraryColoursTests: XCTestCase {
                      "an ARGB colour with no alpha is clear")
     }
 
-    /// The dialect: `.acs4` (and `.acs3`) reads them as Delphi colours, `.acs5` does not.
-    func testTheDialectSaysWhoseColoursAreDelphiOnes() {
-        XCTAssertFalse(AIMPSkinDialect.modern.delphiLibraryColors)
+    /// The format decides: an `.acs4` (FUi) and an `.acs3` (4X) read them as Delphi colours, an
+    /// `.acs5` (A4) as ARGB.
+    func testTheFormatSaysWhoseColoursAreDelphiOnes() throws {
+        XCTAssertTrue(try AIMPCorpusSkin.load("FUi v2.1.2.acs4").index.dialect.delphiLibraryColors)
+        XCTAssertTrue(try AIMPCorpusSkin.load("4X.acs3").index.dialect.delphiLibraryColors)
+        XCTAssertFalse(try AIMPCorpusSkin.load("A4.acs5").index.dialect.delphiLibraryColors)
     }
 }

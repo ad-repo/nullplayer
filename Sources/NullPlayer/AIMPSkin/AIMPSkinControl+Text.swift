@@ -155,8 +155,9 @@ extension AIMPSkinControl {
     }
 
     /// The colours of the library's group tree and table (`Style` in `.acs4`, `StyleContent` in
-    /// `.acs5`): the list's fill, the chosen row in `RowColorSelected` with `RowColorSelectedText`,
-    /// text in `RowColorText` or `ColorText`. NullPlayer's library browser, hosted over the lists,
+    /// `.acs5`): the list's fill in `RowColor1` (else `BackgroundColor`), the chosen row in
+    /// `RowColorSelected` with `RowColorSelectedText`, text in `RowColorText`. NullPlayer's library
+    /// browser, hosted over the lists,
     /// wears them (`AIMPSkinLibraryHost`).
     struct Library: Equatable, Sendable {
         private(set) var fill: UInt32?

@@ -38,7 +38,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         let style = AIMPSkinLibraryHost.style(colours, over: fallback)
         XCTAssertEqual(style.background.usingColorSpace(.sRGB)?.redComponent ?? 0, CGFloat(0x10) / 255, accuracy: 0.01)
         XCTAssertEqual(style.selectionBackground.usingColorSpace(.sRGB)?.blueComponent ?? 0, CGFloat(0x80) / 255, accuracy: 0.01)
-        let unstyled = AIMPSkinLibraryHost.style(AIMPSkinControl.Library([:]), over: fallback)
+        let unstyled = AIMPSkinLibraryHost.style(AIMPSkinControl.Library([:], dialect: .modern), over: fallback)
         XCTAssertEqual(unstyled.background, fallback.background, "a skin naming no colours wears AIMP mode's own")
     }
 
