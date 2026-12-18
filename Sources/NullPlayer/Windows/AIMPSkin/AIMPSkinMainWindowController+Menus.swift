@@ -7,8 +7,10 @@ extension AIMPSkinMainWindowController {
     /// Remove and Misc sections, adding files; and the library window's own (adding to the library,
     /// rescanning it). `clickedRow` is the playlist row a right-click was over. Nil for the menus the
     /// view handles itself: a skin's own (`AIMPSkinMainView.menu`), and one with no stand-in, which
-    /// opens nothing. `perform` runs an AIMP action as a key's would (the utilities' tag editor).
+    /// opens nothing. `perform` runs an AIMP action as a key's would (the utilities' tag editor);
+    /// `effects` is the clicked window's effects menu (`AIMPSkinMainView.effectsMenu(at:)`).
     @MainActor static func popupMenu(_ popup: AIMPSkinPopup, playlist: AIMPSkinPlaylistMenuTarget, clickedRow: Int?,
+                                     effects: NSMenu? = nil,
                                      perform: @escaping @MainActor (AIMPAction) -> Void) -> NSMenu? {
         let engine = WindowManager.shared.audioEngine
         let menu = NSMenu()
@@ -31,7 +33,7 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
         case .custom, .unavailable, .jump: return nil
         case .sleepTimer: return ContextMenuBuilder.buildSleepTimerMenu()
-        case .visualization: return visualizationMenu(playlist.runtime)
+        case .visualization: return visualizationMenu(playlist.runtime, effects: effects)
         case .openVariants:
             menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
             menu.addItem(ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} })
@@ -57,19 +59,33 @@ extension AIMPSkinMainWindowController {
         return menu
     }
 
-    /// A skin's visualization display's right-click menu (`pmDisplay`, `prvVisual.ContextMenu`): what the display draws, off (the skin's
-    /// own picture, AIMP 5.40's default, its "(disabled)") or one of NullPlayer's analysers, then
-    /// NullPlayer's Visualizations menu (the maintainer's assignment for `prvVisual.ContextMenu`).
-    @MainActor private static func visualizationMenu(_ runtime: AIMPSkinRuntime?) -> NSMenu {
-        let menu = ContextMenuBuilder.buildVisualizationsMenu()
-        guard let runtime else { return menu }
-        let modes: [(AIMPVisualMode, String)] = [(.off, "(disabled)"), (.spectrum, "Spectrum"), (.scope, "Oscilloscope"), (.vu, "VU Meters")]
-        menu.insertItem(.separator(), at: 0)
-        for (mode, title) in modes.reversed() {
-            let item = ClosureMenuItem(title: title) { [weak runtime] in runtime?.setVisual(mode) }
-            item.state = runtime.state.script.visualMode == mode ? .on : .off
-            menu.insertItem(item, at: 0)
+    /// A skin's visualization display's right-click menu (`pmDisplay`, `prvVisual.ContextMenu`): what
+    /// the display draws, off (the skin's own picture, AIMP 5.40's default, its "(disabled)"), one of
+    /// NullPlayer's analysers or its visual effects; while effects run, theirs (`effects`: Effect ▸ and
+    /// the running one's options), which act on the display. Then NullPlayer's Visualizations menu, a
+    /// submenu, since it acts on the Visualizations window, not the display (ad-repo/nullplayer#1044).
+    @MainActor static func visualizationMenu(_ runtime: AIMPSkinRuntime?, effects: NSMenu? = nil) -> NSMenu {
+        let menu = NSMenu()
+        if let runtime {
+            let modes: [(AIMPVisualMode, String)] = [(.off, "(disabled)"), (.spectrum, "Spectrum"), (.scope, "Oscilloscope"),
+                                                    (.vu, "VU Meters"), (.effects, "Effects")]
+            for (mode, title) in modes {
+                let item = ClosureMenuItem(title: title) { [weak runtime] in runtime?.setVisual(mode) }
+                item.state = runtime.state.script.visualMode == mode ? .on : .off
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+            if runtime.state.script.visualMode == .effects, let effects, !effects.items.isEmpty {
+                effects.items.forEach { item in
+                    effects.removeItem(item)
+                    menu.addItem(item)
+                }
+                menu.addItem(.separator())
+            }
         }
+        let window = NSMenuItem(title: "Visualizations", action: nil, keyEquivalent: "")
+        window.submenu = ContextMenuBuilder.buildVisualizationsMenu()
+        menu.addItem(window)
         return menu
     }
 }

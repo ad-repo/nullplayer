@@ -207,6 +207,11 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         for view in views.values { view.reportLibraryArea() }
     }
 
+    /// Every form's effects surfaces take the spectrum (`AIMPSkinMainView+Effects`).
+    func updateEffectsSpectrum(_ levels: [Float]) {
+        for view in views.values { view.updateEffectsSpectrum(levels) }
+    }
+
     /// What `view` shows changed (it showed `oldShown`): its form's window, once it has one, refits.
     func fitWindow(of view: AIMPSkinMainView, showing oldShown: CGRect) {
         guard let name = view.formName, views[name] === view else { return }

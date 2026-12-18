@@ -39,6 +39,8 @@ struct AIMPSkinFrame: Sendable {
     var searchFont: AIMPSkinFont?
     /// The items this layout hid (`AIMPSkinState.Script.autoHidden`), for the next frame's bindings.
     var autoHidden: Set<String> = []
+    /// The visualization displays' rects, where an effects surface goes (`AIMPVisualMode.effects`).
+    var visualizations: [CGRect] = []
     /// Pixels of `image` per skin pixel (the window's UI size times the screen's); every rect and
     /// point here is in skin pixels.
     var scale: CGFloat = 1

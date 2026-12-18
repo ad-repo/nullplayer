@@ -318,6 +318,7 @@ enum VisualizationPreferences {
         // command broadcast.
         case .wmpEffects: return "wmpEffects"
         case .soniqueEffects: return "soniqueEffects"
+        case .aimpEffects: return "aimpEffects"
         }
     }
 

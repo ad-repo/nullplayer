@@ -32,6 +32,11 @@ final class SkinEffectSelection {
     static let sonique = SkinEffectSelection(cavaScope: .soniqueEffects, visClassicScope: .soniqueEffects,
                                              waveformConsumerID: "sonique.effects.visclassic",
                                              persistenceKey: "soniqueEffect")
+    /// An AIMP skin's visualization display (`AIMPVisualMode.effects`): one choice for the family,
+    /// as Sonique's, remembered across launches; the display's mode is kept per skin.
+    static let aimp = SkinEffectSelection(cavaScope: .aimpEffects, visClassicScope: .aimpEffects,
+                                          waveformConsumerID: "aimp.effects.visclassic",
+                                          persistenceKey: "aimpEffect")
 
     /// The family's own Cava and vis_classic settings, which its surfaces draw with, so a choice
     /// in one family's right-click menu never moves another's or the standalone windows'.

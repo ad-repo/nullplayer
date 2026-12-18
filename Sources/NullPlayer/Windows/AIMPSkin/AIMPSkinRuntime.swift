@@ -328,6 +328,8 @@ final class AIMPSkinRuntime {
     func updateClock() {
         // The clock is for a window; the probe's windowless views tick on their own.
         let seen = views.contains { $0.window != nil && $0.isSeen }
+        // The effects surfaces follow the same playing and seen state, whether or not a frame draws.
+        views.forEach { $0.updateEffectsActivity() }
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen

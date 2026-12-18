@@ -71,6 +71,8 @@ final class AIMPSkinMainView: NSView {
     private var libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
     /// The library table's row spacing when the area was last reported (`AIMPSkinLibraryHost.rowPadding`).
     private var libraryRowPadding: CGFloat = 0
+    /// The effects surfaces over the last frame's visualization displays (`AIMPSkinMainView+Effects`).
+    var effects: [SkinEffectsSurfaceView] = []
 
     /// Window points per skin pixel.
     /// A change draws the skin again at the new scale (text and meters sharp, not the old frame
@@ -247,6 +249,7 @@ final class AIMPSkinMainView: NSView {
         window?.makeFirstResponder(self)
         // A form's view gets its window after it measured its lists (`AIMPSkinFormWindowMaterializer`).
         if libraryArea != nil { reportLibraryArea() }
+        layoutEffects()
         guard let window else { return windowShadow.detach() }
         windowShadow.attach(to: window, name: formName.map { "aimp-\($0)" } ?? "aimp") { [weak self] in
             guard let self, let frame = self.drawnFrame else { return [] }
@@ -332,6 +335,7 @@ final class AIMPSkinMainView: NSView {
             refreshVisibleEdges(carryingDocked: true)
         }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
+        layoutEffects()
         if drawnFrame != nil { onFrameShown?() }
     }
 
@@ -444,15 +448,21 @@ final class AIMPSkinMainView: NSView {
         guard let area = libraryArea, shownRect.width > 0, shownRect.height > 0 else {
             return delegate.skinView(self, didMoveLibraryArea: nil, colours: nil)
         }
-        let x = bounds.width / shownRect.width, y = bounds.height / shownRect.height
-        let rect = NSRect(x: (area.rect.minX - shownRect.minX) * x, y: (area.rect.minY - shownRect.minY) * y,
-                          width: area.rect.width * x, height: area.rect.height * y).intersection(bounds)
+        let rect = viewRect(area.rect)
         delegate.skinView(self, didMoveLibraryArea: rect.isEmpty ? nil : rect, colours: area.colours)
+    }
+
+    /// `skinRect` (skin pixels of the frame) in this view's points, within its bounds.
+    func viewRect(_ skinRect: CGRect) -> NSRect {
+        let x = bounds.width / shownRect.width, y = bounds.height / shownRect.height
+        return NSRect(x: (skinRect.minX - shownRect.minX) * x, y: (skinRect.minY - shownRect.minY) * y,
+                      width: skinRect.width * x, height: skinRect.height * y).intersection(bounds)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         if libraryArea != nil { reportLibraryArea() }
+        layoutEffects()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -588,9 +598,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     /// Items for the top of the context menu (the skin's companion windows).
     func companionMenuItems() -> [NSMenuItem]
     /// NullPlayer's menu like the one a key's `PopupMenu` names (`AIMPSkinMainWindowController.popupMenu`);
-    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `window` the
-    /// one the menu opens on.
-    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, in window: NSWindow?) -> NSMenu?
+    /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `point` where it
+    /// was, in `view`, which opens the menu (its window, and the effects menu of the display under it).
+    func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
     /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the
