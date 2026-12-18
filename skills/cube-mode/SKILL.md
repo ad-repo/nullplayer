@@ -56,7 +56,9 @@ face that shows them. Playback, queue, EQ, shuffle/repeat and artwork were alrea
   - A face shows shared content only if its own tab holds it: tabs deliberately do not follow the cube.
 - **Size is UI Size** (`CubeTurntable.uiSizeEdge(on:)`: 400 points at 100%, cut to the screen by
   `fittedEdge`), applied through `applyUIScale` for cPro-Cube (synchronous: `applyDoubleSize` reads its
-  window size straight after) and `.doubleSizeDidChange` for the Viz Cube; neither cube has a size of its own or saves one.
+  window size and docks NullPlayer's windows under it straight after, so a turn in progress, Idle
+  Rotation's drift included, ends at once first, `CubeTurntable.settleNow`; Debug logs `Cube: turn ended
+  at once`) and `.doubleSizeDidChange` for the Viz Cube; neither cube has a size of its own or saves one.
   The leftover `cubeSize` and `vizCubeEdge` UserDefaults keys are never read; harmless, no migration.
   Skin resize handles do nothing on a face. A skin that resizes itself (its remembered
   size after load, a layout switch, `onResize`) is put back on the cube's size (`pushSizesSoon`).
@@ -123,9 +125,14 @@ leaves it open.
 - **Size.** UI Size's edge (`CubeTurntable.uiSizeEdge(on:)`), followed on `.doubleSizeDidChange` while open;
   the faces are cut to the screen it opens on or is sized on (`CubeGeometry.fittedEdge`: the visible
   frame less the 24-point margin), so 300% on a 720-point screen shows a smaller cube. Both cubes size
-  in `followUISize`, which waits out a turn (Idle Rotation's drift included: an AX menu click is not
-  input, so it keeps drifting) and runs again when the turn settles; it is otherwise not re-fitted
-  when the window moves to another screen.
+  in `followUISize`, which skips a cube that is turning and runs again when the turn settles: the Viz
+  Cube's change waits out its turn (nothing docks to it), cPro-Cube's turn has already ended
+  (`settleNow`). It is otherwise not re-fitted when the window moves to another screen. A `.wal`
+  skin's `setScale` changes UI Size (`setUIScaleLevelForSkin`), so an open Viz Cube follows it like
+  every other NullPlayer window: deliberate (PR #1030), not a leak of the skin's reach.
+- **Driving a turn by key:** `winhelper key` goes to the key window, so after opening another
+  NullPlayer window raise the cube first (`System Events`, `perform action "AXRaise"` of its window,
+  the process by unix id); `defaults read NullPlayer cubeFront` shows whether the key turned it.
 - **Geiss, one face at a time.** Geiss keeps one core per process. A face whose engine change would give
   a second Geiss beeps and goes back to its engine (the menus and the face's own menu both), and a
   saved duplicate restores as its face's default (`VizCubeState.engines`). Geiss already running in a

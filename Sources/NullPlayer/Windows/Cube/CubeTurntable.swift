@@ -305,6 +305,15 @@ final class CubeTurntable {
         }
     }
 
+    /// End a turn at once on the face most forward, as if its snap had finished (`turntableDidSettle`).
+    func settleNow() {
+        guard isTurning else { return }
+        #if DEBUG
+        NSLog("Cube: turn ended at once")
+        #endif
+        finishSnap(at: CubeGeometry.snapped(geometry.orientation))
+    }
+
     private func finishSnap(at target: CubeFace) {
         let old = front
         front = target

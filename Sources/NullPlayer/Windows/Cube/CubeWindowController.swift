@@ -463,8 +463,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
 
     // MARK: - SkinSizedMainWindow
 
-    /// UI Size is the cube's size (`followUISize`).
-    func applyUIScale(_ scale: CGFloat) { followUISize() }
+    /// UI Size is the cube's size (`followUISize`). A turn ends first, at once: `applyDoubleSize` docks
+    /// NullPlayer's windows under the cube's frame straight after this, so the cube may not resize later.
+    func applyUIScale(_ scale: CGFloat) {
+        turntable.settleNow()
+        followUISize()
+    }
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size }
 
     // MARK: - NSWindowDelegate
