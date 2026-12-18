@@ -137,8 +137,8 @@ extension AIMPSkinAIMP3 {
         private func playlist(_ resources: [String: String]) -> AIMPSkinControl.Playlist {
             typealias Row = AIMPSkinControl.Playlist.Row
             func color(_ key: String) -> AIMPSkinColor? { resources[key].flatMap { Int64($0) }.map { .argb(AIMPSkinColor.argb(delphi: $0)) } }
-            let fonts = AIMPSkinControl.Playlist.fonts { state, line in
-                AIMPSkinFont(flat: resources[line + "Font" + (state == "Normal" ? "" : state)])
+            let fonts = AIMPSkinControl.Playlist.fonts { row, line in
+                AIMPSkinFont(flat: resources[AIMPSkinControl.Playlist.flatFontKey(line, row)])
             }
             // A background that is no number names a colour resource, as an AIMP 4 list's would.
             let background = color("BackgroundColor") ?? resources["BackgroundColor"].flatMap { $0.isEmpty ? nil : .resource($0) }

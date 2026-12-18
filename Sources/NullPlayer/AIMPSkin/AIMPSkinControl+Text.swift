@@ -83,6 +83,18 @@ extension AIMPSkinControl {
     struct Playlist: Sendable {
         enum Row: String, Sendable, CaseIterable {
             case normal = "Normal", playing = "Playing", selected = "Selected", playingSelected = "PlayingSelected"
+
+            /// Its name in a flat key, `.acs3`'s and AIMP 3's form: none for the normal row, and
+            /// `SelectedPlaying` for the playing and selected one, in the order of
+            /// `ItemHighlightColorSelectedPlaying` (4X's orange title). The nested form
+            /// (`ItemLine1Fonts`) names it by `rawValue`, `PlayingSelected`.
+            var flatSuffix: String {
+                switch self {
+                case .normal: ""
+                case .playingSelected: "SelectedPlaying"
+                case .playing, .selected: rawValue
+                }
+            }
         }
 
         /// Its own background picture (GX-77's paper sheet), else its background colour.
@@ -119,19 +131,26 @@ extension AIMPSkinControl {
         /// colour's own alpha.
         var overlayAlpha: Int?
 
+        /// A row's flat font key, as `.acs3` and AIMP 3 name it (`ItemLine1Font`, `ItemLine1FontPlaying`,
+        /// `ItemLine1FontSelected`, `ItemLine1FontSelectedPlaying`): the readers' and the AIMP 3
+        /// conversion's one spelling.
+        static func flatFontKey(_ line: String, _ row: Row) -> String {
+            line + "Font" + row.flatSuffix
+        }
+
         /// Each row's font, its second line's and the header's, from what the skin declares
-        /// (`declared(state, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format
+        /// (`declared(row, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format
         /// wrote it. A row with none of its own takes the normal one's, over the list's own default,
         /// Tahoma 13; with none of its own, the second line is the first's font, smaller.
-        static func fonts(_ declared: (_ state: String, _ line: String) -> AIMPSkinFont?)
+        static func fonts(_ declared: (_ row: Row, _ line: String) -> AIMPSkinFont?)
             -> (rows: [Row: AIMPSkinFont], details: [Row: AIMPSkinFont], header: AIMPSkinFont) {
-            let normal = declared("Normal", "ItemLine1") ?? AIMPSkinFont(name: "Tahoma", height: 13, bold: false, color: 0xFFC0_C0C0)
+            let normal = declared(.normal, "ItemLine1") ?? AIMPSkinFont(name: "Tahoma", height: 13, bold: false, color: 0xFFC0_C0C0)
             var small = normal
             small.height = max(9, normal.height - 2)
-            let detail = declared("Normal", "ItemLine2") ?? small
-            return (Dictionary(uniqueKeysWithValues: Row.allCases.map { ($0, declared($0.rawValue, "ItemLine1") ?? normal) }),
-                    Dictionary(uniqueKeysWithValues: Row.allCases.map { ($0, declared($0.rawValue, "ItemLine2") ?? detail) }),
-                    declared("Normal", "Header") ?? normal)
+            let detail = declared(.normal, "ItemLine2") ?? small
+            return (Dictionary(uniqueKeysWithValues: Row.allCases.map { ($0, declared($0, "ItemLine1") ?? normal) }),
+                    Dictionary(uniqueKeysWithValues: Row.allCases.map { ($0, declared($0, "ItemLine2") ?? detail) }),
+                    declared(.normal, "Header") ?? normal)
         }
     }
 

@@ -228,24 +228,25 @@ extension AIMPSkinAIMP3.Shape {
         // one, light over a dark row and dark over a light one (GREEX's white titles on blue,
         // Aero Style's black on white glass): the row's own fill where it has one.
         let dark = listIsDark()
-        let rows: [(resource: String, title: String, details: String, fill: String?)] = [
-            ("ItemLine1Font", "NrmHdr", "Nrm", nil), ("ItemLine1FontPlaying", "ActHdr", "Act", "ABK"),
-            ("ItemLine1FontSelected", "SelHdr", "Sel", "SBK"),
+        // Keyed by the list's own flat names (`Playlist.flatFontKey`), so they reach it as written.
+        typealias Row = AIMPSkinControl.Playlist.Row
+        let rows: [(row: Row, title: String, details: String, fill: String?)] = [
+            (.normal, "NrmHdr", "Nrm", nil), (.playing, "ActHdr", "Act", "ABK"), (.selected, "SelHdr", "Sel", "SBK"),
             // A playing and selected row is filled by `SABK` alone (`playlist(_:)`): with none, the list shows through.
-            ("ItemLine1FontPlayingSelected", "SelActHdr", "SelAct", "SABK"),
+            (.playingSelected, "SelActHdr", "SelAct", "SABK"),
         ]
-        for (resource, title, details, fill) in rows {
+        for (row, title, details, fill) in rows {
+            let resource = AIMPSkinControl.Playlist.flatFontKey("ItemLine1", row)
             if let font = playlist[title] {
                 resources[resource] = Self.automaticColour(font, dark: rowIsDark(fill, list: dark))
             } else if let font = playlist[details] {
                 resources[resource] = font
             }
+            // The details under it, in the plain fonts.
+            if let font = playlist[details] { resources[AIMPSkinControl.Playlist.flatFontKey("ItemLine2", row)] = font }
         }
-        // The details under it, in the plain fonts; a group's header in `Header`.
-        for (resource, key) in [("ItemLine2Font", "Nrm"), ("ItemLine2FontPlaying", "Act"), ("ItemLine2FontSelected", "Sel"),
-                                ("ItemLine2FontPlayingSelected", "SelAct"), ("HeaderFont", "Header")] {
-            if let font = playlist[key] { resources[resource] = font }
-        }
+        // A group's header in `Header`.
+        if let font = playlist["Header"] { resources["HeaderFont"] = font }
         for (resource, name) in [("HeaderExpandButtons", "PlaylistExpandButtons"), ("ItemSwitches", "PlaylistSwitches"),
                                  ("ItemMarks", "PlaylistRating")] where picture(name) != nil {
             resources[resource] = name

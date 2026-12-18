@@ -65,4 +65,25 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
         XCTAssertFalse(style.classic)
     }
+
+    /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
+    /// `ItemLine2FontSelectedPlaying`, in the order of `ItemHighlightColorSelectedPlaying`: 4X's orange
+    /// title, as AIMP 5.40 draws it (ad-repo/nullplayer#1057), not the normal font.
+    @MainActor func testAFlatPlayingAndSelectedRowReadsItsOwnFonts() throws {
+        let resources = try AIMPTestProject.node("""
+        <property name="Resources">
+          <property name="ItemLine1Font" value="Tahoma,16119285,13,0"/>
+          <property name="ItemLine1FontPlaying" value="Tahoma,723723,13,0"/>
+          <property name="ItemLine1FontSelected" value="Tahoma,15461355,13,0"/>
+          <property name="ItemLine1FontSelectedPlaying" value="Tahoma,2002925,13,0"/>
+          <property name="ItemLine2Font" value="Tahoma,8421504,11,0"/>
+          <property name="ItemLine2FontSelectedPlaying" value="Tahoma,2002925,10,0"/>
+        </property>
+        """)
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, classicPlaylist: false, sizesBySkinState: true, listKeepsRoom: true))
+        XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color)
+        XCTAssertEqual(style.fonts[.playing]?.color, AIMPSkinFont(flat: "Tahoma,723723,13,0")?.color)
+        XCTAssertEqual(style.fonts[.selected]?.color, AIMPSkinFont(flat: "Tahoma,15461355,13,0")?.color)
+        XCTAssertEqual(style.detailFonts[.playingSelected]?.height, 10)
+    }
 }
