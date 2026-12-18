@@ -4,7 +4,8 @@ import AppKit
 /// (never the name a skin embeds, which may be empty or shared by two skins): where each form window
 /// was left (`SkinWindowStore`, as `.wmz` keeps its views'), whether each form other than the playlist
 /// and library was last shown, the size the user gave a sizable form, the visualization screen's
-/// mode, what its scripts keep with `ConfigSet`, and where its counters were left. Restored on the rule `.wal` follows: what the user last decided wins over what the skin declares.
+/// mode, what its scripts keep with `ConfigSet`, and where its counters were left. Restored on the
+/// rule `.wal` follows: what the user last decided wins over what the skin declares.
 struct AIMPSkinStore {
     let defaults: UserDefaults
 

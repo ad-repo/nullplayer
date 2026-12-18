@@ -73,10 +73,10 @@ measuring budget applies unchanged: § *Do not over-measure*.
     fixed one), the visualization mode, what the scripts keep with `ConfigSet` (AIMP's config store,
     restored before they run: Flo 4K works the screen's width out once, under `Display_Ok`), where
     its counters were left (those away from 0, as AIMP 5.40 keeps them: restored before the load
-    scripts run, a name the skin no longer declares a counter skipped; saved as the skin goes, at a
-    skin switch and at quit, never as they move: Denon Classic Style's progress bar and running
-    line), and whether the skin has been shown: its first show opens the deck centred on its screen, as AIMP
-    opens a skin, before the load scripts read where it is (inferred from Flo 4K's script, not yet
+    scripts run, wrapped by the skin's `Module`, a name the skin no longer declares a counter
+    skipped; saved as the skin goes, at a skin switch and at quit, never as they move: Denon Classic
+    Style's progress bar and running line), and whether the skin has been shown: its first show
+    opens the deck centred on its screen, as AIMP opens a skin, before the load scripts read where it is (inferred from Flo 4K's script, not yet
     measured against AIMP under Wine); after that the deck stays where it was left. When the deck grows in place,
     `WindowManager.carryWindowsDockedBelow` moves what hangs under it. The controller presents skins
     and wires them. Popup menus are `AIMPSkinPopup`.

@@ -108,8 +108,8 @@ final class AIMPSkinRuntime {
     /// Where the skin's scripts run: off the main thread, each job from the state the last left.
     private(set) lazy var scripts = AIMPSkinScriptScheduler(skin: skin) { [weak self] in self?.state ?? AIMPSkinState() }
 
-    /// What is kept of this skin across launches (its windows, sizes, visualization mode), by its
-    /// installed name; nil keeps nothing (the probe's and tests' runtimes).
+    /// What is kept of this skin across launches (`AIMPSkinStore`), by its installed name; nil keeps
+    /// nothing (the probe's and tests' runtimes).
     let records: AIMPSkinStore.Skin?
 
     /// `player`: the player now (a new skin's scripts load against it).
@@ -122,10 +122,11 @@ final class AIMPSkinRuntime {
         // own picture (4X's triangle, Kantaris's "AIMP PLAYER"; AIMP_TASKS.md row 81).
         state.script.visualMode = records?.visualMode ?? .off
         state.script.config = records?.config ?? [:]
-        // Where the skin's counters were left, before its load scripts run, as AIMP restores them; a
-        // name the skin no longer declares a counter (a skin update dropped it) is skipped.
+        // Where the skin's counters were left, before its load scripts run, as AIMP restores them,
+        // wrapped by the `Module` the skin declares now; a name the skin no longer declares a counter
+        // (a skin update dropped it) is skipped.
         for (name, position) in records?.counters ?? [:] where skin.index.providers[name]?.kind.isCounter == true {
-            state.script[name].counter = position
+            state.script[name].counter = flow.wrapped(position, counter: name)
         }
     }
 
