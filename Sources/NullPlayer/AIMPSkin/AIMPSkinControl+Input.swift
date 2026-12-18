@@ -178,11 +178,16 @@ extension AIMPSkinControl {
                     return .counter(name: source, step: AIMPSkinStep(link.expression ?? "Value + 1"))
                 }
                 switch (source, link.pin) {
-                case (AIMPFormRole.mainForm, "Minimize"): return .action(.mainMinimize)
+                // The Mini Player's own minimize is the deck's: shown, the Mini Player sends the
+                // windows to the Dock (`AIMPSkinMainWindowController.showMiniPlayer`).
+                case (AIMPFormRole.mainForm, "Minimize"), (AIMPFormRole.miniPlayerForm, "MinimizedToTray"): return .action(.mainMinimize)
+                // The Mini Player's key back to the player: it hides, and the deck shows in its place.
+                case (AIMPFormRole.miniPlayerForm, "RestoreFromTray") where index.companions.contains(source): return .toggle(item: source)
+                case (AIMPFormRole.miniPlayerForm, "PinChildren"): return .action(.miniPlayerPinChildren)
                 // A window's own maximize key: the window fills the screen and back (the WMP skins'
                 // main form, the playlist's or library's window).
                 case (let frame, "Maximize") where index.companions.contains(frame) || frame == AIMPFormRole.mainForm: return .maximize
-                case (AIMPFormRole.mainForm, "StayOnTop"): return .action(.mainStayOnTop)
+                case (AIMPFormRole.mainForm, "StayOnTop"), (AIMPFormRole.miniPlayerForm, "StayOnTop"): return .action(.mainStayOnTop)
                 case (let frame, "Visible"): if let opens = AIMPFormRole(frame).opens { return opens }
                 default: break
                 }

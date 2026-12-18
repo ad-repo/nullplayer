@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **160**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **161**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -143,12 +143,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 ## P2 — users see it: a few skins, or a less common action
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
-   opened): `QFI`, `TrayControl` and `DropWheel` 434 skins each, `TrayControlFlow` 212,
+   opened): `QFI` and `DropWheel` 434 skins each,
    `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
-   `TrayControl` is AIMP's mini player, which users look for (ad-repo/nullplayer#1050): nothing in
-   NullPlayer opens it.
+   `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
 152. **The playlist runs past the window's sides** (ad-repo/nullplayer#1048, #1051; 2026-12-18). In
     the 2026-12-11 pairing A simple series' group header row starts left of the window's frame and
     runs past its right edge over the scroll bar's place, where AIMP 5.40 keeps it inside the frame;
@@ -352,6 +351,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    name). Measured: one skin uses each, Red Bias.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
+
+160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
+    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini Player's
+    top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves a 1-px gap
+    (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does for every form
+    declared above the deck. Reach not measured. **Done when** the above rule is measured on a deck
+    companion too and both stand as AIMP 5.40 puts them.
 
 157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
     not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP

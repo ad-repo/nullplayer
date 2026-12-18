@@ -1,0 +1,136 @@
+import XCTest
+@testable import NullPlayer
+
+/// AIMP's Mini Player is the skin's `TrayControl` form, which `Schema.xml` lists with no `master`
+/// (ad-repo/nullplayer#1050): it loads as a form of its own, hidden until the deck's Minimize shows
+/// it, its keys wired. Before, it was never opened and its keys were inert.
+@MainActor
+final class AIMPSkinMiniPlayerTests: XCTestCase {
+    private func skin() throws -> AIMPSkin {
+        let key = { (name: String, pin: String, x: Int) in
+            """
+            <control class="Button" name="\(name)"><properties><property name="Bindings"><link Source="TrayControl" SourcePin="\(pin)" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="\(x),0,0,0" Size="20,20"/></properties></control>
+            """
+        }
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#),
+            ("Schema.xml", #"<schema><forms><form name="TrayControl"/><form name="TrayControlFlow"/></forms></schema>"#),
+            ("TrayControl.xml", """
+            <layout><items><item class="LayoutContainer" name="TC">
+              <properties><property name="SizeMinimal" value="100,20"/></properties>
+              <controls>\(key("Main", "RestoreFromTray", 0))\(key("Top", "StayOnTop", 30))\(key("Tray", "MinimizedToTray", 60))</controls>
+            </item></items></layout>
+            """),
+            ("TrayControlFlow.xml", #"<layout><items><item class="LayoutContainer" name="Flow"/></items></layout>"#),
+        ]))
+    }
+
+    func testTheTrayControlFormIsAHiddenMiniPlayer() throws {
+        let skin = try skin()
+        let mini = try XCTUnwrap(skin.miniPlayer, "TrayControl, with no master, opens")
+        XCTAssertEqual(mini.title, "Mini Player")
+        XCTAssertFalse(mini.initiallyVisible, "it shows only in the deck's place")
+        XCTAssertFalse(skin.companions.contains { $0.name == "TrayControlFlow" }, "the tray's other panel stays unopened")
+    }
+
+    /// The Mini Player's children (`master="TrayControl"`) load beside it, whatever their name says,
+    /// out of the context menu's forms; its `PinChildren` key pins them, lit by the shared setting, and
+    /// its `Active` reads lit while it shows.
+    func testTheMiniPlayersChildrenAndPin() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#),
+            ("Schema.xml", #"<schema><forms><form name="TrayControl"/><form name="TrayControlFlow" master="TrayControl"/></forms></schema>"#),
+            ("TrayControl.xml", """
+            <layout><items><item class="LayoutContainer" name="TC">
+              <properties><property name="SizeMinimal" value="100,20"/></properties>
+              <controls><control class="Switch" name="Pin"><properties><property name="Bindings">
+                <link Source="TrayControl" SourcePin="PinChildren" TargetPin="Action"/><link Source="TrayControl" SourcePin="PinChildren" TargetPin="State"/>
+              </property><property name="PlaceInfo" margins="0,0,0,0" Size="20,20"/></properties></control></controls>
+            </item></items></layout>
+            """),
+            ("TrayControlFlow.xml", #"<layout><items><item class="LayoutContainer" name="Flow"/></items></layout>"#),
+        ]))
+        let flow = try XCTUnwrap(skin.companions.first { $0.name == "TrayControlFlow" }, "the tray's bar opens as the Mini Player's child")
+        XCTAssertEqual(flow.master, AIMPFormRole.miniPlayerForm)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), form: "TrayControl"))
+        guard case .action(.miniPlayerPinChildren) = try XCTUnwrap(frame.targets.first { $0.name == "Pin" }).kind else {
+            return XCTFail("PinChildren pins the bar")
+        }
+        let names = skin.index.names
+        XCTAssertEqual(AIMPSkinSource("TrayControl", "PinChildren", names: names), .player(.miniPlayerPinned))
+        XCTAssertEqual(AIMPSkinSource("TrayControl", "Active", names: names), .value(1))
+    }
+
+    /// The Mini Player's window opens only while the deck is hidden, in the screen's bottom-right
+    /// corner (AIMP 5.40 on Red House); its bar only while asked (the pointer over it, or pinned), on
+    /// its top edge as `Placement` 1 says; the deck's own forms go with the deck.
+    func testTheMiniPlayerStandsInTheDecksPlaceWithItsBar() throws {
+        let block = { (name: String, w: Int, h: Int) in
+            #"<layout><items><item name="\#(name)"><properties><property name="Size" value="\#(w),\#(h)"/><property name="Color" value="-1"/></properties></item></items></layout>"#
+        }
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", block("Deck", 100, 40)),
+            ("Schema.xml", """
+            <schema><forms><form name="Speaker" master="AIMPMainForm"><properties><property name="Placement" value="0" margins="0,0,0,0"/></properties></form>
+              <form name="TrayControl"/><form name="TrayControlFlow" master="TrayControl"><properties><property name="Placement" value="1" margins="0,0,0,0"/></properties></form></forms></schema>
+            """),
+            ("Speaker.xml", block("Cabinet", 40, 30)), ("TrayControl.xml", block("Remote", 80, 30)), ("TrayControlFlow.xml", block("Bar", 80, 10)),
+        ]))
+        let deck = SkinnedBorderlessWindow(contentRect: NSRect(x: 800, y: 400, width: 100, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        deck.isReleasedWhenClosed = false
+        let deckView = AIMPSkinMainView()
+        deck.contentView = AIMPSkinWindowContent(skin: deckView)
+        deck.orderInUnseen()
+        defer { deck.orderOut(nil) }
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe, records: AIMPSkinStore(defaults: scopedDefaults()).skin("Test"))
+        runtime.scripts.timing = .inline
+        deckView.runtime = runtime
+        let forms = AIMPSkinFormWindowMaterializer()
+        forms.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: nil)
+        defer { forms.teardown() }
+        let measured = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { ["Speaker", "TrayControl", "TrayControlFlow"].allSatisfy(forms.hasContent) && deckView.hasMeasured }
+        }, object: nil)
+        wait(for: [measured], timeout: 10)
+        func update(children: Bool = false) {
+            forms.update(runtime.flow, deck: deck, miniPlayerChildren: children)
+            forms.materializedAuxiliaryWindows.forEach { $0.makeUnseen() }
+        }
+        XCTAssertEqual(forms.menuItems(runtime.flow) { _, _ in }.map(\.title), ["Speakers", "Mini Player"], "its bar is no menu entry")
+
+        update(children: true)
+        XCTAssertNil(forms.window(for: AIMPFormRole.miniPlayerForm), "hidden, it has no window")
+        XCTAssertEqual(forms.window(for: "Speaker")?.isVisible, true)
+
+        runtime.setVisible(AIMPFormRole.miniPlayerForm, true)
+        update()
+        XCTAssertNil(forms.window(for: AIMPFormRole.miniPlayerForm), "not while the deck shows")
+        deck.orderOut(nil)
+        update()
+        let mini = try XCTUnwrap(forms.window(for: AIMPFormRole.miniPlayerForm))
+        XCTAssertTrue(mini.isVisible)
+        XCTAssertEqual(forms.window(for: "Speaker")?.isVisible, false, "the deck's forms go with it")
+        XCTAssertNil(forms.window(for: "TrayControlFlow"), "its bar waits for the pointer")
+        let screen = try XCTUnwrap((deck.screen ?? NSScreen.main)?.visibleFrame)
+        let miniFrame = WindowManager.shared.dockingFrame(of: mini)
+        XCTAssertEqual(miniFrame.maxX, screen.maxX, accuracy: 0.5, "by the tray: the screen's right edge")
+        XCTAssertEqual(miniFrame.minY, screen.minY, accuracy: 0.5, "and its foot")
+
+        update(children: true)
+        let bar = try XCTUnwrap(forms.window(for: "TrayControlFlow"))
+        XCTAssertTrue(bar.isVisible)
+        XCTAssertEqual(WindowManager.shared.dockingFrame(of: bar).minY, miniFrame.maxY, accuracy: 0.5, "on its top edge")
+        update()
+        XCTAssertFalse(bar.isVisible)
+    }
+
+    func testTheMiniPlayersKeysRestoreKeepOnTopAndMinimize() throws {
+        let skin = try skin()
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), form: "TrayControl"))
+        func kind(_ name: String) throws -> AIMPSkinTarget.Kind { try XCTUnwrap(frame.targets.first { $0.name == name }).kind }
+        guard case .toggle(item: "TrayControl") = try kind("Main") else { return XCTFail("RestoreFromTray hides it: \(try kind("Main"))") }
+        guard case .action(.mainStayOnTop) = try kind("Top") else { return XCTFail("StayOnTop: \(try kind("Top"))") }
+        guard case .action(.mainMinimize) = try kind("Tray") else { return XCTFail("MinimizedToTray: \(try kind("Tray"))") }
+    }
+}

@@ -95,6 +95,7 @@ struct AIMPSkinHostState: Sendable {
         case .shuffle: return player.shuffle ? 1 : 0
         case .repeatAll: return player.repeatAll ? 1 : 0
         case .stayOnTop: return player.stayOnTop ? 1 : 0
+        case .miniPlayerPinned: return player.miniPlayerPinsChildren ? 1 : 0
         case .muted: return player.muted ? 1 : 0
         case .equalizerOn: return player.eqEnabled ? 1 : 0
         case .equalizerAuto: return player.eqProfiles ? 1 : 0
@@ -204,6 +205,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var shuffle = false
     var repeatAll = false
     var stayOnTop = false
+    /// The Mini Player's children pinned shown (`AIMPAction.miniPlayerPinChildren`).
+    var miniPlayerPinsChildren = false
     var muted = false
     var eqEnabled = false
     var recording = false

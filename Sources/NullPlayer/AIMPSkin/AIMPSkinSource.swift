@@ -69,6 +69,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case stream
         case levelL, levelR
         case nightMode, shuffle, repeatAll, stayOnTop, muted, equalizerOn
+        /// The Mini Player's children pinned shown (`TrayControl.PinChildren`).
+        case miniPlayerPinned
         /// A value a knob moves, read by a display or another provider (`prvSpeed.Progress`,
         /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`): the provider's 0–1 on AIMP's 0–100.
         case level(AIMPSkinProvider)
@@ -189,8 +191,11 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             // Nor kept on top: NullPlayer keeps no companion window (nor any item) on top of the
             // others, and AIMP starts with none (Euphoria Lux Compact's and W8 Vanilla Two's on-top
             // keys, ZiX's equalizer close key, lit as the window's `Visibility`). The main form,
-            // not an item, reads the player's setting below.
-            case "StayOnTop": return .value(0)
+            // not an item, reads the player's setting below; so does the Mini Player, whose key sets it.
+            case "StayOnTop": return source == AIMPFormRole.miniPlayerForm ? .player(.stayOnTop) : .value(0)
+            case "PinChildren" where source == AIMPFormRole.miniPlayerForm: return .player(.miniPlayerPinned)
+            // The window in use while it shows: Red House's shadow and frame drawn lit.
+            case "Active" where source == AIMPFormRole.miniPlayerForm: return .value(1)
             case "Docked": return .docked(source)
             default: return .item(source)
             }

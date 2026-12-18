@@ -401,6 +401,15 @@ record:
 
 Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
 
+### Mini Player (AIMP skins)
+
+Most AIMP skins ship a Mini Player. The skin's Minimize key swaps the player for it, in the screen's
+bottom-right corner, and every other NullPlayer window hides with it; the right-click menu's **Mini
+Player** does the same. Many Mini Players have a floating bar that shows while the pointer is over
+them; their pin key keeps it shown. Its own player key, **Windows ▸ Main Window**, or unticking
+**Mini Player** brings the player and its windows back where they were. A skin without one minimizes
+all windows to the Dock, as before.
+
 ## Command Line (CLI)
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and

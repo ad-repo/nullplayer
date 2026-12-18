@@ -560,6 +560,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
             materializer?.fitWindow(of: view, showing: oldShown)
         }
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
+        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
     }
 
     /// A project file (`ACSJ`) of `entries`.

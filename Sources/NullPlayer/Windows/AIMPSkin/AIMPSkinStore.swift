@@ -12,6 +12,13 @@ struct AIMPSkinStore {
     /// One installed skin's records; `name` is its file name without the extension.
     func skin(_ name: String) -> Skin { Skin(defaults: defaults, name: name) }
 
+    /// Whether the Mini Player's children are pinned shown, for every skin: AIMP keeps
+    /// `TrayControl.PinChildren` with its shared skin settings (`[Skins.shared]`).
+    var miniPlayerPinsChildren: Bool {
+        get { defaults.bool(forKey: Keys.miniPlayerPinned) }
+        nonmutating set { defaults.set(newValue, forKey: Keys.miniPlayerPinned) }
+    }
+
     struct Skin {
         let defaults: UserDefaults
         let name: String
@@ -93,6 +100,7 @@ struct AIMPSkinStore {
         static let config = "aimpScriptConfig"
         static let counters = "aimpCounters"
         static let shown = "aimpSkinsShown"
+        static let miniPlayerPinned = "aimpMiniPlayerPinsChildren"
     }
 }
 
