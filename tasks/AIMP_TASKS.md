@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **150**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **159**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,19 +14,34 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144. Batch them into one Wine run (input reaches Wine
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157. Batch them into one Wine run (input reaches Wine
   only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
 
+150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
+    spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
+    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series, aero_style's
+    two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and `PeakLimits`. The
+    reader takes only `Peaks`, `Indent` and `Color` (`AIMPSkinAIMP3.Kind.spectrum`) and the painter
+    draws no peak line over a bar; the skins' preview pictures show one. AIMP 5.40's line height and
+    fall rate are not captured (the 2026-12-11 pairing ran a tone with the visualization off).
+    Reach not measured. **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V
+    AIO, NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
+    `DisablePeaks=1`.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
-    4X, for granny V22.
+    4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
+151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
+    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
+    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
+    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
+    entry in AIMP's colour, checked on those three against the pairing.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
-    a track; the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
+    a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
     `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
     line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
     (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
@@ -132,6 +147,35 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
+   `TrayControl` is AIMP's mini player, which users look for (ad-repo/nullplayer#1050): nothing in
+   NullPlayer opens it.
+152. **The playlist runs past the window's sides** (ad-repo/nullplayer#1048, #1051; 2026-12-18). In
+    the 2026-12-11 pairing A simple series' group header row starts left of the window's frame and
+    runs past its right edge over the scroll bar's place, where AIMP 5.40 keeps it inside the frame;
+    NullPlayer's window is also shorter there (AIMP shows the entry under the header, NullPlayer
+    only the header). aero_style's list runs to the right frame, where AIMP's stops at its scroll bar
+    (row 153). **Done when** both lists sit inside the bounds AIMP 5.40 gives them in the pairing.
+153. **An AIMP 3.0 playlist's scroll bar is missing, and its arrow keys are never drawn**
+    (ad-repo/nullplayer#1051, 2026-12-18). aero_style ships `PlaylistScroll_up` and
+    `PlaylistScroll_down` (four frames each) beside `PlaylistScroll` and its thumb; with one entry
+    AIMP 5.40 draws the bar with both arrows (2026-12-11 pairing), NullPlayer no bar at all. The
+    reader takes only `PlaylistScroll` and `PlaylistScroll_thumb` (`AIMPSkinAIMP3+Objects`). Reach not
+    measured. **Done when** aero_style's bar and arrows match the pairing and the arrows scroll.
+154. **220V AIO's running line shows past its left end, beside the green lamp**
+    (ad-repo/nullplayer#1049, 2026-12-18). Its `[Infobar]` starts 90 px in (`PlaceMargins=90,13,89,11`),
+    right of the lamp; in the 2026-12-11 pairing AIMP 5.40 shows the text only there, NullPlayer also
+    shows the scrolled text's tail left of the lamp ("ɔs, ●"). The reporter's fade before the lamp
+    may be row 143's `CoverFrame`; not read. **Done when** the line stays inside its box as AIMP's does.
+155. **7themes draws a small "AIMP" over its logo** (ad-repo/nullplayer#1043, 2026-12-18). In the
+    2026-12-11 pairing NullPlayer draws a few-pixel "AIMP" just left of the logo's A; AIMP 5.40 draws
+    nothing there. The control is not traced. **Done when** it is traced and drawn as AIMP's.
+156. **A face neither the Mac nor the skin has falls back larger than AIMP's**
+    (ad-repo/nullplayer#1051, 2026-12-18). aero_style sets its playlist in Calibri 13 and 15
+    (`[Playlist]`), which is not on this Mac, so `AIMPSkinFonts` draws the Mac's system face; its
+    entries are visibly larger than AIMP 5.40's in the 2026-12-11 pairing. Wine has no Calibri either,
+    so which face AIMP drew there is not read. Reach not counted. **Done when** the fallback's size
+    matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
+    does not ship; AIMP falls back too.)
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -302,6 +346,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
+    not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
+    5.40 and NullPlayer playing music, and NullPlayer's is no lower.
+158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
+    the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
+    NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
+    control is read from the skin and drawn as AIMP's.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
