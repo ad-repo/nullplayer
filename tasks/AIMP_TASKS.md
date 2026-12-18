@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **162**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **164**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -352,8 +352,22 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 
+162. **A switch to another family closes the Spectrum and ProjectM windows the Mini Player hid** (PR
+    #1061 CodeRabbit, 2026-12-18; traced in code, not captured). `hideDeck` orders out every visible
+    NullPlayer window, Spectrum and ProjectM among them, and a switch to another family carries a held
+    playlist, library or equalizer as open (`captureModeDependentLayout(countingHeld:)`), but its
+    center-stack and ProjectM snapshots still read live visibility, so those two open closed in the new
+    family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
+    with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
+    CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
+    `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;
+    `syncDeckWithMiniPlayer` then hides the deck, and the materializer makes no window for a docked form,
+    so nothing shows until the deck is restored. **Done when** a skin that docks `TrayControl` is found
+    and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
+    `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
     5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini Player's
     top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves a 1-px gap
