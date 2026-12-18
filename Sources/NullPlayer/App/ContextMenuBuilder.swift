@@ -886,7 +886,7 @@ class ContextMenuBuilder {
             uiMenu.addItem(skinFamilyItem(.aimp, menu: buildAIMPSkinsMenu()))
         }
         if AppCapabilities.supports(.cubeMode) {
-            uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.familyMenu()))
+            uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.cubeMenu()))
         }
         uiMenu.addItem(.separator())
         let nextSkin = NSMenuItem(title: "Next Skin", action: #selector(MenuActions.selectNextSkin), keyEquivalent: "]")

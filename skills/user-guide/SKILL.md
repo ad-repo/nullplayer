@@ -64,8 +64,8 @@ middle of the screen, and **Center on Screen** in the cPro-Cube menu puts it bac
 the same menu picks each face's skin; one skin can be on several faces, each with its own settings,
 and with fewer than six cPro skins installed they repeat to fill the cube. With none installed,
 Switch to cPro-Cube explains what is needed and offers **Get Skins...** and **Open Skins Folder**.
-The face in front is checked,
-and hovering a Face N item turns the cube to that face. **Zen Mode** fills the screen with a
+Like every family's menu it has **Get More Skins...**, **Open Skins Folder...** and **Group Skins
+Alphabetically**; hovering a Face N item turns the cube to that face. **Zen Mode** fills the screen with a
 visualizer of its own (separate from the cube's) and floats the cube over it; click it for its keys,
 right-click for its menu, Escape to leave. **Idle Rotation** (Off, Very Slow, Slow, Medium) turns
 the cube on its own after 30 seconds without input anywhere, on a random path each time; any input
