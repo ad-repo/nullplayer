@@ -222,33 +222,31 @@ enum CueAlbumSplitter {
                 }
 
                 // Inherit the source file's metadata (date, genre, album-art tags, and any
-                // album/artist the source carries), then layer the cue's values on top.
-                // `-map_metadata 0` copies the source global metadata; per-track title and
-                // track number always override; album/artist/album_artist override ONLY when
-                // the cue provides a non-empty value, so we never blank an inherited field.
-                // Ogg keeps its tags on the audio stream, which would outrank global overrides.
-                let tag = oggExtensions.contains(outExt) ? "-metadata:s:a:0" : "-metadata"
+                // album/artist the source carries) with `-map_metadata 0`; the cue's values are
+                // then written on top through `FileTags`, as every tag the app writes is.
+                // Per-track title and track number always override; album/artist/album_artist
+                // override ONLY when the cue provides a non-empty value, so we never blank an
+                // inherited field.
                 args.append(contentsOf: [
                     "-map", "0:a:0",
                     // FLAC is re-encoded: lossless, and cut on the exact sample. Anything else
                     // is copied, so a lossy source is never encoded twice.
                     "-c:a", outExt == "flac" ? "flac" : "copy",
                     "-map_metadata", "0",
-                    tag, "title=\(entry.title)",
-                    tag, "track=\(trackNum)/\(cue.entries.count)"
                 ])
+                var tags = ["TITLE": entry.title, "TRACKNUMBER": "\(trackNum)/\(cue.entries.count)"]
                 if let artist = (entry.performer ?? src.artist ?? cue.performer)?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !artist.isEmpty {
-                    args.append(contentsOf: [tag, "artist=\(artist)"])
+                    tags["ARTIST"] = artist
                 }
                 // Album comes from the source file's tag (the real release), not the cue TITLE.
                 if let album = (src.album ?? cue.title)?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !album.isEmpty {
-                    args.append(contentsOf: [tag, "album=\(album)"])
+                    tags["ALBUM"] = album
                 }
                 if let albumArtist = (src.albumArtist ?? src.artist ?? cue.performer)?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !albumArtist.isEmpty {
-                    args.append(contentsOf: [tag, "album_artist=\(albumArtist)"])
+                    tags["ALBUMARTIST"] = albumArtist
                 }
 
                 // Conditionally add cover art (only if source has video/attached-pic)
@@ -276,6 +274,7 @@ enum CueAlbumSplitter {
                     task.waitUntilExit()
 
                     if task.terminationStatus == 0 && FileManager.default.fileExists(atPath: outURL.path) {
+                        try FileTags.write(tags, to: outURL)
                         successCount += 1
                         producedFiles.append(outURL)
                     } else {
@@ -286,7 +285,7 @@ enum CueAlbumSplitter {
                     }
                 } catch {
                     anyWriteFailed = true
-                    NSLog("CueAlbumSplitter: Failed to run ffmpeg: %@", error.localizedDescription)
+                    NSLog("CueAlbumSplitter: Failed to write track %d: %@", trackNum, error.localizedDescription)
                     try? FileManager.default.removeItem(at: outURL)
                 }
             }
@@ -324,7 +323,6 @@ enum CueAlbumSplitter {
 
     /// Formats ffmpeg writes an attached cover picture into.
     private static let coverArtExtensions: Set<String> = ["flac", "mp3", "m4a"]
-    private static let oggExtensions: Set<String> = ["ogg", "oga", "opus"]
 
     private static func writeFolderCover(from backingURL: URL, ffmpeg: String, into outDir: URL) {
         let cover = outDir.appendingPathComponent("cover.jpg")
@@ -507,48 +505,16 @@ enum CueAlbumSplitter {
 
     // MARK: - Source Tags
 
-    /// Reads the backing file's own album/artist/album_artist tags via ffprobe.
+    /// Reads the backing file's own album/artist/album_artist tags through `FileTags`.
     /// Deterministic (same file → same result), so it is safe to call from both the
-    /// idempotency path and the split path. Returns nils when ffprobe or the file is absent.
+    /// idempotency path and the split path. Returns nils when the file is absent or unreadable.
     private static func sourceTags(for cue: CueSheet, cueURL: URL) -> (artist: String?, album: String?, albumArtist: String?) {
         let backingURL = resolveBackingFileWithFallback(for: cueURL, fileName: cue.fileName)
-        guard FileManager.default.fileExists(atPath: backingURL.path),
-              let ffprobe = resolveToolPath("ffprobe") else { return (nil, nil, nil) }
-
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: ffprobe)
-        task.arguments = [
-            "-v", "error",
-            // Ogg files keep their tags on the stream, not the container.
-            "-show_entries", "format_tags=artist,album,album_artist:stream_tags=artist,album,album_artist",
-            "-of", "default=noprint_wrappers=1",
-            backingURL.path
-        ]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-
-        var artist: String?, album: String?, albumArtist: String?
-        do {
-            try task.run()
-            task.waitUntilExit()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let out = String(data: data, encoding: .utf8) ?? ""
-            for raw in out.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
-                let line = String(raw)
-                guard let eq = line.firstIndex(of: "=") else { continue }
-                // Key form is "TAG:album" or "album" depending on ffprobe version.
-                let key = String(line[..<eq]).lowercased()
-                let val = String(line[line.index(after: eq)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !val.isEmpty else { continue }
-                if key.hasSuffix("album_artist") { albumArtist = val }
-                else if key.hasSuffix("album") { album = val }
-                else if key.hasSuffix("artist") { artist = val }
-            }
-        } catch {
-            return (nil, nil, nil)
+        guard let tags = FileTags.read(backingURL) else { return (nil, nil, nil) }
+        func value(_ key: String) -> String? {
+            tags[key].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         }
-        return (artist, album, albumArtist)
+        return (value("ARTIST"), value("ALBUM"), value("ALBUMARTIST"))
     }
 
     // MARK: - Cover Art Detection

@@ -358,8 +358,9 @@ final class AIMPSkinAudioEngineHost {
         case .playableFileShowFileInfoAtCursor, .playlistFocusedItemShowQTE, .playableFileShowQTE:
             showFileInfo?(window)
         // The playing file: its tags (when the library has it), its folder, it or its tags copied.
-        // Not in the library, the File Info sheet of the track playing when asked, not of whatever
-        // is selected or playing once the lookup answers.
+        // A local file the library does not have opens the file's own tag dialog, as a rip or a
+        // recording does; anything else (a stream, a server track), the File Info sheet of the
+        // track playing when asked, not of whatever is selected or playing once the lookup answers.
         case .sendToTagEditor, .utilsTagEditor:
             guard let playing = engine.currentTrack else { break }
             let url = playing.url
@@ -368,6 +369,7 @@ final class AIMPSkinAudioEngineHost {
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         if let track { return EditTagsPanel(track: track).show() }
+                        if url.isFileURL { return RipTagsPanel(file: url, jobID: "tag-editor").show() }
                         guard let window else { return }
                         PlaylistMenuBuilder.fileInfoAlert(for: playing).beginSheetModal(for: window)
                     }

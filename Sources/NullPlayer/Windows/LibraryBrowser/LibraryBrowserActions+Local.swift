@@ -9,15 +9,23 @@ import UniformTypeIdentifiers
 /// reload picks it up, so nothing here reloads the rows itself.
 extension LibraryBrowserActions {
 
+    /// The library's own row for `track`. A Folders-tab row for a file the library has not scanned
+    /// (copied into a watch folder in Finder, say) is a placeholder built from its URL alone: no tags,
+    /// and an id the library does not know, so editing, rating or seeding radio from it did nothing
+    /// (#361). Importing the file reads its tags; a scanned track comes back as it is.
+    nonisolated static func imported(_ track: LibraryTrack) -> LibraryTrack {
+        MediaLibrary.shared.addTrack(url: track.url) ?? track
+    }
+
     // MARK: - Tags
 
     func showTags(_ track: LibraryTrack) {
-        let panel = TagsPanel(track: track)
+        let panel = TagsPanel(track: Self.imported(track))
         present(panel) { panel.show() }
     }
 
     func editTags(_ track: LibraryTrack) {
-        let panel = EditTagsPanel(track: track)
+        let panel = EditTagsPanel(track: Self.imported(track))
         panel.onSave = { [weak model] in model?.reloadLocalBrowserAfterMetadataEdit() }
         present(panel) { panel.show() }
     }
@@ -47,8 +55,9 @@ extension LibraryBrowserActions {
     /// The library rates on 0–10; nil clears.
     private static func libraryRating(_ stars: Int) -> Int? { stars > 0 ? stars * 2 : nil }
 
-    func rateLocalTrack(_ trackId: UUID, stars: Int) {
+    func rateLocalTrack(_ track: LibraryTrack, stars: Int) {
         let rating = Self.libraryRating(stars)
+        let trackId = Self.imported(track).id
         MediaLibrary.shared.setRating(for: trackId, rating: rating)
         replaceRow { type in
             guard case .localTrack(var track) = type, track.id == trackId else { return nil }

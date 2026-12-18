@@ -310,7 +310,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmQuickOptions` | 313 (597) | NullPlayer's player menu (`contextMenu()`) | partial | unverified | where the key is live it opens NullPlayer's player menu; a dimmed key opens nothing (`AIMPSkinPopup.unavailable`); answered elsewhere in 1 skins |
 | menu | `pmEqualizer` | 269 (525) | `AIMPSkinPopup` | mapped | unverified |  |
-| menu | `pmUtilities` | 138 (208) | Edit Tags…, Show in Finder | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter |
+| menu | `pmUtilities` | 138 (208) | Edit Tags… (the library's Edit Tags; for a local file the library lacks, the file's own tag dialog, `RipTagsPanel`), Show in Finder | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter |
 | menu | `pmEQPresets` | 82 (177) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmMLTable` | 57 (77) | library browser's own | won't | unverified | review round 4, open item 1 |
 | menu | `pmMLMisc` | 53 (60) | library menu (`AIMPSkinMainWindowController.popupMenu`) | partial | unverified | adds files or folders, and rescans the library; AIMP's menu has more |

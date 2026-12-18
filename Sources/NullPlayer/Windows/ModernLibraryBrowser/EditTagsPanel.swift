@@ -1,9 +1,11 @@
 import AppKit
 
-/// Panel for editing metadata tags of a local audio track (in-app only, no file write-back)
+/// Panel for editing metadata tags of a local audio track: in the library, and in the file too
+/// when Write Tags to File is ticked (`WriteTagsToFile`).
 class EditTagsPanel: NSWindow {
     private let artworkSize: CGFloat = 220
     private let labelColumnWidth: CGFloat = 190
+    private let writeToFileBox = WriteTagsToFile.checkbox()
 
     private enum Field: CaseIterable {
         case title
@@ -178,6 +180,7 @@ class EditTagsPanel: NSWindow {
         autoTagButton = NSButton(title: "Auto-Tag", target: self, action: #selector(autoTagClicked))
         let saveButton = NSButton(title: "Save", target: self, action: #selector(saveClicked))
         saveButton.keyEquivalent = "\r"
+        actions.addArrangedSubview(writeToFileBox)
         actions.addArrangedSubview(cancelButton)
         actions.addArrangedSubview(autoTagButton)
         actions.addArrangedSubview(saveButton)
@@ -233,7 +236,7 @@ class EditTagsPanel: NSWindow {
 
     @objc private func saveClicked() {
         commitPendingEdits()
-        guard MediaLibrary.shared.findTrack(byURL: track.url) != nil else {
+        guard let saved = MediaLibrary.shared.findTrack(byURL: track.url) else {
             let alert = NSAlert()
             alert.messageText = "Track No Longer in Library"
             alert.informativeText = "This track was removed from the library while the edit panel was open. Changes were not saved."
@@ -243,10 +246,13 @@ class EditTagsPanel: NSWindow {
             close()
             return
         }
-        track = trackFromForm()
-        MediaLibrary.shared.updateTrack(track)
-        onSave?()
-        close()
+        let edited = trackFromForm()
+        WriteTagsToFile.save([(edited.url, saved.fileTags, edited.fileTags)], checkbox: writeToFileBox) { [self] in
+            track = edited
+            MediaLibrary.shared.updateTrack(track)
+            onSave?()
+            close()
+        }
     }
 
     @objc private func cancelClicked() {

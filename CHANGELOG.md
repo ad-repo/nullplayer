@@ -50,9 +50,30 @@
 - **Rate albums and tracks from the album screen.** An album opened in Flow or Tiles shows stars for
   the album and each track: click one to rate, the current one to clear. **‹ Artists** beside ‹ Back
   goes straight back to the artist list, and right-clicking a cover gives **Open in Art Window**.
+- **New: Write tags to file.** Edit Tags, Edit Album Tags and a movie's or episode's Edit Tags have
+  a **Write tags to file** checkbox: ticked, your changes are saved into the file itself, where other
+  apps read them, as well as in the library. The file ends up matching the panel; a tag NullPlayer
+  does not read, such as an MP3's comment, a full release date or a track total, is kept (#361).
+- **New: watch folders are watched.** A file added, changed or removed in a watch folder in Finder
+  or another app reaches the library within seconds, with no rescan (#361).
+- **One tag writer everywhere.** The tag dialog after a Stream Ripper rip or an AIMP recording, the
+  cue album splitter, and AIMP's tag editor now write tags with TagLib, as Edit Tags does: no ffmpeg
+  needed to tag a file, and an Ogg file's cover survives a tag edit. AIMP's tag editor on a playing
+  file the library does not have opens that file's own tags, instead of a read-only info sheet (#361).
 
 ### Fixes
 
+- **Saving tags no longer collapses the Library Browser.** The folders, artists, albums and shows
+  you had open stay open after Edit Tags or Edit Album Tags.
+- **Edit Tags, See Tags, Rate and Start Track Radio work on a file the library has not scanned yet.**
+  A file copied into a watch folder in Finder shows in the Folders tab before a rescan; Edit Tags on
+  it used to refuse to save ("Track No Longer in Library"), See Tags showed only its file name, and
+  Rate did nothing. The file is now added to the library, with its tags, when you use one of these (#361).
+- **Rescan removes deleted files under a folder reached through a symlink.** A watch folder whose
+  path runs through a symlink (as `/tmp` does to `/private/tmp`) kept the rows of files deleted from
+  it, because the paths were compared in two different forms (#361).
+- **The library reads an M4A's year, track and disc number.** They were missed in every M4A, from
+  any tagger: AVFoundation gives the year no common key and the numbers as binary data (#361).
 - **Cmd+Z, Cmd+C and Cmd+V no longer skip, pause and stop.** A key pressed with Command, Option or
   Control held is no longer read as a player key in the main window, in Classic, Modern, Audion and
   Sonique (#1006).

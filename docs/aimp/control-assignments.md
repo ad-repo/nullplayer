@@ -183,7 +183,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `pmMLTable` | 57 (77) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
 | `pmMLDelete` | 50 (55) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
 | `pmMLTableViews` | 33 (46) | nothing (marked won't) | review round 4, open item 1 | the library browser's own (round-4 item 1) | default | as before: the library browser's own (round-4 item 1) |
-| `pmUtilities` | 138 (208) | nothing | AIMP's: Tag Editor, Audio Converter | menu: Edit Tags… (`EditTagsPanel`), Show in Finder | default | wired |
+| `pmUtilities` | 138 (208) | nothing | AIMP's: Tag Editor, Audio Converter | menu: Edit Tags… (`EditTagsPanel`; a local file the library lacks, `RipTagsPanel`), Show in Finder | default | wired |
 | `pmStopOptions` | 1 (1) | nothing | opens the player menu today | Sleep Timer menu | default | wired |
 | `pmOpenVariants` | 1 (1) | partly |  | menu: Add files… / Add folder… / Open playlist… | default | wired |
 | `EqualiserToneControlMenu` | 2 (3) | nothing | a `PopupMenu` the control's right click never opens: its `ContextMenu` action takes the click (`AIMPSkinControl+Input`) | the skin's own menu (open it on right-click) | default | no assignment needed (2026-12-11, A63): the skin's own menu, built and answered; a hinted key's left click now opens it, as in AIMP 5.40 |

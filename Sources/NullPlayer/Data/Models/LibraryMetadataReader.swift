@@ -120,13 +120,19 @@ enum LibraryMetadataReader {
         // Track/disc numbers aren't common keys either: FLAC/OGG store Vorbis
         // "TRACKNUMBER"/"DISCNUMBER" (value often "1/10"), M4A uses "trkn"/"disk", ID3 uses
         // TRCK/TPOS (already handled above). Without this, FLAC tracks come back with no
-        // track number and lose their album ordering.
-        if track.trackNumber == nil || track.discNumber == nil {
+        // track number and lose their album ordering. M4A's year, "©day", has no common key
+        // either, so an M4A came back with no year from any tagger (#361).
+        if track.trackNumber == nil || track.discNumber == nil || track.year == nil {
             func leadingInt(_ item: AVMetadataItem) -> Int? {
                 if let s = item.stringValue,
                    let first = s.split(whereSeparator: { !$0.isNumber }).first,
                    let n = Int(first) {
                     return n
+                }
+                // M4A's "trkn" and "disk" are binary: two reserved bytes, then the number (UInt16).
+                if let data = item.dataValue, data.count >= 4 {
+                    let bytes = [UInt8](data)
+                    return Int(bytes[2]) << 8 | Int(bytes[3])
                 }
                 return item.numberValue?.intValue
             }
@@ -137,6 +143,9 @@ enum LibraryMetadataReader {
                         track.trackNumber = leadingInt(item)
                     } else if track.discNumber == nil, k.contains("discnumber") || k.contains("disk") {
                         track.discNumber = leadingInt(item)
+                    } else if track.year == nil, item.identifier == .iTunesMetadataReleaseDate,
+                              let year = item.stringValue.flatMap({ Int($0.prefix(4)) }) {
+                        track.year = year
                     }
                 }
             }

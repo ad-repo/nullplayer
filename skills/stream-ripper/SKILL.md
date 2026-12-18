@@ -25,7 +25,7 @@ in the form's hint line.
 | History (`Application Support/NullPlayer/rip_history.json`) | `StreamRipper/RipHistoryStore.swift` |
 | yt-dlp / ffmpeg progress parsing | `StreamRipper/RipProgress.swift` |
 | Audio follow-ups | `StreamRipper/RipFollowUp.swift` |
-| File tag read/write | `StreamRipper/RipFileTags.swift` |
+| The tag dialog's fields and the `.cue` PERFORMER sync, over the app's one tag writer (`Data/Models/FileTags.swift`, TagLib; see `local-library`) | `StreamRipper/RipFileTags.swift` |
 | Window and rows | `Windows/Rip/RipWindowController.swift`, `RipJobRowView.swift` |
 | Window base shared with Sonos Rooms (chrome, drag, close, hosted surface); opening/toggling | `Windows/Shared/AuxiliarySurfaceWindow.swift`; `WindowManager.showAuxiliaryWindow` |
 | Tag editor panel | `Windows/Rip/RipTagsPanel.swift` |
@@ -146,14 +146,12 @@ Chosen per job from the two checkboxes, carried on `RipJob.followUp` (Retry keep
 Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
 
 - **Edit tags when done** → `RipTagsPanel` (title, artist, album, album artist, genre, year, track,
-  comment) pre-filled by `RipFileTags.read` (ffprobe, stream then format tags). **Save** runs
-  `RipFileTags.write`: ffmpeg stream copy into a temp sibling, then `replaceItemAt`. `read` returns
-  nil when ffprobe is missing or fails — distinct from a file with no tags — and Save stays off,
-  since saving blank fields would clear every tag. While a save runs the panel cannot close.
-  - Ogg keeps tags on the stream: `-metadata:s:a:0`.
-  - Ogg's cover is read by ffmpeg as a picture stream the Ogg muxer cannot write, so only `0:a` is
-    mapped and the cover is re-embedded as a base64 FLAC picture block in `METADATA_BLOCK_PICTURE`.
-  - `.m4a` defaults to the ipod muxer, which rejects a cover stream; `-f mp4` writes it.
+  comment) pre-filled by `RipFileTags.read`. **Save** runs `RipFileTags.write`. Both are
+  `FileTags` (TagLib, no ffmpeg): it edits the tags of a copy beside the file, then `replaceItemAt`,
+  and leaves every other tag and the cover as they were. `read` returns nil when TagLib cannot open
+  the file (a recording left as CAF) — distinct from a file with no tags — and Save stays off, since
+  saving blank fields would clear every tag. While a save runs the panel cannot close. The same
+  panel tags an AIMP recording, and a local file AIMP's tag editor opens that the library lacks.
   - With a sibling `.cue`, its `PERFORMER` lines are rewritten to the new artist, or removed when
     the artist is cleared — the splitter prefers a track's cue performer to the file's artist.
 - **Add to Library** → with a sibling `.cue`, `CueAlbumSplitter.splitIfNeeded` (regardless of the

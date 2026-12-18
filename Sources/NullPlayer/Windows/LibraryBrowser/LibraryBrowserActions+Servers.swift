@@ -92,7 +92,7 @@ extension LibraryBrowserActions {
         switch item.type {
         case .track(let track): (TrackRatingService.stars(fromRating: Int(track.userRating ?? 0)), { [unowned self] in ratePlex(track.id, stars: $0) })
         case .album(let album): (TrackRatingService.stars(fromRating: Int(album.userRating ?? 0)), { [unowned self] in ratePlex(album.id, stars: $0) })
-        case .localTrack(let track): (TrackRatingService.stars(fromRating: track.rating ?? 0), { [unowned self] in rateLocalTrack(track.id, stars: $0) })
+        case .localTrack(let track): (TrackRatingService.stars(fromRating: track.rating ?? 0), { [unowned self] in rateLocalTrack(track, stars: $0) })
         case .localAlbum(let album):
             (TrackRatingService.stars(fromRating: MediaLibrary.shared.albumRating(for: album.id) ?? 0), { [unowned self] in rateLocalAlbum(album.id, stars: $0) })
         case .localArtist(let artist):

@@ -1,0 +1,128 @@
+import Foundation
+import taglib_c
+
+/// A media file's own tags, read and written with TagLib. Every route that edits a file's tags
+/// comes here: the library's Edit Tags, Edit Album Tags and movie/episode panels with Write Tags
+/// to File ticked (the AIMP tag editor opens the same panels), and the tag dialog after a Stream
+/// Ripper rip or an AIMP recording. Keys are TagLib's property names (TITLE, ALBUMARTIST, DATE,
+/// TRACKNUMBER, …), which it maps to each format's own frames: ID3v2, MP4 atoms, Vorbis comments.
+enum FileTags {
+    /// The tag editors' Write Tags to File checkbox, shared by every library panel.
+    static var writeToFile: Bool {
+        get { UserDefaults.standard.bool(forKey: "tagEditor.writeToFile") }
+        set { UserDefaults.standard.set(newValue, forKey: "tagEditor.writeToFile") }
+    }
+
+    /// The file's tags, the first value of each; nil when TagLib cannot open the file.
+    static func read(_ file: URL) -> [String: String]? {
+        guard let handle = open(file) else { return nil }
+        defer { taglib_file_free(handle) }
+        var tags: [String: String] = [:]
+        guard let keys = taglib_property_keys(handle) else { return tags }
+        defer { taglib_property_free(keys) }
+        var i = 0
+        while let key = keys[i] {
+            let name = String(cString: key)
+            tags[name] = firstValue(handle, name)
+            i += 1
+        }
+        return tags
+    }
+
+    /// Sets each tag in `tags`, an empty value removing it; every other tag, the cover included,
+    /// stays as it was. The write goes to a copy beside the file, which then replaces it, so a
+    /// failure never leaves a half-written file.
+    static func write(_ tags: [String: String], to file: URL) throws {
+        guard !tags.isEmpty else { return }
+        // The swap below needs only a writable folder, so it would replace a locked file.
+        guard FileManager.default.isWritableFile(atPath: file.path) else { throw failure("The file is read-only.") }
+        let temp = file.deletingLastPathComponent()
+            .appendingPathComponent(".nullplayer-tags-\(UUID().uuidString).\(file.pathExtension)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.copyItem(at: file, to: temp)
+        guard let handle = open(temp) else { throw failure("NullPlayer can't write tags to this kind of file.") }
+        for (key, var value) in tags {
+            // The editors edit a track or disc number alone: keep the file's total ("4/10" -> "7/10").
+            if ["TRACKNUMBER", "DISCNUMBER"].contains(key), !value.isEmpty, !value.contains("/"),
+               let total = firstValue(handle, key)?.split(separator: "/").dropFirst().first {
+                value += "/\(total)"
+            }
+            if value.isEmpty { taglib_property_set(handle, key, nil) } else { taglib_property_set(handle, key, value) }
+        }
+        let saved = taglib_file_save(handle) != 0
+        taglib_file_free(handle)
+        guard saved else { throw failure("TagLib could not save the tags.") }
+        _ = try FileManager.default.replaceItemAt(file, withItemAt: temp)
+    }
+
+    /// What to write so a file matches an edit: every filled-in field the file does not already
+    /// hold, and every field the edit cleared. An empty field the edit did not clear is left in the
+    /// file: the library does not read every tag a file can hold (an MP3's comment, say).
+    static func changes(saved: [String: String], edited: [String: String], file: [String: String]) -> [String: String] {
+        edited.filter { key, value in
+            guard let current = file[key] else { return !value.isEmpty }
+            if value.isEmpty { return !saved[key, default: ""].isEmpty }
+            // A file's "2026-03-04" already holds the year 2026, and its "3/9" the track number 3.
+            let holds = ["DATE": "-", "TRACKNUMBER": "/", "DISCNUMBER": "/"][key].map { current.hasPrefix(value + $0) } ?? false
+            return current != value && !holds
+        }
+    }
+
+    /// Brings each edited file in line with its edit (see `changes`) off the main thread, then
+    /// calls `done` on the main thread with a line per file that could not be written.
+    static func write(_ edits: [(url: URL, saved: [String: String], edited: [String: String])],
+                      done: @escaping @MainActor ([String]) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var failures: [String] = []
+            for edit in edits {
+                let tags = changes(saved: edit.saved, edited: edit.edited, file: read(edit.url) ?? [:])
+                do { try write(tags, to: edit.url) } catch {
+                    failures.append("\(edit.url.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            Task { @MainActor in done(failures) }
+        }
+    }
+
+    private static func firstValue(_ handle: UnsafeMutablePointer<TagLib_File>, _ key: String) -> String? {
+        guard let values = taglib_property_get(handle, key) else { return nil }
+        defer { taglib_property_free(values) }
+        return values[0].map { String(cString: $0) }
+    }
+
+    private static func open(_ file: URL) -> UnsafeMutablePointer<TagLib_File>? {
+        guard let handle = taglib_file_new(file.path) else { return nil }
+        guard taglib_file_is_valid(handle) != 0 else { taglib_file_free(handle); return nil }
+        return handle
+    }
+
+    private static func failure(_ message: String) -> NSError {
+        NSError(domain: "FileTags", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+}
+
+extension LibraryTrack {
+    /// The library's fields as file tags; a field with no value is "".
+    var fileTags: [String: String] {
+        func text(_ value: String?) -> String { value ?? "" }
+        func number(_ value: Int?) -> String { value.map(String.init) ?? "" }
+        return ["TITLE": title, "ARTIST": text(artist), "ALBUM": text(album), "ALBUMARTIST": text(albumArtist),
+                "GENRE": text(genre), "DATE": number(year), "TRACKNUMBER": number(trackNumber),
+                "DISCNUMBER": number(discNumber), "COMPOSER": text(composer), "COMMENT": text(comment),
+                "GROUPING": text(grouping), "BPM": number(bpm), "INITIALKEY": text(musicalKey),
+                "ISRC": text(isrc), "COPYRIGHT": text(copyright),
+                "MUSICBRAINZ_TRACKID": text(musicBrainzRecordingID), "MUSICBRAINZ_ALBUMID": text(musicBrainzReleaseID),
+                "LABEL": text(discogsLabel), "CATALOGNUMBER": text(discogsCatalogNumber)]
+    }
+}
+
+extension LocalVideo {
+    var fileTags: [String: String] { ["TITLE": title, "DATE": year.map(String.init) ?? ""] }
+}
+
+extension LocalEpisode {
+    var fileTags: [String: String] {
+        ["TITLE": title, "TVSHOW": showTitle, "TVSEASON": String(seasonNumber),
+         "TVEPISODE": episodeNumber.map(String.init) ?? ""]
+    }
+}

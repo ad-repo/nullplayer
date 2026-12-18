@@ -1,7 +1,8 @@
 import AppKit
 
-/// Edits a finished rip's tags and saves them into the file itself (`RipFileTags`), before the
-/// rip is split or added to the library. `onClose` runs once, after Save or Cancel. `accessory` is an
+/// Edits a file's own tags and saves them into the file (`RipFileTags`, over `FileTags`): a finished
+/// rip's or AIMP recording's, before it is split or added to the library, or a playing file the
+/// library does not have, from AIMP's tag editor. `onClose` runs once, after Save or Cancel. `accessory` is an
 /// optional view shown above the buttons (a recording's Add to Library checkbox), and `onSaved` runs
 /// after the tags are written.
 final class RipTagsPanel: NSPanel {
@@ -28,7 +29,7 @@ final class RipTagsPanel: NSPanel {
         title = "Edit Tags: \(file.lastPathComponent)"
         isReleasedWhenClosed = false
         buildUI()
-        // ffprobe runs off the main thread; Save waits until the fields are filled, and stays off
+        // The tags are read off the main thread; Save waits until the fields are filled, and stays off
         // if they could not be read.
         saveButton.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

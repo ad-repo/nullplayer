@@ -1,0 +1,87 @@
+import XCTest
+@testable import NullPlayer
+
+/// `FileTags` writes what the library reads back (#361), for MP3, M4A and FLAC, and leaves the
+/// tags an edit did not touch.
+final class FileTagsTests: XCTestCase {
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testM4ARoundTrip() throws {
+        try assertRoundTrip(fixture("aac-in-m4a.m4a"))
+    }
+
+    func testMP3RoundTrip() throws {
+        // Silent MPEG-1 Layer III frames (128 kb/s, 44.1 kHz): 417 bytes each, header then zeros.
+        var frame = Data([0xFF, 0xFB, 0x90, 0x64]); frame.append(Data(count: 413))
+        let file = directory.appendingPathComponent("song.mp3")
+        try Data((0..<40).flatMap { _ in frame }).write(to: file)
+        try assertRoundTrip(file)
+    }
+
+    func testFLACRoundTrip() throws {
+        try assertRoundTrip(fixture("silence.flac"))
+    }
+
+    /// A copy of a fixture in the test's own directory.
+    private func fixture(_ name: String) throws -> URL {
+        let file = directory.appendingPathComponent("song." + (name as NSString).pathExtension)
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/\(name)"),
+            to: file)
+        return file
+    }
+
+    func testAReadOnlyFileIsRefusedAndLeftAlone() throws {
+        let file = try fixture("silence.flac")
+        let before = try Data(contentsOf: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        XCTAssertThrowsError(try FileTags.write(["TITLE": "No"], to: file))
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testChangesBringTheFileInLineWithTheEditAndKeepWhatTheLibraryNeverRead() {
+        var saved = LibraryTrack(url: URL(fileURLWithPath: "/x.mp3"))
+        saved.title = "A"; saved.artist = "B"; saved.album = "Library Only"; saved.year = 2026; saved.trackNumber = 3
+        var edited = saved
+        edited.title = "C"; edited.artist = nil
+        let file = ["TITLE": "A", "ARTIST": "B", "ALBUM": "Old", "DATE": "2026-03-04", "TRACKNUMBER": "3/9",
+                    "COMMENT": "unread by the library"]
+        XCTAssertEqual(FileTags.changes(saved: saved.fileTags, edited: edited.fileTags, file: file),
+                       ["TITLE": "C", "ARTIST": "", "ALBUM": "Library Only"])
+    }
+
+    private func assertRoundTrip(_ file: URL, line: UInt = #line) throws {
+        try FileTags.write(["TITLE": "First", "ARTIST": "Someone", "ALBUM": "Kept", "DATE": "1999",
+                            "TRACKNUMBER": "1/9", "ALBUMARTIST": "Various"], to: file)
+        // A second edit changes three tags and clears one; the rest stay, and the number keeps its total.
+        try FileTags.write(["TITLE": "Second", "DATE": "2001", "TRACKNUMBER": "3", "ALBUMARTIST": ""], to: file)
+
+        let tags = try XCTUnwrap(FileTags.read(file), line: line)
+        XCTAssertEqual(tags["TITLE"], "Second", line: line)
+        XCTAssertEqual(tags["ARTIST"], "Someone", line: line)
+        XCTAssertEqual(tags["ALBUM"], "Kept", line: line)
+        XCTAssertNil(tags["ALBUMARTIST"], line: line)
+        XCTAssertEqual(tags["TRACKNUMBER"], "3/9", line: line)
+
+        // The library's own reader sees the same.
+        var track = LibraryTrack(url: file)
+        LibraryMetadataReader.parseMetadata(for: &track)
+        XCTAssertEqual(track.title, "Second", line: line)
+        XCTAssertEqual(track.artist, "Someone", line: line)
+        XCTAssertEqual(track.album, "Kept", line: line)
+        XCTAssertEqual(track.year, 2001, line: line)
+        XCTAssertEqual(track.trackNumber, 3, line: line)
+
+        // No temporary copy is left beside the file.
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [file.lastPathComponent], line: line)
+    }
+}

@@ -506,6 +506,15 @@ class MediaLibrary {
     /// Watch folders for automatic scanning (guarded by dataQueue)
     private var watchFolders: [URL] = []
 
+    /// Rescans what changes in the watch folders; told the folder list wherever it changes.
+    private let folderMonitor = WatchFolderMonitor { folders in
+        let library = MediaLibrary.shared
+        guard !library.isScanning else { return false }
+        library.importMedia(urls: folders, recursiveDirectories: true, includeVideo: true, isLibraryScan: true,
+                            cleanMissingFolderPaths: folders.map(\.path))
+        return true
+    }
+
     /// All local video files (movies) (guarded by dataQueue)
     private var movies: [LocalVideo] = []
 
@@ -1087,6 +1096,15 @@ class MediaLibrary {
         normalizedWatchFolderURL(url).path
     }
 
+    /// The path with every symlink resolved, as discovery reports files and FSEvents reports
+    /// changes: `/tmp/x` is `/private/tmp/x`. Not `normalizedPath`, whose `resolvingSymlinksInPath`
+    /// maps `/private/tmp` back to `/tmp`, so a folder under such a link never matched its files.
+    static func realPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
     /// Whether a file path is in (or equals) a folder path.
     static func isPath(_ filePath: String, insideFolderPath folderPath: String) -> Bool {
         if folderPath == "/" { return true }
@@ -1125,6 +1143,7 @@ class MediaLibrary {
         if didAdd {
             NSLog("MediaLibrary: Added watch folder: %@", normalized.path)
             store.insertWatchFolder(normalized)
+            folderMonitor.watch(watchFoldersSnapshot)
         }
     }
     
@@ -1199,6 +1218,7 @@ class MediaLibrary {
               removedFolderPath, plan.trackURLs.count, plan.movieURLs.count, plan.episodeURLs.count,
               plan.playlistURLs.count)
         store.deleteWatchFolder(removedFolderPath)
+        folderMonitor.watch(watchFoldersSnapshot)
         store.deleteTracks(byURLs: Array(plan.trackURLs))
         store.deleteMovies(byURLs: Array(plan.movieURLs))
         store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
@@ -1521,7 +1541,9 @@ class MediaLibrary {
             discoveredPaths.formUnion(discovery.videoFiles.map(\.path))
             discoveredPaths.formUnion(discovery.playlistFiles.map(\.path))
             // Do NOT add cue files to discovered paths — they are never imported as tracks or playlists
-            let cleanFolderPathSet = Set(cleanMissingFolderPaths)
+            // Each folder's real path too: discovery reports real paths, so under a symlinked
+            // root (`/tmp`) a deleted file never matched the folder and was never cleaned (#361).
+            let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(Self.realPath))
             let cleanFolderPaths = Array(cleanFolderPathSet)
 
             // Safety guard: if discovery found nothing at all but folders previously had content,
@@ -2093,6 +2115,7 @@ class MediaLibrary {
             albumRatings = loadedAlbumRatings
             artistRatings = loadedArtistRatings
         }
+        folderMonitor.watch(normalizedWatchFolders)
         dataQueue.sync {
             tracks = loadedTracks
             watchFolders = normalizedWatchFolders

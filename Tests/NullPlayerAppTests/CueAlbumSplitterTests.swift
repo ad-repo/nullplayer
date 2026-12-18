@@ -151,6 +151,41 @@ final class CueAlbumSplitterTests: XCTestCase {
         XCTAssertEqual(shouldSplit, true)
     }
 
+    /// A real split: each track is tagged through `FileTags` from the cue and the source's own
+    /// tags, which `FileTags` reads too (#361). Needs ffmpeg, as splitting does.
+    func testSplitTracksAreTaggedFromTheCueAndTheSourceTags() throws {
+        guard ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].contains(where: FileManager.default.fileExists)
+        else { throw XCTSkip("needs ffmpeg") }
+        let backing = tempDirectory.appendingPathComponent("backing.flac")
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/silence.flac"),
+            to: backing)
+        try FileTags.write(["ALBUM": "Real Album", "ALBUMARTIST": "Real Artist", "GENRE": "Kept"], to: backing)
+        let cueURL = tempDirectory.appendingPathComponent("album.cue")
+        try """
+        PERFORMER "Cue Artist"
+        TITLE "Cue Title"
+        FILE "backing.flac" WAVE
+        TRACK 01 AUDIO
+            TITLE "One"
+            INDEX 01 00:00:00
+        TRACK 02 AUDIO
+            TITLE "Two"
+            PERFORMER "Guest"
+            INDEX 01 00:00:07
+        """.write(to: cueURL, atomically: true, encoding: .utf8)
+
+        let tracks = CueAlbumSplitter.splitIfNeeded(cueURL: cueURL).trackFiles
+        XCTAssertEqual(tracks.count, 2)
+        let second = try XCTUnwrap(tracks.last.flatMap(FileTags.read))
+        XCTAssertEqual(second["TITLE"], "Two")
+        XCTAssertEqual(second["TRACKNUMBER"], "2/2")
+        XCTAssertEqual(second["ARTIST"], "Guest")
+        XCTAssertEqual(second["ALBUM"], "Real Album")
+        XCTAssertEqual(second["ALBUMARTIST"], "Real Artist")
+        XCTAssertEqual(second["GENRE"], "Kept")
+    }
+
     func testOutputSubdirectoryNamedFromMetadata() throws {
         let cueContent = """
         PERFORMER "Pink Floyd"

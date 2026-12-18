@@ -83,10 +83,13 @@ extension LibraryBrowserModel {
         }
     }
 
-    /// After a tag edit: reload the local rows from scratch.
+    /// After a tag edit: reload the local rows from scratch, keeping open the rows that were open
+    /// (their children are rebuilt from the library, so none is left stale).
     func reloadLocalBrowserAfterMetadataEdit() {
         guard currentSource.isLocal else { return }
+        let open = expanded
         clearLocalCachedData()
+        expanded = open
         displayItems.removeAll()
         rowsReplaced()
         loadLocalData()

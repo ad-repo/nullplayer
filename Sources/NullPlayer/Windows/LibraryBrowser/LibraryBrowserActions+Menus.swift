@@ -77,7 +77,7 @@ extension LibraryBrowserActions {
                 // Scoring the library and reading `tracksSnapshot` can wait on a scan; keep it off main.
                 startPlexRadio {
                     await Task.detached(priority: .userInitiated) {
-                        MediaLibrary.shared.createLocalTrackRadio(from: track)
+                        MediaLibrary.shared.createLocalTrackRadio(from: Self.imported(track))
                     }.value
                 }
             })

@@ -56,6 +56,7 @@ class EditAlbumTagsPanel: NSWindow {
     private let artworkPlaceholderLabel = NSTextField(labelWithString: "No Artwork")
     var trackFinder: (URL) -> LibraryTrack? = { MediaLibrary.shared.findTrack(byURL: $0) }
     var trackUpdater: (LibraryTrack) -> Void = { MediaLibrary.shared.updateTrack($0) }
+    private let writeToFileBox = WriteTagsToFile.checkbox()
 
     convenience init(album: Album) {
         self.init(
@@ -171,6 +172,7 @@ class EditAlbumTagsPanel: NSWindow {
         let saveButton = NSButton(title: "Save All Tracks", target: self, action: #selector(saveClicked))
         saveButton.keyEquivalent = "\r"
 
+        actions.addArrangedSubview(writeToFileBox)
         actions.addArrangedSubview(cancelButton)
         actions.addArrangedSubview(autoTagButton)
         actions.addArrangedSubview(saveButton)
@@ -224,27 +226,33 @@ class EditAlbumTagsPanel: NSWindow {
     }
 
     @objc private func saveClicked() {
-        persistEdits()
-        onSave?()
-        close()
+        let edits = editsFromForm().map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
+        WriteTagsToFile.save(edits, checkbox: writeToFileBox) { [self] in
+            persistEdits()
+            onSave?()
+            close()
+        }
     }
 
-    @discardableResult
-    func persistEdits() -> [LibraryTrack] {
+    /// Each track as the library has it now, and as the form would save it.
+    private func editsFromForm() -> [(old: LibraryTrack, new: LibraryTrack)] {
         commitPendingEdits()
         let sharedPatch = sharedPatchFromForm()
-        var savedTracks: [LibraryTrack] = []
-
-        for track in editingTracks {
+        return editingTracks.map { track in
             let currentTrack = trackFinder(track.url) ?? track
             var updated = sharedPatch.applying(to: currentTrack)
             applyDirtyClears(to: &updated)
             if let perTrack = pendingPerTrackPatches[track.id] {
                 updated = perTrack.applying(to: updated)
             }
-            trackUpdater(updated)
-            savedTracks.append(updated)
+            return (currentTrack, updated)
         }
+    }
+
+    @discardableResult
+    func persistEdits() -> [LibraryTrack] {
+        let savedTracks = editsFromForm().map(\.new)
+        savedTracks.forEach(trackUpdater)
         editingTracks = savedTracks
         pendingPerTrackPatches.removeAll()
         lastAppliedAutoTagCandidateID = nil
