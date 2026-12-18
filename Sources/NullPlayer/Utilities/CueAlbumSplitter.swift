@@ -115,7 +115,7 @@ enum CueAlbumSplitter {
 
     /// Helper to resolve tool path without MainActor isolation.
     /// Replicates StreamRipper.resolveTool but callable from background threads.
-    private static func resolveToolPath(_ name: String) -> String? {
+    static func resolveToolPath(_ name: String) -> String? {
         let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin"]
         for dir in searchPaths {
             let candidate = "\(dir)/\(name)"
@@ -274,7 +274,7 @@ enum CueAlbumSplitter {
                     task.waitUntilExit()
 
                     if task.terminationStatus == 0 && FileManager.default.fileExists(atPath: outURL.path) {
-                        try FileTags.write(tags, to: outURL)
+                        try FileTags.write(tags, to: outURL, inPlace: true)
                         successCount += 1
                         producedFiles.append(outURL)
                     } else {
@@ -318,8 +318,9 @@ enum CueAlbumSplitter {
         return keptExtensions.contains(ext) ? ext : "flac"
     }
 
-    /// Each one `AudioFileValidator` accepts, or the library refuses the split (`.oga` splits to FLAC).
-    private static let keptExtensions: Set<String> = ["flac", "mp3", "m4a", "aac", "ogg", "opus", "wav", "aiff", "aif"]
+    /// Each one `AudioFileValidator` accepts and TagLib can write tags to, or the split fails
+    /// (`.oga` and `.aac` split to FLAC: TagLib has no raw ADTS AAC).
+    private static let keptExtensions: Set<String> = ["flac", "mp3", "m4a", "ogg", "opus", "wav", "aiff", "aif"]
 
     /// Formats ffmpeg writes an attached cover picture into.
     private static let coverArtExtensions: Set<String> = ["flac", "mp3", "m4a"]

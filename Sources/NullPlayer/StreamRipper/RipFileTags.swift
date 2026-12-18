@@ -9,10 +9,6 @@ enum RipFileTags {
         ("GENRE", "Genre"), ("DATE", "Year"), ("TRACKNUMBER", "Track #"), ("COMMENT", "Comment"),
     ]
 
-    /// The file's tags; nil when they could not be read, which is not the same as a file without
-    /// tags: saving over it would clear every tag.
-    static func read(_ file: URL) -> [String: String]? { FileTags.read(file) }
-
     /// Writes `tags` into the file (an empty value clears that tag). With a sibling .cue, its
     /// PERFORMER lines follow the artist, since the splitter prefers them to the file's own; a
     /// cleared artist removes them.

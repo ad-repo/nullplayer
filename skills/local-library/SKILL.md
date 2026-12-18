@@ -458,13 +458,15 @@ returns the scanned row, or imports the file with its tags. Acting on the placeh
 ### Watch-folder monitor
 `Data/Models/WatchFolderMonitor.swift`: one FSEvents stream over every watch folder (3 s latency, so
 a Finder copy of an album is one burst). `MediaLibrary` re-arms it wherever the folder list changes:
-`loadLibrary` (launch, restore, relocation), `addWatchFolder`, `removeWatchFolder`. Each burst
+`loadLibrary` (launch, restore, relocation), `addWatchFolder`, `removeWatchFolder`; `watch` runs the stream's
+start synchronously, so events after it returns are seen. The rescan callback is
+`MediaLibrary.rescanChangedFolders` (`MediaLibrary+WatchFolderRescan.swift`). Each burst
 rescans the deepest existing directory of each change, recursively, through `importMedia` with that
 directory as its cleanup path: a deleted folder is cleaned by rescanning its parent, and the
 existing empty-discovery guard still protects a share that went away. A root that is not present is
 skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s. FSEvents
 does not see changes made to a share from another computer; Rescan still covers those.
-Roots and changes are compared as real paths (`MediaLibrary.realPath`, `realpath(3)`): a stored watch
+Roots and changes are compared as real paths (`WatchFolderMonitor.realPath`, `realpath(3)`): a stored watch
 folder is in its `resolvingSymlinksInPath` form, which turns `/private/tmp` into `/tmp`, while FSEvents
 and discovery report `/private/tmp`. For the same reason `importMedia`'s cleanup matches rows against
 each folder's real path as well as its stored form; without it Rescan never cleaned a deleted file
@@ -474,7 +476,9 @@ under a symlinked root.
 `Data/Models/FileTags.swift` is the app's one tag reader/writer for files: TagLib's C API
 (`import taglib_c`, from `sbooth/CXXTagLib`, LGPL-2.1, compiled in). Keys are TagLib property names.
 A write edits a hidden copy beside the file and swaps it in with `replaceItemAt`, so a failure never
-leaves a half-written file. Every route goes through it: the library's Edit Tags, Edit Album Tags
+leaves a half-written file. The cue splitter's per-track write is `inPlace`: the track was just cut
+by ffmpeg and is deleted on failure, so it skips the copy. A movie's write still copies the whole
+file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
 and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the
 file first so `updateTrack` records its new signature and the watcher's rescan skips it), the
 rip/recording tag dialog (`RipFileTags`; AIMP's recordings and its Edit Tags on a file the library

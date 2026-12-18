@@ -77,6 +77,14 @@ final class CueAlbumSplitterTests: XCTestCase {
         XCTAssertEqual(CueAlbumSplitter.expectedOutputPaths(for: cueURL)?.map(\.pathExtension), ["flac"])
     }
 
+    /// Raw ADTS AAC is not kept: TagLib cannot write its tags, so the split would fail.
+    func testExpectedOutputPathsSplitAnAacBackingToFlac() throws {
+        let cueURL = tempDirectory.appendingPathComponent("album.cue")
+        try "FILE \"album.aac\" WAVE\nTRACK 01 AUDIO\n  TITLE \"A\"\n  INDEX 01 00:00:00\n"
+            .write(to: cueURL, atomically: true, encoding: .utf8)
+        XCTAssertEqual(CueAlbumSplitter.expectedOutputPaths(for: cueURL)?.map(\.pathExtension), ["flac"])
+    }
+
     func testExpectedOutputPathsIncludesSanitizedTitles() throws {
         let cueContent = """
         PERFORMER "Artist"
@@ -154,8 +162,7 @@ final class CueAlbumSplitterTests: XCTestCase {
     /// A real split: each track is tagged through `FileTags` from the cue and the source's own
     /// tags, which `FileTags` reads too (#361). Needs ffmpeg, as splitting does.
     func testSplitTracksAreTaggedFromTheCueAndTheSourceTags() throws {
-        guard ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].contains(where: FileManager.default.fileExists)
-        else { throw XCTSkip("needs ffmpeg") }
+        guard CueAlbumSplitter.resolveToolPath("ffmpeg") != nil else { throw XCTSkip("needs ffmpeg") }
         let backing = tempDirectory.appendingPathComponent("backing.flac")
         try FileManager.default.copyItem(
             at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/silence.flac"),

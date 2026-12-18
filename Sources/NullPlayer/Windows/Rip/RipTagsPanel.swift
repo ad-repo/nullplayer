@@ -33,7 +33,7 @@ final class RipTagsPanel: NSPanel {
         // if they could not be read.
         saveButton.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let tags = RipFileTags.read(file)
+            let tags = FileTags.read(file)
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard let tags else {

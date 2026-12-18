@@ -60,6 +60,8 @@
   cue album splitter, and AIMP's tag editor now write tags with TagLib, as Edit Tags does: no ffmpeg
   needed to tag a file, and an Ogg file's cover survives a tag edit. AIMP's tag editor on a playing
   file the library does not have opens that file's own tags, instead of a read-only info sheet (#361).
+  A cue album backed by a raw `.aac` file now splits to FLAC: raw AAC holds no tags, so its split
+  tracks came out untagged.
 
 ### Fixes
 

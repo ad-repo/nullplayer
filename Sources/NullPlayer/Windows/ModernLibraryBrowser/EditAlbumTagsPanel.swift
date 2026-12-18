@@ -226,9 +226,10 @@ class EditAlbumTagsPanel: NSWindow {
     }
 
     @objc private func saveClicked() {
-        let edits = editsFromForm().map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
+        let pairs = editsFromForm()
+        let edits = pairs.map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
         WriteTagsToFile.save(edits, checkbox: writeToFileBox) { [self] in
-            persistEdits()
+            persistEdits(pairs.map(\.new))
             onSave?()
             close()
         }
@@ -249,14 +250,12 @@ class EditAlbumTagsPanel: NSWindow {
         }
     }
 
-    @discardableResult
-    func persistEdits() -> [LibraryTrack] {
-        let savedTracks = editsFromForm().map(\.new)
+    /// Saves `savedTracks`, the edits the Save click computed and wrote to the files.
+    private func persistEdits(_ savedTracks: [LibraryTrack]) {
         savedTracks.forEach(trackUpdater)
         editingTracks = savedTracks
         pendingPerTrackPatches.removeAll()
         lastAppliedAutoTagCandidateID = nil
-        return savedTracks
     }
 
     /// Clears fields on `track` that the user explicitly blanked out (dirty + empty).

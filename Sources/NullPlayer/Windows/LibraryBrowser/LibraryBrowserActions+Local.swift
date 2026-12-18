@@ -12,22 +12,37 @@ extension LibraryBrowserActions {
     /// The library's own row for `track`. A Folders-tab row for a file the library has not scanned
     /// (copied into a watch folder in Finder, say) is a placeholder built from its URL alone: no tags,
     /// and an id the library does not know, so editing, rating or seeding radio from it did nothing
-    /// (#361). Importing the file reads its tags; a scanned track comes back as it is.
+    /// (#361). Importing the file reads its tags; a scanned track comes back as it is. Reads the file,
+    /// so it is off main unless the caller is already off main.
     nonisolated static func imported(_ track: LibraryTrack) -> LibraryTrack {
         MediaLibrary.shared.addTrack(url: track.url) ?? track
+    }
+
+    /// Runs `body` on main with the library's row for `track`: a row the library has is used as it
+    /// is, and an unscanned file is imported on a background queue first.
+    private func withLibraryRow(_ track: LibraryTrack, _ body: @escaping @MainActor (LibraryTrack) -> Void) {
+        if let known = MediaLibrary.shared.findTrack(byURL: track.url) { return body(known) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let row = Self.imported(track)
+            DispatchQueue.main.async { MainActor.assumeIsolated { body(row) } }
+        }
     }
 
     // MARK: - Tags
 
     func showTags(_ track: LibraryTrack) {
-        let panel = TagsPanel(track: Self.imported(track))
-        present(panel) { panel.show() }
+        withLibraryRow(track) { row in
+            let panel = TagsPanel(track: row)
+            self.present(panel) { panel.show() }
+        }
     }
 
     func editTags(_ track: LibraryTrack) {
-        let panel = EditTagsPanel(track: Self.imported(track))
-        panel.onSave = { [weak model] in model?.reloadLocalBrowserAfterMetadataEdit() }
-        present(panel) { panel.show() }
+        withLibraryRow(track) { row in
+            let panel = EditTagsPanel(track: row)
+            panel.onSave = { [weak model = self.model] in model?.reloadLocalBrowserAfterMetadataEdit() }
+            self.present(panel) { panel.show() }
+        }
     }
 
     func editAlbumTags(_ album: Album) {
@@ -57,12 +72,13 @@ extension LibraryBrowserActions {
 
     func rateLocalTrack(_ track: LibraryTrack, stars: Int) {
         let rating = Self.libraryRating(stars)
-        let trackId = Self.imported(track).id
-        MediaLibrary.shared.setRating(for: trackId, rating: rating)
-        replaceRow { type in
-            guard case .localTrack(var track) = type, track.id == trackId else { return nil }
-            track.rating = rating
-            return .localTrack(track)
+        withLibraryRow(track) { row in
+            MediaLibrary.shared.setRating(for: row.id, rating: rating)
+            self.replaceRow { type in
+                guard case .localTrack(var track) = type, track.id == row.id else { return nil }
+                track.rating = rating
+                return .localTrack(track)
+            }
         }
     }
 

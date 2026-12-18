@@ -14,7 +14,9 @@ final class WatchFolderMonitorTests: XCTestCase {
         let libraryRoot = MediaLibrary.normalizedWatchFolderURL(real)
         XCTAssertTrue(libraryRoot.path.hasPrefix("/tmp/"), "precondition: the library's form drops /private")
 
+        // A burst can rescan more than once; the first call is the one checked.
         let rescanned = expectation(description: "rescan")
+        rescanned.assertForOverFulfill = false
         var folders: [URL] = []
         let monitor = WatchFolderMonitor { urls in
             folders = urls
@@ -22,7 +24,6 @@ final class WatchFolderMonitorTests: XCTestCase {
             return true
         }
         monitor.watch([libraryRoot])
-        Thread.sleep(forTimeInterval: 1)  // the stream starts from "now"
         try Data([0]).write(to: sub.appendingPathComponent("new.mp3"))
         wait(for: [rescanned], timeout: 15)
         // The new file's folder, or the root when making "Album" landed in the same burst.

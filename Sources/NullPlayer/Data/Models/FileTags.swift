@@ -18,7 +18,7 @@ enum FileTags {
         guard let handle = open(file) else { return nil }
         defer { taglib_file_free(handle) }
         var tags: [String: String] = [:]
-        guard let keys = taglib_property_keys(handle) else { return tags }
+        guard let keys = taglib_property_keys(handle) else { return nil }
         defer { taglib_property_free(keys) }
         var i = 0
         while let key = keys[i] {
@@ -30,17 +30,21 @@ enum FileTags {
     }
 
     /// Sets each tag in `tags`, an empty value removing it; every other tag, the cover included,
-    /// stays as it was. The write goes to a copy beside the file, which then replaces it, so a
-    /// failure never leaves a half-written file.
-    static func write(_ tags: [String: String], to file: URL) throws {
+    /// stays as it was. By default the write goes to a copy beside the file, which then replaces
+    /// it, so a failure never leaves a half-written file. `inPlace` skips that copy, for a file
+    /// the caller just wrote and will discard on failure (a cue split's track).
+    // ponytail: a movie's tags copy the whole file (multi-GB); a copy-free atomic write would need
+    // a TagLib stream API. Upgrade when a save of a large file is measured slow.
+    static func write(_ tags: [String: String], to file: URL, inPlace: Bool = false) throws {
         guard !tags.isEmpty else { return }
         // The swap below needs only a writable folder, so it would replace a locked file.
         guard FileManager.default.isWritableFile(atPath: file.path) else { throw failure("The file is read-only.") }
         let temp = file.deletingLastPathComponent()
             .appendingPathComponent(".nullplayer-tags-\(UUID().uuidString).\(file.pathExtension)")
-        defer { try? FileManager.default.removeItem(at: temp) }
-        try FileManager.default.copyItem(at: file, to: temp)
-        guard let handle = open(temp) else { throw failure("NullPlayer can't write tags to this kind of file.") }
+        if !inPlace { try FileManager.default.copyItem(at: file, to: temp) }
+        defer { if !inPlace { try? FileManager.default.removeItem(at: temp) } }
+        let target = inPlace ? file : temp
+        guard let handle = open(target) else { throw failure("NullPlayer can't write tags to this kind of file.") }
         for (key, var value) in tags {
             // The editors edit a track or disc number alone: keep the file's total ("4/10" -> "7/10").
             if ["TRACKNUMBER", "DISCNUMBER"].contains(key), !value.isEmpty, !value.contains("/"),
@@ -52,8 +56,12 @@ enum FileTags {
         let saved = taglib_file_save(handle) != 0
         taglib_file_free(handle)
         guard saved else { throw failure("TagLib could not save the tags.") }
-        _ = try FileManager.default.replaceItemAt(file, withItemAt: temp)
+        if !inPlace { _ = try FileManager.default.replaceItemAt(file, withItemAt: temp) }
     }
+
+    /// The separator a file writes between a value and its suffix: "2026-03-04" holds the year,
+    /// "3/9" the track number.
+    private static let separators = ["DATE": "-", "TRACKNUMBER": "/", "DISCNUMBER": "/"]
 
     /// What to write so a file matches an edit: every filled-in field the file does not already
     /// hold, and every field the edit cleared. An empty field the edit did not clear is left in the
@@ -63,7 +71,7 @@ enum FileTags {
             guard let current = file[key] else { return !value.isEmpty }
             if value.isEmpty { return !saved[key, default: ""].isEmpty }
             // A file's "2026-03-04" already holds the year 2026, and its "3/9" the track number 3.
-            let holds = ["DATE": "-", "TRACKNUMBER": "/", "DISCNUMBER": "/"][key].map { current.hasPrefix(value + $0) } ?? false
+            let holds = separators[key].map { current.hasPrefix(value + $0) } ?? false
             return current != value && !holds
         }
     }

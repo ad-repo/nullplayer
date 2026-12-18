@@ -21,23 +21,33 @@ final class WatchFolderMonitor {
         self.rescan = rescan
     }
 
-    /// Watches exactly `folders` from now on.
+    /// The path with every symlink resolved, as discovery reports files and FSEvents reports
+    /// changes: `/tmp/x` is `/private/tmp/x`. Not `MediaLibrary.normalizedPath`, whose
+    /// `resolvingSymlinksInPath` maps `/private/tmp` back to `/tmp`, so a folder under such a link
+    /// never matched its files.
+    static func realPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    /// Watches exactly `folders` from now on; the stream is running when this returns.
     func watch(_ folders: [URL]) {
-        queue.async { [self] in
+        queue.sync { [self] in
             if let stream {
                 FSEventStreamStop(stream)
                 FSEventStreamInvalidate(stream)
                 FSEventStreamRelease(stream)
                 self.stream = nil
             }
-            roots = folders.map { MediaLibrary.realPath($0.path) }
+            roots = folders.map { Self.realPath($0.path) }
             guard !roots.isEmpty else { return }
             var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
                                                retain: nil, release: nil, copyDescription: nil)
             let callback: FSEventStreamCallback = { _, info, _, paths, _, _ in
                 guard let info else { return }
                 let monitor = Unmanaged<WatchFolderMonitor>.fromOpaque(info).takeUnretainedValue()
-                monitor.changed(unsafeBitCast(paths, to: NSArray.self) as? [String] ?? [])
+                monitor.changed(Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? [])
             }
             // 3 s latency: a Finder copy of an album arrives as one burst, not one scan per file.
             guard let created = FSEventStreamCreate(nil, callback, &context, roots as CFArray,

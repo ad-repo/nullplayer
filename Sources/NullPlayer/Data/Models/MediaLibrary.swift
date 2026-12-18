@@ -507,13 +507,7 @@ class MediaLibrary {
     private var watchFolders: [URL] = []
 
     /// Rescans what changes in the watch folders; told the folder list wherever it changes.
-    private let folderMonitor = WatchFolderMonitor { folders in
-        let library = MediaLibrary.shared
-        guard !library.isScanning else { return false }
-        library.importMedia(urls: folders, recursiveDirectories: true, includeVideo: true, isLibraryScan: true,
-                            cleanMissingFolderPaths: folders.map(\.path))
-        return true
-    }
+    private let folderMonitor = WatchFolderMonitor(rescan: MediaLibrary.rescanChangedFolders)
 
     /// All local video files (movies) (guarded by dataQueue)
     private var movies: [LocalVideo] = []
@@ -1096,15 +1090,6 @@ class MediaLibrary {
         normalizedWatchFolderURL(url).path
     }
 
-    /// The path with every symlink resolved, as discovery reports files and FSEvents reports
-    /// changes: `/tmp/x` is `/private/tmp/x`. Not `normalizedPath`, whose `resolvingSymlinksInPath`
-    /// maps `/private/tmp` back to `/tmp`, so a folder under such a link never matched its files.
-    static func realPath(_ path: String) -> String {
-        guard let resolved = realpath(path, nil) else { return path }
-        defer { free(resolved) }
-        return String(cString: resolved)
-    }
-
     /// Whether a file path is in (or equals) a folder path.
     static func isPath(_ filePath: String, insideFolderPath folderPath: String) -> Bool {
         if folderPath == "/" { return true }
@@ -1374,7 +1359,7 @@ class MediaLibrary {
         NotificationCenter.default.post(name: Self.scanProgressNotification, object: 0.0)
     }
 
-    private func importMedia(
+    func importMedia(
         urls: [URL],
         recursiveDirectories: Bool,
         includeVideo: Bool,
@@ -1543,7 +1528,7 @@ class MediaLibrary {
             // Do NOT add cue files to discovered paths — they are never imported as tracks or playlists
             // Each folder's real path too: discovery reports real paths, so under a symlinked
             // root (`/tmp`) a deleted file never matched the folder and was never cleaned (#361).
-            let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(Self.realPath))
+            let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(WatchFolderMonitor.realPath))
             let cleanFolderPaths = Array(cleanFolderPathSet)
 
             // Safety guard: if discovery found nothing at all but folders previously had content,
