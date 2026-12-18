@@ -173,6 +173,27 @@ extension AIMPSkinScriptTests {
         XCTAssertTrue(formatted.value.string.hasPrefix("1.000"))
     }
 
+    /// `HSVToColor` takes saturation and value as 0–1, as every corpus call passes them: the Onkyo
+    /// M-504's backlight script asks `HSVToColor(140, 1, 0.99)` and AIMP 5.40 lights it green,
+    /// `$FF00FC54`, the colour its form writes. `ColorToHSV` gives them back the same way, of the
+    /// same ARGB colour.
+    func testHSVColoursAreFractionsAndRoundTrip() throws {
+        let green = try AIMPSkinScript.Builtin.hsvToColor.call([.number(140), .number(1), .number(0.99)])
+        XCTAssertEqual(UInt32(green.value.number), 0xFF00_FC54)
+        let back = try AIMPSkinScript.Builtin.colorToHSV.call([.number(Double(0xFF00_FC54))])
+        XCTAssertEqual(back.outputs[1]?.number ?? -1, 140, accuracy: 1)
+        XCTAssertEqual(back.outputs[2]?.number ?? -1, 1, accuracy: 0.01)
+        XCTAssertEqual(back.outputs[3]?.number ?? -1, 0.99, accuracy: 0.01)
+        // Red and blue keep their places: a blue (hue 240) reads as blue, not red.
+        let blue = try AIMPSkinScript.Builtin.colorToHSV.call([.number(Double(0xFF00_00FF))])
+        XCTAssertEqual(blue.outputs[1]?.number ?? -1, 240, accuracy: 1)
+        // A value past 1 is full, not carried into the next byte; one below 0 is black, alpha kept.
+        let bright = try AIMPSkinScript.Builtin.hsvToColor.call([.number(0), .number(1), .number(1.5)])
+        XCTAssertEqual(UInt32(bright.value.number), 0xFFFF_0000)
+        let dark = try AIMPSkinScript.Builtin.hsvToColor.call([.number(0), .number(1), .number(-0.5)])
+        XCTAssertEqual(UInt32(dark.value.number), 0xFF00_0000)
+    }
+
     /// Text work is charged by the byte: a loop copying a long text over and over, each pass under
     /// the text limit, spends the budget long before its steps do, so one tick cannot move
     /// gigabytes a step at a time.

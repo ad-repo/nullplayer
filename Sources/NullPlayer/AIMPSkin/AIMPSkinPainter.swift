@@ -114,7 +114,7 @@ final class AIMPSkinPainter {
         }
         let masked = clipToMask(placed)
         defer { if masked { context.restoreGState() } }
-        draw(placed)
+        mirrored(control, in: placed.rect) { draw(placed) }
         if AIMPSkinTrace.items {
             let rect = placed.rect
             let links = control.bindings.links.map {
@@ -123,6 +123,8 @@ final class AIMPSkinPainter {
             print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
         }
         placed.controls.forEach(drawClipped)
+        // Its cover over it and what it holds, mirrored as its picture is (`Control.cover`).
+        if let cover = placed.cover { mirrored(control, in: placed.rect) { paint(placed.image, in: placed.rect, frame: cover) } }
     }
 
     /// `placed`, within its `cut` where it has one (the item or control holding it).
@@ -150,18 +152,21 @@ final class AIMPSkinPainter {
         return true
     }
 
-    /// One shown control where the layout put it, as it decided it looks.
+    /// `body` drawn mirrored as `control` is: Akai GX-R60's right reel, the left's strip flipped
+    /// and run backwards so both turn the same way.
+    private func mirrored(_ control: AIMPSkinControl, in rect: CGRect, _ body: () -> Void) {
+        let flipX = control.flipX, flipY = control.flipY
+        guard flipX || flipY else { return body() }
+        context.saveGState()
+        context.translateBy(x: flipX ? rect.minX + rect.maxX : 0, y: flipY ? rect.minY + rect.maxY : 0)
+        context.scaleBy(x: flipX ? -1 : 1, y: flipY ? -1 : 1)
+        body()
+        context.restoreGState()
+    }
+
+    /// One shown control where the layout put it, as it decided it looks (`control` mirrors it).
     private func draw(_ placed: AIMPSkinLayout.Control) {
         let control = placed.control, rect = placed.rect, image = placed.image
-        // A mirrored control (Akai GX-R60's right reel: the left's strip, flipped and run backwards,
-        // so both turn the same way).
-        let flipX = control.flipX, flipY = control.flipY
-        if flipX || flipY {
-            context.saveGState()
-            context.translateBy(x: flipX ? rect.minX + rect.maxX : 0, y: flipY ? rect.minY + rect.maxY : 0)
-            context.scaleBy(x: flipX ? -1 : 1, y: flipY ? -1 : 1)
-        }
-        defer { if flipX || flipY { context.restoreGState() } }
         switch placed.look {
         case .key(let key, let frame, let caption, let glyphFirst):
             drawKey(control, key, image: image, frame: frame, caption: caption, glyphFirst: glyphFirst, in: rect)

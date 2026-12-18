@@ -72,6 +72,10 @@ enum AIMPControlClass: Sendable {
         /// `Frame`: a fixed picture (an AIMP 3.0 skin's lit playlist tab); `FramesPerState`, as declared.
         let fixedFrame: Int
         let framesPerState: Int?
+        /// A `Panel`'s `CoverFrame`, drawn over it and the controls it holds where it is not the
+        /// frame shown (`AIMPSkinLayout.Control.cover`): the Onkyo M-504's VU dial, its markings
+        /// clear over the backlight panel under it (AIMP 5.40).
+        let coverFrame: Int?
 
         /// Keys have normal, hot, pressed and disabled frames.
         var isKey: Bool { role == .button || role == .switch }

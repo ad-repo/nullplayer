@@ -42,11 +42,12 @@ corpus render sweep for the whole batch, not one sweep per row.
 8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 18, 43,
    28, 119–124. Every row is "no capture-matched window further from AIMP": land them together
    behind one sweep, run with the maintainer's go-ahead.
-9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115,
+   143.
 10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
     one seam), 54, 57.
 11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
-12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26.
+12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26, 144.
 13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
     engine feature), 42, 24.
 14. **Code quality, ridden along with the block that touches the file**: 8, 16.
@@ -56,13 +57,13 @@ corpus render sweep for the whole batch, not one sweep per row.
     `docs/aimp/pr-1027-review/`.
 
 **One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
-under Wine: 20, 27, 57, 96, 100, 104, 114, 115. Input (hover, click) reaches Wine only while
+under Wine: 20, 27, 57, 96, 100, 104, 114, 115, 143, 144. Input (hover, click) reaches Wine only while
 the Mac is unlocked.
 Batch them into one shot list and one Wine run before starting blocks 5 and 6.
 
 ## Next
 
-### Not ranked by reach (93–142)
+### Not ranked by reach (93–144)
 
 These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
 what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
@@ -71,7 +72,8 @@ what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–
 (A97–A104) left; 128 and 129 are what #1025's
 CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
 are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 and S2 findings are in
-`docs/aimp/pr-1027-review/`); 142 is what the pre-merge UI regression of PR #1027 left.
+`docs/aimp/pr-1027-review/`); 142 is what the pre-merge UI regression of PR #1027 left; 143 and
+144 are what PR #1032 (panel `CoverFrame`, `HSVToColor` in 0–1) left.
 
 93. **A sizing drag during a script's refit falls back to the asynchronous draw** (left from PR #985,
     CodeRabbit, 2026-12-11). While a page or visibility refit is being measured (`refits.measuring`),
@@ -296,6 +298,20 @@ are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 a
     Escape clears it and the caption is right again. Not S2-9's (that change touches only
     `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
     on Soot.
+143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
+    by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
+    displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
+    digit displays and sliders. NullPlayer draws only the frame the control shows, so a gloss or
+    frame meant over its text or value is missing. What AIMP 5.40 draws for each class (over the
+    text? over a button's pressed frame?) is not measured. **Done when** AIMP 5.40 is captured for a
+    text display, a running line and a button with a `CoverFrame`, and NullPlayer draws each the same.
+144. **DEFIX Hi-End's colour picker passes `HSLToColor` a hue of 0–1** (left by PR #1032, 2026-12-17).
+    `ElCOLORPICKER` calls the built-in `HSLToColor(X / (ActualWidth - 1), 1, …)`; NullPlayer maps
+    `HSLToColor` onto `HSVToColorA` (`AIMPSkinScript+Builtins`), which reads hue as 0–360 and the
+    third argument as a value, not a lightness: the picker's colours likely differ from AIMP's (not
+    captured). Himera, Retrix and
+    Retrix2 define their own `HSLToColor` in-script and are not affected. **Done when** AIMP 5.40's
+    built-in `HSLToColor` is measured (hue range, lightness) on DEFIX's picker and NullPlayer matches it.
 
 ### Measured by the static index (75)
 

@@ -103,6 +103,10 @@ extension AIMPSkinLayout {
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
         if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
+        // A panel's cover, unless it is the frame shown. Only keys place their picture other than at
+        // `rect` (`drawKey`'s own size and glyph-first), and a panel is never a key, so the cover
+        // lands where its picture does.
+        if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame { made.cover = cover }
         return made
     }
 
