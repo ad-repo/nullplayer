@@ -1167,9 +1167,13 @@ final class MediaLibraryStore {
         track(forURL: url).map(Self.albumId(of:))
     }
 
+    /// The album name of files with no album tag. Must match the `coalesce(album, 'Unknown Album')`
+    /// in the SQL above.
+    static let unknownAlbumName = "Unknown Album"
+
     /// The `tracksForAlbum` key of `track`'s album: "albumArtist|album".
     static func albumId(of track: LibraryTrack) -> String {
-        "\(track.albumArtist ?? "")|\(track.album ?? "Unknown Album")"
+        "\(track.albumArtist ?? "")|\(track.album ?? unknownAlbumName)"
     }
 
     func trackCount() -> Int {

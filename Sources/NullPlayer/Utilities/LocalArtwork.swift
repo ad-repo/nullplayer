@@ -3,8 +3,10 @@ import AVFoundation
 
 /// A local file's cover, resolved one way for every view that shows one: the file's embedded art,
 /// else the first embedded art among its album's tracks in the library, else a cover image in its
-/// folder (`cover.jpg`, `folder.jpg`, `front.jpg`, `album.jpg`). Results, misses included, are
-/// cached per file and per album until the library next changes (a scan, a tag edit).
+/// folder (`cover.jpg`, `folder.jpg`, `front.jpg`, `album.jpg`). Files with no album tag are no
+/// album, so they lend each other nothing. Results, misses included, are cached per file and per
+/// album until the library next changes (a scan, a tag edit). `imageOrWeb(for:)` adds the one
+/// online fallback, for the views that show the playing track's cover large.
 enum LocalArtwork {
     private final class Box {
         let image: NSImage?
@@ -33,10 +35,12 @@ enum LocalArtwork {
     }
 
     /// An album's cover: the first of its tracks with embedded art, else a cover image in one of
-    /// its tracks' folders. `albumId` is the library's `"albumArtist|album"` key.
+    /// its tracks' folders. `albumId` is the library's `"albumArtist|album"` key. Tracks with no
+    /// album tag are skipped: their key is shared by every untagged file (per album artist), so one
+    /// file's art would show on all of them, and on the "Unknown Album" tile (#1033).
     static func image(forAlbum albumId: String) async -> NSImage? {
         await cached("album:\(albumId)") {
-            let tracks = MediaLibraryStore.shared.tracksForAlbum(albumId)
+            let tracks = MediaLibraryStore.shared.tracksForAlbum(albumId).filter { !($0.album ?? "").isEmpty }
             for track in tracks {
                 if let image = await embeddedImage(in: track.url) { return image }
             }
@@ -45,6 +49,15 @@ enum LocalArtwork {
             }
             return nil
         }
+    }
+
+    /// The playing local track's cover for the library background and Now Playing (the Art window,
+    /// Control Center, `.wal` `<AlbumArt>`): `image(for:)`, else a video's film poster, else an
+    /// album cover from the iTunes Search API. Every other view stays offline on `image(for:)`.
+    static func imageOrWeb(for track: Track) async -> NSImage? {
+        if let image = await image(for: track.url) { return image }
+        if track.mediaType == .video { return await LibraryArtwork.moviePoster(title: track.title, year: nil) }
+        return await LibraryArtwork.web(artist: track.artist, album: track.album, title: track.title)
     }
 
     /// An artist's cover: the first of the albums they are album artist of that has one.
