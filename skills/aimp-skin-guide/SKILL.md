@@ -88,7 +88,7 @@ measuring budget applies unchanged: § *Do not over-measure*.
     with it and NullPlayer's own windows hidden until the deck comes back (`hideDeck`, `restoreDeck`),
     and the materializer shows it only while the deck is hidden, first in the screen's bottom-right
     corner (AIMP 5.40). Minimize (`acMainMinimize`, the tray toggle) shows it where the skin has one
-    (`showMiniPlayer`), else minimizes all; its `RestoreFromTray` key, the context menu's "Mini
+    drawing and not docked in the deck (`showMiniPlayer`), else minimizes all; its `RestoreFromTray` key, the context menu's "Mini
     Player", or the deck shown another way hides it. Its children (`master="TrayControl"`:
     `TrayControlFlow`, `Companion.master`) show beside it while the pointer is over it or them, or
     while `PinChildren` pins them (shared by every skin). Never kept per skin (A124).

@@ -164,4 +164,36 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         guard case .action(.mainStayOnTop) = try kind("Top") else { return XCTFail("StayOnTop: \(try kind("Top"))") }
         guard case .action(.mainMinimize) = try kind("Tray") else { return XCTFail("MinimizedToTray: \(try kind("Tray"))") }
     }
+
+    /// AIMP reads pin names without regard to case (`AIMPSkinSource`), so a skin spelling the Mini
+    /// Player's keys in lower case works as the canonical spelling does, on the key and its state.
+    func testTheMiniPlayersKeysMatchPinNamesWithoutCase() throws {
+        let key = { (name: String, pin: String, x: Int) in
+            """
+            <control class="Button" name="\(name)"><properties><property name="Bindings"><link Source="TrayControl" SourcePin="\(pin)" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="\(x),0,0,0" Size="20,20"/></properties></control>
+            """
+        }
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#),
+            ("Schema.xml", #"<schema><forms><form name="TrayControl"/><form name="TrayControlFlow" master="TrayControl"/></forms></schema>"#),
+            ("TrayControl.xml", """
+            <layout><items><item class="LayoutContainer" name="TC">
+              <properties><property name="SizeMinimal" value="100,20"/></properties>
+              <controls>\(key("Main", "restorefromtray", 0))\(key("Top", "stayontop", 30))\(key("Tray", "minimizedtotray", 60))\(key("Pin", "pinchildren", 90))</controls>
+            </item></items></layout>
+            """),
+            ("TrayControlFlow.xml", #"<layout><items><item class="LayoutContainer" name="Flow"/></items></layout>"#),
+        ]))
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), form: "TrayControl"))
+        func kind(_ name: String) throws -> AIMPSkinTarget.Kind { try XCTUnwrap(frame.targets.first { $0.name == name }).kind }
+        guard case .toggle(item: "TrayControl") = try kind("Main") else { return XCTFail("restorefromtray hides it: \(try kind("Main"))") }
+        guard case .action(.mainStayOnTop) = try kind("Top") else { return XCTFail("stayontop: \(try kind("Top"))") }
+        guard case .action(.mainMinimize) = try kind("Tray") else { return XCTFail("minimizedtotray: \(try kind("Tray"))") }
+        guard case .action(.miniPlayerPinChildren) = try kind("Pin") else { return XCTFail("pinchildren pins the bar: \(try kind("Pin"))") }
+        let names = skin.index.names
+        XCTAssertEqual(AIMPSkinSource("TrayControl", "pinchildren", names: names), .player(.miniPlayerPinned))
+        XCTAssertEqual(AIMPSkinSource("TrayControl", "stayontop", names: names), .player(.stayOnTop))
+        XCTAssertEqual(AIMPSkinSource("TrayControl", "active", names: names), .value(1))
+    }
 }

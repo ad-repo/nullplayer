@@ -2280,6 +2280,16 @@ class WindowManager {
         return equalizerWindowController?.window
     }
 
+    /// NullPlayer's own window for `surface` (the playlist, the library, the equalizer), nil for none.
+    func nativeWindow(for surface: SkinSurface) -> NSWindow? {
+        switch surface {
+        case .playlist: return playlistWindowController?.window
+        case .library: return plexBrowserWindowController?.window
+        case .equalizer: return equalizerWindow
+        case .video: return nil
+        }
+    }
+
     func toggleEqualizer() {
         if routeSkinSurface(.equalizer, toggle: true) { return }
         if routeWinampModernHostedWindow(.equalizer, toggle: true) { return }
@@ -7466,18 +7476,24 @@ class WindowManager {
     /// `.wal` or `.wmz` skin usually draws the playlist, equalizer and library itself, with no
     /// NullPlayer window to ask. The frame comes from whichever native window exists, `.zero` when
     /// the skin owns the surface (every `show*(at:)` ignores `.zero`).
-    private func captureModeDependentLayout() -> ModeDependentLayoutSnapshot {
+    /// `countingHeld`: a window an AIMP Mini Player ordered out still counts as open, for a switch to
+    /// another family, which carries it to that family's UI (the Mini Player does not come with it).
+    private func captureModeDependentLayout(countingHeld: Bool = false) -> ModeDependentLayoutSnapshot {
         func snap(_ visible: Bool, _ window: NSWindow?, normalFrame: NSRect? = nil) -> UIWindowSnapshot? {
             guard visible || window != nil else { return nil }
             return UIWindowSnapshot(visible: visible, frame: window?.frame ?? .zero, normalFrame: normalFrame)
         }
         func snap(_ window: NSWindow?) -> UIWindowSnapshot? { snap(window?.isVisible == true, window) }
+        func held(_ surface: SkinSurface) -> Bool {
+            countingHeld && uiMode.controllerFamily == .aimp
+                && (mainWindowController as? AIMPSkinMainWindowController)?.isHeldByMiniPlayer(nativeWindow(for: surface)) == true
+        }
         return ModeDependentLayoutSnapshot(
             main: snap(mainWindowController?.window),
-            playlist: snap(isPlaylistVisible, playlistWindowController?.window),
-            equalizer: snap(isEqualizerVisible, equalizerWindow),
+            playlist: snap(isPlaylistVisible || held(.playlist), playlistWindowController?.window),
+            equalizer: snap(isEqualizerVisible || held(.equalizer), equalizerWindow),
             // Library stores its position frame for restoration after the rebuild.
-            library: snap(isPlexBrowserVisible, plexBrowserWindowController?.window,
+            library: snap(isPlexBrowserVisible || held(.library), plexBrowserWindowController?.window,
                           normalFrame: plexBrowserWindowController?.frameForPositionMemory),
             projectM: snap(isProjectMVisible, projectMWindowController?.window
                 ?? winampModernHostedController?.hostedWindow(ifMaterialized: .projectM)),
@@ -7788,7 +7804,7 @@ class WindowManager {
                 completion?()
             }
         } else {
-            performReloadUI(to: targetMode, snapshot: captureModeDependentLayout(), reenterCompact: false,
+            performReloadUI(to: targetMode, snapshot: captureModeDependentLayout(countingHeld: true), reenterCompact: false,
                             reenterCompactWindow: restoreCompactWindow,
                             compactWindowTreatMainAsVisible: compactWindowMainWasVisible,
                             restoreScaleLevel: restoreScaleLevel,

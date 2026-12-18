@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **161**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **162**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -349,6 +349,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 7. **AIMP's own dialogs from a script** (the 2026-11-02 corpus survey): `ApplySkin` and
    `ExecuteColorPicker` finish as no-ops (a colour picker and switching to another AIMP skin by
    name). Measured: one skin uses each, Red Bias.
+
+161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 

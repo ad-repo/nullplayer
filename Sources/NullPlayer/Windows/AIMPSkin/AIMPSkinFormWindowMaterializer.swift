@@ -192,6 +192,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         window.colorSpace = .sRGB
         // The view casts the skin's own shadow, from what it draws (`SkinWindowShadow`).
         window.hasShadow = false
+        // Above the others under Always On Top, as `WindowManager.applyAlwaysOnTop` sets the windows
+        // that exist when it changes (the Mini Player is made long after, on its first show).
+        window.level = WindowManager.shared.isAlwaysOnTop ? .floating : .normal
         window.isReleasedWhenClosed = false
         window.title = flow.skin.companions.first { $0.name == name }?.title ?? name
         window.setAccessibilityIdentifier("AIMPSkinForm_\(name)")

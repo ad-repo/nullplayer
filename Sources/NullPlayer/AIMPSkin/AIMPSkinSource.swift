@@ -188,10 +188,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         // The Mini Player's keys: its StayOnTop sets the player's, its PinChildren pins its bar, and its
         // window is in use while it shows (Red House's shadow and frame drawn lit).
         if source == AIMPFormRole.miniPlayerForm, names.items.contains(source) {
-            switch pin {
-            case "StayOnTop": return .player(.stayOnTop)
-            case "PinChildren": return .player(.miniPlayerPinned)
-            case "Active": return .value(1)
+            switch pin.lowercased() {
+            case "stayontop": return .player(.stayOnTop)
+            case "pinchildren": return .player(.miniPlayerPinned)
+            case "active": return .value(1)
             default: break
             }
         }

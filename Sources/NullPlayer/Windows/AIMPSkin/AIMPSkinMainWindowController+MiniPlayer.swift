@@ -5,12 +5,19 @@ import AppKit
 extension AIMPSkinMainWindowController {
     /// AIMP 5.40's minimize to the tray with the Mini Player on: the skin's Minimize key (and the tray
     /// toggle, its alias) show the skin's Mini Player in the deck's place. False where the skin has
-    /// none drawing anything, or it is up already: the windows then go to the Dock.
+    /// none drawing anything, where it is docked in the deck (the materializer shows no docked form on
+    /// its own), or it is up already: the windows then go to the Dock.
     func showMiniPlayer() -> Bool {
         guard let runtime, let mini = runtime.skin.miniPlayer, forms.hasContent(mini.name),
-              !runtime.flow.isVisible(mini.name) else { return false }
+              !runtime.flow.isDocked(mini.name), !runtime.flow.isVisible(mini.name) else { return false }
         runtime.setVisible(mini.name, true)
         return true
+    }
+
+    /// Whether the Mini Player holds `window` ordered out, to come back with the deck (`hideDeck`).
+    func isHeldByMiniPlayer(_ window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        return hiddenWithDeck.contains { $0 === window }
     }
 
     /// The deck goes while the skin's Mini Player shows (its forms with it,

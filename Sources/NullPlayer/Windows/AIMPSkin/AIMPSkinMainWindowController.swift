@@ -214,10 +214,14 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // stops: its own window where it draws one, else NullPlayer's.
         // A list the outgoing skin draws only inside its deck (M5's library and playlist, docked in
         // its main window) is part of that skin, not a window the user opened: it carries nothing.
-        let carried = List.allCases.filter { $0.isOpen && !deckOnly($0) }
+        // A window the Mini Player hid is open still: the deck's Mini Player ordered it out, not the user.
+        let carried = List.allCases.filter {
+            ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface))) && !deckOnly($0)
+        }
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
+        let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
-            || WindowManager.shared.isEqualizerVisible
+            || WindowManager.shared.isEqualizerVisible || isHeldByMiniPlayer(equalizerWindow)
         swapRuntime(to: shown)
         let nativeOpens = carry(carried)
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
@@ -233,7 +237,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
-        if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible {
+        // Held behind the Mini Player, it stays so: `syncDeckWithMiniPlayer` brings it back with the deck.
+        if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
             WindowManager.shared.showEqualizer()
         }
     }
