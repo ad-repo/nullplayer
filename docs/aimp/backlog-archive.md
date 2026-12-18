@@ -1449,6 +1449,67 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
 ## Context moved out of the live backlog (2026-12-18)
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.
+The live backlog now ranks rows by tier instead of the work blocks below; "block N" in the
+closed rows above means these blocks (blocks 2 and 9, closed earlier, are named where they close).
+Rows 26, 28, 42 and 48 were split, not moved: their parts that rank differently became rows
+145–149 on 2026-12-18, and each parent row names its split-off rows.
+
+### Groupings (the work blocks, retired)
+
+Open rows grouped into work blocks: each block shares one owning file or seam, one test pattern, or
+one verification run, so its rows close together in one branch. A row sits in one block. Block 4 is cheap and independent; 8 and 9 each close on one
+corpus render sweep for the whole batch, not one sweep per row.
+
+3. **Player pins and gates** (`AIMPSkinHostState`, `AIMPSkinSource`, `AIMPSkinDataflow`): 96
+   (`prvPlayerState.Action`).
+4. **The search box** (`SearchEdit` painting): 101 (`clrNone` fill), 46 (placeholder), 142 (typed
+   text over the caption). All on Soot, one capture.
+5. **Library host** (`AIMPSkinLibraryHost`, `WindowManager`): 95 (script dock/undock), 89 (Find
+   in Library), 61 (FLAT DARK panes), 20 (unfocused selection).
+6. **Skin playlist** (`AIMPSkinState.Lists`, list painting): 80 (playing row highlight), 91 (reveal
+   with headers), 79 (AIMP 2 playlists).
+7. **Load-time script state** (`AIMPSkinScript.Engine.settle`, start pages): 11 (counters at load),
+   45 (start page, counter order), 23 (a counter's first run), 9 (a form's `Visibility`), 82 (Soot's
+   scheme). One rule for what runs as a skin loads; gate each variant on the same skin set.
+8. **Layout measure and overrun** (`AIMPSkinAlignment`, `AIMPSkinSizing`, `NaturalSize`): 18, 43,
+   28, 119–124. Every row is "no capture-matched window further from AIMP": land them together
+   behind one sweep, run with the maintainer's go-ahead.
+9. **Picture and painter rules** (`AIMPSkinCanvas`, `AIMPSkinPainter`, `AIMPSkinImage`): 114, 115,
+   143.
+10. **Docking and snapping** (`WindowManager`, gated on `.aimp`): 10 and 30 (snap by visible edge,
+    one seam), 54, 57.
+11. **First-run windows and skin-owned frames**: 83, 104, 48, 2, 3 (Soot's modern features).
+12. **Script engine semantics** (`AIMPSkinScript+*`): 100, 12, 6, 5, 93, 7, 26, 144.
+13. **Maintainer decisions, no code until decided**: 98 (±15 dB), 78 (bitrate rounding), 75 (no
+    engine feature), 42, 24.
+14. **Code quality, ridden along with the block that touches the file**: 8, 16.
+15. **PR #1027's review, below S2** (S3 and S4, by area): 134 (script engine), 135 (loading),
+    136 (layout and state), 137 (painting), 138 (windows and shared seams), 139 (tests). Ride along
+    with the block that touches the file, as 14 does; the S1 and S2 findings are in
+    `docs/aimp/pr-1027-review/`.
+
+**One oracle session for the "unverified" half.** Rows whose next step is only an AIMP 5.40 capture
+under Wine: 20, 27, 57, 96, 100, 104, 114, 115, 143, 144. Input (hover, click) reaches Wine only while
+the Mac is unlocked.
+Batch them into one shot list and one Wine run before starting blocks 5 and 6.
+
+### Not ranked by reach (93–144)
+
+These rows are not ranked by census reach: 93's, 95's and 100's reach is not measured; 96 is
+what A63 left; 98 is what the tone-control sweep left; 101 was seen on Soot while closing A64; 104
+is what the tooling rows (A65–A71) left; 107–110 are what A77 (A4's layouts) left; 114 and 115 are
+what block 9 (A82–A96) left; 116–118 are what PR #1011's review left; 119–124 are what block 8
+(A97–A104) left; 128 and 129 are what #1025's
+CodeRabbit round left; 130 is what the Flo 4K fix left (131, also its, closed as A117); 132 and 133
+are what A117 left; 134–139 are what PR #1027's review left below S2 (its S1 and S2 findings are in
+`docs/aimp/pr-1027-review/`); 142 is what the pre-merge UI regression of PR #1027 left; 143 and
+144 are what PR #1032 (panel `CoverFrame`, `HSVToColor` in 0–1) left.
+
+### Measured by the static index (row 75, now A123)
+
+Rows 75 onward are measured by the static feature index over the 797-skin corpus (`reference/harness.md`
+§ *Corpus measurement*); each figure is skins (uses), and every name is a row of
+`reference/function-map.md`, which has the rest (the `won't` rows: playlist tabs, AIMP's plugins).
 
 ### Corpus survey (2026-11-02)
 

@@ -270,8 +270,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 28. **CyberLink PowerPlayer opens 6 px short** (live pass 2026-11-29; its tab row and playlist thumb
     have matched AIMP 5.40 since, the thumb on 2026-12-13): NullPlayer opens it 467 px tall, AIMP 5.40
     473, the 6 px short in its playlist area. **Done when** it matches an AIMP 5.40 capture.
-149. **Windows Media Player 12 SB's library glow fades halfway** (split from row 28, 2026-12-18;
-    stretch rows); no capture. **Done when** it matches an AIMP 5.40 capture.
+149. **Windows Media Player 12 SB's library glow fades halfway** (split from row 28, 2026-12-18);
+    no capture. **Done when** it matches an AIMP 5.40 capture.
 110. **A4 opens 2 px shorter than AIMP's** (found by the A77 review, 2026-12-12). AIMP 5.40 opens A4
     at 428x516; NullPlayer's `naturalSize` gives 428x514 (the window 424x504). Why is not found.
     (Bliss Dark SMod's and Green meadow's 1 px was their split view's splitter, settled
