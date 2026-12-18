@@ -33,8 +33,9 @@ enum FileTags {
     /// stays as it was. By default the write goes to a copy beside the file, which then replaces
     /// it, so a failure never leaves a half-written file. `inPlace` skips that copy, for a file
     /// the caller just wrote and will discard on failure (a cue split's track).
-    // ponytail: a movie's tags copy the whole file (multi-GB); a copy-free atomic write would need
-    // a TagLib stream API. Upgrade when a save of a large file is measured slow.
+    // ponytail: on APFS `copyItem` clones (a 2 GB file in 0.000 s, no space used); on a volume that
+    // cannot clone (an SMB share, an HFS+ or exFAT drive) a movie's tag save copies the whole file,
+    // the price of never leaving it half-written. Copy-free would need TagLib to write a journal.
     static func write(_ tags: [String: String], to file: URL, inPlace: Bool = false) throws {
         guard !tags.isEmpty else { return }
         // The swap below needs only a writable folder, so it would replace a locked file.

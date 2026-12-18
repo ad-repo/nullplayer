@@ -15,7 +15,7 @@ struct RipFollowUp: Equatable, Sendable {
         let file = URL(fileURLWithPath: path)
         let library = addToLibrary
         guard editTags else { return Self.addToLibrary(file, jobID: jobID) }
-        let panel = RipTagsPanel(file: file, jobID: jobID)
+        let panel = RipTagsPanel(file: file) { _ in StreamRipper.log(jobID, "tags saved") }
         panel.onClose = { if library { Self.addToLibrary(file, jobID: jobID) } }
         panel.show()
     }

@@ -159,10 +159,11 @@ Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
   `MediaLibrary.addTracks`. With both boxes, the add waits for the panel to close (Save or Cancel),
   so the split reads the edited tags.
 
-`RipTagsPanel(file:jobID:accessory:onSaved:)` knows nothing of who opened it: `accessory` is a view
+`RipTagsPanel(file:accessory:onSaved:)` knows nothing of who opened it: `accessory` is a view
 shown above its buttons and `onSaved` runs once the tags are written. The recorder passes its Add to
 Library checkbox and adds the file there (`AudioRecorderUI`, `audio-system` § *Recording*); a rip
-passes neither, and the panel is as it was.
+passes only `onSaved`, which logs "tags saved" under its job (`RipFollowUp`); AIMP's tag editor passes
+neither. A failed save is logged as `RipTagsPanel: tag save failed` and shown in an alert.
 
 ## Debugging a live defect
 

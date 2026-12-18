@@ -8,7 +8,6 @@ import AppKit
 final class RipTagsPanel: NSPanel {
     var onClose: (() -> Void)?
     private let file: URL
-    private let jobID: String
     private let onSaved: ((URL) -> Void)?
     private var fields: [String: NSTextField] = [:]
     private let saveButton = NSButton(title: "Save", target: nil, action: nil)
@@ -19,9 +18,8 @@ final class RipTagsPanel: NSPanel {
     /// Open panels, kept alive until they close.
     private static var open: Set<RipTagsPanel> = []
 
-    init(file: URL, jobID: String, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
+    init(file: URL, accessory: NSView? = nil, onSaved: ((URL) -> Void)? = nil) {
         self.file = file
-        self.jobID = jobID
         self.accessory = accessory
         self.onSaved = onSaved
         super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
@@ -92,11 +90,11 @@ final class RipTagsPanel: NSPanel {
         let tags = fields.mapValues { $0.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
         saveButton.isEnabled = false
         saving = true
-        let file = file, jobID = jobID
+        let file = file
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let error: Error?
             do { try RipFileTags.write(tags, to: file); error = nil } catch let e { error = e }
-            StreamRipper.log(jobID, error.map { "tag save failed: \($0.localizedDescription)" } ?? "tags saved")
+            if let error { NSLog("RipTagsPanel: tag save failed: %@", StreamRipper.redacted(error.localizedDescription)) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.saving = false

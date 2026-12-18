@@ -369,7 +369,7 @@ final class AIMPSkinAudioEngineHost {
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         if let track { return EditTagsPanel(track: track).show() }
-                        if url.isFileURL { return RipTagsPanel(file: url, jobID: "tag-editor").show() }
+                        if url.isFileURL { return RipTagsPanel(file: url).show() }
                         guard let window else { return }
                         PlaylistMenuBuilder.fileInfoAlert(for: playing).beginSheetModal(for: window)
                     }

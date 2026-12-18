@@ -104,7 +104,7 @@ class EditVideoTagsPanel: NSWindow {
         actionRow.spacing = 8
         actionRow.addArrangedSubview(writeToFileBox)
         actionRow.addArrangedSubview(NSButton(title: "Cancel", target: self, action: #selector(cancelClicked)))
-        let save = NSButton(title: "Save", target: self, action: #selector(saveClicked))
+        let save = NSButton(title: "Save", target: self, action: #selector(saveClicked(_:)))
         save.keyEquivalent = "\r"
         actionRow.addArrangedSubview(save)
         cv.addSubview(actionRow)
@@ -147,7 +147,7 @@ class EditVideoTagsPanel: NSWindow {
         grid.addRow(with: [labelView, field])
     }
 
-    @objc private func saveClicked() {
+    @objc private func saveClicked(_ sender: NSButton) {
         let edit: (url: URL, saved: [String: String], edited: [String: String])
         let saveToLibrary: () -> Void
         switch item {
@@ -167,7 +167,7 @@ class EditVideoTagsPanel: NSWindow {
             edit = (episode.url, original.fileTags, episode.fileTags)
             saveToLibrary = { MediaLibrary.shared.updateEpisode(episode) }
         }
-        WriteTagsToFile.save([edit], checkbox: writeToFileBox) { [self] in
+        WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
             saveToLibrary()
             onSave?()
             close()

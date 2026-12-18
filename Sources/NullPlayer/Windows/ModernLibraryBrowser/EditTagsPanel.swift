@@ -178,7 +178,7 @@ class EditTagsPanel: NSWindow {
 
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelClicked))
         autoTagButton = NSButton(title: "Auto-Tag", target: self, action: #selector(autoTagClicked))
-        let saveButton = NSButton(title: "Save", target: self, action: #selector(saveClicked))
+        let saveButton = NSButton(title: "Save", target: self, action: #selector(saveClicked(_:)))
         saveButton.keyEquivalent = "\r"
         actions.addArrangedSubview(writeToFileBox)
         actions.addArrangedSubview(cancelButton)
@@ -234,7 +234,7 @@ class EditTagsPanel: NSWindow {
         grid.addRow(with: [labelView, field])
     }
 
-    @objc private func saveClicked() {
+    @objc private func saveClicked(_ sender: NSButton) {
         commitPendingEdits()
         guard let saved = MediaLibrary.shared.findTrack(byURL: track.url) else {
             let alert = NSAlert()
@@ -247,7 +247,7 @@ class EditTagsPanel: NSWindow {
             return
         }
         let edited = trackFromForm()
-        WriteTagsToFile.save([(edited.url, saved.fileTags, edited.fileTags)], checkbox: writeToFileBox) { [self] in
+        WriteTagsToFile.save([(edited.url, saved.fileTags, edited.fileTags)], checkbox: writeToFileBox, saveButton: sender) { [self] in
             track = edited
             MediaLibrary.shared.updateTrack(track)
             onSave?()

@@ -169,7 +169,7 @@ class EditAlbumTagsPanel: NSWindow {
 
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelClicked))
         autoTagButton = NSButton(title: "Auto-Tag", target: self, action: #selector(autoTagClicked))
-        let saveButton = NSButton(title: "Save All Tracks", target: self, action: #selector(saveClicked))
+        let saveButton = NSButton(title: "Save All Tracks", target: self, action: #selector(saveClicked(_:)))
         saveButton.keyEquivalent = "\r"
 
         actions.addArrangedSubview(writeToFileBox)
@@ -225,10 +225,10 @@ class EditAlbumTagsPanel: NSWindow {
         grid.addRow(with: [labelView, field])
     }
 
-    @objc private func saveClicked() {
+    @objc private func saveClicked(_ sender: NSButton) {
         let pairs = editsFromForm()
         let edits = pairs.map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
-        WriteTagsToFile.save(edits, checkbox: writeToFileBox) { [self] in
+        WriteTagsToFile.save(edits, checkbox: writeToFileBox, saveButton: sender) { [self] in
             persistEdits(pairs.map(\.new))
             onSave?()
             close()

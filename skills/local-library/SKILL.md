@@ -476,7 +476,9 @@ under a symlinked root.
 `Data/Models/FileTags.swift` is the app's one tag reader/writer for files: TagLib's C API
 (`import taglib_c`, from `sbooth/CXXTagLib`, LGPL-2.1, compiled in). Keys are TagLib property names.
 A write edits a hidden copy beside the file and swaps it in with `replaceItemAt`, so a failure never
-leaves a half-written file. The cue splitter's per-track write is `inPlace`: the track was just cut
+leaves a half-written file. On APFS the copy is a clone (measured: a 2 GB file in 0.000 s, no space
+used); on a volume that cannot clone (an SMB share, HFS+, exFAT) it is a full copy, so a movie's tag
+save there takes as long as copying the movie. The cue splitter's per-track write is `inPlace`: the track was just cut
 by ffmpeg and is deleted on failure, so it skips the copy. A movie's write still copies the whole
 file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
 and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the
