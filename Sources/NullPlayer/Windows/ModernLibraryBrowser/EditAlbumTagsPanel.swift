@@ -229,7 +229,8 @@ class EditAlbumTagsPanel: NSWindow {
         let pairs = editsFromForm()
         let edits = pairs.map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
         WriteTagsToFile.save(edits, checkbox: writeToFileBox, saveButton: sender) { [self] in
-            persistEdits(pairs.map(\.new))
+            // Each track as the library holds it now, so a rating set while the files were written survives.
+            persistEdits(pairs.map { pair in (trackFinder(pair.new.url) ?? pair.new).withTagFields(of: pair.new) })
             onSave?()
             close()
         }

@@ -119,27 +119,34 @@ extension LibraryBrowserModel {
         let names = store.artistNames(limit: localPageSize, offset: localArtistPageOffset, sort: currentSort)
         let albumsByArtist = store.albumsForArtistsBatch(names)
         for name in names {
-            let albumSummaries = albumsByArtist[name] ?? []
-            rows.append(localArtistItem(name, albumCount: albumSummaries.count, indentLevel: 0))
-            guard isExpanded(.localArtist, name) else { continue }
-            for summary in albumSummaries {
-                let albumExpanded = isExpanded(.localAlbum, summary.id)
-                let tracks = albumExpanded ? store.tracksForAlbum(summary.id) : []
-                let album = Album(id: summary.id, name: summary.name, artist: summary.artist, year: summary.year, tracks: tracks)
-                rows.append(LibraryBrowserItem(
-                    id: "local-album-\(album.id)",
-                    title: album.name,
-                    info: summary.year.map { String($0) },
-                    indentLevel: 1,
-                    hasChildren: summary.trackCount > 0,
-                    type: .localAlbum(album)
-                ))
-                if albumExpanded {
-                    rows += localTrackRows(tracks, indentLevel: 2)
-                }
-            }
+            rows += localArtistRows(name, albumSummaries: albumsByArtist[name] ?? [])
         }
         displayItems = rows
+    }
+
+    /// An artist row, then its albums and their tracks when the artist is expanded (and each album's
+    /// tracks when that album is).
+    private func localArtistRows(_ name: String, albumSummaries: [AlbumSummary]) -> [LibraryBrowserItem] {
+        var rows = [localArtistItem(name, albumCount: albumSummaries.count, indentLevel: 0)]
+        guard isExpanded(.localArtist, name) else { return rows }
+        let store = MediaLibraryStore.shared
+        for summary in albumSummaries {
+            let albumExpanded = isExpanded(.localAlbum, summary.id)
+            let tracks = albumExpanded ? store.tracksForAlbum(summary.id) : []
+            let album = Album(id: summary.id, name: summary.name, artist: summary.artist, year: summary.year, tracks: tracks)
+            rows.append(LibraryBrowserItem(
+                id: "local-album-\(album.id)",
+                title: album.name,
+                info: summary.year.map { String($0) },
+                indentLevel: 1,
+                hasChildren: summary.trackCount > 0,
+                type: .localAlbum(album)
+            ))
+            if albumExpanded {
+                rows += localTrackRows(tracks, indentLevel: 2)
+            }
+        }
+        return rows
     }
 
     func buildLocalAlbumItems() {
@@ -162,14 +169,14 @@ extension LibraryBrowserModel {
             localArtistPageOffset = nextOffset
             let names = store.artistNames(limit: localPageSize, offset: localArtistPageOffset, sort: currentSort)
             let albumsByArtist = store.albumsForArtistsBatch(names)
-            displayItems += names.map { localArtistItem($0, albumCount: albumsByArtist[$0]?.count ?? 0, indentLevel: 0) }
+            displayItems += names.flatMap { localArtistRows($0, albumSummaries: albumsByArtist[$0] ?? []) }
             return true
         case .albums:
             let nextOffset = localAlbumPageOffset + localPageSize
             guard nextOffset < localAlbumTotal else { return false }
             localAlbumPageOffset = nextOffset
             let summaries = store.albumSummaries(limit: localPageSize, offset: localAlbumPageOffset, sort: currentSort)
-            displayItems += summaries.map { localAlbumItem($0, tracks: [], indentLevel: 0) }
+            displayItems += summaries.flatMap { localAlbumRows($0, indentLevel: 0) }
             return true
         default:
             return false

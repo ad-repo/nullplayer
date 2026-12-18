@@ -310,7 +310,7 @@ Switch the Library Browser source to "Local" to manage a persistent media librar
 
 **Watch folders (remembered folders):**
 - Folders added via "Add Folder..." are persisted in the library database
-- They are **watched**: a file added, changed or removed in Finder (or by another app) reaches the library within a few seconds, with no rescan (#361). A share's changes made from another computer are not seen; Rescan picks those up
+- They are **watched**: a file added, changed or removed in Finder (or by another app) reaches the library within a few seconds, with no rescan (#361). A removal does not reach it while the watch folder itself is empty, because an unmounted volume looks the same: Rescan picks it up once the folder has files again. A share's changes made from another computer are not seen; Rescan picks those up
 - Press the **⟳ refresh button** to run an **incremental** re-scan of all remembered folders (new/changed/removed files only)
 - Fast ingest behavior: newly discovered files appear quickly with filename/basic info, then metadata (duration/tags/sample rate) fills in asynchronously
 - Duplicate detection and per-file signatures prevent unnecessary metadata re-parse for unchanged files
@@ -321,8 +321,10 @@ Switch the Library Browser source to "Local" to manage a persistent media librar
 **Edit Tags** (a track, **Edit Album Tags** for an album, Edit Tags on a movie or episode) saves to
 NullPlayer's library. Tick **Write tags to file** in the panel to save your changes into the file
 itself too, where other apps read them; the box remembers its setting. The file ends up matching the
-panel, while tags NullPlayer does not read (an MP3's comment, a full release date, a track total) are
-kept. A file that can't be written (read-only, say) is named in an alert, its library edit still saved.
+panel, while tags NullPlayer does not read (an MP3's comment, a track total) are kept. A full date
+(`2026-03-04`) is kept only while the Year is unchanged: a new Year is written as the year alone, so
+the month and day are lost. A file that can't be written (read-only, say) is named in an alert, which
+names at most the first five files and gives a count for the rest. The library edit is still saved.
 Edit Tags, See Tags, Rate and Start Track Radio also work on a Folders-tab file the library has not
 scanned yet: it is added, with its tags, first.
 

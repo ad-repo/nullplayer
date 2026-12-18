@@ -146,11 +146,12 @@ Chosen per job from the two checkboxes, carried on `RipJob.followUp` (Retry keep
 Retry does not), run by `RipJobCenter.finish` for a `.done` audio rip.
 
 - **Edit tags when done** → `RipTagsPanel` (title, artist, album, album artist, genre, year, track,
-  comment) pre-filled by `RipFileTags.read`. **Save** runs `RipFileTags.write`. Both are
+  comment) pre-filled by `FileTags.read`. **Save** runs `RipFileTags.write`. Both are
   `FileTags` (TagLib, no ffmpeg): it edits the tags of a copy beside the file, then `replaceItemAt`,
-  and leaves every other tag and the cover as they were. `read` returns nil when TagLib cannot open
-  the file (a recording left as CAF) — distinct from a file with no tags — and Save stays off, since
-  saving blank fields would clear every tag. While a save runs the panel cannot close. The same
+  and leaves every other tag and the cover as they were. `read` returns nil only when TagLib cannot open
+  the file (a recording left as CAF); a readable file with no tags reads as empty fields. Save stays
+  off in that nil case, since saving blank fields would clear every tag. While a save runs, Save is
+  disabled. The same
   panel tags an AIMP recording, and a local file AIMP's tag editor opens that the library lacks.
   - With a sibling `.cue`, its `PERFORMER` lines are rewritten to the new artist, or removed when
     the artist is cleared — the splitter prefers a track's cue performer to the file's artist.

@@ -39,6 +39,8 @@ final class LibraryBrowserActions: NSObject {
     var youtubeChannelSheet: AddYouTubeChannelSheet?
     /// The open tag panel of each kind; opening another of a kind closes it.
     var tagPanels: [ObjectIdentifier: NSWindow] = [:]
+    /// The newest Tags / Edit Tags request of each panel kind (`nextTagRequest`).
+    var tagRequests: [ObjectIdentifier: Int] = [:]
 
     init(model: LibraryBrowserModel, host: Host) {
         self.model = model

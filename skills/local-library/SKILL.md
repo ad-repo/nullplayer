@@ -462,10 +462,18 @@ a Finder copy of an album is one burst). `MediaLibrary` re-arms it wherever the 
 start synchronously, so events after it returns are seen. The rescan callback is
 `MediaLibrary.rescanChangedFolders` (`MediaLibrary+WatchFolderRescan.swift`). Each burst
 rescans the deepest existing directory of each change, recursively, through `importMedia` with that
-directory as its cleanup path: a deleted folder is cleaned by rescanning its parent, and the
-existing empty-discovery guard still protects a share that went away. A root that is not present is
-skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s. FSEvents
-does not see changes made to a share from another computer; Rescan still covers those.
+directory as its cleanup path: a deleted folder is cleaned by rescanning its parent. A root that is not present is
+skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s, and the retry
+re-resolves its folders against the roots present at that time, so a root that went away is not replayed.
+A batch queued before the watch folders changed is dropped (`generation` advances only when the roots
+change). FSEvents does not see changes made to a share from another computer; Rescan still covers those.
+
+**Cleanup authority** (`importMedia`): only folders that exist at cleanup time are cleaned, gated per
+folder. Cleanup is skipped when discovery could not read part of the tree (`LocalFileDiscoveryResult.unreadable`:
+an unlistable folder or an unreadable subfolder is no evidence that its files are gone), and when a
+**watch root** came back empty (an unmounted volume is an empty mount point). An emptied subfolder under
+a present root is genuinely empty, so its rows are cleaned. The consequence: a watch root that is
+emptied on purpose is not cleaned by a rescan; use Rescan after restoring a file, or remove the folder.
 Roots and changes are compared as real paths (`WatchFolderMonitor.realPath`, `realpath(3)`): a stored watch
 folder is in its `resolvingSymlinksInPath` form, which turns `/private/tmp` into `/tmp`, while FSEvents
 and discovery report `/private/tmp`. For the same reason `importMedia`'s cleanup matches rows against
@@ -479,7 +487,9 @@ A write edits a hidden copy beside the file and swaps it in with `replaceItemAt`
 leaves a half-written file. On APFS the copy is a clone (measured: a 2 GB file in 0.000 s, no space
 used); on a volume that cannot clone (an SMB share, HFS+, exFAT) it is a full copy, so a movie's tag
 save there takes as long as copying the movie. The cue splitter's per-track write is `inPlace`: the track was just cut
-by ffmpeg and is deleted on failure, so it skips the copy. A movie's write still copies the whole
+by ffmpeg into the split's staging folder and is deleted on failure, so it skips the copy. A transaction
+on one file (read, changes, copy, save, replace) runs under that file's lock, so two saves of one file
+cannot interleave. A replace is refused if the file changed on disk since the copy was made. A movie's write still copies the whole
 file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
 and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the
 file first so `updateTrack` records its new signature and the watcher's rescan skips it), the

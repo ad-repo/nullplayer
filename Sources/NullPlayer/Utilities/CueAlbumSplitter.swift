@@ -182,6 +182,14 @@ enum CueAlbumSplitter {
             var anyWriteFailed = false
             var successCount = 0
             var producedFiles: [URL] = []
+            // Each track is encoded and tagged in a hidden staging folder, and moved into the album folder
+            // only once every track is done (`staged`). So a file in the album folder is always a tagged
+            // one, an interrupted split leaves nothing that a restart would mistake for finished, and a
+            // watcher scan never sees a partial album.
+            let stage = outDir.appendingPathComponent(".nullplayer-split-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: stage) }
+            var staged: [(from: URL, to: URL)] = []
 
             // Seed with this cue's FULL set of deterministic canonical output paths up front.
             // A track whose canonical file already exists (idempotent partial re-run) is then
@@ -258,7 +266,8 @@ enum CueAlbumSplitter {
                     ])
                 }
 
-                args.append(outURL.path)
+                let stagedURL = stage.appendingPathComponent(outURL.lastPathComponent)
+                args.append(stagedURL.path)
 
                 // Execute ffmpeg
                 let task = Process()
@@ -273,23 +282,33 @@ enum CueAlbumSplitter {
                     try task.run()
                     task.waitUntilExit()
 
-                    if task.terminationStatus == 0 && FileManager.default.fileExists(atPath: outURL.path) {
-                        try FileTags.write(tags, to: outURL, inPlace: true)
+                    if task.terminationStatus == 0 && FileManager.default.fileExists(atPath: stagedURL.path) {
+                        try FileTags.write(tags, to: stagedURL, inPlace: true)
                         successCount += 1
                         producedFiles.append(outURL)
+                        staged.append((stagedURL, outURL))
                     } else {
                         anyWriteFailed = true
                         NSLog("CueAlbumSplitter: ffmpeg failed for track %d: %@", trackNum, outURL.lastPathComponent)
                         // Try to clean up partial file
-                        try? FileManager.default.removeItem(at: outURL)
+                        try? FileManager.default.removeItem(at: stagedURL)
                     }
                 } catch {
                     anyWriteFailed = true
                     NSLog("CueAlbumSplitter: Failed to write track %d: %@", trackNum, error.localizedDescription)
-                    try? FileManager.default.removeItem(at: outURL)
+                    try? FileManager.default.removeItem(at: stagedURL)
                 }
             }
 
+            // Publish the album only when every track is tagged; a failed publish fails the split.
+            if successCount == cue.entries.count && !anyWriteFailed {
+                for move in staged {
+                    do { try FileManager.default.moveItem(at: move.from, to: move.to) } catch {
+                        anyWriteFailed = true
+                        NSLog("CueAlbumSplitter: Failed to publish %@: %@", move.to.lastPathComponent, error.localizedDescription)
+                    }
+                }
+            }
             // Only exclude backing if ALL tracks succeeded (no partial writes)
             if successCount == cue.entries.count && !anyWriteFailed {
                 return SplitResult(backingFile: backingURL, trackFiles: producedFiles, skipWarnNotice: nil)

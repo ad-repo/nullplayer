@@ -31,6 +31,27 @@ final class FileTagsTests: XCTestCase {
         try assertRoundTrip(fixture("silence.flac"))
     }
 
+    /// A readable file with no tag properties reads as empty, not as a failed read (TagLib returns NULL
+    /// for an empty property map), so its Edit Tags panel still opens with Save enabled.
+    func testAFileWithNoTagsReadsAsEmpty() throws {
+        var frame = Data([0xFF, 0xFB, 0x90, 0x64]); frame.append(Data(count: 413))
+        let file = directory.appendingPathComponent("bare.mp3")
+        try Data((0..<40).flatMap { _ in frame }).write(to: file)
+        XCTAssertEqual(FileTags.read(file), [:])
+    }
+
+    func testTagFieldsReplaceOnlyTheTagsAndKeepTheLibraryRating() {
+        var library = LibraryTrack(url: URL(fileURLWithPath: "/x.mp3"))
+        library.title = "Old"; library.rating = 8; library.playCount = 3
+        var edited = library
+        edited.title = "New"; edited.artworkURL = "https://example.invalid/a.jpg"; edited.rating = nil; edited.playCount = 0
+        let merged = library.withTagFields(of: edited)
+        XCTAssertEqual(merged.title, "New")
+        XCTAssertEqual(merged.artworkURL, "https://example.invalid/a.jpg")
+        XCTAssertEqual(merged.rating, 8)
+        XCTAssertEqual(merged.playCount, 3)
+    }
+
     /// A copy of a fixture in the test's own directory.
     private func fixture(_ name: String) throws -> URL {
         let file = directory.appendingPathComponent("song." + (name as NSString).pathExtension)

@@ -18,7 +18,8 @@ enum FileTags {
         guard let handle = open(file) else { return nil }
         defer { taglib_file_free(handle) }
         var tags: [String: String] = [:]
-        guard let keys = taglib_property_keys(handle) else { return nil }
+        // TagLib returns NULL for a file with no tag properties at all: that is an empty tag set, not a failure.
+        guard let keys = taglib_property_keys(handle) else { return tags }
         defer { taglib_property_free(keys) }
         var i = 0
         while let key = keys[i] {
@@ -40,6 +41,7 @@ enum FileTags {
         guard !tags.isEmpty else { return }
         // The swap below needs only a writable folder, so it would replace a locked file.
         guard FileManager.default.isWritableFile(atPath: file.path) else { throw failure("The file is read-only.") }
+        let before = version(of: file)
         let temp = file.deletingLastPathComponent()
             .appendingPathComponent(".nullplayer-tags-\(UUID().uuidString).\(file.pathExtension)")
         if !inPlace { try FileManager.default.copyItem(at: file, to: temp) }
@@ -57,7 +59,11 @@ enum FileTags {
         let saved = taglib_file_save(handle) != 0
         taglib_file_free(handle)
         guard saved else { throw failure("TagLib could not save the tags.") }
-        if !inPlace { _ = try FileManager.default.replaceItemAt(file, withItemAt: temp) }
+        // A newer version written while the copy was edited would be replaced by this copy: refuse.
+        if !inPlace {
+            guard version(of: file) == before else { throw failure("The file changed on disk, so its tags were not written.") }
+            _ = try FileManager.default.replaceItemAt(file, withItemAt: temp)
+        }
     }
 
     /// The separator a file writes between a value and its suffix: "2026-03-04" holds the year,
@@ -84,6 +90,11 @@ enum FileTags {
         DispatchQueue.global(qos: .userInitiated).async {
             var failures: [String] = []
             for edit in edits {
+                // The whole read-changes-copy-save-replace runs under the file's lock, so two saves of
+                // one file cannot interleave and lose one of the edits.
+                let gate = lock(for: edit.url)
+                gate.lock()
+                defer { gate.unlock() }
                 let tags = changes(saved: edit.saved, edited: edit.edited, file: read(edit.url) ?? [:])
                 do { try write(tags, to: edit.url) } catch {
                     failures.append("\(edit.url.lastPathComponent): \(error.localizedDescription)")
@@ -91,6 +102,27 @@ enum FileTags {
             }
             Task { @MainActor in done(failures) }
         }
+    }
+
+    // ponytail: one lock per edited file, never removed; a few hundred NSLocks for a long session.
+    private static let locksGuard = NSLock()
+    private static var locks: [String: NSLock] = [:]
+
+    private static func lock(for file: URL) -> NSLock {
+        locksGuard.lock()
+        defer { locksGuard.unlock() }
+        if let existing = locks[file.path] { return existing }
+        let created = NSLock()
+        locks[file.path] = created
+        return created
+    }
+
+    /// A file's size and modification time, to tell whether it changed since.
+    private static func version(of file: URL) -> String {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? -1
+        let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1
+        return "\(size)@\(modified)"
     }
 
     private static func firstValue(_ handle: UnsafeMutablePointer<TagLib_File>, _ key: String) -> String? {
@@ -122,6 +154,39 @@ extension LibraryTrack {
                 "ISRC": text(isrc), "COPYRIGHT": text(copyright),
                 "MUSICBRAINZ_TRACKID": text(musicBrainzRecordingID), "MUSICBRAINZ_ALBUMID": text(musicBrainzReleaseID),
                 "LABEL": text(discogsLabel), "CATALOGNUMBER": text(discogsCatalogNumber)]
+    }
+}
+
+extension LibraryTrack {
+    /// This track with `edited`'s values for every field the tag panels edit (`EditTagsPanel.Field`,
+    /// the artwork URL included) in place of its own. Everything else (rating, play count, the file's
+    /// size) stays as the library holds it now, so a tag save never undoes a change made while the file
+    /// was being written.
+    func withTagFields(of edited: LibraryTrack) -> LibraryTrack {
+        var track = self
+        track.title = edited.title
+        track.artist = edited.artist
+        track.album = edited.album
+        track.albumArtist = edited.albumArtist
+        track.genre = edited.genre
+        track.year = edited.year
+        track.trackNumber = edited.trackNumber
+        track.discNumber = edited.discNumber
+        track.composer = edited.composer
+        track.comment = edited.comment
+        track.grouping = edited.grouping
+        track.bpm = edited.bpm
+        track.musicalKey = edited.musicalKey
+        track.isrc = edited.isrc
+        track.copyright = edited.copyright
+        track.musicBrainzRecordingID = edited.musicBrainzRecordingID
+        track.musicBrainzReleaseID = edited.musicBrainzReleaseID
+        track.discogsReleaseID = edited.discogsReleaseID
+        track.discogsMasterID = edited.discogsMasterID
+        track.discogsLabel = edited.discogsLabel
+        track.discogsCatalogNumber = edited.discogsCatalogNumber
+        track.artworkURL = edited.artworkURL
+        return track
     }
 }
 

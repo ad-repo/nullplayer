@@ -31,14 +31,20 @@ extension LibraryBrowserActions {
     // MARK: - Tags
 
     func showTags(_ track: LibraryTrack) {
+        let kind = ObjectIdentifier(TagsPanel.self)
+        let request = nextTagRequest(kind)
         withLibraryRow(track) { row in
+            guard self.tagRequests[kind] == request else { return }
             let panel = TagsPanel(track: row)
             self.present(panel) { panel.show() }
         }
     }
 
     func editTags(_ track: LibraryTrack) {
+        let kind = ObjectIdentifier(EditTagsPanel.self)
+        let request = nextTagRequest(kind)
         withLibraryRow(track) { row in
+            guard self.tagRequests[kind] == request else { return }
             let panel = EditTagsPanel(track: row)
             panel.onSave = { [weak model = self.model] in model?.reloadLocalBrowserAfterMetadataEdit() }
             self.present(panel) { panel.show() }
@@ -55,6 +61,14 @@ extension LibraryBrowserActions {
         let panel = EditVideoTagsPanel(item: video)
         panel.onSave = { [weak model] in model?.reloadLocalBrowserAfterMetadataEdit() }
         present(panel) { panel.show() }
+    }
+
+    /// Numbers a Tags request of `kind`. An import that finishes after a newer request of the same kind
+    /// must not open its panel over that one, so only the newest request opens.
+    private func nextTagRequest(_ kind: ObjectIdentifier) -> Int {
+        let request = (tagRequests[kind] ?? 0) + 1
+        tagRequests[kind] = request
+        return request
     }
 
     /// Show `panel`, closing the last one of its kind.
@@ -75,9 +89,11 @@ extension LibraryBrowserActions {
         withLibraryRow(track) { row in
             MediaLibrary.shared.setRating(for: row.id, rating: rating)
             self.replaceRow { type in
-                guard case .localTrack(var track) = type, track.id == row.id else { return nil }
-                track.rating = rating
-                return .localTrack(track)
+                // Matched by URL: an unscanned Folders row keeps a placeholder id that the import replaced.
+                guard case .localTrack(let shown) = type, shown.url == row.url else { return nil }
+                var updated = row
+                updated.rating = rating
+                return .localTrack(updated)
             }
         }
     }

@@ -701,6 +701,8 @@ class MediaLibrary {
         var didAdd = false
         var result: LibraryTrack?
         
+        // The store insert happens under the same lock as the memory publish: a rating set in between
+        // would otherwise update memory and match no stored row, and the insert would store nil.
         dataQueue.sync {
             if let existing = tracksByPath[path] {
                 result = existing
@@ -714,10 +716,10 @@ class MediaLibrary {
             }
             result = track
             didAdd = true
+            store.upsertTrack(track, sig: signature)
         }
         
         if didAdd {
-            store.upsertTrack(track, sig: signature)
             notifyChange()
         }
 
@@ -1088,6 +1090,12 @@ class MediaLibrary {
     /// Return canonical path string for matching.
     static func normalizedPath(for url: URL) -> String {
         normalizedWatchFolderURL(url).path
+    }
+
+    /// Whether a directory (or a link to one) is at `path`.
+    static func isExistingDirectory(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     /// Whether a file path is in (or equals) a folder path.
@@ -1528,8 +1536,13 @@ class MediaLibrary {
             // Do NOT add cue files to discovered paths — they are never imported as tracks or playlists
             // Each folder's real path too: discovery reports real paths, so under a symlinked
             // root (`/tmp`) a deleted file never matched the folder and was never cleaned (#361).
+            // Only folders that exist now are cleaned: a folder that has gone (an unmounted share) is no
+            // evidence that its rows are stale, and cleanup is gated per folder, so a healthy root cannot
+            // authorise cleanup of another root that went away mid-scan.
             let cleanFolderPathSet = Set(cleanMissingFolderPaths + cleanMissingFolderPaths.map(WatchFolderMonitor.realPath))
+                .filter(Self.isExistingDirectory)
             let cleanFolderPaths = Array(cleanFolderPathSet)
+            let watchRootPaths = Set(self.watchFoldersSnapshot.map { WatchFolderMonitor.realPath($0.path) })
 
             // Safety guard: if discovery found nothing at all but folders previously had content,
             // the volume is likely unreachable (NAS offline, SMB mount stale, etc.). Skip cleanup
@@ -1545,11 +1558,15 @@ class MediaLibrary {
                 let playlistCount = self.playlists.filter { Self.isPath($0.url.path, insideAnyFolderPaths: cleanFolderPaths) }.count
                 return trackCount + movieCount + episodeCount + playlistCount
             }
-            if discoveredPaths.isEmpty && existingCountInFolders > 0 {
-                NSLog("MediaLibrary: Scan returned 0 files but folders had %d existing entries — skipping cleanup (volume may be unreachable)", existingCountInFolders)
+            // Cleanup is skipped when discovery could not read part of the tree (evidence of absence is
+            // missing), or when a watch root came back empty: an unmounted volume is an empty mount point.
+            // An emptied subfolder under a present root is genuinely empty, so its rows are cleaned.
+            let cleansWatchRoot = !cleanFolderPathSet.isDisjoint(with: watchRootPaths)
+            let skipCleanup = discovery.unreadable || (discoveredPaths.isEmpty && existingCountInFolders > 0 && cleansWatchRoot)
+            if skipCleanup {
+                NSLog("MediaLibrary: Skipping cleanup (unreadable folder, or watch root empty with %d existing entries)", existingCountInFolders)
                 // Still need to finish scan bookkeeping below, just without removing anything.
             }
-            let skipCleanup = discoveredPaths.isEmpty && existingCountInFolders > 0
 
             // Cleanup pass: remove stale files from watched folders (runs after full discovery
             // so discoveredPaths is complete). New tracks already visible from streaming above.

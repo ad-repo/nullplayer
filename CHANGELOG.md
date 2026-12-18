@@ -53,9 +53,11 @@
 - **New: Write tags to file.** Edit Tags, Edit Album Tags and a movie's or episode's Edit Tags have
   a **Write tags to file** checkbox: ticked, your changes are saved into the file itself, where other
   apps read them, as well as in the library. The file ends up matching the panel; a tag NullPlayer
-  does not read, such as an MP3's comment, a full release date or a track total, is kept (#361).
+  does not read, such as an MP3's comment or a track total, is kept. A full date is kept only while
+  its year is unchanged (#361).
 - **New: watch folders are watched.** A file added, changed or removed in a watch folder in Finder
-  or another app reaches the library within seconds, with no rescan (#361).
+  or another app reaches the library within seconds, with no rescan. A watch folder that comes back
+  empty is not cleaned by a rescan, since an unmounted volume looks the same (#361).
 - **One tag writer everywhere.** The tag dialog after a Stream Ripper rip or an AIMP recording, the
   cue album splitter, and AIMP's tag editor now write tags with TagLib, as Edit Tags does: no ffmpeg
   needed to tag a file, and an Ogg file's cover survives a tag edit. AIMP's tag editor on a playing

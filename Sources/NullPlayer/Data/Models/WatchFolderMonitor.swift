@@ -12,6 +12,8 @@ final class WatchFolderMonitor {
     /// The watch folders' real paths (`MediaLibrary.realPath`): FSEvents reports, and discovery
     /// stores, `/private/tmp/x` for a folder the library names `/tmp/x`.
     private var roots: [String] = []
+    /// Advances only when the watched roots change: a rescan queued for the old roots is dropped.
+    private var generation = 0
     /// Changed directories not yet rescanned.
     private var pending = Set<String>()
     private let rescan: ([URL]) -> Bool
@@ -40,7 +42,9 @@ final class WatchFolderMonitor {
                 FSEventStreamRelease(stream)
                 self.stream = nil
             }
-            roots = folders.map { Self.realPath($0.path) }
+            let newRoots = folders.map { Self.realPath($0.path) }
+            if newRoots != roots { generation += 1 }
+            roots = newRoots
             guard !roots.isEmpty else { return }
             var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
                                                retain: nil, release: nil, copyDescription: nil)
@@ -89,10 +93,16 @@ final class WatchFolderMonitor {
         guard !folders.isEmpty else { return }
         pending.removeAll()
         let urls = folders.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let batch = generation
         DispatchQueue.main.async { [self] in
+            // The roots changed after this batch was queued (a watch folder was removed): its folders
+            // may no longer be watched, so they are not rescanned.
+            guard queue.sync(execute: { batch == generation }) else { return }
             guard !rescan(urls) else { return }
             queue.asyncAfter(deadline: .now() + 5) { [self] in
-                pending.formUnion(folders)
+                guard batch == generation else { return }
+                // Re-resolved now: a root that went away during the wait is dropped, not replayed.
+                pending.formUnion(folders.compactMap(folderToScan))
                 flush()
             }
         }

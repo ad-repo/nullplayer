@@ -12,6 +12,9 @@ struct LocalFileDiscoveryResult {
     let videoFiles: [LocalDiscoveredMediaFile]
     let playlistFiles: [LocalDiscoveredMediaFile]
     let cueFiles: [LocalDiscoveredMediaFile]
+    /// Set by `discoverMediaStreaming` when a folder could not be listed or a subfolder could not be
+    /// read. The files it did find are then not evidence that the rest are gone.
+    var unreadable = false
 
     var allURLs: [URL] {
         (audioFiles.map(\.url) + videoFiles.map(\.url))
@@ -92,6 +95,7 @@ enum LocalFileDiscovery {
         // Flush whatever audio we have after 2 seconds regardless of batch size so tracks start
         // appearing in the library immediately.
         var lastFlushTime = CFAbsoluteTimeGetCurrent()
+        var unreadable = false
 
         func processURL(_ url: URL) {
             // Extension check is free (string operation, no syscall). Skip everything that
@@ -141,11 +145,14 @@ enum LocalFileDiscovery {
                     if let enumerator = FileManager.default.enumerator(
                         at: inputURL,
                         includingPropertiesForKeys: nil,
-                        options: [.skipsPackageDescendants, .skipsHiddenFiles]
+                        options: [.skipsPackageDescendants, .skipsHiddenFiles],
+                        errorHandler: { _, _ in unreadable = true; return true }
                     ) {
                         while let next = enumerator.nextObject() as? URL {
                             processURL(next)
                         }
+                    } else {
+                        unreadable = true
                     }
                 } else {
                     if let contents = try? FileManager.default.contentsOfDirectory(
@@ -154,6 +161,8 @@ enum LocalFileDiscovery {
                         options: [.skipsPackageDescendants, .skipsHiddenFiles]
                     ) {
                         for item in contents { processURL(item) }
+                    } else {
+                        unreadable = true
                     }
                 }
             } else {
@@ -165,7 +174,8 @@ enum LocalFileDiscovery {
         if !pendingAudio.isEmpty {
             onAudioBatch(pendingAudio)
         }
-        return LocalFileDiscoveryResult(audioFiles: allAudio, videoFiles: allVideo, playlistFiles: allPlaylists, cueFiles: allCues)
+        return LocalFileDiscoveryResult(audioFiles: allAudio, videoFiles: allVideo, playlistFiles: allPlaylists,
+                                        cueFiles: allCues, unreadable: unreadable)
     }
 
     static func discoverMedia(
