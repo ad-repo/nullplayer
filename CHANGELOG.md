@@ -8,10 +8,6 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
-- **New: visual effects in an AIMP skin's visualization box.** Right-click the box and pick
-  **Effects** to run Cava, vis_classic, ProjectM, Geiss, Tripex and the rest inside it, chosen there
-  and kept apart from the Visualizations window. AIMP 3 skins' boxes now have this menu too (#1041,
-  #1044).
 
 ### Sound Effects
 
