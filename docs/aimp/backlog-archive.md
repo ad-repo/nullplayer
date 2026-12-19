@@ -1493,7 +1493,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
       with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
 
-- **A128. Row 166, the playlist's name** (2026-12-19): the queue keeps the name of the playlist it was loaded from or saved as (`AudioEngine.playlistName`), and the AIMP skin's labels show it; "Default" for a queue built on the fly. Closed with the maintainer's 2026-12-19 confirmation of the last two rules. Verbatim, as confirmed:
+- **A128. Row 166, the playlist's name** (2026-12-19): the queue keeps the name of the playlist it was loaded from or saved as (`AudioEngine.playlistName`), and the AIMP skin's labels show it; "Default" for a queue built on the fly. Closed with the maintainer's 2026-12-19 confirmation of the last two rules, and an on-screen check on FUi and Anime Gold VI (an opened `.m3u` shows its name, "Default" for a single-file open, the saved name after a save). The server playlist, Finder open, window drop, relaunch and MCP save paths went to row 171. Verbatim, as confirmed:
 
   166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
       the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
