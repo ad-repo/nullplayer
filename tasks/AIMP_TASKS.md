@@ -20,26 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
-    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
-    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
-    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
-    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
-    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
-    before it falls. NullPlayer falls at 28 px a second with no hold, so the
-    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
-    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
-    checked on screen (the offscreen render draws no peak: its gauges are the window's).
-    **Status (PR #1079, 2026-12-19; still open):** measured at 60 fps (`reference/harness.md` § *Fast
-    capture*; the old 7-fps captures aliased the hold). AIMP 5.40, `01-hackbeat.mp3`: a peak falls 33 px a
-    second on 50daysS v2.11 and 220V AIO v1.0.0, is 1 px thick, and holds about 0.05 s; set as `peakFall` 33
-    and `peakHold` 0.02. `DisablePeaks=True` (124 corpus values) now hides peaks like `1`. 7themes: AIMP draws
-    a 5×2 dash from the `PeakLimits` picture, and NullPlayer now does the same. The spectrum under the peaks
-    is AIMP's own (`AIMPSkinAnalyzer` over the shared `PCMSpectrum`), not the Classic window's display
-    bands. Its range, dB window, speed and channels are fitted to AIMP on 7themes (harness § *Comparing a
-    spectrum with AIMP's*: profile correlation 0.95, height spread and fall within 10%). **Open:** the peak
-    hold and fall re-measured on the corrected spectrum (the NullPlayer-side peak numbers above came from a
-    debug build fed the Classic bands), a check on 50daysS v2.11, and the fit checked on a second track.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
