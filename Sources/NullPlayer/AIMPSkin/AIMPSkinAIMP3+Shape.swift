@@ -131,7 +131,7 @@ extension AIMPSkinAIMP3 {
         var playlistSite: String?
         /// The playlist dock site's minimum height (AIMP 2's, `AIMPSkinDialect.playlistMinimum`); nil
         /// for AIMP 3.0's, which takes none, as AIMP 5.40 opens it.
-        let playlistMinimum: CGFloat?
+        var playlistMinimum: CGFloat?
         var unnamed = 0
         /// The dock sites' frame documents being read into the tree (lowercased), and how many have
         /// been: a frame that docks itself, or frames that dock each other, would recurse until the
@@ -142,13 +142,12 @@ extension AIMPSkinAIMP3 {
         private static let mostFrames = 64
 
         init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object], activeTab: String?,
-             playlist: [String: String], playlistMinimum: CGFloat? = nil) {
+             playlist: [String: String]) {
             self.frame = frame
             self.images = images
             self.objects = Dictionary(grouping: objects, by: { $0.item.lowercased() }).mapValues { $0.sorted { $0.z < $1.z } }
             self.activeTab = activeTab
             self.playlist = playlist
-            self.playlistMinimum = playlistMinimum
         }
 
         /// A picture that draws: AIMP 3.0 keeps a 0×0 one for every object.
@@ -221,7 +220,8 @@ extension AIMPSkinAIMP3 {
                     }
                 } else if name == "Container" {
                     // An AIMP 3.0 skin's playlist takes no room of its own: AIMP 5.40 opens it at what its
-                    // other parts take (Bloom's list, 0 px under its tab row; Pure White's and BYG's).
+                    // other parts take (Bloom's list, 0 px under its tab row; Pure White's and BYG's). An
+                    // AIMP 2 skin's takes `playlistMinimum` instead, set by its reader.
                     controls += playlistControls()
                     if let playlistMinimum { siteMinimum = CGSize(width: 0, height: playlistMinimum) }
                 }

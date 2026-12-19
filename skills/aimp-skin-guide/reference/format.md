@@ -147,7 +147,9 @@ document between), which AIMP 3.0's `Shape` and `Build` read into the model. Its
 (group headers, two-line tracks, the skin's own list colours), opened at one group and one track's
 height (`AIMPSkinDialect.playlistMinimum`, 54 px, measured on Yellow v1.1, T-Black and EuphoriaLux v1.0;
 82 of the 161 paired skins open within 3 px of AIMP, and the list room AIMP adds on the rest follows
-nothing in the skin's files, A134);
+nothing in the skin's files, A134). With no floor 84 of 161 match, but Yellow and T-Black lose, so 54
+stays; the best file value for the added room (`PlsLBrdr.bmp`'s height) fits 33 of the other 91;
+AIMP's own `.acs5` conversions of the skins match 8 of 161;
 an equalizer the layout leaves out is a window of its own (`EquaForm`).
 Version 3 (124 of the catalog's 166) leaves the header's name empty and credits it in `main.ini`'s
 `[FILE]`; one package (version `0x20`, Dark Lagoon) is scrambled and stays `AM0011`.

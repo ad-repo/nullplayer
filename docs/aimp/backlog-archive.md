@@ -1571,23 +1571,15 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
 
 - **A134. Row 79, AIMP 2 windows at AIMP 5.40's size** (2026-12-19, PR #1080, refs #1042): the playlist's
-  170-px floor, on the premise AIMP 5.40 does not open AIMP 2 skins, is `AIMPSkinDialect.playlistMinimum`
-  54 px with no room for rows, and the docked `BottomDock` keeps its own width (Hameleon All-In-One and its
-  Playlist Tabs version 624 → 634, AIMP's). At 1x, against the 2026-12-11 pairing: Yellow v1.1 320 (AIMP
-  320), T-Black NRJ SeReG@ v1.0.1 299 (297), Dark night v1.0.1 458 (458); 82 of the 161 paired `.acs`
-  skins within 3 px (80 before Hameleon). `.acs4`/`.acs5` renders byte-identical throughout.
-  Closed on what the evidence settles; the rest is not derivable from the skin, measured as follows.
-  AIMP 5.40 opens an AIMP 2 window at a fixed size: its bottom edge does not drag (BW Minimal v1.2,
-  EuphoriaLux v1.0, A700 v1.0; captures in the session scratchpad `obs79*`), and neither its `AIMP.ini`
-  nor the skin's `Profile/Skins/<skin>.ini` stores a size. With no floor NullPlayer matches 84 of 161
-  (AIMP adds no list room on 70) but loses Yellow (266) and T-Black (288), so 54 stays. On the other 91,
-  AIMP's added list room D (mean 31 px) matches no value in the skin's own files: the best, `PlsLBrdr.bmp`'s
-  height, fits 33 of 91, and formulas over the playlist keys no better. AIMP's own conversion of each skin
-  (`Profile/Skins/<skin>.acs5`), laid out by NullPlayer's `.acs5` reader with the playlist docked, matches
-  8 of 161. So EuphoriaLux v1.0 stays 347 against 310, and A700 v1.0 231 against 475. T-Black's list body:
-  AIMP paints `SBK` (#696969) where NullPlayer paints the skin's flat `PlaylistWallpaper.bmp` (#7c7c7c);
-  across the 46 paired skins with a wallpaper AIMP shows the wallpaper on about 9 and `SBK` on about 9, and
-  no key separates them, so it is not changed for one skin. Verbatim:
+  170-px floor is `AIMPSkinDialect.playlistMinimum` (54 px, no room for rows), and the docked `BottomDock`
+  keeps its own width (Hameleon All-In-One and its Playlist Tabs version 624 → 634, AIMP's). At 1x:
+  Yellow v1.1 320 (AIMP 320), T-Black NRJ SeReG@ v1.0.1 299 (297), Dark night v1.0.1 458 (458); 82 of the
+  161 paired `.acs` skins within 3 px (80 before Hameleon). The offscreen sweep of the 165 paired AIMP 2
+  renders changes only Hameleon All-In-One's two renders (the dock width); the 274 `.acs4`/`.acs5` renders
+  are byte-identical. The measurements and the rejected alternatives are in
+  `skills/aimp-skin-guide/reference/format.md`. Closed on what the evidence settles; the rest is open:
+
+  Verbatim:
 
   79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
       Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body

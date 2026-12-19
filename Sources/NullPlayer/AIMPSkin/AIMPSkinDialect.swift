@@ -17,9 +17,8 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// AIMP 2 skin's either: its list takes `playlistMinimum` instead, not room for rows.
     var listKeepsRoom: Bool
     /// An AIMP 2 skin's playlist minimum in skin pixels: AIMP 5.40 opens an AIMP 2 window with one
-    /// group and one two-line track showing. Measured on three skins (Yellow v1.1, T-Black NRJ
-    /// SeReG@ v1.0.1, EuphoriaLux v1.0: 52 to 54 px), not derived, so 54 generalises from them; other
-    /// AIMP 2 skins may open at a different height. nil for AIMP 3.0, 4 and 5 skins.
+    /// group and one two-line track showing (`aimp2PlaylistMinimum`, measured in
+    /// `skills/aimp-skin-guide/reference/format.md`). nil for AIMP 3.0, 4 and 5 skins.
     var playlistMinimum: CGFloat?
     /// A control belongs to the window, not to its item (`AIMPSkinLayout.controls(of:in:)`): it shows
     /// outside its item, and a cover is not cut at the item's edge. AIMP 3.0's and AIMP 2's, placed by `main.ini`
@@ -47,6 +46,10 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
+    /// The playlist minimum of an AIMP 2 window, in skin pixels (`playlistMinimum`). Measured on three
+    /// skins; other AIMP 2 skins may open at a different height.
+    static let aimp2PlaylistMinimum: CGFloat = 54
+
     init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true, playlistMinimum: CGFloat? = nil,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
          placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false) {
@@ -63,7 +66,7 @@ struct AIMPSkinDialect: Sendable, Equatable {
         let isAIMP2 = format == .acsp
         let isDelphiFlat = format == .acs3 || format == .acs4 || isAIMP2
         self.init(delphiColors: format == .acs3 || isAIMP2, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !isAIMP3 && !isAIMP2, playlistMinimum: isAIMP2 ? 54 : nil,
+                  listKeepsRoom: !isAIMP3 && !isAIMP2, playlistMinimum: isAIMP2 ? Self.aimp2PlaylistMinimum : nil,
                   controlsOutliveItems: fromINI, windowWidthFixed: isAIMP2,
                   aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
                   delphiFlatColors: isDelphiFlat)
