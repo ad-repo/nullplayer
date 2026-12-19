@@ -108,16 +108,11 @@ extension AIMPSkinControl {
         /// `ItemBackground`: a picture under every row (Sony Media Tower Reborn's white rows, its
         /// list's own colour black).
         let rowPicture: String?
-        /// Each row's font and its fill (the normal row has none of its own).
-        let fonts: [Row: AIMPSkinFont]
-        let fills: [Row: AIMPSkinColor]
-        /// AIMP's second line, the track's format and size (`ItemLine2Fonts`), by row state.
-        let detailFonts: [Row: AIMPSkinFont]
-        /// A selected row's own look while the list has the keyboard or not, where the skin declares
-        /// it (`ItemBackgroundColors` `SelectedFocused`, `ItemLine1Fonts` `PlayingSelectedInactive`);
-        /// what it leaves out is its plain state's (`fill(_:_:)`).
-        var focusLooks: [Focus: [Row: Look]] = [:]
-        struct Look: Sendable {
+        /// Each row's look by where the keyboard is (`looks(fills:fonts:details:byFocus:)`).
+        let looks: [Focus: [Row: Look]]
+        /// A row's fill (the normal row has none of its own), its first line's font, and its
+        /// second's, the track's format and size (`ItemLine2Fonts`).
+        struct Look: Equatable, Sendable {
             var fill: AIMPSkinColor?
             var font: AIMPSkinFont?
             var detailFont: AIMPSkinFont?
@@ -156,12 +151,27 @@ extension AIMPSkinControl {
         /// state's own name followed by it names its look (`PlayingSelectedFocused`).
         enum Focus: String, Sendable, CaseIterable {
             case focused = "Focused", inactive = "Inactive"
+
+            init(hasKeyboard: Bool) { self = hasKeyboard ? .focused : .inactive }
         }
 
-        /// A row's fill, its first line's font and its second's, by where the keyboard is.
-        func fill(_ row: Row, _ focus: Focus) -> AIMPSkinColor? { focusLooks[focus]?[row]?.fill ?? fills[row] }
-        func font(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusLooks[focus]?[row]?.font ?? fonts[row] }
-        func detailFont(_ row: Row, _ focus: Focus) -> AIMPSkinFont? { focusLooks[focus]?[row]?.detailFont ?? detailFonts[row] }
+        /// A row's look while the keyboard is `focus`.
+        func look(_ row: Row, _ focus: Focus) -> Look { looks[focus]?[row] ?? Look() }
+
+        /// Every row's look by focus, resolved once: a selected row's own `…Focused` or `…Inactive`
+        /// look where the skin declares one (`byFocus`: `ItemBackgroundColors` `SelectedFocused`,
+        /// `ItemLine1Fonts` `PlayingSelectedInactive`), and what it leaves out its plain state's
+        /// (`fills`, `fonts`, `details`), not its normal row's.
+        static func looks(fills: [Row: AIMPSkinColor], fonts: [Row: AIMPSkinFont], details: [Row: AIMPSkinFont],
+                          byFocus: (Row, Focus) -> Look = { _, _ in Look() }) -> [Focus: [Row: Look]] {
+            Dictionary(uniqueKeysWithValues: Focus.allCases.map { focus in
+                (focus, Dictionary(uniqueKeysWithValues: Row.allCases.map { row in
+                    let own = Row.selectedRows.contains(row) ? byFocus(row, focus) : Look()
+                    return (row, Look(fill: own.fill ?? fills[row], font: own.font ?? fonts[row],
+                                      detailFont: own.detailFont ?? details[row]))
+                }))
+            })
+        }
 
         /// Each row's font, its second line's and the header's, from what the skin declares
         /// (`declared(row, line)`, `line` `ItemLine1`, `ItemLine2` or `Header`), whichever format

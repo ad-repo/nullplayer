@@ -16,8 +16,8 @@ struct AIMPSkinPlaylistMetrics: Equatable {
     init(item: CGFloat, header: CGFloat) { (self.item, self.header) = (item, header) }
 
     init(_ style: AIMPSkinControl.Playlist) {
-        let line = CGFloat(style.fonts[.normal]?.height ?? 13)
-        self.init(item: Self.above + line + Self.between + CGFloat(style.detailFonts[.normal]?.height ?? 11) + Self.below,
+        let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
+        self.init(item: Self.above + line + Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) + Self.below,
                   header: CGFloat(style.headerFont.height) + Self.headerPadding)
     }
 

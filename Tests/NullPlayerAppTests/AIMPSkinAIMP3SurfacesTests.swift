@@ -192,10 +192,10 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
             guard case .control(let control) = item, case .playlist(let style) = control.kind else { return nil }
             return style
         }.first, "no playlist")
-        XCTAssertEqual(style.fonts[.playingSelected]?.height, 15)
-        XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,255,15,0")?.color)
-        XCTAssertEqual(style.detailFonts[.playingSelected]?.height, 11)
-        XCTAssertEqual(style.fonts[.normal]?.height, 13)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.height, 15)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.color, AIMPSkinFont(flat: "Tahoma,255,15,0")?.color)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).detailFont?.height, 11)
+        XCTAssertEqual(style.look(.normal, .inactive).font?.height, 13)
     }
 
     /// `[Playlist]`'s `FocusColor` is the focused row's dotted rectangle, a Delphi colour: Aero Style's

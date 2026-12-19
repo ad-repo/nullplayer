@@ -36,15 +36,15 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
             <property name="SelectedInactive" value="Tahoma,255,9,0"/>
           </property>
         """)
-        XCTAssertEqual(style.fill(.playingSelected, .focused), .argb(UInt32(bitPattern: -3064865)), "pink (209, 59, 223)")
-        XCTAssertEqual(style.fill(.playingSelected, .inactive), .argb(1714129833))
-        XCTAssertEqual(style.fill(.selected, .focused), .argb(UInt32(bitPattern: -530291612)))
-        XCTAssertEqual(style.fill(.selected, .inactive), .argb(UInt32(bitPattern: -1264212571)))
-        XCTAssertEqual(style.fill(.playing, .focused), .argb(UInt32(bitPattern: -1607758935)))
-        XCTAssertEqual(style.fill(.playing, .inactive), .argb(UInt32(bitPattern: -1607758935)))
-        XCTAssertEqual(style.font(.playingSelected, .focused)?.height, 14)
-        XCTAssertEqual(style.font(.playingSelected, .inactive)?.height, 12)
-        XCTAssertEqual(style.detailFont(.selected, .inactive)?.height, 9)
+        XCTAssertEqual(style.look(.playingSelected, .focused).fill, .argb(UInt32(bitPattern: -3064865)), "pink (209, 59, 223)")
+        XCTAssertEqual(style.look(.playingSelected, .inactive).fill, .argb(1714129833))
+        XCTAssertEqual(style.look(.selected, .focused).fill, .argb(UInt32(bitPattern: -530291612)))
+        XCTAssertEqual(style.look(.selected, .inactive).fill, .argb(UInt32(bitPattern: -1264212571)))
+        XCTAssertEqual(style.look(.playing, .focused).fill, .argb(UInt32(bitPattern: -1607758935)))
+        XCTAssertEqual(style.look(.playing, .inactive).fill, .argb(UInt32(bitPattern: -1607758935)))
+        XCTAssertEqual(style.look(.playingSelected, .focused).font?.height, 14)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.height, 12)
+        XCTAssertEqual(style.look(.selected, .inactive).detailFont?.height, 9)
     }
 
     /// A state the skin gives no look by focus keeps its own plain one, not its normal row's: `.acs3`
@@ -55,9 +55,10 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
           <property name="ItemLine1FontSelectedPlaying" value="Tahoma,2002925,13,0"/>
           <property name="ItemHighlightColorSelectedPlaying" value="-937550306"/>
         """, delphi: true)
+        let plain = try XCTUnwrap(style.look(.playingSelected, .inactive).fill, "its ItemHighlightColorSelectedPlaying")
         for focus in AIMPSkinControl.Playlist.Focus.allCases {
-            XCTAssertEqual(style.fill(.playingSelected, focus), style.fills[.playingSelected])
-            XCTAssertEqual(style.font(.playingSelected, focus)?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color, "4X's orange")
+            XCTAssertEqual(style.look(.playingSelected, focus).fill, plain)
+            XCTAssertEqual(style.look(.playingSelected, focus).font?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color, "4X's orange")
         }
     }
 
@@ -175,15 +176,63 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistTop, 1)
     }
 
-    /// An entry replaced where it stands (a stream's address refreshed, tags read again) takes a
-    /// fresh ID but is the same track: a row chosen meanwhile stays chosen.
-    func testAnEntryReplacedInPlaceIsTheSameTrack() throws {
+    /// An entry replaced where it stands (a stream's address refreshed, its tags read again, a
+    /// placeholder resolved) keeps its identity (`entryIdentities`), so the playing track is the same:
+    /// its retitled row is a new build of the playlist, in the same order, which chooses no row (as
+    /// any rebuild that is more than sizes filled in), and the playing row is not selected for it.
+    func testAnEntryReplacedInPlaceIsNotANewTrack() throws {
         var (runtime, player) = try runtime(playing: 3)
         runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(7)
+        player.playlist.rows[3].title = "Track 4, its tags read again"
+        player.playlist.generation += 1
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [], "not the playing row: not a new track")
+    }
+
+    /// A new playlist of the same length, playing its first row as the old one did: its entries
+    /// are new (`entryIdentities`), so its playing row is a new track, selected and scrolled to
+    /// (ad-repo's review of #1062).
+    func testANewPlaylistOfTheSameLengthPlayingTheSameRowIsANewTrack() throws {
+        var (runtime, player) = try runtime(playing: 0)
+        runtime.notePlaylistViewport(.rows(10))
+        runtime.state.lists.playlistTop = 5
+        player.playlist = .init(rows: (1...40).map { .init(title: "Other \($0)", seconds: 90) },
+                                generation: player.playlist.generation + 1, order: player.playlist.order + 1)
         player.trackID = UUID()
         runtime.update(player: player)
-        XCTAssertEqual(runtime.state.lists.playlistSelection, [7])
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [0])
+        XCTAssertEqual(runtime.state.lists.playlistTop, 0)
+    }
+
+    /// Next while casting: the engine moves its index first and publishes the track once the cast
+    /// device takes it. The moved index alone is not a new track; the track that follows is.
+    func testACastsNextIsANewTrackOnceItsTrackLands() throws {
+        var (runtime, player) = try runtime(playing: 3)
+        runtime.notePlaylistViewport(.rows(10))
+        runtime.state.lists.select(7)
+        player.playlistIndex = 4
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [7], "the index moved, the track not yet")
+        player.trackID = AIMPSkinPlayerSnapshot.entry(4)
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [4])
+    }
+
+    /// Each entry's identity across a rebuild (`AIMPSkinAudioEngineHost.entryIdentities`).
+    func testAnEntryKeepsItsIdentityOnlyWhenReplacedWhereItStands() {
+        let ids = (0..<4).map { _ in UUID() }, fresh = (0..<4).map { _ in UUID() }
+        let identities = (0..<4).map { _ in UUID() }
+        let after = { (new: [UUID]) in AIMPSkinAudioEngineHost.entryIdentities(new, after: ids, identities) }
+        XCTAssertEqual(after([ids[0], fresh[0], ids[2], ids[3]]), identities, "row 1 replaced where it stands")
+        XCTAssertEqual(after([fresh[0], ids[1], fresh[1], ids[3]]), identities, "rows 0 and 2 replaced")
+        XCTAssertEqual(after(fresh), fresh, "a new playlist of the same length")
+        XCTAssertEqual(after([ids[0], ids[2], ids[3], fresh[0]]), [identities[0], identities[2], identities[3], fresh[0]],
+                       "row 1 removed and one added: the rest keep theirs wherever they moved")
+        XCTAssertEqual(after([ids[1], ids[0], ids[2], ids[3]]), [identities[1], identities[0], identities[2], identities[3]], "two swapped")
+        XCTAssertEqual(after([ids[0], ids[1], ids[2]]), Array(identities.prefix(3)), "the last removed")
+        XCTAssertEqual(AIMPSkinAudioEngineHost.entryIdentities([fresh[0]], after: [ids[0]], [identities[0]]), [fresh[0]],
+                       "a one-row playlist replaced reads as a new one")
     }
 
     /// A playing row the quick search hides is not selected.

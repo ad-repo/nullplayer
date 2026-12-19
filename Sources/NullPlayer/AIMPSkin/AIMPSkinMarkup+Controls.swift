@@ -77,13 +77,14 @@ extension AIMPSkinControl.Text {
 extension AIMPSkinControl.Playlist {
     init(_ props: [String: AIMPNode], resources ids: [String: AIMPSkinResource], dialect: AIMPSkinDialect) {
         let resources = props["Resources"]?.named ?? [:]
-        let color = { (flat: String, nested: String, state: String) in
+        let color = { (flat: String?, nested: String, state: String) in
             Self.color(resources, flat: flat, nested: nested, state: state, delphi: dialect.delphiColors)
         }
         picture = resources["Skin"]?.reference ?? resources["Background"]?.reference
         rowPicture = resources["ItemBackground"]?.reference
         background = color("BackgroundColor", "BackgroundColor", "")
-        (fonts, detailFonts, headerFont) = Self.fonts { Self.font(resources, $0, line: $1, ids: ids) }
+        let fonts = Self.fonts { Self.font(resources, $0, line: $1, ids: ids) }
+        headerFont = fonts.header
         headerPicture = resources["HeaderBackground"]?.reference
         expandButtons = resources["HeaderExpandButtons"]?.reference
         marks = (resources["ItemMarks"] ?? resources["SkinMarks"])?.reference
@@ -93,16 +94,11 @@ extension AIMPSkinControl.Playlist {
         fills[.playingSelected] = color("ItemHighlightColorSelectedPlaying", "ItemBackgroundColors", "PlayingSelected")
         fills[.playing] = color("ItemHighlightColorPlaying", "ItemBackgroundColors", "Playing")
         fills[.selected] = color("ItemHighlightColorSelected", "ItemBackgroundColors", "Selected")
-        self.fills = fills
-        // A selected row's look by focus, only where declared: one the skin leaves out is not its
-        // normal row's (`font`'s fallback) but its own plain state's.
-        for focus in Focus.allCases {
-            for row in Row.selectedRows {
-                let name = row.rawValue + focus.rawValue
-                let font = { (line: String) in Self.declaredFont(resources, line: line, state: name, ids: ids) }
-                focusLooks[focus, default: [:]][row] = Look(fill: color("", "ItemBackgroundColors", name),
-                                                            font: font("ItemLine1"), detailFont: font("ItemLine2"))
-            }
+        // A selected row's look by focus, only where declared, and only nested (`SelectedFocused`).
+        looks = Self.looks(fills: fills, fonts: fonts.rows, details: fonts.details) { row, focus in
+            let name = row.rawValue + focus.rawValue
+            let font = { (line: String) in Self.declaredFont(resources, line: line, state: name, ids: ids) }
+            return Look(fill: color(nil, "ItemBackgroundColors", name), font: font("ItemLine1"), detailFont: font("ItemLine2"))
         }
         // ARGB in `.acs3` too, as AIMP 5.40 reads it: 4X's -1208546 is orange; one with no alpha is
         // clear and draws none, as 0 (CYBERWAVE) and DS v1.1's 48383 do.
@@ -139,8 +135,8 @@ extension AIMPSkinControl.Playlist {
     /// `.acs3`'s flat Delphi colour (`delphi`), else `.acs4`'s and `.acs5`'s, flat or nested by
     /// state, ARGB: there a flat `0` is clear, the list over its parent's picture (Arc's light
     /// pane; W10's dark one under a clear white `16777215`), not black.
-    private static func color(_ resources: [String: AIMPNode], flat: String, nested: String, state: String, delphi: Bool) -> AIMPSkinColor? {
-        if let color = AIMPSkinColor(resources[flat], delphi: delphi) { return color }
+    private static func color(_ resources: [String: AIMPNode], flat: String?, nested: String, state: String, delphi: Bool) -> AIMPSkinColor? {
+        if let flat, let color = AIMPSkinColor(resources[flat], delphi: delphi) { return color }
         return AIMPSkinColor(resources[nested].flatMap { state.isEmpty ? $0 : $0.named[state] })
     }
 }

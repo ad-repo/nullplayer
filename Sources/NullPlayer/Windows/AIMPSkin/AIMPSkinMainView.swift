@@ -244,20 +244,22 @@ final class AIMPSkinMainView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// The window's coming to the front or leaving it: its playlist's selected rows change their
-    /// look (`AIMPSkinInteraction.listFocus`). Every form's view draws again, a playlist in it or
-    /// not; a view freed in its window leaves its two observers, which hold it weakly and do nothing.
-    private var keyObservers: [NSObjectProtocol] = []
-
+    /// look (`AIMPSkinInteraction.listHasKeyboard`), as `WMPWidgetViews` redraws its selection.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
-        keyObservers.forEach(NotificationCenter.default.removeObserver)
-        keyObservers = []
-        guard let newWindow else { return }
-        keyObservers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map {
-            NotificationCenter.default.addObserver(forName: $0, object: newWindow, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.requestRender() }
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: window)
+            if let newWindow {
+                center.addObserver(self, selector: #selector(keyStateDidChange), name: name, object: newWindow)
             }
         }
+    }
+
+    /// Only a view that draws the playlist draws again.
+    @objc private func keyStateDidChange() {
+        guard shownPlaylistRows != nil else { return }
+        requestRender()
     }
 
     override func viewDidMoveToWindow() {
@@ -303,10 +305,10 @@ final class AIMPSkinMainView: NSView {
         // A frame of what shows now waits for the size it shows at (`refit`).
         if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
-        var interaction = interaction
-        interaction.listFocus = window?.isKeyWindow == true && runtime.state.lists.searchEditing == nil ? .focused : .inactive
+        var frameInteraction = interaction
+        frameInteraction.listHasKeyboard = runtime.state.lists.playlistHasKeyboard(windowIsKey: window?.isKeyWindow == true)
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
-                                                       interaction: interaction, scale: renderScale, measures: contentDirty,
+                                                       interaction: frameInteraction, scale: renderScale, measures: contentDirty,
                                                        presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)
         if inPlace {
             dispatchPrecondition(condition: .onQueue(.main))

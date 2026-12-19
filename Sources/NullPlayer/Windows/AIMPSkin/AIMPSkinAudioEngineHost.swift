@@ -47,6 +47,9 @@ final class AIMPSkinAudioEngineHost {
     /// The tracks behind `playlistRows`, in order: two tracks whose rows read the same (one file
     /// queued twice) swapping places is a new build, so a row chosen by index is not kept.
     var playlistIDs: [Track.ID] = []
+    /// Each entry's identity, by its ID now (`entryIdentities`): its own ID, or the one of the entry it
+    /// replaced where it stands.
+    var playlistIdentities: [Track.ID: UUID] = [:]
     var playlistTextCache: [PlaylistKey: (title: String, seconds: Int)] = [:]
     var fileSizes: [URL: Int64] = [:]
     /// Files whose size the background queue is reading now.
@@ -138,7 +141,7 @@ final class AIMPSkinAudioEngineHost {
         case .paused: player.playState = .paused
         }
         let track = engine.currentTrack
-        player.trackID = track?.id
+        player.trackID = track.map { playlistIdentities[$0.id] ?? $0.id }
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""

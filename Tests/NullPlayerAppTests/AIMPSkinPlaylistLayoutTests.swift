@@ -58,8 +58,8 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         """)
         let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
         XCTAssertEqual(style.headerFont.height, 13)
-        XCTAssertEqual(style.fonts[.normal]?.height, 15)
-        XCTAssertEqual(style.detailFonts[.normal]?.height, 11)
+        XCTAssertEqual(style.look(.normal, .inactive).font?.height, 15)
+        XCTAssertEqual(style.look(.normal, .inactive).detailFont?.height, 11)
         XCTAssertEqual(style.expandButtons, "Playlist.Resources.HeaderExpandButtons")
         XCTAssertEqual(style.marks, "Playlist.Resources.SkinMarks")
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
@@ -80,9 +80,9 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         </property>
         """)
         let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
-        XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color)
-        XCTAssertEqual(style.fonts[.playing]?.color, AIMPSkinFont(flat: "Tahoma,723723,13,0")?.color)
-        XCTAssertEqual(style.fonts[.selected]?.color, AIMPSkinFont(flat: "Tahoma,15461355,13,0")?.color)
-        XCTAssertEqual(style.detailFonts[.playingSelected]?.height, 10)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color)
+        XCTAssertEqual(style.look(.playing, .inactive).font?.color, AIMPSkinFont(flat: "Tahoma,723723,13,0")?.color)
+        XCTAssertEqual(style.look(.selected, .inactive).font?.color, AIMPSkinFont(flat: "Tahoma,15461355,13,0")?.color)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).detailFont?.height, 10)
     }
 }

@@ -36,7 +36,7 @@ extension AIMPSkinPainter {
         let playing = index == host.player.playlistIndex, selected = flow.state.lists.playlistSelection.contains(index)
         let state: AIMPSkinControl.Playlist.Row = playing && selected ? .playingSelected : playing ? .playing : selected ? .selected : .normal
         if let rowPicture = image(style.rowPicture), rowPicture.hasPixels { paint(rowPicture, in: line) }
-        canvas.fill(lit(line), argb: argb(style.fill(state, listFocus)))
+        canvas.fill(lit(line), argb: argb(style.look(state, listFocus).fill))
         drawFocusRect(style, index: index, around: lit(line))
         return (index, row, line, state)
     }
@@ -76,8 +76,8 @@ extension AIMPSkinPainter {
             let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect) { line in
                 CGRect(x: textX - 2, y: line.minY, width: max(0, line.maxX - textX + 2), height: line.height)
             }
-            guard let font = style.font(state, listFocus).map({ self.font($0) }) else { continue }
-            let detail = style.detailFont(state, listFocus).map { self.font($0) } ?? font
+            guard let font = style.look(state, listFocus).font.map({ self.font($0) }) else { continue }
+            let detail = style.look(state, listFocus).detailFont.map { self.font($0) } ?? font
             let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height))
             let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height))
             if let switches {

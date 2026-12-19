@@ -148,7 +148,8 @@ extension AIMPSkinAIMP3 {
             fills[.selected] = color("ItemHighlightColorSelected")
             var playlist = AIMPSkinControl.Playlist(
                 picture: resources["Skin"], background: background, rowPicture: nil,
-                fonts: fonts.rows, fills: fills, detailFonts: fonts.details, headerFont: fonts.header, headerPicture: nil,
+                looks: AIMPSkinControl.Playlist.looks(fills: fills, fonts: fonts.rows, details: fonts.details),
+                headerFont: fonts.header, headerPicture: nil,
                 expandButtons: resources["HeaderExpandButtons"], marks: resources["ItemMarks"],
                 switches: resources["ItemSwitches"], headerSwitches: resources["ItemSwitches"])
             // `[Playlist]`'s `FocusColor`, a Delphi colour like the rest (Aero Style's (128,128,255)).

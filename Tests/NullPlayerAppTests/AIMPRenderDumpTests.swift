@@ -224,7 +224,7 @@ enum AIMPSkinProbe {
         var host = AIMPSkinHostState(player: .probe)
         // AIMP's captures: its window in front, its playlist holding the keyboard.
         let likeAIMP = env["AIMP_RENDER_LIKE_AIMP"] == "1"
-        let keyboard = AIMPSkinInteraction(listFocus: likeAIMP ? .focused : .inactive)
+        let keyboard = AIMPSkinInteraction(listHasKeyboard: likeAIMP)
         if env["AIMP_RENDER_STATE"] == "playing" {
             host.player.playState = .playing
             // A smile on the EQ, and a test card for cover art: four coloured quarters.
