@@ -172,6 +172,17 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertFalse(moved([sizedA, sizedA], [a, a], reordered: true), "one file twice, swapped as it was sized")
     }
 
+    /// A right-click on a row outside the selection selects and focuses it, anchored there, as a
+    /// click does: AIMP 5.40 moves the dotted focus rectangle with it (4X All-in-One, 2026-12-19).
+    func testARightClickedRowIsSelectedAndFocused() throws {
+        let (target, runtime) = try make(tracks: 5)
+        runtime.state.lists.select(1)
+        target.selectForMenu(3)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [3])
+        XCTAssertEqual(runtime.state.lists.playlistFocus, 3)
+        XCTAssertEqual(runtime.state.lists.playlistAnchor, 3)
+    }
+
     func testTheSectionMenusComeFromTheBuilder() throws {
         let (target, runtime) = try make(tracks: 2)
         runtime.state.lists.playlistSelection = []

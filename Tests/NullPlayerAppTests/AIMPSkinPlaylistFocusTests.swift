@@ -62,6 +62,71 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
         }
     }
 
+    /// A frame lights the selected row in its `…Focused` fill while the list has the keyboard
+    /// (`AIMPSkinInteraction.listHasKeyboard`) and its `…Inactive` one otherwise, and draws the
+    /// dotted rectangle round the focused row, wherever the keyboard is.
+    @MainActor func testAFrameLightsTheSelectedRowByWhereTheKeyboardIs() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="200,200"/></properties>
+              <controls><control class="Playlist" name="List" link="Playlist"><properties>
+                <property name="PlaceInfo" margins="0,0,0,0" Size="200,200"/>
+                <property name="Resources">
+                  <property name="BackgroundColor" value="-16777216"/>
+                  <property name="ItemBackgroundColors">
+                    <property name="SelectedFocused" value="-65536"/>
+                    <property name="SelectedInactive" value="-16776961"/>
+                  </property>
+                  <property name="FocusRectColor" value="-16711936"/>
+                </property>
+              </properties></control></controls>
+            </item></items></layout>
+            """)]))
+        var player = AIMPSkinPlayerSnapshot.probe
+        player.playlist = .init(rows: (1...5).map { .init(title: "Track \($0)", seconds: 120) })
+        player.playlistIndex = -1
+        var state = AIMPSkinState()
+        state.lists.select(1)
+        func colours(keyboard: Bool) throws -> (red: Int, blue: Int, green: [Int]) {
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 200), host: AIMPSkinHostState(player: player),
+                                                             state: state, interaction: AIMPSkinInteraction(listHasKeyboard: keyboard)))
+            // The frame's own bytes, in its own colour space: the skin's ARGB as drawn.
+            let image = frame.image, width = image.width, height = image.height
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try XCTUnwrap(CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                  space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            var red = 0, blue = 0, green = Set<Int>()
+            for y in 0..<height {
+                for x in 0..<width {
+                    let at = (y * width + x) * 4
+                    switch (bytes[at], bytes[at + 1], bytes[at + 2]) {
+                    case (255, 0, 0): red += 1
+                    case (0, 0, 255): blue += 1
+                    case (0, 255, 0): green.insert(y)
+                    default: break
+                    }
+                }
+            }
+            return (red, blue, green.sorted())
+        }
+        let keyboard = try colours(keyboard: true), elsewhere = try colours(keyboard: false)
+        XCTAssertGreaterThan(keyboard.red, 0, "SelectedFocused")
+        XCTAssertEqual(keyboard.blue, 0)
+        XCTAssertGreaterThan(elsewhere.blue, 0, "SelectedInactive")
+        XCTAssertEqual(elsewhere.red, 0)
+        XCTAssertFalse(keyboard.green.isEmpty, "the focus rectangle")
+        XCTAssertEqual(keyboard.green, elsewhere.green, "drawn wherever the keyboard is")
+        let rows = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 200), host: AIMPSkinHostState(player: player),
+                                                        state: state)?.targets.lazy.compactMap { target -> CGRect? in
+            if case .playlist = target.kind { target.rect } else { nil }
+        }.first)
+        let band = keyboard.green.max()! - keyboard.green.min()! + 1
+        XCTAssertGreaterThan(keyboard.green.min()!, Int(rows.minY), "not round the first row: round row 2, the focused one")
+        XCTAssertLessThan(band, Int(rows.height) / 2, "one row's height, not the list's")
+    }
+
     /// `FocusRectColor` is ARGB in every format, `.acs3` too: 4X's -1208546 is orange; 0 (CYBERWAVE)
     /// and DS v1.1's 48383, with no alpha, are clear, and AIMP 5.40 draws neither.
     @MainActor func testTheFocusRectangleTakesFocusRectColorAsARGB() throws {
@@ -124,7 +189,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     func testTheSelectionStaysUntilTheTrackChanges() throws {
         var (runtime, player) = try runtime(playing: 0)
         runtime.notePlaylistViewport(.rows(10))
-        runtime.state.lists.select(5, extending: false)
+        runtime.state.lists.select(5)
         runtime.state.lists.select(7, toggling: true)
         player.volume = 0.3
         runtime.update(player: player)

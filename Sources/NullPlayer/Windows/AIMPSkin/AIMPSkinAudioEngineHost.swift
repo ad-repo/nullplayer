@@ -47,9 +47,9 @@ final class AIMPSkinAudioEngineHost {
     /// The tracks behind `playlistRows`, in order: two tracks whose rows read the same (one file
     /// queued twice) swapping places is a new build, so a row chosen by index is not kept.
     var playlistIDs: [Track.ID] = []
-    /// Each entry's identity, by its ID now (`entryIdentities`): its own ID, or the one of the entry it
-    /// replaced where it stands.
-    var playlistIdentities: [Track.ID: UUID] = [:]
+    /// Each entry's identity, row by row with `playlistIDs` (`entryIdentities`): its own ID, or the
+    /// one of the entry it replaced where it stands.
+    var playlistIdentities: [UUID] = []
     var playlistTextCache: [PlaylistKey: (title: String, seconds: Int)] = [:]
     var fileSizes: [URL: Int64] = [:]
     /// Files whose size the background queue is reading now.
@@ -132,6 +132,14 @@ final class AIMPSkinAudioEngineHost {
     /// The player now, from what the engine and this host already hold. The one thing it changes is
     /// the mute's end: a volume moved off 0 elsewhere since the mute is noticed here, as the host
     /// sees no other volume change.
+    /// The playing track's entry identity: at the playing row, else wherever the track is (a cast's
+    /// Next moves the row before the track lands); a track not in the playlist is its own.
+    private func identity(of track: Track) -> UUID {
+        let row = engine.currentIndex
+        if playlistIDs.indices.contains(row), playlistIDs[row] == track.id { return playlistIdentities[row] }
+        return playlistIDs.firstIndex(of: track.id).map { playlistIdentities[$0] } ?? track.id
+    }
+
     func snapshot() -> AIMPSkinPlayerSnapshot {
         var player = AIMPSkinPlayerSnapshot()
         player.nightMode = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
@@ -141,7 +149,7 @@ final class AIMPSkinAudioEngineHost {
         case .paused: player.playState = .paused
         }
         let track = engine.currentTrack
-        player.trackID = track.map { playlistIdentities[$0.id] ?? $0.id }
+        player.trackID = track.map(identity)
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""

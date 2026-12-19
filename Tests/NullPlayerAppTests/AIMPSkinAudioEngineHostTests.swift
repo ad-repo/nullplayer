@@ -21,6 +21,41 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNotNil(host.snapshot().today, "the day is still there for %DC")
     }
 
+    /// The playing entry's identity through the host's own rebuild: replaced where it stands
+    /// (`AudioEngine.replaceTrack`, as a resolve or a tag reread does) it is the same track, and the
+    /// playlist's entries have not moved; another playlist of the same length, playing the same
+    /// row, is a new track.
+    func testAReplacedPlayingEntryKeepsItsIdentityThroughARebuild() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        func load(_ name: String) {
+            engine.clearPlaylist()
+            engine.appendTracks((0..<4).map { Track(url: URL(fileURLWithPath: "/nonexistent/\(name)-\($0).mp3"), title: "\(name) \($0)") })
+            engine.currentIndex = 1
+            engine.currentTrack = engine.playlist[1]
+        }
+        func snapshot() -> AIMPSkinPlayerSnapshot {
+            host.playlistChanged()
+            host.refreshPlaylist()
+            return host.snapshot()
+        }
+        load("first")
+        let before = snapshot()
+        XCTAssertNotNil(before.trackID)
+        let playing = engine.playlist[1]
+        let reread = Track(url: playing.url, title: "first 1, read again")
+        engine.replaceTrack(id: playing.id, with: reread)
+        engine.currentTrack = reread
+        let after = snapshot()
+        XCTAssertEqual(after.trackID, before.trackID, "the same track")
+        XCTAssertEqual(after.playlist.order, before.playlist.order, "the same entries in the same rows")
+        XCTAssertNotEqual(after.playlist.generation, before.playlist.generation, "its row reads anew")
+        load("second")
+        XCTAssertNotEqual(snapshot().trackID, before.trackID, "another playlist's entry")
+    }
+
     /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a
     /// track of unknown length, as a cast of one is, still seeks; a known one is held a second short.
     func testASeekDropsNonFiniteTimesAndSeeksATrackOfUnknownLength() {

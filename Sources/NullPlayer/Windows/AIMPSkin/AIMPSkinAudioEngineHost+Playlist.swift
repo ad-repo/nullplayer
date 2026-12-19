@@ -52,14 +52,12 @@ extension AIMPSkinAudioEngineHost {
         // A rebuild that changes nothing (a track change re-reads every row) is the same playlist;
         // its entries move (`order`) only when they are other entries, not ones replaced in place.
         let ids = engine.playlist.map(\.id)
-        let old = playlistIDs.map { playlistIdentities[$0] ?? $0 }
-        let identities = Self.entryIdentities(ids, after: playlistIDs, old)
-        if rows != playlistRows.rows || identities != old {
+        let identities = Self.entryIdentities(ids, after: playlistIDs, playlistIdentities)
+        if rows != playlistRows.rows || identities != playlistIdentities {
             playlistRows = .init(rows: rows, generation: playlistRows.generation + 1,
-                                 order: playlistRows.order + (identities != old ? 1 : 0))
+                                 order: playlistRows.order + (identities != playlistIdentities ? 1 : 0))
         }
-        playlistIDs = ids
-        playlistIdentities = Dictionary(zip(ids, identities), uniquingKeysWith: { first, _ in first })
+        (playlistIDs, playlistIdentities) = (ids, identities)
         guard !unsized.isEmpty else { return }
         let pending = unsized.filter { sizing.insert($0).inserted }
         guard !pending.isEmpty else { return }

@@ -37,7 +37,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     private var shown: Set<Int> { Set(shownRows) }
 
-    /// Selects `rows` from `anchor`, as one change of the skin's state.
+    /// Selects `rows` from `anchor`, as one change of the skin's state; the focused row stays (Select
+    /// All, Select None and Invert, not measured in AIMP).
     private func select(_ rows: Set<Int>, anchor: Int?) {
         guard let runtime else { return }
         var lists = runtime.state.lists
@@ -61,7 +62,19 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
                                  autoenablesItems: false)
     }
 
-    func selectForMenu(_ row: Int) { select([row], anchor: row) }
+    /// A right-click on a row outside the selection: it alone is selected and focused, as a click
+    /// selects it (`Lists.select`), and as AIMP 5.40 moves both (4X All-in-One, 2026-12-19).
+    func selectForMenu(_ row: Int) { change { $0.select(row) } }
+
+    /// Chooses no row: selection, anchor and focus, as a rebuild of the playlist does (`AIMPSkinRuntime.update`).
+    private func clearSelection() { change { $0.select(nil) } }
+
+    private func change(_ edit: (inout AIMPSkinState.Lists) -> Void) {
+        guard let runtime else { return }
+        var lists = runtime.state.lists
+        edit(&lists)
+        runtime.state.lists = lists
+    }
 
     func playSelected(_ sender: Any?) {
         guard let row = selection.min() else { return }
@@ -75,7 +88,7 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     // selects the next row.
     func removeSelected(_ sender: Any?) {
         let rows = selection
-        select([], anchor: nil)
+        clearSelection()
         PlaylistMenuBuilder.removeTracks(at: rows)
     }
 
@@ -83,17 +96,17 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     func cropSelection(_ sender: Any?) {
         let shown = shown, selected = selection
         guard !selected.isEmpty else { return }
-        select([], anchor: nil)
+        clearSelection()
         PlaylistMenuBuilder.cropPlaylist(to: selected.union(Set(engine.playlist.indices).subtracting(shown)))
     }
 
     func removeAll(_ sender: Any?) {
         engine.clearPlaylist()
-        select([], anchor: nil)
+        clearSelection()
     }
 
     func removeDeadFiles(_ sender: Any?) {
-        select([], anchor: nil)
+        clearSelection()
         PlaylistMenuBuilder.removeDeadFiles()
     }
 
