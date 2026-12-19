@@ -14,8 +14,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157, 161. Batch them into one Wine run (input reaches Wine
-  only while the Mac is unlocked).
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157, 161. Batch them into one Wine run
+  (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
@@ -39,14 +39,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     dropped in, and the saved name after a save, with a test that the label follows the queue's name.
 150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
     spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
-    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series, aero_style's
-    two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and `PeakLimits`. The
-    reader takes only `Peaks`, `Indent` and `Color` (`AIMPSkinAIMP3.Kind.spectrum`) and the painter
-    draws no peak line over a bar; the skins' preview pictures show one. AIMP 5.40's line height and
-    fall rate are not captured (the 2026-12-11 pairing ran a tone with the visualization off).
-    Corpus: 213 of 793 skins' XML forms draw a `SpectrumDisplay` with peaks on (no `DisablePeaks`
-    True; AIMP 3.0 `[Spectrum]`s not counted). **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V
-    AIO, NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
+    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series,
+    aero_style's two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and
+    `PeakLimits`. The reader takes only `Peaks`, `Indent` and `Color`
+    (`AIMPSkinAIMP3.Kind.spectrum`) and the painter draws no peak line over a bar; the skins'
+    preview pictures show one. AIMP 5.40's line height and fall rate are not captured (the
+    2026-12-11 pairing ran a tone with the visualization off). Corpus: 213 of 793 skins' XML forms
+    draw a `SpectrumDisplay` with peaks on (no `DisablePeaks` True; AIMP 3.0 `[Spectrum]`s not
+    counted). **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V AIO,
+    NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
     `DisablePeaks=1`.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
@@ -161,14 +162,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
     pairing, and a shipped Semibold file draws as before.
 
-
 ## P2 — users see it: a few skins, or a less common action
 
-151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
-    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
-    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
-    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
-    entry in AIMP's colour, checked on those three against the pairing.
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
@@ -203,6 +198,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
+    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
+    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
+    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
+    entry in AIMP's colour, checked on those three against the pairing.
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -389,11 +389,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
     control is read from the skin and drawn as AIMP's.
 160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
-    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini Player's
-    top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves a 1-px gap
-    (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does for every form
-    declared above the deck. Reach not measured. **Done when** the above rule is measured on a deck
-    companion too and both stand as AIMP 5.40 puts them.
+    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini
+    Player's top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves
+    a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
+    for every form declared above the deck. Seen on Red House only; reach not measured. **Done
+    when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
@@ -502,6 +502,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     leave a partial batch; removal takes a separate path and can overlap a replacement of the same
     catalogue name. Not seen in use. **Done when** a batch installs whole or not at all, and removal
     and replacement of one name cannot overlap.
+169. **The #1065–#1067 render sweep left windows unchecked** (2026-12-18). Rendering the corpus on
+    main before #1067 (`d761410a`) and on the three PRs' branches together changed 304 of 2,240 images in 241
+    skins; every changed main window with a same-size AIMP 5.40 capture was judged by eye, and each
+    moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
+    companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
+    are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
 
 ## P4 — users never see it: code quality, tests, tooling
 
@@ -585,16 +591,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
     so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
     says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
-    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a tab
-    with no picture now takes its 20-px fallback height from the offset row, not the control. **Done
-    when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and the
-    fallback height's source is chosen and tested.
-169. **The #1065–#1067 render sweep left windows unchecked** (2026-12-18). Rendering the corpus on
-    main before #1067 (`d761410a`) and on the three PRs' branches together changed 304 of 2,240 images in 241
-    skins; every changed main window with a same-size AIMP 5.40 capture was judged by eye, and each
-    moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
-    companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
-    are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
+    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
+    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
+    the fallback height's source is chosen and tested.
 
 ## Waiting on the maintainer (no code until decided)
 
