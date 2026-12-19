@@ -113,7 +113,9 @@ measuring budget applies unchanged: § *Do not over-measure*.
     compiled once and sorted by what the wheel does with it (`ScrollDelta` is the notches, a click one). The
     view's mouse code (`AIMPSkinMainView+Mouse.swift`) dispatches on them; it reads no expression text.
   - The skin's own playlist forms, in a window or docked in the deck, and library forms docked in
-    the deck (never one in a window of its own: NullPlayer's library window serves), answer the app's
+    the deck (never one in a window of its own: NullPlayer's library window serves), or the deck's
+    own lists (`AIMPSkinSurfaceSource.deck`: a library on a tabbed page, FUi's `Library`, shows and
+    hides by turning its group, hidden to the group's next page), answer the app's
     through the shared surface route: the controller is a `SkinSurfaceRouter`, as Sonique's is
     (`drawsSurface` where the skin has a form of that role; NullPlayer's EQ window serves beside every
     skin). On a skin switch the carry reads the routed answer before the outgoing skin stops, sets
