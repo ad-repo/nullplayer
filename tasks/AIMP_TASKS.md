@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **176**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **178**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,7 +14,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161, 177. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -398,6 +398,22 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
+    skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
+    bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
+    draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
+    went through macOS colour management, which would shift every colour, so the difference may be the
+    capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
+    capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
+    AIMP's colour on 220V AIO.
+177. **Bliss_AIO's search hint: unknown whether AIMP draws a resource-valued `HintTextColor`**
+    (closing row 46, #1073; 2026-12-19). Its `pfeSearch` `SearchEdit` takes `HintTextColor` from
+    `Skin.pfeSearch.HintTextColor`, a `TACLResourceColor` whose Light and Dark values are opaque
+    (`Schema.xml`). `AIMPSkinSearchHint` reads only an ARGB value, so NullPlayer draws no hint there. The
+    2026-12-11 pairing's Bliss_AIO capture shows the Now Playing tab, with no search box. **Next:** capture
+    AIMP 5.40 on Bliss_AIO with the playlist's empty search box showing (Wine shot list). **Done when**
+    NullPlayer matches that capture: either it resolves the resource before the transparency check and
+    draws the hint, or it keeps drawing none.
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
