@@ -1555,6 +1555,23 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
       `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
 
+- **A132. Row 46, the search box's hint** (2026-12-19, ad-repo/nullplayer#1040, refs): an empty `SearchEdit`
+  shows AIMP's "Quick search" in its `HintTextColor`, aligned as its `TextAlign` says, and none where that
+  colour is transparent (Soot, Liada); `AIMPSkinSearchHint`, `AIMPSkinLayout+Controls`, `AIMPSkinPainter`. Measured
+  against the 2026-12-11 captures and the single-skin render: Urania (centred) matches; Liada and Soot draw no hint.
+  Not measured: Bliss_AIO. Its `pfeSearch` takes `HintTextColor` from a resource (`Skin.pfeSearch.HintTextColor`,
+  a `TACLResourceColor` with opaque Light and Dark values in `Schema.xml`), and its capture (AIMP's Now Playing
+  tab) shows no search box, so AIMP's behaviour for a resource-valued colour is unestablished, not "none". The
+  row 46 text lists Bliss among skins that show the hint; that is the earlier, unmeasured claim. Dark v1.7
+  is not in the corpus. The Euphoria Lux measurement is an AIMP 2 `.acs` `drawKey` caption, split out as row 175.
+  Reach not re-measured. Verbatim:
+
+  46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
+      search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
+      its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
+      shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
+      `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
+
 ## Context moved out of the live backlog (2026-12-18)
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.

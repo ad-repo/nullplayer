@@ -240,6 +240,14 @@ extension AIMPSkinFont {
     /// the skins are measured against (RealPlayer 11's "M.Library" key).
     static let standard = AIMPSkinFont(name: "Tahoma", height: 11, bold: false, color: 0xFFFF_FFFF)
 
+    /// The font drawn in `argb` outright: its colour link and colour resource are dropped, so no alias
+    /// repoints it back.
+    func withColor(_ argb: UInt32) -> AIMPSkinFont {
+        var font = self
+        (font.color, font.colorID, font.resource) = (argb, nil, nil)
+        return font
+    }
+
     /// A font resource from its `chain` (`AIMPSkin.resource`): each `Resource` over the one it names,
     /// and what none says AIMP's for a resource.
     init(resource chain: [AIMPSkinResource.Entry]) {

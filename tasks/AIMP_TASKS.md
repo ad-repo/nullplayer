@@ -42,11 +42,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
     `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
     SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
-46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
-    search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
-    its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
-    shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
-    `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -383,6 +378,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
     for every form declared above the deck. Seen on Red House only; reach not measured. **Done
     when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
+175. **AIMP 2 `.acs` Euphoria Lux's "Quick search" hint is in another face and inset** (2026-12-19,
+    split from row 46). AIMP 5.40 draws the hint in Euphoria Lux v1.0 (`2026-12-11-corpus/EuphoriaLux v1.0.png`)
+    as a non-antialiased 1 px-stroke face, colour 238 flat, its "Q" 3 px inside the box border. NullPlayer's
+    (the Button-class `QuickSearch` caption, `drawKey`, `rect.minX + indent + 4`) is antialiased, colour 239,
+    its "Q" 7 px in: about 4 px too far right. AIMP 2 `.acs` skins only; reach not re-measured. **Done when**
+    the hint matches AIMP's antialiasing, colour and inset on Euphoria Lux v1.0 against that capture, and no
+    other `drawKey` caption moves.
 
 171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
 172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**

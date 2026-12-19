@@ -169,6 +169,16 @@ extension AIMPSkinControl.Tabs {
     }
 }
 
+extension AIMPSkinSearchHint {
+    /// Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there. A colour that is a
+    /// resource rather than an ARGB value (Bliss_AIO's `Skin.pfeSearch.HintTextColor`) is not read here;
+    /// AIMP's behaviour for that form is unmeasured (backlog row A132), so no hint is drawn for it.
+    init?(_ props: [String: AIMPNode]) {
+        guard case .argb(let color)? = AIMPSkinColor(props["HintTextColor"]), color >> 24 != 0 else { return nil }
+        self.init(color: color, alignment: AIMPSkinTextAlign(props["TextAlign"]?.reference) ?? .left)
+    }
+}
+
 extension AIMPControlClass {
     /// A control's class, by its `link` to one of NullPlayer's lists, else by its `class`, a scroll
     /// bar or search box bound to a list being that list's.
@@ -216,7 +226,7 @@ extension AIMPControlClass {
         case "Switch": self = key(.switch)
         case "SearchEdit":
             let list = bindings.links.first { $0.pin == "QuickSearch" }?.source.flatMap(AIMPSkinList.init(rawValue:))
-            self = list.map { .search($0) } ?? key(.picture)
+            self = list.map { .search($0, hint: AIMPSkinSearchHint(props)) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
             self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? key(.picture)

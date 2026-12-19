@@ -237,3 +237,10 @@ enum AIMPSkinTextAlign: Sendable {
         }
     }
 }
+
+/// A `SearchEdit`'s hint: the text AIMP shows in an empty box, in its `HintTextColor` and aligned as
+/// its `TextAlign` says (nil reads from the left).
+struct AIMPSkinSearchHint: Equatable, Sendable {
+    let color: UInt32
+    let alignment: AIMPSkinTextAlign
+}

@@ -15,6 +15,7 @@
 - **AIMP skins show the playlist's name.** A playlist opened with **Load Playlist** shows its file's
   name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
   the queue after the saved file. A queue built on the fly still shows "Default".
+- **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
 
 ### Sound Effects
 
