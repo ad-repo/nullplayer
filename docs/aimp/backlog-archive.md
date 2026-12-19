@@ -1559,9 +1559,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   shows AIMP's "Quick search" in its `HintTextColor`, aligned as its `TextAlign` says, and none where that
   colour is transparent (Soot, Liada); `AIMPSkinSearchHint`, `AIMPSkinLayout+Controls`, `AIMPSkinPainter`. Measured
   against the 2026-12-11 captures and the single-skin render: Urania (centred) matches; Liada and Soot draw no hint.
-  Not measured: Bliss_AIO. Its `pfeSearch` takes `HintTextColor` from a resource (`Skin.pfeSearch.HintTextColor`,
-  a `TACLResourceColor` with opaque Light and Dark values in `Schema.xml`), and its capture (AIMP's Now Playing
-  tab) shows no search box, so AIMP's behaviour for a resource-valued colour is unestablished, not "none". The
+  Not measured: Bliss_AIO, whose `HintTextColor` comes from a resource; the open question is row 177. The
   row 46 text lists Bliss among skins that show the hint; that is the earlier, unmeasured claim. Dark v1.7
   is not in the corpus. The Euphoria Lux measurement is an AIMP 2 `.acs` `drawKey` caption, split out as row 175.
   Reach not re-measured. Verbatim:
