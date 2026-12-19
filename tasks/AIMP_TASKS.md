@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **176**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -63,15 +63,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
     header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
     than AIMP's (by more than 8 px) in 117 of the 161 paired.
-30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
-    window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
-    snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
-    Skin Settings form snapped flush to the main form, their windows overlapping 24 px, and to the
-    screen edge at x = -12; AIMP Win7's window at -13 on the left and 17 px past the right edge,
-    its frame line (alpha ≥ ~200, not its first pixel ≥ 128). 101 of 366 windows the installed
-    corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
-    group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
-    `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
 46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
     search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
     its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
