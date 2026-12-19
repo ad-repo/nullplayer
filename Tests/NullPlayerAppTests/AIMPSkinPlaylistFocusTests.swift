@@ -135,17 +135,21 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// in its place (`AudioEngine.removeTrack(at:)`); its size filling in is not.
     func testANewFileAtTheSameIndexTakesTheSelection() throws {
         var (runtime, player) = try runtime(playing: 0)
-        player.fileName = "a.mp3"
+        player.fileName = "a"; player.fileType = "MP3"
         runtime.update(player: player)
         runtime.notePlaylistRows(10)
         runtime.state.lists.select(5)
         player.fileSize = 4096
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [5], "only its size filled in")
-        player.fileName = "b.mp3"
+        player.fileName = "b"
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [0])
         XCTAssertEqual(runtime.state.lists.playlistFocus, 0)
+        runtime.state.lists.select(5)
+        player.fileType = "FLAC"
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [0], "the same name of another type is another file")
     }
 
     /// A playing row the quick search hides is not selected.

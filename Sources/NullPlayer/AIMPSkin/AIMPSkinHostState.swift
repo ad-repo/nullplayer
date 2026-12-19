@@ -109,9 +109,11 @@ struct AIMPSkinHostState: Sendable {
 /// The player, as the window fills it from `AudioEngine` (`AIMPSkinAudioEngineHost.snapshot`): an
 /// idle one by default, nothing loaded and every control at rest. The probe fills its own.
 struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
-    /// Whether `other` plays the same file: its folder and name, not its size, which fills in later.
+    /// Whether `other` plays the same file: its folder, name and type (`song.mp3` beside
+    /// `song.flac`), not its size, which fills in later. Streams carry none of these, so two at one
+    /// index read as one; their index moves as they change.
     func playsSameFile(as other: Self) -> Bool {
-        fileDirectory == other.fileDirectory && fileName == other.fileName
+        fileDirectory == other.fileDirectory && fileName == other.fileName && fileType == other.fileType
     }
 
     enum PlayState: Int, Sendable {
