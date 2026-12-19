@@ -148,6 +148,8 @@ struct AIMPSkinIndex: Sendable {
     /// (`FindObject('liMlTable').Parent := FindObject('liAioTableHost')`: Soot's all-in-one mode).
     var byName: [String: Element] = [:]
     var parentOf: [String: String] = [:]
+    /// Every control in the forms, named or not, in document order.
+    private(set) var controls: [AIMPSkinControl] = []
     /// The main form (nil) and each companion's, read.
     private var forms: [String: AIMPSkinItem] = [:]
     /// The items of the forms the user cannot size (none in `sizing`), as written and as the item a
@@ -264,6 +266,7 @@ struct AIMPSkinIndex: Sendable {
                 if let parent { parentOf[name] = parent }
             }
             if case .control(let control) = element {
+                controls.append(control)
                 if control.animator != nil { animatorList.append(control) }
                 if case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
             }

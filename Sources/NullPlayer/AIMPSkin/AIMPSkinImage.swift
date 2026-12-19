@@ -144,6 +144,13 @@ struct AIMPSkinImage: Sendable {
         masks.value(MaskKey(frame: frame, width: width, height: height), making: make)
     }
 
+    /// The first run of lit rows of frame 0, cut by `cut` once per tint: a `PeakLimits` marker, drawn every frame.
+    private let firstLitCells = AIMPSkinCache<Int, CGImage?>(limit: 8, byteLimit: 4 << 20) { $0?.aimpCacheBytes ?? 0 }
+
+    func firstLitCell(_ cut: (CGImage) -> CGImage?) -> CGImage? {
+        firstLitCells.value(tint.map(Int.init) ?? -1) { frame(0).flatMap(cut) }
+    }
+
     var frameSize: CGSize {
         stacked ? CGSize(width: width, height: height / frameCount)
             : CGSize(width: width / frameCount, height: height)

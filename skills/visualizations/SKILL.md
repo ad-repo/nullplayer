@@ -16,6 +16,17 @@ shared menu, the cycler) are one app-wide feature that every skin family's host 
 is a global change, **exempt** from CLAUDE.md's rule that a change affecting more than one skin family
 needs the user's permission first (the user's ruling, 2026-11-12). Verify it in each host anyway.
 
+## Two shared FFTs: pick by what the caller needs
+
+- `Visualization/HostSpectrum.swift`: Winamp's *visualizer* spectrum for the engines that read one (Geiss,
+  Corona, Smear, Fractal, Fluid, Dancer): 256 bins from 512 samples, **clamped to 1 and square-rooted**.
+  Right for those engines, wrong for a skin's analyzer: every loud bin comes out equal (a flat plateau)
+  and its 86 Hz bins smear the bass.
+- `Visualization/PCMSpectrum.swift`: the full-precision FFT (2048 points, Hann, linear magnitudes,
+  1.0 = 0 dBFS, no clamp) that the `.wal` analyzer (`WinampModernAnalyzerTap`) and the AIMP analyzer
+  (`AIMPSkinAnalyzer`) map into their own bands. A skin family's spectrum display starts here, never from
+  `AudioEngine.spectrumData`, the Classic window's display array.
+
 ## Engine presets: one seam
 
 Each engine answers `VisualizationEngine`'s preset requirements (`presetCount`, `presetIndex`,

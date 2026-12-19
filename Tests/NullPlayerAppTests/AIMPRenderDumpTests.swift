@@ -150,7 +150,7 @@ enum AIMPSkinProbe {
                 }
                 let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
                 runtime.levels = player.playState == .playing ? (pulse, 1 - pulse) : (0, 0)
-                runtime.spectrum = player.playState == .playing ? (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) } : []
+                runtime.spectrumOverride = player.playState == .playing ? (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) } : []
                 view.scheduler.timing = .probe(clock: clock)
                 runtime.update(player: player)
                 frameActions = 0
@@ -191,7 +191,7 @@ enum AIMPSkinProbe {
         for frame in 0..<frames {
             let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
             runtime.levels = (pulse, 1 - pulse)
-            runtime.spectrum = (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) }
+            runtime.spectrumOverride = (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) }
             player.elapsedSeconds = frame / 30 + 10
             runtime.update(player: player)
             runtime.tick()
@@ -268,11 +268,12 @@ enum AIMPSkinProbe {
             }
             host.feedback.levelL = 0.6
             host.feedback.levelR = 0.45
-            host.feedback.spectrum = (0..<64).map { (band: Int) -> Double in
+            let bands = (0..<64).map { (band: Int) -> Double in
                 let x = Double(band)
                 let wave: Double = abs(sin(x / 5))
                 return 0.15 + 0.7 * wave * (1 - x / 80)
             }
+            host.feedback.spectra = AIMPSkinAnalyzer.Spectra(mix: bands, left: bands, right: bands)
         }
         let skins = files(at: path)
         emit("HARNESS \(skins.count) skin(s) from \(path)")
@@ -331,7 +332,8 @@ enum AIMPSkinProbe {
             for frame in 0..<(Int(env["AIMP_RENDER_VISUALIZE"] ?? "") ?? 0) {
                 visualHost.feedback.clock = host.feedback.clock + Double(frame + 1) / 30
                 let beat = frame % 8 == 0 ? 1.0 : 0.2
-                visualHost.feedback.spectrum = (0..<75).map { beat * (1 - Double($0) / 100) }
+                let beatBands = (0..<75).map { beat * (1 - Double($0) / 100) }
+                visualHost.feedback.spectra = AIMPSkinAnalyzer.Spectra(mix: beatBands, left: beatBands, right: beatBands)
                 ticked = scripts(visualHost, ticked) { $0.fireTimers() }.state
                 ticked = scripts(visualHost, ticked) { $0.visualize() }.state
                 ticked = scripts(visualHost, ticked) { $0.settle() }.state

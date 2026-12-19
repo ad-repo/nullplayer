@@ -231,7 +231,7 @@ extension AIMPSkinScript.Run {
         // A visualization handler's data: one band of the spectrum, 0–100. AIMP's 256 bands, low
         // to high, laid over however many the host has.
         case (.visualData, .spectrum):
-            let spectrum = flow.host.feedback.spectrum
+            let spectrum = flow.host.feedback.spectra.mix
             guard !spectrum.isEmpty else { return .number(0) }
             let band = Int(Double(max(0, min(255, AIMPSkinFormat.integer(args.last?.number ?? 0)))) / 256 * Double(spectrum.count))
             return .number(spectrum[min(band, spectrum.count - 1)] * 100)

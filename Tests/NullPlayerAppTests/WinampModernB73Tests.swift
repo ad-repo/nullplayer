@@ -28,7 +28,7 @@ final class WinampModernB73Tests: XCTestCase {
     /// A half-spectrum with a single bin set, at the bin nearest `hz`.
     private func spectrum(tone hz: Float, magnitude: Float,
                           rate: Double = WinampModernB73Tests.rate) -> [Float] {
-        let size = WinampModernAnalyzerTap.fftSize
+        let size = PCMSpectrum.fftSize
         var bins = [Float](repeating: 0, count: size / 2)
         let binWidth = Float(rate) / Float(size)
         bins[min(bins.count - 1, max(1, Int((hz / binWidth).rounded())))] = magnitude
@@ -37,7 +37,7 @@ final class WinampModernB73Tests: XCTestCase {
 
     func testSilenceMapsToTheFloor() {
         let bands = WinampModernAnalyzerTap.bands(
-            count: 19, spectrum: [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize / 2),
+            count: 19, spectrum: [Float](repeating: 0, count: PCMSpectrum.fftSize / 2),
             sampleRate: Self.rate)
         XCTAssertEqual(bands.count, 19)
         XCTAssertTrue(bands.allSatisfy { $0 == 0 }, "silence must draw no bar at all: \(bands)")
@@ -160,7 +160,7 @@ final class WinampModernB73Tests: XCTestCase {
     /// stops being posted to on pause, stop, end of track or a move to a cast device.
     func testSilenceDecaysToZeroRatherThanHoldingTheLastFrame() {
         let tap = WinampModernAnalyzerTap(consumerId: "test.b73.silence")
-        let samples = [Float](repeating: 0.5, count: WinampModernAnalyzerTap.fftSize)
+        let samples = [Float](repeating: 0.5, count: PCMSpectrum.fftSize)
         tap.receive(left: samples, right: samples, sampleRate: Self.rate, at: 1_000)
 
         let quiet = tap.bands(count: 19, at: 1_000 + WinampModernAnalyzerTap.silenceTimeout + 1)
@@ -264,7 +264,7 @@ final class WinampModernB73Tests: XCTestCase {
     /// would notice.
     func testAFullScaleSineOnABinCentreComesOutAtOne() throws {
         let tap = WinampModernAnalyzerTap(consumerId: "b73-fft-test")
-        let size = WinampModernAnalyzerTap.fftSize
+        let size = PCMSpectrum.fftSize
         let bin = 46                                          // 990.5 Hz at 44.1 kHz — a bin centre
         let tone = (0..<size).map {
             sinf(2 * .pi * Float(bin) * Float($0) / Float(size))
@@ -284,7 +284,7 @@ final class WinampModernB73Tests: XCTestCase {
     /// hands over nothing at all draws nothing rather than trapping.
     func testAShortBufferIsPaddedAndAnEmptyOneIsRefused() throws {
         let tap = WinampModernAnalyzerTap(consumerId: "b73-fft-short-test")
-        let size = WinampModernAnalyzerTap.fftSize
+        let size = PCMSpectrum.fftSize
 
         let short = (0..<(size / 4)).map { sinf(2 * .pi * 46 * Float($0) / Float(size)) }
         let padded = try XCTUnwrap(tap.analyzeForTesting(left: short, right: short))
@@ -298,7 +298,7 @@ final class WinampModernB73Tests: XCTestCase {
     /// below the same tone in both — not clipped, and not silent.
     func testTheChannelsAreSummedToMono() throws {
         let tap = WinampModernAnalyzerTap(consumerId: "b73-fft-mono-test")
-        let size = WinampModernAnalyzerTap.fftSize
+        let size = PCMSpectrum.fftSize
         let tone = (0..<size).map { sinf(2 * .pi * 46 * Float($0) / Float(size)) }
         let silence = [Float](repeating: 0, count: size)
 
