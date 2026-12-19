@@ -180,7 +180,7 @@ speaker cones). A control with no size is not grown.
 | `Gauge` | a filmstrip of needle positions; `DisplayValue` 0–100 picks the frame (VU meters read `prvVisual.LevelL/R`, about 0–145) |
 | `Animator` | a filmstrip: `AnimationFrameIndex` when bound; else, while its `Accessibility` binding is non-zero (or, unbound, while playing), one frame per `AnimationInterval` ms (none set: it holds its first frame, AIMP's default), reversed while `AnimationReversed` is |
 | `TimeDisplay` | a 13-frame strip (0–9, separator, minus, blank) showing the bound seconds as `MM:SS` in `Digits` places |
-| `SpectrumDisplay` | `ColumnsCount` bars `ColumnsIndent` apart, heights from the spectrum, in `Color` |
+| `SpectrumDisplay` | `ColumnsCount` bars `ColumnsIndent` apart, heights from the spectrum, in `Color` (a Delphi colour in `.acs3` and `.acs4`, `AIMPSkinDialect.delphiControlColors`: FUi's, Protoss's) |
 | `VisualDisplay` (AIMP 2: `MultiDisplay`) | the visualization screen, in the mode `AIMPVisualMode` holds: NullPlayer's spectrum, a scope, analog VU meters (PeppyMeter's `vintage` face), its visual effects (`effects`: one `SkinEffectsSurfaceView` a display over the frame's `visualizations` rects, on `SkinEffectSelection.aimp`, the family's own choice, never the Visualizations window's; `AIMPSkinMainView+Effects`), or off (the default, as AIMP 5.40's), which leaves the skin's picture behind it (Hameleon's logo) showing. Its right click opens `pmDisplay`, AIMP 3.0's `MultiDisplay` included. `acVisualNext` / `acVisualPrev` (AIMP 2's VisNext and VisPrev keys) step it; the choice is kept per skin (`AIMPSkinStore`); `AIMP_RENDER_VISUAL=<mode>` renders one |
 | `CoverArtDisplay` | the playing track's artwork filling its rect inside its mask frame, blurred by `BlurLevel` (Soot's backdrop); with none, the skin's frame 0 and then its `CoverFrame` (AIMP 5.40: FUi_Dark's triangle, WMP9's note under its gloss, Unminable's glyph, whose frame 0 is also its mask) |
 | `EqualizerDisplay` | its `Skin`, the preamp level as a line in `ColorPreamp` and the bands as a smooth curve in `ColorCurve`, ±12 dB over its height; a clear colour, or `.acs3`'s `clNone`, draws no line |
@@ -449,7 +449,7 @@ its rows alternate `RowColor1` and `RowColor2`, filling the list even with no ro
 stripes), so `RowColor1` (else `.acs5`'s `BackgroundColor`) is the browser's background, which has
 one; then the selected row's and the row text. `ColorContent` and `ColorText` are not drawn: AIMP 5.40
 sets them aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under its white
-rows). An `.acs4`'s flat values here are Delphi colours (`AIMPSkinDialect.delphiLibraryColors`:
+rows). An `.acs4`'s flat values here are Delphi colours (`AIMPSkinDialect.delphiControlColors`:
 FUi's `RowColorSelected` 52479 is yellow, as the converter writes it over, -13312); nested ones are ARGB.
 Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDelete` and
 `pmSorting` (its Remove and Misc sections, `.wal`'s `PE_REM` and `PE_MISC`), `pmAdd` (add a URL,

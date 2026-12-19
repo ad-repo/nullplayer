@@ -7,7 +7,7 @@ import XCTest
 final class AIMPSkinLibraryColoursTests: XCTestCase {
     private func library(_ style: String, delphi: Bool) throws -> AIMPSkinControl.Library {
         let node = try AIMPTestProject.node("<property name=\"Style\">\(style)</property>")
-        return AIMPSkinControl.Library(["Style": node], dialect: AIMPSkinDialect(delphiColors: false, delphiLibraryColors: delphi))
+        return AIMPSkinControl.Library(["Style": node], dialect: AIMPSkinDialect(delphiColors: false, delphiControlColors: delphi))
     }
 
     /// FUi v2.1.2's table: white rows, yellow selected ones, dark text; its `ColorContent` and
@@ -58,8 +58,26 @@ final class AIMPSkinLibraryColoursTests: XCTestCase {
     /// The format decides: an `.acs4` (FUi) and an `.acs3` (4X) read them as Delphi colours, an
     /// `.acs5` (A4) as ARGB.
     func testTheFormatSaysWhoseColoursAreDelphiOnes() throws {
-        XCTAssertTrue(try AIMPCorpusSkin.load("FUi v2.1.2.acs4").index.dialect.delphiLibraryColors)
-        XCTAssertTrue(try AIMPCorpusSkin.load("4X.acs3").index.dialect.delphiLibraryColors)
-        XCTAssertFalse(try AIMPCorpusSkin.load("A4.acs5").index.dialect.delphiLibraryColors)
+        // Loaded outside the assertions: a skin missing from the corpus skips the test (`XCTSkip`)
+        // rather than failing it.
+        let fui = try AIMPCorpusSkin.load("FUi v2.1.2.acs4"), fourX = try AIMPCorpusSkin.load("4X.acs3")
+        let a4 = try AIMPCorpusSkin.load("A4.acs5")
+        XCTAssertTrue(fui.index.dialect.delphiControlColors)
+        XCTAssertTrue(fourX.index.dialect.delphiControlColors)
+        XCTAssertFalse(a4.index.dialect.delphiControlColors)
+    }
+
+    /// A spectrum's flat `Color` goes by the same rule (#1055): AIMP 5.40 draws Protoss's `.acs4`
+    /// `16695823` light blue (Delphi), and FUi's `3420983` dark grey; read as ARGB both were clear.
+    func testAnACS4SpectrumsFlatColourIsADelphiOne() throws {
+        func colour(delphi: Bool) throws -> UInt32? {
+            let node = try AIMPTestProject.node(#"<control class="SpectrumDisplay" name="S"><properties><property name="Color" value="16695823"/></properties></control>"#)
+            let kind = AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:],
+                                        dialect: AIMPSkinDialect(delphiColors: false, delphiControlColors: delphi))
+            guard case .spectrum(let spectrum) = kind, case .argb(let argb)? = spectrum.color else { return nil }
+            return argb
+        }
+        XCTAssertEqual(try colour(delphi: true), 0xFF0F_C2FE)
+        XCTAssertEqual(try colour(delphi: false), 0x00FE_C20F, "an .acs5's stays ARGB")
     }
 }
