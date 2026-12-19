@@ -13,7 +13,9 @@ final class AIMPSkinTabsOffsetTests: XCTestCase {
         let node = try AIMPTestProject.node("<control class=\"\(className)\"><properties>\(bindings)\(props)</properties></control>")
         switch AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:], dialect: .modern) {
         case .tabControl(let tabs, _), .playlistTabs(let tabs): return tabs
-        default: throw XCTSkip("not a tab control")
+        default:
+            XCTFail("\(className) did not read as a tab control")
+            throw CocoaError(.featureUnsupported)
         }
     }
 
@@ -27,7 +29,7 @@ final class AIMPSkinTabsOffsetTests: XCTestCase {
     /// reaching above the control (`2,-3,2,0`, 32 skins).
     func testPlaylistTabsAndEverySide() throws {
         let control = CGRect(x: 10, y: 20, width: 300, height: 22)
-        XCTAssertEqual(try tabs("PlaylistTabs", offset: "135,0,0,0").row(in: control).minX, 145)
+        XCTAssertEqual(try tabs("PlaylistTabs", offset: "135,0,0,0").row(in: control)?.minX, 145)
         XCTAssertEqual(try tabs("PlaylistTabs", offset: "2,-3,2,0").row(in: control), CGRect(x: 12, y: 17, width: 296, height: 25))
         XCTAssertEqual(try tabs("TabControl", offset: "12,0,52,4").row(in: control), CGRect(x: 22, y: 20, width: 236, height: 18))
     }
@@ -38,6 +40,6 @@ final class AIMPSkinTabsOffsetTests: XCTestCase {
         let control = CGRect(x: 0, y: 0, width: 100, height: 20)
         XCTAssertEqual(try tabs("TabControl", offset: nil).row(in: control), control)
         XCTAssertEqual(try tabs("TabControl", offset: "4,0").row(in: control), control)
-        XCTAssertTrue(try tabs("TabControl", offset: "60,0,40,0").row(in: control).isEmpty)
+        XCTAssertNil(try tabs("TabControl", offset: "60,0,40,0").row(in: control))
     }
 }

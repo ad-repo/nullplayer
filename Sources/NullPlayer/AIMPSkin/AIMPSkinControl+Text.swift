@@ -207,17 +207,18 @@ extension AIMPSkinControl {
         let isCentred: Bool
         /// `TabsOffset` (l, t, r, b): the row of tabs set in from the control's edges, the first tab
         /// `left` in. FUi v2.1.2's library tabs start 170 px in, after the "Media Library" title over
-        /// the same control (ad-repo/nullplayer#1055). An AIMP 3.0 skin's places its tab instead
-        /// (`AIMPSkinAIMP3`).
-        var rowOffsets: AIMPSkinImage.Margins? = nil
+        /// the same control (ad-repo/nullplayer#1055). Nil for an AIMP 3.0 skin, which places its
+        /// tab itself (`AIMPSkinAIMP3`).
+        let rowOffsets: AIMPSkinImage.Margins?
 
         /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it
-        /// (`2,-3,2,0`; the tabs are drawn within the control); empty when they leave no room.
-        /// CYBERWAVE's column of tabs starts 65 px down (`17,65,0,0`), as in AIMP 5.40.
-        func row(in control: CGRect) -> CGRect {
+        /// (`2,-3,2,0`; the tabs are drawn within the control); nil when they leave no room.
+        /// CYBERWAVE's column of tabs starts 65 px down (`17,65,0,0`), where AIMP 5.40's capture
+        /// shows it.
+        func row(in control: CGRect) -> CGRect? {
             guard let rowOffsets else { return control }
             let row = rowOffsets.inset(control)
-            return row.width > 0 && row.height > 0 ? row : .null
+            return row.width > 0 && row.height > 0 ? row : nil
         }
     }
 }
