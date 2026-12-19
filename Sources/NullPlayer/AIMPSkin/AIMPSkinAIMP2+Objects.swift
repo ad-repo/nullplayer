@@ -255,7 +255,10 @@ extension AIMPSkinAIMP2 {
                             minimumSize: least == .zero ? nil : least)
         }
         var playlist: [String: String] = [:]
-        for key in ["Nrm", "Act", "Sel", "BK", "ABK", "SBK"] { playlist[key] = ini["SKIN_WIDTHS", "switch_" + key] }
+        for key in ["Nrm", "Act", "Sel", "ABK", "SBK"] { playlist[key] = ini["SKIN_WIDTHS", "switch_" + key] }
+        // The list's body is `Switch_SBK`, not `Switch_BK` (-1, a system white AIMP 5.40 does not
+        // paint): Yellow v1.1's 0x282828 and Dark night v1.0.1's 0x696969 in the 2026-12-11 pairings.
+        playlist["BK"] = playlist["SBK"]
         return Settings(playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
     }
 

@@ -210,12 +210,12 @@ extension AIMPSkinLayout {
         case .playlist(let style):
             let shown = host.playlistIndices(matching: state.lists.playlistSearch)
             let tracks = host.player.playlist.rows
-            // AIMP's two lines a track, a header over each group; AIMP 2's one line (`classic`).
+            // AIMP's two lines a track, a header over each group.
             let metrics = AIMPSkinPlaylistMetrics(style)
             let group = { (position: Int) in tracks[shown[position]].group }
             let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in
-                let starts = !style.classic && !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
+                let starts = !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
                 return (starts ? metrics.header : 0, metrics.item)
             }
             // Each header in view totals its own run of rows, not every group of its name.

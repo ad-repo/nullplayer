@@ -56,14 +56,13 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
           <property name="SkinSwitches" value="Playlist.Resources.SkinSwitches"/>
         </property>
         """)
-        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, classicPlaylist: false, sizesBySkinState: true, listKeepsRoom: true))
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
         XCTAssertEqual(style.headerFont.height, 13)
         XCTAssertEqual(style.fonts[.normal]?.height, 15)
         XCTAssertEqual(style.detailFonts[.normal]?.height, 11)
         XCTAssertEqual(style.expandButtons, "Playlist.Resources.HeaderExpandButtons")
         XCTAssertEqual(style.marks, "Playlist.Resources.SkinMarks")
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
-        XCTAssertFalse(style.classic)
     }
 
     /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
@@ -80,7 +79,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
           <property name="ItemLine2FontSelectedPlaying" value="Tahoma,2002925,10,0"/>
         </property>
         """)
-        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, classicPlaylist: false, sizesBySkinState: true, listKeepsRoom: true))
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
         XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color)
         XCTAssertEqual(style.fonts[.playing]?.color, AIMPSkinFont(flat: "Tahoma,723723,13,0")?.color)
         XCTAssertEqual(style.fonts[.selected]?.color, AIMPSkinFont(flat: "Tahoma,15461355,13,0")?.color)
