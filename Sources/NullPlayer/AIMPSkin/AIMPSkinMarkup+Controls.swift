@@ -214,7 +214,8 @@ extension AIMPControlClass {
                                 peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)),
                                 // AIMP 4's `SpectrumDisplay` binds `PeakColor`, which its peak lines need; `DisablePeaks` turns them off.
                                 peakColor: AIMPControlClass.Spectrum.peaksDisabled(props["DisablePeaks"]?.reference) ? nil
-                                    : AIMPSkinColor(props["PeakColor"], delphi: dialect.delphiFlatColors))
+                                    : AIMPSkinColor(props["PeakColor"], delphi: dialect.delphiFlatColors),
+                                peakLimits: props["PeakLimits"]?.reference)
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return

@@ -299,12 +299,33 @@ extension AIMPSkinPainter {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
         let levels = host.feedback.spectrum
+        // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, row 150).
+        let marker = image(spectrum.peakLimits)?.frame(0).flatMap(Self.peakCell)
+        let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
         for column in 0..<spectrum.columns {
             let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
             guard level > 0 else { continue }
             let bar = Self.columnRect(column, of: spectrum, level: level, in: rect, width: width, lit: false)
-            context.fill(Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect))
+            let line = Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect, thickness: thickness)
+            if let marker { canvas.drawUpright(marker, in: line) } else { context.fill(line) }
         }
+    }
+
+    /// A `PeakLimits` picture's first lit cell: its first run of opaque rows, cut out whole (7themes' is a clear
+    /// row, then two lit ones, then a clear one, repeated down the picture). Nil when it has none.
+    static func peakCell(_ picture: CGImage) -> CGImage? {
+        let (w, h) = (picture.width, picture.height)
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let lit: [Bool]? = pixels.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return (0..<h).map { row in (0..<w).contains { raw[(row * w + $0) * 4 + 3] != 0 } }
+        }
+        guard let lit, let top = lit.firstIndex(of: true) else { return nil }
+        let bottom = lit[top...].firstIndex(of: false) ?? h
+        return picture.cropping(to: CGRect(x: 0, y: top, width: w, height: bottom - top))
     }
 
     /// A peak line's thickness in skin pixels, and how far it falls in skin pixels a second, as AIMP 5.40
@@ -323,9 +344,9 @@ extension AIMPSkinPainter {
 
     /// The peak line lying on `bar`'s top, or under its bottom when the bars hang, kept inside `rect` (the
     /// spectrum's own rectangle), so a full-height peak lies on its edge rather than over the skin beside it.
-    static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect) -> CGRect {
-        let y = hangs ? bar.maxY : bar.minY - peakThickness
-        return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - peakThickness), width: bar.width, height: peakThickness)
+    static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect, thickness: CGFloat = peakThickness) -> CGRect {
+        let y = hangs ? bar.maxY : bar.minY - thickness
+        return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - thickness), width: bar.width, height: thickness)
     }
 
     /// Column `index`'s rect: `level` of the rect's height, standing on its bottom (hanging from its top

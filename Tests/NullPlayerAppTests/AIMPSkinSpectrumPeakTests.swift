@@ -89,4 +89,23 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         let hangingBar = AIMPSkinPainter.columnRect(1, of: hanging, level: 1, in: rect, width: 4, lit: false)
         XCTAssertEqual(AIMPSkinPainter.peakLine(over: hangingBar, hangs: true, within: rect), CGRect(x: 5, y: 19, width: 4, height: 1))
     }
+
+    /// A `PeakLimits` picture's marker is its first lit run of rows (7themes: a clear row, two lit, a clear one),
+    /// drawn over the bar's top at its height: 2 px thick, its bottom on the bar's top.
+    func testThePeakMarkerIsTheFirstLitCell() throws {
+        let width = 5, height = 7
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 1, blue: 1, alpha: 1))
+        // Rows from the top: clear, lit, lit, clear, lit, lit, clear.
+        for row in [1, 2, 4, 5] { context.fill(CGRect(x: 0, y: height - 1 - row, width: width, height: 1)) }
+        let cell = try XCTUnwrap(AIMPSkinPainter.peakCell(try XCTUnwrap(context.makeImage())))
+        XCTAssertEqual(cell.width, width)
+        XCTAssertEqual(cell.height, 2)
+        let rect = CGRect(x: 0, y: 0, width: 19, height: 10)
+        let spec = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, peakColor: .argb(0xFFFF_FFFF))
+        let bar = AIMPSkinPainter.columnRect(1, of: spec, level: 0.5, in: rect, width: 4, lit: false)
+        XCTAssertEqual(AIMPSkinPainter.peakLine(over: bar, hangs: false, within: rect, thickness: 2), CGRect(x: 5, y: 3, width: 4, height: 2))
+    }
 }
