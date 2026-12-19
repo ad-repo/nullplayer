@@ -131,25 +131,20 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistFocus, 7)
     }
 
-    /// A new track at the same index is a new track: the playing row removed, the next one loaded
-    /// in its place (`AudioEngine.removeTrack(at:)`); its size filling in is not.
-    func testANewFileAtTheSameIndexTakesTheSelection() throws {
+    /// The playing row removed: the next entry loads at the same index (`AudioEngine.removeTrack(at:)`),
+    /// a new track. Its size filling in is not.
+    func testThePlayingRowRemovedSelectsTheTrackLoadedInItsPlace() throws {
         var (runtime, player) = try runtime(playing: 0)
-        player.fileName = "a"; player.fileType = "MP3"
-        runtime.update(player: player)
         runtime.notePlaylistRows(10)
         runtime.state.lists.select(5)
         player.fileSize = 4096
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [5], "only its size filled in")
-        player.fileName = "b"
+        player.playlist.rows.remove(at: 0)
+        player.trackID = AIMPSkinPlayerSnapshot.entry(1)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [0])
         XCTAssertEqual(runtime.state.lists.playlistFocus, 0)
-        runtime.state.lists.select(5)
-        player.fileType = "FLAC"
-        runtime.update(player: player)
-        XCTAssertEqual(runtime.state.lists.playlistSelection, [0], "the same name of another type is another file")
     }
 
     /// The same track at another index is not a new track: a row removed above it (ad-repo's
@@ -165,16 +160,30 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistSelection, [], "the playing track, now at index 4, is not selected")
     }
 
-    /// A stream has no file to compare: its index changing is a new track.
-    func testAStreamsNewIndexIsANewTrack() throws {
-        var (runtime, player) = try runtime(playing: 0)
-        player.isStream = true; player.fileName = ""; player.fileDirectory = ""; player.fileType = ""
+    /// Entries that share a file are each a track: a cue sheet's, or one file queued twice. Next
+    /// from row 9 to row 10 of an unchanged playlist follows, and scrolls row 10 into ten rows.
+    func testEntriesSharingAFileAreEachANewTrack() throws {
+        var (runtime, player) = try runtime(playing: 9)
+        player.fileName = "album"; player.fileType = "FLAC"
         runtime.update(player: player)
         runtime.notePlaylistRows(10)
-        runtime.state.lists.select(5)
-        player.playlistIndex = 1
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [9])
+        player.play(10)
+        player.fileName = "album"; player.fileType = "FLAC"
         runtime.update(player: player)
-        XCTAssertEqual(runtime.state.lists.playlistSelection, [1])
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [10])
+        XCTAssertEqual(runtime.state.lists.playlistTop, 1)
+    }
+
+    /// An entry replaced where it stands (a stream's address refreshed, tags read again) takes a
+    /// fresh ID but is the same track: a row chosen meanwhile stays chosen.
+    func testAnEntryReplacedInPlaceIsTheSameTrack() throws {
+        var (runtime, player) = try runtime(playing: 3)
+        runtime.notePlaylistRows(10)
+        runtime.state.lists.select(7)
+        player.trackID = UUID()
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [7])
     }
 
     /// A playing row the quick search hides is not selected.
@@ -190,10 +199,14 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
 }
 
 extension AIMPSkinPlayerSnapshot {
-    /// Plays the probe playlist's row `index`, a file of its own.
+    /// Plays the probe playlist's row `index`, an entry of its own (`entry(_:)`).
     mutating func play(_ index: Int) {
         playlistIndex = index
-        fileName = "Track \(index + 1)"
-        fileType = "MP3"
+        trackID = Self.entry(index)
+    }
+
+    /// The ID of the probe playlist's entry `index`: one per row, the same each time.
+    static func entry(_ index: Int) -> UUID {
+        UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index))!
     }
 }

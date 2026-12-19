@@ -165,7 +165,8 @@ final class AIMPSkinRuntime {
     /// What the player shows now. A changed playlist (a new build of it) chooses no row, unless
     /// only its file sizes filled in; a new track scrolls the skin's own playlist to it
     /// (`followPlayingRow`), at a new index or at the same one (the playing row removed, the next
-    /// track loaded in its place), but not the same track shifted to another index.
+    /// track loaded in its place), but not the same track shifted to another index or replaced
+    /// where it stands.
     func update(player new: AIMPSkinPlayerSnapshot) {
         let old = player
         guard new != old else { return }
@@ -174,11 +175,15 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
-        // A new track, not the same one at another index: removing, inserting or moving a row
-        // above it shifts its index, and AIMP 5.40 then leaves the selection where it was (4X
-        // All-in-One: Delete on a row above the playing one selects the row in its place). A stream
-        // has no file to compare, so its index stands in.
-        if !new.playsSameFile(as: old) || (new.isStream && new.playlistIndex != old.playlistIndex) { followsPlayingRow = true }
+        // A new track: another entry playing, not the same one at another index. Removing,
+        // inserting or moving a row above it shifts its index, and AIMP 5.40 then leaves the
+        // selection where it was (4X All-in-One: Delete on a row above the playing one selects the
+        // row in its place). Entries that share a file (a cue sheet's tracks, a file queued twice)
+        // are each their own. An entry replaced where it stands (a stream's address refreshed, its
+        // tags read again, a placeholder resolved) takes a fresh ID but is the same track: the same
+        // index in as many rows.
+        let replacedInPlace = new.playlistIndex == old.playlistIndex && new.playlist.rows.count == old.playlist.rows.count
+        if new.trackID != old.trackID, !replacedInPlace { followsPlayingRow = true }
         followPlayingRow(in: &state)
         // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
         // not only a change of the skin's own state (which tells it itself, `state`).

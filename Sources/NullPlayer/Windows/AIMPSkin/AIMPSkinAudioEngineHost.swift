@@ -138,6 +138,7 @@ final class AIMPSkinAudioEngineHost {
         case .paused: player.playState = .paused
         }
         let track = engine.currentTrack
+        player.trackID = track?.id
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""
