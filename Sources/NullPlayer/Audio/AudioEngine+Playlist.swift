@@ -13,6 +13,7 @@ extension AudioEngine {
         stop()
         isStreamingPlayback = false
         playlist.removeAll()
+        playlistName = nil
         currentIndex = -1
         currentTrack = nil
         audioFile = nil

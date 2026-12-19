@@ -141,6 +141,7 @@ extension AudioEngine {
         
         playlist.removeAll()
         playlist.append(contentsOf: validTracks)
+        playlistName = nil
 
         enrichPlaylistFormatsAsync(for: validTracks.map(\.id))
 
@@ -298,6 +299,7 @@ extension AudioEngine {
         NSLog("setPlaylistTracks: %d tracks", tracks.count)
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
+        playlistName = nil
         currentIndex = -1  // No track selected
         // Cancels a pending failed-track advance: it would read `-1` as the failed position and
         // start the new playlist's first track, which this call promises not to do.
@@ -638,6 +640,7 @@ extension AudioEngine {
         // Clear and set playlist without loading or playing
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
+        playlistName = nil
         currentIndex = -1  // No track selected
         // Cancels a pending failed-track advance: it would read `-1` as the failed position and
         // start the new playlist's first track, which this call promises not to do.

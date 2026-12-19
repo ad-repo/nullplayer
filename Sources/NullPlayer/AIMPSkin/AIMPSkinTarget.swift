@@ -240,8 +240,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
 /// The lists a skin's windows draw from NullPlayer's: the playlist, and the library's table and
 /// group tree. The raw value is the name a skin binds to (`Source="MLTable"`).
 enum AIMPSkinList: String, Sendable {
-    /// NullPlayer's one playlist's name on a skin's tabs and labels: AIMP's first playlist's, "Default".
-    static let playlistName = "Default"
+    /// The name a skin's tabs and labels show for NullPlayer's queue until it has one: AIMP's first
+    /// playlist's, "Default" (`AIMPSkinPlayerSnapshot.playlistName`).
+    static let defaultPlaylistName = "Default"
 
     case playlist = "Playlist"
     case libraryTable = "MLTable"
