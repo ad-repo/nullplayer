@@ -29,11 +29,25 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         let id = AIMPSkinControl.ID(value: 3).peak(5)
         var gauges = AIMPSkinGauges()
         let fall = AIMPSkinPainter.peakFallStep(height: 45)
-        gauges.ease([id: (1, 1, fall)], playing: true, clock: 0)
-        gauges.ease([id: (0, 1, fall)], playing: true, clock: 1.0 / 30)
+        gauges.ease([id: (1, 1, fall, 0)], playing: true, clock: 0)
+        gauges.ease([id: (0, 1, fall, 0)], playing: true, clock: 1.0 / 30)
         XCTAssertEqual(gauges.levels[id] ?? -1, 1 - fall, accuracy: 1e-9)
-        gauges.ease([id: (0, 1, fall)], playing: true, clock: 2.0 / 30)
+        gauges.ease([id: (0, 1, fall, 0)], playing: true, clock: 2.0 / 30)
         XCTAssertEqual(gauges.levels[id] ?? -1, 1 - 2 * fall, accuracy: 1e-9)
+    }
+
+    /// A peak holds where its bar dropped for `peakHold` seconds, then falls: a bar that drops at 0 s
+    /// is still at 1 at 0.1 s, and has begun to fall by 0.3 s.
+    func testAPeakHoldsBeforeItFalls() {
+        let id = AIMPSkinControl.ID(value: 3).peak(5)
+        var gauges = AIMPSkinGauges()
+        let fall = AIMPSkinPainter.peakFallStep(height: 45)
+        let hold = AIMPSkinPainter.peakHold
+        gauges.ease([id: (1, 1, fall, hold)], playing: true, clock: 0)
+        gauges.ease([id: (0, 1, fall, hold)], playing: true, clock: 0.1)
+        XCTAssertEqual(gauges.levels[id] ?? -1, 1, accuracy: 1e-9, "held")
+        gauges.ease([id: (0, 1, fall, hold)], playing: true, clock: 0.3)
+        XCTAssertLessThan(gauges.levels[id] ?? 2, 1, "falling once the hold is over")
     }
 
     /// Peak ids are no meter's and no other column's.

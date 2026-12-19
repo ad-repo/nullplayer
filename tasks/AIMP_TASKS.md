@@ -30,6 +30,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
     50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
     checked on screen (the offscreen render draws no peak: its gauges are the window's).
+    **Status (aimp-150-spectrum-peaks):** the hold is in, provisional: `AIMPSkinPainter.peakHold` 0.2 s
+    (the 0.15 to 0.3 s above), fall still `peakFall` 28 px a second (AIMP's 32 and 24 unmeasured in
+    NullPlayer). Outstanding: the 20-fps AIMP 5.40 capture under Wine (`screencapture` gives about 7 a
+    second, so the capture method needs a change first), tuning the hold and fall from it, and the
+    7themes `.acs4` peak check on screen. `PeakLimits` is not read: no code or doc names it and no
+    decoded skin shows it yet.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),

@@ -44,7 +44,7 @@ final class AIMPSkinLayout {
         var disabled = false
         /// What the window eases from frame to frame, by the id it is eased under: a gauge's needle,
         /// the VU meters' two needles (`AIMPSkinControl.ID.meter`).
-        let gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]
+        let gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double, hold: Double)]
         var controls: [Control]
         /// The frame of its picture drawn over it and the controls it holds: a panel's `CoverFrame`
         /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its backlight).
@@ -806,7 +806,7 @@ extension AIMPSkinLayout {
         var hints: [AIMPSkinFrame.Hint] = []
         var namedRects: [String: CGRect] = [:]
         var mouseHandlers: [AIMPSkinFrame.MouseHandlers] = []
-        var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
+        var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double, hold: Double)] = [:]
         var searchFont: AIMPSkinFont?
         /// The visualization displays' rects, as far as they draw (`AIMPSkinMainView+Effects`).
         var visualizations: [CGRect] = []

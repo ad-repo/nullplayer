@@ -631,23 +631,33 @@ final class AIMPSkinRuntime {
 }
 
 /// One window's gauges, eased toward their values at the skin's reaction speeds, per thirtieth of a
-/// second gone by; while not playing they show their values as they are.
+/// second gone by; while not playing they show their values as they are. A gauge with a `hold` stays
+/// where it is for that many seconds after its value last reached it, before it falls (a peak line).
 struct AIMPSkinGauges {
     /// A gauge's value in a frame and how fast it may rise and fall toward it, in its units per
-    /// thirtieth of a second (`AIMPSkinFrame.gauges`).
-    typealias Gauge = (value: Double, up: Double, down: Double)
+    /// thirtieth of a second, and how long it holds (`AIMPSkinFrame.gauges`).
+    typealias Gauge = (value: Double, up: Double, down: Double, hold: Double)
 
     private(set) var levels: [AIMPSkinControl.ID: Double] = [:]
-    /// The clock they were last eased at.
+    /// The clock they were last eased at, and the clock each gauge last stood at its value.
     private var clock: Double?
+    private var reached: [AIMPSkinControl.ID: Double] = [:]
 
     mutating func ease(_ gauges: [AIMPSkinControl.ID: Gauge], playing: Bool, clock: Double) {
         defer { self.clock = clock }
-        guard playing, !gauges.isEmpty else { return levels = [:] }
+        guard playing, !gauges.isEmpty else {
+            reached = [:]
+            return levels = [:]
+        }
         let steps = min(10, max(0, (clock - (self.clock ?? clock)) * 30))
         var eased: [AIMPSkinControl.ID: Double] = [:]
         for (id, gauge) in gauges {
             let level = levels[id] ?? gauge.value
+            if gauge.value >= level { reached[id] = clock }
+            if gauge.value < level, clock - (reached[id] ?? clock) < gauge.hold {
+                eased[id] = level
+                continue
+            }
             eased[id] = level + min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
         }
         levels = eased

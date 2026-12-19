@@ -79,19 +79,19 @@ extension AIMPSkinLayout {
         let placed = AIMPSkinPainter.ownSizeRect(placing: control, image: image, in: written) ?? written
         let rect = autoSized(placed, control, margins: image?.contentMargins)
         let (look, targets) = look(control, image: image, in: rect)
-        var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)] = [:]
+        var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double, hold: Double)] = [:]
         if case .gauge(let reaction?) = control.kind {
             // At the speeds a script set, where it did (Kenwood KX-4520's MONITOR key: 20 or 70 up).
             let set = control.name.map { flow.state.script[$0].properties } ?? [:]
             func speed(_ key: String, _ declared: Double) -> Double { set[key].flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? declared }
             gauges[control.id] = (flow.boundValue(control, "DisplayValue") ?? 0,
-                                  speed("ReactionSpeedLevelUp", reaction.up), speed("ReactionSpeedLevelDown", reaction.down))
+                                  speed("ReactionSpeedLevelUp", reaction.up), speed("ReactionSpeedLevelDown", reaction.down), 0)
         }
         // The VU meters' needles swing up quickly and fall back slowly, as a VU's do: about a third
         // of a second to rise, twice that to fall (needle positions 0–1 per thirtieth of a second).
         if case .visualization = control.kind, flow.state.script.visualMode == .vu {
             for (channel, level) in [flow.host.feedback.levelL, flow.host.feedback.levelR].enumerated() {
-                gauges[control.id.meter(channel)] = (AIMPSkinPainter.needle(level: level), 0.1, 0.05)
+                gauges[control.id.meter(channel)] = (AIMPSkinPainter.needle(level: level), 0.1, 0.05, 0)
             }
         }
         if case .spectrum(let spectrum) = control.kind, spectrum.peakColor != nil {
@@ -644,15 +644,15 @@ extension AIMPSkinLayout {
         return (look(frame), [target])
     }
 
-    /// A spectrum's peak lines: each column's gauge rises with its bar at once and falls at the painter's
-    /// `peakFallStep` of the display's height a thirtieth of a second, so the value is the bar and the
-    /// down speed is the fall.
+    /// A spectrum's peak lines: each column's gauge rises with its bar at once, holds `peakHold` seconds
+    /// after its bar drops, then falls at the painter's `peakFallStep` of the display's height a
+    /// thirtieth of a second, so the value is the bar and the down speed is the fall.
     private func layoutPeaks(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, height: CGFloat,
-                             into gauges: inout [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]) {
+                             into gauges: inout [AIMPSkinControl.ID: (value: Double, up: Double, down: Double, hold: Double)]) {
         let levels = flow.host.feedback.spectrum
         let fall = AIMPSkinPainter.peakFallStep(height: height)
         for column in 0..<spectrum.columns {
-            gauges[id.peak(column)] = (AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), 1, fall)
+            gauges[id.peak(column)] = (AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), 1, fall, AIMPSkinPainter.peakHold)
         }
     }
 }
