@@ -165,7 +165,7 @@ final class AIMPSkinRuntime {
     /// What the player shows now. A changed playlist (a new build of it) chooses no row, unless
     /// only its file sizes filled in; a new track scrolls the skin's own playlist to it
     /// (`followPlayingRow`), at a new index or at the same one (the playing row removed, the next
-    /// track loaded in its place).
+    /// track loaded in its place), but not the same track shifted to another index.
     func update(player new: AIMPSkinPlayerSnapshot) {
         let old = player
         guard new != old else { return }
@@ -174,7 +174,11 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
-        if new.playlistIndex != old.playlistIndex || !new.playsSameFile(as: old) { followsPlayingRow = true }
+        // A new track, not the same one at another index: removing, inserting or moving a row
+        // above it shifts its index, and AIMP 5.40 then leaves the selection where it was (4X
+        // All-in-One: Delete on a row above the playing one selects the row in its place). A stream
+        // has no file to compare, so its index stands in.
+        if !new.playsSameFile(as: old) || (new.isStream && new.playlistIndex != old.playlistIndex) { followsPlayingRow = true }
         followPlayingRow(in: &state)
         // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
         // not only a change of the skin's own state (which tells it itself, `state`).

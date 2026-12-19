@@ -8,7 +8,7 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
     private func runtime(playing index: Int, shuffle: Bool = false) throws -> (AIMPSkinRuntime, AIMPSkinPlayerSnapshot) {
         var player = AIMPSkinPlayerSnapshot.probe
         player.playlist = .init(rows: (1...40).map { .init(title: "Track \($0)", seconds: 120) })
-        player.playlistIndex = index
+        player.play(index)
         player.shuffle = shuffle
         return (AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: player), player)
     }
@@ -28,10 +28,10 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         var (runtime, player) = try runtime(playing: 0)
         runtime.notePlaylistRows(10)
         XCTAssertEqual(runtime.state.lists.playlistTop, 0)
-        player.playlistIndex = 6
+        player.play(6)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 0, "row 6 is in view")
-        player.playlistIndex = 12
+        player.play(12)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 3, "row 12 at the foot of ten rows")
     }
@@ -41,13 +41,13 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         var (runtime, player) = try runtime(playing: 0, shuffle: true)
         runtime.notePlaylistRows(10)
         XCTAssertEqual(runtime.state.lists.playlistTop, 0, "clamped at the top")
-        player.playlistIndex = 20
+        player.play(20)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 15)
-        player.playlistIndex = 18
+        player.play(18)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 13, "centred again though already in view")
-        player.playlistIndex = 39
+        player.play(39)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 30, "clamped at the bottom")
     }

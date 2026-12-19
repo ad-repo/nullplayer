@@ -98,7 +98,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     private func runtime(playing index: Int) throws -> (AIMPSkinRuntime, AIMPSkinPlayerSnapshot) {
         var player = AIMPSkinPlayerSnapshot.probe
         player.playlist = .init(rows: (1...40).map { .init(title: "Track \($0)", seconds: 120) })
-        player.playlistIndex = index
+        player.play(index)
         return (AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: player), player)
     }
 
@@ -113,7 +113,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         var (runtime, player) = try runtime(playing: 0)
         runtime.notePlaylistRows(10)
         runtime.state.lists.select(5)
-        player.playlistIndex = 1
+        player.play(1)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [1], "AIMP moved 4X's selection from the clicked row to the new track")
         XCTAssertEqual(runtime.state.lists.playlistFocus, 1)
@@ -152,14 +152,48 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistSelection, [0], "the same name of another type is another file")
     }
 
+    /// The same track at another index is not a new track: a row removed above it (ad-repo's
+    /// review of #1062). AIMP 5.40 leaves the playing row unselected, so a second Delete cannot
+    /// remove it (4X All-in-One, track 4 playing, row 2 deleted twice).
+    func testTheSameTrackShiftedToAnotherIndexIsNotSelected() throws {
+        var (runtime, player) = try runtime(playing: 5)
+        runtime.notePlaylistRows(10)
+        runtime.state.lists.select(nil)
+        player.playlist.rows.remove(at: 2)
+        player.playlistIndex = 4
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [], "the playing track, now at index 4, is not selected")
+    }
+
+    /// A stream has no file to compare: its index changing is a new track.
+    func testAStreamsNewIndexIsANewTrack() throws {
+        var (runtime, player) = try runtime(playing: 0)
+        player.isStream = true; player.fileName = ""; player.fileDirectory = ""; player.fileType = ""
+        runtime.update(player: player)
+        runtime.notePlaylistRows(10)
+        runtime.state.lists.select(5)
+        player.playlistIndex = 1
+        runtime.update(player: player)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [1])
+    }
+
     /// A playing row the quick search hides is not selected.
     func testAHiddenPlayingRowIsNotSelected() throws {
         var (runtime, player) = try runtime(playing: 0)
         runtime.notePlaylistRows(10)
         runtime.state.lists.setSearch(.playlist, "Track 2", shown: runtime.host.playlistIndices(matching: "Track 2"))
         runtime.state.lists.select(1)
-        player.playlistIndex = 2
+        player.play(2)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [1], "track 3 is hidden by the search")
+    }
+}
+
+extension AIMPSkinPlayerSnapshot {
+    /// Plays the probe playlist's row `index`, a file of its own.
+    mutating func play(_ index: Int) {
+        playlistIndex = index
+        fileName = "Track \(index + 1)"
+        fileType = "MP3"
     }
 }
