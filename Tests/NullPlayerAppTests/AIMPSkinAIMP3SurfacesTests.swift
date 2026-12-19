@@ -27,7 +27,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         guard case .control(let key)? = skin.index.byName["PlsBtn"] else { return XCTFail("no PlsBtn") }
         XCTAssertEqual(key.bindings["Action"]?.source, "PlaylistFrame")
         XCTAssertEqual(key.bindings["Action"]?.pin, "Visibility", "an item of the deck, not NullPlayer's playlist window")
-        guard case .deck(let site) = AIMPSkinSurfaceSource(.playlist, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("not the deck's") }
+        guard case .deck(let site, _) = AIMPSkinSurfaceSource(.playlist, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("not the deck's") }
         XCTAssertEqual(site, "PlaylistFrame")
     }
 

@@ -373,7 +373,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// With no skin (one that failed to load), every surface open is NullPlayer's to open.
     private func carry(_ open: [List]) -> [List] {
         var shown: [(name: String, visible: Bool)] = []
-        var decks: [(site: String, visible: Bool)] = []
+        var decks: [(site: String, pages: [String], visible: Bool)] = []
         var nativeOpens: [List] = []
         for list in List.allCases {
             switch source(list.surface) {
@@ -381,8 +381,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
                 shown += carriedForms(own, open: open.contains(list))
             // A deck that draws its playlist itself needs no window for it (CyberLink PowerPlayer); one
             // the skin's key hides (an AIMP 3.0 deck's dock site) is only ever opened, as a docked form.
-            case .deck(let site):
-                if let site, open.contains(list) { decks.append((site, true)) }
+            case .deck(let site, let pages):
+                if let site, open.contains(list) { decks.append((site, pages, true)) }
             case .none:
                 if open.contains(list), !list.isOpen { nativeOpens.append(list) }
             }
@@ -427,14 +427,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     }
 
     /// Whether the skin's state shows `surface`: one of its forms, in its window or in its dock site
-    /// on the deck; the deck's own, while the item holding it shows.
+    /// on the deck; the deck's own, while the item holding it shows and its tabbed pages are the active ones.
     func isShowingSurface(_ surface: SkinSurface) -> Bool {
         guard let flow = runtime?.flow else { return false }
-        switch source(surface) {
-        case .forms(let forms): return forms.contains { flow.isVisible($0.name) }
-        case .deck(let site): return site.map { flow.value($0, "Visibility") != 0 } ?? true
-        case .none: return false
-        }
+        return source(surface).isShown(flow)
     }
 
     /// A show or toggle of the skin's own forms. Where a form's window opens is the skin's and the
@@ -444,7 +440,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         switch source(surface) {
         case .forms(let forms): runtime?.setVisible(forms.map { ($0.name, open) })
         // The deck's own playlist or library: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
-        case .deck(let site): if let site { runtime?.setVisible([], decks: [(site, open)]) }
+        case .deck(let site, let pages): if let site { runtime?.setVisible([], decks: [(site, pages, open)]) }
         case .none: break
         }
     }

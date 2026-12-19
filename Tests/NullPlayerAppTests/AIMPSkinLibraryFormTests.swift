@@ -99,14 +99,14 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     /// FUi's library: lists in the deck itself, on a tabbed group's `Library` page beside `Playlists`.
     /// The skin draws it there, on screen while that page shows: NullPlayer's window must not open
     /// beside it, nor report it closed.
-    private static func deckPageSkin() throws -> AIMPSkin {
+    private static func deckPageSkin(thirdPage: Bool = false) throws -> AIMPSkin {
         let page = { (name: String, controls: String) in
             #"<item class="LayoutContainer" name="\#(name)"><controls>\#(controls)</controls></item>"#
         }
         let main = """
         <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Size" value="200,100"/></properties>
           <items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
-            <items>\(page("Playlists", ""))\(page("Library", #"<control name="Table" link="MLTable"/>"#))</items></item></items>
+            <items>\(page("Playlists", ""))\(page("Library", #"<control name="Table" link="MLTable"/>"#))\(thirdPage ? page("Other", "") : "")</items></item></items>
         </item></items></layout>
         """
         return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
@@ -115,8 +115,9 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     func testLibraryListsOnADeckPageAreTheDecks() throws {
         let skin = try Self.deckPageSkin()
         let flow = try Self.flow(skin)
-        guard case .deck(let site) = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("the deck's library") }
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("the deck's library") }
         XCTAssertEqual(site, "Library")
+        XCTAssertEqual(pages, [])
     }
 
     /// Showing the deck's library turns `Pages` to `Library`, and its `Visibility` follows; hiding it turns
@@ -124,10 +125,10 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     @MainActor
     func testDeckLibraryPageShowsAndHidesByTurningItsGroup() throws {
         let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(), player: .probe)
-        runtime.setVisible([], decks: [(site: "Library", visible: true)])
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: true)])
         XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
         XCTAssertNotEqual(runtime.flow.value("Library", "Visibility"), 0, "the surface reads as shown")
-        runtime.setVisible([], decks: [(site: "Library", visible: false)])
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: false)])
         XCTAssertEqual(runtime.flow.activePage("Pages"), 0)
         XCTAssertEqual(runtime.flow.value("Playlists", "Visibility"), 1, "hidden, the group turns to Playlists")
     }
@@ -139,8 +140,92 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(), player: .probe)
         var changes = 0
         runtime.onStateChange = { changes += 1 }
-        runtime.setVisible([], decks: [(site: "Library", visible: true)])
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: true)])
         XCTAssertEqual(changes, 1)
         XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
+    }
+
+    /// The deck's library as the shown page, by what the state reads (not the controller's window).
+    @MainActor
+    private static func deckLibraryShown(_ runtime: AIMPSkinRuntime) -> Bool {
+        AIMPSkinSurfaceSource.deck(site: "Library", pages: []).isShown(runtime.flow)
+    }
+
+    /// A script's `Visible` on the deck's page, which no binding turns, must not outlive a hide: the page
+    /// read shown over the override, so the next toggle hid it again instead of reopening the library.
+    @MainActor
+    func testDeckLibraryPageReopensAfterAScriptSetItVisible() throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(), player: .probe)
+        runtime.setVisible("Library", true)
+        XCTAssertFalse(Self.deckLibraryShown(runtime), "on Playlists, the script's Visible does not show it")
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: true)])
+        XCTAssertTrue(Self.deckLibraryShown(runtime))
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: false)])
+        XCTAssertFalse(Self.deckLibraryShown(runtime), "hidden: the override does not hold it shown")
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 0)
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: true)])
+        XCTAssertTrue(Self.deckLibraryShown(runtime), "the next show reopens it")
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
+    }
+
+    /// Hiding the deck's library while another page is on turns nothing: the group's next page after
+    /// `Library` is `Other`, which the toggle must not select.
+    @MainActor
+    func testHidingAnInactiveDeckLibraryPageTurnsNothing() throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(thirdPage: true), player: .probe)
+        runtime.showPage("Pages", 2)
+        runtime.setVisible([], decks: [(site: "Library", pages: [], visible: false)])
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 2, "Other stays on")
+        XCTAssertFalse(Self.deckLibraryShown(runtime))
+    }
+
+    /// A library on a page nested in another tabbed group's page: showing it turns the outer page too
+    /// (`Outer`'s `Browse`), and hiding it leaves the outer page on.
+    @MainActor
+    func testNestedDeckLibraryPageTurnsItsAncestorPages() throws {
+        let main = """
+        <layout><items><item class="LayoutTabbedGroup" name="Outer"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playlists"><controls></controls></item>
+            <item class="LayoutContainer" name="Browse"><items>
+              <item class="LayoutTabbedGroup" name="Inner"><properties><property name="Alignment" value="laClient"/></properties>
+                <items><item class="LayoutContainer" name="Tracks"><controls></controls></item>
+                  <item class="LayoutContainer" name="Library"><controls><control name="Table" link="MLTable"/></controls></item></items>
+              </item></items></item></items>
+        </item></items></layout>
+        """
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "Library")
+        XCTAssertEqual(pages, ["Browse"])
+        XCTAssertFalse(Self.deckLibraryShown(runtime), "Outer is on Playlists")
+        runtime.setVisible([], decks: [(site: "Library", pages: ["Browse"], visible: true)])
+        XCTAssertEqual(runtime.flow.activePage("Outer"), 1, "the outer page turns to Browse")
+        XCTAssertEqual(runtime.flow.activePage("Inner"), 1)
+        XCTAssertTrue(AIMPSkinSurfaceSource.deck(site: "Library", pages: ["Browse"]).isShown(runtime.flow))
+        runtime.setVisible([], decks: [(site: "Library", pages: ["Browse"], visible: false)])
+        XCTAssertEqual(runtime.flow.activePage("Inner"), 0)
+        XCTAssertEqual(runtime.flow.activePage("Outer"), 1, "hiding leaves the outer page")
+        XCTAssertFalse(AIMPSkinSurfaceSource.deck(site: "Library", pages: ["Browse"]).isShown(runtime.flow))
+    }
+
+    /// A deck playlist on a tabbed page (Hitachi DA-1000's `PlaylistFrame` on `PL_Container`, the second
+    /// of its pages) carries no pages to turn: AIMP 5.40 opens Hitachi on its CD page with a playlist
+    /// playing, so showing the playlist must not turn the group to it.
+    func testADeckPlaylistOnATabbedPageTurnsNoPages() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Size" value="200,100"/></properties>
+          <items><item class="LayoutTabbedGroup" name="Multi"><properties><property name="Alignment" value="laClient"/></properties>
+            <items><item class="LayoutContainer" name="CD"/><item class="LayoutContainer" name="PL"><items>
+              <item class="LayoutContainer" name="PlaylistFrame"><controls><control name="List" link="Playlist"/></controls></item>
+            </items></item></items></item></items>
+        </item></items></layout>
+        """
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.playlist, flow: try Self.flow(skin)) else {
+            return XCTFail("the deck's playlist")
+        }
+        XCTAssertEqual(site, "PlaylistFrame")
+        XCTAssertEqual(pages, [])
     }
 }
