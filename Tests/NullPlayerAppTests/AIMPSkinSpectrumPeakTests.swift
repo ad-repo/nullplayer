@@ -49,10 +49,23 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         let spec = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, peakColor: .argb(0xFFFF_FFFF))
         let rect = CGRect(x: 0, y: 0, width: 19, height: 10)
         let bar = AIMPSkinPainter.columnRect(1, of: spec, level: 0.5, in: rect, width: 4, lit: false)
-        XCTAssertEqual(AIMPSkinPainter.peakLine(over: bar, hangs: false), CGRect(x: 5, y: 4, width: 4, height: 1))
+        XCTAssertEqual(AIMPSkinPainter.peakLine(over: bar, hangs: false, within: rect), CGRect(x: 5, y: 4, width: 4, height: 1))
         let hanging = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, hangs: true,
                                                 peakColor: .argb(0xFFFF_FFFF))
         let hangingBar = AIMPSkinPainter.columnRect(1, of: hanging, level: 0.5, in: rect, width: 4, lit: false)
-        XCTAssertEqual(AIMPSkinPainter.peakLine(over: hangingBar, hangs: true), CGRect(x: 5, y: 5, width: 4, height: 1))
+        XCTAssertEqual(AIMPSkinPainter.peakLine(over: hangingBar, hangs: true, within: rect), CGRect(x: 5, y: 5, width: 4, height: 1))
+    }
+
+    /// A full-height peak lies on the spectrum's own edge, never outside it: over the top of a full bar it
+    /// sits on the rect's top row, and hanging from the top it sits on the rect's bottom row.
+    func testAFullHeightPeakStaysInsideTheSpectrum() {
+        let spec = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, peakColor: .argb(0xFFFF_FFFF))
+        let rect = CGRect(x: 0, y: 10, width: 19, height: 10)
+        let bar = AIMPSkinPainter.columnRect(1, of: spec, level: 1, in: rect, width: 4, lit: false)
+        XCTAssertEqual(AIMPSkinPainter.peakLine(over: bar, hangs: false, within: rect), CGRect(x: 5, y: 10, width: 4, height: 1))
+        let hanging = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, hangs: true,
+                                                peakColor: .argb(0xFFFF_FFFF))
+        let hangingBar = AIMPSkinPainter.columnRect(1, of: hanging, level: 1, in: rect, width: 4, lit: false)
+        XCTAssertEqual(AIMPSkinPainter.peakLine(over: hangingBar, hangs: true, within: rect), CGRect(x: 5, y: 19, width: 4, height: 1))
     }
 }

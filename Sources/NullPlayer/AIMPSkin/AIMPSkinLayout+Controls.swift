@@ -97,6 +97,11 @@ extension AIMPSkinLayout {
         if case .spectrum(let spectrum) = control.kind, spectrum.peakColor != nil {
             layoutPeaks(spectrum, id: control.id, height: rect.height, into: &gauges)
         }
+        // A visualization in spectrum mode draws its spectrum in the box's inset (`AIMPSkinPainter`), its peaks with it.
+        if case .visualization(let spectrum, _) = control.kind, spectrum.peakColor != nil, flow.state.script.visualMode == .spectrum {
+            let inset = AIMPSkinPainter.visualizationSpectrumInset * 2
+            layoutPeaks(spectrum, id: control.id, height: rect.height - inset, into: &gauges)
+        }
         var made = Control(control: control, image: image, placed: placed, rect: rect, cut: cut, look: look, targets: targets,
                            hint: flow.hint(control), gauges: gauges,
                            // What a control holds draws within it, as AIMP clips a control's children
