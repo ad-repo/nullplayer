@@ -166,6 +166,7 @@ extension AIMPSkinControl.Tabs {
         isVertical = props["VerticalLayout"]?.reference == "True"
         offsets = AIMPSkinImage.Margins(options["TextOffsetsActive"]?.reference)
         alignment = options["TextAlignment"]?.reference.map { AIMPSkinTextAlign($0) ?? .left } ?? .center
+        rowOffsets = AIMPSkinImage.Margins(props["TabsOffset"]?.reference)
     }
 }
 

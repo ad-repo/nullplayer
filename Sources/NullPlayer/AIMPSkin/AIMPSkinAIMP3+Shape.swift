@@ -318,7 +318,8 @@ extension AIMPSkinAIMP3 {
                                              activeFont: font("ActiveTab"), playingFont: font("PlayingActiveTab"),
                                              isVertical: tabSettings["VerticalLayout"] == "1",
                                              offsets: AIMPSkinImage.Margins(tabSettings["ActiveTabTextOffset"]),
-                                             alignment: tabSettings["TextAlignment"] == "2" ? .center : .left)
+                                             alignment: tabSettings["TextAlignment"] == "2" ? .center : .left,
+                                             rowOffsets: nil) // placed by `TabsOffset` above
             return spec
         }
     }
