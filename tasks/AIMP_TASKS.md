@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **178**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **179**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -34,19 +34,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
-    Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body
-    colour are done). The window: NullPlayer was taller, not shorter (2× px, AIMP 5.40 against
-    NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
-    SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
-    playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
-    AIMP 2 skins. **Done:** the playlist's floor is `AIMPSkinDialect.playlistMinimum` (54 px, one group
-    and one track; the list keeps no room for rows). At 1x: Yellow 320 (AIMP 320, live 349×320 on the
-    app), T-Black 299 (AIMP 297), Dark night 458 (unchanged, pairing `same`). **Still open:** EuphoriaLux
-    v1.0 347 against AIMP 310, 37 px still too tall, not traced; T-Black's list paints `#7c7c7c`, its
-    `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
-    traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
-    AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -133,6 +120,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
+
+178. **Clicking 50daysS v2.11's scrolling title does not open File Info** (maintainer report,
+    2026-12-19). In other AIMP skins a click on the track-info area opens NullPlayer's File Info sheet
+    (A36). On 50daysS v2.11 (`.acs`) it opens nothing. Its `main.ini` places the scrolling line as
+    `Infobar` and a separate `FileInfo` key (`FileInfo.bmp`), both on `MAIN`. The AIMP 2/3.0 reader
+    gives `fileinfo` the File Info action (`AIMPSkinAIMP3+Objects.swift`, `actions`) and `infobar` none.
+    Not measured: what AIMP 5.40 does on a click on 50daysS's `Infobar`, and which element the other
+    skins' clicks hit. **Done when** AIMP 5.40 under Wine is clicked on 50daysS v2.11's scrolling line
+    and its `FileInfo` key, and NullPlayer does the same for each, checked on screen.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,

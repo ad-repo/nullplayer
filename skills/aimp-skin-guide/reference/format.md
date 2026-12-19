@@ -145,7 +145,9 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
 turns `main.ini` into AIMP 3.0's `Object`s and a typed layout (`AIMPSkinAIMP3.Layout`, no AIMP 3.0
 document between), which AIMP 3.0's `Shape` and `Build` read into the model. Its list is AIMP 5.40's
 (group headers, two-line tracks, the skin's own list colours), opened at one group and one track's
-height (`AIMPSkinDialect.playlistMinimum`, 54 px, measured on Yellow v1.1, T-Black and EuphoriaLux v1.0);
+height (`AIMPSkinDialect.playlistMinimum`, 54 px, measured on Yellow v1.1, T-Black and EuphoriaLux v1.0;
+82 of the 161 paired skins open within 3 px of AIMP, and the list room AIMP adds on the rest follows
+nothing in the skin's files, A134);
 an equalizer the layout leaves out is a window of its own (`EquaForm`).
 Version 3 (124 of the catalog's 166) leaves the header's name empty and credits it in `main.ini`'s
 `[FILE]`; one package (version `0x20`, Dark Lagoon) is scrambled and stays `AM0011`.
@@ -159,7 +161,8 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   `SRINFO` borrows `BRINFO`'s) are 13 glyphs as AIMP 3's. The equalizer's bands share
   `AIMPSlider9`'s picture when they have none.
 - **Panels.** An object's `[Parents]` value is its panel: `MAIN` is `MainClient` over `BottomDock`
-  (two stacked states, the second docked to the playlist), `EQ` is `MainEquaFrame` (version 2:
+  (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
+  `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame` (version 2:
   `Client`), `TOP`/`BTM` the playlist's `TopPanel`/`BottomPanel`, `ContainerN` a skin's own panel
   (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`/`TCINFO` (tray),
   `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over

@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A133.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A135.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
 A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). Check this file before reusing any number: the live
@@ -1569,6 +1569,39 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
       shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
       `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
+
+- **A134. Row 79, AIMP 2 windows at AIMP 5.40's size** (2026-12-19, PR #1080, refs #1042): the playlist's
+  170-px floor, on the premise AIMP 5.40 does not open AIMP 2 skins, is `AIMPSkinDialect.playlistMinimum`
+  54 px with no room for rows, and the docked `BottomDock` keeps its own width (Hameleon All-In-One and its
+  Playlist Tabs version 624 → 634, AIMP's). At 1x, against the 2026-12-11 pairing: Yellow v1.1 320 (AIMP
+  320), T-Black NRJ SeReG@ v1.0.1 299 (297), Dark night v1.0.1 458 (458); 82 of the 161 paired `.acs`
+  skins within 3 px (80 before Hameleon). `.acs4`/`.acs5` renders byte-identical throughout.
+  Closed on what the evidence settles; the rest is not derivable from the skin, measured as follows.
+  AIMP 5.40 opens an AIMP 2 window at a fixed size: its bottom edge does not drag (BW Minimal v1.2,
+  EuphoriaLux v1.0, A700 v1.0; captures in the session scratchpad `obs79*`), and neither its `AIMP.ini`
+  nor the skin's `Profile/Skins/<skin>.ini` stores a size. With no floor NullPlayer matches 84 of 161
+  (AIMP adds no list room on 70) but loses Yellow (266) and T-Black (288), so 54 stays. On the other 91,
+  AIMP's added list room D (mean 31 px) matches no value in the skin's own files: the best, `PlsLBrdr.bmp`'s
+  height, fits 33 of 91, and formulas over the playlist keys no better. AIMP's own conversion of each skin
+  (`Profile/Skins/<skin>.acs5`), laid out by NullPlayer's `.acs5` reader with the playlist docked, matches
+  8 of 161. So EuphoriaLux v1.0 stays 347 against 310, and A700 v1.0 231 against 475. T-Black's list body:
+  AIMP paints `SBK` (#696969) where NullPlayer paints the skin's flat `PlaylistWallpaper.bmp` (#7c7c7c);
+  across the 46 paired skins with a wallpaper AIMP shows the wallpaper on about 9 and `SBK` on about 9, and
+  no key separates them, so it is not changed for one skin. Verbatim:
+
+  79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+      Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body
+      colour are done). The window: NullPlayer was taller, not shorter (2× px, AIMP 5.40 against
+      NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
+      SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
+      playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
+      AIMP 2 skins. **Done:** the playlist's floor is `AIMPSkinDialect.playlistMinimum` (54 px, one group
+      and one track; the list keeps no room for rows). At 1x: Yellow 320 (AIMP 320, live 349×320 on the
+      app), T-Black 299 (AIMP 297), Dark night 458 (unchanged, pairing `same`). **Still open:** EuphoriaLux
+      v1.0 347 against AIMP 310, 37 px still too tall, not traced; T-Black's list paints `#7c7c7c`, its
+      `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
+      traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
+      AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 
 ## Context moved out of the live backlog (2026-12-18)
 
