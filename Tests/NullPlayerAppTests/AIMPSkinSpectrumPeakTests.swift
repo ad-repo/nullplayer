@@ -25,6 +25,38 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         XCTAssertEqual(unnamed.peakColor, .argb(0xFFFF_FFFF), "without PeakColor the lines are white")
     }
 
+    /// A `SpectrumDisplay`'s `Source` as the markup reader takes it (7themes: `ssLeft` and `ssRight`).
+    private func source(_ properties: String) throws -> AIMPControlClass.Spectrum.Source {
+        let node = try AIMPTestProject.node(#"<control class="SpectrumDisplay" name="S"><properties>\#(properties)</properties></control>"#)
+        let kind = AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:],
+                                    dialect: AIMPSkinDialect(delphiColors: false, delphiFlatColors: true))
+        guard case .spectrum(let spectrum) = kind else { throw AIMPSkinTestFixtures.Missing(name: "SpectrumDisplay") }
+        return spectrum.source
+    }
+
+    func testSourceNamesOneChannelAndAbsentIsTheMix() throws {
+        XCTAssertEqual(try source(#"<property name="Source" value="ssLeft"/>"#), .left)
+        XCTAssertEqual(try source(#"<property name="Source" value="ssRight"/>"#), .right)
+        XCTAssertEqual(try source(#"<property name="Source" value="ssBoth"/>"#), .mix, "any other value is the mix")
+        XCTAssertEqual(try source(""), .mix, "absent is the mix")
+    }
+
+    /// Gauges ease per second, not per tick: after 1 s at 30 ticks or at 60 they stand at the same level.
+    func testGaugeEasingAfterASecondIsTheSameAt30And60Ticks() {
+        let id = AIMPSkinControl.ID(value: 3).peak(5)
+        let fall = AIMPSkinPainter.peakFallStep(height: 45)
+        func after(ticks: Int) -> Double {
+            var gauges = AIMPSkinGauges()
+            gauges.ease([id: .init(value: 1, up: 1, down: fall)], playing: true, clock: 0)
+            for tick in 1...ticks {
+                gauges.ease([id: .init(value: 0, up: 1, down: fall)], playing: true, clock: Double(tick) / Double(ticks))
+            }
+            return gauges.levels[id] ?? -1
+        }
+        XCTAssertEqual(after(ticks: 30), after(ticks: 60), accuracy: 1e-9)
+        XCTAssertEqual(after(ticks: 60), 1 - 30 * fall, accuracy: 1e-9, "a second's fall, whatever the tick rate")
+    }
+
     /// The peak line over a bar rises with it at once and falls at `peakFall` skin pixels a second: on a
     /// 45-px display, a gauge whose value drops from full eases down by that share a thirtieth of a second.
     func testAPeakFallsAtThePainterSpeedAfterItsBarDrops() {

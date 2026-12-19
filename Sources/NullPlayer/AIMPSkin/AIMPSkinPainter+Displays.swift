@@ -268,7 +268,7 @@ extension AIMPSkinPainter {
     /// spectrum, in the control's `Color` (a light default when it names none), with its peak lines
     /// (`peakColor`) over them.
     func drawSpectrum(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect) {
-        let levels = host.feedback.spectrum
+        let levels = host.feedback.bands(for: spectrum.source)
         guard !levels.isEmpty, rect.width > 0, rect.height > 0 else { return }
         let columns = spectrum.columns, indent = spectrum.indent
         let width = (rect.width - indent * CGFloat(columns - 1)) / CGFloat(columns)
@@ -298,7 +298,7 @@ extension AIMPSkinPainter {
     private func drawPeakLines(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect, width: CGFloat) {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
-        let levels = host.feedback.spectrum
+        let levels = host.feedback.bands(for: spectrum.source)
         // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, row 150).
         let marker = image(spectrum.peakLimits)?.frame(0).flatMap(Self.peakCell)
         let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness

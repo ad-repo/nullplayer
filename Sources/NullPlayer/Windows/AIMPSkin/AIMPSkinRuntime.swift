@@ -23,10 +23,10 @@ final class AIMPSkinRuntime {
     /// What `view`'s frame reads at `clock`: the player, with the skin's meters and the window's
     /// pointer, gauges and last frame's measurements.
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
-        let spectrum = spectrumOverride ?? analyzer.bands(at: clock)
-        if hasSpectrogram { spectrogram.record(spectrum, at: clock) }
-        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectrum,
-                                             spectrogram: spectrogram,
+        let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) } ?? analyzer.bands(at: clock)
+        if hasSpectrogram { spectrogram.record(spectra.mix, at: clock) }
+        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectra.mix,
+                                             spectrumLeft: spectra.left, spectrumRight: spectra.right, spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
                                              gaugeLevels: gaugesBy[ObjectIdentifier(view)]?.levels ?? [:]))
@@ -339,9 +339,12 @@ final class AIMPSkinRuntime {
     // MARK: - The clock
 
     /// The one clock every window of the skin runs on: 30 frames a second while playing and on
-    /// screen; nothing otherwise, where a change runs a single tick instead, and a skin timer
+    /// screen, 60 while a spectrum is shown (AIMP 5.40 draws 36.5 spectrum frames a second, row 150);
+    /// nothing otherwise, where a change runs a single tick instead, and a skin timer
     /// due wakes it (`wakeForTimers`).
     private var clock: Timer?
+    /// The interval `clock` was made at, nil while it is stopped.
+    private var clockInterval: TimeInterval?
     /// The wake-up for the next skin timer due while the clock is stopped.
     private var timerWake: Timer?
     /// Set while a tick's scripts' changes are taken: the state they settle is drawn by that tick.
@@ -366,8 +369,10 @@ final class AIMPSkinRuntime {
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
-        analyzer.setNeeded(seen && player.playState == .playing && hasSpectrum)
-        guard wanted != (clock != nil) else {
+        let spectrumShown = seen && player.playState == .playing && hasSpectrum
+        analyzer.setNeeded(spectrumShown)
+        let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30
+        guard wanted != (clock != nil) || (wanted && interval != clockInterval) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.
             if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
@@ -380,13 +385,14 @@ final class AIMPSkinRuntime {
         }
         clock?.invalidate()
         clock = nil
+        clockInterval = wanted ? interval : nil
         timerWake?.invalidate()
         timerWake = nil
         if wanted {
             // In the common modes, so it keeps running while a button is held: AppKit tracks a held
             // mouse in its event-tracking mode, where a default-mode timer waits, and the skin's own
             // timers run here (Sony TC-RX80's REW/FF seek every 100 ms while held).
-            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }
             RunLoop.main.add(timer, forMode: .common)

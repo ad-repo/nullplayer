@@ -18,24 +18,42 @@ import QuartzCore
 /// **Consumer gating.** The tap is registered only while an AIMP window with a spectrum is seen and
 /// playing (`AIMPSkinRuntime.updateClock`), so a skin that shows no spectrum pays nothing.
 ///
-/// The calibration constants below are provisional until they are measured against AIMP 5.40 under
-/// Wine (row 150); the mapping and the easing are what the tests pin.
+/// The calibration constants below except `silenceTimeout` are measured against AIMP 5.40 (row 150);
+/// the mapping and the easing are what the tests pin.
 final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-thread state
+    /// The three band sets of one update: the mono mix and each channel alone (`Source`).
+    struct Spectra: Sendable {
+        var mix: [Double]
+        var left: [Double]
+        var right: [Double]
+
+        static let silent = Spectra(mix: silentBands, left: silentBands, right: silentBands)
+
+        subscript(source: AIMPControlClass.Spectrum.Source) -> [Double] {
+            switch source {
+            case .mix: return mix
+            case .left: return left
+            case .right: return right
+            }
+        }
+    }
+
     /// Bands across the frequency range, log-spaced; the painter groups them into columns.
     static let bandCount = 128
-    /// The frequency range the bands cover. Below 20 Hz is inaudible; the top is the CD ceiling.
-    static let lowestHz = 20.0
-    static let highestHz = 20_000.0
-    /// The dB window a band's level is mapped across: `floorDB` is 0, `ceilingDB` is 1. Provisional,
-    /// until calibrated against AIMP 5.40 (row 150).
+    /// The frequency range the bands cover. Measured against AIMP 5.40 on 7themes playing
+    /// `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
+    static let lowestHz = 60.0
+    static let highestHz = 16_000.0
+    /// The dB window a band's level is mapped across: `floorDB` is 0, `ceilingDB` is 1. Measured against
+    /// AIMP 5.40 on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
     static let floorDB = -72.0
     static let ceilingDB = 0.0
-    /// How fast a band rises toward a louder value, in full scale per second.
-    /// Provisional, until calibrated against AIMP 5.40 (row 150).
-    static let attackPerSecond = 6.0
-    /// How fast a band falls toward a quieter value, in full scale per second.
-    /// Provisional, until calibrated against AIMP 5.40 (row 150).
-    static let decayPerSecond = 1.5
+    /// How fast a band rises toward a louder value, in full scale per second. Measured against AIMP 5.40
+    /// on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
+    static let attackPerSecond = 12.0
+    /// How fast a band falls toward a quieter value, in full scale per second. Measured against AIMP 5.40
+    /// on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
+    static let decayPerSecond = 2.3
     /// How long the last buffer is honoured before the bands fall to silence (a paused or stalled
     /// tap). Provisional, until calibrated against AIMP 5.40 (row 150).
     static let silenceTimeout = 0.25
@@ -52,11 +70,11 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     private var pending: (left: [Float], right: [Float], sampleRate: Double)?
     private var analyzing = false
     private var arrival: TimeInterval?
-    private var targets = AIMPSkinAnalyzer.silentBands
+    private var targets = Spectra.silent
 
     /// Main thread only.
     private var observer: NSObjectProtocol?
-    private var eased = AIMPSkinAnalyzer.silentBands
+    private var eased = Spectra.silent
     private var lastRead: TimeInterval?
 
     deinit { setNeeded(false) }
@@ -82,19 +100,20 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
                 running = false
                 pending = nil
                 arrival = nil
-                targets = Self.silentBands
+                targets = Spectra.silent
             }
             if let observer { NotificationCenter.default.removeObserver(observer) }
             observer = nil
             WindowManager.shared.audioEngine.removeFullStereoConsumer(consumerID)
-            eased = Self.silentBands
+            eased = Spectra.silent
             lastRead = nil
         }
     }
 
-    /// The levels to draw at `now`, each 0…1, lowest frequency first. Eased by the time since the
-    /// last read, so reads at 30 or 60 a second move the bars at the same speed. Main thread only.
-    func bands(at now: TimeInterval) -> [Double] {
+    /// The levels to draw at `now`, each 0…1, lowest frequency first, for the mix and each channel.
+    /// Eased by the time since the last read, so reads at 30 or 60 a second move the bars at the same
+    /// speed. Main thread only.
+    func bands(at now: TimeInterval) -> Spectra {
         lock.lock()
         let arrived = arrival
         let published = targets
@@ -102,7 +121,10 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
         let silent = arrived.map { now - $0 >= Self.silenceTimeout } ?? true
         let elapsed = lastRead.map { max(0, now - $0) } ?? 0
         lastRead = now
-        Self.advance(&eased, toward: silent ? Self.silentBands : published, by: elapsed)
+        let target = silent ? Spectra.silent : published
+        Self.advance(&eased.mix, toward: target.mix, by: elapsed)
+        Self.advance(&eased.left, toward: target.left, by: elapsed)
+        Self.advance(&eased.right, toward: target.right, by: elapsed)
         return eased
     }
 
@@ -141,11 +163,15 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
 
     // MARK: - Pure mapping (testable without audio)
 
-    /// The levels for one buffer: `fft` over its newest frames as a mono mix, mapped to bands. Silence
-    /// when the buffer holds no frames.
-    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: PCMSpectrum) -> [Double] {
-        guard let magnitudes = fft.magnitudes(left: left, right: right) else { return silentBands }
-        return levels(fromMagnitudes: magnitudes, sampleRate: sampleRate)
+    /// The three band sets for one buffer: the mono mix, the left channel alone and the right alone, each
+    /// `fft` over the buffer's newest frames. Silence where a set has no frames.
+    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: PCMSpectrum) -> Spectra {
+        func bandsOf(_ magnitudes: [Float]?) -> [Double] {
+            magnitudes.map { levels(fromMagnitudes: $0, sampleRate: sampleRate) } ?? silentBands
+        }
+        return Spectra(mix: bandsOf(fft.magnitudes(left: left, right: right)),
+                       left: bandsOf(fft.magnitudes(left: left, right: [])),
+                       right: bandsOf(fft.magnitudes(left: right, right: [])))
     }
 
     /// The centre frequency of band `band`, log-spaced across `lowestHz`…`highestHz`.

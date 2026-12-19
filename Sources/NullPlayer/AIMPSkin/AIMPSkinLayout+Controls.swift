@@ -649,7 +649,7 @@ extension AIMPSkinLayout {
     /// thirtieth of a second, so the value is the bar and the down speed is the fall.
     private func layoutPeaks(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, height: CGFloat,
                              into gauges: inout [AIMPSkinControl.ID: AIMPSkinGauges.Gauge]) {
-        let levels = flow.host.feedback.spectrum
+        let levels = flow.host.feedback.bands(for: spectrum.source)
         let fall = AIMPSkinPainter.peakFallStep(height: height)
         for column in 0..<spectrum.columns {
             gauges[id.peak(column)] = AIMPSkinGauges.Gauge(value: AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), up: 1, down: fall,

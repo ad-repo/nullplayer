@@ -79,6 +79,27 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
         XCTAssertGreaterThan(spread, 0.02, "mid-range bands are a plateau (std \(spread))")
     }
 
+    /// The measured constants (AIMP 5.40, 7themes, 2026-12-19): a fit correlating 0.965 with them.
+    func testMeasuredConstants() {
+        XCTAssertEqual(AIMPSkinAnalyzer.lowestHz, 60)
+        XCTAssertEqual(AIMPSkinAnalyzer.highestHz, 16_000)
+        XCTAssertEqual(AIMPSkinAnalyzer.floorDB, -72)
+        XCTAssertEqual(AIMPSkinAnalyzer.ceilingDB, 0)
+        XCTAssertEqual(AIMPSkinAnalyzer.attackPerSecond, 12)
+        XCTAssertEqual(AIMPSkinAnalyzer.decayPerSecond, 2.3)
+    }
+
+    /// A left-only sine lights the left set and the mix, and leaves the right set dark.
+    func testALeftOnlySineLightsTheLeftSetNotTheRight() {
+        let silence = [Float](repeating: 0, count: PCMSpectrum.fftSize)
+        let bands = AIMPSkinAnalyzer.bands(left: sine(hz: 1_000, amplitude: 0.5), right: silence,
+                                           sampleRate: sampleRate, fft: PCMSpectrum())
+        let lit = band(containing: 1_000)
+        XCTAssertGreaterThan(bands.left[lit], 0.5, "the left set holds the 1 kHz band")
+        XCTAssertGreaterThan(bands.mix[lit], 0.5, "the mix holds it too")
+        XCTAssertLessThan(bands.right.max() ?? 0, 0.01, "the right set stays dark")
+    }
+
     func testSilenceGivesZeros() {
         let levels = levels(for: [Float](repeating: 0, count: PCMSpectrum.fftSize))
         XCTAssertTrue(levels.allSatisfy { $0 == 0 })
