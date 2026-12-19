@@ -213,9 +213,9 @@ extension AIMPSkinLayout {
             // AIMP's two lines a track, a header over each group.
             let metrics = AIMPSkinPlaylistMetrics(style)
             let group = { (position: Int) in tracks[shown[position]].group }
-            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height,
+            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height, metrics: metrics,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in
-                let starts = !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
+                let starts = AIMPSkinPlaylistMetrics.opensGroup(group, at: position)
                 return (starts ? metrics.header : 0, metrics.item)
             }
             // Each header in view totals its own run of rows, not every group of its name.

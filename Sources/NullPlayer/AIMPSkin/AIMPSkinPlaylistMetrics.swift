@@ -3,7 +3,7 @@ import CoreGraphics
 /// The playlist's vertical measures, which its layout (`AIMPSkinLayout.Rows`) and its painter both
 /// read: AIMP's row is 4 px, the title's line, 2 px, the details' line and 2 px; a group's header band
 /// is its font and 13 px.
-struct AIMPSkinPlaylistMetrics {
+struct AIMPSkinPlaylistMetrics: Equatable {
     static let above: CGFloat = 4
     static let between: CGFloat = 2
     static let below: CGFloat = 2
@@ -13,10 +13,20 @@ struct AIMPSkinPlaylistMetrics {
     let item: CGFloat
     let header: CGFloat
 
+    init(item: CGFloat, header: CGFloat) { (self.item, self.header) = (item, header) }
+
     init(_ style: AIMPSkinControl.Playlist) {
         let line = CGFloat(style.fonts[.normal]?.height ?? 13)
-        item = Self.above + line + Self.between + CGFloat(style.detailFonts[.normal]?.height ?? 11) + Self.below
-        header = CGFloat(style.headerFont.height) + Self.headerPadding
+        self.init(item: Self.above + line + Self.between + CGFloat(style.detailFonts[.normal]?.height ?? 11) + Self.below,
+                  header: CGFloat(style.headerFont.height) + Self.headerPadding)
+    }
+
+    /// A row's band: its header's when its group opens there, and its track's.
+    func band(opensGroup: Bool) -> CGFloat { (opensGroup ? header : 0) + item }
+
+    /// Whether the row at `position` opens a group (its header band lies over it). `group` names each row's group.
+    static func opensGroup(_ group: (Int) -> String, at position: Int) -> Bool {
+        !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
     }
 
     /// The middle of a row's title line, the row at `top`, its title font `line` tall.
@@ -24,4 +34,12 @@ struct AIMPSkinPlaylistMetrics {
 
     /// The middle of its details line, under the title.
     static func detailsMiddle(top: CGFloat, line: CGFloat, detail: CGFloat) -> CGFloat { top + above + line + between + detail / 2 }
+}
+
+/// The playlist as its last frame drew it: how many rows showed, the room they had and their measures.
+/// A follow to a playing row needs the last two to place it among the headers (`AIMPSkinRuntime`).
+struct AIMPSkinPlaylistViewport: Equatable {
+    let rows: Int
+    let room: CGFloat
+    let metrics: AIMPSkinPlaylistMetrics
 }

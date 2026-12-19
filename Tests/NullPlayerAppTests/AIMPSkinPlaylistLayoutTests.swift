@@ -8,7 +8,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
     /// picks no track.
     func testRowsCarryTheirGroupsHeaders() {
         let groups = ["a", "a", "b", "b", "b"]
-        let rows = AIMPSkinLayout.Rows(top: 0, count: groups.count, room: 100) { row in
+        let rows = AIMPSkinLayout.Rows(top: 0, count: groups.count, room: 100, metrics: .init(item: 0, header: 0)) { row in
             (row == 0 || groups[row] != groups[row - 1] ? 20 : 0, 30)
         }
         XCTAssertEqual(rows.slots.map(\.top), [0, 50, 80])
@@ -22,7 +22,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
 
     /// Scrolled past the end, the list stops where its last row shows at the bottom.
     func testRowsStopAtTheLastRow() {
-        let rows = AIMPSkinLayout.Rows(top: 10, count: 5, room: 70) { _ in (0, 30) }
+        let rows = AIMPSkinLayout.Rows(top: 10, count: 5, room: 70, metrics: .init(item: 0, header: 0)) { _ in (0, 30) }
         XCTAssertEqual(rows.first, 3)
         XCTAssertEqual(rows.slots.map(\.row), [3, 4])
     }
@@ -30,10 +30,10 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
     /// The last row that can be at the top is where the last rows fit at the bottom, not the count
     /// less the rows in view at the top: a header band on the last track lets one row fewer show.
     func testRowsKnowTheLastRowThatCanBeAtTheTop() {
-        let rows = AIMPSkinLayout.Rows(top: 0, count: 10, room: 30) { row in (row == 9 ? 10 : 0, 10) }
+        let rows = AIMPSkinLayout.Rows(top: 0, count: 10, room: 30, metrics: .init(item: 0, header: 0)) { row in (row == 9 ? 10 : 0, 10) }
         XCTAssertEqual(rows.visible, 3)
         XCTAssertEqual(rows.lastTop, 8, "rows 8 and 9 (its header and itself) fill the 30 px")
-        XCTAssertEqual(AIMPSkinLayout.Rows(top: 0, count: 2, room: 30) { _ in (0, 10) }.lastTop, 0, "all in view")
+        XCTAssertEqual(AIMPSkinLayout.Rows(top: 0, count: 2, room: 30, metrics: .init(item: 0, header: 0)) { _ in (0, 10) }.lastTop, 0, "all in view")
     }
 
     /// AIMP's second line: `MP3 :: 22 kHz, 32 kbps, 614.13 KB`.

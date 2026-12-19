@@ -36,7 +36,7 @@ final class AIMPSkinMainView: NSView {
         _ = press.end()
         interaction = .init()
         // The new runtime hears its playlist's rows from the first frame, even as many as before.
-        playlistRowsShown = nil
+        playlistViewportShown = nil
         hasContent = false
         hasMeasured = false
         settledCanvas = nil
@@ -195,8 +195,8 @@ final class AIMPSkinMainView: NSView {
     private(set) lazy var search = AIMPSkinSearchField(view: self)
     /// The deck and the skin's other windows alike drag through `WindowManager` (docking, snapping).
     var drag = SkinnedWindowDrag()
-    /// How many rows the skin's playlist showed in the last frame (`AIMPSkinFrameFeedback.playlistRowsShown`).
-    var playlistRowsShown: Int?
+    /// The playlist's viewport as the last frame drew it (`AIMPSkinFrameFeedback.playlistRowsShown` takes its rows).
+    var playlistViewportShown: AIMPSkinPlaylistViewport?
     /// The pointer in skin pixels, and the named rects of the last frame, for `IsActive`;
     /// `hoverNames` is what the pointer was last over, to redraw only on a change.
     var pointer = AIMPSkinFrameFeedback.Pointer.outside
@@ -348,7 +348,7 @@ final class AIMPSkinMainView: NSView {
     private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) -> Bool {
         runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self, clock: clock)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
-        notePlaylistRows(feedback?.playlistRows)
+        notePlaylistViewport(feedback?.playlistViewport)
         let libraryMoved = noteLibraryArea(feedback?.libraryArea)
         runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
         return libraryMoved
@@ -422,12 +422,12 @@ final class AIMPSkinMainView: NSView {
         windowShadow.invalidateShape("redraw")
     }
 
-    /// The rows the skin's playlist has room for, as just drawn; a change redraws once more, as the
+    /// The playlist's rows, room and measures, as just drawn; a change redraws once more, as the
     /// scroll bar's visibility follows it.
-    private func notePlaylistRows(_ rows: Int?) {
-        guard let rows, rows != playlistRowsShown else { return }
-        playlistRowsShown = rows
-        runtime?.notePlaylistRows(rows)
+    private func notePlaylistViewport(_ viewport: AIMPSkinPlaylistViewport?) {
+        guard let viewport, viewport != playlistViewportShown else { return }
+        playlistViewportShown = viewport
+        runtime?.notePlaylistViewport(viewport)
         requestRender()
     }
 
