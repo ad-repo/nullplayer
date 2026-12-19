@@ -9,8 +9,8 @@ enum AIMPSkinSurfaceSource {
     /// unit, an AIMP 3.0 skin's floating `EqualizerFrame`); a library only docked.
     case forms([AIMPSkin.Companion])
     /// The main form draws it itself. `site` is the item that holds it and the skin's key shows
-    /// and hides (an AIMP 3.0 deck's `PlaylistFrame` dock site: Crysis 2 Nanosuite); nil where
-    /// it is always there (CyberLink PowerPlayer's list).
+    /// and hides (an AIMP 3.0 deck's `PlaylistFrame` dock site: Crysis 2 Nanosuite; FUi's `Library`
+    /// page); nil where it is always there (CyberLink PowerPlayer's list).
     case deck(site: String?)
     /// The skin draws none: NullPlayer's window serves.
     case none
@@ -27,9 +27,11 @@ enum AIMPSkinSurfaceSource {
             self = Self.deckPlaylist(skin).map { .deck(site: $0) } ?? .none
         // A library form is the skin's only while it is docked in the deck now (it never opens a window
         // of its own, `AIMPSkin`): undocked, by its site or a script's `Undock`, NullPlayer's window serves.
+        // With none, the deck's own library lists, on the tabbed page that holds them (FUi's `Library`).
         case .library:
             let own = skin.companions(.library).filter { flow.isDocked($0.name) }
-            self = own.isEmpty ? .none : .forms(own)
+            if !own.isEmpty { self = .forms(own); return }
+            self = Self.deckLibrary(skin).map { .deck(site: $0) } ?? .none
         // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
         // to show, NullPlayer's window beside them.
         case .equalizer:
@@ -64,9 +66,29 @@ enum AIMPSkinSurfaceSource {
     /// the item named `PlaylistFrame` that holds it where there is one, `.some(nil)` where the list
     /// has no such item around it; nil where the deck draws none.
     private static func deckPlaylist(_ skin: AIMPSkin) -> String?? {
+        deckSite(skin, isSite: { $0.caseInsensitiveCompare("PlaylistFrame") == .orderedSame }) {
+            if case .playlist = $0 { true } else { false }
+        }
+    }
+
+    /// Where the main form draws library lists of its own: `.some(page)`, the tabbed group's page that
+    /// holds them, whose `Visibility` the skin's library key turns (FUi's `Library`, beside its
+    /// `Playlists`); `.some(nil)` where they are always there; nil where the deck draws none.
+    private static func deckLibrary(_ skin: AIMPSkin) -> String?? {
+        deckSite(skin, isSite: { skin.index.tabOf[$0] != nil }) {
+            switch $0 {
+            case .libraryTree, .libraryTable: true
+            default: false
+            }
+        }
+    }
+
+    /// The first control in the main form `holds` passes: `.some(site)`, the innermost item around it
+    /// whose name `isSite` passes, or `.some(nil)`; nil where the deck has none.
+    private static func deckSite(_ skin: AIMPSkin, isSite: (String) -> Bool, holds: (AIMPControlClass) -> Bool) -> String?? {
         func find(_ item: AIMPSkinItem, site: String?) -> String?? {
-            let site = item.name?.caseInsensitiveCompare("PlaylistFrame") == .orderedSame ? item.name : site
-            if item.controls.contains(where: { if case .playlist = $0.kind { true } else { false } }) { return .some(site) }
+            let site = item.name.flatMap { isSite($0) ? $0 : nil } ?? site
+            if item.controls.contains(where: { holds($0.kind) }) { return .some(site) }
             for child in item.items { if let found = find(child, site: site) { return found } }
             return nil
         }

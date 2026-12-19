@@ -381,7 +381,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             // A deck that draws its playlist itself needs no window for it (CyberLink PowerPlayer); one
             // the skin's key hides (an AIMP 3.0 deck's dock site) is only ever opened, as a docked form.
             case .deck(let site):
-                if let site, open.contains(list) { shown.append((site, true)) }
+                if let site, open.contains(list) { showDeckSite(site, true) }
             case .none:
                 if open.contains(list), !list.isOpen { nativeOpens.append(list) }
             }
@@ -442,10 +442,22 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let open = toggle ? !isShowingSurface(surface) : true
         switch source(surface) {
         case .forms(let forms): runtime?.setVisible(forms.map { ($0.name, open) })
-        // The deck's own playlist: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
-        case .deck(let site): if let site { runtime?.setVisible(site, open) }
+        // The deck's own playlist or library: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
+        case .deck(let site): if let site { showDeckSite(site, open) }
         case .none: break
         }
+    }
+
+    /// Shows or hides the item in the deck that holds a surface. One that is a tabbed group's page (FUi's
+    /// `Library`) turns its group, as the skin's own page keys do: to it, or, hidden, to the group's
+    /// next page (`Playlists`), never to none; a page's `Visibility` set alone does not turn it.
+    private func showDeckSite(_ site: String, _ open: Bool) {
+        guard let runtime else { return }
+        let index = runtime.skin.index
+        guard let tab = index.tabOf[site], let count = index.groups[tab.group]?.count, count > 1 else {
+            return runtime.setVisible(site, open)
+        }
+        runtime.showPage(tab.group, open ? tab.index : (tab.index + 1) % count)
     }
 
     /// A playlist or library show waits for the first skin: until it is up, nothing says whether the

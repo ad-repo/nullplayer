@@ -95,4 +95,23 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         XCTAssertNotNil(skin.index.siteOf["MusicLibraryFrame"])
         XCTAssertTrue(try Self.flow(skin, after: Self.dock("Dock")).isDocked("MusicLibraryFrame"))
     }
+
+    /// FUi's library: lists in the deck itself, on a tabbed group's `Library` page beside `Playlists`.
+    /// The skin draws it there, on screen while that page shows: NullPlayer's window must not open
+    /// beside it, nor report it closed.
+    func testLibraryListsOnADeckPageAreTheDecks() throws {
+        let page = { (name: String, controls: String) in
+            #"<item class="LayoutContainer" name="\#(name)"><controls>\#(controls)</controls></item>"#
+        }
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Size" value="200,100"/></properties>
+          <items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+            <items>\(page("Playlists", ""))\(page("Library", #"<control name="Table" link="MLTable"/>"#))</items></item></items>
+        </item></items></layout>
+        """
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        let flow = try Self.flow(skin)
+        guard case .deck(let site) = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "Library")
+    }
 }
