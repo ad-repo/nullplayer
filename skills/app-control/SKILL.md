@@ -36,6 +36,10 @@ This has teeth:
   Both exist on this machine with divergent contents.
 - `NULLPLAYER_SKIN` and `NULLPLAYER_PLAY` are `#if DEBUG` only (`App/AppDelegate.swift:56,66`). A
   release or installed binary ignores them silently.
+- The debug build is not the speed users see. To compare how something *feels* (a spectrum's speed,
+  animation smoothness), build optimised with the hooks kept: `swift build -c release -Xswiftc -DDEBUG
+  --build-path .build-reldbg`; `aimp-skin-guide` harness § *Comparing a spectrum with AIMP's* has the
+  launch line and the framework link it needs.
 
 Two consequences, stated as facts:
 
