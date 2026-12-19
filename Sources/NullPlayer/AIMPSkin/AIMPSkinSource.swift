@@ -69,6 +69,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case stream
         case levelL, levelR
         case nightMode, shuffle, repeatAll, stayOnTop, muted, equalizerOn
+        /// The Mini Player's children pinned shown (`TrayControl.PinChildren`).
+        case miniPlayerPinned
         /// A value a knob moves, read by a display or another provider (`prvSpeed.Progress`,
         /// `prvTrueBass.Progress`, `prvEqualizer.Preamp`): the provider's 0–1 on AIMP's 0–100.
         case level(AIMPSkinProvider)
@@ -183,13 +185,23 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         // screen's width it keeps by `CurrentDPI / 96`, which read as 0 was a division by zero, and
         // Soot reads it of each of its forms, companions included (items by name).
         if pin == "CurrentDPI" { return .value(96) }
+        // The Mini Player's keys: its StayOnTop sets the player's, its PinChildren pins its bar, and its
+        // window is in use while it shows (Red House's shadow and frame drawn lit).
+        if source == AIMPFormRole.miniPlayerForm, names.items.contains(source) {
+            switch pin.lowercased() {
+            case "stayontop": return .player(.stayOnTop)
+            case "pinchildren": return .player(.miniPlayerPinned)
+            case "active": return .value(1)
+            default: break
+            }
+        }
         if names.items.contains(source), !listTotal {
             switch pin {
             case "Maximize": return .value(0)
             // Nor kept on top: NullPlayer keeps no companion window (nor any item) on top of the
             // others, and AIMP starts with none (Euphoria Lux Compact's and W8 Vanilla Two's on-top
             // keys, ZiX's equalizer close key, lit as the window's `Visibility`). The main form,
-            // not an item, reads the player's setting below.
+            // not an item, reads the player's setting below; the Mini Player's is above.
             case "StayOnTop": return .value(0)
             case "Docked": return .docked(source)
             default: return .item(source)

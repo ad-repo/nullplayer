@@ -8,14 +8,19 @@ import Foundation
 /// AIMP's role names are case-sensitive; the title and side read the skin's own names (`EQForm`,
 /// `LSpeaker`), which are no role.
 enum AIMPFormRole: Equatable {
-    case main, menu, equalizer, visualization, info, lyrics, tray, dropWheel, quickFileInfo, playlist, library, other
+    case main, menu, equalizer, visualization, info, lyrics, miniPlayer, tray, dropWheel, quickFileInfo, playlist, library, other
 
     /// The main form's name, which every AIMP 4 and 5 skin uses (its document is `AIMPMainForm.xml`).
     static let mainForm = "AIMPMainForm"
+    /// AIMP's Mini Player, a form of its own beside the main one (no `master`): AIMP 5.40 shows it in
+    /// place of the player minimized to the tray ("Show the Mini Player on minimizing to tray", its
+    /// English strings), and its `RestoreFromTray` key brings the player back.
+    static let miniPlayerForm = "TrayControl"
 
     init(_ name: String) {
         switch name {
         case Self.mainForm: self = .main
+        case Self.miniPlayerForm: self = .miniPlayer
         // A skin-drawn menu window (AIMP-Cassette's, TC-MR2's).
         case "Menu": self = .menu
         case let n where n.contains("Equalizer"): self = .equalizer
@@ -60,7 +65,7 @@ enum AIMPFormRole: Equatable {
         case .library: return WindowStand(opens: .mainShowMusicLibrary, flag: .library)
         case .equalizer: return WindowStand(opens: .equalizerShow, flag: .equalizer)
         case .visualization: return WindowStand(opens: .visualizationShow, flag: .visualization)
-        case .main, .menu, .info, .lyrics, .tray, .dropWheel, .quickFileInfo, .other: return nil
+        case .main, .menu, .info, .lyrics, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other: return nil
         }
     }
 
@@ -72,7 +77,7 @@ enum AIMPFormRole: Equatable {
         switch self {
         case .info: return .action(.playableFileShowFileInfoAtCursor)
         case .menu: return .menu(nil)
-        case .main, .equalizer, .visualization, .lyrics, .tray, .dropWheel, .quickFileInfo, .other, .playlist, .library: return nil
+        case .main, .equalizer, .visualization, .lyrics, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other, .playlist, .library: return nil
         }
     }
 
@@ -80,6 +85,7 @@ enum AIMPFormRole: Equatable {
     /// `Amplifier_Window`), for the context menu: a list AIMP has its own word for, else the name's
     /// words without Window, Form or Frame.
     static func title(ofForm name: String, role: AIMPSkin.Companion.Role) -> String {
+        if name == miniPlayerForm { return "Mini Player" }
         switch role {
         case .playlist: return "Playlist"
         case .library: return "Music Library"
@@ -113,12 +119,12 @@ enum AIMPFormRole: Equatable {
     static func isSpeaker(_ name: String) -> Bool { name.lowercased().contains("speaker") }
 
     /// Windows NullPlayer shows its own of, so the skin's form is not opened: the info and lyrics
-    /// windows, the visualization, the tray's panel, the drop wheel, quick file info, and the
-    /// skin-drawn menu (NullPlayer's menu stands in).
+    /// windows, the visualization, the tray's other panels (`TrayControlFlow`), the drop wheel, quick
+    /// file info, and the skin-drawn menu (NullPlayer's menu stands in).
     var isNullPlayers: Bool {
         switch self {
         case .info, .lyrics, .visualization, .tray, .dropWheel, .quickFileInfo, .menu: return true
-        case .main, .equalizer, .playlist, .library, .other: return false
+        case .main, .miniPlayer, .equalizer, .playlist, .library, .other: return false
         }
     }
 }

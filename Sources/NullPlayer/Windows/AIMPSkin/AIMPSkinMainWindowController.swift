@@ -10,12 +10,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     static let placeholderSize = AIMPSkinMainView.unskinnedSize
 
     private let importer: AIMPSkinImporter
-    private let store: AIMPSkinStore
+    let store: AIMPSkinStore
     /// The loader a load puts up, nil for none.
     private let loader: SkinLoadingOverlay?
     private let skinView = AIMPSkinMainView()
     /// The skin's other windows (speakers, amplifier, equalizer, its own playlist and library).
-    private let forms: AIMPSkinFormWindowMaterializer
+    let forms: AIMPSkinFormWindowMaterializer
     /// NullPlayer's library browser over the skin's library lists, one per skin.
     let libraryHost = AIMPSkinLibraryHost(fallbackStyle: unskinnedSurfaceStyle)
     /// The skin playlist's menus and File Info, over its selection.
@@ -52,7 +52,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The skin file on screen, nil while the unskinned panel stands in.
     private(set) var loadedSkinURL: URL?
     /// The loaded skin, running; every window showing one of its forms draws from it.
-    private var runtime: AIMPSkinRuntime?
+    private(set) var runtime: AIMPSkinRuntime?
     /// Set once the first skin (or the unskinned panel) is up; until then the playlist and library
     /// opens a launch restores wait in `opensAwaitingSkin`.
     private var skinPresented = false
@@ -149,6 +149,13 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
                 }
                 return
             }
+            if case .action(.mainMinimize) = action, self.showMiniPlayer() { return }
+            if case .action(.miniPlayerPinChildren) = action {
+                self.store.miniPlayerPinsChildren.toggle()
+                self.refreshHostState()
+                self.updateCompanionVisibility()
+                return
+            }
             self.engineHost.perform(action, window: self.window)
             self.refreshHostState()
         }
@@ -207,10 +214,14 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // stops: its own window where it draws one, else NullPlayer's.
         // A list the outgoing skin draws only inside its deck (M5's library and playlist, docked in
         // its main window) is part of that skin, not a window the user opened: it carries nothing.
-        let carried = List.allCases.filter { $0.isOpen && !deckOnly($0) }
+        // A window the Mini Player hid is open still: the deck's Mini Player ordered it out, not the user.
+        let carried = List.allCases.filter {
+            ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface))) && !deckOnly($0)
+        }
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
+        let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
-            || WindowManager.shared.isEqualizerVisible
+            || WindowManager.shared.isEqualizerVisible || isHeldByMiniPlayer(equalizerWindow)
         swapRuntime(to: shown)
         let nativeOpens = carry(carried)
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
@@ -226,7 +237,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         flushDeferredOpens(then: nativeOpens)
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
-        if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible {
+        // Held behind the Mini Player, it stays so: `syncDeckWithMiniPlayer` brings it back with the deck.
+        if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
             WindowManager.shared.showEqualizer()
         }
     }
@@ -302,10 +314,25 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     // MARK: - Form windows
 
     /// Shows the forms the skin's state has visible (a key, a script, the menu) and hides the rest.
-    private func updateCompanionVisibility() {
-        guard let flow = runtime?.flow, let main = window else { return }
-        forms.update(flow, deck: main)
+    func updateCompanionVisibility() {
+        guard let main = window else { return }
+        syncDeckWithMiniPlayer(main)
+        guard let flow = runtime?.flow else { return }
+        forms.update(flow, deck: main, miniPlayerChildren: store.miniPlayerPinsChildren || pointerOverMiniPlayer)
     }
+
+    /// Whether the deck is hidden behind the skin's Mini Player (`AIMPSkinMainWindowController+MiniPlayer`).
+    var deckHiddenForMiniPlayer = false
+    /// NullPlayer's own windows the Mini Player hid, as a minimize does, to come back with the deck.
+    var hiddenWithDeck: [NSWindow] = [] {
+        didSet { watchHeldWindows() }
+    }
+    /// The watch on `hiddenWithDeck`'s windows while it holds any (`watchHeldWindows`).
+    var heldWindowsWatch: NSObjectProtocol?
+    /// Whether the pointer is over the Mini Player or one of its children, which show while it is
+    /// (AIMP 5.40 on Red House's floating bar), and the end of that, a moment after it leaves.
+    var pointerOverMiniPlayer = false
+    var pointerLeavesMiniPlayer: DispatchWorkItem?
 
     // MARK: - The skin's own playlist and library (`SkinSurfaceRouter`)
 
@@ -468,7 +495,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     // MARK: - Host state
 
-    private func refreshHostState() {
+    func refreshHostState() {
         runtime?.update(player: currentPlayer())
     }
 
@@ -476,6 +503,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private func currentPlayer() -> AIMPSkinPlayerSnapshot {
         engineHost.refreshPlaylist()
         var player = engineHost.snapshot()
+        player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
         player.coverArt = coverArt
         player.waveform = waveform
         return player
@@ -575,6 +603,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func prepareForTermination() { runtime?.keepCounters() }
 
     func prepareForUITeardown() {
+        releaseHeldWindows()
         engineHost.stop()
         // After the form windows: each view's detach updates the clock, which a playing deck on
         // screen would start again.
@@ -654,6 +683,7 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     func skinViewDidChangeContent(_ view: AIMPSkinMainView) {
         updateCompanionVisibility()
     }
+
 }
 
 /// What a track's waveform is worked out from (`WaveformCacheService.cacheDescriptor`): a track that

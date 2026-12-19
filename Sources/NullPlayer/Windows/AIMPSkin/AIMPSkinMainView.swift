@@ -608,4 +608,7 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect)
     /// Whether `view`'s form draws anything changed (measured with its frame, off the main thread).
     func skinViewDidChangeContent(_ view: AIMPSkinMainView)
+    /// The pointer came over `view` or left it: the Mini Player's children show while it is over the
+    /// Mini Player or one of them.
+    func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool)
 }

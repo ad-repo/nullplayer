@@ -133,6 +133,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
         func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
+        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
     }
 
     private func make(beforeMounting: (AIMPSkinLibraryHost) -> Void = { _ in }) throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
