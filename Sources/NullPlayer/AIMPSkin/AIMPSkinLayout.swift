@@ -83,7 +83,8 @@ final class AIMPSkinLayout {
         case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
         /// A quick search box and the search shown in it, if any, over its `fill` (ARGB).
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil)
-        case tabControl(AIMPSkinControl.Tabs, caption: String)
+        /// `playing`: the tab is the playing playlist's (a library's never is).
+        case tabControl(AIMPSkinControl.Tabs, caption: String, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
