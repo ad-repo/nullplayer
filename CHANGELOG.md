@@ -10,7 +10,8 @@
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
 - **AIMP 2 skins show their playlist as AIMP 5.40 does.** An AIMP 2 (`.acs`) skin's list has a
   header over each group and two lines a track, and its body takes the skin's own dark colour, not white.
-  The window opens at AIMP 5.40's height (Yellow v1.1, T-Black NRJ SeReG@ v1.0.1), no longer taller than it.
+  The window opens at AIMP 5.40's height on Yellow v1.1 and near it on T-Black NRJ SeReG@ v1.0.1 (2 px taller);
+  EuphoriaLux v1.0 still opens 37 px taller than AIMP 5.40 does.
 - An AIMP skin's spectrum draws its peak lines: one pixel over each bar, in the skin's `PeakColor`, falling about as AIMP's do, and none where `DisablePeaks` is 1 (ad-repo/nullplayer#1047, #1049). The hold before a peak falls is not matched yet.
 - **AIMP skins show the playlist's name.** A playlist opened with **Load Playlist** shows its file's
   name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names

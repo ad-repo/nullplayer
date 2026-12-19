@@ -40,10 +40,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
     SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
     playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
-    AIMP 2 skins. Fixed (`AIMPSkinAIMP2.playlistRoom`, 54 px, one group and one track; the list keeps no
-    room for rows): at 1x Yellow 320 (AIMP 320, live 349×320 on the app), T-Black 299 (AIMP 297), Dark
-    night 458 (unchanged, pairing `same`); EuphoriaLux v1.0 347 against AIMP 310, 37 px still too tall,
-    not traced. Still open: EuphoriaLux's 37 px; T-Black's list paints `#7c7c7c`, its
+    AIMP 2 skins. **Done:** the playlist's floor is `AIMPSkinDialect.playlistMinimum` (54 px, one group
+    and one track; the list keeps no room for rows). At 1x: Yellow 320 (AIMP 320, live 349×320 on the
+    app), T-Black 299 (AIMP 297), Dark night 458 (unchanged, pairing `same`). **Still open:** EuphoriaLux
+    v1.0 347 against AIMP 310, 37 px still too tall, not traced; T-Black's list paints `#7c7c7c`, its
     `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
     traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
     AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.

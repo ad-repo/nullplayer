@@ -145,7 +145,7 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
 turns `main.ini` into AIMP 3.0's `Object`s and a typed layout (`AIMPSkinAIMP3.Layout`, no AIMP 3.0
 document between), which AIMP 3.0's `Shape` and `Build` read into the model. Its list is AIMP 5.40's
 (group headers, two-line tracks, the skin's own list colours), opened at one group and one track's
-height (`AIMPSkinAIMP2.playlistRoom`, 54 px, measured on Yellow v1.1, T-Black and EuphoriaLux v1.0);
+height (`AIMPSkinDialect.playlistMinimum`, 54 px, measured on Yellow v1.1, T-Black and EuphoriaLux v1.0);
 an equalizer the layout leaves out is a window of its own (`EquaForm`).
 Version 3 (124 of the catalog's 166) leaves the header's name empty and credits it in `main.ini`'s
 `[FILE]`; one package (version `0x20`, Dark Lagoon) is scrambled and stays `AM0011`.

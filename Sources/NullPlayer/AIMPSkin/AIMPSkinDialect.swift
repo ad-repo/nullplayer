@@ -14,9 +14,13 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// A list the main form holds itself opens at its `SizeMinimal` (`AIMPSkinRenderer`). Not an
     /// AIMP 3.0 skin's: AIMP 5.40 opens it at what its other parts take (Bloom's list, 0 px under its
     /// tab row). An `.acs3` file holding an AIMP 4 form keeps it (Gilly AIO, Electro, Lotex). Not an
-    /// AIMP 2 skin's either: its list is `AIMPSkinAIMP2.playlistRoom` (one track's height), not room
-    /// for rows.
+    /// AIMP 2 skin's either: its list takes `playlistMinimum` instead, not room for rows.
     var listKeepsRoom: Bool
+    /// An AIMP 2 skin's playlist minimum in skin pixels: AIMP 5.40 opens an AIMP 2 window with one
+    /// group and one two-line track showing. Measured on three skins (Yellow v1.1, T-Black NRJ
+    /// SeReG@ v1.0.1, EuphoriaLux v1.0: 52 to 54 px), not derived, so 54 generalises from them; other
+    /// AIMP 2 skins may open at a different height. nil for AIMP 3.0, 4 and 5 skins.
+    var playlistMinimum: CGFloat?
     /// A control belongs to the window, not to its item (`AIMPSkinLayout.controls(of:in:)`): it shows
     /// outside its item, and a cover is not cut at the item's edge. AIMP 3.0's and AIMP 2's, placed by `main.ini`
     /// (Vega AIO's equalizer, right of its panel, shows as the window widens); AIMP 4 and 5's are
@@ -43,21 +47,25 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
-    init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
+    init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true, playlistMinimum: CGFloat? = nil,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
          placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false) {
         (self.delphiColors, self.sizesBySkinState) = (delphiColors, sizesBySkinState)
-        (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
-            = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
+        (self.listKeepsRoom, self.playlistMinimum) = (listKeepsRoom, playlistMinimum)
+        (self.controlsOutliveItems, self.windowWidthFixed) = (controlsOutliveItems, windowWidthFixed)
         (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
         self.delphiFlatColors = delphiFlatColors
     }
 
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
-        self.init(delphiColors: format == .acs3 || format == .acsp, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !isAIMP3 && format != .acsp, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
+        // `.acsp` is AIMP 2's package (`AIMPSkin.load` reads it as `.aimp2`).
+        let isAIMP2 = format == .acsp
+        let isDelphiFlat = format == .acs3 || format == .acs4 || isAIMP2
+        self.init(delphiColors: format == .acs3 || isAIMP2, sizesBySkinState: !fromINI,
+                  listKeepsRoom: !isAIMP3 && !isAIMP2, playlistMinimum: isAIMP2 ? 54 : nil,
+                  controlsOutliveItems: fromINI, windowWidthFixed: isAIMP2,
                   aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
-                  delphiFlatColors: format == .acs3 || format == .acsp || format == .acs4)
+                  delphiFlatColors: isDelphiFlat)
     }
 }

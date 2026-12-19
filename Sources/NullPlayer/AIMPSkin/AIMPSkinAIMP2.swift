@@ -96,8 +96,6 @@ struct AIMPSkinAIMP2 {
     /// How near its edges a sizable AIMP 2 window is sized from, in skin pixels. The skin does not
     /// say and AIMP 2's own band is not known; 4 px is assumed.
     static let sizingEdge = "4"
-    /// AIMP 5.40's list height for one group and one two-line track, in skin pixels (`playlistRoom`).
-    static let playlistRoom: CGFloat = 54
     static let equalizerWindow = "EquaForm"
 
     /// The main form's index, the equalizer window beside it when the layout leaves it out, and the
@@ -111,9 +109,8 @@ struct AIMPSkinAIMP2 {
         let ownsEqualizer = !holds("MainEquaFrame", main) && images["mainequaframe.img"] != nil
         let settings = settings()
         var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: images, objects: objects(placed), activeTab: settings.activeTab,
-                                        playlist: settings.playlist)
+                                        playlist: settings.playlist, playlistMinimum: dialect.playlistMinimum)
         shape.equalizerWindow = ownsEqualizer ? Self.equalizerWindow : nil
-        shape.playlistRoom = Self.playlistRoom
         // The main window's least size is its own: the equalizer window opens at what it holds.
         let form = shape.form(main, sizingEdge: settings.sizingEdge, minimumSize: settings.minimumSize)
         var companions: [(companion: AIMPSkin.Companion, root: AIMPSkinAIMP3.Shaped)] = []
