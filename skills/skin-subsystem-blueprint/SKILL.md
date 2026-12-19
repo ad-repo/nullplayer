@@ -79,6 +79,18 @@ family may quietly inherit Classic's or Original's behaviour.
   `.modern` reports `true` while the old controller is still installed; a family-mapped version
   reports `false`), so it is a behaviour change in a transient window, not a pure refactor.
 
+## Before building a family feature: how do the other families do it?
+
+A spectrum, a level meter, a waveform, a playlist, docking: most things a family needs, another family
+has already built, measured and documented, defects included. Before designing one, grep the other
+families' code and read their skill's notes, and reuse the shared helper or follow the precedent. Only
+then write the family's own code. AIMP's spectrum (A133, 2026-12-19) was built and tuned on the
+Classic window's display bands, which the `.wal` family had already found unusable for a skin's
+analyzer (B73). Then it moved to `HostSpectrum`, a visualizer FFT that clamps. The fix was the `.wal`
+analyzer's own FFT, moved into the shared `Visualization/PCMSpectrum`. Each wrong base cost a round of
+measurement. Compare feel and speed on an optimised build (`aimp-skin-guide` harness § *Comparing a
+spectrum with AIMP's*), not the debug build `launch.sh` runs.
+
 ## The shared-code seams
 
 Everything a new family must touch outside its own directories. This is the complete list the `.wmz`

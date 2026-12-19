@@ -20,16 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
-    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
-    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
-    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
-    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
-    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
-    before it falls. NullPlayer falls at 28 px a second with no hold, so the
-    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
-    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
-    checked on screen (the offscreen render draws no peak: its gauges are the window's).
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),

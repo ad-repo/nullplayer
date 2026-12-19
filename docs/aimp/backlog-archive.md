@@ -1570,6 +1570,42 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
       `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
 
+- **A133. Row 150, AIMP skins' spectrum and its peak lines** (2026-12-19, PR #1079, refs #1047, #1049). Peaks
+  hold 0.02 s and fall 33 px a second (`AIMPSkinPainter.peakHold`, `peakFall`), 1 px thick, as AIMP 5.40 does
+  on 50daysS v2.11 and 220V AIO v1.0.0 at 60 fps. `DisablePeaks=True` hides them like `1`. A `PeakLimits`
+  picture is the marker (7themes' 5×2 dash). The spectrum under them is AIMP's own: `AIMPSkinAnalyzer` over the
+  shared `Visualization/PCMSpectrum` (the `.wal` analyzer's FFT, moved, pinned by
+  `WinampModernAnalyzerGoldenTests`), log 60 Hz–16 kHz, −60…−12 dB, rise 60 and fall 3.0 a second, each
+  display's `Source` channel, a 60 Hz clock while shown. It replaces the Classic window's display bands, which
+  pinned the bars high, flattened the middle and lagged. Against AIMP 5.40 on 7themes, `01-hackbeat.mp3`:
+  profile correlation 0.95, heights median 0.28 / p90 0.84 / 4.3% at the top (AIMP 0.30 / 0.81 / 4.7%), fall
+  0.93/s (AIMP 0.93). Closed at the maintainer's word, by decision, not by a passing measurement. Not re-measured:
+  the peak hold and fall on the corrected spectrum, 50daysS on the new spectrum, a second track. The peak hold
+  is the gap: the status below measured AIMP at about 0.05 s and set `peakHold` to 0.02 s, and that difference
+  has not been resolved. The verbatim row and its status block are kept as they stood, including "still open",
+  which was the state when the maintainer closed it. Verbatim:
+
+  150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
+      narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
+      `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
+      the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
+      captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
+      on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
+      before it falls. NullPlayer falls at 28 px a second with no hold, so the
+      hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
+      50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
+      checked on screen (the offscreen render draws no peak: its gauges are the window's).
+      **Status (PR #1079, 2026-12-19; still open):** measured at 60 fps (`reference/harness.md` § *Fast
+      capture*; the old 7-fps captures aliased the hold). AIMP 5.40, `01-hackbeat.mp3`: a peak falls 33 px a
+      second on 50daysS v2.11 and 220V AIO v1.0.0, is 1 px thick, and holds about 0.05 s; set as `peakFall` 33
+      and `peakHold` 0.02. `DisablePeaks=True` (124 corpus values) now hides peaks like `1`. 7themes: AIMP draws
+      a 5×2 dash from the `PeakLimits` picture, and NullPlayer now does the same. The spectrum under the peaks
+      is AIMP's own (`AIMPSkinAnalyzer` over the shared `PCMSpectrum`), not the Classic window's display
+      bands. Its range, dB window, speed and channels are fitted to AIMP on 7themes (harness § *Comparing a
+      spectrum with AIMP's*: profile correlation 0.95, height spread and fall within 10%). **Open:** the peak
+      hold and fall re-measured on the corrected spectrum (the NullPlayer-side peak numbers above came from a
+      debug build fed the Classic bands), a check on 50daysS v2.11, and the fit checked on a second track.
+
 - **A134. Row 79, AIMP 2 windows at AIMP 5.40's size** (2026-12-19, PR #1080, refs #1042): the playlist's
   170-px floor is `AIMPSkinDialect.playlistMinimum` (54 px, no room for rows), and the docked `BottomDock`
   keeps its own width (Hameleon All-In-One and its Playlist Tabs version 624 → 634, AIMP's). At 1x:
@@ -1594,7 +1630,6 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
       traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
       AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
-
 ## Context moved out of the live backlog (2026-12-18)
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.

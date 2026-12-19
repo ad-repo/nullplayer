@@ -114,7 +114,10 @@ range into the top third of the box. Neither attempt was the fix, because both w
 clipped input: **you cannot uncompress a signal that has already been clipped, and a peak-hold over
 one can only ever draw a flat line.**
 
-`WinampModernAnalyzerTap` replaces the input. Shaped after `WinampModernWaveformTap` — read that
+`WinampModernAnalyzerTap` replaces the input. Its FFT core (window, mono sum, 2048-point vDSP FFT,
+magnitudes with 1.0 = 0 dBFS) is the shared `Visualization/PCMSpectrum.swift` since 2026-12-19, which the
+AIMP family's analyzer calls too. The `.wal` band mapping, scaling and smoothing stay in the tap, and
+`WinampModernAnalyzerGoldenTests` pins its output bit for bit across the move. Shaped after `WinampModernWaveformTap` — read that
 file's comment first — with the work split across three threads and none of it in the wrong place:
 
 | Thread | Does |

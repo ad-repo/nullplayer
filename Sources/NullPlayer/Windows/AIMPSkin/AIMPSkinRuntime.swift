@@ -23,8 +23,10 @@ final class AIMPSkinRuntime {
     /// What `view`'s frame reads at `clock`: the player, with the skin's meters and the window's
     /// pointer, gauges and last frame's measurements.
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
-        if hasSpectrogram { spectrogram.record(spectrum, at: clock) }
-        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectrum,
+        let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
+            ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
+        if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
+        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
@@ -87,15 +89,37 @@ final class AIMPSkinRuntime {
         }
     })
 
-    /// The latest output levels and spectrum, drawn on the next animation frame.
+    /// The latest output levels, drawn on the next animation frame.
     var levels = (left: 0.0, right: 0.0)
-    var spectrum: [Double] = []
+    /// The skin's own analysis of the PCM, read at each frame (`host(drawnBy:clock:)`); running only
+    /// while a window with a spectrum, spectrogram, waveform or visualization handler is seen and playing (`updateClock`).
+    private lazy var analyzer = AIMPSkinAnalyzer()
+    /// A spectrum drawn in place of the analyzer's: the probes and sweeps that drive a skin's
+    /// visualization without audio (`AIMPRenderDumpTests`).
+    var spectrumOverride: [Double]?
+    /// What the skin's controls and scripts need, found in one pass over every control, named or not (a
+    /// spectrum in an unnamed control is still drawn). A waveform or a visualization handler reads the
+    /// spectrum's mix too, so either one needs the analysis running.
+    private lazy var features: (spectrum: Bool, spectrogram: Bool, analyzes: Bool) = {
+        var spectrum = false, spectrogram = false, analyzes = !skin.index.visualizationHandlers.isEmpty
+        for control in skin.index.controls {
+            switch control.kind {
+            case .spectrum, .visualization:
+                spectrum = true
+                analyzes = true
+            case .spectrogram:
+                spectrogram = true
+                analyzes = true
+            case .waveForm:
+                analyzes = true
+            default:
+                break
+            }
+        }
+        return (spectrum, spectrogram, analyzes)
+    }()
     /// The spectrum as each frame drew it, kept only for a skin with a spectrogram.
     private var spectrogram = AIMPSkinSpectrumHistory()
-    private lazy var hasSpectrogram = skin.index.byName.values.contains { element in
-        if case .control(let control) = element, case .spectrogram = control.kind { return true }
-        return false
-    }
 
     /// Where what the skin asks of the player goes (from a key, a control, a timer or a script): the
     /// window controller's wiring. A view sends its commands through `perform`.
@@ -310,6 +334,7 @@ final class AIMPSkinRuntime {
     /// Stops the clock and drops the scripts' work still to land; the skin is going.
     func stop() {
         scripts.cancel()
+        if features.analyzes { analyzer.setNeeded(false) }
         tickScheduled = false
         // Paused, a skin timer's wake may be due: it would run a frame for a skin that is gone.
         timerWake?.invalidate()
@@ -323,9 +348,12 @@ final class AIMPSkinRuntime {
     // MARK: - The clock
 
     /// The one clock every window of the skin runs on: 30 frames a second while playing and on
-    /// screen; nothing otherwise, where a change runs a single tick instead, and a skin timer
+    /// screen, 60 while a spectrum is shown (AIMP 5.40 draws 36.5 spectrum frames a second, A133);
+    /// nothing otherwise, where a change runs a single tick instead, and a skin timer
     /// due wakes it (`wakeForTimers`).
     private var clock: Timer?
+    /// The interval `clock` was made at, nil while it is stopped.
+    private var clockInterval: TimeInterval?
     /// The wake-up for the next skin timer due while the clock is stopped.
     private var timerWake: Timer?
     /// Set while a tick's scripts' changes are taken: the state they settle is drawn by that tick.
@@ -350,7 +378,10 @@ final class AIMPSkinRuntime {
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
-        guard wanted != (clock != nil) else {
+        let spectrumShown = seen && player.playState == .playing && features.spectrum
+        if features.analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
+        let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30
+        guard wanted != (clock != nil) || (wanted && interval != clockInterval) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.
             if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
@@ -363,13 +394,14 @@ final class AIMPSkinRuntime {
         }
         clock?.invalidate()
         clock = nil
+        clockInterval = wanted ? interval : nil
         timerWake?.invalidate()
         timerWake = nil
         if wanted {
             // In the common modes, so it keeps running while a button is held: AppKit tracks a held
             // mouse in its event-tracking mode, where a default-mode timer waits, and the skin's own
             // timers run here (Sony TC-RX80's REW/FF seek every 100 ms while held).
-            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }
             RunLoop.main.add(timer, forMode: .common)
@@ -633,23 +665,45 @@ final class AIMPSkinRuntime {
 /// One window's gauges, eased toward their values at the skin's reaction speeds, per thirtieth of a
 /// second gone by; while not playing they show their values as they are.
 struct AIMPSkinGauges {
-    /// A gauge's value in a frame and how fast it may rise and fall toward it, in its units per
-    /// thirtieth of a second (`AIMPSkinFrame.gauges`).
-    typealias Gauge = (value: Double, up: Double, down: Double)
+    /// A gauge's value in a frame and how it eases toward it (`AIMPSkinFrame.gauges`). `up` and `down`
+    /// are in its units per thirtieth of a second, and `up` of `.infinity` rises at once (a peak line,
+    /// which must keep the louder level a frame has shown); `holdSeconds` is how long it stays where its value
+    /// last reached it before it falls (a peak line), 0 for a needle that eases at once.
+    struct Gauge {
+        var value: Double
+        var up: Double
+        var down: Double
+        var holdSeconds: Double = 0
+    }
 
-    private(set) var levels: [AIMPSkinControl.ID: Double] = [:]
+    /// A gauge's eased level, and the clock it last stood at its value.
+    private struct Eased {
+        var level: Double
+        var reachedAt: Double
+    }
+
+    private var state: [AIMPSkinControl.ID: Eased] = [:]
     /// The clock they were last eased at.
     private var clock: Double?
 
+    var levels: [AIMPSkinControl.ID: Double] { state.mapValues(\.level) }
+
     mutating func ease(_ gauges: [AIMPSkinControl.ID: Gauge], playing: Bool, clock: Double) {
         defer { self.clock = clock }
-        guard playing, !gauges.isEmpty else { return levels = [:] }
+        guard playing, !gauges.isEmpty else { return state = [:] }
         let steps = min(10, max(0, (clock - (self.clock ?? clock)) * 30))
-        var eased: [AIMPSkinControl.ID: Double] = [:]
+        var next: [AIMPSkinControl.ID: Eased] = [:]
         for (id, gauge) in gauges {
-            let level = levels[id] ?? gauge.value
-            eased[id] = level + min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
+            var (level, reachedAt) = state[id].map { ($0.level, $0.reachedAt) } ?? (gauge.value, clock)
+            if gauge.value >= level { reachedAt = clock }
+            let holding = gauge.value < level && clock - reachedAt < gauge.holdSeconds
+            if !holding {
+                // `.infinity * 0` is NaN, so an instant rise is taken as the whole step, not as a rate.
+                let rise = gauge.up.isInfinite ? Double.infinity : gauge.up * steps
+                level += min(rise, max(-gauge.down * steps, gauge.value - level))
+            }
+            next[id] = Eased(level: level, reachedAt: reachedAt)
         }
-        levels = eased
+        state = next
     }
 }
