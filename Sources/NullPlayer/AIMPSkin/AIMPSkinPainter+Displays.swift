@@ -231,7 +231,7 @@ extension AIMPSkinPainter {
     func drawWaveForm(_ trace: AIMPControlClass.Trace, image: AIMPSkinImage?, in rect: CGRect) {
         paint(image, in: rect)
         let inner = rect.insetBy(dx: 2, dy: 2)
-        let spectrum = host.feedback.spectrum
+        let spectrum = host.feedback.spectra.mix
         guard inner.width > 2, AIMPSkinPolicy.isDrawable(inner.size), !spectrum.isEmpty, host.player.playState == .playing else { return }
         let channel = trace.channel == "ssRight" ? host.feedback.levelR : trace.channel == "ssLeft" ? host.feedback.levelL
             : max(host.feedback.levelL, host.feedback.levelR)
@@ -268,7 +268,7 @@ extension AIMPSkinPainter {
     /// spectrum, in the control's `Color` (a light default when it names none), with its peak lines
     /// (`peakColor`) over them.
     func drawSpectrum(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect) {
-        let levels = host.feedback.bands(for: spectrum.source)
+        let levels = host.feedback.spectra[spectrum.source]
         guard !levels.isEmpty, rect.width > 0, rect.height > 0 else { return }
         let columns = spectrum.columns, indent = spectrum.indent
         let width = (rect.width - indent * CGFloat(columns - 1)) / CGFloat(columns)
@@ -298,9 +298,9 @@ extension AIMPSkinPainter {
     private func drawPeakLines(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect, width: CGFloat) {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
-        let levels = host.feedback.bands(for: spectrum.source)
+        let levels = host.feedback.spectra[spectrum.source]
         // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, A133).
-        let marker = image(spectrum.peakLimits)?.frame(0).flatMap(Self.peakCell)
+        let marker = image(spectrum.peakLimits)?.firstLitCell(Self.peakCell)
         let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
         for column in 0..<spectrum.columns {
             let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
@@ -334,9 +334,10 @@ extension AIMPSkinPainter {
     static let peakThickness: CGFloat = 1
     static let peakFall: CGFloat = 33
     static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
-    /// Seconds a peak line stays where its bar last reached it before it falls. Measured at 60 fps (A133):
-    /// about 0.02 s, under a thirtieth, which matches AIMP's median hold in NullPlayer's own capture. Not
-    /// `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
+    /// Seconds a peak line stays where its bar last reached it before it falls. Set to 0.02 s (A133). A133's
+    /// 60 fps capture of AIMP 5.40 measured about 0.05 s on 7themes and 50daysS, and 0.02 is not re-measured
+    /// against the corrected spectrum: the gap between the two is open (see A133 in `docs/aimp/backlog-archive.md`).
+    /// Not `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
     static let peakHold: Double = 0.02
 
     /// The inset of a `VisualDisplay`'s spectrum from its box: `drawSpectrum` runs in the inset rect.

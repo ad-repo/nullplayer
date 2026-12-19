@@ -20,7 +20,7 @@ final class WinampModernAnalyzerGoldenTests: XCTestCase {
         }
         var left: [Float] = []
         var right: [Float] = []
-        for i in 0..<WinampModernAnalyzerTap.fftSize {
+        for i in 0..<PCMSpectrum.fftSize {
             let t = Double(i) / rate
             let l = 0.30 * sin(2 * .pi * 110 * t) + 0.20 * sin(2 * .pi * 1_000 * t)
                 + 0.08 * sin(2 * .pi * 5_000 * t) + 0.05 * noise()

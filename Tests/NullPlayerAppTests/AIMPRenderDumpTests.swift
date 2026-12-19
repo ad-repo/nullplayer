@@ -268,7 +268,7 @@ enum AIMPSkinProbe {
             }
             host.feedback.levelL = 0.6
             host.feedback.levelR = 0.45
-            host.feedback.spectrum = (0..<64).map { (band: Int) -> Double in
+            host.feedback.spectra.mix = (0..<64).map { (band: Int) -> Double in
                 let x = Double(band)
                 let wave: Double = abs(sin(x / 5))
                 return 0.15 + 0.7 * wave * (1 - x / 80)
@@ -331,7 +331,7 @@ enum AIMPSkinProbe {
             for frame in 0..<(Int(env["AIMP_RENDER_VISUALIZE"] ?? "") ?? 0) {
                 visualHost.feedback.clock = host.feedback.clock + Double(frame + 1) / 30
                 let beat = frame % 8 == 0 ? 1.0 : 0.2
-                visualHost.feedback.spectrum = (0..<75).map { beat * (1 - Double($0) / 100) }
+                visualHost.feedback.spectra.mix = (0..<75).map { beat * (1 - Double($0) / 100) }
                 ticked = scripts(visualHost, ticked) { $0.fireTimers() }.state
                 ticked = scripts(visualHost, ticked) { $0.visualize() }.state
                 ticked = scripts(visualHost, ticked) { $0.settle() }.state

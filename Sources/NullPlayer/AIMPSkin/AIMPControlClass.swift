@@ -145,8 +145,9 @@ enum AIMPControlClass: Sendable {
 
         /// Whether a skin's `DisablePeaks` turns the peak lines off: AIMP's text keys write `1`, its XML layouts
         /// `True` (Albedo, AimpPotPlayer v3.00: no peak line in AIMP 5.40's capture, A133).
+        /// `1` as an integer, as it always parsed (`01` too; ` 1` is not), and `true` in any case.
         static func peaksDisabled(_ value: String?) -> Bool {
-            ["1", "true"].contains(value?.lowercased() ?? "")
+            Int(value ?? "") == 1 || value?.lowercased() == "true"
         }
 
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows

@@ -1579,8 +1579,11 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   display's `Source` channel, a 60 Hz clock while shown. It replaces the Classic window's display bands, which
   pinned the bars high, flattened the middle and lagged. Against AIMP 5.40 on 7themes, `01-hackbeat.mp3`:
   profile correlation 0.95, heights median 0.28 / p90 0.84 / 4.3% at the top (AIMP 0.30 / 0.81 / 4.7%), fall
-  0.93/s (AIMP 0.93). Closed at the maintainer's word. Not re-measured: the peak hold and fall on the corrected
-  spectrum, 50daysS on the new spectrum, a second track. Verbatim:
+  0.93/s (AIMP 0.93). Closed at the maintainer's word, by decision, not by a passing measurement. Not re-measured:
+  the peak hold and fall on the corrected spectrum, 50daysS on the new spectrum, a second track. The peak hold
+  is the gap: the status below measured AIMP at about 0.05 s and set `peakHold` to 0.02 s, and that difference
+  has not been resolved. The verbatim row and its status block are kept as they stood, including "still open",
+  which was the state when the maintainer closed it. Verbatim:
 
   150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
       narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where

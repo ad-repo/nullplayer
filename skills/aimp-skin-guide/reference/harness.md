@@ -211,7 +211,7 @@ The 60 fps recording gives a frame every 17 ms; a peak moves about 1 px (2 devic
 its line is 2 device rows thick (1 px). Read the rows per frame with a per-column scan (the bar is one
 colour, the peak line another, a dark gap between them when detached), then the hold is the time from the last
 frame a peak was touching its bar to its first step down, and the fall the least-squares slope over a run of steps
-with the bar well below. The analysis scripts are in the task's scratchpad, not the repo.
+with the bar well below. The analysis scripts are in `scripts/aimp_spectrum/` (its README lists them).
 
 **Comparing a spectrum with AIMP's (A133).** Look at how the other families draw theirs first: the `.wal`
 family had already found the shared display bands unusable for a skin's analyzer (B73). The first AIMP

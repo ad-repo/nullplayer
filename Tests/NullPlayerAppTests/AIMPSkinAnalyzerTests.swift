@@ -93,7 +93,7 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
     func testALeftOnlySineLightsTheLeftSetNotTheRight() {
         let silence = [Float](repeating: 0, count: PCMSpectrum.fftSize)
         let bands = AIMPSkinAnalyzer.bands(left: sine(hz: 1_000, amplitude: 0.5), right: silence,
-                                           sampleRate: sampleRate, fft: PCMSpectrum())
+                                           sampleRate: sampleRate, fft: PCMSpectrum(), channels: true)
         let lit = band(containing: 1_000)
         XCTAssertGreaterThan(bands.left[lit], 0.5, "the left set holds the 1 kHz band")
         XCTAssertGreaterThan(bands.mix[lit], 0.5, "the mix holds it too")

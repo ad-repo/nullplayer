@@ -78,9 +78,6 @@ final class WinampModernAnalyzerTap {
     /// to ride out the jitter between two taps, short enough that a paused track falls immediately.
     static let silenceTimeout = WinampModernLevelMeter.silenceTimeout
 
-    /// The analysis window. `AudioEngine` posts exactly this many frames per channel.
-    static let fftSize = PCMSpectrum.fftSize
-
     // MARK: - The one dB mapping
     //
     // This replaces the band scaling at **both** analyzer sites — `WasabiBuiltInVisRenderer`'s

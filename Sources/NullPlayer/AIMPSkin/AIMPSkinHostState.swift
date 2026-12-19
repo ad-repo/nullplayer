@@ -333,18 +333,8 @@ struct AIMPSkinFrameFeedback: Sendable {
     /// visualization handlers and spectrum displays.
     var levelL = 0.0
     var levelR = 0.0
-    /// The mono mix, and each channel alone for a spectrum whose `Source` names one.
-    var spectrum: [Double] = []
-    var spectrumLeft: [Double] = []
-    var spectrumRight: [Double] = []
-    /// The bands a control with `source` draws (`AIMPControlClass.Spectrum.Source`).
-    func bands(for source: AIMPControlClass.Spectrum.Source) -> [Double] {
-        switch source {
-        case .mix: return spectrum
-        case .left: return spectrumLeft
-        case .right: return spectrumRight
-        }
-    }
+    /// The mono mix, and each channel alone for a spectrum whose `Source` names one (`spectra[source]`).
+    var spectra = AIMPSkinAnalyzer.Spectra.empty
     /// The spectrum over the last seconds, for spectrograms; empty unless the skin has one.
     var spectrogram = AIMPSkinSpectrumHistory()
     /// Where the pointer is, in skin pixels, and where each named item and control was last drawn:
