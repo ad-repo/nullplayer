@@ -35,13 +35,18 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
 79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
-    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
-    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
-    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
-    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
-    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
-    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
-    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
+    Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body
+    colour are done). The window: NullPlayer was taller, not shorter (2× px, AIMP 5.40 against
+    NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
+    SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
+    playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
+    AIMP 2 skins. Fixed (`AIMPSkinAIMP2.playlistRoom`, 54 px, one group and one track; the list keeps no
+    room for rows): at 1x Yellow 320 (AIMP 320, live 349×320 on the app), T-Black 299 (AIMP 297), Dark
+    night 458 (unchanged, pairing `same`); EuphoriaLux v1.0 347 against AIMP 310, 37 px still too tall,
+    not traced. Still open: EuphoriaLux's 37 px; T-Black's list paints `#7c7c7c`, its
+    `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
+    traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
+    AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws

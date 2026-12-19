@@ -13,8 +13,9 @@ struct AIMPSkinDialect: Sendable, Equatable {
     var sizesBySkinState: Bool
     /// A list the main form holds itself opens at its `SizeMinimal` (`AIMPSkinRenderer`). Not an
     /// AIMP 3.0 skin's: AIMP 5.40 opens it at what its other parts take (Bloom's list, 0 px under its
-    /// tab row). An `.acs3` file holding an AIMP 4 form keeps it (Gilly AIO, Electro, Lotex), as does
-    /// an AIMP 2 skin, which AIMP 5.40 does not open.
+    /// tab row). An `.acs3` file holding an AIMP 4 form keeps it (Gilly AIO, Electro, Lotex). Not an
+    /// AIMP 2 skin's either: its list is `AIMPSkinAIMP2.playlistRoom` (one track's height), not room
+    /// for rows.
     var listKeepsRoom: Bool
     /// A control belongs to the window, not to its item (`AIMPSkinLayout.controls(of:in:)`): it shows
     /// outside its item, and a cover is not cut at the item's edge. AIMP 3.0's and AIMP 2's, placed by `main.ini`
@@ -55,7 +56,7 @@ struct AIMPSkinDialect: Sendable, Equatable {
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
         self.init(delphiColors: format == .acs3 || format == .acsp, sizesBySkinState: !fromINI,
-                  listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
+                  listKeepsRoom: !isAIMP3 && format != .acsp, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
                   aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
                   delphiFlatColors: format == .acs3 || format == .acsp || format == .acs4)
     }
