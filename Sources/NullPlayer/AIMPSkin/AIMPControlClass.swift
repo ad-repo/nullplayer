@@ -54,7 +54,7 @@ enum AIMPControlClass: Sendable {
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
     /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
     /// AIMP 3.0's `[QuickSearch]` `Color`.
-    case search(AIMPSkinList, fill: UInt32? = nil)
+    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
@@ -115,7 +115,8 @@ enum AIMPControlClass: Sendable {
 
     /// A spectrum's `ColumnsCount` and `ColumnsIndent`, its bars' `Color`, and the lit display it
     /// reveals (`PeakColumns`, in `PeakColumnsSegmentation`-px steps). `hangs`: the bars hang from
-    /// the top, the lit picture as it is stored (an AIMP 3 `Orientation=1` spectrum).
+    /// the top, the lit picture as it is stored (an AIMP 3 `Orientation=1` spectrum). `peakColor`: each
+    /// column's peak line is drawn over its bar in it; nil draws none (the parser decides the default).
     struct Spectrum: Sendable {
         let columns: Int
         let indent: CGFloat
@@ -123,14 +124,17 @@ enum AIMPControlClass: Sendable {
         let peakColumns: String?
         let peakSegment: CGFloat
         let hangs: Bool
+        let peakColor: AIMPSkinColor?
 
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
-        init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false) {
+        init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false,
+             peakColor: AIMPSkinColor? = nil) {
             self.columns = min(max(1, columns), 4_096)
             self.indent = min(max(0, indent), 4_096)
             (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
             self.hangs = hangs
+            self.peakColor = peakColor
         }
     }
 

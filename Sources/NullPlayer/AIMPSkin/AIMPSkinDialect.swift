@@ -4,11 +4,9 @@ import Foundation
 /// (`AIMPSkin.load`) and held on its index, so no reader tests `archive.format` itself.
 struct AIMPSkinDialect: Sendable, Equatable {
     /// A flat colour with no alpha is a Delphi colour, opaque (`.acs3`), rather than a clear ARGB one
-    /// (`.acs4` on: Arc's playlist `BackgroundColor` `0`).
+    /// (`.acs4` on: Arc's playlist `BackgroundColor` `0`): the playlist's and the equalizer lines'.
+    /// `delphiFlatColors` covers the rest.
     var delphiColors: Bool
-    /// The playlist is AIMP 2's, one line a track and no group headers: AIMP 5.40 does not open an
-    /// AIMP 2 skin, so NullPlayer keeps the list it has drawn them with.
-    var classicPlaylist: Bool
     /// The opening window leaves out what the skin's own state hides (`AIMPSkinLayout`'s
     /// `hiddenBySkinState`). Not for an AIMP 3.0 skin (`AIMPSkinAIMP3`): its bindings are the
     /// reader's, not the skin's. An `.acs3` file holding an AIMP 4 form does.
@@ -35,23 +33,30 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// The player's EQ is AIMP 5's 20 bands, numbered from 0 (`.acs5`), rather than AIMP 4's 18 from
     /// 1 (`AIMPSkinPlayerSnapshot.eqBand`).
     var aimp5Equalizer: Bool
+    /// A flat colour in `.acs3`, `.acsp` and `.acs4` is a Delphi one, opaque, the rest of the controls
+    /// too (FUi's `RowColorSelected` 52479 is yellow, as AIMP 5.40's converter writes it over as ARGB;
+    /// Protoss's spectrum `16695823` is light blue in AIMP 5.40, not orange); ARGB in `.acs5`.
+    /// `delphiColors` is the stricter one: it leaves `.acs4` out.
+    var delphiFlatColors: Bool
 
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
-    init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
+    init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
-         placedFormsTakeDeckHeight: Bool = true) {
-        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState) = (delphiColors, classicPlaylist, sizesBySkinState)
+         placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false) {
+        (self.delphiColors, self.sizesBySkinState) = (delphiColors, sizesBySkinState)
         (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
             = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
         (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
+        self.delphiFlatColors = delphiFlatColors
     }
 
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
-        self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
+        self.init(delphiColors: format == .acs3 || format == .acsp, sizesBySkinState: !fromINI,
                   listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
-                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3)
+                  aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
+                  delphiFlatColors: format == .acs3 || format == .acsp || format == .acs4)
     }
 }

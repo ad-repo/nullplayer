@@ -27,7 +27,7 @@ final class AIMPSkinRuntime {
         return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectrum,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
-                                             playlistRowsShown: view.playlistRowsShown,
+                                             playlistRowsShown: view.playlistViewportShown?.rows,
                                              gaugeLevels: gaugesBy[ObjectIdentifier(view)]?.levels ?? [:]))
     }
 
@@ -209,15 +209,15 @@ final class AIMPSkinRuntime {
         }
     }
 
-    /// How many rows the skin's playlist showed in its last frame; nil before one.
-    private var playlistRows: Int?
+    /// The skin's playlist as its last frame drew it; nil before one.
+    private var playlistViewport: AIMPSkinPlaylistViewport?
     /// A track change (or a skin just loaded) whose playing row still has to be scrolled to: it
     /// waits for a frame to say how many rows the playlist shows.
     private var followsPlayingRow = true
 
-    /// A window's playlist showed `rows` rows (`AIMPSkinMainView.notePlaylistRows`).
-    func notePlaylistRows(_ rows: Int) {
-        playlistRows = rows
+    /// A window's playlist was drawn at `viewport` (`AIMPSkinMainView.notePlaylistViewport`).
+    func notePlaylistViewport(_ viewport: AIMPSkinPlaylistViewport) {
+        playlistViewport = viewport
         guard followsPlayingRow else { return }
         var state = self.state
         followPlayingRow(in: &state)
@@ -228,15 +228,33 @@ final class AIMPSkinRuntime {
     /// search leaves, by the rule every family's playlist follows (`PlayingRowPlacement`): the least
     /// scroll that shows it, or under shuffle the row centred. It becomes the one row selected and
     /// the focused one, as AIMP 5.40 moves both to each new track, over a row clicked meanwhile, and
-    /// to the playing one at launch (4X, CYBERWAVE, 2026-12-18).
+    /// to the playing one at launch (4X, CYBERWAVE, 2026-12-18). Rows are as tall as their headers
+    /// make them, so the rule runs over each row's top in points, and the row it lands on is picked
+    /// from those tops.
     private func followPlayingRow(in state: inout AIMPSkinState) {
-        guard followsPlayingRow, let visible = playlistRows else { return }
+        guard followsPlayingRow, let viewport = playlistViewport else { return }
         followsPlayingRow = false
         let shown = host.playlistIndices(matching: state.lists.playlistSearch)
         guard player.playlistIndex >= 0, let row = shown.firstIndex(of: player.playlistIndex) else { return }
         state.lists.select(player.playlistIndex)
-        state.lists.playlistTop = PlayingRowPlacement(shuffle: player.shuffle)
-            .firstRow(showing: row, visibleRows: visible, firstRow: state.lists.playlistTop, rowCount: shown.count)
+        let tracks = player.playlist.rows
+        let group = { (position: Int) in tracks[shown[position]].group }
+        var tops: [CGFloat] = [], total: CGFloat = 0
+        for position in shown.indices {
+            tops.append(total)
+            total += viewport.metrics.band(opensGroup: AIMPSkinPlaylistMetrics.opensGroup(group, at: position))
+        }
+        let band = viewport.metrics.band(opensGroup: AIMPSkinPlaylistMetrics.opensGroup(group, at: row))
+        let offset = PlayingRowPlacement(shuffle: player.shuffle).offset(
+            itemTop: tops[row], itemHeight: band, viewport: viewport.room,
+            current: tops[min(state.lists.playlistTop, tops.count - 1)], contentHeight: total)
+        // A centred row takes the top at or above its place; an edge fit takes the first top that
+        // leaves its foot in view.
+        if player.shuffle {
+            state.lists.playlistTop = tops.lastIndex { $0 <= offset } ?? 0
+        } else {
+            state.lists.playlistTop = tops.firstIndex { $0 >= offset } ?? tops.count - 1
+        }
     }
 
     /// The quick search's matches, worked out once per playlist and search: the window asks every
@@ -594,13 +612,34 @@ final class AIMPSkinRuntime {
     /// Shows or hides a form or item over its bindings (`AIMPSkinState.override`).
     func setVisible(_ name: String, _ visible: Bool) { setVisible([(name, visible)]) }
 
-    /// Shows or hides several forms or items as one change, each over its bindings as they stood
-    /// before it.
-    func setVisible(_ changes: [(name: String, visible: Bool)]) {
-        guard !changes.isEmpty else { return }
+    /// Shows or hides several forms or items, and deck sites, as one change, each over its bindings as
+    /// they stood before it. A deck site that is a tabbed group's page (FUi's `Library`) turns its group,
+    /// as the skin's own page keys do: shown, every tabbed page around it (`pages`, outermost first) turns
+    /// to it too, and its script `Visible` gives way to its pages; hidden, it turns its group to the
+    /// group's next page (`Playlists`), never to none, and only while it is on its page. A page's
+    /// `Visibility` set alone does not turn it.
+    func setVisible(_ changes: [(name: String, visible: Bool)], decks: [(site: String, pages: [String], visible: Bool)] = []) {
+        guard !changes.isEmpty || !decks.isEmpty else { return }
         let flow = self.flow
+        let index = flow.skin.index
         var state = self.state
         for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
+        for deck in decks {
+            let route = deck.pages + [deck.site]
+            guard let tab = index.tabOf[deck.site], let count = index.groups[tab.group]?.count, count > 1 else {
+                state.override(.visible, of: deck.site, to: deck.visible, flow: flow)
+                continue
+            }
+            if deck.visible {
+                for name in route {
+                    if let page = index.tabOf[name] { state.turn(page.group, to: page.index, mirroring: true, flow: flow) }
+                    state.release(.visible, of: name)
+                }
+            } else if route.allSatisfy({ flow.isOnActivePage($0) }) {
+                state.turn(tab.group, to: (tab.index + 1) % count, mirroring: true, flow: flow)
+                state.release(.visible, of: deck.site)
+            }
+        }
         self.state = state
     }
 }

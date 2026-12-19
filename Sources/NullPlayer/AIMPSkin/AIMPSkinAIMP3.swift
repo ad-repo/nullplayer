@@ -144,8 +144,9 @@ extension AIMPSkinAIMP3 {
         /// `ClassAnimator`, a frame every `interval` ms.
         case animator(interval: String)
         /// `ClassSpectrum`: `peaks` bars `indent` apart in `colour` (Delphi), hanging from the top when `hangs`.
-        /// `masked`: `SkinHitTestMask` 1, the picture is the bars themselves (`control`).
-        case spectrum(peaks: String, indent: String, colour: Int64?, hangs: Bool, masked: Bool)
+        /// `masked`: `SkinHitTestMask` 1, the picture is the bars themselves (`control`). `peakColour` is the
+        /// peak lines' colour (Delphi), nil with `DisablePeaks` 1.
+        case spectrum(peaks: String, indent: String, colour: Int64?, hangs: Bool, masked: Bool, peakColour: Int64?)
         case coverArt
         /// `ClassRating`: the playing track's rating, five stars of its picture `indent` apart (AIMP's
         /// conversion makes it a `Rating`, `IndentBetweenDigits` its `IndentBetweenFrames`; hm Touch's
@@ -203,7 +204,8 @@ extension AIMPSkinAIMP3 {
         private static func classSpectrum(_ setting: (String) -> String?) -> Kind {
             .spectrum(peaks: setting("Peaks") ?? "16", indent: setting("Indent") ?? "1",
                       colour: setting("Color").flatMap { Int64($0) }, hangs: setting("Orientation") == "1",
-                      masked: setting("SkinHitTestMask") == "1")
+                      masked: setting("SkinHitTestMask") == "1", peakColour: setting("DisablePeaks") == "1" ? nil
+                        : setting("PeakColor").flatMap { Int64($0) } ?? 0xFF_FFFF)
         }
     }
 

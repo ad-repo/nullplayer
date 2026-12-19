@@ -8,6 +8,14 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
+- **AIMP 2 skins show their playlist as AIMP 5.40 does.** An AIMP 2 (`.acs`) skin's list has a
+  header over each group and two lines a track, and its body takes the skin's own dark colour, not white.
+  The window's height is not yet matched.
+- An AIMP skin's spectrum draws its peak lines: one pixel over each bar, in the skin's `PeakColor`, falling about as AIMP's do, and none where `DisablePeaks` is 1 (ad-repo/nullplayer#1047, #1049). The hold before a peak falls is not matched yet.
+- **AIMP skins show the playlist's name.** A playlist opened with **Load Playlist** shows its file's
+  name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
+  the queue after the saved file. A queue built on the fly still shows "Default".
+- **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
 
 ### Sound Effects
 

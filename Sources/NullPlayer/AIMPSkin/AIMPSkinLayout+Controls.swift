@@ -94,6 +94,14 @@ extension AIMPSkinLayout {
                 gauges[control.id.meter(channel)] = (AIMPSkinPainter.needle(level: level), 0.1, 0.05)
             }
         }
+        if case .spectrum(let spectrum) = control.kind, spectrum.peakColor != nil {
+            layoutPeaks(spectrum, id: control.id, height: rect.height, into: &gauges)
+        }
+        // A visualization in spectrum mode draws its spectrum in the box's inset (`AIMPSkinPainter`), its peaks with it.
+        if case .visualization(let spectrum, _) = control.kind, spectrum.peakColor != nil, flow.state.script.visualMode == .spectrum {
+            let inset = AIMPSkinPainter.visualizationSpectrumInset * 2
+            layoutPeaks(spectrum, id: control.id, height: rect.height - inset, into: &gauges)
+        }
         var made = Control(control: control, image: image, placed: placed, rect: rect, cut: cut, look: look, targets: targets,
                            hint: flow.hint(control), gauges: gauges,
                            // What a control holds draws within it, as AIMP clips a control's children
@@ -210,12 +218,12 @@ extension AIMPSkinLayout {
         case .playlist(let style):
             let shown = host.playlistIndices(matching: state.lists.playlistSearch)
             let tracks = host.player.playlist.rows
-            // AIMP's two lines a track, a header over each group; AIMP 2's one line (`classic`).
+            // AIMP's two lines a track, a header over each group.
             let metrics = AIMPSkinPlaylistMetrics(style)
             let group = { (position: Int) in tracks[shown[position]].group }
-            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height,
+            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height, metrics: metrics,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in
-                let starts = !style.classic && !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
+                let starts = AIMPSkinPlaylistMetrics.opensGroup(group, at: position)
                 return (starts ? metrics.header : 0, metrics.item)
             }
             // Each header in view totals its own run of rows, not every group of its name.
@@ -242,7 +250,7 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill):
+        case .search(let list, let fill, let hint):
             guard list == .playlist else { return (.search(nil, font: control.text.font, fill: fill), []) }
             let search = state.lists.search(list)
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
@@ -250,14 +258,20 @@ extension AIMPSkinLayout {
             // `.acs3`'s `<control link="PlaylistSearch">` (MediaTower, in AIMP 5.40). An `.acs4`'s
             // `SearchEdit` shows it too, but in a weight and alignment of AIMP's own not yet worked
             // out (backlog row 46): drawn in the box's font it moved 58 renders farther from AIMP.
+            // A `SearchEdit` that declares a `HintTextColor` (AIMP 5.40's "Quick search", in that colour,
+            // aligned as `TextAlign` says; none where the colour is transparent, as Soot's and Liada's)
+            // shows the same placeholder whether or not it is linked; the hint only restyles it.
             let caption = flow.displayText(control)
             let linked = control.className == nil && control.styleKey == "PlaylistSearch"
-            let placeholder = caption.isEmpty && linked ? "Quick search" : caption
-            let shown = state.lists.searchEditing == list ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
-            return (.search(shown, font: control.text.font, fill: fill),
+            let placeholder = caption.isEmpty && (linked || hint != nil) ? "Quick search" : caption
+            let editing = state.lists.searchEditing == list
+            let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
+            // Typing into it replaces the hint, and so does a caption.
+            let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil
+            return (.search(shown, font: control.text.font, fill: fill, hint: hinted),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
-            return (.tabControl(tabs, caption: manager == "prvMusicLibraryManager" ? "Music Library" : AIMPSkinList.playlistName), [])
+            return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
         case .playlistTabs(let tabs):
             return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
         case .playlistBox(let font, let centred):
@@ -628,5 +642,17 @@ extension AIMPSkinLayout {
         default: break
         }
         return (look(frame), [target])
+    }
+
+    /// A spectrum's peak lines: each column's gauge rises with its bar at once and falls at the painter's
+    /// `peakFallStep` of the display's height a thirtieth of a second, so the value is the bar and the
+    /// down speed is the fall.
+    private func layoutPeaks(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, height: CGFloat,
+                             into gauges: inout [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]) {
+        let levels = flow.host.feedback.spectrum
+        let fall = AIMPSkinPainter.peakFallStep(height: height)
+        for column in 0..<spectrum.columns {
+            gauges[id.peak(column)] = (AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), 1, fall)
+        }
     }
 }

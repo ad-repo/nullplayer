@@ -82,6 +82,16 @@ measuring budget applies unchanged: § *Do not over-measure*.
     the deck stays where it was left. When the deck grows in place,
     `WindowManager.carryWindowsDockedBelow` moves what hangs under it. The controller presents skins
     and wires them. Popup menus are `AIMPSkinPopup`.
+  - **The Mini Player** is the skin's `TrayControl` form (`AIMPFormRole.miniPlayerForm`), listed in
+    `Schema.xml` with no `master` and loaded as a companion that starts hidden. It stands in the
+    deck's place: the controller hides the deck while it shows (`syncDeckWithMiniPlayer`), the deck's forms going
+    with it and NullPlayer's own windows hidden until the deck comes back (`hideDeck`, `restoreDeck`),
+    and the materializer shows it only while the deck is hidden, first in the screen's bottom-right
+    corner (AIMP 5.40). Minimize (`acMainMinimize`, the tray toggle) shows it where the skin has one
+    drawing and not docked in the deck (`showMiniPlayer`), else minimizes all; its `RestoreFromTray` key, the context menu's "Mini
+    Player", or the deck shown another way hides it. Its children (`master="TrayControl"`:
+    `TrayControlFlow`, `Companion.master`) show beside it while the pointer is over it or them, or
+    while `PinChildren` pins them (shared by every skin). Never kept per skin (A124).
   - One `AIMPSkinAudioEngineHost` per window controller maps AIMP actions and providers to the
     player and is stopped with the mode. Its `snapshot` reads (`AIMPSkinPlayerSnapshot`), changing only the mute's end; track
     starts and finishes are counted, and background fetches begun, on the engine's events. The
@@ -103,7 +113,9 @@ measuring budget applies unchanged: § *Do not over-measure*.
     compiled once and sorted by what the wheel does with it (`ScrollDelta` is the notches, a click one). The
     view's mouse code (`AIMPSkinMainView+Mouse.swift`) dispatches on them; it reads no expression text.
   - The skin's own playlist forms, in a window or docked in the deck, and library forms docked in
-    the deck (never one in a window of its own: NullPlayer's library window serves), answer the app's
+    the deck (never one in a window of its own: NullPlayer's library window serves), or the deck's
+    own lists (`AIMPSkinSurfaceSource.deck`: a library on a tabbed page, FUi's `Library`, shows and
+    hides by turning its group, hidden to the group's next page), answer the app's
     through the shared surface route: the controller is a `SkinSurfaceRouter`, as Sonique's is
     (`drawsSurface` where the skin has a form of that role; NullPlayer's EQ window serves beside every
     skin). On a skin switch the carry reads the routed answer before the outgoing skin stops, sets
@@ -228,7 +240,7 @@ the maintainer; they may need to change**, and only the maintainer changes them:
 - Show in Finder for the selection is the action `acSendToAudioConverter` (AIMP's Send to ▸ Audio
   Converter, which NullPlayer lacks), so the action trace and the harness print that name for it.
 
-No control waits on the maintainer: the tray toggle is Minimize All (2026-12-11, A63). A key whose `Hint` names an action and that has a `PopupMenu` opens the menu on a left click (AIMP 5.40, A63).
+No control waits on the maintainer: the tray toggle is Minimize All (2026-12-11, A63), or the skin's Mini Player where it has one, as the deck's Minimize is (2026-12-18, A124). A key whose `Hint` names an action and that has a `PopupMenu` opens the menu on a left click (AIMP 5.40, A63).
 
 ## Keys
 

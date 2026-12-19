@@ -135,8 +135,6 @@ extension AIMPSkinControl {
         let marks: String?
         let switches: String?
         let headerSwitches: String?
-        /// AIMP 2's list: one line a track, no group headers (`AIMPSkinDialect.classicPlaylist`).
-        var classic = false
         /// A colour laid over its background picture, under the rows, at `OverlayAlpha` (Aurorae's
         /// near-black 0x101010 at 250 over its grey `BK` and faint wallpaper, as AIMP 5.40 draws
         /// it); nil with none or at alpha 0. Only with a picture: AIMP 5.40 tints no bare colour
@@ -182,8 +180,9 @@ extension AIMPSkinControl {
     }
 
     /// The colours of the library's group tree and table (`Style` in `.acs4`, `StyleContent` in
-    /// `.acs5`): the list's fill, the chosen row in `RowColorSelected` with `RowColorSelectedText`,
-    /// text in `RowColorText` or `ColorText`. NullPlayer's library browser, hosted over the lists,
+    /// `.acs5`): the list's fill in `RowColor1` (else `BackgroundColor`), the chosen row in
+    /// `RowColorSelected` with `RowColorSelectedText`, text in `RowColorText`. NullPlayer's library
+    /// browser, hosted over the lists,
     /// wears them (`AIMPSkinLibraryHost`).
     struct Library: Equatable, Sendable {
         private(set) var fill: UInt32?
@@ -205,8 +204,8 @@ extension AIMPSkinControl {
             return library
         }
 
-        /// The same colours with the fill as the skin's frame shows it, `drawn`: a translucent fill
-        /// laid over the pane behind it (Bliss Dark SMod's 12% white over its dark grey), which the
+        /// The same colours with the fill as the skin's frame shows it, `drawn`: a clear or translucent
+        /// fill laid over the pane behind it (Bliss Dark SMod's tree, its rows `clNone`), which the
         /// browser over the lists must cover opaquely, the skin's keys under it hidden.
         func filled(as drawn: UInt32) -> Library {
             var library = self
@@ -229,9 +228,25 @@ extension AIMPSkinControl {
         let playingFont: AIMPSkinFont
         /// `VerticalLayout`: a column of tabs.
         let isVertical: Bool
-        /// `TextOffsetsActive` (l, t, r, b), and the caption centred unless `TextAlignment` says not.
+        /// `TextOffsetsActive` (l, t, r, b), and the caption's `TextAlignment` (centred unless it says not).
         let offsets: AIMPSkinImage.Margins?
-        let isCentred: Bool
+        let alignment: AIMPSkinTextAlign
+        /// `TabsOffset` (l, t, r, b): the row of tabs set in from the control's edges, the first tab
+        /// `left` in. FUi v2.1.2's library tabs start 170 px in, after the "Media Library" title over
+        /// the same control (ad-repo/nullplayer#1055). Nil for an AIMP 3.0 skin, which places its
+        /// tab itself (`AIMPSkinAIMP3`).
+        let rowOffsets: AIMPSkinImage.Margins?
+
+        /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it
+        /// (`2,-3,2,0`; the tabs are drawn within the control); nil when they leave no room.
+        /// CYBERWAVE's column of tabs starts 65 px down (`17,65,0,0`), where AIMP 5.40's capture
+        /// shows it.
+        func row(in control: CGRect) -> CGRect? {
+            guard let rowOffsets else { return control }
+            let row = rowOffsets.inset(control)
+            // The signed size: `CGRect.width` reads an inverted rect's as positive.
+            return row.size.width > 0 && row.size.height > 0 ? row : nil
+        }
     }
 }
 
@@ -248,4 +263,11 @@ enum AIMPSkinTextAlign: Sendable {
         default: return nil
         }
     }
+}
+
+/// A `SearchEdit`'s hint: the text AIMP shows in an empty box, in its `HintTextColor` and aligned as
+/// its `TextAlign` says (nil reads from the left).
+struct AIMPSkinSearchHint: Equatable, Sendable {
+    let color: UInt32
+    let alignment: AIMPSkinTextAlign
 }

@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **160**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **178**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,53 +14,37 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157. Batch them into one Wine run (input reaches Wine
-  only while the Mac is unlocked).
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161, 177. Batch them into one Wine run
+  (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
 
-150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
-    spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
-    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series, aero_style's
-    two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and `PeakLimits`. The
-    reader takes only `Peaks`, `Indent` and `Color` (`AIMPSkinAIMP3.Kind.spectrum`) and the painter
-    draws no peak line over a bar; the skins' preview pictures show one. AIMP 5.40's line height and
-    fall rate are not captured (the 2026-12-11 pairing ran a tone with the visualization off).
-    Reach not measured. **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V
-    AIO, NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
-    `DisablePeaks=1`.
-79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
-    `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
-    a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
-    `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
-    line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
-    (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
-    taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
-    926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
-    than AIMP's (by more than 8 px) in 117 of the 161 paired.
-30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
-    window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
-    snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
-    Skin Settings form snapped flush to the main form, their windows overlapping 24 px, and to the
-    screen edge at x = -12; AIMP Win7's window at -13 on the left and 17 px past the right edge,
-    its frame line (alpha ≥ ~200, not its first pixel ≥ 128). 101 of 366 windows the installed
-    corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
-    group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
-    `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
-    search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
-    its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
-    shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
-    `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
+150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
+    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
+    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
+    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
+    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
+    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
+    before it falls. NullPlayer falls at 28 px a second with no hold, so the
+    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
+    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
+    checked on screen (the offscreen render draws no peak: its gauges are the window's).
+79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
+    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
+    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
+    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
+    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
+    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
+    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
     the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
-    checked on Soot against that capture (the placeholder text is row 46).
+    checked on Soot against that capture (the placeholder text is A132).
 142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
     2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
     narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
@@ -130,16 +114,23 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     playing track is not shown in it. The assignment is partly met (`docs/aimp/control-assignments.md`).
     **Done when** the library browser can be pointed at one track and the key does so, checked
     against AIMP 5.40 under Wine.
+167. **A skin's unshipped Segoe UI Semibold is drawn bold** (2026-12-19, seen on FUi).
+    `AIMPSkinFonts` reads a `Semibold` face as bold (its `(" Semibold", true)` suffix) and the Mac,
+    with no Segoe UI, draws the system face bold, where Windows draws Segoe UI Semibold at weight
+    600. FUi's lit "Default" tab is visibly heavier than in the 2026-12-11 pairing (Wine draws its
+    own stand-in there, so the pairing shows the weight only roughly). Corpus: 97 skins ask for
+    `Segoe UI Semibold`, none of them shipping it. Row 156 is the same seam. **Done when** an
+    unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
+    pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
-   opened): `QFI`, `TrayControl` and `DropWheel` 434 skins each, `TrayControlFlow` 212,
+   opened): `QFI` and `DropWheel` 434 skins each,
    `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
-   `TrayControl` is AIMP's mini player, which users look for (ad-repo/nullplayer#1050): nothing in
-   NullPlayer opens it.
+   `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
 152. **The playlist runs past the window's sides** (ad-repo/nullplayer#1048, #1051; 2026-12-18). In
     the 2026-12-11 pairing A simple series' group header row starts left of the window's frame and
     runs past its right edge over the scroll bar's place, where AIMP 5.40 keeps it inside the frame;
@@ -164,9 +155,29 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     (ad-repo/nullplayer#1051, 2026-12-18). aero_style sets its playlist in Calibri 13 and 15
     (`[Playlist]`), which is not on this Mac, so `AIMPSkinFonts` draws the Mac's system face; its
     entries are visibly larger than AIMP 5.40's in the 2026-12-11 pairing. Wine has no Calibri either,
-    so which face AIMP drew there is not read. Reach not counted. **Done when** the fallback's size
+    so which face AIMP drew there is not read. Corpus: 25 skins ask for Calibri;
+    other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+170. **A named Windows monospace face the Mac lacks falls back to a Mac monospace face** (ad-repo/nullplayer#1054,
+    2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
+    info bar, the quick search, the playlist's size, length and count labels, the quick file info and
+    the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
+    not. `AIMPSkinFonts.face` then draws the Mac's proportional system face (its fallback has no
+    monospace branch). The sections are read from the skin's `main.ini`, dumped with `AIMP_DUMP_FILES`
+    (UTF-16). The 2026-12-11 pairing (`cmd.png`) shows AIMP 5.40's playlist in a sans under
+    Wine, which has no Lucida Console either, so it does not show what Windows draws. Scope against
+    **B131** (`WasabiTextMetrics.swift`, `substituteFont`): B131 removed a monospaced fallback for
+    *unresolved* names, because GDI does not substitute a monospaced face and 25 of the 73 `.wal` corpus skins
+    drew in one by accident. This row does not revive that. It maps only a *named* Windows monospace
+    family (Lucida Console, Consolas; both already listed in `AIMPSkinFonts.windowsBold`) to a Mac
+    monospace face, a family the skin asked for by name. An unresolved name keeps B131's proportional
+    fallback. Same seam as row 156; this row is about the face's kind, that one about its size. Land
+    after row 156 (both edit `AIMPSkinFonts.face`). Tier is provisional: only CMD is seen, and reach is
+    not measured (count corpus skins naming Lucida Console or Consolas before tiering). The Mac has
+    Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
+    unresolved name still draws the proportional one, and CMD's playlist and preset name are
+    fixed-width as in the skin's catalogue preview (attached to #1054).
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -174,13 +185,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     frame meant over its text or value is missing. What AIMP 5.40 draws for each class (over the
     text? over a button's pressed frame?) is not measured. **Done when** AIMP 5.40 is captured for a
     text display, a running line and a button with a `CoverFrame`, and NullPlayer draws each the same.
-159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
-    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
-    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
-    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
-    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
-    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
-    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
     site; their key still opens NullPlayer's equalizer. **Done when** the key shows the skin's docked
@@ -342,15 +346,76 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `ExecuteColorPicker` finish as no-ops (a colour picker and switching to another AIMP skin by
    name). Measured: one skin uses each, Red Bias.
 
-## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
-
-157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
-    not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
-    5.40 and NullPlayer playing music, and NullPlayer's is no lower.
+164. **While the Mini Player holds a playing video window, its Stop stops the audio engine, not the film**
+    (PR #1061 CodeRabbit, 2026-12-18; traced in code, not captured). `hideDeck` orders the standalone
+    Video Player out with the other windows (the maintainer's call: every window goes as for a minimize),
+    and `WindowManager` treats a film whose window is hidden as inactive, so a skin's Stop (or any
+    transport key) falls through to the audio engine while the film plays on. **Done when** with a local
+    film playing in the Video Player, Minimize then the Mini Player's Stop stops the film, as the deck's
+    Stop does with the window shown.
+165. **A video window closed while the Mini Player holds it comes back empty with the deck** (PR #1061
+    CodeRabbit, 2026-12-18; traced in code, not captured). The hold is released when a held window is
+    shown again (`watchHeldWindows`), not when it closes: a video cast superseded by an audio cast
+    unloads the film and closes the held window without showing it, and the deck's return (or a family
+    switch's `releaseHeldWindows`) orders that empty player front. **Done when** a held window closed
+    natively leaves the hold, and the deck's return after that sequence leaves the Video Player closed.
 158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
     the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
     NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
     control is read from the skin and drawn as AIMP's.
+160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
+    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini
+    Player's top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves
+    a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
+    for every form declared above the deck. Seen on Red House only; reach not measured. **Done
+    when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
+175. **AIMP 2 `.acs` Euphoria Lux's "Quick search" hint is in another face and inset** (2026-12-19,
+    split from row 46). AIMP 5.40 draws the hint in Euphoria Lux v1.0 (`2026-12-11-corpus/EuphoriaLux v1.0.png`)
+    as a non-antialiased 1 px-stroke face, colour 238 flat, its "Q" 3 px inside the box border. NullPlayer's
+    (the Button-class `QuickSearch` caption, `drawKey`, `rect.minX + indent + 4`) is antialiased, colour 239,
+    its "Q" 7 px in: about 4 px too far right. AIMP 2 `.acs` skins only; reach not re-measured. **Done when**
+    the hint matches AIMP's antialiasing, colour and inset on Euphoria Lux v1.0 against that capture, and no
+    other `drawKey` caption moves.
+
+171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
+172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**
+    (2026-12-19, seen closing 150). 50daysS v2.11's `[Spectrum]` says `Peaks=20`, but AIMP 5.40 draws 28
+    columns across its 83 px: a 2-px bar and a 1-px gap each (pitch 3). NullPlayer draws 20
+    (`AIMPSkinAIMP3.classSpectrum` reads `Peaks` as the count), so its bars are 3.2 px apart each way.
+    220V AIO v1.0.0 (`Peaks=35`, 140 px, pitch 4) matches AIMP's count of 35 there, so the count looks
+    like the width over the pitch, not `Peaks`: confirm on a third skin before changing the reader.
+    Samples: 50daysS v2.11, 220V AIO v1.0.0 (both `pairs/2026-12-19-spectrum-peaks`). Corpus: not
+    counted (no sweep).
+
+## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
+
+177. **Bliss_AIO's search hint: unknown whether AIMP draws a resource-valued `HintTextColor`**
+    (found closing row 46 as A132, #1073; 2026-12-19). Its `pfeSearch` `SearchEdit` takes `HintTextColor` from
+    `Skin.pfeSearch.HintTextColor`, a `TACLResourceColor` whose Light and Dark values are opaque
+    (`Schema.xml`). `AIMPSkinSearchHint` reads only an ARGB value, so NullPlayer draws no hint there. The
+    2026-12-11 pairing's Bliss_AIO capture shows the Now Playing tab, with no search box. **Next:** capture
+    AIMP 5.40 on Bliss_AIO with the playlist's empty search box showing (Wine shot list). **Done when**
+    NullPlayer matches that capture: either it resolves the resource before the transparency check and
+    draws the hint, or it keeps drawing none.
+159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
+    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
+    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
+    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
+    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
+    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
+    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
+161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
+163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
+    CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
+    `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;
+    `syncDeckWithMiniPlayer` then hides the deck, and the materializer makes no window for a docked form,
+    so nothing shows until the deck is restored. **Done when** a skin that docks `TrayControl` is found
+    and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
+    `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
+
+157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
+    not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
+    5.40 and NullPlayer playing music, and NullPlayer's is no lower.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
@@ -437,6 +502,21 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     leave a partial batch; removal takes a separate path and can overlap a replacement of the same
     catalogue name. Not seen in use. **Done when** a batch installs whole or not at all, and removal
     and replacement of one name cannot overlap.
+169. **The #1065–#1067 render sweep left windows unchecked** (2026-12-18). Rendering the corpus on
+    main before #1067 (`d761410a`) and on the three PRs' branches together changed 304 of 2,240 images in 241
+    skins; every changed main window with a same-size AIMP 5.40 capture was judged by eye, and each
+    moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
+    companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
+    are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
+
+176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
+    skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
+    bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
+    draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
+    went through macOS colour management, which would shift every colour, so the difference may be the
+    capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
+    capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
+    AIMP's colour on 220V AIO.
 
 ## P4 — users never see it: code quality, tests, tooling
 
@@ -515,6 +595,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     whitespace only (`element_to_bxml`, the undocumented `__text` marker), and leaks file handles
     and names no Pillow requirement. **Done when** each is fixed or refused with a clear error, and
     a `--selftest` round-trips a corpus `.acs4`.
+168. **PR #1064's tab row: one nil means two things** (review of #1064, 2026-12-19; read from code).
+    `Tabs.rowOffsets` is nil both for a tab control with no `TabsOffset` and for an AIMP 3.0 tab,
+    which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
+    so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
+    says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
+    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
+    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
+    the fallback height's source is chosen and tested.
 
 ## Waiting on the maintainer (no code until decided)
 

@@ -109,7 +109,7 @@ extension AIMPSkinAIMP3 {
                 return .spectrum(.init(columns: spec.columns.flatMap { Int($0) } ?? 16,
                                        indent: CGFloat(spec.columnsIndent.flatMap { Int($0) } ?? 1),
                                        color: spec.color.map(AIMPSkinColor.argb), peakColumns: spec.peakColumns, peakSegment: 1,
-                                       hangs: spec.hangs))
+                                       hangs: spec.hangs, peakColor: spec.peakColor.map(AIMPSkinColor.argb)))
             case .coverArt: return .coverArt(.init(coverFrame: nil, blur: nil))
             case .visualDisplay:
                 return .visualization(.init(columns: 16, indent: 1, color: nil, peakColumns: nil, peakSegment: 1), cover: nil)
@@ -151,7 +151,6 @@ extension AIMPSkinAIMP3 {
                 fonts: fonts.rows, fills: fills, detailFonts: fonts.details, headerFont: fonts.header, headerPicture: nil,
                 expandButtons: resources["HeaderExpandButtons"], marks: resources["ItemMarks"],
                 switches: resources["ItemSwitches"], headerSwitches: resources["ItemSwitches"])
-            playlist.classic = index.dialect.classicPlaylist
             // `[Playlist]`'s `FocusColor`, a Delphi colour like the rest (Aero Style's (128,128,255)).
             playlist.focusRect = color("FocusRectColor")
             // `OverlayAlpha` sets it; with none, `[Playlist]`'s Delphi colour gives no alpha: none.

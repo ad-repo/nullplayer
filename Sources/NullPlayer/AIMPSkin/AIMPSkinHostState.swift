@@ -95,6 +95,7 @@ struct AIMPSkinHostState: Sendable {
         case .shuffle: return player.shuffle ? 1 : 0
         case .repeatAll: return player.repeatAll ? 1 : 0
         case .stayOnTop: return player.stayOnTop ? 1 : 0
+        case .miniPlayerPinned: return player.miniPlayerPinsChildren ? 1 : 0
         case .muted: return player.muted ? 1 : 0
         case .equalizerOn: return player.eqEnabled ? 1 : 0
         case .equalizerAuto: return player.eqProfiles ? 1 : 0
@@ -109,6 +110,9 @@ struct AIMPSkinHostState: Sendable {
 /// The player, as the window fills it from `AudioEngine` (`AIMPSkinAudioEngineHost.snapshot`): an
 /// idle one by default, nothing loaded and every control at rest. The probe fills its own.
 struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
+    /// AIMP's first playlist's name: what a skin's tabs and labels show for a queue with no name.
+    static let defaultPlaylistName = "Default"
+
     /// The playing playlist entry (`Track.id`): each entry its own, a cue sheet's tracks and a file
     /// queued twice too, though they share a file; nil with nothing loaded.
     var trackID: UUID?
@@ -167,7 +171,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         if fields.contains(where: { $0.name == "DC" }) {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
         }
-        for text in [title, artist, album, genre, fileType, fileName, fileDirectory] { hasher.combine(text) }
+        for text in [title, artist, album, genre, fileType, fileName, fileDirectory, playlistName] { hasher.combine(text) }
         for number in [year, bitrate, sampleRate, channels, durationSeconds, trackNumber, discNumber] { hasher.combine(number) }
         hasher.combine(fileSize)
         hasher.combine(mark)
@@ -208,6 +212,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var shuffle = false
     var repeatAll = false
     var stayOnTop = false
+    /// The Mini Player's children pinned shown (`AIMPAction.miniPlayerPinChildren`).
+    var miniPlayerPinsChildren = false
     var muted = false
     var eqEnabled = false
     var recording = false
@@ -248,6 +254,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
     var playlist = Playlist()
     var playlistIndex = -1
+    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
+    var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

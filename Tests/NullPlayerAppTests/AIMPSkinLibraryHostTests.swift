@@ -38,14 +38,14 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         let style = AIMPSkinLibraryHost.style(colours, over: fallback)
         XCTAssertEqual(style.background.usingColorSpace(.sRGB)?.redComponent ?? 0, CGFloat(0x10) / 255, accuracy: 0.01)
         XCTAssertEqual(style.selectionBackground.usingColorSpace(.sRGB)?.blueComponent ?? 0, CGFloat(0x80) / 255, accuracy: 0.01)
-        let unstyled = AIMPSkinLibraryHost.style(AIMPSkinControl.Library([:]), over: fallback)
+        let unstyled = AIMPSkinLibraryHost.style(AIMPSkinControl.Library([:], dialect: .modern), over: fallback)
         XCTAssertEqual(unstyled.background, fallback.background, "a skin naming no colours wears AIMP mode's own")
     }
 
-    /// A list fill the skin names as Delphi's `clNone` ($1FFFFFFF) is none: AIMP 5.40 shows Bliss Dark
-    /// SMod's library as the dark pane behind it. The browser, which covers the lists and the skin's
-    /// keys among them, wears the colour the frame shows there, opaque; read as a 12% white, it let
-    /// the grouping key and status line show through.
+    /// A list's rows in Delphi's `clNone` ($1FFFFFFF) are none: Bliss Dark SMod's tree, which AIMP 5.40
+    /// shows as the dark pane behind it; read as a 12% white, it let the grouping key and status line
+    /// show through. Its table's rows alternate `RowColor1` (36, 36, 36) and, in `clNone`, the pane
+    /// (38, 38, 38); the browser, which covers both lists, wears the larger one's `RowColor1`.
     func testAClearListFillReachesTheBrowserAsThePaneOpaque() throws {
         let skin = try AIMPCorpusSkin.load("Bliss Dark SMod.acs4")
         let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
@@ -56,7 +56,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         XCTAssertEqual(written.sources.fill, .argb(0), "clNone: clear")
         XCTAssertNil(written.fill, "so no fill drawn")
         let shown = try XCTUnwrap(AIMPSkinFrameScheduler.Feedback(frame, hoverSources: []).libraryArea?.colours.fill)
-        XCTAssertEqual(shown, 0xFF26_2626, "the pane, opaque, as AIMP 5.40 shows the list (38, 38, 38)")
+        XCTAssertEqual(shown, 0xFF24_2424, "the table's RowColor1 (36, 36, 36), every other row in AIMP 5.40")
     }
 
     /// A script changing the table's row spacing reaches the browser, though the area stays put.
@@ -133,6 +133,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
         func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
         func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
+        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
     }
 
     private func make(beforeMounting: (AIMPSkinLibraryHost) -> Void = { _ in }) throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
@@ -161,7 +162,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
     /// A main form with a library tree and table side by side, 200x100, in the skin's list colours.
     static func skin() throws -> AIMPSkin {
         let style = """
-        <property name="StyleContent"><property name="ColorContent" value="4279246896"/>
+        <property name="StyleContent"><property name="RowColor1" value="4279246896"/>
           <property name="RowColorSelected" value="4278190208"/><property name="RowColorText" value="4294967295"/></property>
         """
         let main = """

@@ -379,8 +379,8 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | field | `publisher` | 1 (3) | — | gap | unverified | reads empty |
 | form | `dropwheel` | 434 (434) | — | gap | unverified | AIMP's drag-and-drop wheel |
 | form | `qfi` | 434 (434) | — | gap | unverified | AIMP's quick file info card |
-| form | `traycontrol` | 434 (434) | — | gap | unverified | the tray mini player |
-| form | `traycontrolflow` | 212 (212) | — | gap | unverified | the tray mini player |
+| form | `traycontrol` | 434 (434) | the Mini Player, in the deck's place (`AIMPSkinMainWindowController.showMiniPlayer`) | mapped | unverified | shown by Minimize, the tray toggle and the context menu (ad-repo/nullplayer#1050) |
+| form | `traycontrolflow` | 212 (212) | the Mini Player's child, beside it while the pointer is over it or pinned (`AIMPSkinFormWindowMaterializer.update`) | mapped | seen 5.40 | Red House's floating bar (ad-repo/nullplayer#1050) |
 | form | `lyricsframe` | 114 (114) | — | gap | unverified | lyrics window |
 | form | `contextmenu` | 60 (60) | — | won't | unverified | a skinned context menu; NullPlayer's menus are the system's |
 | form | `infoframe` | 25 (25) | — | gap | unverified |  |

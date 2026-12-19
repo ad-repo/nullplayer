@@ -82,6 +82,8 @@ extension AIMPSkinAIMP3 {
         var color: UInt32?
         var peakColumns: String?
         var hangs = false
+        /// A spectrum's peak-line colour (ARGB); nil draws none.
+        var peakColor: UInt32?
         /// An equalizer display's curve and preamp line (ARGB).
         var curve: UInt32?
         var preamp: UInt32?
@@ -296,7 +298,7 @@ extension AIMPSkinAIMP3 {
             spec.type = .textDisplay
             spec.picture = "TabCtrlTab"
             spec.frame = tab.frameCount > 2 ? 2 : 0
-            spec.caption = AIMPSkinList.playlistName
+            spec.template = "%PlaylistName"
             spec.confined = true
             spec.font = activeTab ?? "Tahoma,0,12,0"
             return [spec]
@@ -318,7 +320,8 @@ extension AIMPSkinAIMP3 {
                                              activeFont: font("ActiveTab"), playingFont: font("PlayingActiveTab"),
                                              isVertical: tabSettings["VerticalLayout"] == "1",
                                              offsets: AIMPSkinImage.Margins(tabSettings["ActiveTabTextOffset"]),
-                                             isCentred: tabSettings["TextAlignment"] == "2")
+                                             alignment: tabSettings["TextAlignment"] == "2" ? .center : .left,
+                                             rowOffsets: nil) // placed by `TabsOffset` above
             return spec
         }
     }

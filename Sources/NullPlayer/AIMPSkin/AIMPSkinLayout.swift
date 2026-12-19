@@ -81,9 +81,11 @@ final class AIMPSkinLayout {
         /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down (nil: all
         /// the rows are in view).
         case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
-        /// A quick search box and the search shown in it, if any, over its `fill` (ARGB).
-        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil)
-        case tabControl(AIMPSkinControl.Tabs, caption: String)
+        /// A quick search box and the search shown in it, if any, over its `fill` (ARGB). `hint` is set
+        /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
+        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
+        /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
+        case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
@@ -129,12 +131,14 @@ final class AIMPSkinLayout {
         /// rows it saw drawn (`AIMPSkinPlayerSnapshot.Playlist.generation`).
         let generation: Int
         let search: String
+        let room: CGFloat
+        let metrics: AIMPSkinPlaylistMetrics
 
         /// `count` rows, each `height(row)` tall with its header, in `room`, from row `top`, or as
         /// near it as lets the last row show at the bottom.
-        init(top: Int, count: Int, room: CGFloat, generation: Int = 0, search: String = "",
+        init(top: Int, count: Int, room: CGFloat, metrics: AIMPSkinPlaylistMetrics, generation: Int = 0, search: String = "",
              height: (Int) -> (header: CGFloat, item: CGFloat)) {
-            (self.generation, self.search) = (generation, search)
+            (self.generation, self.search, self.room, self.metrics) = (generation, search, room, metrics)
             var lastFirst = count, used: CGFloat = 0
             while lastFirst > 0 {
                 let next = height(lastFirst - 1)
@@ -155,6 +159,9 @@ final class AIMPSkinLayout {
             self.slots = slots
             visible = max(1, whole)
         }
+
+        /// The rows shown and the room and measures they were laid out in, for a follow to a row (`AIMPSkinRuntime`).
+        var viewport: AIMPSkinPlaylistViewport { .init(rows: visible, room: room, metrics: metrics) }
 
         /// The row whose track is at `y` down from the list's top; nil over a header or below the rows.
         func row(at y: CGFloat) -> Int? {
@@ -851,7 +858,7 @@ extension AIMPSkinLayout {
             // (`place`'s `cut`), as AIMP's child windows do.
             targets += placed.cut.map { Self.clipped(placed.targets, to: $0) } ?? placed.targets
             gauges.merge(placed.gauges) { $1 }
-            if case .search(_, let font, _) = placed.look { searchFont = font }
+            if case .search(_, let font, _, _) = placed.look { searchFont = font }
             if case .visualization = placed.look {
                 let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
                 if !shown.isNull, !shown.isEmpty { visualizations.append(shown) }

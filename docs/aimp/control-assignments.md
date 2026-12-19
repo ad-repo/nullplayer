@@ -79,7 +79,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlaylistPlayFocusedItem` | 4 (4) | nothing |  | play the selected track | default | wired |
 | `acPlayerRadioCaptureSingleTrack` | 3 (5) | nothing | records the playing radio stream; the Stream Ripper rips a URL with yt-dlp, not the live stream; reads unavailable (`actionAvailable(false)`) | **deferred** (row 67, recording) | records what NullPlayer plays (2026-12-12) | wired (A72) |
 | `acPlaylistPlayPrevious` | 3 (4) | nothing |  | previous track | default | wired |
-| `acFormsToggleTrayControlVisibility` | 2 (2) | nothing |  | Compact Mode toggle | Minimize All (2026-12-11) | wired: an alias of `acMainMinimize` (`AIMPAction`); Compact Mode stays off under AIMP skins |
+| `acFormsToggleTrayControlVisibility` | 2 (2) | nothing |  | Compact Mode toggle | Minimize All (2026-12-11); the skin's Mini Player where it has one (2026-12-18, ad-repo/nullplayer#1050) | wired: an alias of `acMainMinimize` (`AIMPAction`), which shows the skin's `TrayControl` form in the deck's place, else minimizes all; Compact Mode stays off under AIMP skins |
 | `acMainDSPManagerSilenceRemover` | 2 (4) | nothing | DSP manager pages NullPlayer lacks (effects, cross-mixing, silence remover) | toggle Gapless Playback | default | wired |
 | `acPlayableFileAddBookmark` | 2 (9) | nothing | AIMP bookmarks | Add to Queue (playing) | default | wired |
 | `acPlayableFileDeletePhysically` | 2 (2) | nothing |  | no-op: never delete files from a skin key | default | left dimmed, as proposed |

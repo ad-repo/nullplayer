@@ -71,10 +71,12 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .animator
             spec.interval = interval
             bind(AIMPFormRole.mainForm, "Visible", "Accessibility")
-        case .spectrum(let peaks, let indent, let colour, let hangs, let masked):
+        case .spectrum(let peaks, let indent, let colour, let hangs, let masked, let peakColour):
             var bars = Spec(name: name, placement: spec.placement)
             bars.type = .spectrum
             (bars.columns, bars.columnsIndent, bars.hangs) = (peaks, indent, hangs)
+            // AIMP 3.0's `[Spectrum]` peak lines (`PeakColor`, `DisablePeaks`), drawn over each bar.
+            bars.peakColor = peakColour.map(AIMPSkinColor.argb(delphi:))
             // With `SkinHitTestMask` 1 the picture is the bars, lit up to each one's level and see-through
             // elsewhere (GREEX's fifty spectra a pixel apart, black bars smeared into one shape over
             // its blue display; Aero Style's dark bars on glass): no backdrop, no `Color`.
