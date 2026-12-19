@@ -212,8 +212,10 @@ extension AIMPSkinPainter {
 
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
     /// its library), its tab lit.
-    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, caption: String, image: AIMPSkinImage?, in rect: CGRect) {
-        paint(image, in: rect)
+    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, caption: String, image: AIMPSkinImage?, in control: CGRect) {
+        paint(image, in: control)
+        let rect = tabs.row(in: control)
+        guard !rect.isEmpty else { return }
         let tabImage = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
         let size = tabImage?.frameSize ?? CGSize(width: rect.width, height: 20)
         let vertical = rect.height > rect.width
@@ -225,7 +227,7 @@ extension AIMPSkinPainter {
         // the whole tab, in the part that shows.
         let box = CGRect(x: rect.minX, y: rect.minY, width: width, height: vertical ? min(rect.height, size.height) : size.height)
         context.saveGState()
-        context.clip(to: rect)
+        context.clip(to: rect.intersection(control))
         paint(tabImage, in: box, frame: (tabImage?.frameCount ?? 1) > 1 ? 1 : 0)
         canvas.draw(caption, font: font, at: CGPoint(x: box.minX + 6, y: box.midY), centeredIn: box, clippedTo: box.intersection(rect))
         context.restoreGState()
@@ -233,15 +235,20 @@ extension AIMPSkinPainter {
 
     /// The playlist tabs: NullPlayer has the one playlist, its tab lit (the active frame, the
     /// second), at the start of the row or the top of the column.
-    func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in rect: CGRect) {
-        paint(image, in: rect)
+    func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
+        paint(image, in: control)
+        let rect = tabs.row(in: control)
+        guard !rect.isEmpty else { return }
         let tab = self.image(tabs.optionsPicture)
         let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
         let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
+        context.saveGState()
+        context.clip(to: control)
         paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
         let inner = tabs.offsets?.inset(box) ?? box
         canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
-                    centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner)
+                    centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner.intersection(control))
+        context.restoreGState()
     }
 
     /// A waveform as a column of a pixel's bar per point of `rect`, each its peak's height about
