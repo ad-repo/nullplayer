@@ -581,13 +581,34 @@ final class AIMPSkinRuntime {
     /// Shows or hides a form or item over its bindings (`AIMPSkinState.override`).
     func setVisible(_ name: String, _ visible: Bool) { setVisible([(name, visible)]) }
 
-    /// Shows or hides several forms or items as one change, each over its bindings as they stood
-    /// before it.
-    func setVisible(_ changes: [(name: String, visible: Bool)]) {
-        guard !changes.isEmpty else { return }
+    /// Shows or hides several forms or items, and deck sites, as one change, each over its bindings as
+    /// they stood before it. A deck site that is a tabbed group's page (FUi's `Library`) turns its group,
+    /// as the skin's own page keys do: shown, every tabbed page around it (`pages`, outermost first) turns
+    /// to it too, and its script `Visible` gives way to its pages; hidden, it turns its group to the
+    /// group's next page (`Playlists`), never to none, and only while it is on its page. A page's
+    /// `Visibility` set alone does not turn it.
+    func setVisible(_ changes: [(name: String, visible: Bool)], decks: [(site: String, pages: [String], visible: Bool)] = []) {
+        guard !changes.isEmpty || !decks.isEmpty else { return }
         let flow = self.flow
+        let index = flow.skin.index
         var state = self.state
         for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
+        for deck in decks {
+            let route = deck.pages + [deck.site]
+            guard let tab = index.tabOf[deck.site], let count = index.groups[tab.group]?.count, count > 1 else {
+                state.override(.visible, of: deck.site, to: deck.visible, flow: flow)
+                continue
+            }
+            if deck.visible {
+                for name in route {
+                    if let page = index.tabOf[name] { state.turn(page.group, to: page.index, mirroring: true, flow: flow) }
+                    state.release(.visible, of: name)
+                }
+            } else if route.allSatisfy({ flow.isOnActivePage($0) }) {
+                state.turn(tab.group, to: (tab.index + 1) % count, mirroring: true, flow: flow)
+                state.release(.visible, of: deck.site)
+            }
+        }
         self.state = state
     }
 }

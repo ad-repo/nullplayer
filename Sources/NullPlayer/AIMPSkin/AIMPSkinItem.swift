@@ -207,7 +207,7 @@ extension AIMPSkinImage.Margins {
 /// A colour property, read one way wherever a skin gives one: an ARGB number of its own, as its
 /// `value` (LX-tix's `-16777216`, black) or a nested `Value` (Unsquareable's items, the list styles),
 /// else the resource its `ID` names, which a script may repoint (`AIMPSkin.color(_:links:)`).
-/// `.acs3` writes Delphi colours instead (`delphi`).
+/// `.acs3` and `.acs4` write some colours as Delphi colours instead (`delphi`).
 enum AIMPSkinColor: Sendable, Equatable {
     case argb(UInt32)
     case resource(String)
@@ -228,8 +228,8 @@ enum AIMPSkinColor: Sendable, Equatable {
 
     /// `property` read as its format writes it: with `delphi`, a flat `value` is a Delphi colour
     /// (`delphi(_:)`, opaque); anything else as `init?(_:)` reads it (ARGB, nested or flat, or a
-    /// resource). The one rule the playlist's, the equalizer lines' and the library lists' colours
-    /// share; each passes its own dialect flag.
+    /// resource). The one rule the playlist's, the equalizer lines', the library lists' and the
+    /// spectra's colours share; each passes its own dialect flag.
     init?(_ property: AIMPNode?, delphi: Bool) {
         if delphi, let value = Self.delphi(property) {
             self = .argb(value)
@@ -251,7 +251,9 @@ enum AIMPSkinColor: Sendable, Equatable {
     /// `.acs3`'s colour, a Delphi number as the property's `value` (`ColorContent`, the playlist's
     /// `ItemHighlightColorPlaying`), as ARGB.
     static func delphi(_ property: AIMPNode?) -> UInt32? {
-        property?["value"].flatMap { Int64($0) }.map(argb(delphi:))
+        // A value a script set (`AIMPNode.overriding`) is ARGB already: nil, so it reads as ARGB.
+        guard property?["argb"] == nil else { return nil }
+        return property?["value"].flatMap { Int64($0) }.map(argb(delphi:))
     }
 
     /// The number a property holds: its `value`, else a nested `Value`'s.

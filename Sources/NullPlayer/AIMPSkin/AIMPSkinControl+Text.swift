@@ -203,9 +203,9 @@ extension AIMPSkinControl {
         let playingFont: AIMPSkinFont
         /// `VerticalLayout`: a column of tabs.
         let isVertical: Bool
-        /// `TextOffsetsActive` (l, t, r, b), and the caption centred unless `TextAlignment` says not.
+        /// `TextOffsetsActive` (l, t, r, b), and the caption's `TextAlignment` (centred unless it says not).
         let offsets: AIMPSkinImage.Margins?
-        let isCentred: Bool
+        let alignment: AIMPSkinTextAlign
         /// `TabsOffset` (l, t, r, b): the row of tabs set in from the control's edges, the first tab
         /// `left` in. FUi v2.1.2's library tabs start 170 px in, after the "Media Library" title over
         /// the same control (ad-repo/nullplayer#1055). Nil for an AIMP 3.0 skin, which places its
