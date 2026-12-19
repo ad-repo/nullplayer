@@ -423,6 +423,11 @@ class AudioEngine {
     
     /// Playlist of tracks
     var playlist: [Track] = []
+
+    /// The queue's name, once it was loaded from or saved as a playlist (`promptLoadPlaylist`,
+    /// `promptSaveQueue`); nil for a queue built on the fly. Kept through appends; any replacement
+    /// of the tracks that is not a playlist clears it (`replaceQueue(with:)`).
+    var playlistName: String?
     
     /// Current track index in playlist
     var currentIndex: Int = -1

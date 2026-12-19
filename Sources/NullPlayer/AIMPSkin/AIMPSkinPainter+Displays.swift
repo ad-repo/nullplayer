@@ -265,8 +265,9 @@ extension AIMPSkinPainter {
     }
 
     /// `ColumnsCount` bars across the rect, `ColumnsIndent` apart, each as tall as its share of the
-    /// spectrum, in the control's `Color` (a light default when it names none).
-    func drawSpectrum(_ spectrum: AIMPControlClass.Spectrum, in rect: CGRect) {
+    /// spectrum, in the control's `Color` (a light default when it names none), with its peak lines
+    /// (`peakColor`) over them.
+    func drawSpectrum(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect) {
         let levels = host.feedback.spectrum
         guard !levels.isEmpty, rect.width > 0, rect.height > 0 else { return }
         let columns = spectrum.columns, indent = spectrum.indent
@@ -288,6 +289,38 @@ extension AIMPSkinPainter {
             canvas.drawUpright(lit, in: rect)
             context.restoreGState()
         }
+        drawPeakLines(spectrum, id: id, in: rect, width: width)
+    }
+
+    /// Each column's peak line in `peakColor`: one pixel over the top of the bar, under its bottom when the
+    /// bars hang. The peak is never below the bar, so a rising bar takes its peak with it, and a falling one
+    /// leaves its peak to fall at the eased pace.
+    private func drawPeakLines(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect, width: CGFloat) {
+        guard let color = argb(spectrum.peakColor) else { return }
+        context.setFillColor(AIMPSkinText.color(color))
+        let levels = host.feedback.spectrum
+        for column in 0..<spectrum.columns {
+            let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
+            guard level > 0 else { continue }
+            let bar = Self.columnRect(column, of: spectrum, level: level, in: rect, width: width, lit: false)
+            context.fill(Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect))
+        }
+    }
+
+    /// A peak line's thickness in skin pixels, and how far it falls in skin pixels a second, as AIMP 5.40
+    /// measures it (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
+    static let peakThickness: CGFloat = 1
+    static let peakFall: CGFloat = 28
+    static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
+
+    /// The inset of a `VisualDisplay`'s spectrum from its box: `drawSpectrum` runs in the inset rect.
+    static let visualizationSpectrumInset: CGFloat = 4
+
+    /// The peak line lying on `bar`'s top, or under its bottom when the bars hang, kept inside `rect` (the
+    /// spectrum's own rectangle), so a full-height peak lies on its edge rather than over the skin beside it.
+    static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect) -> CGRect {
+        let y = hangs ? bar.maxY : bar.minY - peakThickness
+        return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - peakThickness), width: bar.width, height: peakThickness)
     }
 
     /// Column `index`'s rect: `level` of the rect's height, standing on its bottom (hanging from its top

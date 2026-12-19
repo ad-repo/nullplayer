@@ -7,9 +7,6 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// (`.acs4` on: Arc's playlist `BackgroundColor` `0`): the playlist's and the equalizer lines'.
     /// `delphiFlatColors` covers the rest.
     var delphiColors: Bool
-    /// The playlist is AIMP 2's, one line a track and no group headers: AIMP 5.40 does not open an
-    /// AIMP 2 skin, so NullPlayer keeps the list it has drawn them with.
-    var classicPlaylist: Bool
     /// The opening window leaves out what the skin's own state hides (`AIMPSkinLayout`'s
     /// `hiddenBySkinState`). Not for an AIMP 3.0 skin (`AIMPSkinAIMP3`): its bindings are the
     /// reader's, not the skin's. An `.acs3` file holding an AIMP 4 form does.
@@ -45,10 +42,10 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
 
-    init(delphiColors: Bool, classicPlaylist: Bool = false, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
+    init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
          placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false) {
-        (self.delphiColors, self.classicPlaylist, self.sizesBySkinState) = (delphiColors, classicPlaylist, sizesBySkinState)
+        (self.delphiColors, self.sizesBySkinState) = (delphiColors, sizesBySkinState)
         (self.listKeepsRoom, self.controlsOutliveItems, self.windowWidthFixed)
             = (listKeepsRoom, controlsOutliveItems, windowWidthFixed)
         (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
@@ -57,7 +54,7 @@ struct AIMPSkinDialect: Sendable, Equatable {
 
     init(_ archive: AIMPSkinArchive) {
         let format = archive.format, fromINI = archive.mainINI != nil, isAIMP3 = archive.isAIMP3
-        self.init(delphiColors: format == .acs3 || format == .acsp, classicPlaylist: format == .acsp, sizesBySkinState: !fromINI,
+        self.init(delphiColors: format == .acs3 || format == .acsp, sizesBySkinState: !fromINI,
                   listKeepsRoom: !isAIMP3, controlsOutliveItems: fromINI, windowWidthFixed: format == .acsp,
                   aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
                   delphiFlatColors: format == .acs3 || format == .acsp || format == .acs4)

@@ -9,7 +9,7 @@ was closed on.
 **The next free number is A133.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1492,6 +1492,68 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       center-stack and ProjectM snapshots still read live visibility, so those two open closed in the new
       family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
       with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
+
+- **A128. Row 166, the playlist's name** (2026-12-19): the queue keeps the name of the playlist it was loaded from or saved as (`AudioEngine.playlistName`), and the AIMP skin's labels show it; "Default" for a queue built on the fly. Closed with the maintainer's 2026-12-19 confirmation of the last two rules. On-screen checks: on FUi, the saved name after a save; on Anime Gold VI, an opened `.m3u`'s name and "Default" at launch (the saved name was not checked there). The server playlist, Finder open, window drop, relaunch and MCP save paths went to row 171. Verbatim, as confirmed:
+
+  166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
+      the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
+      `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
+      (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
+      (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
+      empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
+      after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
+      show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
+      Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
+      **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
+      name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
+      name, which it then shows. Confirmed by the maintainer, 2026-12-19: tracks added to a named queue keep its
+      name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
+      queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
+      **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
+      and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
+      dropped in, and the saved name after a save, with a test that the label follows the queue's name.
+
+- **A130. Row 79, the AIMP 2 list's groups, two lines and body colour** (2026-12-19): the playlist of
+  an AIMP 2 (`.acs`) skin is AIMP 5.40's, with a header over each group and two lines a track. The
+  one-line `classic` list (`AIMPSkinDialect.classicPlaylist`) and its painter are gone: AIMP 5.40 opens
+  every `.acs` skin. The list body reads `Switch_SBK` (`AIMPSkinAIMP2+Objects`), not `Switch_BK` (-1,
+  white). Harness, one skin at a time, playing state, after the change: Yellow v1.1 (body `#282828`,
+  the pairing's), Dark night v1.0.1 (`#696969`), 50daysS v2.11, T-Black NRJ SeReG@ v1.0.1 and
+  EuphoriaLux v1.0 draw the group header and the two-line entries. Row 79 stays open for the window
+  height and T-Black's list shade. Verbatim, as the row stood:
+
+  79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
+      `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
+      a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
+      `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
+      line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
+      (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
+      taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
+      926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
+      header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
+      than AIMP's (by more than 8 px) in 117 of the 161 paired.
+
+- **A131. Row 30, snapping and docking by the skin's visible edge** (2026-12-19, a live pass on the
+  debug build, Skin Settings and the main form of A4 and the Classic control). The visible-edge docking was
+  already in the code (`WindowManager.dockingFrame(of:)`, `AIMPSkinMainView.dockingInsets`, gated on
+  `PlayerUIMode.hasDockingInsets`), so this closes the row on the measurement, not a change. Live, A4 3.2:
+  Skin Settings' visible left edge sits on the main form's visible right edge (window frames 24 px
+  overlapping, visible gap 0), and dragging the deck to the left screen edge leaves its visible edge at
+  x = 0 (window at x = -8). AIMP Win7 v2.2: its left visible edge snaps to x = 0 (window at x = -13),
+  its right to the screen's right edge (window at x = 1221 on 1800 pt). Classic control (aquamp): the
+  main window snaps to x = 0 with the playlist docked below it. Not measured: a drop-snap of the Skin
+  Settings form by itself (the gear's menu did not reach it in the time allowed; the flush state above
+  may come from placement). Verbatim:
+
+  30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
+      window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
+      snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
+      Skin Settings form snapped flush to the main form, their windows overlapping 24 px, and to the
+      screen edge at x = -12; AIMP Win7's window at -13 on the left and 17 px past the right edge,
+      its frame line (alpha ≥ ~200, not its first pixel ≥ 128). 101 of 366 windows the installed
+      corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
+      group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
+      `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
 
 - **A132. Row 46, the search box's hint** (2026-12-19, ad-repo/nullplayer#1040, refs): an empty `SearchEdit`
   shows AIMP's "Quick search" in its `HintTextColor`, aligned as its `TextAlign` says, and none where that

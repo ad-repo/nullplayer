@@ -157,6 +157,7 @@ extension AIMPSkinDataflow {
     /// `formatted(_:read:)`, with the player's EQ preset name for the preset pin.
     func hostFormatted(_ value: Double, read: AIMPSkinSource) -> String? {
         if case .player(.equalizerPreset) = read { return host.player.eqPreset }
+        if case .playlistName = read { return host.player.playlistName }
         return Self.formatted(value, read: read)
     }
 
@@ -175,7 +176,7 @@ extension AIMPSkinDataflow {
             return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
-        case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count),
+        case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName,
              .libraryScanning, .visualizationOn, .commutator, .concatenator, .counter, .equalizerBand:
             return nil
         }

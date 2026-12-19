@@ -14,64 +14,34 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157, 161. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
 
-166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
-    the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
-    `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
-    (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
-    (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
-    empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
-    after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
-    show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
-    Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
-    **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
-    name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
-    name, which it then shows. Read here, not yet confirmed: tracks added to a named queue keep its
-    name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
-    queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
-    **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
-    and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
-    dropped in, and the saved name after a save, with a test that the label follows the queue's name.
-150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
-    spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
-    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series,
-    aero_style's two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and
-    `PeakLimits`. The reader takes only `Peaks`, `Indent` and `Color`
-    (`AIMPSkinAIMP3.Kind.spectrum`) and the painter draws no peak line over a bar; the skins'
-    preview pictures show one. AIMP 5.40's line height and fall rate are not captured (the
-    2026-12-11 pairing ran a tone with the visualization off). Corpus: 213 of 793 skins' XML forms
-    draw a `SpectrumDisplay` with peaks on (no `DisablePeaks` True; AIMP 3.0 `[Spectrum]`s not
-    counted). **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V AIO,
-    NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
-    `DisablePeaks=1`.
+150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
+    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
+    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
+    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
+    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
+    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
+    before it falls. NullPlayer falls at 28 px a second with no hold, so the
+    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
+    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
+    checked on screen (the offscreen render draws no peak: its gauges are the window's).
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
-    `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
-    a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
-    `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
-    line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
-    (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
-    taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
-    926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
-    than AIMP's (by more than 8 px) in 117 of the 161 paired.
-30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
-    window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
-    snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
-    Skin Settings form snapped flush to the main form, their windows overlapping 24 px, and to the
-    screen edge at x = -12; AIMP Win7's window at -13 on the left and 17 px past the right edge,
-    its frame line (alpha ≥ ~200, not its first pixel ≥ 128). 101 of 366 windows the installed
-    corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
-    group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
-    `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
+79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
+    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
+    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
+    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
+    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
+    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
+    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -193,6 +163,25 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+170. **A named Windows monospace face the Mac lacks falls back to a Mac monospace face** (ad-repo/nullplayer#1054,
+    2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
+    info bar, the quick search, the playlist's size, length and count labels, the quick file info and
+    the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
+    not. `AIMPSkinFonts.face` then draws the Mac's proportional system face (its fallback has no
+    monospace branch). The sections are read from the skin's `main.ini`, dumped with `AIMP_DUMP_FILES`
+    (UTF-16). The 2026-12-11 pairing (`cmd.png`) shows AIMP 5.40's playlist in a sans under
+    Wine, which has no Lucida Console either, so it does not show what Windows draws. Scope against
+    **B131** (`WasabiTextMetrics.swift`, `substituteFont`): B131 removed a monospaced fallback for
+    *unresolved* names, because GDI does not substitute a monospaced face and 25 of the 73 `.wal` corpus skins
+    drew in one by accident. This row does not revive that. It maps only a *named* Windows monospace
+    family (Lucida Console, Consolas; both already listed in `AIMPSkinFonts.windowsBold`) to a Mac
+    monospace face, a family the skin asked for by name. An unresolved name keeps B131's proportional
+    fallback. Same seam as row 156; this row is about the face's kind, that one about its size. Land
+    after row 156 (both edit `AIMPSkinFonts.face`). Tier is provisional: only CMD is seen, and reach is
+    not measured (count corpus skins naming Lucida Console or Consolas before tiering). The Mac has
+    Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
+    unresolved name still draws the proportional one, and CMD's playlist and preset name are
+    fixed-width as in the skin's catalogue preview (attached to #1054).
 151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
     2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
     both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
@@ -396,6 +385,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     its "Q" 7 px in: about 4 px too far right. AIMP 2 `.acs` skins only; reach not re-measured. **Done when**
     the hint matches AIMP's antialiasing, colour and inset on Euphoria Lux v1.0 against that capture, and no
     other `drawKey` caption moves.
+
+171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
+172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**
+    (2026-12-19, seen closing 150). 50daysS v2.11's `[Spectrum]` says `Peaks=20`, but AIMP 5.40 draws 28
+    columns across its 83 px: a 2-px bar and a 1-px gap each (pitch 3). NullPlayer draws 20
+    (`AIMPSkinAIMP3.classSpectrum` reads `Peaks` as the count), so its bars are 3.2 px apart each way.
+    220V AIO v1.0.0 (`Peaks=35`, 140 px, pitch 4) matches AIMP's count of 35 there, so the count looks
+    like the width over the pitch, not `Peaks`: confirm on a third skin before changing the reader.
+    Samples: 50daysS v2.11, 220V AIO v1.0.0 (both `pairs/2026-12-19-spectrum-peaks`). Corpus: not
+    counted (no sweep).
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 

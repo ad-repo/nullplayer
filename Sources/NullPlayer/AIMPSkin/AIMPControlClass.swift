@@ -115,7 +115,8 @@ enum AIMPControlClass: Sendable {
 
     /// A spectrum's `ColumnsCount` and `ColumnsIndent`, its bars' `Color`, and the lit display it
     /// reveals (`PeakColumns`, in `PeakColumnsSegmentation`-px steps). `hangs`: the bars hang from
-    /// the top, the lit picture as it is stored (an AIMP 3 `Orientation=1` spectrum).
+    /// the top, the lit picture as it is stored (an AIMP 3 `Orientation=1` spectrum). `peakColor`: each
+    /// column's peak line is drawn over its bar in it; nil draws none (the parser decides the default).
     struct Spectrum: Sendable {
         let columns: Int
         let indent: CGFloat
@@ -123,14 +124,17 @@ enum AIMPControlClass: Sendable {
         let peakColumns: String?
         let peakSegment: CGFloat
         let hangs: Bool
+        let peakColor: AIMPSkinColor?
 
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
-        init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false) {
+        init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false,
+             peakColor: AIMPSkinColor? = nil) {
             self.columns = min(max(1, columns), 4_096)
             self.indent = min(max(0, indent), 4_096)
             (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
             self.hangs = hangs
+            self.peakColor = peakColor
         }
     }
 
