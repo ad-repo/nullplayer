@@ -24,9 +24,12 @@ extension AIMPSkinAudioEngineHost {
 
     /// Reload Tags (`AIMPSkinPlaylistMenuTarget.reloadSelectedTags`) is about to put each `new`
     /// track in `old`'s row: told before the engine changes, so the next rebuild keeps each row's
-    /// entry however many rows were read again.
+    /// entry however many rows were read again. A row read again twice before the rebuild leads
+    /// back to the track the rebuild last saw there.
     func noteReplacements(_ replacements: [(old: Track.ID, new: Track.ID)]) {
-        for each in replacements { pendingReplacements[each.new] = each.old }
+        for each in replacements {
+            pendingReplacements[each.new] = pendingReplacements.removeValue(forKey: each.old) ?? each.old
+        }
     }
 
     /// The playlist's entries after a change, from `tracks`, the entries `before` it, and the

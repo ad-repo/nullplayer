@@ -62,6 +62,15 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         let reloaded = snapshot()
         XCTAssertEqual(reloaded.playingEntry, before.playingEntry, "the playing track, replaced twice, is still its entry's")
         XCTAssertEqual(reloaded.playlist.order, before.playlist.order, "every row the same entry")
+        // Read again twice before the host rebuilds: each row still leads back to its entry.
+        for _ in 0..<2 {
+            let twice = engine.playlist.map { (old: $0.id, track: Track(url: $0.url, title: $0.title)) }
+            host.noteReplacements(twice.map { (old: $0.old, new: $0.track.id) })
+            for each in twice { engine.replaceTrack(id: each.old, with: each.track) }
+        }
+        let twice = snapshot()
+        XCTAssertEqual(twice.playingEntry, before.playingEntry)
+        XCTAssertEqual(twice.playlist.order, before.playlist.order)
         load("second")
         XCTAssertNotEqual(snapshot().playingEntry, before.playingEntry, "another playlist's entry")
     }
