@@ -204,7 +204,7 @@ extension AIMPSkinAIMP3 {
         private static func classSpectrum(_ setting: (String) -> String?) -> Kind {
             .spectrum(peaks: setting("Peaks") ?? "16", indent: setting("Indent") ?? "1",
                       colour: setting("Color").flatMap { Int64($0) }, hangs: setting("Orientation") == "1",
-                      masked: setting("SkinHitTestMask") == "1", peakColour: setting("DisablePeaks") == "1" ? nil
+                      masked: setting("SkinHitTestMask") == "1", peakColour: AIMPControlClass.Spectrum.peaksDisabled(setting("DisablePeaks")) ? nil
                         : setting("PeakColor").flatMap { Int64($0) } ?? 0xFF_FFFF)
         }
     }

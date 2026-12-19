@@ -198,6 +198,21 @@ that 1× frame doubled pixel for pixel (every 2 × 2 block one colour; checked o
 take every second pixel to compare with NullPlayer per skin pixel, since NullPlayer draws at 2×
 natively and an edge measured per device pixel is then not like for like.
 
+**Fast capture (row 150).** `screencapture -l` takes about 7 frames a second, too slow to time a peak's hold
+or fall. A timed measure records the screen instead, cropped to the spectrum, at 60 fps: `ffmpeg -f
+avfoundation -framerate 60 -pixel_format bgr0 -capture_cursor 0 -i "<screen index>:none" -t <s> -vf
+crop=<w>:<h>:<x>:<y> -c:v ffv1 out.mkv` (the screen index is the `Capture screen 0` line of `ffmpeg -f
+avfoundation -list_devices true -i ""`; `bgr0` is the only pixel format the screen input takes). The crop is in
+device pixels, 2 per point on this Retina display, so a Wine window at (x, y) points with a spectrum at
+(sx, sy) inside it is crop `2*(x+sx), 2*(y+sy)`. AIMP's or NullPlayer's window must be frontmost and
+uncovered: `skills/app-control/scripts/winhelper raise <pid>`, and check with a full-screen frame. Start the
+track first (AIMP may open a file without playing it: a click on its play button, `AIMPOracle/poke click`).
+The 60 fps recording gives a frame every 17 ms; a peak moves about 1 px (2 device rows) a tick, and
+its line is 2 device rows thick (1 px). Read the rows per frame with a per-column scan (the bar is one
+colour, the peak line another, a dark gap between them when detached), then the hold is the time from the last
+frame a peak was touching its bar to its first step down, and the fall the least-squares slope over a run of steps
+with the bar well below. The analysis scripts are in the task's scratchpad, not the repo.
+
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names as
 in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
 `01-hackbeat.mp3`, see below) for the same time (`SETTLE`, default 10 s) in both players: AIMP

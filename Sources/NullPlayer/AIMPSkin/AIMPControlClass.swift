@@ -126,6 +126,12 @@ enum AIMPControlClass: Sendable {
         let hangs: Bool
         let peakColor: AIMPSkinColor?
 
+        /// Whether a skin's `DisablePeaks` turns the peak lines off: AIMP's text keys write `1`, its XML layouts
+        /// `True` (Albedo, AimpPotPlayer v3.00: no peak line in AIMP 5.40's capture, row 150).
+        static func peaksDisabled(_ value: String?) -> Bool {
+            ["1", "true"].contains(value?.lowercased() ?? "")
+        }
+
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
         init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false,

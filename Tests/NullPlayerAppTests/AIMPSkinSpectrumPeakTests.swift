@@ -19,6 +19,8 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         XCTAssertEqual(drawn.peakColor, .argb(AIMPSkinColor.argb(delphi: 16_777_215)))
         let off = try spectrum(settings: "Peaks=27\r\nColor=255\r\nPeakColor=16777215\r\nDisablePeaks=1\r\n")
         XCTAssertNil(off.peakColor, "DisablePeaks=1 draws no peak line")
+        let xmlOff = try spectrum(settings: "Peaks=27\r\nColor=255\r\nPeakColor=16777215\r\nDisablePeaks=True\r\n")
+        XCTAssertNil(xmlOff.peakColor, "an XML layout's DisablePeaks=True draws no peak line either (Albedo, row 150)")
         let unnamed = try spectrum(settings: "Peaks=27\r\nColor=255\r\n")
         XCTAssertEqual(unnamed.peakColor, .argb(0xFFFF_FFFF), "without PeakColor the lines are white")
     }
@@ -36,19 +38,23 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         XCTAssertEqual(gauges.levels[id] ?? -1, 1 - 2 * fall, accuracy: 1e-9)
     }
 
-    /// A peak holds where its bar dropped for `peakHold` seconds, then falls a thirtieth at a time: a bar
-    /// that drops at 0 s is still at 1 at 0.1 s, and has fallen four falls by 0.3 s (the hold ends at 0.2 s).
+    /// A peak holds where its bar dropped for its hold, then falls a thirtieth at a time: with a 0.1 s hold, a
+    /// bar that drops at 0 s is still at 1 at 0.033 s and falls a thirtieth at a time from 0.1 s, the hold's end.
     func testAPeakHoldsBeforeItFalls() {
         let id = AIMPSkinControl.ID(value: 3).peak(5)
         var gauges = AIMPSkinGauges()
         let fall = AIMPSkinPainter.peakFallStep(height: 45)
-        let hold = AIMPSkinPainter.peakHold
-        gauges.ease([id: .init(value: 1, up: 1, down: fall, holdSeconds: hold)], playing: true, clock: 0)
-        for frame in 1...9 {
-            gauges.ease([id: .init(value: 0, up: 1, down: fall, holdSeconds: hold)], playing: true, clock: Double(frame) / 30)
-            if frame == 3 { XCTAssertEqual(gauges.levels[id] ?? -1, 1, accuracy: 1e-9, "held at 0.1 s") }
+        gauges.ease([id: .init(value: 1, up: 1, down: fall, holdSeconds: 0.1)], playing: true, clock: 0)
+        for frame in 1...4 {
+            gauges.ease([id: .init(value: 0, up: 1, down: fall, holdSeconds: 0.1)], playing: true, clock: Double(frame) / 30)
+            if frame == 1 { XCTAssertEqual(gauges.levels[id] ?? -1, 1, accuracy: 1e-9, "held at 0.033 s") }
         }
-        XCTAssertEqual(gauges.levels[id] ?? -1, 1 - 4 * fall, accuracy: 1e-9, "four falls from the hold's end at 0.2 s")
+        XCTAssertEqual(gauges.levels[id] ?? -1, 1 - 2 * fall, accuracy: 1e-9, "two falls by 0.133 s, from the hold's end at 0.1 s")
+    }
+
+    /// The measured hold (row 150) is under one thirtieth: a peak's first fall comes on the next tick.
+    func testThePeakHoldIsUnderAThirtieth() {
+        XCTAssertLessThan(AIMPSkinPainter.peakHold, 1.0 / 30)
     }
 
     /// Peak ids are no meter's and no other column's.

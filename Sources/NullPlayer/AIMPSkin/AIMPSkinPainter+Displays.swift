@@ -308,13 +308,15 @@ extension AIMPSkinPainter {
     }
 
     /// A peak line's thickness in skin pixels, and how far it falls in skin pixels a second, as AIMP 5.40
-    /// measures it (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
+    /// measures it at 60 fps (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
+    /// Measured on 50daysS v2.11 and 220V AIO v1.0.0 (row 150): 33 px a second on both.
     static let peakThickness: CGFloat = 1
-    static let peakFall: CGFloat = 28
+    static let peakFall: CGFloat = 33
     static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
-    /// Seconds a peak line stays where its bar dropped before it falls; provisional, row 150 in
-    /// `tasks/AIMP_TASKS.md`. Not `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
-    static let peakHold: Double = 0.2
+    /// Seconds a peak line stays where its bar last reached it before it falls. Measured at 60 fps (row 150):
+    /// about 0.02 s, under a thirtieth, which matches AIMP's median hold in NullPlayer's own capture. Not
+    /// `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
+    static let peakHold: Double = 0.02
 
     /// The inset of a `VisualDisplay`'s spectrum from its box: `drawSpectrum` runs in the inset rect.
     static let visualizationSpectrumInset: CGFloat = 4
