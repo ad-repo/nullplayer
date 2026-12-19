@@ -6,6 +6,9 @@ import Foundation
 struct AIMPSkinInteraction: Equatable, Sendable {
     var hovered: AIMPSkinControl.ID?
     var pressed: AIMPSkinControl.ID?
+    /// Where the keyboard is for the window's playlist: `focused` while the window is in front and
+    /// its quick search is not typed into, when a selected row wears its `…Focused` look.
+    var listFocus: AIMPSkinControl.Playlist.Focus = .inactive
 }
 
 /// Something on screen the pointer can work: a control's rect in skin pixels and what it does.

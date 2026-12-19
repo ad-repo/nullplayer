@@ -263,7 +263,7 @@ extension AIMPSkinAIMP3 {
     /// `[Playlist]`'s fonts and colours, as AIMP 3 names them.
     static func playlistSettings(_ ini: INIFile) -> [String: String] {
         var found: [String: String] = [:]
-        for key in ["Nrm", "Act", "Sel", "SelAct", "NrmHdr", "ActHdr", "SelHdr", "SelActHdr", "Header", "BK", "ABK", "SBK", "SABK", "Overlay", "OverlayAlpha"] {
+        for key in ["Nrm", "Act", "Sel", "SelAct", "NrmHdr", "ActHdr", "SelHdr", "SelActHdr", "Header", "BK", "ABK", "SBK", "SABK", "Overlay", "OverlayAlpha", "FocusColor"] {
             found[key] = ini["Playlist", key]
         }
         return found

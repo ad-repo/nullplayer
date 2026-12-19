@@ -30,15 +30,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Reach not measured. **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V
     AIO, NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
     `DisablePeaks=1`.
-80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
-    the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
-    and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
-    4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
-    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
-    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
-    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
-    entry in AIMP's colour, checked on those three against the pairing.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in

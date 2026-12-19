@@ -243,6 +243,23 @@ final class AIMPSkinMainView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// The window's coming to the front or leaving it: its playlist's selected rows change their
+    /// look (`AIMPSkinInteraction.listFocus`). Every form's view draws again, a playlist in it or
+    /// not; a view freed in its window leaves its two observers, which hold it weakly and do nothing.
+    private var keyObservers: [NSObjectProtocol] = []
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        keyObservers.forEach(NotificationCenter.default.removeObserver)
+        keyObservers = []
+        guard let newWindow else { return }
+        keyObservers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: newWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.requestRender() }
+            }
+        }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         runtime?.updateClock()
@@ -286,6 +303,8 @@ final class AIMPSkinMainView: NSView {
         // A frame of what shows now waits for the size it shows at (`refit`).
         if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
+        var interaction = interaction
+        interaction.listFocus = window?.isKeyWindow == true && runtime.state.lists.searchEditing == nil ? .focused : .inactive
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
                                                        interaction: interaction, scale: renderScale, measures: contentDirty,
                                                        presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)

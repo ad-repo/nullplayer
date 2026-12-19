@@ -39,7 +39,7 @@ enum AIMPSkinRenderer {
         // The skin's pictures keep their pixels at a whole-number scale, as the window showed them
         // scaled up before; smoothed in between.
         context.interpolationQuality = scale == 1 || scale != scale.rounded() ? .high : .none
-        AIMPSkinPainter(flow: flow, context: context).paint(layout.root, asItem: layout.rootIsItem)
+        AIMPSkinPainter(flow: flow, context: context, listFocus: interaction.listFocus).paint(layout.root, asItem: layout.rootIsItem)
         return context.makeImage().map { AIMPSkinFrame(image: $0, layout: layout, scale: scale) }
     }
 }

@@ -70,17 +70,21 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     // MARK: Removing
 
+    // Each clears the selection before it removes: removing the playing row loads the next track
+    // in its place, which the runtime selects (`AIMPSkinRuntime.followPlayingRow`), as AIMP 5.40
+    // selects the next row.
     func removeSelected(_ sender: Any?) {
-        PlaylistMenuBuilder.removeTracks(at: selection)
+        let rows = selection
         select([], anchor: nil)
+        PlaylistMenuBuilder.removeTracks(at: rows)
     }
 
     /// The shown rows not selected go; the rows the quick search hides stay with the selection.
     func cropSelection(_ sender: Any?) {
         let shown = shown, selected = selection
         guard !selected.isEmpty else { return }
-        PlaylistMenuBuilder.cropPlaylist(to: selected.union(Set(engine.playlist.indices).subtracting(shown)))
         select([], anchor: nil)
+        PlaylistMenuBuilder.cropPlaylist(to: selected.union(Set(engine.playlist.indices).subtracting(shown)))
     }
 
     func removeAll(_ sender: Any?) {
@@ -89,8 +93,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     }
 
     func removeDeadFiles(_ sender: Any?) {
-        PlaylistMenuBuilder.removeDeadFiles()
         select([], anchor: nil)
+        PlaylistMenuBuilder.removeDeadFiles()
     }
 
     // MARK: Selecting

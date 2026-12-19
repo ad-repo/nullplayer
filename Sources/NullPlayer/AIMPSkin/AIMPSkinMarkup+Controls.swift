@@ -94,6 +94,19 @@ extension AIMPSkinControl.Playlist {
         fills[.playing] = color("ItemHighlightColorPlaying", "ItemBackgroundColors", "Playing")
         fills[.selected] = color("ItemHighlightColorSelected", "ItemBackgroundColors", "Selected")
         self.fills = fills
+        // A selected row's look by focus, only where declared: one the skin leaves out is not its
+        // normal row's (`font`'s fallback) but its own plain state's.
+        for focus in Focus.allCases {
+            for row in Row.selectedRows {
+                let name = row.rawValue + focus.rawValue
+                let font = { (line: String) in Self.declaredFont(resources, line: line, state: name, ids: ids) }
+                focusLooks[focus, default: [:]][row] = Look(fill: color("", "ItemBackgroundColors", name),
+                                                            font: font("ItemLine1"), detailFont: font("ItemLine2"))
+            }
+        }
+        // ARGB in `.acs3` too, as AIMP 5.40 reads it: 4X's -1208546 is orange; one with no alpha is
+        // clear and draws none, as 0 (CYBERWAVE) and DS v1.1's 48383 do.
+        focusRect = AIMPSkinColor(resources["FocusRectColor"])
         classic = dialect.classicPlaylist
         // `OverlayAlpha` sets how strong it is; with none, a Delphi colour has no alpha to give
         // (Technophilia's and Gilly's `OverlayColor` 16777215 alone: no overlay in AIMP 5.40).
@@ -108,11 +121,16 @@ extension AIMPSkinControl.Playlist {
     private static func font(_ resources: [String: AIMPNode], _ row: Row, line: String,
                              ids: [String: AIMPSkinResource]) -> AIMPSkinFont? {
         if let flat = AIMPSkinFont(flat: resources[Self.flatFontKey(line, row)]?.reference) { return flat }
-        let states = (resources[line + "Fonts"]?.named ?? [:])
-        guard let node = states[row.rawValue] ?? states[Row.normal.rawValue] else { return nil }
-        // A state's `ID` is followed, so a theme's fonts reach the rows (M5's dark text in its
-        // light theme); one that gives a clear colour keeps white: read so, Sony Media Tower
-        // Reborn's rows drew nothing.
+        return declaredFont(resources, line: line, state: row.rawValue, ids: ids)
+            ?? declaredFont(resources, line: line, state: Row.normal.rawValue, ids: ids)
+    }
+
+    /// The font `ItemLine1Fonts` (or `line`'s) gives `state` itself, else nil. A state's `ID` is
+    /// followed, so a theme's fonts reach the rows (M5's dark text in its light theme); one that
+    /// gives a clear colour keeps white: read so, Sony Media Tower Reborn's rows drew nothing.
+    private static func declaredFont(_ resources: [String: AIMPNode], line: String, state: String,
+                                     ids: [String: AIMPSkinResource]) -> AIMPSkinFont? {
+        guard let node = resources[line + "Fonts"]?.named[state] else { return nil }
         let white = AIMPSkinFont(name: "Tahoma", height: 13, bold: false, color: 0xFFFF_FFFF)
         var font = AIMPSkinFont(node, resources: ids, fallback: white)
         if font.color >> 24 == 0, font.colorID == nil { font.color = white.color }
