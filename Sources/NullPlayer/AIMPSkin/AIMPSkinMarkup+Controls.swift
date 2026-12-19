@@ -133,7 +133,7 @@ extension AIMPSkinControl.Library {
     /// other row, which the browser has no room for), filling the list even with no rows (FUi Dark's
     /// 43-px stripes), else `BackgroundColor` (`.acs5`); never `ColorContent` or `ColorText`, which
     /// AIMP 5.40 sets aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under
-    /// its white rows). An `.acs4`'s flat values are Delphi colours (`delphiLibraryColors`).
+    /// its white rows). An `.acs4`'s flat values are Delphi colours (`delphiFlatColors`).
     init(_ props: [String: AIMPNode], dialect: AIMPSkinDialect) {
         func style(_ name: String) -> AIMPNode? {
             for group in ["StyleContent", "Style"] {
@@ -141,7 +141,7 @@ extension AIMPSkinControl.Library {
             }
             return nil
         }
-        func source(_ name: String) -> AIMPSkinColor? { AIMPSkinColor(style(name), delphi: dialect.delphiLibraryColors) }
+        func source(_ name: String) -> AIMPSkinColor? { AIMPSkinColor(style(name), delphi: dialect.delphiFlatColors) }
         sources = Sources(fill: source("RowColor1") ?? source("BackgroundColor"), selected: source("RowColorSelected"),
                           selectedText: source("RowColorSelectedText"), rowText: source("RowColorText"))
         // Before any theme is read, a value the skin gives outright.
@@ -199,7 +199,8 @@ extension AIMPControlClass {
         }
         let digits = Digits(places: integer("Digits"), indent: integer("IndentBetweenDigits") ?? 0)
         let spectrum = Spectrum(columns: integer("ColumnsCount") ?? 16, indent: CGFloat(integer("ColumnsIndent") ?? 1),
-                                color: AIMPSkinColor(props["Color"]), peakColumns: props["PeakColumns"]?.reference,
+                                color: AIMPSkinColor(props["Color"], delphi: dialect.delphiFlatColors),
+                                peakColumns: props["PeakColumns"]?.reference,
                                 peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)))
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
