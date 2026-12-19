@@ -30,7 +30,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         let engine = AudioEngine()
         let host = AIMPSkinAudioEngineHost(engine: engine) {}
         defer { host.stop() }
-        XCTAssertEqual(host.snapshot().playlistName, AIMPSkinList.defaultPlaylistName)
+        XCTAssertEqual(host.snapshot().playlistName, AIMPSkinPlayerSnapshot.defaultPlaylistName)
         engine.playlistName = "Road trip"
         XCTAssertEqual(host.snapshot().playlistName, "Road trip")
     }

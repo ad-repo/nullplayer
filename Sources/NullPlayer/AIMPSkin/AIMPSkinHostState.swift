@@ -110,6 +110,9 @@ struct AIMPSkinHostState: Sendable {
 /// The player, as the window fills it from `AudioEngine` (`AIMPSkinAudioEngineHost.snapshot`): an
 /// idle one by default, nothing loaded and every control at rest. The probe fills its own.
 struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
+    /// AIMP's first playlist's name: what a skin's tabs and labels show for a queue with no name.
+    static let defaultPlaylistName = "Default"
+
     enum PlayState: Int, Sendable {
         case stopped = 0, playing = 1, paused = 2
     }
@@ -247,8 +250,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
     var playlist = Playlist()
     var playlistIndex = -1
-    /// The queue's name (`AudioEngine.playlistName`), `AIMPSkinList.defaultPlaylistName` for one that has none.
-    var playlistName = AIMPSkinList.defaultPlaylistName
+    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
+    var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

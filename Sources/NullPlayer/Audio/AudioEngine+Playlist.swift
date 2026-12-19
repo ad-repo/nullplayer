@@ -12,8 +12,7 @@ extension AudioEngine {
         staleStreamingRefreshRetriedServiceIdentity = nil
         stop()
         isStreamingPlayback = false
-        playlist.removeAll()
-        playlistName = nil
+        replaceQueue(with: [])
         currentIndex = -1
         currentTrack = nil
         audioFile = nil
