@@ -94,7 +94,6 @@ extension AIMPSkinControl.Playlist {
         fills[.playing] = color("ItemHighlightColorPlaying", "ItemBackgroundColors", "Playing")
         fills[.selected] = color("ItemHighlightColorSelected", "ItemBackgroundColors", "Selected")
         self.fills = fills
-        classic = dialect.classicPlaylist
         // `OverlayAlpha` sets how strong it is; with none, a Delphi colour has no alpha to give
         // (Technophilia's and Gilly's `OverlayColor` 16777215 alone: no overlay in AIMP 5.40).
         overlayAlpha = resources["OverlayAlpha"]?.reference.flatMap { Int($0) }
@@ -202,7 +201,9 @@ extension AIMPControlClass {
         let spectrum = Spectrum(columns: integer("ColumnsCount") ?? 16, indent: CGFloat(integer("ColumnsIndent") ?? 1),
                                 color: AIMPSkinColor(props["Color"], delphi: dialect.delphiFlatColors),
                                 peakColumns: props["PeakColumns"]?.reference,
-                                peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)))
+                                peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)),
+                                // AIMP 4's `SpectrumDisplay` binds `PeakColor`, which its peak lines need; `DisablePeaks` 1 turns them off.
+                                peakColor: integer("DisablePeaks") == 1 ? nil : AIMPSkinColor(props["PeakColor"], delphi: dialect.delphiFlatColors))
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return

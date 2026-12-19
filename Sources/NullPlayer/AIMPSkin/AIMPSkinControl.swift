@@ -17,6 +17,10 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
         /// A visualization screen's VU needle `channel` (0 left, 1 right), eased like a gauge
         /// (`AIMPSkinGauges`) under an id no control has.
         func meter(_ channel: Int) -> ID { ID(value: -(value * 2 + channel + 1)) }
+
+        /// A spectrum's peak line over `column`, eased like a gauge (`AIMPSkinGauges`): under negative
+        /// ids no control and no meter has (`column` is below 4,096, as a spectrum holds its columns).
+        func peak(_ column: Int) -> ID { ID(value: -(1 << 32) - value * 4_096 - column) }
     }
 
     let id: ID

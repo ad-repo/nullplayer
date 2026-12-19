@@ -94,6 +94,14 @@ extension AIMPSkinLayout {
                 gauges[control.id.meter(channel)] = (AIMPSkinPainter.needle(level: level), 0.1, 0.05)
             }
         }
+        if case .spectrum(let spectrum) = control.kind, spectrum.peakColor != nil {
+            layoutPeaks(spectrum, id: control.id, height: rect.height, into: &gauges)
+        }
+        // A visualization in spectrum mode draws its spectrum in the box's inset (`AIMPSkinPainter`), its peaks with it.
+        if case .visualization(let spectrum, _) = control.kind, spectrum.peakColor != nil, flow.state.script.visualMode == .spectrum {
+            let inset = AIMPSkinPainter.visualizationSpectrumInset * 2
+            layoutPeaks(spectrum, id: control.id, height: rect.height - inset, into: &gauges)
+        }
         var made = Control(control: control, image: image, placed: placed, rect: rect, cut: cut, look: look, targets: targets,
                            hint: flow.hint(control), gauges: gauges,
                            // What a control holds draws within it, as AIMP clips a control's children
@@ -210,12 +218,12 @@ extension AIMPSkinLayout {
         case .playlist(let style):
             let shown = host.playlistIndices(matching: state.lists.playlistSearch)
             let tracks = host.player.playlist.rows
-            // AIMP's two lines a track, a header over each group; AIMP 2's one line (`classic`).
+            // AIMP's two lines a track, a header over each group.
             let metrics = AIMPSkinPlaylistMetrics(style)
             let group = { (position: Int) in tracks[shown[position]].group }
-            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height,
+            let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height, metrics: metrics,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in
-                let starts = !style.classic && !group(position).isEmpty && (position == 0 || group(position - 1) != group(position))
+                let starts = AIMPSkinPlaylistMetrics.opensGroup(group, at: position)
                 return (starts ? metrics.header : 0, metrics.item)
             }
             // Each header in view totals its own run of rows, not every group of its name.
@@ -628,5 +636,17 @@ extension AIMPSkinLayout {
         default: break
         }
         return (look(frame), [target])
+    }
+
+    /// A spectrum's peak lines: each column's gauge rises with its bar at once and falls at the painter's
+    /// `peakFallStep` of the display's height a thirtieth of a second, so the value is the bar and the
+    /// down speed is the fall.
+    private func layoutPeaks(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, height: CGFloat,
+                             into gauges: inout [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]) {
+        let levels = flow.host.feedback.spectrum
+        let fall = AIMPSkinPainter.peakFallStep(height: height)
+        for column in 0..<spectrum.columns {
+            gauges[id.peak(column)] = (AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), 1, fall)
+        }
     }
 }

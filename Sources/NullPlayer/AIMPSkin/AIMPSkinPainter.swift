@@ -210,7 +210,7 @@ final class AIMPSkinPainter {
             // The playlist chooser: NullPlayer has the one playlist.
             paint(image, in: rect)
             if let font {
-                canvas.draw(AIMPSkinList.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
+                canvas.draw(host.player.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
             }
         case .equalizer(let preamp, let curve): drawEqualizer(preamp: preamp, curve: curve, image: image, in: rect)
         case .coverArt(let cover): drawCoverArt(cover, mask: control.maskFrame, image: image, in: rect)
@@ -237,7 +237,7 @@ final class AIMPSkinPainter {
                 context.setFillColor(CGColor(gray: 0, alpha: 1))
                 context.fill(rect)
                 switch mode {
-                case .spectrum: drawSpectrum(spectrum, in: rect.insetBy(dx: 4, dy: 4))
+                case .spectrum: drawSpectrum(spectrum, id: control.id, in: rect.insetBy(dx: Self.visualizationSpectrumInset, dy: Self.visualizationSpectrumInset))
                 case .scope: drawWaveForm(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
                 case .vu: drawMeters(in: rect, id: control.id)
                 // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
@@ -245,7 +245,7 @@ final class AIMPSkinPainter {
                 }
             }
             if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }
-        case .spectrum(let spectrum): drawSpectrum(spectrum, in: rect)
+        case .spectrum(let spectrum): drawSpectrum(spectrum, id: control.id, in: rect)
         }
     }
 }
