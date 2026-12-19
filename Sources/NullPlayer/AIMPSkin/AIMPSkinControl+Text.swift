@@ -219,7 +219,8 @@ extension AIMPSkinControl {
         func row(in control: CGRect) -> CGRect? {
             guard let rowOffsets else { return control }
             let row = rowOffsets.inset(control)
-            return row.width > 0 && row.height > 0 ? row : nil
+            // The signed size: `CGRect.width` reads an inverted rect's as positive.
+            return row.size.width > 0 && row.size.height > 0 ? row : nil
         }
     }
 }

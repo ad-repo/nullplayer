@@ -213,8 +213,8 @@ extension AIMPSkinPainter {
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
     /// its library), its tab lit.
     func drawTabControl(_ tabs: AIMPSkinControl.Tabs, caption: String, image: AIMPSkinImage?, in control: CGRect) {
-        inTabRow(tabs, image: image, control: control) { rect, clip in
-            drawTab(tabs, caption: caption, vertical: control.height > control.width, in: rect, clip: clip)
+        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { rect, clip in
+            drawTab(tabs, caption: caption, vertical: control.height > control.width, in: rect, clip: clip ?? control)
         }
     }
 
@@ -235,23 +235,27 @@ extension AIMPSkinPainter {
     /// The playlist tabs: NullPlayer has the one playlist, its tab lit (the active frame, the
     /// second), at the start of the row or the top of the column.
     func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
-        inTabRow(tabs, image: image, control: control) { rect, clip in
+        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: false) { rect, clip in
             let tab = self.image(tabs.optionsPicture)
             let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
             let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
             paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
             let inner = tabs.offsets?.inset(box) ?? box
             canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
-                        centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner.intersection(clip))
+                        centeredIn: tabs.isCentred ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner)
         }
     }
 
     /// A tab control's background, then `draw(row, clip)` in its row of tabs (`Tabs.row(in:)`),
     /// clipped to the row within the control: a negative top offset paints nothing above the
     /// control, a right or bottom one nothing past the row. Nothing more when the row has no room.
-    private func inTabRow(_ tabs: AIMPSkinControl.Tabs, image: AIMPSkinImage?, control: CGRect, _ draw: (CGRect, CGRect) -> Void) {
+    /// With no `TabsOffset`, a control that never clipped its tab (`PlaylistTabs`, whose picture
+    /// may be wider than it) still does not: `clip` is nil.
+    private func inTabRow(_ tabs: AIMPSkinControl.Tabs, image: AIMPSkinImage?, control: CGRect, clipsWithoutOffsets: Bool,
+                          _ draw: (CGRect, CGRect?) -> Void) {
         paint(image, in: control)
         guard let row = tabs.row(in: control) else { return }
+        guard tabs.rowOffsets != nil || clipsWithoutOffsets else { return draw(row, nil) }
         let clip = row.intersection(control)
         guard !clip.isEmpty else { return }
         context.saveGState()

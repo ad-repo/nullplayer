@@ -41,5 +41,7 @@ final class AIMPSkinTabsOffsetTests: XCTestCase {
         XCTAssertEqual(try tabs("TabControl", offset: nil).row(in: control), control)
         XCTAssertEqual(try tabs("TabControl", offset: "4,0").row(in: control), control)
         XCTAssertNil(try tabs("TabControl", offset: "60,0,40,0").row(in: control))
+        XCTAssertNil(try tabs("TabControl", offset: "60,0,60,0").row(in: control), "past the width: an inverted rect, not a row")
+        XCTAssertNil(try tabs("PlaylistTabs", offset: "0,15,0,15").row(in: control), "past the height")
     }
 }
