@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **176**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -20,23 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
-    the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
-    `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
-    (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
-    (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
-    empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
-    after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
-    show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
-    Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
-    **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
-    name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
-    name, which it then shows. Read here, not yet confirmed: tracks added to a named queue keep its
-    name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
-    queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
-    **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
-    and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
-    dropped in, and the saved name after a save, with a test that the label follows the queue's name.
 150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
     spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
     `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series,
@@ -394,6 +377,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
     for every form declared above the deck. Seen on Red House only; reach not measured. **Done
     when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
+
+171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 

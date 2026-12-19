@@ -4,7 +4,15 @@ import Foundation
 
 extension AudioEngine {
     // MARK: - File Loading
-    
+
+    /// Replaces the queue's tracks. A replacement is not the queue it was, so it drops the queue's name too;
+    /// a caller that loaded a playlist sets the name after this.
+    func replaceQueue(with tracks: [Track]) {
+        playlist.removeAll()
+        playlist.append(contentsOf: tracks)
+        playlistName = nil
+    }
+
     func loadFiles(_ urls: [URL]) {
         NSLog("loadFiles: %d URLs", urls.count)
         let tracks = importableTracks(urls)
@@ -139,8 +147,7 @@ extension AudioEngine {
         }
         isStreamingPlayback = false
         
-        playlist.removeAll()
-        playlist.append(contentsOf: validTracks)
+        replaceQueue(with: validTracks)
 
         enrichPlaylistFormatsAsync(for: validTracks.map(\.id))
 
@@ -296,8 +303,7 @@ extension AudioEngine {
     /// playlist ordering when mixing local and streaming tracks.
     func setPlaylistTracks(_ tracks: [Track]) {
         NSLog("setPlaylistTracks: %d tracks", tracks.count)
-        playlist.removeAll()
-        playlist.append(contentsOf: tracks)
+        replaceQueue(with: tracks)
         currentIndex = -1  // No track selected
         // Cancels a pending failed-track advance: it would read `-1` as the failed position and
         // start the new playlist's first track, which this call promises not to do.
@@ -636,8 +642,7 @@ extension AudioEngine {
         let tracks = validURLs.compactMap { Track(lightweightURL: $0) }
 
         // Clear and set playlist without loading or playing
-        playlist.removeAll()
-        playlist.append(contentsOf: tracks)
+        replaceQueue(with: tracks)
         currentIndex = -1  // No track selected
         // Cancels a pending failed-track advance: it would read `-1` as the failed position and
         // start the new playlist's first track, which this call promises not to do.

@@ -283,7 +283,7 @@ struct AIMPSkinDataflow {
             return rows > (host.feedback.playlistRowsShown ?? 0) ? 1 : 0
         // The library's table and grouping presets are the library browser's, which shows its own
         // totals and groups: the skin's read-outs of them read nothing.
-        case .table, .text: return 0
+        case .table, .text, .playlistName: return 0
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
         case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.

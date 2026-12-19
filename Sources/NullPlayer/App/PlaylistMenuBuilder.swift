@@ -269,34 +269,35 @@ enum PlaylistMenuBuilder {
         }
     }
 
-    /// Pick an `.m3u`/`.m3u8` and replace the queue with it. True when the queue was replaced.
+    /// Pick an `.m3u`/`.m3u8` and replace the queue with it, which keeps its name. True when the queue was replaced.
     static func promptLoadPlaylist() -> Bool {
-        guard let urls = promptPlaylistTracks() else { return false }
+        guard let playlist = promptPlaylist() else { return false }
         let engine = WindowManager.shared.audioEngine
         engine.clearPlaylist()
-        engine.loadFiles(urls)
+        engine.loadFiles(playlist.trackURLs)
+        engine.playlistName = playlist.name
         return true
     }
 
     /// Pick an `.m3u`/`.m3u8` and add its tracks to the end of the queue (an AIMP skin's Add
     /// Playlist). True when the queue changed: none of its tracks may exist.
     static func promptAddPlaylist() -> Bool {
-        guard let urls = promptPlaylistTracks() else { return false }
+        guard let urls = promptPlaylist()?.trackURLs else { return false }
         let engine = WindowManager.shared.audioEngine
         let before = engine.playlist.count
         engine.appendFiles(urls)
         return engine.playlist.count > before
     }
 
-    /// The tracks of an `.m3u`/`.m3u8` the user picks; nil when cancelled or empty.
-    private static func promptPlaylistTracks() -> [URL]? {
+    /// The `.m3u`/`.m3u8` the user picks, named after its file; nil when cancelled or empty.
+    private static func promptPlaylist() -> Playlist? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.init(filenameExtension: "m3u")!, .init(filenameExtension: "m3u8")!]
         // `Playlist.load` resolves a relative entry against the playlist's folder; a local
         // `URL(string:)` test accepts a bare filename and returns something unplayable.
         guard panel.runModal() == .OK, let url = panel.url,
-              let urls = Playlist.load(from: url)?.trackURLs, !urls.isEmpty else { return nil }
-        return urls
+              let playlist = Playlist.load(from: url), !playlist.trackURLs.isEmpty else { return nil }
+        return playlist
     }
 
     /// Save the queue as an extended M3U (`Playlist.m3u(for:)`). A write that fails is handed to
@@ -306,11 +307,16 @@ enum PlaylistMenuBuilder {
         panel.allowedContentTypes = [.init(filenameExtension: "m3u")!]
         panel.nameFieldStringValue = "playlist.m3u"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let engine = WindowManager.shared.audioEngine
         do {
-            try Playlist.m3u(for: WindowManager.shared.audioEngine.playlist).write(to: url, atomically: true, encoding: .utf8)
+            try Playlist.m3u(for: engine.playlist).write(to: url, atomically: true, encoding: .utf8)
         } catch {
             onWriteError(error)
+            return
         }
+        // The queue is named after what it was saved as; the skins' playlist views follow the name.
+        engine.playlistName = url.deletingPathExtension().lastPathComponent
+        WindowManager.shared.reloadPlaylistViews()
     }
 
     // MARK: - Queue edits both views make

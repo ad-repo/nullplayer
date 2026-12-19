@@ -8,6 +8,9 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
+- **AIMP skins show the playlist's name.** A playlist opened with **Load Playlist** shows its file's
+  name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
+  the queue after the saved file. A queue built on the fly still shows "Default".
 
 ### Sound Effects
 

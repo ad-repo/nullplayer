@@ -33,9 +33,11 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     case visualizationOn
     /// A text of NullPlayer's own, 0 as a number. Empty where it has none: the library's grouping
     /// preset (its browser shows its own), the playing track's live lyrics line (Soot shows it
-    /// blurred over the cover while it is not empty; read as "0", that was always). Its one
-    /// playlist's name, AIMP's first one's (WMP12 SB's label over its cover read "0").
+    /// blurred over the cover while it is not empty; read as "0", that was always).
     case text(String)
+    /// The queue's name, as the player's snapshot has it (`prvPlaylistManager`'s `ActivePlaylistName`):
+    /// AIMP's first playlist's, "Default", until the queue is loaded or saved under a name.
+    case playlistName
     /// The skin's own providers (`Schema.xml`): a commutator's `Result`, a concatenator's `Result`,
     /// a counter's `Position`.
     case commutator(String)
@@ -214,7 +216,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("acMainAbout", "Version"): return .value(5_000)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning
         case ("prvMusicLibraryManager", "GroupingPresets"), ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .text("")
-        case ("prvPlaylistManager", "ActivePlaylistName"): return .text(AIMPSkinList.playlistName)
+        case ("prvPlaylistManager", "ActivePlaylistName"): return .playlistName
         default: break
         }
         switch (source, pin.lowercased()) {

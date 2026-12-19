@@ -216,6 +216,7 @@ final class AIMPSkinAudioEngineHost {
         player.eqProfiles = EQProfileStore.shared.isEnabled
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
+        player.playlistName = engine.playlistName ?? AIMPSkinPlayerSnapshot.defaultPlaylistName
         player.libraryScanning = MediaLibrary.shared.isScanning
         return player
     }

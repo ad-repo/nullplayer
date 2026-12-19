@@ -213,7 +213,7 @@ extension AIMPSkinPainter {
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
     /// its library), its tab lit, in `FontPlayingActive` while it plays (FUi's red "Default").
     func drawTabControl(_ tabs: AIMPSkinControl.Tabs, library: Bool, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
-        let caption = library ? "Music Library" : AIMPSkinList.playlistName
+        let caption = library ? "Music Library" : host.player.playlistName
         let font = self.font(playing && !library ? tabs.playingFont : tabs.font)
         inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { rect, clip in
             drawTab(tabs, caption: caption, font: font, vertical: control.height > control.width, in: rect, clip: clip ?? control)
@@ -246,7 +246,7 @@ extension AIMPSkinPainter {
             let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
             paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
             let inner = tabs.offsets?.inset(box) ?? box
-            canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
+            canvas.draw(host.player.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
                         centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner)
         }
     }
