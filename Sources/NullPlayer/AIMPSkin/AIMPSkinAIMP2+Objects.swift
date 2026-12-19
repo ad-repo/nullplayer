@@ -76,9 +76,9 @@ extension AIMPSkinAIMP2 {
         }
         if let dock = images["bottomdock.img"], dock.height > 1 {
             let state = dock.stackedFrame(playlistDocked ? 1 : 0, of: 2) ?? dock
-            // The player is as wide as `MainClient`, and the dock under it is cut to that width
-            // (Hameleon's is 348 px under a 338-px player: AIMP's window is 624 px, not 634).
-            images["bottomdock.img"] = images["mainclient.img"].map { state.clipped(toWidth: $0.width) } ?? state
+            // The dock keeps its own width, even past `MainClient`'s: Hameleon's is 348 px under a
+            // 338-px player, and AIMP 5.40 opens the all-in-one window at 634 (348 + its 286-px equalizer).
+            images["bottomdock.img"] = state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
     }
