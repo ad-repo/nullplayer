@@ -84,7 +84,7 @@ family may quietly inherit Classic's or Original's behaviour.
 A spectrum, a level meter, a waveform, a playlist, docking: most things a family needs, another family
 has already built, measured and documented, defects included. Before designing one, grep the other
 families' code and read their skill's notes, and reuse the shared helper or follow the precedent. Only
-then write the family's own code. AIMP's spectrum (row 150, 2026-12-19) was built and tuned on the
+then write the family's own code. AIMP's spectrum (A133, 2026-12-19) was built and tuned on the
 Classic window's display bands, which the `.wal` family had already found unusable for a skin's
 analyzer (B73). Then it moved to `HostSpectrum`, a visualizer FFT that clamps. The fix was the `.wal`
 analyzer's own FFT, moved into the shared `Visualization/PCMSpectrum`. Each wrong base cost a round of

@@ -1,7 +1,7 @@
 import Foundation
 import QuartzCore
 
-/// The spectrum an AIMP skin's `SpectrumDisplay` and `VisualDisplay` draw (AIMP 5.40 row 150).
+/// The spectrum an AIMP skin's `SpectrumDisplay` and `VisualDisplay` draw (AIMP 5.40, A133).
 ///
 /// **Why this exists.** `AudioEngine.spectrumData` is the Classic window's display array: each
 /// region is normalised to half its recent peak, clamped, square-rooted and decayed per frame. Read
@@ -18,7 +18,7 @@ import QuartzCore
 /// **Consumer gating.** The tap is registered only while an AIMP window with a spectrum is seen and
 /// playing (`AIMPSkinRuntime.updateClock`), so a skin that shows no spectrum pays nothing.
 ///
-/// The calibration constants below except `silenceTimeout` are measured against AIMP 5.40 (row 150);
+/// The calibration constants below except `silenceTimeout` are measured against AIMP 5.40 (A133);
 /// the mapping and the easing are what the tests pin.
 final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-thread state
     /// The three band sets of one update: the mono mix and each channel alone (`Source`).
@@ -58,7 +58,7 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     /// over 1/6 s windows on the same recording is 1.33x what 2.3 gave.
     static let decayPerSecond = 3.0
     /// How long the last buffer is honoured before the bands fall to silence (a paused or stalled
-    /// tap). Provisional, until calibrated against AIMP 5.40 (row 150).
+    /// tap). Provisional, until calibrated against AIMP 5.40 (A133).
     static let silenceTimeout = 0.25
     static let fallbackSampleRate = 44_100.0
 

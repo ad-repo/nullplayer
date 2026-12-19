@@ -3,7 +3,7 @@ import Foundation
 @testable import NullPlayer
 
 /// `AIMPSkinAnalyzer`'s mapping and easing, pinned without audio: the magnitudes come from the shared
-/// `PCMSpectrum` over synthetic PCM, and the easing is driven tick by tick (AIMP 5.40 row 150).
+/// `PCMSpectrum` over synthetic PCM, and the easing is driven tick by tick (AIMP 5.40, A133).
 final class AIMPSkinAnalyzerTests: XCTestCase {
     private let sampleRate = 44_100.0
 

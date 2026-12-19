@@ -339,7 +339,7 @@ final class AIMPSkinRuntime {
     // MARK: - The clock
 
     /// The one clock every window of the skin runs on: 30 frames a second while playing and on
-    /// screen, 60 while a spectrum is shown (AIMP 5.40 draws 36.5 spectrum frames a second, row 150);
+    /// screen, 60 while a spectrum is shown (AIMP 5.40 draws 36.5 spectrum frames a second, A133);
     /// nothing otherwise, where a change runs a single tick instead, and a skin timer
     /// due wakes it (`wakeForTimers`).
     private var clock: Timer?

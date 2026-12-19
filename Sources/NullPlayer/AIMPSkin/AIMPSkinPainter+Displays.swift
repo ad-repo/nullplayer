@@ -299,7 +299,7 @@ extension AIMPSkinPainter {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
         let levels = host.feedback.bands(for: spectrum.source)
-        // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, row 150).
+        // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, A133).
         let marker = image(spectrum.peakLimits)?.frame(0).flatMap(Self.peakCell)
         let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
         for column in 0..<spectrum.columns {
@@ -330,11 +330,11 @@ extension AIMPSkinPainter {
 
     /// A peak line's thickness in skin pixels, and how far it falls in skin pixels a second, as AIMP 5.40
     /// measures it at 60 fps (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
-    /// Measured on 50daysS v2.11 and 220V AIO v1.0.0 (row 150): 33 px a second on both.
+    /// Measured on 50daysS v2.11 and 220V AIO v1.0.0 (A133): 33 px a second on both.
     static let peakThickness: CGFloat = 1
     static let peakFall: CGFloat = 33
     static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
-    /// Seconds a peak line stays where its bar last reached it before it falls. Measured at 60 fps (row 150):
+    /// Seconds a peak line stays where its bar last reached it before it falls. Measured at 60 fps (A133):
     /// about 0.02 s, under a thirtieth, which matches AIMP's median hold in NullPlayer's own capture. Not
     /// `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
     static let peakHold: Double = 0.02

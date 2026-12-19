@@ -1,7 +1,7 @@
 import XCTest
 @testable import NullPlayer
 
-/// A spectrum's peak lines (row 150): drawn over each bar in `PeakColor`, falling as AIMP 5.40's do,
+/// A spectrum's peak lines (A133): drawn over each bar in `PeakColor`, falling as AIMP 5.40's do,
 /// and none where `DisablePeaks` is 1.
 @MainActor
 final class AIMPSkinSpectrumPeakTests: XCTestCase {
@@ -20,7 +20,7 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         let off = try spectrum(settings: "Peaks=27\r\nColor=255\r\nPeakColor=16777215\r\nDisablePeaks=1\r\n")
         XCTAssertNil(off.peakColor, "DisablePeaks=1 draws no peak line")
         let xmlOff = try spectrum(settings: "Peaks=27\r\nColor=255\r\nPeakColor=16777215\r\nDisablePeaks=True\r\n")
-        XCTAssertNil(xmlOff.peakColor, "an XML layout's DisablePeaks=True draws no peak line either (Albedo, row 150)")
+        XCTAssertNil(xmlOff.peakColor, "an XML layout's DisablePeaks=True draws no peak line either (Albedo, A133)")
         let unnamed = try spectrum(settings: "Peaks=27\r\nColor=255\r\n")
         XCTAssertEqual(unnamed.peakColor, .argb(0xFFFF_FFFF), "without PeakColor the lines are white")
     }
@@ -84,7 +84,7 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         XCTAssertEqual(gauges.levels[id] ?? -1, 1 - 2 * fall, accuracy: 1e-9, "two falls by 0.133 s, from the hold's end at 0.1 s")
     }
 
-    /// The measured hold (row 150) is under one thirtieth: a peak's first fall comes on the next tick.
+    /// The measured hold (A133) is under one thirtieth: a peak's first fall comes on the next tick.
     func testThePeakHoldIsUnderAThirtieth() {
         XCTAssertLessThan(AIMPSkinPainter.peakHold, 1.0 / 30)
     }

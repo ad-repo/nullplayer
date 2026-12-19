@@ -117,7 +117,7 @@ enum AIMPControlClass: Sendable {
     /// reveals (`PeakColumns`, in `PeakColumnsSegmentation`-px steps). `hangs`: the bars hang from
     /// the top, the lit picture as it is stored (an AIMP 3 `Orientation=1` spectrum). `peakColor`: each
     /// column's peak line is drawn over its bar in it; nil draws none (the parser decides the default).
-    /// `peakLimits`: a `PeakLimits` picture, the peak marker drawn in place of the line (7themes, row 150).
+    /// `peakLimits`: a `PeakLimits` picture, the peak marker drawn in place of the line (7themes, A133).
     struct Spectrum: Sendable {
         let columns: Int
         let indent: CGFloat
@@ -144,7 +144,7 @@ enum AIMPControlClass: Sendable {
         }
 
         /// Whether a skin's `DisablePeaks` turns the peak lines off: AIMP's text keys write `1`, its XML layouts
-        /// `True` (Albedo, AimpPotPlayer v3.00: no peak line in AIMP 5.40's capture, row 150).
+        /// `True` (Albedo, AimpPotPlayer v3.00: no peak line in AIMP 5.40's capture, A133).
         static func peaksDisabled(_ value: String?) -> Bool {
             ["1", "true"].contains(value?.lowercased() ?? "")
         }

@@ -198,7 +198,7 @@ that 1× frame doubled pixel for pixel (every 2 × 2 block one colour; checked o
 take every second pixel to compare with NullPlayer per skin pixel, since NullPlayer draws at 2×
 natively and an edge measured per device pixel is then not like for like.
 
-**Fast capture (row 150).** `screencapture -l` takes about 7 frames a second, too slow to time a peak's hold
+**Fast capture (A133).** `screencapture -l` takes about 7 frames a second, too slow to time a peak's hold
 or fall. A timed measure records the screen instead, cropped to the spectrum, at 60 fps: `ffmpeg -f
 avfoundation -framerate 60 -pixel_format bgr0 -capture_cursor 0 -i "<screen index>:none" -t <s> -vf
 crop=<w>:<h>:<x>:<y> -c:v ffv1 out.mkv` (the screen index is the `Capture screen 0` line of `ffmpeg -f
@@ -213,7 +213,7 @@ colour, the peak line another, a dark gap between them when detached), then the 
 frame a peak was touching its bar to its first step down, and the fall the least-squares slope over a run of steps
 with the bar well below. The analysis scripts are in the task's scratchpad, not the repo.
 
-**Comparing a spectrum with AIMP's (row 150).** Look at how the other families draw theirs first: the `.wal`
+**Comparing a spectrum with AIMP's (A133).** Look at how the other families draw theirs first: the `.wal`
 family had already found the shared display bands unusable for a skin's analyzer (B73). The first AIMP
 attempt reused `Visualization/HostSpectrum` (clamped to 1, square-rooted, 512 points), which only moved the
 plateau. Measure NullPlayer on an **optimised** build: `launch.sh` runs the debug build, whose frames are
