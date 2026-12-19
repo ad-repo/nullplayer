@@ -48,7 +48,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
-    checked on Soot against that capture (the placeholder text is row 46).
+    checked on Soot against that capture (the placeholder text is A132).
 142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
     2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
     narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
@@ -398,16 +398,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
-176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
-    skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
-    bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
-    draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
-    went through macOS colour management, which would shift every colour, so the difference may be the
-    capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
-    capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
-    AIMP's colour on 220V AIO.
 177. **Bliss_AIO's search hint: unknown whether AIMP draws a resource-valued `HintTextColor`**
-    (closing row 46, #1073; 2026-12-19). Its `pfeSearch` `SearchEdit` takes `HintTextColor` from
+    (found closing row 46 as A132, #1073; 2026-12-19). Its `pfeSearch` `SearchEdit` takes `HintTextColor` from
     `Skin.pfeSearch.HintTextColor`, a `TACLResourceColor` whose Light and Dark values are opaque
     (`Schema.xml`). `AIMPSkinSearchHint` reads only an ARGB value, so NullPlayer draws no hint there. The
     2026-12-11 pairing's Bliss_AIO capture shows the Now Playing tab, with no search box. **Next:** capture
@@ -525,6 +517,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
     companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
     are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
+
+176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
+    skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
+    bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
+    draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
+    went through macOS colour management, which would shift every colour, so the difference may be the
+    capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
+    capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
+    AIMP's colour on 220V AIO.
 
 ## P4 — users never see it: code quality, tests, tooling
 
