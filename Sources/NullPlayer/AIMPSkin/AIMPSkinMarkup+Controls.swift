@@ -172,7 +172,8 @@ extension AIMPSkinControl.Tabs {
 
 extension AIMPSkinSearchHint {
     /// Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there. A colour that is a
-    /// resource rather than an ARGB value (Bliss) is not read, so it shows none.
+    /// resource rather than an ARGB value (Bliss_AIO's `Skin.pfeSearch.HintTextColor`) is not read here;
+    /// AIMP's behaviour for that form is unmeasured (backlog row A132), so no hint is drawn for it.
     init?(_ props: [String: AIMPNode]) {
         guard case .argb(let color)? = AIMPSkinColor(props["HintTextColor"]), color >> 24 != 0 else { return nil }
         self.init(color: color, alignment: AIMPSkinTextAlign(props["TextAlign"]?.reference) ?? .left)
