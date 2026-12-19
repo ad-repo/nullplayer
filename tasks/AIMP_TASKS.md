@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **167**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,31 +14,45 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157. Batch them into one Wine run (input reaches Wine
-  only while the Mac is unlocked).
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157, 161. Batch them into one Wine run
+  (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
 
+166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
+    the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
+    `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
+    (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
+    (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
+    empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
+    after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
+    show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
+    Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
+    **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
+    name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
+    name, which it then shows. Read here, not yet confirmed: tracks added to a named queue keep its
+    name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
+    queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
+    **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
+    and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
+    dropped in, and the saved name after a save, with a test that the label follows the queue's name.
 150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
     spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
-    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series, aero_style's
-    two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and `PeakLimits`. The
-    reader takes only `Peaks`, `Indent` and `Color` (`AIMPSkinAIMP3.Kind.spectrum`) and the painter
-    draws no peak line over a bar; the skins' preview pictures show one. AIMP 5.40's line height and
-    fall rate are not captured (the 2026-12-11 pairing ran a tone with the visualization off).
-    Reach not measured. **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V
-    AIO, NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
+    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series,
+    aero_style's two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and
+    `PeakLimits`. The reader takes only `Peaks`, `Indent` and `Color`
+    (`AIMPSkinAIMP3.Kind.spectrum`) and the painter draws no peak line over a bar; the skins'
+    preview pictures show one. AIMP 5.40's line height and fall rate are not captured (the
+    2026-12-11 pairing ran a tone with the visualization off). Corpus: 213 of 793 skins' XML forms
+    draw a `SpectrumDisplay` with peaks on (no `DisablePeaks` True; AIMP 3.0 `[Spectrum]`s not
+    counted). **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V AIO,
+    NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
     `DisablePeaks=1`.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
-    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
-    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
-    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
-    entry in AIMP's colour, checked on those three against the pairing.
 79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
     `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
     a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
@@ -139,24 +153,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     playing track is not shown in it. The assignment is partly met (`docs/aimp/control-assignments.md`).
     **Done when** the library browser can be pointed at one track and the key does so, checked
     against AIMP 5.40 under Wine.
-
-166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
-    the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
-    `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
-    (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
-    (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
-    empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
-    after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
-    show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
-    Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
-    **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
-    name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
-    name, which it then shows. Read here, not yet confirmed: tracks added to a named queue keep its
-    name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
-    queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
-    **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
-    and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
-    dropped in, and the saved name after a save, with a test that the label follows the queue's name.
+167. **A skin's unshipped Segoe UI Semibold is drawn bold** (2026-12-19, seen on FUi).
+    `AIMPSkinFonts` reads a `Semibold` face as bold (its `(" Semibold", true)` suffix) and the Mac,
+    with no Segoe UI, draws the system face bold, where Windows draws Segoe UI Semibold at weight
+    600. FUi's lit "Default" tab is visibly heavier than in the 2026-12-11 pairing (Wine draws its
+    own stand-in there, so the pairing shows the weight only roughly). Corpus: 97 skins ask for
+    `Segoe UI Semibold`, none of them shipping it. Row 156 is the same seam. **Done when** an
+    unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
+    pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
 
@@ -190,9 +194,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     (ad-repo/nullplayer#1051, 2026-12-18). aero_style sets its playlist in Calibri 13 and 15
     (`[Playlist]`), which is not on this Mac, so `AIMPSkinFonts` draws the Mac's system face; its
     entries are visibly larger than AIMP 5.40's in the 2026-12-11 pairing. Wine has no Calibri either,
-    so which face AIMP drew there is not read. Reach not counted. **Done when** the fallback's size
+    so which face AIMP drew there is not read. Corpus: 25 skins ask for Calibri;
+    other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
+    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
+    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
+    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
+    entry in AIMP's colour, checked on those three against the pairing.
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -200,13 +210,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     frame meant over its text or value is missing. What AIMP 5.40 draws for each class (over the
     text? over a button's pressed frame?) is not measured. **Done when** AIMP 5.40 is captured for a
     text display, a running line and a button with a `CoverFrame`, and NullPlayer draws each the same.
-159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
-    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
-    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
-    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
-    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
-    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
-    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
     site; their key still opens NullPlayer's equalizer. **Done when** the key shows the skin's docked
@@ -368,7 +371,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `ExecuteColorPicker` finish as no-ops (a colour picker and switching to another AIMP skin by
    name). Measured: one skin uses each, Red Bias.
 
-161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 164. **While the Mini Player holds a playing video window, its Stop stops the audio engine, not the film**
     (PR #1061 CodeRabbit, 2026-12-18; traced in code, not captured). `hideDeck` orders the standalone
     Video Player out with the other windows (the maintainer's call: every window goes as for a minimize),
@@ -382,9 +384,27 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     unloads the film and closes the held window without showing it, and the deck's return (or a family
     switch's `releaseHeldWindows`) orders that empty player front. **Done when** a held window closed
     natively leaves the hold, and the deck's return after that sequence leaves the Video Player closed.
+158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
+    the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
+    NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
+    control is read from the skin and drawn as AIMP's.
+160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
+    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini
+    Player's top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves
+    a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
+    for every form declared above the deck. Seen on Red House only; reach not measured. **Done
+    when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
+    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
+    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
+    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
+    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
+    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
+    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
+161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
     CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
     `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;
@@ -392,20 +412,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     so nothing shows until the deck is restored. **Done when** a skin that docks `TrayControl` is found
     and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
     `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
-160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
-    5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini Player's
-    top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves a 1-px gap
-    (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does for every form
-    declared above the deck. Reach not measured. **Done when** the above rule is measured on a deck
-    companion too and both stand as AIMP 5.40 puts them.
 
 157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
     not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
     5.40 and NullPlayer playing music, and NullPlayer's is no lower.
-158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
-    the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
-    NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
-    control is read from the skin and drawn as AIMP's.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
@@ -492,6 +502,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     leave a partial batch; removal takes a separate path and can overlap a replacement of the same
     catalogue name. Not seen in use. **Done when** a batch installs whole or not at all, and removal
     and replacement of one name cannot overlap.
+169. **The #1065–#1067 render sweep left windows unchecked** (2026-12-18). Rendering the corpus on
+    main before #1067 (`d761410a`) and on the three PRs' branches together changed 304 of 2,240 images in 241
+    skins; every changed main window with a same-size AIMP 5.40 capture was judged by eye, and each
+    moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
+    companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
+    are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
 
 ## P4 — users never see it: code quality, tests, tooling
 
@@ -570,6 +586,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     whitespace only (`element_to_bxml`, the undocumented `__text` marker), and leaks file handles
     and names no Pillow requirement. **Done when** each is fixed or refused with a clear error, and
     a `--selftest` round-trips a corpus `.acs4`.
+168. **PR #1064's tab row: one nil means two things** (review of #1064, 2026-12-19; read from code).
+    `Tabs.rowOffsets` is nil both for a tab control with no `TabsOffset` and for an AIMP 3.0 tab,
+    which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
+    so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
+    says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
+    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
+    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
+    the fallback height's source is chosen and tested.
 
 ## Waiting on the maintainer (no code until decided)
 
