@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **164**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **166**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -351,6 +351,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    name). Measured: one skin uses each, Red Bias.
 
 161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
+164. **While the Mini Player holds a playing video window, its Stop stops the audio engine, not the film**
+    (PR #1061 CodeRabbit, 2026-12-18; traced in code, not captured). `hideDeck` orders the standalone
+    Video Player out with the other windows (the maintainer's call: every window goes as for a minimize),
+    and `WindowManager` treats a film whose window is hidden as inactive, so a skin's Stop (or any
+    transport key) falls through to the audio engine while the film plays on. **Done when** with a local
+    film playing in the Video Player, Minimize then the Mini Player's Stop stops the film, as the deck's
+    Stop does with the window shown.
+165. **A video window closed while the Mini Player holds it comes back empty with the deck** (PR #1061
+    CodeRabbit, 2026-12-18; traced in code, not captured). The hold is released when a held window is
+    shown again (`watchHeldWindows`), not when it closes: a video cast superseded by an audio cast
+    unloads the film and closes the held window without showing it, and the deck's return (or a family
+    switch's `releaseHeldWindows`) orders that empty player front. **Done when** a held window closed
+    natively leaves the hold, and the deck's return after that sequence leaves the Video Player closed.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
