@@ -257,9 +257,7 @@ extension AIMPSkinLayout {
             return (.search(shown, font: control.text.font, fill: fill),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
-            let library = manager == "prvMusicLibraryManager"
-            return (.tabControl(tabs, caption: library ? "Music Library" : AIMPSkinList.playlistName,
-                                playing: !library && host.player.playState == .playing), [])
+            return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
         case .playlistTabs(let tabs):
             return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
         case .playlistBox(let font, let centred):
