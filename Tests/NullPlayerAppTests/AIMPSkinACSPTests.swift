@@ -200,6 +200,21 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertNil(clear)
     }
 
+    func testVersion2ListBodyIsSwitchSBKAndBKFallsBackToSwitchBK() throws {
+        func playlist(_ widths: String) throws -> [String: String] {
+            let text = "[SKIN_OBJS]\nPLAYBTN=0,0,10,10\n[SKIN_WIDTHS]\n" + widths
+            let archive = try AIMPSkinArchive.read(Self.package(version: 2, entries: [("main.ini", Self.ini(text))]))
+            return AIMPSkinAIMP2(documents: AIMPSkinDocuments(archive), ini: INIFile(text), images: [:]).settings().playlist
+        }
+        let withBody = try playlist("switch_Nrm=1\nswitch_SBK=2\nswitch_BK=-1\n")
+        XCTAssertEqual(withBody["BK"], "2", "the list's body is Switch_SBK")
+        XCTAssertEqual(withBody["SBK"], "2")
+        XCTAssertEqual(withBody["Nrm"], "1")
+        XCTAssertNil(withBody["Act"])
+
+        XCTAssertEqual(try playlist("switch_BK=-1\n")["BK"], "-1", "no Switch_SBK: Switch_BK as before")
+    }
+
     func testVersion2ReadsItsOwnSectionsAndSpelling() throws {
         let ini = Self.ini("""
         [SKIN_OBJS]

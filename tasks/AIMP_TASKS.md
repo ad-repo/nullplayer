@@ -36,16 +36,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
-    `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
-    a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
-    `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
-    line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
-    (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
-    taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
-    926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
-    than AIMP's (by more than 8 px) in 117 of the 161 paired.
+79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
+    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
+    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
+    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
+    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
+    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
+    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
 30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
     window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
     snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's
@@ -181,6 +179,25 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+170. **A named Windows monospace face the Mac lacks falls back to a Mac monospace face** (ad-repo/nullplayer#1054,
+    2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
+    info bar, the quick search, the playlist's size, length and count labels, the quick file info and
+    the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
+    not. `AIMPSkinFonts.face` then draws the Mac's proportional system face (its fallback has no
+    monospace branch). The sections are read from the skin's `main.ini`, dumped with `AIMP_DUMP_FILES`
+    (UTF-16). The 2026-12-11 pairing (`cmd.png`) shows AIMP 5.40's playlist in a sans under
+    Wine, which has no Lucida Console either, so it does not show what Windows draws. Scope against
+    **B131** (`WasabiTextMetrics.swift`, `substituteFont`): B131 removed a monospaced fallback for
+    *unresolved* names, because GDI does not substitute a monospaced face and 25 of the 73 `.wal` corpus skins
+    drew in one by accident. This row does not revive that. It maps only a *named* Windows monospace
+    family (Lucida Console, Consolas; both already listed in `AIMPSkinFonts.windowsBold`) to a Mac
+    monospace face, a family the skin asked for by name. An unresolved name keeps B131's proportional
+    fallback. Same seam as row 156; this row is about the face's kind, that one about its size. Land
+    after row 156 (both edit `AIMPSkinFonts.face`). Tier is provisional: only CMD is seen, and reach is
+    not measured (count corpus skins naming Lucida Console or Consolas before tiering). The Mac has
+    Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
+    unresolved name still draws the proportional one, and CMD's playlist and preset name are
+    fixed-width as in the skin's catalogue preview (attached to #1054).
 151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
     2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
     both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws

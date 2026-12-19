@@ -1513,6 +1513,26 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
       dropped in, and the saved name after a save, with a test that the label follows the queue's name.
 
+- **A130. Row 79, the AIMP 2 list's groups, two lines and body colour** (2026-12-19): the playlist of
+  an AIMP 2 (`.acs`) skin is AIMP 5.40's, with a header over each group and two lines a track. The
+  one-line `classic` list (`AIMPSkinDialect.classicPlaylist`) and its painter are gone: AIMP 5.40 opens
+  every `.acs` skin. The list body reads `Switch_SBK` (`AIMPSkinAIMP2+Objects`), not `Switch_BK` (-1,
+  white). Harness, one skin at a time, playing state, after the change: Yellow v1.1 (body `#282828`,
+  the pairing's), Dark night v1.0.1 (`#696969`), 50daysS v2.11, T-Black NRJ SeReG@ v1.0.1 and
+  EuphoriaLux v1.0 draw the group header and the two-line entries. Row 79 stays open for the window
+  height and T-Black's list shade. Verbatim, as the row stood:
+
+  79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
+      `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
+      a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
+      `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
+      line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
+      (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
+      taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
+      926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
+      header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
+      than AIMP's (by more than 8 px) in 117 of the 161 paired.
+
 ## Context moved out of the live backlog (2026-12-18)
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.

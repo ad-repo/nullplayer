@@ -120,8 +120,6 @@ extension AIMPSkinControl {
         let marks: String?
         let switches: String?
         let headerSwitches: String?
-        /// AIMP 2's list: one line a track, no group headers (`AIMPSkinDialect.classicPlaylist`).
-        var classic = false
         /// A colour laid over its background picture, under the rows, at `OverlayAlpha` (Aurorae's
         /// near-black 0x101010 at 250 over its grey `BK` and faint wallpaper, as AIMP 5.40 draws
         /// it); nil with none or at alpha 0. Only with a picture: AIMP 5.40 tints no bare colour
