@@ -44,16 +44,19 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     /// `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
     static let lowestHz = 60.0
     static let highestHz = 16_000.0
-    /// The dB window a band's level is mapped across: `floorDB` is 0, `ceilingDB` is 1. Measured against
-    /// AIMP 5.40 on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
-    static let floorDB = -72.0
-    static let ceilingDB = 0.0
-    /// How fast a band rises toward a louder value, in full scale per second. Measured against AIMP 5.40
-    /// on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
-    static let attackPerSecond = 12.0
-    /// How fast a band falls toward a quieter value, in full scale per second. Measured against AIMP 5.40
-    /// on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording).
-    static let decayPerSecond = 2.3
+    /// The dB window a band's level is mapped across: `floorDB` is 0, `ceilingDB` is 1. Fitted to AIMP 5.40's
+    /// bar heights on 7themes playing `01-hackbeat.mp3` (2026-12-19, 60 fps recording): median 0.30,
+    /// 90th percentile 0.81, 4.7% at full height; this window gives 0.31, 0.80 and 2.7% on the track's
+    /// own audio, where -72...0 gave 0.30, 0.66 and none (bars that never reached the top).
+    static let floorDB = -60.0
+    static let ceilingDB = -12.0
+    /// How fast a band rises toward a louder value, in full scale per second: AIMP 5.40's bars jump to a
+    /// louder level within a frame (7themes, `01-hackbeat.mp3`, 2026-12-19, 60 fps recording, changes
+    /// over 1/6 s windows), so a full-height rise takes one 60 fps frame.
+    static let attackPerSecond = 60.0
+    /// How fast a band falls toward a quieter value, in full scale per second: AIMP 5.40's median fall
+    /// over 1/6 s windows on the same recording is 1.33x what 2.3 gave.
+    static let decayPerSecond = 3.0
     /// How long the last buffer is honoured before the bands fall to silence (a paused or stalled
     /// tap). Provisional, until calibrated against AIMP 5.40 (row 150).
     static let silenceTimeout = 0.25

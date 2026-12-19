@@ -53,17 +53,17 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
         XCTAssertEqual(levels[band(containing: 46 * binHz)], 1.0, accuracy: 0.005)
     }
 
-    /// No clamp before the dB window: a sine at -6 dBFS and one at -30 dBFS keep their 24 dB
+    /// No clamp before the dB window: a sine at -15 dBFS and one at -39 dBFS keep their 24 dB
     /// difference in the bands, where the old 0...1 square-rooted bins flattened everything loud.
     func testTwoSinesKeepTheirLevelDifference() {
-        let loud = sine(hz: 1_000, amplitude: pow(10, -6.0 / 20))
-        let quiet = sine(hz: 1_500, amplitude: pow(10, -30.0 / 20))
+        let loud = sine(hz: 1_000, amplitude: pow(10, -15.0 / 20))
+        let quiet = sine(hz: 1_500, amplitude: pow(10, -39.0 / 20))
         let mixed = zip(loud, quiet).map { $0 + $1 }
         let levels = levels(for: mixed)
         let loudDB = AIMPSkinAnalyzer.floorDB + levels[band(containing: 1_000)] * (AIMPSkinAnalyzer.ceilingDB - AIMPSkinAnalyzer.floorDB)
         let quietDB = AIMPSkinAnalyzer.floorDB + levels[band(containing: 1_500)] * (AIMPSkinAnalyzer.ceilingDB - AIMPSkinAnalyzer.floorDB)
-        XCTAssertEqual(loudDB, -6, accuracy: 1.5, "the 1 kHz band should read about -6 dB")
-        XCTAssertEqual(quietDB, -30, accuracy: 1.5, "the 1.5 kHz band should read about -30 dB")
+        XCTAssertEqual(loudDB, -15, accuracy: 1.5, "the 1 kHz band should read about -15 dB")
+        XCTAssertEqual(quietDB, -39, accuracy: 1.5, "the 1.5 kHz band should read about -39 dB")
         XCTAssertEqual(loudDB - quietDB, 24, accuracy: 3, "the two tones should be about 24 dB apart")
     }
 
@@ -83,10 +83,10 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
     func testMeasuredConstants() {
         XCTAssertEqual(AIMPSkinAnalyzer.lowestHz, 60)
         XCTAssertEqual(AIMPSkinAnalyzer.highestHz, 16_000)
-        XCTAssertEqual(AIMPSkinAnalyzer.floorDB, -72)
-        XCTAssertEqual(AIMPSkinAnalyzer.ceilingDB, 0)
-        XCTAssertEqual(AIMPSkinAnalyzer.attackPerSecond, 12)
-        XCTAssertEqual(AIMPSkinAnalyzer.decayPerSecond, 2.3)
+        XCTAssertEqual(AIMPSkinAnalyzer.floorDB, -60)
+        XCTAssertEqual(AIMPSkinAnalyzer.ceilingDB, -12)
+        XCTAssertEqual(AIMPSkinAnalyzer.attackPerSecond, 60)
+        XCTAssertEqual(AIMPSkinAnalyzer.decayPerSecond, 3.0)
     }
 
     /// A left-only sine lights the left set and the mix, and leaves the right set dark.
