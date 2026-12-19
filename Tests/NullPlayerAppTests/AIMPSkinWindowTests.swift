@@ -325,13 +325,13 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testGaugesEaseAtTheirSpeedsWhilePlaying() {
         var gauges = AIMPSkinGauges()
         let vu = AIMPSkinControl.ID(value: 7)
-        gauges.ease([vu: (value: 40, up: 5, down: 2, hold: 0)], playing: true, clock: 10)
+        gauges.ease([vu: .init(value: 40, up: 5, down: 2)], playing: true, clock: 10)
         XCTAssertEqual(gauges.levels[vu], 40, "a first frame shows the value")
-        gauges.ease([vu: (value: 100, up: 5, down: 2, hold: 0)], playing: true, clock: 10 + 2.0 / 30)
+        gauges.ease([vu: .init(value: 100, up: 5, down: 2)], playing: true, clock: 10 + 2.0 / 30)
         XCTAssertEqual(gauges.levels[vu] ?? 0, 50, accuracy: 1e-9, "two thirtieths at 5 up")
-        gauges.ease([vu: (value: 0, up: 5, down: 2, hold: 0)], playing: true, clock: 10 + 3.0 / 30)
+        gauges.ease([vu: .init(value: 0, up: 5, down: 2)], playing: true, clock: 10 + 3.0 / 30)
         XCTAssertEqual(gauges.levels[vu] ?? 0, 48, accuracy: 1e-9, "one at 2 down")
-        gauges.ease([vu: (value: 0, up: 5, down: 2, hold: 0)], playing: false, clock: 11)
+        gauges.ease([vu: .init(value: 0, up: 5, down: 2)], playing: false, clock: 11)
         XCTAssertEqual(gauges.levels, [:], "stopped, they read their values")
     }
 

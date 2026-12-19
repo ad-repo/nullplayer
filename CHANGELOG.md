@@ -4,7 +4,6 @@
 
 ### AIMP skins
 
-- **Fixed: AIMP spectrum peak lines hold before they fall.** A bar's peak line now stays at its top for about 0.2 s after the bar drops, as AIMP's do, before it falls.
 - **New: AIMP skins.** NullPlayer opens AIMP 3, 4 and 5 skins (`.acs5`, `.acs4`, `.acs3`) and AIMP
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as

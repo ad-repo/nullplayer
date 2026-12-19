@@ -32,9 +32,8 @@ struct AIMPSkinFrame: Sendable {
         func contains(_ point: CGPoint) -> Bool { (visibleRect ?? rect).contains(point) }
     }
     var mouseHandlers: [MouseHandlers] = []
-    /// Each gauge's value this frame and how fast it may rise and fall toward it, in its units
-    /// per thirtieth of a second.
-    var gauges: [AIMPSkinControl.ID: (value: Double, up: Double, down: Double, hold: Double)] = [:]
+    /// Each gauge's value this frame and how it eases toward it.
+    var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
     /// The quick search box's font, for the field the window types into over it.
     var searchFont: AIMPSkinFont?
     /// The items this layout hid (`AIMPSkinState.Script.autoHidden`), for the next frame's bindings.

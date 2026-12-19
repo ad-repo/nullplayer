@@ -631,35 +631,44 @@ final class AIMPSkinRuntime {
 }
 
 /// One window's gauges, eased toward their values at the skin's reaction speeds, per thirtieth of a
-/// second gone by; while not playing they show their values as they are. A gauge with a `hold` stays
-/// where it is for that many seconds after its value last reached it, before it falls (a peak line).
+/// second gone by; while not playing they show their values as they are.
 struct AIMPSkinGauges {
-    /// A gauge's value in a frame and how fast it may rise and fall toward it, in its units per
-    /// thirtieth of a second, and how long it holds (`AIMPSkinFrame.gauges`).
-    typealias Gauge = (value: Double, up: Double, down: Double, hold: Double)
+    /// A gauge's value in a frame and how it eases toward it (`AIMPSkinFrame.gauges`). `up` and `down`
+    /// are in its units per thirtieth of a second; `holdSeconds` is how long it stays where its value
+    /// last reached it before it falls (a peak line), 0 for a needle that eases at once.
+    struct Gauge {
+        var value: Double
+        var up: Double
+        var down: Double
+        var holdSeconds: Double = 0
+    }
 
-    private(set) var levels: [AIMPSkinControl.ID: Double] = [:]
-    /// The clock they were last eased at, and the clock each gauge last stood at its value.
+    /// A gauge's eased level, and the clock it last stood at its value.
+    private struct Eased {
+        var level: Double
+        var reachedAt: Double
+    }
+
+    private var state: [AIMPSkinControl.ID: Eased] = [:]
+    /// The clock they were last eased at.
     private var clock: Double?
-    private var reached: [AIMPSkinControl.ID: Double] = [:]
+
+    var levels: [AIMPSkinControl.ID: Double] { state.mapValues(\.level) }
 
     mutating func ease(_ gauges: [AIMPSkinControl.ID: Gauge], playing: Bool, clock: Double) {
         defer { self.clock = clock }
-        guard playing, !gauges.isEmpty else {
-            reached = [:]
-            return levels = [:]
-        }
+        guard playing, !gauges.isEmpty else { return state = [:] }
         let steps = min(10, max(0, (clock - (self.clock ?? clock)) * 30))
-        var eased: [AIMPSkinControl.ID: Double] = [:]
+        var next: [AIMPSkinControl.ID: Eased] = [:]
         for (id, gauge) in gauges {
-            let level = levels[id] ?? gauge.value
-            if gauge.value >= level { reached[id] = clock }
-            if gauge.value < level, clock - (reached[id] ?? clock) < gauge.hold {
-                eased[id] = level
-                continue
+            var (level, reachedAt) = state[id].map { ($0.level, $0.reachedAt) } ?? (gauge.value, clock)
+            if gauge.value >= level { reachedAt = clock }
+            let holding = gauge.value < level && clock - reachedAt < gauge.holdSeconds
+            if !holding {
+                level += min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
             }
-            eased[id] = level + min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
+            next[id] = Eased(level: level, reachedAt: reachedAt)
         }
-        levels = eased
+        state = next
     }
 }

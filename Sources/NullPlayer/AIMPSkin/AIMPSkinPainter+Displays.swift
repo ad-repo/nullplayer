@@ -312,8 +312,8 @@ extension AIMPSkinPainter {
     static let peakThickness: CGFloat = 1
     static let peakFall: CGFloat = 28
     static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
-    /// Seconds a peak line stays where its bar dropped from before it falls: AIMP 5.40 holds it 0.15 to
-    /// 0.3 s (2026-12-19 capture at about 7 fps). Provisional until the 20-fps capture (row 150).
+    /// Seconds a peak line stays where its bar dropped before it falls; provisional, row 150 in
+    /// `tasks/AIMP_TASKS.md`. Not `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
     static let peakHold: Double = 0.2
 
     /// The inset of a `VisualDisplay`'s spectrum from its box: `drawSpectrum` runs in the inset rect.
