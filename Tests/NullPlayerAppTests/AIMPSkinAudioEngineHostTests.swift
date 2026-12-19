@@ -43,17 +43,25 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         }
         load("first")
         let before = snapshot()
-        XCTAssertNotNil(before.trackID)
+        XCTAssertNotNil(before.playingEntry)
         let playing = engine.playlist[1]
         let reread = Track(url: playing.url, title: "first 1, read again")
+        // The engine's playing track stays the one it loaded (`replaceTrack` leaves `currentTrack`).
         engine.replaceTrack(id: playing.id, with: reread)
-        engine.currentTrack = reread
         let after = snapshot()
-        XCTAssertEqual(after.trackID, before.trackID, "the same track")
+        XCTAssertEqual(after.playingEntry, before.playingEntry, "the same track")
         XCTAssertEqual(after.playlist.order, before.playlist.order, "the same entries in the same rows")
         XCTAssertNotEqual(after.playlist.generation, before.playlist.generation, "its row reads anew")
+        // Played again from its row, then its tags read again with others': still the same entry.
+        engine.currentTrack = reread
+        XCTAssertEqual(snapshot().playingEntry, before.playingEntry)
+        for row in 0..<3 {
+            let track = engine.playlist[row]
+            engine.replaceTrack(id: track.id, with: Track(url: track.url, title: "\(track.title), again"))
+        }
+        XCTAssertEqual(snapshot().playingEntry, before.playingEntry, "the playing track, replaced twice, is still its entry's")
         load("second")
-        XCTAssertNotEqual(snapshot().trackID, before.trackID, "another playlist's entry")
+        XCTAssertNotEqual(snapshot().playingEntry, before.playingEntry, "another playlist's entry")
     }
 
     /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a

@@ -175,12 +175,12 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
-        // A new track: another entry playing (`trackID`), not the same one at another index.
-        // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 then leaves
-        // the selection where it was (4X All-in-One: Delete on a row above the playing one selects
-        // the row in its place). Entries that share a file (a cue sheet's tracks, a file queued
-        // twice) are each their own; one replaced where it stands is the same.
-        if new.trackID != old.trackID { followsPlayingRow = true }
+        // A new track: another entry playing (`playingEntry`), not the same one at another index.
+        // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 does not
+        // jump to the playing row then (4X All-in-One: Delete on a row above it). Entries that
+        // share a file (a cue sheet's tracks, a file queued twice) are each their own; one
+        // replaced where it stands is the same.
+        if new.playingEntry != old.playingEntry { followsPlayingRow = true }
         followPlayingRow(in: &state)
         // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
         // not only a change of the skin's own state (which tells it itself, `state`).

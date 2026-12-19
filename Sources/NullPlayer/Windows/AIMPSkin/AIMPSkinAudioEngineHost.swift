@@ -127,11 +127,12 @@ final class AIMPSkinAudioEngineHost {
     }
 
     /// The playing track's entry identity: at the playing row, else wherever the track is (a cast's
-    /// Next moves the row before the track lands); a track not in the playlist is its own.
+    /// Next moves the row before the track lands), each entry holding the tracks it replaced too;
+    /// a track not in the playlist is its own.
     private func identity(of track: Track) -> UUID {
         let row = engine.currentIndex
-        if playlistEntries.indices.contains(row), playlistEntries[row].id == track.id { return playlistEntries[row].identity }
-        return playlistEntries.first { $0.id == track.id }?.identity ?? track.id
+        if playlistEntries.indices.contains(row), playlistEntries[row].holds(track.id) { return playlistEntries[row].identity }
+        return playlistEntries.first { $0.holds(track.id) }?.identity ?? track.id
     }
 
     /// The player now, from what the engine and this host already hold. The one thing it changes is
@@ -146,7 +147,7 @@ final class AIMPSkinAudioEngineHost {
         case .paused: player.playState = .paused
         }
         let track = engine.currentTrack
-        player.trackID = track.map(identity)
+        player.playingEntry = track.map(identity)
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""

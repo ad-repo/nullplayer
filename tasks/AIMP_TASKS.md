@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **178**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **179**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -605,6 +605,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
+
+178. **Delete leaves no row selected; AIMP 5.40 selects the row in its place** (review of #1062,
+    2026-12-19). After Delete (or Remove Selected) AIMP 5.40 selects and focuses the row that moved
+    into the removed one's place (4X All-in-One); NullPlayer's rebuild of the playlist chooses no
+    row (`AIMPSkinRuntime.update`), and the menu's removals clear the selection first. **Done when**
+    a removal leaves the row in the first removed one's place selected and focused, checked against
+    AIMP on CT 107 for one row, several rows, and the last row.
 
 ## Waiting on the maintainer (no code until decided)
 

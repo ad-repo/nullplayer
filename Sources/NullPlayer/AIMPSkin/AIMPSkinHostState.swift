@@ -116,7 +116,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// The playing playlist entry: one per entry, entries that share a file (a cue sheet's tracks,
     /// a file queued twice) each their own, and the same for an entry replaced where it stands (its
     /// tags read again, its address refreshed). Nil with nothing loaded.
-    var trackID: UUID?
+    var playingEntry: UUID?
 
     enum PlayState: Int, Sendable {
         case stopped = 0, playing = 1, paused = 2

@@ -1,15 +1,20 @@
 import AppKit
 
-/// A playlist entry as the AIMP skin's audio host last built it: the engine's track, its file, and
-/// the entry's identity (`AIMPSkinAudioEngineHost.entries`), its own ID or the one it replaced.
-struct PlaylistEntry: Equatable {
-    let id: Track.ID
-    let url: URL
-    let identity: UUID
-}
-
 /// The playlist rows of the AIMP skin's audio host: rebuilt on a change, and the local files' sizes read off main.
 extension AIMPSkinAudioEngineHost {
+    /// A playlist entry as the host last built it: the engine's track, its file, the entry's
+    /// identity (`entries`), its own ID or the one it replaced, and the tracks it replaced where it
+    /// stands. The engine's playing track stays the one it loaded when its row is replaced, so it
+    /// is still found by one of those.
+    struct PlaylistEntry: Equatable {
+        let id: Track.ID
+        let url: URL
+        let identity: UUID
+        var replaced: Set<Track.ID> = []
+
+        func holds(_ track: Track.ID) -> Bool { id == track || replaced.contains(track) }
+    }
+
     /// The playlist, a track's tags, or Show Artist / Show Album changed: the rows are rebuilt at
     /// the next `refreshPlaylist`, once for a burst of changes.
     func playlistChanged() {
@@ -30,7 +35,7 @@ extension AIMPSkinAudioEngineHost {
     /// the same length, or an edit that shifts rows, brings new entries. A one-row playlist whose
     /// stream address is refreshed reads as a new playlist.
     static func entries(_ tracks: [(id: Track.ID, url: URL)], after before: [PlaylistEntry]) -> [PlaylistEntry] {
-        let kept = Dictionary(before.map { ($0.id, $0.identity) }, uniquingKeysWith: { first, _ in first })
+        let kept = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let ids = Set(tracks.map(\.id))
         // The entry at `row` before, when a new one has taken its place (it left the playlist).
         let left = { (row: Int) -> PlaylistEntry? in
@@ -42,9 +47,12 @@ extension AIMPSkinAudioEngineHost {
             && changed.allSatisfy { left($0) != nil }
         return tracks.indices.map { row in
             let track = tracks[row]
-            if let identity = kept[track.id] { return PlaylistEntry(id: track.id, url: track.url, identity: identity) }
+            if let entry = kept[track.id] {
+                return PlaylistEntry(id: track.id, url: track.url, identity: entry.identity, replaced: entry.replaced)
+            }
             if let replaced = left(row), replaced.url == track.url || shapeKept {
-                return PlaylistEntry(id: track.id, url: track.url, identity: replaced.identity)
+                return PlaylistEntry(id: track.id, url: track.url, identity: replaced.identity,
+                                     replaced: replaced.replaced.union([replaced.id]))
             }
             return PlaylistEntry(id: track.id, url: track.url, identity: track.id)
         }

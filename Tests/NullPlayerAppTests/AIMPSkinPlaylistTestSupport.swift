@@ -8,7 +8,7 @@ extension AIMPSkinPlayerSnapshot {
     /// Plays the probe playlist's row `index`, an entry of its own (`entry(_:)`).
     mutating func play(_ index: Int) {
         playlistIndex = index
-        trackID = Self.entry(index)
+        playingEntry = Self.entry(index)
     }
 
     /// The ID of the probe playlist's entry `index`: one per row, the same each time.

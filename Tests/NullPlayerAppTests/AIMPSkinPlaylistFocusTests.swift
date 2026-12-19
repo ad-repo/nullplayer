@@ -217,7 +217,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [5], "only its size filled in")
         player.playlist.rows.remove(at: 0)
-        player.trackID = AIMPSkinPlayerSnapshot.entry(1)
+        player.playingEntry = AIMPSkinPlayerSnapshot.entry(1)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [0])
         XCTAssertEqual(runtime.state.lists.playlistFocus, 0)
@@ -274,7 +274,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         runtime.state.lists.playlistTop = 5
         player.playlist = .init(rows: (1...40).map { .init(title: "Other \($0)", seconds: 90) },
                                 generation: player.playlist.generation + 1, order: player.playlist.order + 1)
-        player.trackID = UUID()
+        player.playingEntry = UUID()
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [0])
         XCTAssertEqual(runtime.state.lists.playlistTop, 0)
@@ -289,7 +289,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         player.playlistIndex = 4
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [7], "the index moved, the track not yet")
-        player.trackID = AIMPSkinPlayerSnapshot.entry(4)
+        player.playingEntry = AIMPSkinPlayerSnapshot.entry(4)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [4])
     }
@@ -298,8 +298,8 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     func testAnEntryKeepsItsIdentityOnlyWhenReplacedWhereItStands() {
         let files = (0..<4).map { URL(fileURLWithPath: "/music/\($0).mp3") }, other = (0..<4).map { URL(fileURLWithPath: "/other/\($0).mp3") }
         let ids = (0..<4).map { _ in UUID() }, fresh = (0..<4).map { _ in UUID() }, identities = (0..<4).map { _ in UUID() }
-        let before = (0..<4).map { PlaylistEntry(id: ids[$0], url: files[$0], identity: identities[$0]) }
-        func after(_ tracks: [(UUID, URL)], _ old: [PlaylistEntry] = before) -> [UUID] {
+        let before = (0..<4).map { AIMPSkinAudioEngineHost.PlaylistEntry(id: ids[$0], url: files[$0], identity: identities[$0]) }
+        func after(_ tracks: [(UUID, URL)], _ old: [AIMPSkinAudioEngineHost.PlaylistEntry] = before) -> [UUID] {
             AIMPSkinAudioEngineHost.entries(tracks.map { (id: $0.0, url: $0.1) }, after: old).map(\.identity)
         }
         XCTAssertEqual(after([(ids[0], files[0]), (fresh[1], other[1]), (ids[2], files[2]), (ids[3], files[3])]), identities,
