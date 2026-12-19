@@ -29,9 +29,9 @@ https://github.com/user-attachments/assets/46c1192c-cc57-4531-89b2-dbbb5e253a63
 
 NullPlayer is 100% open source and built as a clean-room effort; no Winamp, WACUP, or Windows Media Player source code has been copied or viewed
 
-Nullplayer is the **first macOS and only open-source engine capable of rendering Winamp ClassicPro and Winamp 5 (`.wal`) skins**, letting you run all Winamp skin types on macOS while enjoying modern media ecosystem support
+NullPlayer is the **first macOS player to render Winamp ClassicPro and Winamp 5 (`.wal`) skins**, letting you run all Winamp skin types on macOS while enjoying modern media ecosystem support
 
-NullPlayer is also the **first macOS and only open-source engine capable of rendering Windows Media Player (`.wmz`) skins**:from WMP 7, 7.1, XP (8), 9, 10, 11 and 12. It supports their views, JScript, EQ, SRS and visualizer controls, all driving NullPlayer's playback engine. Skin scripts run sandboxed in an isolated JavaScriptCore context with no ActiveX, registry, shell, DLL, plug-in or HTML access.
+NullPlayer is also the **first macOS player to render Windows Media Player (`.wmz`) skins**, from WMP 7, 7.1, XP (8), 9, 10, 11 and 12. It supports their views, JScript, EQ, SRS and visualizer controls, all driving NullPlayer's playback engine. Skin scripts run sandboxed in an isolated JavaScriptCore context with no ActiveX, registry, shell, DLL, plug-in or HTML access.
 
 NullPlayer is also the **first macOS and only open-source engine capable of rendering Sonique (`.sgf`) skins**: Sonique 1.x skins in all three of Sonique's modes (navigator, mid and small), with the navigator's visual mode screen and equalizer drawer, checked against real Sonique 1.96 skin by skin.
 
