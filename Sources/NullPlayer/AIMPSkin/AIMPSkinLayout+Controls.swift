@@ -242,9 +242,16 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill):
+        case .search(let list, let fill, let hint):
             guard list == .playlist else { return (.search(nil, font: control.text.font, fill: fill), []) }
             let search = state.lists.search(list)
+            // An empty `SearchEdit` shows its hint (AIMP 5.40's "Quick search", in `HintTextColor`,
+            // aligned as `TextAlign` says) unless its colour is transparent (Soot, Liada) or it has a
+            // caption. Typing into it replaces the hint.
+            if let hint, state.lists.searchEditing != list, search.isEmpty, flow.displayText(control).isEmpty {
+                return (.search("Quick search", font: control.text.font, fill: fill, hint: hint),
+                        target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
+            }
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
             // "Quick search", `AIMPSkinAIMP3.aimpObject`), and AIMP's own "Quick search" in an XML
             // `.acs3`'s `<control link="PlaylistSearch">` (MediaTower, in AIMP 5.40). An `.acs4`'s

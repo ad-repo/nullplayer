@@ -196,14 +196,26 @@ final class AIMPSkinPainter {
             paint(image, in: rect)
             guard let thumb, let share else { return }
             paint(thumb, in: CGRect(x: rect.minX, y: rect.minY + ((rect.height - length) * share).rounded(), width: rect.width, height: length))
-        case .search(let text, let font, let fill):
+        case .search(let text, let font, let fill, let hint):
             // The search typed so far over its box (while the window's field types over it, the field shows it).
             // A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
             // `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the
             // window's picture (AIMP 5.40 draws its "Quick search" on flat (235, 243, 250)).
             canvas.fill(rect, argb: fill)
             paint(image, in: rect)
-            if let text { canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect) }
+            guard let text else { return }
+            guard let hint else {
+                canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect)
+                return
+            }
+            // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
+            var hintFont = self.font(font)
+            (hintFont.color, hintFont.colorID, hintFont.resource) = (hint.colour, nil, nil)
+            switch hint.alignment {
+            case .center?: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.midX, y: rect.midY), centeredIn: rect, clippedTo: rect)
+            case .right?: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.maxX - 4, y: rect.midY), centeredIn: nil, clippedTo: rect, rightAligned: true)
+            case .left?, nil: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect)
+            }
         case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
         case .playlistBox(let font, let centred):

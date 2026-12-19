@@ -54,7 +54,7 @@ enum AIMPControlClass: Sendable {
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
     /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
     /// AIMP 3.0's `[QuickSearch]` `Color`.
-    case search(AIMPSkinList, fill: UInt32? = nil)
+    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
@@ -163,5 +163,19 @@ enum AIMPControlClass: Sendable {
         case .key(let key), .rating(let key, _): return key
         default: return nil
         }
+    }
+}
+
+/// A `SearchEdit`'s hint: the text AIMP shows in an empty box, in its `HintTextColor` and aligned as
+/// its `TextAlign` says. Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there.
+/// A colour that is a resource rather than an ARGB value (Bliss) is not read, so it shows none.
+struct AIMPSkinSearchHint: Equatable, Sendable {
+    let colour: UInt32
+    let alignment: AIMPSkinTextAlign?
+
+    init?(_ props: [String: AIMPNode]) {
+        guard case .argb(let colour)? = AIMPSkinColor(props["HintTextColor"]), colour >> 24 != 0 else { return nil }
+        self.colour = colour
+        alignment = AIMPSkinTextAlign(props["TextAlign"]?.reference)
     }
 }

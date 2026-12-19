@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **176**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -72,11 +72,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     corpus renders have ≥ 4 px of such margin on every side. Needs `WindowManager` to snap, dock,
     group and place by a window's visible frame (`AIMPSkinMainView`'s insets, measured as
     `refreshSizingBounds` measures the right and bottom), gated on `.aimp`; row 10 is the same seam.
-46. **`.acs4`/`.acs5` search box placeholder** (MediaTower round, 2026-11-30): AIMP 5.40 shows "Quick
-    search" in an empty `SearchEdit` too (Euphoria Lux, Bliss, Soot, MMD3, Urania…), lighter and in
-    its own weight and alignment, and not where the box is hidden (Liada, Dark v1.7: a list row
-    shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
-    `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -394,6 +389,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
     for every form declared above the deck. Seen on Red House only; reach not measured. **Done
     when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
+175. **AIMP 2 `.acs` Euphoria Lux's "Quick search" hint is in another face and inset** (2026-12-19,
+    split from row 46). AIMP 5.40 draws the hint in Euphoria Lux v1.0 (`2026-12-11-corpus/EuphoriaLux v1.0.png`)
+    as a non-antialiased 1 px-stroke face, colour 238 flat, its "Q" 3 px inside the box border. NullPlayer's
+    (the Button-class `QuickSearch` caption, `drawKey`, `rect.minX + indent + 4`) is antialiased, colour 239,
+    its "Q" 7 px in: about 4 px too far right. AIMP 2 `.acs` skins only; reach not re-measured. **Done when**
+    the hint matches AIMP's antialiasing, colour and inset on Euphoria Lux v1.0 against that capture, and no
+    other `drawKey` caption moves.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
