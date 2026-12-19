@@ -444,7 +444,13 @@ the probe's renders therefore show filled list areas.
 
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value
 itself), ARGB: `RowColor1`/`2`, `RowColorSelected`, `RowColorSelectedText`, `RowColorText`,
-`ColorContent`; the library's (`ColorContent`, the selected row's, the row text) colour the browser.
+`ColorContent`. The library's colour the browser as AIMP 5.40 draws its lists (ad-repo/nullplayer#1055):
+its rows alternate `RowColor1` and `RowColor2`, filling the list even with no rows (FUi Dark's 43-px
+stripes), so `RowColor1` (else `.acs5`'s `BackgroundColor`) is the browser's background, which has
+one; then the selected row's and the row text. `ColorContent` and `ColorText` are not drawn: AIMP 5.40
+sets them aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under its white
+rows). An `.acs4`'s flat values here are Delphi colours (`AIMPSkinDialect.delphiLibraryColors`:
+FUi's `RowColorSelected` 52479 is yellow, as the converter writes it over, -13312); nested ones are ARGB.
 Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDelete` and
 `pmSorting` (its Remove and Misc sections, `.wal`'s `PE_REM` and `PE_MISC`), `pmAdd` (add a URL,
 folder or files), `pmMLMisc` and

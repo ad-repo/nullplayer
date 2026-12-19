@@ -155,8 +155,9 @@ extension AIMPSkinControl {
     }
 
     /// The colours of the library's group tree and table (`Style` in `.acs4`, `StyleContent` in
-    /// `.acs5`): the list's fill, the chosen row in `RowColorSelected` with `RowColorSelectedText`,
-    /// text in `RowColorText` or `ColorText`. NullPlayer's library browser, hosted over the lists,
+    /// `.acs5`): the list's fill in `RowColor1` (else `BackgroundColor`), the chosen row in
+    /// `RowColorSelected` with `RowColorSelectedText`, text in `RowColorText`. NullPlayer's library
+    /// browser, hosted over the lists,
     /// wears them (`AIMPSkinLibraryHost`).
     struct Library: Equatable, Sendable {
         private(set) var fill: UInt32?
@@ -178,8 +179,8 @@ extension AIMPSkinControl {
             return library
         }
 
-        /// The same colours with the fill as the skin's frame shows it, `drawn`: a translucent fill
-        /// laid over the pane behind it (Bliss Dark SMod's 12% white over its dark grey), which the
+        /// The same colours with the fill as the skin's frame shows it, `drawn`: a clear or translucent
+        /// fill laid over the pane behind it (Bliss Dark SMod's tree, its rows `clNone`), which the
         /// browser over the lists must cover opaquely, the skin's keys under it hidden.
         func filled(as drawn: UInt32) -> Library {
             var library = self
