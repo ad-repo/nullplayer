@@ -296,24 +296,23 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
 
     /// Each entry's identity across a rebuild (`AIMPSkinAudioEngineHost.entries`).
     func testAnEntryKeepsItsIdentityOnlyWhenReplacedWhereItStands() {
-        let files = (0..<4).map { URL(fileURLWithPath: "/music/\($0).mp3") }, other = (0..<4).map { URL(fileURLWithPath: "/other/\($0).mp3") }
+        typealias Entry = AIMPSkinAudioEngineHost.PlaylistEntry
         let ids = (0..<4).map { _ in UUID() }, fresh = (0..<4).map { _ in UUID() }, identities = (0..<4).map { _ in UUID() }
-        let before = (0..<4).map { AIMPSkinAudioEngineHost.PlaylistEntry(id: ids[$0], url: files[$0], identity: identities[$0]) }
-        func after(_ tracks: [(UUID, URL)], _ old: [AIMPSkinAudioEngineHost.PlaylistEntry] = before) -> [UUID] {
-            AIMPSkinAudioEngineHost.entries(tracks.map { (id: $0.0, url: $0.1) }, after: old).map(\.identity)
+        let before = (0..<4).map { Entry(id: ids[$0], identity: identities[$0]) }
+        func after(_ tracks: [UUID], _ old: [Entry] = before, told: [UUID: UUID] = [:]) -> [UUID] {
+            AIMPSkinAudioEngineHost.entries(tracks, after: old, replaced: told).map(\.identity)
         }
-        XCTAssertEqual(after([(ids[0], files[0]), (fresh[1], other[1]), (ids[2], files[2]), (ids[3], files[3])]), identities,
-                       "row 1 replaced where it stands, its address refreshed")
-        XCTAssertEqual(after((0..<4).map { (fresh[$0], files[$0]) }), identities, "every row's tags read again: the same files")
-        XCTAssertEqual(after((0..<4).map { (fresh[$0], other[$0]) }), fresh, "a new playlist of the same length")
-        XCTAssertEqual(after([(ids[0], files[0]), (ids[2], files[2]), (ids[3], files[3]), (fresh[0], other[0])]),
-                       [identities[0], identities[2], identities[3], fresh[0]], "row 1 removed and one added: the rest keep theirs")
-        XCTAssertEqual(after([(ids[1], files[1]), (ids[0], files[0]), (ids[2], files[2]), (ids[3], files[3])]),
-                       [identities[1], identities[0], identities[2], identities[3]], "two swapped")
-        XCTAssertEqual(after([(ids[0], files[0]), (fresh[0], files[1]), (ids[1], files[1]), (ids[2], files[2])]),
-                       [identities[0], fresh[0], identities[1], identities[2]], "the same file queued again above its entry, which stays")
-        XCTAssertEqual(after([(fresh[0], files[0])], [before[0]]), [identities[0]], "a one-row playlist's tags read again")
-        XCTAssertEqual(after([(fresh[0], other[0])], [before[0]]), [fresh[0]], "a one-row playlist's address refreshed reads as a new one")
+        XCTAssertEqual(after([ids[0], fresh[1], ids[2], ids[3]]), identities, "row 1 replaced where it stands")
+        XCTAssertEqual(after(fresh), fresh, "a new playlist of the same length, the same files or not")
+        XCTAssertEqual(after(fresh, told: Dictionary(uniqueKeysWithValues: (0..<4).map { (fresh[$0], ids[$0]) })), identities,
+                       "Reload Tags on every row, which the host was told of")
+        XCTAssertEqual(after([ids[0], ids[2], ids[3], fresh[0]]), [identities[0], identities[2], identities[3], fresh[0]],
+                       "row 1 removed and one added: the rest keep theirs")
+        XCTAssertEqual(after([ids[1], ids[0], ids[2], ids[3]]), [identities[1], identities[0], identities[2], identities[3]], "two swapped")
+        XCTAssertEqual(after([fresh[0]], [before[0]]), [fresh[0]], "a one-row playlist replaced, untold, reads as a new one")
+        XCTAssertEqual(after([fresh[0]], [before[0]], told: [fresh[0]: ids[0]]), [identities[0]], "told, it is the same entry")
+        XCTAssertEqual(after([fresh[0]], [before[0]], told: [fresh[0]: ids[2]]), [fresh[0]],
+                       "told of a track that was not in the playlist, it is a new entry")
     }
 
     /// A playing row the quick search hides is not selected.

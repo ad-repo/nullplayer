@@ -47,6 +47,8 @@ final class AIMPSkinAudioEngineHost {
     /// The entries behind `playlistRows`, in order: two tracks whose rows read the same (one file
     /// queued twice) swapping places is a new build, so a row chosen by index is not kept.
     var playlistEntries: [PlaylistEntry] = []
+    /// Tracks put in other tracks' rows since the last rebuild, new to old (`noteReplacements`).
+    var pendingReplacements: [Track.ID: Track.ID] = [:]
     var playlistTextCache: [PlaylistKey: (title: String, seconds: Int)] = [:]
     var fileSizes: [URL: Int64] = [:]
     /// Files whose size the background queue is reading now.

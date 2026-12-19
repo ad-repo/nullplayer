@@ -212,6 +212,22 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistFocus, 2)
     }
 
+    /// A removal that removes nothing (no dead file, a crop of every shown row) keeps the selection.
+    func testARemovalThatRemovesNothingKeepsTheSelection() throws {
+        let (target, runtime) = try make(tracks: 3)
+        // Streams: never dead (`deadFileRows`), where the helper's files are all missing.
+        engine.clearPlaylist()
+        engine.appendTracks((0..<3).map { Track(url: URL(string: "https://example.invalid/\($0).mp3")!, title: "Stream \($0)") })
+        runtime.state.lists.select(1)
+        target.removeDeadFiles(nil)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [1], "no dead file")
+        XCTAssertEqual(runtime.state.lists.playlistFocus, 1)
+        runtime.state.lists.playlistSelection = [0, 1, 2]
+        target.cropSelection(nil)
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [0, 1, 2], "a crop of every row")
+        XCTAssertEqual(engine.playlist.count, 3)
+    }
+
     func testTheSectionMenusComeFromTheBuilder() throws {
         let (target, runtime) = try make(tracks: 2)
         runtime.state.lists.playlistSelection = []

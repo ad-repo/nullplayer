@@ -16,6 +16,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// land: the snapshot is otherwise rebuilt a turn after a change, and a command between the two
     /// would read the old row numbers. Nothing to do when the rows are current.
     var refreshRows: (() -> Void)?
+    /// Tells the audio host which tracks Reload Tags is about to put in which tracks' rows (old, new),
+    /// so each row stays the same entry (`AIMPSkinAudioEngineHost.noteReplacements`).
+    var noteReplacements: (([(old: Track.ID, new: Track.ID)]) -> Void)?
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
 
@@ -83,31 +86,34 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     // MARK: Removing
 
-    // Each clears the selection before it removes: removing the playing row loads the next track
-    // in its place, which the runtime selects (`AIMPSkinRuntime.followPlayingRow`), as AIMP 5.40
-    // selects the next row.
+    // Each clears the selection before it removes, and only when it removes a row: removing the
+    // playing row loads the next track in its place, which the runtime selects
+    // (`AIMPSkinRuntime.followPlayingRow`), as AIMP 5.40 selects the next row.
     func removeSelected(_ sender: Any?) {
-        let rows = selection
-        clearSelection()
-        PlaylistMenuBuilder.removeTracks(at: rows)
+        remove(selection)
     }
 
     /// The shown rows not selected go; the rows the quick search hides stay with the selection.
     func cropSelection(_ sender: Any?) {
-        let shown = shown, selected = selection
+        let selected = selection
         guard !selected.isEmpty else { return }
-        clearSelection()
-        PlaylistMenuBuilder.cropPlaylist(to: selected.union(Set(engine.playlist.indices).subtracting(shown)))
+        remove(shown.subtracting(selected))
     }
 
     func removeAll(_ sender: Any?) {
+        guard !engine.playlist.isEmpty else { return }
         clearSelection()
         engine.clearPlaylist()
     }
 
     func removeDeadFiles(_ sender: Any?) {
+        remove(PlaylistMenuBuilder.deadFileRows())
+    }
+
+    private func remove(_ rows: Set<Int>) {
+        guard !rows.isEmpty else { return }
         clearSelection()
-        PlaylistMenuBuilder.removeDeadFiles()
+        PlaylistMenuBuilder.removeTracks(at: rows)
     }
 
     // MARK: Selecting
@@ -174,8 +180,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
         guard !files.isEmpty else { return }
         Task.detached(priority: .userInitiated) {
             let reread = files.map { (id: $0.id, track: Track(url: $0.url)) }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 let engine = WindowManager.shared.audioEngine
+                self?.noteReplacements?(reread.map { (old: $0.id, new: $0.track.id) })
                 for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
             }
         }
