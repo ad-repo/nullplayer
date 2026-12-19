@@ -583,8 +583,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         refreshHostState()
     }
 
+    /// The Classic window's display bands. An AIMP skin's spectrum is its own analysis
+    /// (`AIMPSkinAnalyzer`, read by the runtime's frames), so these reach only the effects surfaces.
     func updateSpectrum(_ levels: [Float]) {
-        runtime?.spectrum = levels.map { Double($0) }
         skinView.updateEffectsSpectrum(levels)
         forms.updateEffectsSpectrum(levels)
     }

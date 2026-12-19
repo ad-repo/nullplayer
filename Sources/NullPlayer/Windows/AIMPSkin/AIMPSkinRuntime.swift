@@ -23,6 +23,7 @@ final class AIMPSkinRuntime {
     /// What `view`'s frame reads at `clock`: the player, with the skin's meters and the window's
     /// pointer, gauges and last frame's measurements.
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
+        let spectrum = spectrumOverride ?? analyzer.bands(at: clock)
         if hasSpectrogram { spectrogram.record(spectrum, at: clock) }
         return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectrum: spectrum,
                                              spectrogram: spectrogram,
@@ -87,9 +88,23 @@ final class AIMPSkinRuntime {
         }
     })
 
-    /// The latest output levels and spectrum, drawn on the next animation frame.
+    /// The latest output levels, drawn on the next animation frame.
     var levels = (left: 0.0, right: 0.0)
-    var spectrum: [Double] = []
+    /// The skin's own analysis of the PCM, read at each frame (`host(drawnBy:clock:)`); running only
+    /// while a window with a spectrum is seen and playing (`updateClock`).
+    private lazy var analyzer = AIMPSkinAnalyzer()
+    /// A spectrum drawn in place of the analyzer's: the probes and sweeps that drive a skin's
+    /// visualization without audio (`AIMPRenderDumpTests`).
+    var spectrumOverride: [Double]?
+    private lazy var hasSpectrum = skin.index.byName.values.contains { element in
+        if case .control(let control) = element {
+            switch control.kind {
+            case .spectrum, .visualization: return true
+            default: return false
+            }
+        }
+        return false
+    }
     /// The spectrum as each frame drew it, kept only for a skin with a spectrogram.
     private var spectrogram = AIMPSkinSpectrumHistory()
     private lazy var hasSpectrogram = skin.index.byName.values.contains { element in
@@ -310,6 +325,7 @@ final class AIMPSkinRuntime {
     /// Stops the clock and drops the scripts' work still to land; the skin is going.
     func stop() {
         scripts.cancel()
+        analyzer.setNeeded(false)
         tickScheduled = false
         // Paused, a skin timer's wake may be due: it would run a frame for a skin that is gone.
         timerWake?.invalidate()
@@ -350,6 +366,7 @@ final class AIMPSkinRuntime {
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
+        analyzer.setNeeded(seen && player.playState == .playing && hasSpectrum)
         guard wanted != (clock != nil) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.

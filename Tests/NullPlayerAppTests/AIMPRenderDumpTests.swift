@@ -150,7 +150,7 @@ enum AIMPSkinProbe {
                 }
                 let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
                 runtime.levels = player.playState == .playing ? (pulse, 1 - pulse) : (0, 0)
-                runtime.spectrum = player.playState == .playing ? (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) } : []
+                runtime.spectrumOverride = player.playState == .playing ? (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) } : []
                 view.scheduler.timing = .probe(clock: clock)
                 runtime.update(player: player)
                 frameActions = 0
@@ -191,7 +191,7 @@ enum AIMPSkinProbe {
         for frame in 0..<frames {
             let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
             runtime.levels = (pulse, 1 - pulse)
-            runtime.spectrum = (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) }
+            runtime.spectrumOverride = (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) }
             player.elapsedSeconds = frame / 30 + 10
             runtime.update(player: player)
             runtime.tick()
