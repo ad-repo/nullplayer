@@ -42,11 +42,21 @@ extension AIMPSkinMainWindowController {
         runtime.skin.miniPlayer.map { runtime.flow.isVisible($0.name) && forms.hasContent($0.name) } ?? false
     }
 
-    /// A window the user shows while the Mini Player holds it (the Windows menu) is no longer the
-    /// Mini Player's to bring back: a later hide by the user must stick. `windowVisibilityDidChange`
-    /// runs after every such show.
-    func releaseShownHeldWindows() {
-        hiddenWithDeck.removeAll { $0.isVisible }
+    /// A window shown while the Mini Player holds it (the Windows menu, the video's own toggle) is no
+    /// longer the Mini Player's to bring back: a later hide by the user must stick. Watched on the
+    /// windows themselves, as a show reaches the screen whichever path made it.
+    func watchHeldWindows() {
+        if hiddenWithDeck.isEmpty {
+            heldWindowsWatch.map(NotificationCenter.default.removeObserver)
+            heldWindowsWatch = nil
+        } else if heldWindowsWatch == nil {
+            heldWindowsWatch = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                guard let window = note.object as? NSWindow, window.isVisible else { return }
+                MainActor.assumeIsolated { self?.hiddenWithDeck.removeAll { $0 === window } }
+            }
+        }
     }
 
     /// The deck goes, and NullPlayer's own windows with it (its equalizer, the library browser,

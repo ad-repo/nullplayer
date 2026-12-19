@@ -1481,7 +1481,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   (Spectrum and the rest) and ProjectM, as it did the playlist, library and equalizer, and the
   controller's teardown brings back the windows that outlive the family (the video window, Equalizer
   Studio; `AIMPSkinMainWindowController.releaseHeldWindows`). A window the user shows again while held
-  is no longer brought back with the deck (`releaseShownHeldWindows`). Live, debug build, Red House:
+  is no longer brought back with the deck (`watchHeldWindows`). Live, debug build, Red House:
   Spectrum Analyzer and Equalizer Studio open, Minimize, Switch to Classic opens Classic with both, the
   same windows as the switch without the Mini Player. Verbatim:
 

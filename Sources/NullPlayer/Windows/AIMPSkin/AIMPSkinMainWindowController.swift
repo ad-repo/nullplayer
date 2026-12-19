@@ -324,7 +324,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// Whether the deck is hidden behind the skin's Mini Player (`AIMPSkinMainWindowController+MiniPlayer`).
     var deckHiddenForMiniPlayer = false
     /// NullPlayer's own windows the Mini Player hid, as a minimize does, to come back with the deck.
-    var hiddenWithDeck: [NSWindow] = []
+    var hiddenWithDeck: [NSWindow] = [] {
+        didSet { watchHeldWindows() }
+    }
+    /// The watch on `hiddenWithDeck`'s windows while it holds any (`watchHeldWindows`).
+    var heldWindowsWatch: NSObjectProtocol?
     /// Whether the pointer is over the Mini Player or one of its children, which show while it is
     /// (AIMP 5.40 on Red House's floating bar), and the end of that, a moment after it leaves.
     var pointerOverMiniPlayer = false
@@ -592,7 +596,6 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func windowVisibilityDidChange() {
         runtime?.updateClock()
         refreshHostState()
-        releaseShownHeldWindows()
         updateCompanionVisibility()
     }
 

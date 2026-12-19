@@ -156,8 +156,8 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(controller.window?.isVisible, true)
     }
 
-    /// A window the Mini Player holds that the user shows again (Windows menu) leaves the held set, so
-    /// the deck's return does not order it front after the user hides it; a window still held stays.
+    /// A window the Mini Player holds that is shown again, by whatever path, leaves the held set, so the
+    /// deck's return does not order it front after the user hides it; a window still held stays.
     func testAWindowTheUserShowsWhileHeldIsNotBroughtBackWithTheDeck() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-mini-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -171,8 +171,11 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         shownAgain.orderFront(nil)
         try XCTSkipUnless(shownAgain.isVisible, "no window server to show a window in this run")
 
-        controller.windowVisibilityDidChange()
-
+        // The window server tells a shown window by its occlusion change; a test process gets none, so
+        // it is posted here, for the shown window and for the one still ordered out.
+        for window in [shownAgain, stillHeld] {
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
         XCTAssertEqual(controller.hiddenWithDeck.count, 1)
         XCTAssertTrue(controller.hiddenWithDeck.first === stillHeld)
         shownAgain.orderOut(nil)

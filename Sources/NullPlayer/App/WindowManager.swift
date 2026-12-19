@@ -7497,7 +7497,8 @@ class WindowManager {
                           normalFrame: plexBrowserWindowController?.frameForPositionMemory),
             projectM: snap(isProjectMVisible || held(projectMWindowController?.window), projectMWindowController?.window
                 ?? winampModernHostedController?.hostedWindow(ifMaterialized: .projectM)),
-            equalizerStudio: snap(shownEqualizerStudioWindow),
+            // Held behind the Mini Player, the standalone Studio is open still (nil stays nil for a closed one).
+            equalizerStudio: held(equalizerStudioWindow) ? snap(true, equalizerStudioWindow) : snap(shownEqualizerStudioWindow),
             centerStack: CenterStackFeature.allCases.reduce(into: [:]) { snapshots, feature in
                 snapshots[feature] = snap(isCenterStackWindowVisible(feature) || held(centerStackWindow(feature)), centerStackWindow(feature))
             },
