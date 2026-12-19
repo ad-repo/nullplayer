@@ -82,6 +82,8 @@ extension AIMPSkinAIMP3 {
         var color: UInt32?
         var peakColumns: String?
         var hangs = false
+        /// A spectrum's peak-line colour (ARGB); nil draws none.
+        var peakColor: UInt32?
         /// An equalizer display's curve and preamp line (ARGB).
         var curve: UInt32?
         var preamp: UInt32?
