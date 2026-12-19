@@ -37,6 +37,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// EQ Profiles on or off: AIMP's automatic equalizer, which skins bind as `prvEqualizer.Auto`,
     /// not an `ac…` name (`AIMPSkinControl.Input.playerKey`).
     case equalizerAuto
+    /// The Mini Player's children (its floating bar, `TrayControlFlow`) kept shown, not only while the
+    /// pointer is over it: AIMP's "Pin floating bar", which skins bind as `TrayControl.PinChildren`.
+    case miniPlayerPinChildren
     /// A name NullPlayer has no counterpart for, as the skin wrote it.
     case unknown(String)
 
@@ -156,6 +159,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         (.libraryRefresh, "acPlaylistFindNewFiles", "Refresh library"),
         // Not an action name AIMP has: `init` never reads it (no `ac`), the trace prints it.
         (.equalizerAuto, "prvEqualizer.Auto", "Automatic equalizer"),
+        (.miniPlayerPinChildren, "TrayControl.PinChildren", "Pin floating bar"),
     ]
     private static let byName = Dictionary(uniqueKeysWithValues: table.map { ($0.name, $0.action) })
     private static let entries = Dictionary(uniqueKeysWithValues: table.map { ($0.action, (name: $0.name, title: $0.title)) })

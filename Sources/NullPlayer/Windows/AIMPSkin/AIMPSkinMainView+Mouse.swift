@@ -33,7 +33,12 @@ extension AIMPSkinMainView {
         hoverTip.point(at: tip, screenPoint: window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? .zero)
     }
 
+    override func mouseEntered(with event: NSEvent) {
+        delegate?.skinView(self, pointerIsInside: true)
+    }
+
     override func mouseExited(with event: NSEvent) {
+        delegate?.skinView(self, pointerIsInside: false)
         hoverTip.point(at: "", screenPoint: .zero)
         runMouseHandlers(at: nil)
         pointerMoved(to: nil)

@@ -123,25 +123,27 @@ extension AIMPSkinControl.Playlist {
     /// state, ARGB: there a flat `0` is clear, the list over its parent's picture (Arc's light
     /// pane; W10's dark one under a clear white `16777215`), not black.
     private static func color(_ resources: [String: AIMPNode], flat: String, nested: String, state: String, delphi: Bool) -> AIMPSkinColor? {
-        if let property = resources[flat] {
-            if delphi, let value = AIMPSkinColor.delphi(property) { return .argb(value) }
-            if !delphi, let color = AIMPSkinColor(property) { return color }
-        }
+        if let color = AIMPSkinColor(resources[flat], delphi: delphi) { return color }
         return AIMPSkinColor(resources[nested].flatMap { state.isEmpty ? $0 : $0.named[state] })
     }
 }
 
 extension AIMPSkinControl.Library {
-    init(_ props: [String: AIMPNode]) {
+    /// The list's colours as AIMP 5.40 draws them: its rows in `RowColor1` (and `RowColor2`, every
+    /// other row, which the browser has no room for), filling the list even with no rows (FUi Dark's
+    /// 43-px stripes), else `BackgroundColor` (`.acs5`); never `ColorContent` or `ColorText`, which
+    /// AIMP 5.40 sets aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under
+    /// its white rows). An `.acs4`'s flat values are Delphi colours (`delphiLibraryColors`).
+    init(_ props: [String: AIMPNode], dialect: AIMPSkinDialect) {
         func style(_ name: String) -> AIMPNode? {
             for group in ["StyleContent", "Style"] {
                 if let node = props[group]?.named[name] { return node }
             }
             return nil
         }
-        func source(_ name: String) -> AIMPSkinColor? { AIMPSkinColor(style(name)) }
-        sources = Sources(fill: source("ColorContent") ?? source("BackgroundColor"), selected: source("RowColorSelected"),
-                          selectedText: source("RowColorSelectedText"), rowText: source("RowColorText") ?? source("ColorText"))
+        func source(_ name: String) -> AIMPSkinColor? { AIMPSkinColor(style(name), delphi: dialect.delphiLibraryColors) }
+        sources = Sources(fill: source("RowColor1") ?? source("BackgroundColor"), selected: source("RowColorSelected"),
+                          selectedText: source("RowColorSelectedText"), rowText: source("RowColorText"))
         // Before any theme is read, a value the skin gives outright.
         self = resolved { color in
             guard case .argb(let argb)? = color, argb >> 24 != 0 else { return nil }
@@ -203,8 +205,8 @@ extension AIMPControlClass {
         switch node["link"] {
         case "PlaylistSearch"?: self = .search(.playlist); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return
-        case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props)); return
-        case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props)); return
+        case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props, dialect: dialect)); return
+        case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props, dialect: dialect)); return
         default: break
         }
         switch name {
@@ -230,7 +232,8 @@ extension AIMPControlClass {
             // `.acs3` writes its lines' colours as Delphi colours, opaque (`AIMPSkinDialect.delphiColors`):
             // read as ARGB, Sento Dark Elegance's gold curve, `8305618`, had no alpha and drew nothing.
             func line(_ name: String) -> UInt32? {
-                dialect.delphiColors ? AIMPSkinColor.visible(argb: AIMPSkinColor.delphi(props[name])) : AIMPSkinColor.visible(props[name])
+                guard case .argb(let argb)? = AIMPSkinColor(props[name], delphi: dialect.delphiColors) else { return nil }
+                return AIMPSkinColor.visible(argb: argb)
             }
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":

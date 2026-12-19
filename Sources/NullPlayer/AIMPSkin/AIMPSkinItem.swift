@@ -216,13 +216,25 @@ enum AIMPSkinColor: Sendable, Equatable {
         guard let property else { return nil }
         if let argb = Self.number(property) {
             // Delphi's `clNone` ($1FFFFFFF) and `clDefault` are no colour in an ARGB skin too, not a 12% white: AIMP 5.40
-            // draws no fill for Bliss Dark SMod's library `ColorContent`, its list the pane behind.
+            // draws Bliss Dark SMod's library rows in `clNone` (`RowColor2`) as the pane behind.
             let raw = UInt32(truncatingIfNeeded: argb)
             self = .argb(AIMPSkinColor.isNoColour(raw) ? 0 : raw)
         } else if let name = property.reference {
             self = .resource(name)
         } else {
             return nil
+        }
+    }
+
+    /// `property` read as its format writes it: with `delphi`, a flat `value` is a Delphi colour
+    /// (`delphi(_:)`, opaque); anything else as `init?(_:)` reads it (ARGB, nested or flat, or a
+    /// resource). The one rule the playlist's, the equalizer lines' and the library lists' colours
+    /// share; each passes its own dialect flag.
+    init?(_ property: AIMPNode?, delphi: Bool) {
+        if delphi, let value = Self.delphi(property) {
+            self = .argb(value)
+        } else {
+            self.init(property)
         }
     }
 
