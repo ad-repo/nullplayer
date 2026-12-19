@@ -237,7 +237,7 @@ final class AIMPSkinPainter {
                 context.setFillColor(CGColor(gray: 0, alpha: 1))
                 context.fill(rect)
                 switch mode {
-                case .spectrum: drawSpectrum(spectrum, in: rect.insetBy(dx: 4, dy: 4))
+                case .spectrum: drawSpectrum(spectrum, id: control.id, in: rect.insetBy(dx: 4, dy: 4))
                 case .scope: drawWaveForm(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
                 case .vu: drawMeters(in: rect, id: control.id)
                 // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
@@ -245,7 +245,7 @@ final class AIMPSkinPainter {
                 }
             }
             if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }
-        case .spectrum(let spectrum): drawSpectrum(spectrum, in: rect)
+        case .spectrum(let spectrum): drawSpectrum(spectrum, id: control.id, in: rect)
         }
     }
 }

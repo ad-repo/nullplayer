@@ -94,6 +94,9 @@ extension AIMPSkinLayout {
                 gauges[control.id.meter(channel)] = (AIMPSkinPainter.needle(level: level), 0.1, 0.05)
             }
         }
+        if case .spectrum(let spectrum) = control.kind, spectrum.peakColor != nil {
+            layoutPeaks(spectrum, id: control.id, height: rect.height, into: &gauges)
+        }
         var made = Control(control: control, image: image, placed: placed, rect: rect, cut: cut, look: look, targets: targets,
                            hint: flow.hint(control), gauges: gauges,
                            // What a control holds draws within it, as AIMP clips a control's children
@@ -628,5 +631,17 @@ extension AIMPSkinLayout {
         default: break
         }
         return (look(frame), [target])
+    }
+
+    /// A spectrum's peak lines: each column's gauge rises with its bar at once and falls at the painter's
+    /// `peakFallStep` of the display's height a thirtieth of a second, so the value is the bar and the
+    /// down speed is the fall.
+    private func layoutPeaks(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, height: CGFloat,
+                             into gauges: inout [AIMPSkinControl.ID: (value: Double, up: Double, down: Double)]) {
+        let levels = flow.host.feedback.spectrum
+        let fall = AIMPSkinPainter.peakFallStep(height: height)
+        for column in 0..<spectrum.columns {
+            gauges[id.peak(column)] = (AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), 1, fall)
+        }
     }
 }

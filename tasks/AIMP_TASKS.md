@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **176**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,7 +14,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 150, 157, 161. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -37,18 +37,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
     and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
     dropped in, and the saved name after a save, with a test that the label follows the queue's name.
-150. **A spectrum's peak lines are not drawn** (ad-repo/nullplayer#1047, #1049; 2026-12-18). Every
-    spectrum in the six reported skins asks for them: AIMP 3.0's `[Spectrum]` names `PeakColor` with
-    `DisablePeaks=0` (50daysS v2.11 white, 220V AIO v1.0.0's two, 4CarPC, A simple series,
-    aero_style's two), and 7themes' `.acs4` `SpectrumDisplay`s bind `PeakColor`, `PeakColumns` and
-    `PeakLimits`. The reader takes only `Peaks`, `Indent` and `Color`
-    (`AIMPSkinAIMP3.Kind.spectrum`) and the painter draws no peak line over a bar; the skins'
-    preview pictures show one. AIMP 5.40's line height and fall rate are not captured (the
-    2026-12-11 pairing ran a tone with the visualization off). Corpus: 213 of 793 skins' XML forms
-    draw a `SpectrumDisplay` with peaks on (no `DisablePeaks` True; AIMP 3.0 `[Spectrum]`s not
-    counted). **Done when** AIMP 5.40 is captured playing music on 50daysS v2.11 and 220V AIO,
-    NullPlayer draws each bar's peak line in `PeakColor` falling as AIMP's does, and none where
-    `DisablePeaks=1`.
+150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
+    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
+    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
+    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
+    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
+    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
+    before it falls. NullPlayer falls at 28 px a second with no hold, so the
+    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
+    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
+    checked on screen (the offscreen render draws no peak: its gauges are the window's).
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
@@ -394,6 +392,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     a 1-px gap (`AIMPSkin.Companion.origin`, `.above`: the bottom margin read as a gap), as it does
     for every form declared above the deck. Seen on Red House only; reach not measured. **Done
     when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
+
+172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**
+    (2026-12-19, seen closing 150). 50daysS v2.11's `[Spectrum]` says `Peaks=20`, but AIMP 5.40 draws 28
+    columns across its 83 px: a 2-px bar and a 1-px gap each (pitch 3). NullPlayer draws 20
+    (`AIMPSkinAIMP3.classSpectrum` reads `Peaks` as the count), so its bars are 3.2 px apart each way.
+    220V AIO v1.0.0 (`Peaks=35`, 140 px, pitch 4) matches AIMP's count of 35 there, so the count looks
+    like the width over the pitch, not `Peaks`: confirm on a third skin before changing the reader.
+    Samples: 50daysS v2.11, 220V AIO v1.0.0 (both `pairs/2026-12-19-spectrum-peaks`). Corpus: not
+    counted (no sweep).
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
