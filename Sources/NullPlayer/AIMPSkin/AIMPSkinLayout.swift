@@ -81,8 +81,9 @@ final class AIMPSkinLayout {
         /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down (nil: all
         /// the rows are in view).
         case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
-        /// A quick search box and the search shown in it, if any, over its `fill` (ARGB).
-        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil)
+        /// A quick search box and the search shown in it, if any, over its `fill` (ARGB). `hint` is set
+        /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
+        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
         /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
         case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
@@ -852,7 +853,7 @@ extension AIMPSkinLayout {
             // (`place`'s `cut`), as AIMP's child windows do.
             targets += placed.cut.map { Self.clipped(placed.targets, to: $0) } ?? placed.targets
             gauges.merge(placed.gauges) { $1 }
-            if case .search(_, let font, _) = placed.look { searchFont = font }
+            if case .search(_, let font, _, _) = placed.look { searchFont = font }
             if case .visualization = placed.look {
                 let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
                 if !shown.isNull, !shown.isEmpty { visualizations.append(shown) }

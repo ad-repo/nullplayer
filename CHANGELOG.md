@@ -8,6 +8,7 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
+- **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
 
 ### Sound Effects
 

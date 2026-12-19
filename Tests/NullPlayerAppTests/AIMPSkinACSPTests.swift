@@ -188,15 +188,15 @@ final class AIMPSkinACSPTests: XCTestCase {
             let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: entries))
             return Self.controls(skin)["QuickSearch"]?.kind
         }
-        guard case .search(.playlist, let fill)? = try search("Color=16446443") else { return XCTFail("a search box") }
+        guard case .search(.playlist, let fill, _)? = try search("Color=16446443") else { return XCTFail("a search box") }
         XCTAssertEqual(fill, 0xFFEB_F3FA)
-        guard case .search(.playlist, let none)? = try search("") else { return XCTFail("a search box") }
+        guard case .search(.playlist, let none, _)? = try search("") else { return XCTFail("a search box") }
         XCTAssertNil(none)
         // A box with a picture of its own AIMP leaves unfilled (Aero Style, WMP Series).
-        guard case .search(.playlist, let pictured)? = try search("Color=16446443", picture: true) else { return XCTFail("a search box") }
+        guard case .search(.playlist, let pictured, _)? = try search("Color=16446443", picture: true) else { return XCTFail("a search box") }
         XCTAssertNil(pictured)
         // `Color=-1` is no colour: AIMP leaves Eres Blue v2's box unfilled.
-        guard case .search(.playlist, let clear)? = try search("Color=-1") else { return XCTFail("a search box") }
+        guard case .search(.playlist, let clear, _)? = try search("Color=-1") else { return XCTFail("a search box") }
         XCTAssertNil(clear)
     }
 

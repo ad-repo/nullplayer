@@ -242,7 +242,7 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill):
+        case .search(let list, let fill, let hint):
             guard list == .playlist else { return (.search(nil, font: control.text.font, fill: fill), []) }
             let search = state.lists.search(list)
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
@@ -250,11 +250,17 @@ extension AIMPSkinLayout {
             // `.acs3`'s `<control link="PlaylistSearch">` (MediaTower, in AIMP 5.40). An `.acs4`'s
             // `SearchEdit` shows it too, but in a weight and alignment of AIMP's own not yet worked
             // out (backlog row 46): drawn in the box's font it moved 58 renders farther from AIMP.
+            // A `SearchEdit` that declares a `HintTextColor` (AIMP 5.40's "Quick search", in that colour,
+            // aligned as `TextAlign` says; none where the colour is transparent, as Soot's and Liada's)
+            // shows the same placeholder whether or not it is linked; the hint only restyles it.
             let caption = flow.displayText(control)
             let linked = control.className == nil && control.styleKey == "PlaylistSearch"
-            let placeholder = caption.isEmpty && linked ? "Quick search" : caption
-            let shown = state.lists.searchEditing == list ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
-            return (.search(shown, font: control.text.font, fill: fill),
+            let placeholder = caption.isEmpty && (linked || hint != nil) ? "Quick search" : caption
+            let editing = state.lists.searchEditing == list
+            let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
+            // Typing into it replaces the hint, and so does a caption.
+            let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil
+            return (.search(shown, font: control.text.font, fill: fill, hint: hinted),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])

@@ -196,14 +196,28 @@ final class AIMPSkinPainter {
             paint(image, in: rect)
             guard let thumb, let share else { return }
             paint(thumb, in: CGRect(x: rect.minX, y: rect.minY + ((rect.height - length) * share).rounded(), width: rect.width, height: length))
-        case .search(let text, let font, let fill):
+        case .search(let text, let font, let fill, let hint):
             // The search typed so far over its box (while the window's field types over it, the field shows it).
             // A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
             // `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the
             // window's picture (AIMP 5.40 draws its "Quick search" on flat (235, 243, 250)).
             canvas.fill(rect, argb: fill)
             paint(image, in: rect)
-            if let text { canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect) }
+            guard let text else { return }
+            // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
+            var drawFont = self.font(font)
+            var anchor = CGPoint(x: rect.minX + 4, y: rect.midY)
+            var centredIn: CGRect?
+            var rightAligned = false
+            if let hint {
+                drawFont = drawFont.withColor(hint.color)
+                switch hint.alignment {
+                case .left: break
+                case .center: anchor.x = rect.midX; centredIn = rect
+                case .right: anchor.x = rect.maxX - 4; rightAligned = true
+                }
+            }
+            canvas.draw(text, font: drawFont, at: anchor, centeredIn: centredIn, clippedTo: rect, rightAligned: rightAligned)
         case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
         case .playlistBox(let font, let centred):
