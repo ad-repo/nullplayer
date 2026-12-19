@@ -211,14 +211,15 @@ extension AIMPSkinPainter {
     }
 
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
-    /// its library), its tab lit.
-    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, caption: String, image: AIMPSkinImage?, in rect: CGRect) {
+    /// its library), its tab lit, in `FontPlayingActive` while it plays (FUi's red "Default").
+    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, library: Bool, playing: Bool, image: AIMPSkinImage?, in rect: CGRect) {
         paint(image, in: rect)
         let tabImage = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
         let size = tabImage?.frameSize ?? CGSize(width: rect.width, height: 20)
         let vertical = rect.height > rect.width
+        let caption = library ? "Music Library" : AIMPSkinList.playlistName
+        let font = self.font(playing && !library ? tabs.playingFont : tabs.font)
         // A row of tabs: as wide as its caption needs, at least its picture.
-        let font = self.font(tabs.font)
         let width = vertical ? rect.width : min(rect.width, max(size.width, canvas.width(caption, font: font) + 24))
         // The tab at its picture's height, the control cutting off what runs past it: AIMP Modern
         // v3.63's 35-px library tab in a 25-px control set 9 px above its row, its caption centred on
@@ -227,7 +228,11 @@ extension AIMPSkinPainter {
         context.saveGState()
         context.clip(to: rect)
         paint(tabImage, in: box, frame: (tabImage?.frameCount ?? 1) > 1 ? 1 : 0)
-        canvas.draw(caption, font: font, at: CGPoint(x: box.minX + 6, y: box.midY), centeredIn: box, clippedTo: box.intersection(rect))
+        // The caption `TextOffsetsActive` in from the tab's edges, centred unless `TextAlignment` says
+        // not: AIMP 5.40 starts FUi's left-justified "Default" at its 30-px offset.
+        let inner = tabs.offsets?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
+        canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.alignment == .center ? inner : nil,
+                    clippedTo: box.intersection(rect), rightAligned: tabs.alignment == .right, alignedIn: inner)
         context.restoreGState()
     }
 
@@ -241,7 +246,7 @@ extension AIMPSkinPainter {
         paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
         let inner = tabs.offsets?.inset(box) ?? box
         canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
-                    centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner)
+                    centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: inner)
     }
 
     /// A waveform as a column of a pixel's bar per point of `rect`, each its peak's height about

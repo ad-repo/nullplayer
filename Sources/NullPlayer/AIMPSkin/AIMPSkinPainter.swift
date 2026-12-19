@@ -204,7 +204,7 @@ final class AIMPSkinPainter {
             canvas.fill(rect, argb: fill)
             paint(image, in: rect)
             if let text { canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect) }
-        case .tabControl(let tabs, let caption): drawTabControl(tabs, caption: caption, image: image, in: rect)
+        case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
         case .playlistBox(let font, let centred):
             // The playlist chooser: NullPlayer has the one playlist.
