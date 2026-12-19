@@ -94,7 +94,6 @@ extension AIMPSkinControl.Playlist {
         fills[.playing] = color("ItemHighlightColorPlaying", "ItemBackgroundColors", "Playing")
         fills[.selected] = color("ItemHighlightColorSelected", "ItemBackgroundColors", "Selected")
         self.fills = fills
-        classic = dialect.classicPlaylist
         // `OverlayAlpha` sets how strong it is; with none, a Delphi colour has no alpha to give
         // (Technophilia's and Gilly's `OverlayColor` 16777215 alone: no overlay in AIMP 5.40).
         overlayAlpha = resources["OverlayAlpha"]?.reference.flatMap { Int($0) }

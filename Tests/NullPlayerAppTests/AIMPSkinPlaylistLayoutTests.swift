@@ -8,7 +8,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
     /// picks no track.
     func testRowsCarryTheirGroupsHeaders() {
         let groups = ["a", "a", "b", "b", "b"]
-        let rows = AIMPSkinLayout.Rows(top: 0, count: groups.count, room: 100) { row in
+        let rows = AIMPSkinLayout.Rows(top: 0, count: groups.count, room: 100, metrics: .init(item: 0, header: 0)) { row in
             (row == 0 || groups[row] != groups[row - 1] ? 20 : 0, 30)
         }
         XCTAssertEqual(rows.slots.map(\.top), [0, 50, 80])
@@ -22,7 +22,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
 
     /// Scrolled past the end, the list stops where its last row shows at the bottom.
     func testRowsStopAtTheLastRow() {
-        let rows = AIMPSkinLayout.Rows(top: 10, count: 5, room: 70) { _ in (0, 30) }
+        let rows = AIMPSkinLayout.Rows(top: 10, count: 5, room: 70, metrics: .init(item: 0, header: 0)) { _ in (0, 30) }
         XCTAssertEqual(rows.first, 3)
         XCTAssertEqual(rows.slots.map(\.row), [3, 4])
     }
@@ -30,10 +30,10 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
     /// The last row that can be at the top is where the last rows fit at the bottom, not the count
     /// less the rows in view at the top: a header band on the last track lets one row fewer show.
     func testRowsKnowTheLastRowThatCanBeAtTheTop() {
-        let rows = AIMPSkinLayout.Rows(top: 0, count: 10, room: 30) { row in (row == 9 ? 10 : 0, 10) }
+        let rows = AIMPSkinLayout.Rows(top: 0, count: 10, room: 30, metrics: .init(item: 0, header: 0)) { row in (row == 9 ? 10 : 0, 10) }
         XCTAssertEqual(rows.visible, 3)
         XCTAssertEqual(rows.lastTop, 8, "rows 8 and 9 (its header and itself) fill the 30 px")
-        XCTAssertEqual(AIMPSkinLayout.Rows(top: 0, count: 2, room: 30) { _ in (0, 10) }.lastTop, 0, "all in view")
+        XCTAssertEqual(AIMPSkinLayout.Rows(top: 0, count: 2, room: 30, metrics: .init(item: 0, header: 0)) { _ in (0, 10) }.lastTop, 0, "all in view")
     }
 
     /// AIMP's second line: `MP3 :: 22 kHz, 32 kbps, 614.13 KB`.
@@ -56,14 +56,13 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
           <property name="SkinSwitches" value="Playlist.Resources.SkinSwitches"/>
         </property>
         """)
-        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, classicPlaylist: false, sizesBySkinState: true, listKeepsRoom: true))
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
         XCTAssertEqual(style.headerFont.height, 13)
         XCTAssertEqual(style.fonts[.normal]?.height, 15)
         XCTAssertEqual(style.detailFonts[.normal]?.height, 11)
         XCTAssertEqual(style.expandButtons, "Playlist.Resources.HeaderExpandButtons")
         XCTAssertEqual(style.marks, "Playlist.Resources.SkinMarks")
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
-        XCTAssertFalse(style.classic)
     }
 
     /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
@@ -80,7 +79,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
           <property name="ItemLine2FontSelectedPlaying" value="Tahoma,2002925,10,0"/>
         </property>
         """)
-        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, classicPlaylist: false, sizesBySkinState: true, listKeepsRoom: true))
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
         XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,2002925,13,0")?.color)
         XCTAssertEqual(style.fonts[.playing]?.color, AIMPSkinFont(flat: "Tahoma,723723,13,0")?.color)
         XCTAssertEqual(style.fonts[.selected]?.color, AIMPSkinFont(flat: "Tahoma,15461355,13,0")?.color)
