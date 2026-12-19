@@ -104,14 +104,14 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
 
     func testThePlayingRowIsSelectedAndFocusedAtLoad() throws {
         let (runtime, _) = try runtime(playing: 3)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         XCTAssertEqual(runtime.state.lists.playlistSelection, [3])
         XCTAssertEqual(runtime.state.lists.playlistFocus, 3)
     }
 
     func testANewTrackTakesTheSelectionAndFocusFromAClickedRow() throws {
         var (runtime, player) = try runtime(playing: 0)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(5)
         player.play(1)
         runtime.update(player: player)
@@ -122,7 +122,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// Another change of the player leaves the selection alone: only a new track moves it.
     func testTheSelectionStaysUntilTheTrackChanges() throws {
         var (runtime, player) = try runtime(playing: 0)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(5, extending: false)
         runtime.state.lists.select(7, toggling: true)
         player.volume = 0.3
@@ -135,7 +135,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// a new track. Its size filling in is not.
     func testThePlayingRowRemovedSelectsTheTrackLoadedInItsPlace() throws {
         var (runtime, player) = try runtime(playing: 0)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(5)
         player.fileSize = 4096
         runtime.update(player: player)
@@ -152,7 +152,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// remove it (4X All-in-One, track 4 playing, row 2 deleted twice).
     func testTheSameTrackShiftedToAnotherIndexIsNotSelected() throws {
         var (runtime, player) = try runtime(playing: 5)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(nil)
         player.playlist.rows.remove(at: 2)
         player.playlistIndex = 4
@@ -166,7 +166,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         var (runtime, player) = try runtime(playing: 9)
         player.fileName = "album"; player.fileType = "FLAC"
         runtime.update(player: player)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         XCTAssertEqual(runtime.state.lists.playlistSelection, [9])
         player.play(10)
         player.fileName = "album"; player.fileType = "FLAC"
@@ -179,7 +179,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// fresh ID but is the same track: a row chosen meanwhile stays chosen.
     func testAnEntryReplacedInPlaceIsTheSameTrack() throws {
         var (runtime, player) = try runtime(playing: 3)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.select(7)
         player.trackID = UUID()
         runtime.update(player: player)
@@ -189,24 +189,11 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     /// A playing row the quick search hides is not selected.
     func testAHiddenPlayingRowIsNotSelected() throws {
         var (runtime, player) = try runtime(playing: 0)
-        runtime.notePlaylistViewport(.init(rows: 10, room: 100, metrics: .init(item: 10, header: 0)))
+        runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.setSearch(.playlist, "Track 2", shown: runtime.host.playlistIndices(matching: "Track 2"))
         runtime.state.lists.select(1)
         player.play(2)
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [1], "track 3 is hidden by the search")
-    }
-}
-
-extension AIMPSkinPlayerSnapshot {
-    /// Plays the probe playlist's row `index`, an entry of its own (`entry(_:)`).
-    mutating func play(_ index: Int) {
-        playlistIndex = index
-        trackID = Self.entry(index)
-    }
-
-    /// The ID of the probe playlist's entry `index`: one per row, the same each time.
-    static func entry(_ index: Int) -> UUID {
-        UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index))!
     }
 }
