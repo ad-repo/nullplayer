@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A126.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A133.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
 A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). Check this file before reusing any number: the live
@@ -1492,6 +1492,26 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       center-stack and ProjectM snapshots still read live visibility, so those two open closed in the new
       family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
       with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
+
+- **A130. Row 79, the AIMP 2 list's groups, two lines and body colour** (2026-12-19): the playlist of
+  an AIMP 2 (`.acs`) skin is AIMP 5.40's, with a header over each group and two lines a track. The
+  one-line `classic` list (`AIMPSkinDialect.classicPlaylist`) and its painter are gone: AIMP 5.40 opens
+  every `.acs` skin. The list body reads `Switch_SBK` (`AIMPSkinAIMP2+Objects`), not `Switch_BK` (-1,
+  white). Harness, one skin at a time, playing state, after the change: Yellow v1.1 (body `#282828`,
+  the pairing's), Dark night v1.0.1 (`#696969`), 50daysS v2.11, T-Black NRJ SeReG@ v1.0.1 and
+  EuphoriaLux v1.0 draw the group header and the two-line entries. Row 79 stays open for the window
+  height and T-Black's list shade. Verbatim, as the row stood:
+
+  79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
+      `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
+      a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
+      `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
+      line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
+      (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
+      taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
+      926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
+      header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
+      than AIMP's (by more than 8 px) in 117 of the 161 paired.
 
 ## Context moved out of the live backlog (2026-12-18)
 

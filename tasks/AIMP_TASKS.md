@@ -53,16 +53,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
     4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
-79. **AIMP 2 (`.acs`) skins: AIMP 5.40 opens them, with group headers and two-line entries.**
-    `AIMPSkinDialect.classicPlaylist` says AIMP 5.40 does not open an AIMP 2 skin and keeps one line
-    a track (50daysS v2.11, ad-repo/nullplayer#1042); the oracle opened all 12 `.acs` skins of the sample (converting each to `.acs5` in
-    `Profile/Skins`) and drew the group header (`test 1 / 1:00`) and the `WAV :: 22 kHz, …` second
-    line. NullPlayer also paints the list body white (Dark night v1.0.1, Yellow v1.1) or grey
-    (T-Black NRJ SeReG@ v1.0.1) where AIMP shows the skin's own dark list, and opens the window
-    taller (2× px: Yellow 640 against 872, T-Black 594 against 830, EuphoriaLux v1.0 620 against
-    926). Samples: those four. Corpus: AIMP 5.40 opened all 165 `.acs` skins; *OCR* reads the group
-    header (`1 / 1:00`) in 107 and the `WAV ::` second line in 60; NullPlayer's main window is taller
-    than AIMP's (by more than 8 px) in 117 of the 161 paired.
+79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
+    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
+    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
+    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
+    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
+    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
+    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
 30. **Snapping and docking by the skin's visible edge** (A4 3.2, live pass 2026-11-29): a form's
     window holds the soft shadow its skin draws round it (A4: 12 px, alpha ≤ 11), so two forms
     snapped frame to frame stand ~24 px apart. AIMP 5.40 under Wine snaps by the visible edge: A4's

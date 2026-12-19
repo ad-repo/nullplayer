@@ -76,25 +76,25 @@ final class AIMPSkinFrameScheduler {
     }
 
     /// What a drawn frame tells its window for the next one: the rects of the items a skin shows or
-    /// hides by the pointer (`AIMPSkinIndex.hoverSources`, for `IsActive`), the rows its playlist has
-    /// room for, and its library lists' area, the union of every list in the colours of the largest
+    /// hides by the pointer (`AIMPSkinIndex.hoverSources`, for `IsActive`), the playlist's viewport,
+    /// and its library lists' area, the union of every list in the colours of the largest
     /// (AIMP Modern v3.63's narrow white tree beside its wide blue table: the browser over both is
     /// mostly where the table was).
     struct Feedback: Sendable {
         let hoverRects: [String: CGRect]
-        let playlistRows: Int?
+        let playlistViewport: AIMPSkinPlaylistViewport?
         let libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
 
         init(_ frame: AIMPSkinFrame, hoverSources: Set<String>) {
             hoverRects = frame.namedRects.filter { hoverSources.contains($0.key) }
-            var rows: Int?
+            var playlist: AIMPSkinPlaylistViewport?
             var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
             // The largest target so far: its area, and its rect (`.zero` until one is seen, so the
             // sample below never reads a null rect; an area is only set once a target is).
             var largest: (area: CGFloat, rect: CGRect) = (-1, .zero)
             for target in frame.targets {
                 switch target.kind {
-                case .playlist(let shown) where rows == nil: rows = shown.visible
+                case .playlist(let shown) where playlist == nil: playlist = shown.viewport
                 case .libraryArea(let colours):
                     let size = target.rect.width * target.rect.height
                     let chosen = size > largest.area ? colours : area?.colours ?? colours
@@ -103,7 +103,7 @@ final class AIMPSkinFrameScheduler {
                 default: break
                 }
             }
-            playlistRows = rows
+            playlistViewport = playlist
             libraryArea = area.map { Self.opaqueLibraryArea($0, frame: frame, sampleAt: largest.rect) }
         }
 
