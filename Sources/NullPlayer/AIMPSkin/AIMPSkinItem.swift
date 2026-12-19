@@ -251,7 +251,9 @@ enum AIMPSkinColor: Sendable, Equatable {
     /// `.acs3`'s colour, a Delphi number as the property's `value` (`ColorContent`, the playlist's
     /// `ItemHighlightColorPlaying`), as ARGB.
     static func delphi(_ property: AIMPNode?) -> UInt32? {
-        property?["value"].flatMap { Int64($0) }.map(argb(delphi:))
+        // A value a script set (`AIMPNode.overriding`) is ARGB already: nil, so it reads as ARGB.
+        guard property?["argb"] == nil else { return nil }
+        return property?["value"].flatMap { Int64($0) }.map(argb(delphi:))
     }
 
     /// The number a property holds: its `value`, else a nested `Value`'s.

@@ -531,7 +531,9 @@ extension AIMPSkinScript.Run {
             }
             return AIMPSkinFont(font, resources: skin.resources).color
         }
-        switch AIMPSkinColor(node.properties["Color"]) {
+        // A spectrum's flat colour is read as its format's, as the painter draws it (`AIMPControlClass.Spectrum`).
+        let isSpectrum = ["SpectrumDisplay", "VisualDisplay"].contains(node["class"])
+        switch AIMPSkinColor(node.properties["Color"], delphi: isSpectrum && skin.index.dialect.delphiFlatColors) {
         case .argb(let argb)?: return argb
         case .resource(let id)?: return AIMPSkin.color(id, in: skin.resources, links: links)
         case nil: return nil

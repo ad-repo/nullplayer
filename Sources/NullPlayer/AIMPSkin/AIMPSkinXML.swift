@@ -266,6 +266,9 @@ extension AIMPNode {
             if named["Value"] != nil { return setting(["Value"], to: value) }
             var attributes = self.attributes
             attributes["value"] = value
+            // A script's value is ARGB already (its setter converted a Delphi colour), so a flat colour
+            // reader must not convert it again (`AIMPSkinColor.delphi(_:)`).
+            attributes["argb"] = "True"
             return AIMPNode(tag: tag, attributes: attributes, children: children, text: text)
         }
         var children = self.children

@@ -75,6 +75,18 @@ final class AIMPSkinLibraryColoursTests: XCTestCase {
                        "an .acs5's stays ARGB")
     }
 
+    /// A script's `Color` is ARGB already (its setter converted the Delphi colour), so restyling writes
+    /// it back flat and the spectrum reads it as is: `0xFF000020` is a system colour's range, which a
+    /// second Delphi conversion would make black.
+    func testAScriptSetSpectrumColourIsNotConvertedAgain() throws {
+        let node = try AIMPTestProject.node(#"<control class="SpectrumDisplay" name="S"><properties><property name="Color" value="16695823"/></properties></control>"#)
+        let restyled = node.overriding(["Color": "4278190112"])
+        let kind = AIMPControlClass(restyled, bindings: AIMPSkinBindings(restyled, names: .init()), resources: [:],
+                                    dialect: AIMPSkinDialect(delphiColors: false, delphiFlatColors: true))
+        guard case .spectrum(let spectrum) = kind else { return XCTFail("not a spectrum") }
+        XCTAssertEqual(spectrum.color, .argb(0xFF00_0020))
+    }
+
     private func spectrum(_ properties: String, delphi: Bool) throws -> UInt32? {
         let node = try AIMPTestProject.node(#"<control class="SpectrumDisplay" name="S"><properties>\#(properties)</properties></control>"#)
         let kind = AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:],
