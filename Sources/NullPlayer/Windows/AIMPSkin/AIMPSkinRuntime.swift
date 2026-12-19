@@ -581,13 +581,23 @@ final class AIMPSkinRuntime {
     /// Shows or hides a form or item over its bindings (`AIMPSkinState.override`).
     func setVisible(_ name: String, _ visible: Bool) { setVisible([(name, visible)]) }
 
-    /// Shows or hides several forms or items as one change, each over its bindings as they stood
-    /// before it.
-    func setVisible(_ changes: [(name: String, visible: Bool)]) {
-        guard !changes.isEmpty else { return }
+    /// Shows or hides several forms or items, and deck sites, as one change, each over its bindings as
+    /// they stood before it. A deck site that is a tabbed group's page (FUi's `Library`) turns its group,
+    /// as the skin's own page keys do: to it, or, hidden, to the group's next page (`Playlists`), never
+    /// to none; a page's `Visibility` set alone does not turn it.
+    func setVisible(_ changes: [(name: String, visible: Bool)], decks: [(site: String, visible: Bool)] = []) {
+        guard !changes.isEmpty || !decks.isEmpty else { return }
         let flow = self.flow
+        let index = flow.skin.index
         var state = self.state
         for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
+        for deck in decks {
+            guard let tab = index.tabOf[deck.site], let count = index.groups[tab.group]?.count, count > 1 else {
+                state.override(.visible, of: deck.site, to: deck.visible, flow: flow)
+                continue
+            }
+            state.turn(tab.group, to: deck.visible ? tab.index : (tab.index + 1) % count, mirroring: true, flow: flow)
+        }
         self.state = state
     }
 }

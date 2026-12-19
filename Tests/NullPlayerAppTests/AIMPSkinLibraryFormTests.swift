@@ -99,7 +99,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     /// FUi's library: lists in the deck itself, on a tabbed group's `Library` page beside `Playlists`.
     /// The skin draws it there, on screen while that page shows: NullPlayer's window must not open
     /// beside it, nor report it closed.
-    func testLibraryListsOnADeckPageAreTheDecks() throws {
+    private static func deckPageSkin() throws -> AIMPSkin {
         let page = { (name: String, controls: String) in
             #"<item class="LayoutContainer" name="\#(name)"><controls>\#(controls)</controls></item>"#
         }
@@ -109,9 +109,38 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
             <items>\(page("Playlists", ""))\(page("Library", #"<control name="Table" link="MLTable"/>"#))</items></item></items>
         </item></items></layout>
         """
-        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+    }
+
+    func testLibraryListsOnADeckPageAreTheDecks() throws {
+        let skin = try Self.deckPageSkin()
         let flow = try Self.flow(skin)
         guard case .deck(let site) = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("the deck's library") }
         XCTAssertEqual(site, "Library")
+    }
+
+    /// Showing the deck's library turns `Pages` to `Library`, and its `Visibility` follows; hiding it turns
+    /// the group to `Playlists`, never to none (the `% count` wrap).
+    @MainActor
+    func testDeckLibraryPageShowsAndHidesByTurningItsGroup() throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(), player: .probe)
+        runtime.setVisible([], decks: [(site: "Library", visible: true)])
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
+        XCTAssertNotEqual(runtime.flow.value("Library", "Visibility"), 0, "the surface reads as shown")
+        runtime.setVisible([], decks: [(site: "Library", visible: false)])
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 0)
+        XCTAssertEqual(runtime.flow.value("Playlists", "Visibility"), 1, "hidden, the group turns to Playlists")
+    }
+
+    /// A skin switch's deck page and forms are one state change, so what watches the state never sees
+    /// the page turned without them.
+    @MainActor
+    func testDeckLibraryPageCarriesAsOneStateChange() throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.deckPageSkin(), player: .probe)
+        var changes = 0
+        runtime.onStateChange = { changes += 1 }
+        runtime.setVisible([], decks: [(site: "Library", visible: true)])
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
     }
 }
