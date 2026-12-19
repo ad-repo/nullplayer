@@ -30,20 +30,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
     50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
     checked on screen (the offscreen render draws no peak: its gauges are the window's).
-    **Status (aimp-150-spectrum-peaks, 2026-12-19; still open):** measured at 60 fps (screen capture of the
-    spectrum, `reference/harness.md` § *Fast capture*; the old 7-fps captures aliased the hold to 0.15 s).
-    AIMP 5.40 under Wine, `01-hackbeat.mp3`: 50daysS v2.11 and 220V AIO v1.0.0 both fall 33 px a second
-    (clean falls, 32 and 99 runs) and a peak line is 1 px thick; the hold, from the last frame a peak was
-    reached to its first fall, is 0.05 s median on 50daysS (220V's is biased low by the cap approximation).
-    Set: `peakFall` 33 px/s, `peakHold` 0.02 s (NullPlayer's capture of 50daysS then gives a 0.050 s median
-    hold against AIMP's 0.050; its fall is 30 px/s, a whole-pixel step per 1/30 s tick). **New in this
-    change:** `DisablePeaks=True` (the XML layouts' spelling, e.g. Albedo, AimpPotPlayer v3.00, 124 values in
-    the corpus's `.acs3`) drew peaks in NullPlayer; the readers now treat it as 1 (`Spectrum.peaksDisabled`),
-    and AIMP 5.40's Albedo still capture has none (one frame). **Open:** the 7themes check. Its `SpectrumDisplay`
-    draws segmented bars and NullPlayer draws no peak line there (its `PeakColor` reads as 0, nothing at the
-    bar tops); whether AIMP 5.40 draws one (its `PeakColumns` picture, `SpectrumDisplay.PeakColumns.img`) is
-    not captured. `PeakLimits` is an ACLIMG32 picture of 3 x 5 bound to each `SpectrumDisplay` beside
-    `PeakColumns`, not read by NullPlayer; what it does is not measured. The row is not closed.
+    **Status (PR #1079, 2026-12-19; still open):** measured at 60 fps (`reference/harness.md` § *Fast
+    capture*; the old 7-fps captures aliased the hold). AIMP 5.40, `01-hackbeat.mp3`: a peak falls 33 px a
+    second on 50daysS v2.11 and 220V AIO v1.0.0, is 1 px thick, and holds about 0.05 s; set as `peakFall` 33
+    and `peakHold` 0.02. `DisablePeaks=True` (124 corpus values) now hides peaks like `1`. 7themes: AIMP draws
+    a 5×2 dash from the `PeakLimits` picture, and NullPlayer now does the same. The spectrum under the peaks
+    is AIMP's own (`AIMPSkinAnalyzer` over the shared `PCMSpectrum`), not the Classic window's display
+    bands. Its range, dB window, speed and channels are fitted to AIMP on 7themes (harness § *Comparing a
+    spectrum with AIMP's*: profile correlation 0.95, height spread and fall within 10%). **Open:** the peak
+    hold and fall re-measured on the corrected spectrum (the NullPlayer-side peak numbers above came from a
+    debug build fed the Classic bands), a check on 50daysS v2.11, and the fit checked on a second track.
 80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
     the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
     and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
