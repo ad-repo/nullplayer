@@ -231,8 +231,8 @@ extension AIMPSkinPainter {
         // The caption `TextOffsetsActive` in from the tab's edges, centred unless `TextAlignment` says
         // not: AIMP 5.40 starts FUi's left-justified "Default" at its 30-px offset.
         let inner = tabs.offsets?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
-        canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.isCentred ? inner : nil,
-                    clippedTo: box.intersection(rect))
+        canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.alignment == .center ? inner : nil,
+                    clippedTo: box.intersection(rect), rightAligned: tabs.alignment == .right, alignedIn: inner)
         context.restoreGState()
     }
 
@@ -246,7 +246,7 @@ extension AIMPSkinPainter {
         paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
         let inner = tabs.offsets?.inset(box) ?? box
         canvas.draw(AIMPSkinList.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
-                    centeredIn: tabs.isCentred ? inner : nil, clippedTo: inner)
+                    centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: inner)
     }
 
     /// A waveform as a column of a pixel's bar per point of `rect`, each its peak's height about

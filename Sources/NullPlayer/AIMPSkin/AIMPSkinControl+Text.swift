@@ -203,9 +203,9 @@ extension AIMPSkinControl {
         let playingFont: AIMPSkinFont
         /// `VerticalLayout`: a column of tabs.
         let isVertical: Bool
-        /// `TextOffsetsActive` (l, t, r, b), and the caption centred unless `TextAlignment` says not.
+        /// `TextOffsetsActive` (l, t, r, b), and the caption's `TextAlignment` (centred unless it says not).
         let offsets: AIMPSkinImage.Margins?
-        let isCentred: Bool
+        let alignment: AIMPSkinTextAlign
     }
 }
 

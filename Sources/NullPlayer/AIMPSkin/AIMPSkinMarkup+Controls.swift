@@ -165,7 +165,7 @@ extension AIMPSkinControl.Tabs {
         playingFont = AIMPSkinFont(options["FontPlayingActive"] ?? options["Font"], resources: resources)
         isVertical = props["VerticalLayout"]?.reference == "True"
         offsets = AIMPSkinImage.Margins(options["TextOffsetsActive"]?.reference)
-        isCentred = options["TextAlignment"]?.reference.map { AIMPSkinTextAlign($0) == .center } ?? true
+        alignment = options["TextAlignment"]?.reference.map { AIMPSkinTextAlign($0) ?? .left } ?? .center
     }
 }
 
