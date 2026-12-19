@@ -244,7 +244,7 @@ final class AIMPSkinMainView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// The window's coming to the front or leaving it: its playlist's selected rows change their
-    /// look (`AIMPSkinInteraction.listHasKeyboard`), as `WMPWidgetViews` redraws its selection.
+    /// look (`AIMPSkinPainter.listFocus`), as `WMPWidgetViews` redraws its selection.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         let center = NotificationCenter.default
@@ -305,10 +305,8 @@ final class AIMPSkinMainView: NSView {
         // A frame of what shows now waits for the size it shows at (`refit`).
         if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
-        var frameInteraction = interaction
-        frameInteraction.listHasKeyboard = runtime.state.lists.playlistHasKeyboard(windowIsKey: window?.isKeyWindow == true)
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
-                                                       interaction: frameInteraction, scale: renderScale, measures: contentDirty,
+                                                       interaction: interaction, windowIsKey: window?.isKeyWindow == true, scale: renderScale, measures: contentDirty,
                                                        presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)
         if inPlace {
             dispatchPrecondition(condition: .onQueue(.main))

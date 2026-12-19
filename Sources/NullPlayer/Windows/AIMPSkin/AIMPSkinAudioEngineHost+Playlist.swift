@@ -1,5 +1,13 @@
 import AppKit
 
+/// A playlist entry as the AIMP skin's audio host last built it: the engine's track, its file, and
+/// the entry's identity (`AIMPSkinAudioEngineHost.entries`), its own ID or the one it replaced.
+struct PlaylistEntry: Equatable {
+    let id: Track.ID
+    let url: URL
+    let identity: UUID
+}
+
 /// The playlist rows of the AIMP skin's audio host: rebuilt on a change, and the local files' sizes read off main.
 extension AIMPSkinAudioEngineHost {
     /// The playlist, a track's tags, or Show Artist / Show Album changed: the rows are rebuilt at
@@ -11,20 +19,35 @@ extension AIMPSkinAudioEngineHost {
         playlistChanges += 1
     }
 
-    /// Each entry's identity after a change, from the entries `before` it and their `identities`: an
-    /// entry that was there keeps its own, wherever it moved; one replaced where it stands (a
-    /// stream's address refreshed, its tags read again, a placeholder resolved:
-    /// `AudioEngine.replaceTrack` gives it a fresh ID) keeps the one it replaced, so the playing
-    /// track is still the same one; a new entry is its own. Rows count as replaced only when the
-    /// playlist keeps its length, every changed row holds an entry new to it, and some row is as it
-    /// was: a new playlist of the same length, or an edit that shifts rows, brings new entries.
-    /// Reload Tags on every row, or a one-row playlist, reads as a new playlist.
-    static func entryIdentities(_ ids: [Track.ID], after before: [Track.ID], _ identities: [UUID]) -> [UUID] {
-        let kept = Dictionary(zip(before, identities), uniquingKeysWith: { first, _ in first })
-        let changed = ids.indices.filter { $0 >= before.count || ids[$0] != before[$0] }
-        let replaced = ids.count == before.count && !changed.isEmpty && changed.count < ids.count
-            && changed.allSatisfy { kept[ids[$0]] == nil }
-        return ids.indices.map { kept[ids[$0]] ?? (replaced ? identities[$0] : ids[$0]) }
+    /// The playlist's entries after a change, from `tracks` and the entries `before` it. An entry
+    /// that was there keeps its identity, wherever it moved. One replaced where it stands
+    /// (`AudioEngine.replaceTrack` gives it a fresh ID: its tags read again, a stream's address
+    /// refreshed, a placeholder resolved) keeps the identity of the entry it replaced, so the
+    /// playing track is still the same one; a new entry is its own. A row is replaced when the
+    /// entry it held has left the playlist and a new one stands there, playing the same file
+    /// (a tag reread, however many rows), or, its file changed too, when the playlist keeps its
+    /// length, every changed row holds a new entry and some row is as it was: a new playlist of
+    /// the same length, or an edit that shifts rows, brings new entries. A one-row playlist whose
+    /// stream address is refreshed reads as a new playlist.
+    static func entries(_ tracks: [(id: Track.ID, url: URL)], after before: [PlaylistEntry]) -> [PlaylistEntry] {
+        let kept = Dictionary(before.map { ($0.id, $0.identity) }, uniquingKeysWith: { first, _ in first })
+        let ids = Set(tracks.map(\.id))
+        // The entry at `row` before, when a new one has taken its place (it left the playlist).
+        let left = { (row: Int) -> PlaylistEntry? in
+            guard row < before.count, kept[tracks[row].id] == nil, !ids.contains(before[row].id) else { return nil }
+            return before[row]
+        }
+        let changed = tracks.indices.filter { $0 >= before.count || tracks[$0].id != before[$0].id }
+        let shapeKept = tracks.count == before.count && !changed.isEmpty && changed.count < tracks.count
+            && changed.allSatisfy { left($0) != nil }
+        return tracks.indices.map { row in
+            let track = tracks[row]
+            if let identity = kept[track.id] { return PlaylistEntry(id: track.id, url: track.url, identity: identity) }
+            if let replaced = left(row), replaced.url == track.url || shapeKept {
+                return PlaylistEntry(id: track.id, url: track.url, identity: replaced.identity)
+            }
+            return PlaylistEntry(id: track.id, url: track.url, identity: track.id)
+        }
     }
 
     /// Rebuilds the rows if the playlist changed since the last time, before a snapshot is taken.
@@ -51,13 +74,12 @@ extension AIMPSkinAudioEngineHost {
         playlistTextCache = texts
         // A rebuild that changes nothing (a track change re-reads every row) is the same playlist;
         // its entries move (`order`) only when they are other entries, not ones replaced in place.
-        let ids = engine.playlist.map(\.id)
-        let identities = Self.entryIdentities(ids, after: playlistIDs, playlistIdentities)
-        if rows != playlistRows.rows || identities != playlistIdentities {
-            playlistRows = .init(rows: rows, generation: playlistRows.generation + 1,
-                                 order: playlistRows.order + (identities != playlistIdentities ? 1 : 0))
+        let entries = Self.entries(engine.playlist.map { ($0.id, $0.url) }, after: playlistEntries)
+        let moved = entries.map(\.identity) != playlistEntries.map(\.identity)
+        if rows != playlistRows.rows || moved {
+            playlistRows = .init(rows: rows, generation: playlistRows.generation + 1, order: playlistRows.order + (moved ? 1 : 0))
         }
-        (playlistIDs, playlistIdentities) = (ids, identities)
+        playlistEntries = entries
         guard !unsized.isEmpty else { return }
         let pending = unsized.filter { sizing.insert($0).inserted }
         guard !pending.isEmpty else { return }

@@ -26,19 +26,21 @@ extension AIMPSkinPainter {
         context.restoreGState()
     }
 
-    /// A row's track, its line's rect under any header, and its state; its picture and fill painted
-    /// over `lit` (the whole line unless given), and round it the focused row's dotted rectangle.
+    /// A row's track, its line's rect under any header, and its look by its state and where the
+    /// keyboard is; its picture and fill painted over `lit` (the whole line unless given), and round
+    /// it the focused row's dotted rectangle.
     private func beginRow(_ slot: AIMPSkinLayout.Rows.Slot, style: AIMPSkinControl.Playlist, shown: [Int], in rect: CGRect,
                           lit: (CGRect) -> CGRect = { $0 }) -> (index: Int, row: AIMPSkinPlayerSnapshot.Playlist.Row, line: CGRect,
-                                                                  state: AIMPSkinControl.Playlist.Row) {
+                                                                  look: AIMPSkinControl.Playlist.Look) {
         let index = shown[slot.row], row = host.player.playlist.rows[index]
         let line = CGRect(x: rect.minX, y: rect.minY + slot.top + slot.header, width: rect.width, height: slot.height - slot.header)
         let playing = index == host.player.playlistIndex, selected = flow.state.lists.playlistSelection.contains(index)
         let state: AIMPSkinControl.Playlist.Row = playing && selected ? .playingSelected : playing ? .playing : selected ? .selected : .normal
         if let rowPicture = image(style.rowPicture), rowPicture.hasPixels { paint(rowPicture, in: line) }
-        canvas.fill(lit(line), argb: argb(style.look(state, listFocus).fill))
+        let look = style.look(state, listFocus)
+        canvas.fill(lit(line), argb: argb(look.fill))
         drawFocusRect(style, index: index, around: lit(line))
-        return (index, row, line, state)
+        return (index, row, line, look)
     }
 
     /// The dotted rectangle round the focused row, on its fill's outermost pixels, every other one
@@ -73,11 +75,11 @@ extension AIMPSkinPainter {
                 drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: switchX, textX: headerTextX,
                                 in: CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header))
             }
-            let (index, row, line, state) = beginRow(slot, style: style, shown: shown, in: rect) { line in
+            let (index, row, line, look) = beginRow(slot, style: style, shown: shown, in: rect) { line in
                 CGRect(x: textX - 2, y: line.minY, width: max(0, line.maxX - textX + 2), height: line.height)
             }
-            guard let font = style.look(state, listFocus).font.map({ self.font($0) }) else { continue }
-            let detail = style.look(state, listFocus).detailFont.map { self.font($0) } ?? font
+            guard let font = look.font.map({ self.font($0) }) else { continue }
+            let detail = look.detailFont.map { self.font($0) } ?? font
             let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height))
             let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height))
             if let switches {

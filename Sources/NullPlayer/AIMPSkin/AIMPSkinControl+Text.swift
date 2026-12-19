@@ -109,7 +109,7 @@ extension AIMPSkinControl {
         /// list's own colour black).
         let rowPicture: String?
         /// Each row's look by where the keyboard is (`looks(fills:fonts:details:byFocus:)`).
-        let looks: [Focus: [Row: Look]]
+        let looks: Looks
         /// A row's fill (the normal row has none of its own), its first line's font, and its
         /// second's, the track's format and size (`ItemLine2Fonts`).
         struct Look: Equatable, Sendable {
@@ -155,22 +155,44 @@ extension AIMPSkinControl {
             init(hasKeyboard: Bool) { self = hasKeyboard ? .focused : .inactive }
         }
 
-        /// A row's look while the keyboard is `focus`.
-        func look(_ row: Row, _ focus: Focus) -> Look { looks[focus]?[row] ?? Look() }
+        /// A row's look while the keyboard is `focus`; the normal and playing rows look the same
+        /// wherever it is.
+        func look(_ row: Row, _ focus: Focus) -> Look { looks[row, focus] }
+
+        /// Every row's look, both ways the keyboard can be: one for each, none left out.
+        struct Looks: Equatable, Sendable {
+            let focused: ByRow, inactive: ByRow
+            subscript(row: Row, focus: Focus) -> Look { (focus == .focused ? focused : inactive)[row] }
+
+            struct ByRow: Equatable, Sendable {
+                let normal: Look, playing: Look, selected: Look, playingSelected: Look
+                init(_ look: (Row) -> Look) {
+                    (normal, playing, selected, playingSelected) = (look(.normal), look(.playing), look(.selected), look(.playingSelected))
+                }
+                subscript(row: Row) -> Look {
+                    switch row {
+                    case .normal: normal
+                    case .playing: playing
+                    case .selected: selected
+                    case .playingSelected: playingSelected
+                    }
+                }
+            }
+        }
 
         /// Every row's look by focus, resolved once: a selected row's own `…Focused` or `…Inactive`
         /// look where the skin declares one (`byFocus`: `ItemBackgroundColors` `SelectedFocused`,
         /// `ItemLine1Fonts` `PlayingSelectedInactive`), and what it leaves out its plain state's
         /// (`fills`, `fonts`, `details`), not its normal row's.
         static func looks(fills: [Row: AIMPSkinColor], fonts: [Row: AIMPSkinFont], details: [Row: AIMPSkinFont],
-                          byFocus: (Row, Focus) -> Look = { _, _ in Look() }) -> [Focus: [Row: Look]] {
-            Dictionary(uniqueKeysWithValues: Focus.allCases.map { focus in
-                (focus, Dictionary(uniqueKeysWithValues: Row.allCases.map { row in
+                          byFocus: (Row, Focus) -> Look = { _, _ in Look() }) -> Looks {
+            func byRow(_ focus: Focus) -> Looks.ByRow {
+                .init { row in
                     let own = Row.selectedRows.contains(row) ? byFocus(row, focus) : Look()
-                    return (row, Look(fill: own.fill ?? fills[row], font: own.font ?? fonts[row],
-                                      detailFont: own.detailFont ?? details[row]))
-                }))
-            })
+                    return Look(fill: own.fill ?? fills[row], font: own.font ?? fonts[row], detailFont: own.detailFont ?? details[row])
+                }
+            }
+            return Looks(focused: byRow(.focused), inactive: byRow(.inactive))
         }
 
         /// Each row's font, its second line's and the header's, from what the skin declares

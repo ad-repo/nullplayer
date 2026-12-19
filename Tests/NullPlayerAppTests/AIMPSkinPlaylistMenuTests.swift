@@ -183,6 +183,35 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistAnchor, 3)
     }
 
+    /// Remove Selected on the playing row: the selection goes before the row does, so the track the
+    /// engine loads in its place is the one row selected after, as AIMP 5.40 selects the next row
+    /// (4X All-in-One), not cleared by the removal's own clear.
+    func testRemovingThePlayingRowSelectsTheTrackLoadedInItsPlace() throws {
+        let (target, runtime) = try make(tracks: 5)
+        _ = NSApplication.shared
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        func refresh() {
+            host.playlistChanged()
+            host.refreshPlaylist()
+            runtime.update(player: host.snapshot())
+        }
+        // The skin hears the engine as its window does: each change refreshes the player at once.
+        let listener = EngineListener(refresh)
+        let delegate = engine.delegate
+        engine.delegate = listener
+        defer { engine.delegate = delegate }
+        engine.currentIndex = 2
+        engine.currentTrack = engine.playlist[2]
+        refresh()
+        runtime.notePlaylistViewport(.rows(10))
+        runtime.state.lists.select(2)
+        target.removeSelected(nil)
+        XCTAssertEqual(engine.playlist.map(\.title), ["Track 0", "Track 1", "Track 3", "Track 4"])
+        XCTAssertEqual(runtime.state.lists.playlistSelection, [2])
+        XCTAssertEqual(runtime.state.lists.playlistFocus, 2)
+    }
+
     func testTheSectionMenusComeFromTheBuilder() throws {
         let (target, runtime) = try make(tracks: 2)
         runtime.state.lists.playlistSelection = []
@@ -207,4 +236,18 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         target.runtime = runtime
         return (target, runtime)
     }
+}
+
+/// Refreshes the skin on each playlist or track change, as `AIMPSkinMainWindowController` does.
+@MainActor
+private final class EngineListener: AudioEngineDelegate {
+    private let refresh: () -> Void
+    init(_ refresh: @escaping () -> Void) { self.refresh = refresh }
+    func audioEngineDidChangePlaylist() { refresh() }
+    func audioEngineDidChangeTrack(_ track: Track?) { refresh() }
+    func audioEngineDidChangeState(_ state: PlaybackState) {}
+    func audioEngineDidUpdateTime(current: TimeInterval, duration: TimeInterval) {}
+    func audioEngineDidUpdateSpectrum(_ levels: [Float]) {}
+    func audioEngineDidFailToLoadTrack(_ track: Track, error: Error) {}
+    func audioEngineDidEncounterPlaybackError() {}
 }

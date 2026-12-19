@@ -63,7 +63,7 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
     }
 
     /// A frame lights the selected row in its `…Focused` fill while the list has the keyboard
-    /// (`AIMPSkinInteraction.listHasKeyboard`) and its `…Inactive` one otherwise, and draws the
+    /// (its window the key one) and its `…Inactive` one otherwise, and draws the
     /// dotted rectangle round the focused row, wherever the keyboard is.
     @MainActor func testAFrameLightsTheSelectedRowByWhereTheKeyboardIs() throws {
         let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", """
@@ -89,7 +89,7 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
         state.lists.select(1)
         func colours(keyboard: Bool) throws -> (red: Int, blue: Int, green: [Int]) {
             let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 200), host: AIMPSkinHostState(player: player),
-                                                             state: state, interaction: AIMPSkinInteraction(listHasKeyboard: keyboard)))
+                                                             state: state, windowIsKey: keyboard))
             // The frame's own bytes, in its own colour space: the skin's ARGB as drawn.
             let image = frame.image, width = image.width, height = image.height
             var bytes = [UInt8](repeating: 0, count: width * height * 4)
@@ -125,6 +125,16 @@ final class AIMPSkinPlaylistFocusTests: XCTestCase {
         let band = keyboard.green.max()! - keyboard.green.min()! + 1
         XCTAssertGreaterThan(keyboard.green.min()!, Int(rows.minY), "not round the first row: round row 2, the focused one")
         XCTAssertLessThan(band, Int(rows.height) / 2, "one row's height, not the list's")
+    }
+
+    /// The playlist has the keyboard while its window is the key one, unless its quick search is
+    /// typed into (AIMP 5.40 then lights a selected row `…Inactive`).
+    func testThePlaylistHasTheKeyboardInTheKeyWindowUnlessItsSearchIsTypedInto() {
+        var lists = AIMPSkinState.Lists()
+        XCTAssertTrue(lists.playlistHasKeyboard(windowIsKey: true))
+        XCTAssertFalse(lists.playlistHasKeyboard(windowIsKey: false))
+        lists.searchEditing = .playlist
+        XCTAssertFalse(lists.playlistHasKeyboard(windowIsKey: true))
     }
 
     /// `FocusRectColor` is ARGB in every format, `.acs3` too: 4X's -1208546 is orange; 0 (CYBERWAVE)
@@ -242,7 +252,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     }
 
     /// An entry replaced where it stands (a stream's address refreshed, its tags read again, a
-    /// placeholder resolved) keeps its identity (`entryIdentities`), so the playing track is the same:
+    /// placeholder resolved) keeps its identity (`AIMPSkinAudioEngineHost.entries`), so the playing track is the same:
     /// its retitled row is a new build of the playlist, in the same order, which chooses no row (as
     /// any rebuild that is more than sizes filled in), and the playing row is not selected for it.
     func testAnEntryReplacedInPlaceIsNotANewTrack() throws {
@@ -256,7 +266,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
     }
 
     /// A new playlist of the same length, playing its first row as the old one did: its entries
-    /// are new (`entryIdentities`), so its playing row is a new track, selected and scrolled to
+    /// are new (`AIMPSkinAudioEngineHost.entries`), so its playing row is a new track, selected and scrolled to
     /// (ad-repo's review of #1062).
     func testANewPlaylistOfTheSameLengthPlayingTheSameRowIsANewTrack() throws {
         var (runtime, player) = try runtime(playing: 0)
@@ -284,20 +294,26 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistSelection, [4])
     }
 
-    /// Each entry's identity across a rebuild (`AIMPSkinAudioEngineHost.entryIdentities`).
+    /// Each entry's identity across a rebuild (`AIMPSkinAudioEngineHost.entries`).
     func testAnEntryKeepsItsIdentityOnlyWhenReplacedWhereItStands() {
-        let ids = (0..<4).map { _ in UUID() }, fresh = (0..<4).map { _ in UUID() }
-        let identities = (0..<4).map { _ in UUID() }
-        let after = { (new: [UUID]) in AIMPSkinAudioEngineHost.entryIdentities(new, after: ids, identities) }
-        XCTAssertEqual(after([ids[0], fresh[0], ids[2], ids[3]]), identities, "row 1 replaced where it stands")
-        XCTAssertEqual(after([fresh[0], ids[1], fresh[1], ids[3]]), identities, "rows 0 and 2 replaced")
-        XCTAssertEqual(after(fresh), fresh, "a new playlist of the same length")
-        XCTAssertEqual(after([ids[0], ids[2], ids[3], fresh[0]]), [identities[0], identities[2], identities[3], fresh[0]],
-                       "row 1 removed and one added: the rest keep theirs wherever they moved")
-        XCTAssertEqual(after([ids[1], ids[0], ids[2], ids[3]]), [identities[1], identities[0], identities[2], identities[3]], "two swapped")
-        XCTAssertEqual(after([ids[0], ids[1], ids[2]]), Array(identities.prefix(3)), "the last removed")
-        XCTAssertEqual(AIMPSkinAudioEngineHost.entryIdentities([fresh[0]], after: [ids[0]], [identities[0]]), [fresh[0]],
-                       "a one-row playlist replaced reads as a new one")
+        let files = (0..<4).map { URL(fileURLWithPath: "/music/\($0).mp3") }, other = (0..<4).map { URL(fileURLWithPath: "/other/\($0).mp3") }
+        let ids = (0..<4).map { _ in UUID() }, fresh = (0..<4).map { _ in UUID() }, identities = (0..<4).map { _ in UUID() }
+        let before = (0..<4).map { PlaylistEntry(id: ids[$0], url: files[$0], identity: identities[$0]) }
+        func after(_ tracks: [(UUID, URL)], _ old: [PlaylistEntry] = before) -> [UUID] {
+            AIMPSkinAudioEngineHost.entries(tracks.map { (id: $0.0, url: $0.1) }, after: old).map(\.identity)
+        }
+        XCTAssertEqual(after([(ids[0], files[0]), (fresh[1], other[1]), (ids[2], files[2]), (ids[3], files[3])]), identities,
+                       "row 1 replaced where it stands, its address refreshed")
+        XCTAssertEqual(after((0..<4).map { (fresh[$0], files[$0]) }), identities, "every row's tags read again: the same files")
+        XCTAssertEqual(after((0..<4).map { (fresh[$0], other[$0]) }), fresh, "a new playlist of the same length")
+        XCTAssertEqual(after([(ids[0], files[0]), (ids[2], files[2]), (ids[3], files[3]), (fresh[0], other[0])]),
+                       [identities[0], identities[2], identities[3], fresh[0]], "row 1 removed and one added: the rest keep theirs")
+        XCTAssertEqual(after([(ids[1], files[1]), (ids[0], files[0]), (ids[2], files[2]), (ids[3], files[3])]),
+                       [identities[1], identities[0], identities[2], identities[3]], "two swapped")
+        XCTAssertEqual(after([(ids[0], files[0]), (fresh[0], files[1]), (ids[1], files[1]), (ids[2], files[2])]),
+                       [identities[0], fresh[0], identities[1], identities[2]], "the same file queued again above its entry, which stays")
+        XCTAssertEqual(after([(fresh[0], files[0])], [before[0]]), [identities[0]], "a one-row playlist's tags read again")
+        XCTAssertEqual(after([(fresh[0], other[0])], [before[0]]), [fresh[0]], "a one-row playlist's address refreshed reads as a new one")
     }
 
     /// A playing row the quick search hides is not selected.

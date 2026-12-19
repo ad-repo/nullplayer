@@ -40,11 +40,10 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// Selects `rows` from `anchor`, as one change of the skin's state; the focused row stays (Select
     /// All, Select None and Invert, not measured in AIMP).
     private func select(_ rows: Set<Int>, anchor: Int?) {
-        guard let runtime else { return }
-        var lists = runtime.state.lists
-        lists.playlistSelection = rows
-        lists.playlistAnchor = anchor
-        runtime.state.lists = lists
+        change {
+            $0.playlistSelection = rows
+            $0.playlistAnchor = anchor
+        }
     }
 
     /// The track File Info is about: the one selected row, else the playing track.
@@ -69,6 +68,7 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// Chooses no row: selection, anchor and focus, as a rebuild of the playlist does (`AIMPSkinRuntime.update`).
     private func clearSelection() { change { $0.select(nil) } }
 
+    /// Changes the skin's lists as one change of its state.
     private func change(_ edit: (inout AIMPSkinState.Lists) -> Void) {
         guard let runtime else { return }
         var lists = runtime.state.lists
@@ -101,8 +101,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     }
 
     func removeAll(_ sender: Any?) {
-        engine.clearPlaylist()
         clearSelection()
+        engine.clearPlaylist()
     }
 
     func removeDeadFiles(_ sender: Any?) {

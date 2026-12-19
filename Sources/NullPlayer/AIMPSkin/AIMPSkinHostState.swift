@@ -113,9 +113,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// AIMP's first playlist's name: what a skin's tabs and labels show for a queue with no name.
     static let defaultPlaylistName = "Default"
 
-    /// The playing playlist entry: each entry its own, a cue sheet's tracks and a file queued twice
-    /// too, though they share a file; an entry replaced where it stands keeps the identity of the
-    /// one it replaced (`AIMPSkinAudioEngineHost.entryIdentities`). Nil with nothing loaded.
+    /// The playing playlist entry: one per entry, entries that share a file (a cue sheet's tracks,
+    /// a file queued twice) each their own, and the same for an entry replaced where it stands (its
+    /// tags read again, its address refreshed). Nil with nothing loaded.
     var trackID: UUID?
 
     enum PlayState: Int, Sendable {

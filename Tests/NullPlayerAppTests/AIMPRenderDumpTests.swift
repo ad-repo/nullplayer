@@ -224,7 +224,6 @@ enum AIMPSkinProbe {
         var host = AIMPSkinHostState(player: .probe)
         // AIMP's captures: its window in front, its playlist holding the keyboard.
         let likeAIMP = env["AIMP_RENDER_LIKE_AIMP"] == "1"
-        let keyboard = AIMPSkinInteraction(listHasKeyboard: likeAIMP)
         if env["AIMP_RENDER_STATE"] == "playing" {
             host.player.playState = .playing
             // A smile on the EQ, and a test card for cover art: four coloured quarters.
@@ -346,12 +345,12 @@ enum AIMPSkinProbe {
                      + lamps.sorted { $0.key < $1.key }.prefix(4).map { "\($0.key)=\(Int($0.value))" }.joined(separator: " "))
             }
             var settled = scripts(host, ticked) { $0.settle() }.state
-            var frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, interaction: keyboard)
+            var frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, windowIsKey: likeAIMP)
             // What `AutoHide` hid, as the window's next frame reads it.
             if let hidden = frame?.autoHidden, hidden != settled.script.autoHidden {
                 settled.script.autoHidden = hidden
                 settled = scripts(host, settled) { $0.settle() }.state
-                frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, interaction: keyboard)
+                frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, windowIsKey: likeAIMP)
             }
             // `AIMP_RENDER_HOVER=x,y`: the pointer comes to rest there (enter, move), then redraw. A
             // click (`AIMP_RENDER_CLICK`) runs from what the hover left, on the frame it drew.
@@ -372,10 +371,9 @@ enum AIMPSkinProbe {
                 pointed.feedback.pointer = .at(point)
                 pointed.feedback.hoverRects = first.namedRects
                 // The control under it lights as the window lights it.
-                var interaction = keyboard
-                interaction.hovered = first.target(at: point)?.control
+                let interaction = AIMPSkinInteraction(hovered: first.target(at: point)?.control)
                 frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: pointed, state: hovered,
-                                               interaction: interaction)
+                                               interaction: interaction, windowIsKey: likeAIMP)
                 (clickHost, clickState) = (pointed, hovered)
             }
             if env["AIMP_RENDER_TARGETS"] == "1" {
@@ -462,7 +460,7 @@ enum AIMPSkinProbe {
                 emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) "
                      + (size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"))
                 guard let size, let companionFrame = AIMPSkinRenderer.frame(skin, size: size, form: companion.name, host: host,
-                                                                            state: settled, interaction: keyboard) else { continue }
+                                                                            state: settled, windowIsKey: likeAIMP) else { continue }
                 let image = companionFrame.image
                 // A click on a companion's handler key: what its script did.
                 if let click = env["AIMP_RENDER_CLICK"], let target = companionFrame.targets.last(where: { $0.name == click }),

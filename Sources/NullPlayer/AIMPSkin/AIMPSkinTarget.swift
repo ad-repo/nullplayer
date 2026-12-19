@@ -6,9 +6,6 @@ import Foundation
 struct AIMPSkinInteraction: Equatable, Sendable {
     var hovered: AIMPSkinControl.ID?
     var pressed: AIMPSkinControl.ID?
-    /// Whether the window's playlist has the keyboard (`AIMPSkinState.Lists.playlistHasKeyboard`):
-    /// a selected row then wears its `…Focused` look.
-    var listHasKeyboard = false
 }
 
 /// Something on screen the pointer can work: a control's rect in skin pixels and what it does.

@@ -40,6 +40,8 @@ final class AIMPSkinFrameScheduler {
         let host: AIMPSkinHostState
         let state: AIMPSkinState
         let interaction: AIMPSkinInteraction
+        /// Whether the window is the key one, for its playlist's selected rows (`AIMPSkinPainter.listFocus`).
+        var windowIsKey = false
         /// Device pixels per skin pixel to draw at (`AIMPSkinRenderer.frame`).
         var scale: CGFloat = 1
         /// Also measure what the frame draws (its layout moved).
@@ -173,7 +175,7 @@ final class AIMPSkinFrameScheduler {
     nonisolated static func draw(_ input: RenderInput) -> RenderOutput {
         let start = CACurrentMediaTime()
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
-                                           state: input.state, interaction: input.interaction, scale: input.scale)
+                                           state: input.state, interaction: input.interaction, windowIsKey: input.windowIsKey, scale: input.scale)
         let drawn = CACurrentMediaTime()
         let feedback = frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) }
         var measured = false
@@ -199,7 +201,7 @@ final class AIMPSkinFrameScheduler {
             host.feedback.pointer = pointer
             host.feedback.hoverRects = hoverRects
             return AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: host, state: input.state,
-                                          interaction: input.interaction, scale: input.scale)
+                                          interaction: input.interaction, windowIsKey: input.windowIsKey, scale: input.scale)
         }
         var bounds = [frame.drawnBounds]
         if input.measuresRevealed, !hoverRects.isEmpty {
