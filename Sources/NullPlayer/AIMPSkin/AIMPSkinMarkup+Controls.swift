@@ -170,6 +170,15 @@ extension AIMPSkinControl.Tabs {
     }
 }
 
+extension AIMPSkinSearchHint {
+    /// Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there. A colour that is a
+    /// resource rather than an ARGB value (Bliss) is not read, so it shows none.
+    init?(_ props: [String: AIMPNode]) {
+        guard case .argb(let color)? = AIMPSkinColor(props["HintTextColor"]), color >> 24 != 0 else { return nil }
+        self.init(color: color, alignment: AIMPSkinTextAlign(props["TextAlign"]?.reference) ?? .left)
+    }
+}
+
 extension AIMPControlClass {
     /// A control's class, by its `link` to one of NullPlayer's lists, else by its `class`, a scroll
     /// bar or search box bound to a list being that list's.

@@ -204,18 +204,20 @@ final class AIMPSkinPainter {
             canvas.fill(rect, argb: fill)
             paint(image, in: rect)
             guard let text else { return }
-            guard let hint else {
-                canvas.draw(text, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect)
-                return
-            }
             // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
-            var hintFont = self.font(font)
-            (hintFont.color, hintFont.colorID, hintFont.resource) = (hint.colour, nil, nil)
-            switch hint.alignment {
-            case .center?: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.midX, y: rect.midY), centeredIn: rect, clippedTo: rect)
-            case .right?: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.maxX - 4, y: rect.midY), centeredIn: nil, clippedTo: rect, rightAligned: true)
-            case .left?, nil: canvas.draw(text, font: hintFont, at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: nil, clippedTo: rect)
+            var drawFont = self.font(font)
+            var anchor = CGPoint(x: rect.minX + 4, y: rect.midY)
+            var centredIn: CGRect?
+            var rightAligned = false
+            if let hint {
+                drawFont = drawFont.withColor(hint.color)
+                switch hint.alignment {
+                case .left: break
+                case .center: anchor.x = rect.midX; centredIn = rect
+                case .right: anchor.x = rect.maxX - 4; rightAligned = true
+                }
             }
+            canvas.draw(text, font: drawFont, at: anchor, centeredIn: centredIn, clippedTo: rect, rightAligned: rightAligned)
         case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
         case .playlistBox(let font, let centred):

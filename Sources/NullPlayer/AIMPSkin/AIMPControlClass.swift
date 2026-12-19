@@ -165,17 +165,3 @@ enum AIMPControlClass: Sendable {
         }
     }
 }
-
-/// A `SearchEdit`'s hint: the text AIMP shows in an empty box, in its `HintTextColor` and aligned as
-/// its `TextAlign` says. Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there.
-/// A colour that is a resource rather than an ARGB value (Bliss) is not read, so it shows none.
-struct AIMPSkinSearchHint: Equatable, Sendable {
-    let colour: UInt32
-    let alignment: AIMPSkinTextAlign?
-
-    init?(_ props: [String: AIMPNode]) {
-        guard case .argb(let colour)? = AIMPSkinColor(props["HintTextColor"]), colour >> 24 != 0 else { return nil }
-        self.colour = colour
-        alignment = AIMPSkinTextAlign(props["TextAlign"]?.reference)
-    }
-}

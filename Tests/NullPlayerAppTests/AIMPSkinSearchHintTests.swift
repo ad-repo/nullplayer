@@ -33,7 +33,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         guard case .search("Quick search", _, _, let hint?)? = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#) else {
             return XCTFail("no hint in an empty SearchEdit")
         }
-        XCTAssertEqual(hint.colour, 0xFF75_7167)
+        XCTAssertEqual(hint.color, 0xFF75_7167)
         XCTAssertEqual(hint.alignment, .center)
     }
 
