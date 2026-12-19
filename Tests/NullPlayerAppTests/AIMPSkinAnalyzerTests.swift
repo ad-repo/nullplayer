@@ -2,25 +2,27 @@ import XCTest
 import Foundation
 @testable import NullPlayer
 
-/// `AIMPSkinAnalyzer`'s mapping and easing, pinned without audio: the bins come from the shared
-/// `HostSpectrum` over synthetic PCM, and the easing is driven tick by tick (AIMP 5.40 row 150).
+/// `AIMPSkinAnalyzer`'s mapping and easing, pinned without audio: the magnitudes come from the shared
+/// `PCMSpectrum` over synthetic PCM, and the easing is driven tick by tick (AIMP 5.40 row 150).
 final class AIMPSkinAnalyzerTests: XCTestCase {
     private let sampleRate = 44_100.0
 
-    private func bins(for samples: [Float]) -> [Float] {
-        var bins: [Float] = []
-        HostSpectrum().compute(from: samples, gain: 1) { bins = $0 }
-        return bins
+    private func magnitudes(for samples: [Float]) -> [Float] {
+        PCMSpectrum().magnitudes(left: samples, right: []) ?? []
+    }
+
+    private func levels(for samples: [Float]) -> [Double] {
+        AIMPSkinAnalyzer.levels(fromMagnitudes: magnitudes(for: samples), sampleRate: sampleRate)
     }
 
     private func sine(hz: Double, amplitude: Double) -> [Float] {
-        (0..<AIMPSkinAnalyzer.fftSize).map { Float(amplitude * sin(2 * .pi * hz * Double($0) / sampleRate)) }
+        (0..<PCMSpectrum.fftSize).map { Float(amplitude * sin(2 * .pi * hz * Double($0) / sampleRate)) }
     }
 
     /// Deterministic full-scale noise, so the test is the same on every run.
     private func fullScaleNoise() -> [Float] {
         var state: UInt32 = 0x1234_5678
-        return (0..<AIMPSkinAnalyzer.fftSize).map { _ in
+        return (0..<PCMSpectrum.fftSize).map { _ in
             state = state &* 1_664_525 &+ 1_013_904_223
             return Float(state) / Float(UInt32.max) * 2 - 1
         }
@@ -28,8 +30,13 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
 
     private func bandCentre(_ band: Int) -> Double { AIMPSkinAnalyzer.centreHz(ofBand: band) }
 
+    /// The band whose edges contain `hz`.
+    private func band(containing hz: Double) -> Int {
+        (0..<AIMPSkinAnalyzer.bandCount).first { AIMPSkinAnalyzer.edgeHz($0 + 1) > hz }!
+    }
+
     func testSineLightsTheBandContainingItAndNotDistantOnes() {
-        let levels = AIMPSkinAnalyzer.levels(fromBins: bins(for: sine(hz: 1_000, amplitude: 0.5)), sampleRate: sampleRate)
+        let levels = levels(for: sine(hz: 1_000, amplitude: 0.5))
         XCTAssertEqual(levels.count, AIMPSkinAnalyzer.bandCount)
         let lit = (0..<levels.count).min { abs(log2(bandCentre($0) / 1_000)) < abs(log2(bandCentre($1) / 1_000)) }!
         XCTAssertGreaterThan(levels[lit], 0.5, "the band holding 1 kHz should be lit")
@@ -38,14 +45,47 @@ final class AIMPSkinAnalyzerTests: XCTestCase {
         }
     }
 
+    /// The reference: a full-scale sine on a bin centre is 0 dBFS, which is the ceiling of the window.
+    /// Bin 46 is 990.5 Hz at 44.1 kHz.
+    func testAFullScaleSineOnABinCentreReadsTheCeiling() {
+        let binHz = sampleRate / Double(PCMSpectrum.fftSize)
+        let levels = levels(for: sine(hz: 46 * binHz, amplitude: 1))
+        XCTAssertEqual(levels[band(containing: 46 * binHz)], 1.0, accuracy: 0.005)
+    }
+
+    /// No clamp before the dB window: a sine at -6 dBFS and one at -30 dBFS keep their 24 dB
+    /// difference in the bands, where the old 0...1 square-rooted bins flattened everything loud.
+    func testTwoSinesKeepTheirLevelDifference() {
+        let loud = sine(hz: 1_000, amplitude: pow(10, -6.0 / 20))
+        let quiet = sine(hz: 1_500, amplitude: pow(10, -30.0 / 20))
+        let mixed = zip(loud, quiet).map { $0 + $1 }
+        let levels = levels(for: mixed)
+        let loudDB = AIMPSkinAnalyzer.floorDB + levels[band(containing: 1_000)] * (AIMPSkinAnalyzer.ceilingDB - AIMPSkinAnalyzer.floorDB)
+        let quietDB = AIMPSkinAnalyzer.floorDB + levels[band(containing: 1_500)] * (AIMPSkinAnalyzer.ceilingDB - AIMPSkinAnalyzer.floorDB)
+        XCTAssertEqual(loudDB, -6, accuracy: 1.5, "the 1 kHz band should read about -6 dB")
+        XCTAssertEqual(quietDB, -30, accuracy: 1.5, "the 1.5 kHz band should read about -30 dB")
+        XCTAssertEqual(loudDB - quietDB, 24, accuracy: 3, "the two tones should be about 24 dB apart")
+    }
+
+    /// Broadband full-scale noise gives each mid-range band its own level, not one shared plateau.
+    /// A plateau (every band clamped to the same top value, as the square-rooted bins gave) has a
+    /// spread near 0. Measured here: 0.057 (about 4 dB) across 59 mid bands. 0.02 of the 72 dB window
+    /// (1.4 dB) is a third of that, so it fails a plateau and passes the natural per-bin spread.
+    func testBroadbandNoiseDoesNotFlattenTheMidRange() {
+        let levels = levels(for: fullScaleNoise())
+        let mid = levels.indices.filter { (200...5_000).contains(Int(bandCentre($0))) }.map { levels[$0] }
+        let mean = mid.reduce(0, +) / Double(mid.count)
+        let spread = (mid.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(mid.count)).squareRoot()
+        XCTAssertGreaterThan(spread, 0.02, "mid-range bands are a plateau (std \(spread))")
+    }
+
     func testSilenceGivesZeros() {
-        let levels = AIMPSkinAnalyzer.levels(fromBins: bins(for: [Float](repeating: 0, count: AIMPSkinAnalyzer.fftSize)),
-                                             sampleRate: sampleRate)
+        let levels = levels(for: [Float](repeating: 0, count: PCMSpectrum.fftSize))
         XCTAssertTrue(levels.allSatisfy { $0 == 0 })
     }
 
     func testFullScaleSignalDoesNotPinEveryBandAtOne() {
-        let levels = AIMPSkinAnalyzer.levels(fromBins: bins(for: fullScaleNoise()), sampleRate: sampleRate)
+        let levels = levels(for: fullScaleNoise())
         let pinned = levels.filter { $0 >= 0.999 }.count
         XCTAssertLessThan(pinned, levels.count / 10, "\(pinned) of \(levels.count) bands pinned at 1")
         XCTAssertLessThan(levels.reduce(0, +) / Double(levels.count), 0.9, "the mean band should sit well below full")

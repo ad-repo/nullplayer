@@ -1,4 +1,3 @@
-import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -80,8 +79,7 @@ final class WinampModernAnalyzerTap {
     static let silenceTimeout = WinampModernLevelMeter.silenceTimeout
 
     /// The analysis window. `AudioEngine` posts exactly this many frames per channel.
-    static let fftSize = 2048
-    private static let log2n = vDSP_Length(11)
+    static let fftSize = PCMSpectrum.fftSize
 
     // MARK: - The one dB mapping
     //
@@ -113,14 +111,9 @@ final class WinampModernAnalyzerTap {
     static let lowestBandHz: Float = 20
     static let highestBandHz: Float = 20_000
 
-    /// vDSP's setup and scratch. **Owned by `processingQueue` alone** — that is what lets them be
-    /// allocated once and reused rather than built per buffer, with no lock in the FFT itself.
-    private var fftSetup: FFTSetup?
-    private var windowed = [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize)
-    private var hann = [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize)
-    private var realp = [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize / 2)
-    private var imagp = [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize / 2)
-    private var magnitudes = [Float](repeating: 0, count: WinampModernAnalyzerTap.fftSize / 2)
+    /// The FFT, shared with AIMP (`PCMSpectrum`). **Owned by `processingQueue` alone**, which is what
+    /// lets its setup and scratch be allocated once and reused, with no lock in the FFT itself.
+    private let fft = PCMSpectrum()
 
     /// The analysis the cached bands were mapped from, and the bands themselves per requested count.
     /// Main thread only, dropped together when a newer analysis is published.
@@ -133,12 +126,10 @@ final class WinampModernAnalyzerTap {
         self.consumerId = consumerId
         self.processingQueue = DispatchQueue(
             label: "com.nullplayer.winampmodern.analyzer.\(consumerId)", qos: .userInteractive)
-        vDSP_hann_window(&hann, vDSP_Length(Self.fftSize), Int32(vDSP_HANN_DENORM))
     }
 
     deinit {
         stop()
-        if let fftSetup { vDSP_destroy_fftsetup(fftSetup) }
     }
 
     // MARK: - Reading, on the main thread
@@ -200,7 +191,7 @@ final class WinampModernAnalyzerTap {
         let mappedSpectrum = spectrum
         let bins = mappedSpectrum.count
         let rate = Float(sampleRate > 0 ? sampleRate : 44_100)
-        let binWidth = rate / Float(Self.fftSize)
+        let binWidth = PCMSpectrum.binWidth(sampleRate: sampleRate)
         let top = min(Self.highestBandHz, rate / 2)
         guard bins > 1, top > Self.lowestBandHz, binWidth > 0 else {
             return [CGFloat](repeating: 0, count: count)
@@ -315,7 +306,7 @@ final class WinampModernAnalyzerTap {
             pending = nil
             lock.unlock()
 
-            guard let result = analyze(left: buffer.left, right: buffer.right) else { continue }
+            guard let result = fft.magnitudes(left: buffer.left, right: buffer.right) else { continue }
             lock.lock()
             spectrum = result
             spectrumSampleRate = buffer.sampleRate
@@ -324,80 +315,11 @@ final class WinampModernAnalyzerTap {
         }
     }
 
-    /// One real FFT over the mono sum of a buffer, as linear magnitudes. **Processing queue only** —
-    /// every scratch buffer it touches is owned by that queue.
-    private func analyze(left: [Float], right: [Float]) -> [Float]? {
-        guard let setup = fftSetup ?? {
-            fftSetup = vDSP_create_fftsetup(Self.log2n, FFTRadix(kFFTRadix2))
-            return fftSetup
-        }() else { return nil }
-        let available = max(left.count, right.count)
-        guard available > 0 else { return nil }
-
-        // **The newest `fftSize` frames of the buffer, not the oldest.** The tap does not hand over
-        // 2048 frames — it hands over 4410 every 100 ms (`WINAMP_MODERN_VIS_GAPS=1`) — so the window
-        // taken from it is a choice, and taking it from the front meant every spectrum described
-        // audio that was already up to 54 ms old before it was drawn. That is half the interval
-        // between two spectra, spent for nothing. It does not change how *often* the bars are fed
-        // (see the open item in `rendering/vis.md`), only how late.
-        //
-        // Mono sum, zero-padded when a source hands over a buffer shorter than the window (the
-        // streaming player forwards whatever its decoder produced). Padding is why the window is
-        // applied afterwards: it must taper the *analysis frame*, not the audio inside it.
-        let offset = max(0, available - Self.fftSize)
-        let n = min(available, Self.fftSize)
-        for index in 0..<n {
-            let source = offset + index
-            let l = source < left.count ? left[source] : 0
-            let r = source < right.count ? right[source] : l
-            windowed[index] = (l + r) * 0.5
-        }
-        if n < Self.fftSize {
-            for index in n..<Self.fftSize { windowed[index] = 0 }
-        }
-        vDSP_vmul(windowed, 1, hann, 1, &windowed, 1, vDSP_Length(Self.fftSize))
-
-        let half = Self.fftSize / 2
-        // The scratch buffers are fixed-size and non-empty by construction, so none of the base
-        // addresses below can be `nil` today — but a force-unwrap here traps in a release build
-        // with no diagnostic if that ever stops holding. A dropped spectrum is the better failure:
-        // the caller already treats `nil` as "no frame this time".
-        let transformed = realp.withUnsafeMutableBufferPointer { realPointer -> Bool in
-            imagp.withUnsafeMutableBufferPointer { imagPointer -> Bool in
-                guard let realBase = realPointer.baseAddress, realPointer.count >= half,
-                      let imagBase = imagPointer.baseAddress, imagPointer.count >= half else {
-                    return false
-                }
-                var split = DSPSplitComplex(realp: realBase, imagp: imagBase)
-                let interleaved = windowed.withUnsafeBufferPointer { input -> Bool in
-                    guard let base = input.baseAddress, input.count >= Self.fftSize else {
-                        return false
-                    }
-                    base.withMemoryRebound(to: DSPComplex.self, capacity: half) {
-                        vDSP_ctoz($0, 2, &split, 1, vDSP_Length(half))
-                    }
-                    return true
-                }
-                guard interleaved else { return false }
-                vDSP_fft_zrip(setup, &split, 1, Self.log2n, FFTDirection(FFT_FORWARD))
-                vDSP_zvabs(&split, 1, &magnitudes, 1, vDSP_Length(half))
-                return true
-            }
-        }
-        guard transformed else { return nil }
-        // `vDSP_fft_zrip` leaves every term scaled by 2, and a Hann window has a coherent gain of
-        // 0.5, so the two together are `2 / fftSize` — a full-scale sine comes out at 1.0, which is
-        // what makes 0 dB mean 0 dBFS in `mapBands`.
-        var scale = Float(2) / Float(Self.fftSize)
-        vDSP_vsmul(magnitudes, 1, &scale, &magnitudes, 1, vDSP_Length(half))
-        return magnitudes
-    }
-
     #if DEBUG
     /// Test seam for the FFT itself. The scratch buffers are owned by `processingQueue`, so this is
     /// only safe on a tap that was never started — which is exactly the tap a test builds.
     func analyzeForTesting(left: [Float], right: [Float]) -> [Float]? {
-        analyze(left: left, right: right)
+        fft.magnitudes(left: left, right: right)
     }
 
     /// `WINAMP_MODERN_VIS_GAPS=1` — every break in the analyzer's input, on the two paths that can

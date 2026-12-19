@@ -7,7 +7,7 @@ import QuartzCore
 /// region is normalised to half its recent peak, clamped, square-rooted and decayed per frame. Read
 /// by an AIMP skin, that pins the bars high, flattens the middle and follows the Classic window's
 /// `spectrumNormalizationMode` preference. This analyzer instead takes the full-precision stereo
-/// PCM tap, runs its own FFT (`HostSpectrum`, shared and family-neutral) and maps the bins to
+/// PCM tap, runs its own FFT (`PCMSpectrum`, shared with `.wal`) and maps the bins to
 /// `bandCount` log-frequency bands on a fixed dB scale, eased over time in seconds, not frames.
 ///
 /// **Threads.** PCM notifications arrive on the posting thread (the audio tap). That thread stores
@@ -39,13 +39,11 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     /// How long the last buffer is honoured before the bands fall to silence (a paused or stalled
     /// tap). Provisional, until calibrated against AIMP 5.40 (row 150).
     static let silenceTimeout = 0.25
-    /// The FFT size `HostSpectrum` analyses: its 256 bins span 0 Hz to the Nyquist frequency.
-    static let fftSize = 512
     static let fallbackSampleRate = 44_100.0
 
     private static let silentBands = [Double](repeating: 0, count: bandCount)
     private let consumerID = "com.nullplayer.aimpskin.analyzer.\(UUID().uuidString)"
-    private let fft = HostSpectrum()
+    private let fft = PCMSpectrum()
     private let queue = DispatchQueue(label: "com.nullplayer.aimpskin.analyzer", qos: .userInteractive)
     private let lock = NSLock()
 
@@ -143,13 +141,11 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
 
     // MARK: - Pure mapping (testable without audio)
 
-    /// The mono mix of the buffer's newest `fftSize` frames, analysed by `fft`, mapped to bands.
-    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: HostSpectrum) -> [Double] {
-        let count = min(left.count, right.count)
-        let mono = (0..<count).map { 0.5 * (left[$0] + right[$0]) }
-        var bins: [Float] = []
-        fft.compute(from: Array(mono.suffix(fftSize)), gain: 1) { bins = $0 }
-        return levels(fromBins: bins, sampleRate: sampleRate)
+    /// The levels for one buffer: `fft` over its newest frames as a mono mix, mapped to bands. Silence
+    /// when the buffer holds no frames.
+    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: PCMSpectrum) -> [Double] {
+        guard let magnitudes = fft.magnitudes(left: left, right: right) else { return silentBands }
+        return levels(fromMagnitudes: magnitudes, sampleRate: sampleRate)
     }
 
     /// The centre frequency of band `band`, log-spaced across `lowestHz`…`highestHz`.
@@ -157,21 +153,36 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
         lowestHz * pow(highestHz / lowestHz, (Double(band) + 0.5) / Double(bandCount))
     }
 
-    /// Each band's level from `HostSpectrum`'s bins. The bins are square-rooted linear magnitudes,
-    /// so squaring them recovers the linear value; each band reads the linear magnitude
-    /// interpolated at its centre frequency (a 512-point FFT's bins are wider than the low bands, so
-    /// grouping by bin would leave most of them empty), in dB, mapped across the fixed window.
-    static func levels(fromBins bins: [Float], sampleRate: Double) -> [Double] {
-        guard bins.count > 1 else { return silentBands }
-        let binHz = (sampleRate > 0 ? sampleRate : fallbackSampleRate) / Double(fftSize)
-        let lastBin = bins.count - 1
-        return (0..<bandCount).map { band in
-            let position = min(max(centreHz(ofBand: band) / binHz, 0), Double(lastBin))
+    /// The frequency of band edge `edge`; band `b` spans edges `b` and `b + 1`.
+    static func edgeHz(_ edge: Int) -> Double {
+        lowestHz * pow(highestHz / lowestHz, Double(edge) / Double(bandCount))
+    }
+
+    /// Each band's level in dB, mapped across the fixed window, from `PCMSpectrum`'s linear
+    /// magnitudes, where 1.0 is 0 dBFS (a full-scale sine on a bin centre).
+    ///
+    /// **Max over the bins a band covers**, the same peak-hold `.wal` uses, so nothing is clamped or
+    /// square-rooted before the window and a loud passage keeps its dynamic range. A band that holds
+    /// no bin centre is narrower than one bin and reads the spectrum interpolated at its centre. Those
+    /// are the low bands: below about 400 Hz at 21.5 Hz bins.
+    static func levels(fromMagnitudes magnitudes: [Float], sampleRate: Double) -> [Double] {
+        guard magnitudes.count > 1 else { return silentBands }
+        let binWidth = Double(PCMSpectrum.binWidth(sampleRate: sampleRate))
+        let lastBin = magnitudes.count - 1
+        func interpolated(_ hz: Double) -> Float {
+            let position = min(max(hz / binWidth, 1), Double(lastBin))
             let low = Int(position)
             let high = min(low + 1, lastBin)
-            let fraction = position - Double(low)
-            let linear = (1 - fraction) * Double(bins[low] * bins[low]) + fraction * Double(bins[high] * bins[high])
-            let db = 20 * log10(max(linear, 1e-12))
+            let fraction = Float(position - Double(low))
+            return magnitudes[low] + (magnitudes[high] - magnitudes[low]) * fraction
+        }
+        return (0..<bandCount).map { band in
+            let first = max(1, Int(ceil(edgeHz(band) / binWidth)))
+            let last = min(lastBin, Int(floor(edgeHz(band + 1) / binWidth)))
+            let peak = first <= last
+                ? magnitudes[first...last].reduce(0, max)
+                : interpolated(centreHz(ofBand: band))
+            let db = 20 * log10(max(Double(peak), 1e-12))
             return min(1, max(0, (db - floorDB) / (ceilingDB - floorDB)))
         }
     }
