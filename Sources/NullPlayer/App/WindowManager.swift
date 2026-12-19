@@ -7484,22 +7484,22 @@ class WindowManager {
             return UIWindowSnapshot(visible: visible, frame: window?.frame ?? .zero, normalFrame: normalFrame)
         }
         func snap(_ window: NSWindow?) -> UIWindowSnapshot? { snap(window?.isVisible == true, window) }
-        func held(_ surface: SkinSurface) -> Bool {
+        func held(_ window: NSWindow?) -> Bool {
             countingHeld && uiMode.controllerFamily == .aimp
-                && (mainWindowController as? AIMPSkinMainWindowController)?.isHeldByMiniPlayer(nativeWindow(for: surface)) == true
+                && (mainWindowController as? AIMPSkinMainWindowController)?.isHeldByMiniPlayer(window) == true
         }
         return ModeDependentLayoutSnapshot(
             main: snap(mainWindowController?.window),
-            playlist: snap(isPlaylistVisible || held(.playlist), playlistWindowController?.window),
-            equalizer: snap(isEqualizerVisible || held(.equalizer), equalizerWindow),
+            playlist: snap(isPlaylistVisible || held(playlistWindowController?.window), playlistWindowController?.window),
+            equalizer: snap(isEqualizerVisible || held(equalizerWindow), equalizerWindow),
             // Library stores its position frame for restoration after the rebuild.
-            library: snap(isPlexBrowserVisible || held(.library), plexBrowserWindowController?.window,
+            library: snap(isPlexBrowserVisible || held(plexBrowserWindowController?.window), plexBrowserWindowController?.window,
                           normalFrame: plexBrowserWindowController?.frameForPositionMemory),
-            projectM: snap(isProjectMVisible, projectMWindowController?.window
+            projectM: snap(isProjectMVisible || held(projectMWindowController?.window), projectMWindowController?.window
                 ?? winampModernHostedController?.hostedWindow(ifMaterialized: .projectM)),
             equalizerStudio: snap(shownEqualizerStudioWindow),
             centerStack: CenterStackFeature.allCases.reduce(into: [:]) { snapshots, feature in
-                snapshots[feature] = snap(isCenterStackWindowVisible(feature), centerStackWindow(feature))
+                snapshots[feature] = snap(isCenterStackWindowVisible(feature) || held(centerStackWindow(feature)), centerStackWindow(feature))
             },
             projectMPresetIndex: restorableProjectMPresetIndex(),
             family: uiMode.controllerFamily

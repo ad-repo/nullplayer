@@ -592,6 +592,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func windowVisibilityDidChange() {
         runtime?.updateClock()
         refreshHostState()
+        releaseShownHeldWindows()
         updateCompanionVisibility()
     }
 
@@ -599,6 +600,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func prepareForTermination() { runtime?.keepCounters() }
 
     func prepareForUITeardown() {
+        releaseHeldWindows()
         engineHost.stop()
         // After the form windows: each view's detach updates the clock, which a playing deck on
         // screen would start again.

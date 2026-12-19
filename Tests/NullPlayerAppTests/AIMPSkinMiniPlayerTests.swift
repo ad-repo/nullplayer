@@ -156,6 +156,28 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(controller.window?.isVisible, true)
     }
 
+    /// A window the Mini Player holds that the user shows again (Windows menu) leaves the held set, so
+    /// the deck's return does not order it front after the user hides it; a window still held stays.
+    func testAWindowTheUserShowsWhileHeldIsNotBroughtBackWithTheDeck() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-mini-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let controller = AIMPSkinMainWindowController(importer: AIMPSkinImporter(directoryURL: folder, defaults: scopedDefaults()),
+                                                      store: AIMPSkinStore(defaults: scopedDefaults()), loader: nil)
+        defer { controller.window?.orderOut(nil) }
+        let shownAgain = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless], backing: .buffered, defer: true)
+        let stillHeld = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless], backing: .buffered, defer: true)
+        controller.hiddenWithDeck = [shownAgain, stillHeld]
+        shownAgain.orderFront(nil)
+        try XCTSkipUnless(shownAgain.isVisible, "no window server to show a window in this run")
+
+        controller.windowVisibilityDidChange()
+
+        XCTAssertEqual(controller.hiddenWithDeck.count, 1)
+        XCTAssertTrue(controller.hiddenWithDeck.first === stillHeld)
+        shownAgain.orderOut(nil)
+    }
+
     func testTheMiniPlayersKeysRestoreKeepOnTopAndMinimize() throws {
         let skin = try skin()
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), form: "TrayControl"))

@@ -352,13 +352,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 
-162. **A switch to another family closes the Spectrum and ProjectM windows the Mini Player hid** (PR
-    #1061 CodeRabbit, 2026-12-18; traced in code, not captured). `hideDeck` orders out every visible
-    NullPlayer window, Spectrum and ProjectM among them, and a switch to another family carries a held
-    playlist, library or equalizer as open (`captureModeDependentLayout(countingHeld:)`), but its
-    center-stack and ProjectM snapshots still read live visibility, so those two open closed in the new
-    family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
-    with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
 163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061

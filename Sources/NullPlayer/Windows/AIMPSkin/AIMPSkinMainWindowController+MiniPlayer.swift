@@ -42,9 +42,16 @@ extension AIMPSkinMainWindowController {
         runtime.skin.miniPlayer.map { runtime.flow.isVisible($0.name) && forms.hasContent($0.name) } ?? false
     }
 
-    /// The deck goes, and NullPlayer's own windows with it (its equalizer, the library browser), as a
-    /// minimize sends them: AIMP hides every window of its own behind the Mini Player. The skin's
-    /// other forms are the materializer's, which hides them with the deck.
+    /// A window the user shows while the Mini Player holds it (the Windows menu) is no longer the
+    /// Mini Player's to bring back: a later hide by the user must stick. `windowVisibilityDidChange`
+    /// runs after every such show.
+    func releaseShownHeldWindows() {
+        hiddenWithDeck.removeAll { $0.isVisible }
+    }
+
+    /// The deck goes, and NullPlayer's own windows with it (its equalizer, the library browser,
+    /// Spectrum), as a minimize sends them: AIMP hides every window of its own behind the Mini Player.
+    /// The skin's other forms are the materializer's, which hides them with the deck.
     private func hideDeck(_ deck: NSWindow) {
         deckHiddenForMiniPlayer = true
         let skinWindows = forms.materializedAuxiliaryWindows
@@ -64,6 +71,16 @@ extension AIMPSkinMainWindowController {
         hiddenWithDeck = []
         deck.makeKeyAndOrderFront(nil)
         hidden.forEach { $0.orderFront(nil) }
+    }
+
+    /// The windows still held come back as the controller goes (a switch to another family): the ones
+    /// that outlive it (the video window, Equalizer Studio) have no one else to bring them back; the rest
+    /// close with the family and reopen from its snapshot (`captureModeDependentLayout(countingHeld:)`).
+    func releaseHeldWindows() {
+        let held = hiddenWithDeck
+        hiddenWithDeck = []
+        deckHiddenForMiniPlayer = false
+        held.forEach { $0.orderFront(nil) }
     }
 
     /// The pointer over the Mini Player or one of its children shows them; leaving, they go a moment
