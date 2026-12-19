@@ -298,7 +298,7 @@ extension AIMPSkinAIMP3 {
             spec.type = .textDisplay
             spec.picture = "TabCtrlTab"
             spec.frame = tab.frameCount > 2 ? 2 : 0
-            spec.caption = AIMPSkinList.playlistName
+            spec.template = "%PlaylistName"
             spec.confined = true
             spec.font = activeTab ?? "Tahoma,0,12,0"
             return [spec]

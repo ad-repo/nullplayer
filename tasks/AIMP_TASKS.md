@@ -20,23 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
-    the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
-    `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
-    (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
-    (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
-    empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
-    after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
-    show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
-    Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
-    **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
-    name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
-    name, which it then shows. Read here, not yet confirmed: tracks added to a named queue keep its
-    name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
-    queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
-    **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
-    and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
-    dropped in, and the saved name after a save, with a test that the label follows the queue's name.
 150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
     narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
     `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
@@ -410,6 +393,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     for every form declared above the deck. Seen on Red House only; reach not measured. **Done
     when** the above rule is measured on a deck companion too and both stand as AIMP 5.40 puts them.
 
+171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
 172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**
     (2026-12-19, seen closing 150). 50daysS v2.11's `[Spectrum]` says `Peaks=20`, but AIMP 5.40 draws 28
     columns across its 83 px: a 2-px bar and a 1-px gap each (pitch 3). NullPlayer draws 20

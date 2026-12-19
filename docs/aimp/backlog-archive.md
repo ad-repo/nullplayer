@@ -1493,6 +1493,26 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       family. **Done when** on Red House with Spectrum open, Minimize then Switch to Classic opens Classic
       with Spectrum, as the same switch without the Mini Player does. Reach: every skin with a Mini Player.
 
+- **A128. Row 166, the playlist's name** (2026-12-19): the queue keeps the name of the playlist it was loaded from or saved as (`AudioEngine.playlistName`), and the AIMP skin's labels show it; "Default" for a queue built on the fly. Closed with the maintainer's 2026-12-19 confirmation of the last two rules. On-screen checks: on FUi, the saved name after a save; on Anime Gold VI, an opened `.m3u`'s name and "Default" at launch (the saved name was not checked there). The server playlist, Finder open, window drop, relaunch and MCP save paths went to row 171. Verbatim, as confirmed:
+
+  166. **The playlist's name is always "Default"** (2026-12-18, seen on FUi). Every skin label that names
+      the playlist reads one constant, `AIMPSkinList.playlistName` (`AIMPSkinTarget.swift`): a
+      `TabControl` over `prvPlaylistManager`'s lit tab, `PlaylistTabs`, an AIMP 3.0 `[TabCtrl]` caption
+      (`AIMPSkinAIMP3+Shape`), and a script's `prvPlaylistManager.ActivePlaylistName`
+      (`AIMPSkinSource`). AIMP 5.40 shows the playlist's own name there; "Default" is only its first,
+      empty playlist's. NullPlayer's play queue carries no name: `Playlist.fromM3U` names a `Playlist`
+      after its file, but the name is not kept once its tracks are queued. Corpus: 428 of 793 skins
+      show the name (269 by a `TabControl`, 157 by `PlaylistTabs`, 43 by `ActivePlaylistName`).
+      Multiple playlists and `acPlaylistRename` stay `won't` (`reference/function-map.md`).
+      **Decided by the maintainer, 2026-12-18:** a loaded playlist shows its name (an `.m3u`'s file
+      name, a server playlist's title); a queue built on the fly is "Default" until it is saved under a
+      name, which it then shows. Confirmed by the maintainer, 2026-12-19: tracks added to a named queue keep its
+      name; clearing the queue, or replacing it with anything but a playlist, brings back "Default". The
+      queue's name is shared by every family, so keeping it is shared code, gated as `CLAUDE.md` asks.
+      **Done when** the queue keeps that name, `AIMPSkinList.playlistName` reads it, and FUi's lit tab
+      and a `PlaylistTabs` skin (Anime Gold VI) show an opened `.m3u`'s name, "Default" for files
+      dropped in, and the saved name after a save, with a test that the label follows the queue's name.
+
 - **A130. Row 79, the AIMP 2 list's groups, two lines and body colour** (2026-12-19): the playlist of
   an AIMP 2 (`.acs`) skin is AIMP 5.40's, with a header over each group and two lines a track. The
   one-line `classic` list (`AIMPSkinDialect.classicPlaylist`) and its painter are gone: AIMP 5.40 opens

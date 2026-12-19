@@ -220,8 +220,9 @@ struct AIMPSkinDataflow {
     /// Worked out once per concatenator and depth for this state, as commutators' values are: one read
     /// by many inputs is not expanded again on every path to it.
     func inputs(of link: AIMPSkinLink, depth: Int = 0) -> [Double] {
-        // The EQ preset reads 0 whatever it is named (`value`), so its name is what moves.
+        // The EQ preset and the queue's name read 0 whatever they are named (`value`), so the name is what moves.
         if case .player(.equalizerPreset) = link.read { return [value(of: link), Double(host.player.eqPreset.hashValue)] }
+        if case .playlistName = link.read { return [value(of: link), Double(host.player.playlistName.hashValue)] }
         guard case .concatenator(let name) = link.read, depth < DepthLimit.concatenators else { return [value(of: link)] }
         return memo.cached(\.inputs, name, depth: depth) {
             let provider = skin.index.providers[name]
@@ -283,7 +284,7 @@ struct AIMPSkinDataflow {
             return rows > (host.feedback.playlistRowsShown ?? 0) ? 1 : 0
         // The library's table and grouping presets are the library browser's, which shows its own
         // totals and groups: the skin's read-outs of them read nothing.
-        case .table, .text: return 0
+        case .table, .text, .playlistName: return 0
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
         case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.

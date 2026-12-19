@@ -210,7 +210,7 @@ final class AIMPSkinPainter {
             // The playlist chooser: NullPlayer has the one playlist.
             paint(image, in: rect)
             if let font {
-                canvas.draw(AIMPSkinList.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
+                canvas.draw(host.player.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
             }
         case .equalizer(let preamp, let curve): drawEqualizer(preamp: preamp, curve: curve, image: image, in: rect)
         case .coverArt(let cover): drawCoverArt(cover, mask: control.maskFrame, image: image, in: rect)
