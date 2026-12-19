@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **170**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **171**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -198,6 +198,17 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     other unshipped faces not counted. **Done when** the fallback's size
     matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
     does not ship; AIMP falls back too.)
+170. **A monospace face the Mac lacks falls back to a proportional one** (ad-repo/nullplayer#1054,
+    2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
+    info bar, the quick search, the playlist's size, length and count labels, the quick file info and
+    the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
+    not. `AIMPSkinFonts.face` then draws the Mac's proportional system face, so the console look in
+    the skin's `preview.bmp` is lost. The 2026-12-11 pairing does not settle it: Wine has no Lucida
+    Console either, and AIMP 5.40 draws a sans there too. The evidence is the skin's own preview.
+    Same fallback as row 156; this row is about the face's kind, that one about its size. Reach not
+    measured (Lucida Console and Consolas are the Windows monospace faces the Mac lacks; it has
+    Courier New). **Done when** a missing Windows monospace face falls back to a Mac monospace face,
+    and CMD's playlist and preset name are fixed-width as in its preview.
 151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
     2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
     both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
