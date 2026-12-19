@@ -8,6 +8,9 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
+- **AIMP 2 skins show their playlist as AIMP 5.40 does.** An AIMP 2 (`.acs`) skin's list has a
+  header over each group and two lines a track, and its body takes the skin's own dark colour, not white.
+  The window's height is not yet matched.
 - An AIMP skin's spectrum draws its peak lines: one pixel over each bar, in the skin's `PeakColor`, falling about as AIMP's do, and none where `DisablePeaks` is 1 (ad-repo/nullplayer#1047, #1049). The hold before a peak falls is not matched yet.
 
 ### Sound Effects
