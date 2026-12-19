@@ -652,7 +652,7 @@ extension AIMPSkinLayout {
         let levels = flow.host.feedback.spectra[spectrum.source]
         let fall = AIMPSkinPainter.peakFallStep(height: height)
         for column in 0..<spectrum.columns {
-            gauges[id.peak(column)] = AIMPSkinGauges.Gauge(value: AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), up: 1, down: fall,
+            gauges[id.peak(column)] = AIMPSkinGauges.Gauge(value: AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), up: .infinity, down: fall,
                                                        holdSeconds: AIMPSkinPainter.peakHold)
         }
     }

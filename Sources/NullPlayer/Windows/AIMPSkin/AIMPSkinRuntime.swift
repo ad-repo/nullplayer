@@ -24,7 +24,7 @@ final class AIMPSkinRuntime {
     /// pointer, gauges and last frame's measurements.
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
         let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
-            ?? (analyzes ? analyzer.bands(at: clock) : .silent)
+            ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
         if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
         return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
                                              spectrogram: spectrogram,
@@ -92,28 +92,31 @@ final class AIMPSkinRuntime {
     /// The latest output levels, drawn on the next animation frame.
     var levels = (left: 0.0, right: 0.0)
     /// The skin's own analysis of the PCM, read at each frame (`host(drawnBy:clock:)`); running only
-    /// while a window with a spectrum or a spectrogram is seen and playing (`updateClock`).
-    private lazy var analyzer = AIMPSkinAnalyzer(channels: features.channels)
-    /// A spectrum or a spectrogram reads the analyzer; a skin with neither never builds one.
-    private var analyzes: Bool { features.spectrum || features.spectrogram }
+    /// while a window with a spectrum, spectrogram, waveform or visualization handler is seen and playing (`updateClock`).
+    private lazy var analyzer = AIMPSkinAnalyzer()
     /// A spectrum drawn in place of the analyzer's: the probes and sweeps that drive a skin's
     /// visualization without audio (`AIMPRenderDumpTests`).
     var spectrumOverride: [Double]?
-    /// What the skin's controls need, found in one pass over its index.
-    private lazy var features: (spectrum: Bool, spectrogram: Bool, channels: Bool) = {
-        var spectrum = false, spectrogram = false, channels = false
-        for case .control(let control) in skin.index.byName.values {
+    /// What the skin's controls and scripts need, found in one pass over every control, named or not (a
+    /// spectrum in an unnamed control is still drawn). A waveform or a visualization handler reads the
+    /// spectrum's mix too, so either one needs the analysis running.
+    private lazy var features: (spectrum: Bool, spectrogram: Bool, analyzes: Bool) = {
+        var spectrum = false, spectrogram = false, analyzes = !skin.index.visualizationHandlers.isEmpty
+        for control in skin.index.controls {
             switch control.kind {
-            case .spectrum(let bars), .visualization(let bars, _):
+            case .spectrum, .visualization:
                 spectrum = true
-                channels = channels || bars.source != .mix
+                analyzes = true
             case .spectrogram:
                 spectrogram = true
+                analyzes = true
+            case .waveForm:
+                analyzes = true
             default:
                 break
             }
         }
-        return (spectrum, spectrogram, channels)
+        return (spectrum, spectrogram, analyzes)
     }()
     /// The spectrum as each frame drew it, kept only for a skin with a spectrogram.
     private var spectrogram = AIMPSkinSpectrumHistory()
@@ -331,7 +334,7 @@ final class AIMPSkinRuntime {
     /// Stops the clock and drops the scripts' work still to land; the skin is going.
     func stop() {
         scripts.cancel()
-        if analyzes { analyzer.setNeeded(false) }
+        if features.analyzes { analyzer.setNeeded(false) }
         tickScheduled = false
         // Paused, a skin timer's wake may be due: it would run a frame for a skin that is gone.
         timerWake?.invalidate()
@@ -376,7 +379,7 @@ final class AIMPSkinRuntime {
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
         let spectrumShown = seen && player.playState == .playing && features.spectrum
-        if analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
+        if features.analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
         let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30
         guard wanted != (clock != nil) || (wanted && interval != clockInterval) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
@@ -663,7 +666,8 @@ final class AIMPSkinRuntime {
 /// second gone by; while not playing they show their values as they are.
 struct AIMPSkinGauges {
     /// A gauge's value in a frame and how it eases toward it (`AIMPSkinFrame.gauges`). `up` and `down`
-    /// are in its units per thirtieth of a second; `holdSeconds` is how long it stays where its value
+    /// are in its units per thirtieth of a second, and `up` of `.infinity` rises at once (a peak line,
+    /// which must keep the louder level a frame has shown); `holdSeconds` is how long it stays where its value
     /// last reached it before it falls (a peak line), 0 for a needle that eases at once.
     struct Gauge {
         var value: Double
@@ -694,7 +698,9 @@ struct AIMPSkinGauges {
             if gauge.value >= level { reachedAt = clock }
             let holding = gauge.value < level && clock - reachedAt < gauge.holdSeconds
             if !holding {
-                level += min(gauge.up * steps, max(-gauge.down * steps, gauge.value - level))
+                // `.infinity * 0` is NaN, so an instant rise is taken as the whole step, not as a rate.
+                let rise = gauge.up.isInfinite ? Double.infinity : gauge.up * steps
+                level += min(rise, max(-gauge.down * steps, gauge.value - level))
             }
             next[id] = Eased(level: level, reachedAt: reachedAt)
         }

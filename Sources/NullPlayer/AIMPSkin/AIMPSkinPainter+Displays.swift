@@ -346,6 +346,8 @@ extension AIMPSkinPainter {
     /// The peak line lying on `bar`'s top, or under its bottom when the bars hang, kept inside `rect` (the
     /// spectrum's own rectangle), so a full-height peak lies on its edge rather than over the skin beside it.
     static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect, thickness: CGFloat = peakThickness) -> CGRect {
+        // A line taller than the spectrum is cut to it: otherwise its bottom edge lies above the top edge.
+        let thickness = min(thickness, rect.height)
         let y = hangs ? bar.maxY : bar.minY - thickness
         return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - thickness), width: bar.width, height: thickness)
     }

@@ -67,8 +67,6 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     private static let silentBands = [Double](repeating: 0, count: bandCount)
     private let consumerID = "com.nullplayer.aimpskin.analyzer.\(UUID().uuidString)"
     private let fft = PCMSpectrum()
-    /// Whether a control reads one channel alone (`Source`); the channel FFTs run only then.
-    private let channels: Bool
     private let queue = DispatchQueue(label: "com.nullplayer.aimpskin.analyzer", qos: .userInteractive)
     private let lock = NSLock()
 
@@ -83,11 +81,6 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
     private var observer: NSObjectProtocol?
     private var eased = Spectra.silent
     private var lastRead: TimeInterval?
-
-    /// `channels`: some control draws one channel alone (`AIMPSkinRuntime`'s skin index).
-    init(channels: Bool) {
-        self.channels = channels
-    }
 
     // MARK: - Main thread
 
@@ -164,8 +157,7 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
             pending = nil
             lock.unlock()
 
-            let bands = Self.bands(left: buffer.left, right: buffer.right, sampleRate: buffer.sampleRate, fft: fft,
-                                   channels: channels)
+            let bands = Self.bands(left: buffer.left, right: buffer.right, sampleRate: buffer.sampleRate, fft: fft)
             lock.lock()
             // `setNeeded(false)` may have run while this FFT did: its bands are not published then.
             if running { targets = bands }
@@ -175,14 +167,14 @@ final class AIMPSkinAnalyzer: @unchecked Sendable {  // `lock` guards the cross-
 
     // MARK: - Pure mapping (testable without audio)
 
-    /// The band sets for one buffer: the mono mix, and the left channel alone and the right alone when
-    /// `channels` (else silence), each `fft` over the buffer's newest frames. Silence where a set has no frames.
-    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: PCMSpectrum, channels: Bool) -> Spectra {
+    /// The band sets for one buffer: the mono mix, and the left channel alone and the right alone, each `fft`
+    /// over the buffer's newest frames. Silence where a set has no frames. The channel FFTs always run: a
+    /// `Source` can be restyled by a script after the skin loads, so no index-time check can know which are read.
+    static func bands(left: [Float], right: [Float], sampleRate: Double, fft: PCMSpectrum) -> Spectra {
         func bandsOf(_ magnitudes: [Float]?) -> [Double] {
             magnitudes.map { levels(fromMagnitudes: $0, sampleRate: sampleRate) } ?? silentBands
         }
         let mix = bandsOf(fft.magnitudes(left: left, right: right))
-        guard channels else { return Spectra(mix: mix, left: silentBands, right: silentBands) }
         return Spectra(mix: mix,
                        left: bandsOf(fft.magnitudes(left: left, right: [])),
                        right: bandsOf(fft.magnitudes(left: right, right: [])))

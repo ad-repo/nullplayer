@@ -219,9 +219,10 @@ attempt reused `Visualization/HostSpectrum` (clamped to 1, square-rooted, 512 po
 plateau. Measure NullPlayer on an **optimised** build: `launch.sh` runs the debug build, whose frames are
 slower, and an hour of fall-rate chasing was the debug build plus the wrong input. `NULLPLAYER_PLAY` is
 `#if DEBUG`, so build release with the hooks: `swift build -c release -Xswiftc -DDEBUG --build-path
-.build-reldbg`, link the frameworks (`ln -sfn "$PWD/.build/arm64-apple-macosx/Frameworks"
-.build-reldbg/out/Products/Frameworks`, after one `kill_build_run.sh --release` has staged them), then
-`NULLPLAYER_PLAY=<track> .build-reldbg/release/NullPlayer -uiMode aimp -rememberStateEnabled NO
+.build-reldbg`, then link the frameworks into the directory that build's products are in (`BIN=$(swift build -c release
+--build-path .build-reldbg --show-bin-path)`, `ln -sfn "$PWD/.build/arm64-apple-macosx/Frameworks" "$(dirname "$BIN")/Frameworks"`,
+after one `kill_build_run.sh --release` has staged them), then
+`NULLPLAYER_PLAY=<track> "$BIN/NullPlayer" -uiMode aimp -rememberStateEnabled NO
 -compactModeEnabled NO` (the skin is the saved `aimpSkinName`, so run `launch.sh aimp:<skin>` once first).
 Record both players with *Fast capture* on the same track and crop: AIMP through `aimp_oracle.sh` with
 `AIMP_PLAY` (7themes opens on its Inf tab; its Vis tab is at about (+451, +66) pt from the window's
@@ -230,9 +231,10 @@ top-left, `AIMPOracle/poke click`), NullPlayer the same way (`winhelper click`).
 per-column profile's correlation, `speed.py` for rise and fall over 1/6 s windows (a frame-to-frame
 speed is quantised by the bar's segments and moves with the frame rate), `fit_window.py` and
 `fit_profile.py` to fit the constants from the track's own audio. Measured 2026-12-19, 7themes,
-`01-hackbeat.mp3`: AIMP 5.40 36.5 distinct frames/s, heights median 0.30 / p90 0.81 / 4.7% at full
-height, fall 0.93/s; NullPlayer after the fit 59.5, 0.28 / 0.84 / 4.3%, 0.93/s, profile correlation
-0.95 (0.71 before). One track and one skin: a second of each is the check still owed.
+`01-hackbeat.mp3`, read with the corrected `meter.py` (a bar counts only from its baseline): AIMP 5.40
+36.5 distinct frames/s, heights median 0.30 / p90 0.83 / 4.8% at full height, fall 0.93/s; NullPlayer
+(PR #1079's final build) 56.1, 0.34 / 0.88 / 6.9%, 0.93/s, profile correlation 0.95 (0.71 on the Classic
+bands), 33% of a core. One track and one skin: a second of each is the check still owed.
 
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names as
 in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
