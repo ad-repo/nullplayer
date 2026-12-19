@@ -44,4 +44,27 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
                        "Road trip", "a script's ActivePlaylistName and a text binding to it")
         XCTAssertEqual(AIMPSkinTemplate.format("%PlaylistName", host: host), "Road trip", "AIMP 3.0's TabCtrl caption")
     }
+
+    /// A trigger on the queue's name moves with the name: its number is 0 whatever the name is.
+    func testAPlaylistNameTriggerMovesWithTheName() throws {
+        let skin = try AIMPSkinScriptTests.skin()
+        let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvPlaylistManager" SourcePin="ActivePlaylistName" TargetPin="Handler"/>"#),
+                                names: skin.index.names)
+        func inputs(_ name: String) -> [Double] {
+            var host = AIMPSkinHostState()
+            host.player.playlistName = name
+            return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)
+        }
+        XCTAssertNotEqual(inputs("Mix"), inputs("Road trip"), "a rename moves the trigger")
+        XCTAssertEqual(inputs("Mix"), inputs("Mix"), "an unchanged name does not")
+    }
+
+    /// Adding files to an empty named queue keeps its name; files that import nothing change nothing.
+    func testAppendingToAnEmptyNamedQueueKeepsItsName() {
+        let engine = AudioEngine()
+        engine.playlistName = "Mix"
+        engine.appendFiles([URL(fileURLWithPath: "/nullplayer-tests/missing-\(UUID().uuidString).mp3")])
+        XCTAssertTrue(engine.playlist.isEmpty)
+        XCTAssertEqual(engine.playlistName, "Mix", "adding to an empty named queue is not a replacement")
+    }
 }

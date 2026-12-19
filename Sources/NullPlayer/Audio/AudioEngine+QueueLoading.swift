@@ -23,7 +23,13 @@ extension AudioEngine {
     /// The playlist's Add ▸: `loadFiles` on an empty queue, otherwise appends behind it and leaves
     /// the current track playing.
     func appendFiles(_ urls: [URL]) {
-        guard !playlist.isEmpty else { return loadFiles(urls) }
+        // An empty queue loads, which replaces it and so drops its name; adding to it keeps the name.
+        guard !playlist.isEmpty else {
+            let name = playlistName
+            loadFiles(urls)
+            playlistName = name
+            return
+        }
         let tracks = importableTracks(urls)
         appendTracks(tracks)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))

@@ -316,7 +316,8 @@ enum PlaylistMenuBuilder {
         }
         // The queue is named after what it was saved as; the skins' playlist views follow the name.
         engine.playlistName = url.deletingPathExtension().lastPathComponent
-        WindowManager.shared.reloadPlaylistViews()
+        // A name is not a queue change: a reload would drop the selection and scroll position.
+        WindowManager.shared.redrawPlaylistViews()
     }
 
     // MARK: - Queue edits both views make
