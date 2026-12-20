@@ -1,9 +1,13 @@
 import AppKit
 
 final class LyricsWindowController: AuxiliarySurfaceWindowController {
+    /// The window's own size before the stack sizes it, and its smallest size (the `.wal` host's too).
+    static let defaultSize = NSSize(width: 360, height: 260)
+    static let minSize = NSSize(width: 250, height: 160)
+
     init() {
-        super.init(surface: LyricsWindowView(frame: NSRect(x: 0, y: 0, width: 360, height: 260)),
-                   title: "Lyrics", size: NSSize(width: 360, height: 260), minSize: NSSize(width: 250, height: 160),
+        super.init(surface: LyricsWindowView(frame: NSRect(origin: .zero, size: Self.defaultSize)),
+                   title: "Lyrics", size: Self.defaultSize, minSize: Self.minSize,
                    accessibilityID: "LyricsWindow", accessibilityLabel: "Lyrics",
                    close: { WindowManager.shared.toggleLyrics() })
     }
@@ -18,9 +22,10 @@ final class LyricsWindowView: AuxiliarySurfaceView {
     private let document = LyricsDocumentView()
     private var timer: Timer?
     private var loadTask: Task<Void, Never>?
-    /// The track whose lyrics are shown or loading (nil: nothing playing), once `loaded`.
-    private var loadedTrack: Track?
-    private var loaded = false
+    /// The track whose lyrics are shown or loading: nil before the first load, `.some(nil)` when
+    /// nothing was playing.
+    private var loaded: Track??
+    private var loadedTrack: Track? { loaded ?? nil }
 
     init(frame: NSRect) {
         super.init(frame: frame, chromeTitle: "LYRICS")
@@ -71,9 +76,8 @@ final class LyricsWindowView: AuxiliarySurfaceView {
 
     private func load() {
         let track = WindowManager.shared.audioEngine.currentTrack
-        guard !loaded || loadedTrack?.id != track?.id else { return }
-        loaded = true
-        loadedTrack = track
+        if let loaded, loaded?.id == track?.id { return }
+        loaded = .some(track)
         loadTask?.cancel()
         show(nil, message: track == nil ? "Nothing playing" : "Looking for lyrics…")
         guard let track else { return }
@@ -100,7 +104,8 @@ final class LyricsWindowView: AuxiliarySurfaceView {
 
     @objc private func toggleOnlineLookup() {
         LyricsProvider.onlineLookup.toggle()
-        loaded = false
+        LyricsProvider.forgetAnswers()
+        loaded = nil
         load()
     }
 
@@ -157,7 +162,7 @@ private final class LyricsDocumentView: NSView {
     /// Moves the highlight to `time`; true when the current line changed.
     func setTime(_ time: TimeInterval) -> Bool {
         let line = lyrics?.lineIndex(at: time)
-        let word = line.flatMap { lyrics?.lines[$0].wordIndex(at: time) }
+        let word = line.flatMap { lyrics?.timedLines[$0].wordIndex(at: time) }
         guard line != currentLine || word != currentWord else { return false }
         let lineChanged = line != currentLine
         currentLine = line
@@ -172,8 +177,8 @@ private final class LyricsDocumentView: NSView {
         let textWidth = max(1, width - padding * 2)
         // Timed lyrics pad half a view above and below, so the first and last lines can centre.
         var y = lyrics?.isSynced == true ? visibleHeight / 2 : padding
-        lineRects = (lyrics?.lines ?? []).map { line in
-            let height = attributed(line.text.isEmpty ? " " : line.text, color: color)
+        lineRects = (lyrics?.texts ?? []).map { text in
+            let height = attributed(text.isEmpty ? " " : text, color: color)
                 .boundingRect(with: NSSize(width: textWidth, height: .greatestFiniteMagnitude),
                               options: [.usesLineFragmentOrigin, .usesFontLeading]).height.rounded(.up)
             defer { y += height + 6 * scale }
@@ -195,12 +200,14 @@ private final class LyricsDocumentView: NSView {
         }
         guard let lyrics else { return }
         let dim = lyrics.isSynced ? color.withAlphaComponent(0.45) : color
+        let texts = lyrics.texts
+        let timed = lyrics.timedLines
         for (index, rect) in lineRects.enumerated() where rect.intersects(dirtyRect) {
-            let line = lyrics.lines[index]
-            let text = attributed(line.text, color: index == currentLine ? color : dim)
-            // Word-by-word: the words sung so far are bright, the rest of the line dim.
+            let text = attributed(texts[index], color: index == currentLine ? color : dim)
+            // Word-by-word: the words sung so far are bright, the rest of the line dim. A current
+            // line exists only for timed lyrics, so `timed[index]` is in range.
             if index == currentLine, let word = currentWord {
-                let sung = line.words[...word].reduce(0) { $0 + $1.text.utf16.count }
+                let sung = timed[index].words[...word].reduce(0) { $0 + $1.text.utf16.count }
                 text.addAttribute(.foregroundColor, value: dim, range: NSRange(location: sung, length: text.length - sung))
             }
             text.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading])

@@ -76,6 +76,6 @@ Read `live-ui-testing` first, and `winamp-modern-skin-guide/reference/harness.md
 live defect*, the reference workflow. Here: `launch.sh <skin>` with `NULLPLAYER_PLAY` set to a file
 with a `.lrc` beside it, `mcp-call.sh window '{"name":"lyrics","show":true}'`, seek with
 `set_playback {position:…}`, raise, then capture the `Lyrics` window. The log says what each source
-did: `Lyrics: server lyrics found, N lines, synced …` / `none`, `Lyrics: LRCLIB get|search answered
-<status>`, `Lyrics: server lookup failed: …`. Server tracks with lyrics on the LAN servers: Radiohead
+did: `Lyrics: LRCLIB get|search answered <status>`, `Lyrics: server lookup failed: …` (a server
+that answers with no lyrics logs nothing). Server tracks with lyrics on the LAN servers: Radiohead
 – Karma Police (*Interactive*) on Jellyfin, Subsonic and Emby.

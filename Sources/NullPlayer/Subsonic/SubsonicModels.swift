@@ -609,3 +609,29 @@ enum SubsonicClientError: LocalizedError {
         }
     }
 }
+
+/// OpenSubsonic's `getLyricsBySongId`; each `start` is in milliseconds.
+struct SubsonicStructuredLyricsResponse: Decodable {
+    struct List: Decodable { let structuredLyrics: [Entry]? }
+    struct Entry: Decodable {
+        let synced: Bool?
+        let line: [Line]?
+    }
+    struct Line: Decodable {
+        let start: Int?
+        let value: String?
+    }
+    let lyricsList: List?
+
+    var lyrics: Lyrics? {
+        let entries = lyricsList?.structuredLyrics ?? []
+        guard let entry = entries.first(where: { $0.synced == true }) ?? entries.first else { return nil }
+        return Lyrics(serverLines: (entry.line ?? []).map { ($0.start.map { TimeInterval($0) / 1000 }, $0.value ?? "") })
+    }
+}
+
+/// Classic Subsonic's `getLyrics`: plain text, matched by artist and title.
+struct SubsonicLyricsResponse: Decodable {
+    struct Body: Decodable { let value: String? }
+    let lyrics: Body?
+}

@@ -8,19 +8,25 @@ enum LRCLib {
     static let cacheFolder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("NullPlayer/Lyrics", isDirectory: true)
 
-    static func lyrics(for track: Track) async -> Lyrics? {
-        guard let artist = track.artist, !artist.isEmpty, !track.title.isEmpty else { return nil }
+    static func lyrics(for track: Track) async -> LyricsLookup {
+        guard let artist = track.artist, !artist.isEmpty, !track.title.isEmpty else { return .absent }
         let duration = track.duration.map { Int($0.rounded()) }
         let key = [artist, track.title, track.album ?? "", duration.map(String.init) ?? ""]
             .map { $0.lowercased() }.joined(separator: "\u{1F}")
         let file = cacheFolder.appendingPathComponent(
             SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined() + ".lrc")
         // ponytail: the cache is never pruned; entries are a few KB, add a cleanup if it ever matters.
-        if let cached = try? String(contentsOf: file, encoding: .utf8) { return cached.isEmpty ? nil : Lyrics.parse(cached) }
-        guard let text = await fetch(artist: artist, title: track.title, album: track.album, duration: duration) else { return nil }
+        if let cached = try? String(contentsOf: file, encoding: .utf8) { return answer(cached) }
+        guard let text = await fetch(artist: artist, title: track.title, album: track.album, duration: duration) else { return .failed }
         try? FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
         try? text.write(to: file, atomically: true, encoding: .utf8)
-        return text.isEmpty ? nil : Lyrics.parse(text)
+        return answer(text)
+    }
+
+    private static func answer(_ text: String) -> LyricsLookup {
+        guard !text.isEmpty else { return .absent }
+        let lyrics = Lyrics.parse(text)
+        return lyrics.texts.isEmpty ? .absent : .found(lyrics)
     }
 
     private struct Record: Decodable {

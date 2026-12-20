@@ -493,9 +493,10 @@ class PlexServerClient {
         guard let key = streams.first(where: { $0.streamType == 4 })?.key,
               let lyricsRequest = buildRequest(path: key) else { return nil }
         let (data, response) = try await session.data(for: lyricsRequest)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw PlexServerError.httpError(statusCode: status) }
         let lyrics = Lyrics.parse(String(decoding: data, as: UTF8.self))
-        return lyrics.lines.isEmpty ? nil : lyrics
+        return lyrics.texts.isEmpty ? nil : lyrics
     }
 
     /// Fetch detailed metadata for a movie (includes external IDs like IMDB, TMDB)

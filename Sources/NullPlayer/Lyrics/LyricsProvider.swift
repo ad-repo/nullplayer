@@ -1,37 +1,45 @@
 import Foundation
 
 /// Finds a track's lyrics. The sources, first hit wins: the media server's own lyrics, a `.lrc`
-/// beside the file, the file's lyrics tag, then LRCLIB when **Search Online** is on. Results, a
-/// miss included, are kept in memory for the session.
+/// beside the file, the file's lyrics tag, then LRCLIB when **Search Online** is on. Found and absent
+/// answers are kept in memory for the session; a failed request is not, so the next play asks again.
 @MainActor
 enum LyricsProvider {
-    private static var cache: [UUID: Lyrics?] = [:]
+    private static var cache: [UUID: LyricsLookup] = [:]
 
     /// Whether a track with no lyrics of its own is looked up on lrclib.net. Off until turned on.
     static var onlineLookup: Bool {
         get { UserDefaults.standard.bool(forKey: "lyrics.onlineLookup") }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "lyrics.onlineLookup")
-            cache.removeAll()
-        }
+        set { UserDefaults.standard.set(newValue, forKey: "lyrics.onlineLookup") }
+    }
+
+    /// Forgets the answers kept for this session, so the next play asks the sources again.
+    static func forgetAnswers() {
+        cache.removeAll()
     }
 
     static func lyrics(for track: Track) async -> Lyrics? {
-        if let cached = cache[track.id] { return cached }
-        let found = await resolve(track)
-        cache[track.id] = found
-        return found
+        if let cached = cache[track.id] { return cached.lyrics }
+        let answer = await resolve(track)
+        if case .failed = answer { return nil }
+        cache[track.id] = answer
+        return answer.lyrics
     }
 
-    private static func resolve(_ track: Track) async -> Lyrics? {
-        guard track.mediaType != .video, !track.isRadioStream else { return nil }
-        if let lyrics = await ServerLyrics.lyrics(for: track) { return lyrics }
+    private static func resolve(_ track: Track) async -> LyricsLookup {
+        guard track.mediaType != .video, !track.isRadioStream else { return .absent }
+        let server = await ServerLyrics.lyrics(for: track)
+        if case .found = server { return server }
         if track.url.isFileURL, let file = await Task.detached(operation: { localLyrics(for: track.url) }).value {
             // A cue track's lyrics are timed against the whole source file.
-            guard let start = track.cueStartOffset else { return file }
-            return file.clipped(from: start, to: track.cueEndOffset)
+            guard let start = track.cueStartOffset else { return .found(file) }
+            return .found(file.clipped(from: start, to: track.cueEndOffset))
         }
-        return onlineLookup ? await LRCLib.lyrics(for: track) : nil
+        guard onlineLookup else { return server }
+        let online = await LRCLib.lyrics(for: track)
+        // Nothing answered anywhere, and the server's request failed: that is not a settled miss.
+        if case .absent = online, case .failed = server { return .failed }
+        return online
     }
 
     /// The sidecar `.lrc`, else the file's lyrics tag. TagLib maps ID3 USLT, MP4 ©lyr and Vorbis
@@ -72,6 +80,6 @@ enum LyricsProvider {
     }
 
     nonisolated private static func nonEmpty(_ lyrics: Lyrics) -> Lyrics? {
-        lyrics.lines.contains { !$0.text.isEmpty } ? lyrics : nil
+        lyrics.texts.contains { !$0.isEmpty } ? lyrics : nil
     }
 }

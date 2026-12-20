@@ -720,7 +720,7 @@ class WindowManager {
     private var cavaWindowController: CavaWindowProviding?
     private var sonosWindowController: SonosWindowController?
     private var ripWindowController: RipWindowController?
-    private var lyricsWindowController: LyricsWindowController?
+    var lyricsWindowController: LyricsWindowController?
 
     /// Shared vis_classic bridge — created on first use, driven by audioWaveform576DataUpdated notifications.
     private(set) var sharedVisClassicBridge: VisClassicBridge?
@@ -4433,7 +4433,6 @@ class WindowManager {
 
     var isSonosVisible: Bool { isCenterStackWindowVisible(.sonos) }
     var isRipVisible: Bool { isCenterStackWindowVisible(.rip) }
-    var isLyricsVisible: Bool { isCenterStackWindowVisible(.lyrics) }
 
     func showSonos(at restoredFrame: NSRect? = nil) {
         showAuxiliaryWindow(.sonos, hosted: .sonos, controller: \.sonosWindowController, make: SonosWindowController.init,
@@ -4456,18 +4455,10 @@ class WindowManager {
 
     func toggleRip() { toggleAuxiliaryWindow(.rip, controller: ripWindowController) { showRip() } }
 
-    func showLyrics(at restoredFrame: NSRect? = nil) {
-        showAuxiliaryWindow(.lyrics, hosted: .lyrics, controller: \.lyricsWindowController, make: LyricsWindowController.init,
-                            classicMinSize: NSSize(width: 250, height: 160), defaultSize: NSSize(width: 360, height: 260),
-                            restoredFrame: restoredFrame)
-    }
-
-    func toggleLyrics() { toggleAuxiliaryWindow(.lyrics, controller: lyricsWindowController) { showLyrics() } }
-
     /// Shows an auxiliary center-stack window, building its controller on first use, or routes it
     /// into the running `.wal` skin's container (returning nil).
     @discardableResult
-    private func showAuxiliaryWindow<Controller: AuxiliarySurfaceWindowController>(
+    func showAuxiliaryWindow<Controller: AuxiliarySurfaceWindowController>(
         _ kind: CenterStackWindowKind, hosted: WinampModernHostedWindowID,
         controller slot: ReferenceWritableKeyPath<WindowManager, Controller?>, make: () -> Controller,
         classicMinSize: NSSize, defaultSize: NSSize, restoredFrame: NSRect?
@@ -4507,8 +4498,8 @@ class WindowManager {
         return controller
     }
 
-    private func toggleAuxiliaryWindow(_ hosted: WinampModernHostedWindowID,
-                                       controller: AuxiliarySurfaceWindowController?, show: () -> Void) {
+    func toggleAuxiliaryWindow(_ hosted: WinampModernHostedWindowID,
+                               controller: AuxiliarySurfaceWindowController?, show: () -> Void) {
         if routeWinampModernHostedWindow(hosted, toggle: true) { return }
         if let window = controller?.window, window.isVisible {
             let frame = window.frame
@@ -5697,7 +5688,7 @@ class WindowManager {
                                          titleBarDelta: CGFloat,
                                          preservePlaylistContentHeight: Bool) -> CGFloat {
         let target = centerStackHeight(for: kind, base: expectedMainHeightForCurrentHT(mainWindowController?.window))
-        guard kind == .playlist || kind == .waveform || kind == .sonos || kind == .rip || kind == .lyrics else { return target }
+        guard kind.keepsContentHeightOnReflow else { return target }
         guard preservePlaylistContentHeight else { return target }
         let adjusted = hideTitleBars ? (currentHeight - titleBarDelta) : (currentHeight + titleBarDelta)
         return max(target, adjusted)

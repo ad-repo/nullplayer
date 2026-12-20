@@ -11,20 +11,20 @@ final class LyricsTests: XCTestCase {
         [00:20.25]Verse
         """)
         XCTAssertTrue(lyrics.isSynced)
-        XCTAssertEqual(lyrics.lines.map(\.text), ["Chorus", "Verse", "Chorus"])
+        XCTAssertEqual(lyrics.texts, ["Chorus", "Verse", "Chorus"])
         // +500 ms shows each line half a second sooner.
-        XCTAssertEqual(lyrics.lines.map(\.time), [9.5, 19.75, 30.0])
+        XCTAssertEqual(lyrics.timedLines.map(\.time), [9.5, 19.75, 30.0])
     }
 
     func testTextWithNoLineStampIsPlainKeepingStanzaBreaks() {
         let lyrics = Lyrics.parse("\n[Chorus]\nOne\n\nTwo\n\n")
         XCTAssertFalse(lyrics.isSynced)
-        XCTAssertEqual(lyrics.lines.map(\.text), ["[Chorus]", "One", "", "Two"])
+        XCTAssertEqual(lyrics.texts, ["[Chorus]", "One", "", "Two"])
         XCTAssertNil(lyrics.lineIndex(at: 5))
     }
 
     func testEnhancedLRCWordStampsLeaveTheTextAndBecomeWords() {
-        let line = Lyrics.parse("[00:01.00]<00:01.00> Hello <00:01.50>big <00:02:00>world ").lines[0]
+        let line = Lyrics.parse("[00:01.00]<00:01.00> Hello <00:01.50>big <00:02:00>world ").timedLines[0]
         XCTAssertEqual(line.text, "Hello big world")
         XCTAssertEqual(line.words.map(\.text), ["Hello ", "big ", "world"])
         XCTAssertEqual(line.words.map(\.time), [1.0, 1.5, 2.0])
@@ -45,8 +45,8 @@ final class LyricsTests: XCTestCase {
     func testACueTrackGetsItsShareTimedFromItsStart() {
         let lyrics = Lyrics.parse("[00:10.00]one\n[01:00.00]two\n[01:30.00]three\n[02:00.00]four")
         let clipped = lyrics.clipped(from: 60, to: 120)
-        XCTAssertEqual(clipped.lines.map(\.text), ["two", "three"])
-        XCTAssertEqual(clipped.lines.map(\.time), [0, 30])
+        XCTAssertEqual(clipped.texts, ["two", "three"])
+        XCTAssertEqual(clipped.timedLines.map(\.time), [0, 30])
     }
 
     func testLRCTextRoundTrips() {
@@ -64,10 +64,10 @@ final class LyricsTests: XCTestCase {
             at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/silence.flac"),
             to: file)
         try FileTags.write(["LYRICS": "From the tag"], to: file)
-        XCTAssertEqual(LyricsProvider.localLyrics(for: file)?.lines.map(\.text), ["From the tag"])
+        XCTAssertEqual(LyricsProvider.localLyrics(for: file)?.texts, ["From the tag"])
 
         try "[00:01.00]From the sidecar".write(to: LyricsProvider.sidecarURL(for: file), atomically: true, encoding: .utf8)
-        XCTAssertEqual(LyricsProvider.localLyrics(for: file)?.lines.map(\.text), ["From the sidecar"])
+        XCTAssertEqual(LyricsProvider.localLyrics(for: file)?.texts, ["From the sidecar"])
     }
 
     /// Save Lyrics to File never replaces a `.lrc` that is already there.
@@ -84,10 +84,10 @@ final class LyricsTests: XCTestCase {
     /// Jellyfin's ticks and OpenSubsonic's milliseconds become seconds; a line without a start makes the lyrics plain.
     func testServerLinesTimedOnlyWhenEveryLineHasAStart() throws {
         let jellyfin = try JSONDecoder().decode(JellyfinLyricsDTO.self, from: Data(#"{"Lyrics":[{"Text":"a","Start":15000000},{"Text":"b","Start":30000000}]}"#.utf8))
-        XCTAssertEqual(jellyfin.lyrics?.lines.map(\.time), [1.5, 3])
+        XCTAssertEqual(jellyfin.lyrics?.timedLines.map(\.time), [1.5, 3])
         let subsonic = try JSONDecoder().decode(SubsonicStructuredLyricsResponse.self, from: Data(
             #"{"lyricsList":{"structuredLyrics":[{"synced":false,"line":[{"value":"plain"}]},{"synced":true,"line":[{"start":2500,"value":"x"}]}]}}"#.utf8))
-        XCTAssertEqual(subsonic.lyrics?.lines.map(\.time), [2.5])
+        XCTAssertEqual(subsonic.lyrics?.timedLines.map(\.time), [2.5])
         XCTAssertEqual(Lyrics(serverLines: [(1, "a"), (nil, "b")])?.isSynced, false)
         XCTAssertNil(Lyrics(serverLines: [(nil, "")]))
     }
@@ -98,7 +98,7 @@ final class LyricsTests: XCTestCase {
         {"MediaStreams":[{"Type":"Audio","Codec":"flac"},{"Type":"EmbeddedImage"},
          {"Type":"Subtitle","Codec":"text","Title":"Lyrics","Extradata":"[Verse 1]\nKarma police"}]}
         """#.utf8))
-        XCTAssertEqual(item.lyrics?.lines.map(\.text), ["[Verse 1]", "Karma police"])
+        XCTAssertEqual(item.lyrics?.texts, ["[Verse 1]", "Karma police"])
         XCTAssertNil(try JSONDecoder().decode(EmbyLyricsItemDTO.self, from: Data(#"{"MediaStreams":[{"Type":"Audio"}]}"#.utf8)).lyrics)
     }
 }

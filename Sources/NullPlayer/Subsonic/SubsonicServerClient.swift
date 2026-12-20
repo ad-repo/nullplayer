@@ -348,14 +348,15 @@ class SubsonicServerClient {
     /// that extension, classic `getLyrics`' plain text by artist and title.
     func fetchLyrics(songId: String, artist: String?, title: String) async throws -> Lyrics? {
         if let request = buildRequest(endpoint: "getLyricsBySongId", params: [URLQueryItem(name: "id", value: songId)]),
-           let response: SubsonicStructuredLyricsResponse = try? await performRequest(request) {
-            return response.lyrics
+           let response: SubsonicStructuredLyricsResponse = try? await performRequest(request),
+           let lyrics = response.lyrics {
+            return lyrics
         }
         var params = [URLQueryItem(name: "title", value: title)]
         if let artist { params.append(URLQueryItem(name: "artist", value: artist)) }
         guard let request = buildRequest(endpoint: "getLyrics", params: params) else { throw SubsonicClientError.invalidURL }
         let response: SubsonicLyricsResponse = try await performRequest(request)
-        return response.lyrics?.value.map(Lyrics.parse).flatMap { $0.lines.isEmpty ? nil : $0 }
+        return response.lyrics?.value.map(Lyrics.parse).flatMap { $0.texts.isEmpty ? nil : $0 }
     }
     
     /// Fetch album details with tracks

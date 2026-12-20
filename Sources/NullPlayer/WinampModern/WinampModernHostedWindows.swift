@@ -127,7 +127,7 @@ extension WinampModernHostedWindowID {
                           RipWindowView(frame: NSRect(x: 0, y: 0, width: 300, height: 350)))
         case .lyrics:
             return hosted("Lyrics", size: CGSize(width: 275, height: 250),
-                          minimum: CGSize(width: 250, height: 160), heightMultiplier: stack.lyrics.heightMultiplier,
+                          minimum: LyricsWindowController.minSize, heightMultiplier: stack.lyrics.heightMultiplier,
                           LyricsWindowView(frame: NSRect(x: 0, y: 0, width: 275, height: 250)))
         case .spectrum:
             return hosted("Spectrum Analyzer", size: spectrum.windowSize, minimum: spectrum.minSize,

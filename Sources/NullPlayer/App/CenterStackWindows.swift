@@ -29,6 +29,15 @@ extension WindowManager {
             }
         }
 
+        /// Whether a reflow keeps the window's content height (its title bars are added or removed
+        /// around it) instead of retargeting it.
+        var keepsContentHeightOnReflow: Bool {
+            switch self {
+            case .playlist, .waveform, .sonos, .rip, .lyrics: true
+            default: false
+            }
+        }
+
         /// The whole column below the main window, top to bottom.
         static let columnOrder: [CenterStackWindowKind] =
             [.equalizer, .playlist] + CenterStackFeature.stackOrder.map(\.kind)
