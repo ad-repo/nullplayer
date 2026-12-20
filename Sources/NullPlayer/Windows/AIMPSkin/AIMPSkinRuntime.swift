@@ -128,6 +128,9 @@ final class AIMPSkinRuntime {
     var onStateChange: (() -> Void)?
     /// The clock started (true) or stopped: the skin's meters are measured only while it runs.
     var onClockChange: ((Bool) -> Void)?
+    /// Re-reads the player's snapshot. The system clock reads its time from the snapshot, and while
+    /// the clock is stopped nothing else refreshes it as the time moves (`wakeForTimers`).
+    var refreshPlayer: (() -> Void)?
 
     /// Where the skin's scripts run: off the main thread, each job from the state the last left.
     private(set) lazy var scripts = AIMPSkinScriptScheduler(skin: skin) { [weak self] in self?.state ?? AIMPSkinState() }
@@ -379,6 +382,30 @@ final class AIMPSkinRuntime {
         return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
     }()
 
+    /// Whether a control shows the system clock (`prvSystemTime`'s time or its blink). Stopped, such
+    /// a skin wakes on each half second to redraw it (`nextClockDue`).
+    lazy var showsClock: Bool = {
+        func reads(_ control: AIMPSkinControl) -> Bool {
+            let shows = control.bindings.links.contains {
+                switch $0.read {
+                case .player(.timeOfDay), .player(.clockFlash): return true
+                default: return false
+                }
+            }
+            return shows || control.controls.contains(where: reads)
+        }
+        func holds(_ item: AIMPSkinItem) -> Bool {
+            item.controls.contains(where: reads) || item.items.contains(where: holds)
+        }
+        return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
+    }()
+
+    /// The next half-second edge after `now` while a clock is shown: its colons blink on each edge
+    /// (`Flashing` is the even half second, `AIMPSkinHostState`), and its time moves with the snapshot.
+    func nextClockDue(after now: Double) -> Double? {
+        showsClock ? (floor(now * 2) + 1) / 2 : nil
+    }
+
     /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
     /// or covered by other windows draws nothing, runs no scripts and measures no levels.
     func updateClock() {
@@ -395,7 +422,7 @@ final class AIMPSkinRuntime {
         guard wanted != (clock != nil) || (wanted && interval != clockInterval) else {
             // Stopped and seen again with a skin timer running but no wake armed (it came due while
             // every window was hidden, which arms none): one tick runs it and arms the next.
-            if !wanted, seen, timerWake == nil, nextTimerDue() != nil { scheduleTick() }
+            if !wanted, seen, timerWake == nil, nextTimerDue() != nil || showsClock { scheduleTick() }
             // Every window hidden or covered: a wake armed while one was seen is dropped.
             if !views.contains(where: \.isSeen) {
                 timerWake?.invalidate()
@@ -464,18 +491,22 @@ final class AIMPSkinRuntime {
 
     /// While the clock is stopped (nothing playing), the skin's timers still run, as AIMP's do: a
     /// tick when the next one is due, at most ten a second. Soot's volume ring shows on a volume
-    /// change and its 2.1-s timer hides it; stopped, it stayed. `late`: how long the frame's scripts
-    /// took to land after `now` was read, taken off the wait so the timer fires when it is due.
+    /// change and its 2.1-s timer hides it; stopped, it stayed. A shown system clock also wakes it on
+    /// each half second (`nextClockDue`), to move its time and blink its colons. `late`: how long the
+    /// frame's scripts took to land after `now` was read, taken off the wait so the timer fires when it is due.
     private func wakeForTimers(after now: Double, late: Double) {
         timerWake?.invalidate()
         timerWake = nil
-        guard clock == nil, let due = nextTimerDue(), views.contains(where: \.isSeen) else { return }
+        guard clock == nil, let due = [nextTimerDue(), nextClockDue(after: now)].compactMap({ $0 }).min(),
+              views.contains(where: \.isSeen) else { return }
         let delay = max(0.1, due - now - max(0, late))
         let wake = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.clock == nil else { return }
                 self.timerWake = nil
-                self.tick(woken: true)
+                // A clock's wake redraws the deck even when no script changed: its colons blink.
+                if self.showsClock { self.refreshPlayer?() }
+                self.tick(woken: !self.showsClock)
             }
         }
         RunLoop.main.add(wake, forMode: .common)
