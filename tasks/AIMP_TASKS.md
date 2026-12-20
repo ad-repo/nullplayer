@@ -38,15 +38,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
     wide), the credits cut to "Icons by ico…". **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
-128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
-    player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
-    (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
-    (`prvSystemTime.Flashing`, which blinks twice a second while playing, A114) stop blinking. A
-    sleep timer's countdown does tick while stopped, since `SleepTimerManager` posts a change every
-    second. Running the 30 fps clock for it was tried and dropped: it runs every skin script and
-    meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
-    AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
-    twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
 130. **`CurrentValue` in a link's `Expression` reads as nothing** (left by the Flo 4K Mode 2 and slip
     fix, 2026-12-14). 28 expressions in 17 installed skins read it (Flo 4K's `currentvalue+1`, Pioneer
     RT-707's and RT-909's `currentvalue+value`, Telos, Dark v1.7, A4, Soot…); `AIMPSkinExpression`
