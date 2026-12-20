@@ -393,8 +393,8 @@ extension SkinnedSurfaceStyle {
 extension SkinnedSurfaceStyle {
     /// The commonest opaque colour of `image` inside `rect` (image pixels, top-left), or of all of it.
     /// Bucketed at 4 bits a channel rather than averaged: an average of dark chrome and a bright
-    /// display is a grey the skin never drew. Audion takes a face's colours with it, AIMP a list's
-    /// background picture's.
+    /// display is a grey the skin never drew. Audion takes a face's colours with it, AIMP the drawn
+    /// playlist's.
     static func dominantColor(of image: CGImage, in rect: CGRect? = nil) -> NSColor? {
         let source = rect.flatMap { image.cropping(to: $0) } ?? image
         let side = 32

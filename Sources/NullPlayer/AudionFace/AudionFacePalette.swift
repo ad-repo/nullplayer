@@ -26,9 +26,7 @@ enum AudionFacePalette {
         else { return neutralRoles }
         let display = displayed(face.album) ?? displayed(face.artist)
         let body = SkinnedSurfaceStyle.dominantColor(of: drawn)
-        let ground = display.flatMap {
-            SkinnedSurfaceStyle.dominantColor(of: drawn, in: CGRect(x: $0.rect.x, y: $0.rect.y, width: $0.rect.width, height: $0.rect.height))
-        } ?? body
+        let ground = display.flatMap { SkinnedSurfaceStyle.dominantColor(of: drawn, in: $0.rect.cgRect) } ?? body
             ?? neutralRoles.background
         let text = display.flatMap { NSColor(cgColor: $0.color) } ?? neutralRoles.text
         let current = (displayed(face.artist) ?? display).flatMap { NSColor(cgColor: $0.color) }

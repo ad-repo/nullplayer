@@ -17,10 +17,17 @@ final class AIMPSkinLibraryHost {
     private weak var holder: AIMPSkinMainView?
     private var style: SkinnedSurfaceStyle?
     /// The style for lists that name no colours: the skin's palette (`AIMPSkinPalette`).
-    var fallbackStyle: SkinnedSurfaceStyle
+    private(set) var fallbackStyle: SkinnedSurfaceStyle
 
     init(fallbackStyle: SkinnedSurfaceStyle) {
         self.fallbackStyle = fallbackStyle
+    }
+
+    /// The skin's palette moved: the browser where it is re-reads its lists in it. Without a holder
+    /// nothing is re-applied, and the next `libraryArea` reads the new style.
+    func updateFallbackStyle(_ style: SkinnedSurfaceStyle) {
+        fallbackStyle = style
+        holder?.reportLibraryArea()
     }
 
     /// The browser, while one is made.

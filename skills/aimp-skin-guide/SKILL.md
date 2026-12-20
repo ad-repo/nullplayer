@@ -169,6 +169,15 @@ posts `.hostedSurfaceStyleDidChange` when the style changes: at a skin's first f
 after a script repoints its theme's colour links (Soot's light and dark). A skin with no lists keeps
 `AIMPSkinPalette.neutral`, AIMP's grey with its orange accent.
 
+What an AIMP palette change writes, per `.hostedSurfaceStyleDidChange` consumer (audited, not gated):
+- `AuxiliarySurfaceView`: relayout and repaint, AIMP is in its family list;
+- `WindowManager.handleHostedSurfaceStyleDidChange`: the Spectrum window's vis_classic default, once per
+  skin identity (`VisClassicProfileMatcher`), so a theme switch in one skin writes nothing new;
+- `SkinEffectsSurfaceView`: `CavaSettings.setSkinDefaultColors`, in memory only; a user's chosen Cava
+  scheme still wins (`hasCustomColors`), and the vis_classic profile reloads only if it differs from the last pick;
+- `HostedWindowBorderLayout`: re-runs its idempotent frame pass over the hosted windows (no donor border for AIMP);
+- Peppy Meter, Art, Audio Analysis, Playlist, EQ, Library browser: relayout or repaint only.
+
 Shared behaviours AIMP does not run, on purpose:
 - `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
   visibility, size and the visual mode as they change, so nothing is left to flush on quit;

@@ -37,7 +37,7 @@ enum AIMPSkinPalette {
         if playlist == nil, library == nil { return neutral }
         let lists = library?.resolved(flow.visibleColor)
         let rows = playlist.map { $0.looks.focused }
-        func own(_ argb: UInt32?) -> NSColor? { AIMPSkinColor.visible(argb: argb).map { NSColor(cgColor: AIMPSkinText.color($0)) ?? .black } }
+        func own(_ argb: UInt32?) -> NSColor? { AIMPSkinColor.visible(argb: argb).flatMap { NSColor(cgColor: AIMPSkinText.color($0)) } }
         let shown = drawn.flatMap { frame in
             frame.targets.first { if case .playlist = $0.kind { true } else { false } }
                 .flatMap { SkinnedSurfaceStyle.dominantColor(of: frame.image, in: frame.imageRect($0.rect)) }
