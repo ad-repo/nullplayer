@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **179**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **180**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -501,6 +501,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P4 — users never see it: code quality, tests, tooling
 
+179. **The skin's lyrics observer outlives UI teardown** (CodeRabbit's second pass on #1089,
+    2026-12-19, not acted on in that PR's one review round). `AIMPSkinMainWindowController` removes its
+    `LyricsProvider.answersForgotten` observer only in `deinit`; `ModeDependentWindow`'s contract asks
+    observers to go in `prepareForUITeardown()`, as deinit can be delayed. Between the two, Search
+    Online toggled in the Lyrics window runs `loadLyrics` on the torn-down controller and starts a
+    lookup after teardown cancelled the last one. Not seen to misbehave. **Done when** teardown removes
+    the observer and clears it, `deinit` keeping the removal as a fallback.
 16. **Structural findings from review round 3** (deferred by the owner, listed in the
     AIMP PR's description): the window layer's frame feedback,
     clock and list interaction (A3–A8, A10); the index built from a half-built copy of itself (B1);
