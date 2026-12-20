@@ -568,6 +568,14 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(decodes, 1, "the first ask decodes the picture into its budget; asking or drawing after does not again")
     }
 
+    /// A single-frame picture drawing nothing is `firstFrameDrawsNothing` (aero_style's spectrum), not
+    /// a blank first of several frames.
+    func testASingleFrameBlankPictureDrawsNothingButIsNoBlankFirstFrame() {
+        let image = Self.ase(width: 3, height: 4, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { _, _ in 0 } onDecode: {}
+        XCTAssertTrue(image.firstFrameDrawsNothing)
+        XCTAssertFalse(image.firstFrameBlank)
+    }
+
     func testBitmapsDecodeToPremultipliedTopDown() throws {
         // 2×2, 32 bits bottom-up: bottom row straight-alpha half-white, top row opaque red.
         let rows: [[UInt8]] = [[255, 255, 255, 128, 255, 255, 255, 128], [0, 0, 255, 255, 0, 0, 255, 255]]

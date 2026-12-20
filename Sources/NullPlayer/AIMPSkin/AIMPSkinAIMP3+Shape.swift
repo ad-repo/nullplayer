@@ -73,7 +73,7 @@ extension AIMPSkinAIMP3 {
         var alignment: String?
         var thumb: String?
         /// A playlist scroll bar's arrow keys.
-        var arrows: AIMPControlClass.ScrollArrows?
+        var arrows: AIMPControlClass.ScrollArrowNames?
         var digits: String?
         var indent: String?
         var interval: String?

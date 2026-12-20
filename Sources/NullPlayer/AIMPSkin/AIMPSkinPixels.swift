@@ -161,7 +161,10 @@ final class AIMPSkinPixels: @unchecked Sendable {
 
     /// What `flags` reads from the frames.
     struct Flags {
+        /// Nothing drawn in the first of several frames.
         let firstFrameBlank: Bool
+        /// Nothing drawn in the first frame, of however many: a single-frame picture too.
+        let firstFrameDrawsNothing: Bool
         let lastFrameFlat: Bool
         let lastFrameBlank: Bool
         let lastFrameGrey: Bool
@@ -188,7 +191,9 @@ final class AIMPSkinPixels: @unchecked Sendable {
     func flags() -> Flags? {
         if let known = budget.locked({ measured }) { return known }
         guard let strip = residentStrip() else { return nil }
-        let found = Flags(firstFrameBlank: strip.blank(0), lastFrameFlat: strip.lastFrameFlat, lastFrameBlank: strip.blank(strip.count - 1),
+        let firstBlank = strip.blank(0)
+        let found = Flags(firstFrameBlank: strip.count > 1 && firstBlank, firstFrameDrawsNothing: firstBlank,
+                          lastFrameFlat: strip.lastFrameFlat, lastFrameBlank: strip.count > 1 && strip.blank(strip.count - 1),
                           lastFrameGrey: strip.lastFrameGrey, pressedFrameBlank: strip.count > 2 && strip.blank(2))
         budget.locked { measured = found }
         return found
@@ -286,7 +291,7 @@ final class AIMPSkinPixels: @unchecked Sendable {
                            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         }
 
-        /// Nothing drawn in frame `index`: every alpha byte 0.
+        /// Nothing drawn in frame `index`: every alpha byte 0. Callers say whether a single frame counts.
         func blank(_ index: Int) -> Bool {
             withFrame(index) { bytes in
                 !stride(from: 3, to: bytes.count, by: 4).contains { bytes[$0] != 0 }

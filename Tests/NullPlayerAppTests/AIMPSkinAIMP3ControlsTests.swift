@@ -26,7 +26,8 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
         let skin = try Self.scrollSkin()
         guard case .control(let bar)? = skin.index.byName["PlaylistScroll"],
               case .playlistScrollBar(_, let arrows) = bar.kind else { return XCTFail("no playlist scroll bar") }
-        XCTAssertEqual(arrows, .init(up: "PlaylistScroll_down", down: "PlaylistScroll_up"))
+        XCTAssertEqual(arrows, .aimp3)
+        XCTAssertEqual(arrows?.top, "PlaylistScroll_down", "the `_down` picture stands at the top")
         let placed = try Self.placed("PlaylistScroll", in: skin)
         let rect = placed.rect
         let kinds = placed.targets.map { ($0.kind, $0.rect) }

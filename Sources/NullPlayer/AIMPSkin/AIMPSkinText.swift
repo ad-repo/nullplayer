@@ -32,12 +32,14 @@ enum AIMPSkinText {
     }
 
     /// Whether `font`, asked for bold, is a regular face Windows would embolden: one the skin ships
-    /// (not one Windows has a bold of), or a stand-in with no bold (`AIMPSkinFont.standIns`: CMD's
-    /// bold Lucida Console rows, Andale Mono here, as its catalogue screenshot draws them bold).
-    static func emboldens(_ font: CTFont, shelf: AIMPSkinFonts.Shelf?) -> Bool {
+    /// (not one Windows has a bold of), or a stand-in with no bold (`standIn`, decided where the face
+    /// was made: `AIMPSkinFont.drawn`; CMD's bold Lucida Console rows, Andale Mono here, as its catalogue
+    /// screenshot draws them bold). `shelf` is nil for a skin with no fonts of its own, which a stand-in
+    /// still is emboldened in.
+    static func emboldens(_ font: CTFont, shelf: AIMPSkinFonts.Shelf?, standIn: Bool) -> Bool {
         let family = CTFontCopyFamilyName(font) as String
         let shipped = shelf?.font(named: family) != nil && !AIMPSkinFont.windowsBold.contains(family.lowercased())
-        guard shipped || AIMPSkinFont.standIns.values.contains(where: { $0.face == family }) else { return false }
+        guard shipped || standIn else { return false }
         if CTFontGetSymbolicTraits(font).contains(.traitBold) { return false }
         let weight = (CTFontCopyTraits(font) as? [CFString: Any])?[kCTFontWeightTrait] as? CGFloat ?? 0
         return weight <= 0.2
@@ -74,7 +76,8 @@ enum AIMPSkinText {
             guard !run.isEmpty else { return }
             var face = font
             face.bold = bold
-            var ctFont = face.ctFont(on: shelf)
+            let drawn = face.drawn(on: shelf)
+            var ctFont = drawn.font
             if italic { ctFont = CTFontCreateCopyWithSymbolicTraits(ctFont, 0, nil, .traitItalic, .traitItalic) ?? ctFont }
             var attributes: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): ctFont,
@@ -86,7 +89,7 @@ enum AIMPSkinText {
             // emboldened as Windows does, by about a pixel, its outline stroked in its own colour and
             // each letter a pixel further on (iMac Dark Mod's Droid Serif header, Karo Block's
             // handwriting in AIMP 5.40).
-            if bold, Self.emboldens(ctFont, shelf: shelf) {
+            if bold, Self.emboldens(ctFont, shelf: shelf, standIn: drawn.standIn) {
                 attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = -100 / max(CTFontGetSize(ctFont), 1)
                 attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = colors.last!
                 attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = 1

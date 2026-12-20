@@ -88,19 +88,12 @@ enum AIMPSkinAIMP3 {
             }
             layouts[section.name.lowercased()] = layout
         }
-        for name in scrollArrows where ini[name, "SkinFrames"] == nil {
-            layouts[name, default: .init()].frames = scrollArrowFrames
+        // An arrow whose section names no `SkinFrames` takes the default states (`ScrollArrowNames.frames`).
+        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures where ini[name, "SkinFrames"] == nil {
+            layouts[name, default: .init()].frames = AIMPControlClass.ScrollArrowNames.frames
         }
         return layouts
     }
-
-    /// The playlist scroll bar's arrow pictures, lowercased, and their states where the skin does not
-    /// say: four side by side (normal, hot, pressed, disabled). aero_style's 70x17 `PlaylistScroll_up`,
-    /// its section empty, shows one 17-px arrow in AIMP 5.40; the `ASEIMG32` arrows of the Aero skins
-    /// beside it store four frames across, and AIMP 2's Eternal v1.0 draws the first of its 36-px
-    /// strip's four.
-    static let scrollArrows = ["playlistscroll_up", "playlistscroll_down"]
-    static let scrollArrowFrames = 4
 }
 
 extension AIMPSkinAIMP3.Layout {

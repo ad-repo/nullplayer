@@ -116,10 +116,10 @@ extension AIMPSkinLayout {
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
         if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
-        // A panel's or running line's cover, unless it is the frame shown or one its picture lacks
-        // (drawn, the last frame would cover the text: CMD's one-frame `Infobar`). Only keys place
-        // their picture other than at `rect` (`drawKey`'s own size and glyph-first), and neither is a
-        // key, so the cover lands where its picture does.
+        // A panel's or running line's cover, unless it is the frame shown or its picture has no such
+        // frame: a one-frame `Infobar` (CMD) would otherwise draw its last frame over its text. Only
+        // keys place their picture other than at `rect` (`drawKey`'s own size and glyph-first), and
+        // neither is a key, so the cover lands where its picture does.
         if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame,
            cover < image?.frameCount ?? 0 { made.cover = cover }
         return made
@@ -254,7 +254,7 @@ extension AIMPSkinLayout {
             return (.libraryArea(fill: style.fill), target(AIMPSkinList.libraryTable.rawValue, .libraryArea(style)))
         // Sized once its list or view is laid out (`withScrollBars`).
         case .playlistScrollBar, .viewScrollBar:
-            return (.scrollBar(thumb: nil, length: 0, share: nil), [])
+            return (.scrollBar(thumb: nil, length: 0, share: nil, track: rect, arrows: nil), [])
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
@@ -356,26 +356,26 @@ extension AIMPSkinLayout {
     /// before it, where `playlistRows` rows leave it.
     /// An AIMP 3.0 bar's arrow keys sit at its ends, the thumb running between them; a click on one
     /// scrolls a row.
-    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, arrows names: AIMPControlClass.ScrollArrows?, in rect: CGRect,
+    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, arrows names: AIMPControlClass.ScrollArrowNames?, in rect: CGRect,
                            playlistRows: Int, lastTop: Int?) -> (Look, [AIMPSkinTarget]) {
         let lists = flow.state.lists
         let total = flow.host.playlistIndices(matching: lists.playlistSearch).count
         let maxTop = lastTop ?? max(0, total - playlistRows)
         let picture = flow.image(thumb)
-        let arrows = names.flatMap { names in
-            flow.image(names.up).flatMap { up in flow.image(names.down).map { ScrollArrows(up: up, down: $0) } }
+        let arrows = names.flatMap { picked in
+            flow.image(picked.top).flatMap { top in flow.image(picked.foot).map { ScrollArrowPlacement(top: top, foot: $0, in: rect) } }
         }
-        let parts = arrows?.parts(of: rect) ?? (up: .null, track: rect, down: .null)
+        let track = arrows?.track ?? rect
         let top = min(max(0, lists.playlistTop), maxTop)
-        let (length, share) = Self.thumb(picture, length: parts.track.height, visible: CGFloat(playlistRows), total: CGFloat(total),
+        let (length, share) = Self.thumb(picture, length: track.height, visible: CGFloat(playlistRows), total: CGFloat(total),
                                          top: CGFloat(top), maxTop: CGFloat(maxTop))
         var targets = [AIMPSkinTarget(control: control.id, name: "PlaylistScrollBar", kind: .playlistScroll(maxTop: maxTop, thumb: length),
-                                      rect: parts.track)]
-        if arrows != nil {
-            targets += [AIMPSkinTarget(control: control.id, name: "PlaylistScrollUp", kind: .playlistStep(rows: -1, maxTop: maxTop), rect: parts.up),
-                        AIMPSkinTarget(control: control.id, name: "PlaylistScrollDown", kind: .playlistStep(rows: 1, maxTop: maxTop), rect: parts.down)]
+                                      rect: track)]
+        if let arrows {
+            targets += [AIMPSkinTarget(control: control.id, name: "PlaylistScrollUp", kind: .playlistStep(rows: -1, maxTop: maxTop), rect: arrows.topRect),
+                        AIMPSkinTarget(control: control.id, name: "PlaylistScrollDown", kind: .playlistStep(rows: 1, maxTop: maxTop), rect: arrows.footRect)]
         }
-        return (.scrollBar(thumb: picture, length: length, share: share, arrows: arrows), targets)
+        return (.scrollBar(thumb: picture, length: length, share: share, track: track, arrows: arrows), targets)
     }
 
     /// A scroll view's bar: the thumb as long as the share of the view in sight, where it is scrolled.
@@ -384,7 +384,7 @@ extension AIMPSkinLayout {
         let picture = flow.image(thumb)
         let (length, share) = Self.thumb(picture, length: rect.height, visible: scroll.visible, total: scroll.content,
                                          top: scroll.top, maxTop: scroll.maxTop)
-        return (.scrollBar(thumb: picture, length: length, share: share),
+        return (.scrollBar(thumb: picture, length: length, share: share, track: rect, arrows: nil),
                 [AIMPSkinTarget(control: control.id, name: view + "ScrollBar",
                                 kind: .viewScroll(view: view, maxTop: scroll.maxTop, thumb: length), rect: rect)])
     }
@@ -684,5 +684,25 @@ extension AIMPSkinLayout {
             gauges[id.peak(column)] = AIMPSkinGauges.Gauge(value: AIMPSkinPainter.band(column, of: spectrum.columns, in: levels), up: .infinity, down: fall,
                                                        holdSeconds: AIMPSkinPainter.peakHold)
         }
+    }
+}
+
+/// A playlist scroll bar's arrow keys, placed: each its picture at an end of the bar, the track between
+/// them, which the thumb runs over.
+struct ScrollArrowPlacement {
+    let top: AIMPSkinImage
+    let topRect: CGRect
+    let foot: AIMPSkinImage
+    let footRect: CGRect
+    let track: CGRect
+
+    /// Each arrow its picture's height (at most half the bar) at its end of `rect`.
+    init(top: AIMPSkinImage, foot: AIMPSkinImage, in rect: CGRect) {
+        let topHeight = min(top.frameSize.height, rect.height / 2), footHeight = min(foot.frameSize.height, rect.height / 2)
+        self.top = top
+        self.foot = foot
+        topRect = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: topHeight)
+        footRect = CGRect(x: rect.minX, y: rect.maxY - footHeight, width: rect.width, height: footHeight)
+        track = CGRect(x: rect.minX, y: rect.minY + topHeight, width: rect.width, height: rect.height - topHeight - footHeight)
     }
 }

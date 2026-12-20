@@ -284,9 +284,7 @@ extension AIMPSkinAIMP3.Shape {
         scroll.picture = "PlaylistScroll"
         scroll.links = [.init(source: "Playlist", pin: "Position", target: "Action")]
         if picture("PlaylistScroll_thumb") != nil { scroll.thumb = "PlaylistScroll_thumb" }
-        if picture("PlaylistScroll_up") != nil, picture("PlaylistScroll_down") != nil {
-            scroll.arrows = .init(up: "PlaylistScroll_down", down: "PlaylistScroll_up")
-        }
+        if AIMPControlClass.ScrollArrowNames.aimp3.pictures.allSatisfy({ picture($0) != nil }) { scroll.arrows = .aimp3 }
         return specs + [list, scroll]
     }
 

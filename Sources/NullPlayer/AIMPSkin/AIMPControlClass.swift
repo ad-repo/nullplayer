@@ -48,7 +48,7 @@ enum AIMPControlClass: Sendable {
     case libraryTree(AIMPSkinControl.Library)
     case libraryTable(AIMPSkinControl.Library)
     /// A scroll bar bound to the playlist, its `SkinThumb`, and an AIMP 3.0 bar's arrow keys.
-    case playlistScrollBar(thumb: String?, arrows: ScrollArrows? = nil)
+    case playlistScrollBar(thumb: String?, arrows: ScrollArrowNames? = nil)
     /// A scroll bar bound to a scroll view's `ScrollBarVert` (M5's skin settings).
     case viewScrollBar(view: String, thumb: String?)
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
@@ -198,12 +198,21 @@ enum AIMPControlClass: Sendable {
 }
 
 extension AIMPControlClass {
-    /// An AIMP 3.0 playlist scroll bar's arrow keys, by picture: `up` at the bar's top, `down` at
-    /// its foot, the track between. AIMP 5.40 draws aero_style's `PlaylistScroll_down` (its ▲) at
-    /// the top and `PlaylistScroll_up` (▼) at the foot, and Light WMP12 Aero's pictures are named
-    /// the same way round, so `up` is the `_down` picture.
-    struct ScrollArrows: Equatable, Sendable {
-        let up: String
-        let down: String
+    /// An AIMP 3.0 playlist scroll bar's arrow keys, by picture name: `top` is drawn at the bar's top,
+    /// `foot` at its foot, the track between. AIMP 5.40 draws aero_style's `PlaylistScroll_down` (its ▲)
+    /// at the top and `PlaylistScroll_up` (▼) at the foot, and Light WMP12 Aero's pictures are named
+    /// the same way round, so `top` is the `_down` picture.
+    struct ScrollArrowNames: Equatable, Sendable {
+        let top: String
+        let foot: String
+
+        static let aimp3 = ScrollArrowNames(top: "PlaylistScroll_down", foot: "PlaylistScroll_up")
+        /// The pictures' names as `AIMPSkin` files them (lowercased).
+        var pictures: [String] { [top.lowercased(), foot.lowercased()] }
+        /// The states an arrow picture holds where its skin does not say: four side by side (normal,
+        /// hot, pressed, disabled). aero_style's 70x17 `PlaylistScroll_up`, its section empty, shows one
+        /// 17-px arrow in AIMP 5.40; the `ASEIMG32` arrows of the Aero skins beside it store four frames
+        /// across, and AIMP 2's Eternal v1.0 draws the first of its 36-px strip's four.
+        static let frames = 4
     }
 }

@@ -42,11 +42,19 @@ final class AIMPSkinFontStandInTests: XCTestCase {
         XCTAssertEqual(CTFontCopyFamilyName(console) as String, "Andale Mono")
         XCTAssertEqual(CTFontGetSize(console), 13)
         XCTAssertTrue(CTFontGetSymbolicTraits(console).contains(.traitMonoSpace))
-        let bold = AIMPSkinFont(name: "Lucida Console", height: 13, bold: true, color: 0xFFFF_FFFF).ctFont(on: nil)
-        XCTAssertTrue(AIMPSkinText.emboldens(bold, shelf: nil), "Andale Mono has no bold: emboldened as Windows does")
-        let unknown = AIMPSkinFont(name: "No Such Face", height: 13, bold: false, color: 0xFFFF_FFFF).ctFont(on: nil)
-        XCTAssertFalse(CTFontGetSymbolicTraits(unknown).contains(.traitMonoSpace))
-        XCTAssertFalse(AIMPSkinText.emboldens(unknown, shelf: nil), "the system face has a bold of its own")
+        let bold = AIMPSkinFont(name: "Lucida Console", height: 13, bold: true, color: 0xFFFF_FFFF).drawn(on: nil)
+        XCTAssertTrue(bold.standIn)
+        XCTAssertTrue(AIMPSkinText.emboldens(bold.font, shelf: nil, standIn: bold.standIn), "Andale Mono has no bold: emboldened as Windows does")
+        let unknown = AIMPSkinFont(name: "No Such Face", height: 13, bold: false, color: 0xFFFF_FFFF).drawn(on: nil)
+        XCTAssertFalse(unknown.standIn)
+        XCTAssertFalse(CTFontGetSymbolicTraits(unknown.font).contains(.traitMonoSpace))
+        XCTAssertFalse(AIMPSkinText.emboldens(unknown.font, shelf: nil, standIn: unknown.standIn), "the system face has a bold of its own")
+    }
+
+    /// Only a name a stand-in answers is a stand-in: a skin naming Andale Mono itself gets no
+    /// emboldening for being that face's family.
+    func testANamedFaceIsNotAStandInByItsFamily() {
+        XCTAssertFalse(AIMPSkinFont(name: "Andale Mono", height: 13, bold: true, color: 0).drawn(on: nil).standIn)
     }
 
     /// A height draws as small as it asks: 7themes' 1-px `ButtonMenu` caption over its logo, which
@@ -54,5 +62,6 @@ final class AIMPSkinFontStandInTests: XCTestCase {
     func testAFontAsSmallAsItAsks() {
         XCTAssertEqual(CTFontGetSize(AIMPSkinFont(name: "Tahoma", height: 1, bold: false, color: 0).ctFont(on: nil)), 1)
         XCTAssertEqual(CTFontGetSize(AIMPSkinFont(name: "Tahoma", height: 0, bold: false, color: 0).ctFont(on: nil)), 8)
+        XCTAssertEqual(CTFontGetSize(AIMPSkinFont(name: "Tahoma", height: -5, bold: false, color: 0).ctFont(on: nil)), 1, "a negative height draws as 1")
     }
 }

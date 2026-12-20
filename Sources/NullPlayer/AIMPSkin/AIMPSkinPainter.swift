@@ -196,17 +196,15 @@ final class AIMPSkinPainter {
         case .libraryArea(let fill):
             paint(image, in: rect)
             canvas.fill(rect, argb: fill)
-        case .scrollBar(let thumb, let length, let share, let arrows):
+        case .scrollBar(let thumb, let length, let share, let track, let arrows):
             // The track under the whole bar, the arrow keys over its ends: CMD's track picture has
             // arrows of its own there, which AIMP 5.40 shows once each.
-            let parts = arrows?.parts(of: rect) ?? (up: .null, track: rect, down: .null)
             paint(image, in: rect)
             if let arrows {
-                paint(arrows.up, in: parts.up)
-                paint(arrows.down, in: parts.down)
+                paint(arrows.top, in: arrows.topRect)
+                paint(arrows.foot, in: arrows.footRect)
             }
             guard let thumb, let share else { return }
-            let track = parts.track
             paint(thumb, in: CGRect(x: track.minX, y: track.minY + ((track.height - length) * share).rounded(), width: track.width, height: length))
         case .search(let text, let font, let fill, let hint):
             // The search typed so far over its box (while the window's field types over it, the field shows it).

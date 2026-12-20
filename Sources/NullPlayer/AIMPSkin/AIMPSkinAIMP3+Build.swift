@@ -83,12 +83,8 @@ extension AIMPSkinAIMP3 {
         }
 
         private func kind(_ spec: Spec, bindings: AIMPSkinBindings) -> AIMPControlClass {
-            // A running line's second frame lies over its text: 220V AIO's `Infobar` fades the line
-            // out before its green lamp and at its right end, as its catalogue screenshot from AIMP
-            // shows (the layout keeps a cover only where the picture has that frame).
-            func keyed(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass.Key {
-                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState,
-                      coverFrame: role == .runningLine ? 1 : nil)
+            func keyed(_ role: AIMPControlClass.Key.Role, coverFrame: Int? = nil) -> AIMPControlClass.Key {
+                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState, coverFrame: coverFrame)
             }
             func key(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass { .key(keyed(role)) }
             func slider(seek: Bool) -> AIMPControlClass {
@@ -102,7 +98,10 @@ extension AIMPSkinAIMP3 {
             case .button: return key(.button)
             case .toggle: return key(.switch)
             case .textDisplay: return key(.textDisplay)
-            case .runningLine: return key(.runningLine)
+            // A running line's second frame lies over its text: 220V AIO's `Infobar` fades the line
+            // out before its green lamp and at its right end, as its catalogue screenshot from AIMP
+            // shows (the layout keeps a cover only where the picture has that frame).
+            case .runningLine: return .key(keyed(.runningLine, coverFrame: 1))
             case .timeDisplay: return .time(digits)
             case .digitsDisplay: return .digits(digits)
             case .seekBar: return slider(seek: true)
