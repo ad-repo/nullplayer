@@ -14,13 +14,15 @@ enum SoniqueSkinAudioEngineHost {
         state.shuffle = engine.shuffleEnabled
         state.repeatAll = engine.repeatEnabled
         state.volume = Double(engine.volume)
-        let elapsed = finite(engine.currentTime), duration = finite(engine.duration)
+        let elapsed = finite(engine.currentTime), duration = finite(seekableDuration(engine))
         state.elapsedSeconds = Int(elapsed)
         state.elapsedHundredths = Int(elapsed * 100) % 100
+        state.duration = duration
         state.songProgress = duration > 0 ? elapsed / duration : 0
         // ponytail: by track count, not playlist time as Sonique's ring is; sum durations if it matters.
         let count = engine.playlist.count
         state.trackNumber = engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0
+        state.trackID = engine.currentTrack?.id
         state.listProgress = count > 0 && engine.currentIndex >= 0 ? (Double(engine.currentIndex) + state.songProgress) / Double(count) : 0
         state.title = engine.currentTrack.map { track in
             [track.artist, track.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
@@ -36,15 +38,28 @@ enum SoniqueSkinAudioEngineHost {
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):
-    /// volume, and each EQ band across ±12 dB. The drawer's amp, balance and pitch knobs only show
-    /// the engine's values (Amendment 4).
+    /// volume, each EQ band across ±12 dB, and the shuttle's seek to its share of the track (on
+    /// release). The drawer's amp, balance and pitch knobs only show the engine's values (Amendment 4).
     static func setDial(_ control: SoniqueSkinControl, to value: Double, _ engine: AudioEngine) {
         let v = min(1, max(0, value))
         switch control {
         case .volume: engine.volume = Float(v)
+        case .shuttle:
+            if let time = seekTime(for: v, duration: seekableDuration(engine)) { engine.seek(to: time) }
         case .eqSlider(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }
+    }
+
+    /// The length the shuttle seeks through: none with no track loaded. A stream that failed mid-way
+    /// clears `currentTrack` but keeps its library entry, so `engine.duration` stays positive.
+    private static func seekableDuration(_ engine: AudioEngine) -> TimeInterval {
+        engine.currentTrack == nil ? 0 : engine.duration
+    }
+
+    /// The time a shuttle turned to `value` (0–1) seeks to, or nil with no length to seek through.
+    static func seekTime(for value: Double, duration: TimeInterval) -> TimeInterval? {
+        duration > 0 ? value * duration : nil
     }
 
     /// Octaves of playback speed across the pitch knob's drawing: 0.25× to 4×.

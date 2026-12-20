@@ -262,6 +262,7 @@ final class SoniqueSkinMainView: NSView {
                 onDial?(control, value)
             } else if let value = state.host.dial(control) {
                 knobDrag = (control, event.locationInWindow, value)
+                if control == .shuttle { state.shuttleTurn = value }
             }
             return
         }
@@ -278,9 +279,13 @@ final class SoniqueSkinMainView: NSView {
             return
         }
         if let knobDrag {
+            // A press the skin, a mode or a track change let go of ends its drag: it must not turn again.
+            guard state.pressed == knobDrag.control else { self.knobDrag = nil; return }
             // Up or right turns clockwise (help `02.htm` § *Using Knobs*); 150 points spans the knob.
             let dx = event.locationInWindow.x - knobDrag.start.x, dy = event.locationInWindow.y - knobDrag.start.y
-            onDial?(knobDrag.control, min(1, max(0, knobDrag.value + Double(dx + dy) / 150)))
+            let value = min(1, max(0, knobDrag.value + Double(dx + dy) / 150))
+            // The shuttle holds its value until release, when it seeks once (`mouseUp`).
+            if knobDrag.control == .shuttle { state.shuttleTurn = value } else { onDial?(knobDrag.control, value) }
             return
         }
         drag.move(event)
@@ -288,9 +293,13 @@ final class SoniqueSkinMainView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         drag.end(event)
+        let held = knobDrag
         knobDrag = nil
         guard let pressed = state.pressed else { return }
         state.pressed = nil
+        // A shuttle pressed and let go without turning seeks nowhere.
+        if pressed == .shuttle, let turn = state.shuttleTurn, turn != held?.value { onDial?(.shuttle, turn) }
+        state.shuttleTurn = nil
         guard state.host.dial(pressed) == nil, hit(event).control == pressed else { return }
         onCommand?(pressed)
     }

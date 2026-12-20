@@ -71,6 +71,54 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertEqual(closed.canvas.bottom, 30 + 50 + 60)
     }
 
+    /// The shuttle seeks (issue #1059): a knob drag from where the track is. While held its strip
+    /// shows the drag's value; on release the scene is back at rest. With no length it has no value.
+    func testTheShuttleTurnsWhileHeldAndRestsOnRelease() throws {
+        XCTAssertNil(SoniqueSkinHostState().dial(.shuttle))
+        let host = SoniqueSkinHostState(songProgress: 0.5, duration: 200)
+        XCTAssertEqual(host.dial(.shuttle), 0.5)
+        let pixels = { (pressed: SoniqueSkinControl?, turn: Double?) throws -> Data in
+            let state = SoniqueSkinScene.State(mode: .mid, host: host, pressed: pressed, shuttleTurn: turn)
+            return try XCTUnwrap(SoniqueSkinRenderer.render(SoniqueSkinScene(skin: .defaultSkin, state: state))?
+                .dataProvider?.data as Data?)
+        }
+        XCTAssertNotEqual(try pixels(.shuttle, 0.5), try pixels(nil, nil))
+        XCTAssertNotEqual(try pixels(.shuttle, 0.5), try pixels(.shuttle, 0.75))
+        XCTAssertEqual(try pixels(nil, nil), try pixels(.volume, nil))
+    }
+
+    /// A shuttle turned to its share of the track seeks to that time; with no length there is none.
+    @MainActor
+    func testTheShuttleSeeksToItsShareOfTheTrack() {
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.seekTime(for: 0.25, duration: 200), 50)
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.seekTime(for: 1, duration: 200), 200)
+        XCTAssertNil(SoniqueSkinAudioEngineHost.seekTime(for: 0.5, duration: 0))
+    }
+
+    /// A track change while the shuttle is held lets go of it, so its turn never seeks the next track.
+    func testATrackChangeLetsGoOfAHeldShuttle() {
+        var old = SoniqueSkinScene.State(mode: .mid, host: SoniqueSkinHostState(duration: 200), pressed: .shuttle, shuttleTurn: 0.5)
+        old.host.trackNumber = 1
+        var next = old
+        next.host.trackNumber = 2
+        next.settle(after: old)
+        XCTAssertNil(next.pressed)
+        XCTAssertNil(next.shuttleTurn)
+    }
+
+    /// A different track at the same playlist index (the current track removed, its successor loaded
+    /// into the same slot) is still a new track, so a held shuttle lets go of it.
+    func testAReplacementAtTheSameIndexLetsGoOfAHeldShuttle() {
+        var old = SoniqueSkinScene.State(mode: .mid, host: SoniqueSkinHostState(duration: 200), pressed: .shuttle, shuttleTurn: 0.5)
+        old.host.trackNumber = 1
+        old.host.trackID = UUID()
+        var next = old
+        next.host.trackID = UUID()
+        next.settle(after: old)
+        XCTAssertNil(next.pressed)
+        XCTAssertNil(next.shuttleTurn)
+    }
+
     /// Every key the renderer builds at run time (`NAV_` + a lit state, a knob's `_width`, a ball's
     /// `MSM_` position) is read through `SoniqueSkinSettings.int`, which traps on an unknown one. The
     /// oracle sweep draws only the stopped state, so this draws every press in every play state.
