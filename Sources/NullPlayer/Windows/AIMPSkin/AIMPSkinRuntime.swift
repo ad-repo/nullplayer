@@ -384,7 +384,7 @@ final class AIMPSkinRuntime {
 
     /// Whether a window shows the system clock (`AIMPSkinControl.showsClock`); stopped, such a skin
     /// wakes on each half second to redraw it (`nextClockDue`).
-    lazy var showsClock: Bool = skin.index.controls.contains { $0.showsClock }
+    lazy var showsClock: Bool = skin.index.controls.contains { $0.showsClock(in: skin.index) }
 
     /// The next half-second edge after `now` while a clock is shown: its colons blink on each edge
     /// (`Flashing` is the even half second, `AIMPSkinHostState`), and its time moves with the snapshot.

@@ -38,6 +38,40 @@ final class AIMPSkinStoppedClockTests: XCTestCase {
         XCTAssertFalse(AIMPSkinRuntime(skin: try Self.deck(titleOnly), player: .probe).showsClock)
     }
 
+    /// A running line with no `DisplayValue` binding scrolls its `Template` (here the clock), though
+    /// its caption is what the display keeps.
+    @MainActor func testARunningLineTemplateReadingTheClockWakesTheStoppedDeck() throws {
+        let line = #"<control class="RunningLine" name="Line"><properties><property name="Caption" value="Label"/><property name="Template" value="%TC"/></properties></control>"#
+        XCTAssertTrue(AIMPSkinRuntime(skin: try Self.deck(line), player: .probe).showsClock)
+    }
+
+    /// A display bound to a concatenator's `Result` shows what the chain behind it reads: a `%TC` in an
+    /// inner provider's template, or an input bound to the clock, at any depth. A chain reading only
+    /// the title does not wake.
+    @MainActor func testAClockReadThroughAConcatenatorChainWakesTheStoppedDeck() throws {
+        let clock = #"<link Source="prvSystemTime" SourcePin="Time" TargetPin="Value1"/>"#
+        func wakes(innerLinks: String = "", innerTemplate: String = "%TextValue1", outerLinks: String = "") throws -> Bool {
+            let providers = """
+            <providers>
+              <provider name="Inner" class="StringOperatorConcatenator"><properties><property name="Bindings">\(innerLinks)</property><property name="Expression" value="\(innerTemplate)"/></properties></provider>
+              <provider name="Outer" class="StringOperatorConcatenator"><properties><property name="Bindings"><link Source="Inner" SourcePin="Result" TargetPin="Value1"/>\(outerLinks)</property><property name="Expression" value="[%TextValue1]"/></properties></provider>
+            </providers>
+            """
+            let control = #"<control class="TextDisplay" name="Title"><properties><property name="Bindings"><link Source="Outer" SourcePin="Result" TargetPin="DisplayValue"/></property></properties></control>"#
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,20"/></properties>
+              <controls>\(control)</controls>
+            </item></items></layout>
+            """, schema: providers)
+            return AIMPSkinRuntime(skin: skin, player: .probe).showsClock
+        }
+        XCTAssertTrue(try wakes(innerTemplate: "%TC"), "a static clock in an inner template")
+        XCTAssertTrue(try wakes(innerLinks: clock), "an inner input bound to the clock")
+        XCTAssertTrue(try wakes(outerLinks: clock.replacingOccurrences(of: "Value1", with: "Value2")), "an immediate input bound to the clock")
+        XCTAssertFalse(try wakes(innerTemplate: "%T"), "a title-only chain")
+    }
+
     @MainActor private static func deck(_ control: String) throws -> AIMPSkin {
         try AIMPSkinScriptTests.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
