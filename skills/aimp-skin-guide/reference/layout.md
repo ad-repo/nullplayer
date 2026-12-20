@@ -501,7 +501,9 @@ tick and filled square): every track plays in NullPlayer. A group's header light
 `HeaderBackgroundColors` `Selected` (by focus `SelectedFocused`, `SelectedInactive`) while every
 row of its group is selected (4X's orange "test", Soot's grey). A skin that indents its rows
 lights a row whole, its switch inside it (Soot); one that does not, from its text (4X).
-`HeaderExpandButtonPosition` `ebpRight` takes no room before the switch.
+`HeaderExpandButtonPosition` `ebpRight` draws the expand button at the header's right, its totals
+ending clear of it, and takes no room before the switch (AIMPify in AIMP 5.40: "1 / 1:00" then the
+button; 105 installed skins ask for it, counted in the load gate's run 2026-12-20).
 A `TabControl` on the library's `DataSources` captions its one tab "Local files", as AIMP 5.40
 names Soot's first source.
 

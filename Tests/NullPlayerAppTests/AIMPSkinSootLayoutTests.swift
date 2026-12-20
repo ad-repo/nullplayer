@@ -62,6 +62,26 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         XCTAssertEqual(frame.namedRects["Panel"], CGRect(x: 0, y: 150, width: 300, height: 50), "50 high, its foot on the 0-px item's")
     }
 
+    /// The library browser covers the lists' union where they lie together (a narrow tree beside its
+    /// table), and the largest list alone where they lie apart (Soot's tree down the left, its table
+    /// top right over its playlist): the union would cover the playlist.
+    func testTheLibraryBrowserCoversTheListsTogetherOrTheLargestApart() throws {
+        func area(_ tree: String, _ table: String) throws -> CGRect? {
+            let control = { (link: String, place: String) in
+                #"<control link="\#(link)"><properties><property name="PlaceInfo" anchors="1,1,0,0" \#(place)/></properties></control>"#
+            }
+            let main = Self.layout(#"<item class="LayoutContainer" name="Lists"><properties><property name="Alignment" value="laClient"/></properties><controls>"#
+                                   + control("MLGroupingTree", tree) + control("MLTable", table) + "</controls></item>")
+            let skin = try AIMPSkinScriptTests.skin(form: main)
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 300, height: 200), host: AIMPSkinHostState(), state: AIMPSkinState()))
+            return AIMPSkinFrameScheduler.Feedback(frame, index: skin.index).libraryArea?.rect
+        }
+        XCTAssertEqual(try area(#"margins="0,0,0,0" Size="60,200""#, #"margins="60,0,0,0" Size="240,200""#),
+                       CGRect(x: 0, y: 0, width: 300, height: 200), "side by side: both")
+        XCTAssertEqual(try area(#"margins="0,0,0,0" Size="80,200""#, #"margins="80,0,0,0" Size="220,100""#),
+                       CGRect(x: 80, y: 0, width: 220, height: 100), "apart, the playlist's corner between: the table alone")
+    }
+
     /// A file's text read as a value is the number it spells, else 1 while there is any: Soot's
     /// two-line title shows while the track has an artist, its one-line title on `Value = ''`.
     func testAFilesTextReadAsAValue() throws {

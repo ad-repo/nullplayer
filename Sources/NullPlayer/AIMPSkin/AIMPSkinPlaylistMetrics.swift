@@ -39,10 +39,10 @@ struct AIMPSkinPlaylistMetrics: Equatable {
     }
 
     /// The middle of a row's title line, the row at `top`, its title font `line` tall.
-    static func titleMiddle(top: CGFloat, line: CGFloat, above: CGFloat = above) -> CGFloat { top + above + line / 2 }
+    static func titleMiddle(top: CGFloat, line: CGFloat, above: CGFloat = AIMPSkinPlaylistMetrics.above) -> CGFloat { top + above + line / 2 }
 
     /// The middle of its details line, under the title.
-    static func detailsMiddle(top: CGFloat, line: CGFloat, detail: CGFloat, above: CGFloat = above) -> CGFloat {
+    static func detailsMiddle(top: CGFloat, line: CGFloat, detail: CGFloat, above: CGFloat = AIMPSkinPlaylistMetrics.above) -> CGFloat {
         top + above + line + between + detail / 2
     }
 }

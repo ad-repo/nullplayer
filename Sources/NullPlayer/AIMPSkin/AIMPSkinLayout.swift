@@ -520,8 +520,9 @@ final class AIMPSkinLayout {
     /// (`hiddenByDocking`). Either still counts what it holds, as any item: leaving a playlist's
     /// undocked-only bars out whole, with what they hold, shrank 18 playlist windows.
     private func stripRoom(_ item: AIMPSkinItem) -> CGSize {
-        guard isStrip(item), !item.layout.autoHide, !hiddenByDocking(item) else { return .zero }
-        return item.layout.room.project(size(item))
+        let laid = layout(of: item)
+        guard isStrip(item), !laid.autoHide, !hiddenByDocking(item) else { return .zero }
+        return laid.room.project(size(item))
     }
 
     /// `item`'s size as `measure` asks, measured once a frame.
@@ -771,11 +772,12 @@ final class AIMPSkinLayout {
     /// NullPlayer left the deck's player blank below 800. Clients with a threshold and no binding
     /// (Soot's triggers) and bound side panels (Soot's pills dock left and right) keep it.
     func autoHides(_ item: AIMPSkinItem, in rect: CGRect, row: Bool) -> Bool {
-        guard item.layout.autoHide else { return false }
-        let across = item.layout.room == .across || (item.layout.room == .shares && row)
+        let laid = layout(of: item)
+        guard laid.autoHide else { return false }
+        let across = laid.room == .across || (laid.room == .shares && row)
         let room = across ? rect.width : rect.height
         // At the threshold a script set (Soot's all-in-one tab column, 500 px), else the skin's.
-        if let threshold = layout(of: item).autoHideThreshold {
+        if let threshold = laid.autoHideThreshold {
             return !item.decidesOwnVisibility && Double(room) < threshold
         }
         let size = size(item)

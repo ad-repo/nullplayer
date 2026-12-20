@@ -63,11 +63,11 @@ extension AIMPSkinPainter {
     private func drawGroupedRows(_ style: AIMPSkinControl.Playlist, rows: AIMPSkinLayout.Rows, shown: [Int],
                                  headers: [Int: AIMPSkinLayout.GroupHeader], in rect: CGRect) {
         let drawn = { (name: String?) in self.image(name).flatMap { $0.hasPixels ? $0 : nil } }
-        let expand = drawn(style.expandOnRight ? nil : style.expandButtons), switches = drawn(style.switches)
+        let expand = drawn(style.expandButtons), switches = drawn(style.switches)
         let headerSwitches = drawn(style.headerSwitches) ?? switches, marks = drawn(style.marks)
         // The switches stand in a column after the expand buttons', from the skin's indents where it
-        // gives them; the text after them.
-        let expandRoom = expand.map { $0.frameSize.width + 3 } ?? 0
+        // gives them; the text after them. An expand button at the right takes no room here.
+        let expandRoom = style.expandOnRight ? 0 : expand.map { $0.frameSize.width + 3 } ?? 0
         let switchX = rect.minX + (style.itemIndents.map { CGFloat($0.left) } ?? 3) + expandRoom
         let textX = switchX + (switches.map { $0.frameSize.width + 4 } ?? 0)
         let headerSwitchX = style.headerIndents.map { rect.minX + CGFloat($0.left) + expandRoom } ?? switchX
@@ -144,7 +144,8 @@ extension AIMPSkinPainter {
         let middle = band.midY
         if let expand {
             let size = expand.frameSize
-            paint(expand, in: CGRect(x: band.minX + 3, y: (middle - size.height / 2).rounded(), width: size.width, height: size.height),
+            let x = style.expandOnRight ? band.maxX - size.width - 3 : band.minX + 3
+            paint(expand, in: CGRect(x: x, y: (middle - size.height / 2).rounded(), width: size.width, height: size.height),
                   frame: min(1, expand.frameCount - 1))
         }
         if let switches {
@@ -154,7 +155,9 @@ extension AIMPSkinPainter {
         }
         let totals = "\(header.count) / \(AIMPSkinFormat.length(header.seconds))"
         let totalsWidth = canvas.width(totals, font: font)
-        let right = band.maxX - CGFloat(style.headerIndents?.right ?? 0)
+        // The totals end the right indent in, and clear an expand button drawn at the right.
+        let expandAtRight = style.expandOnRight ? expand.map { $0.frameSize.width + 3 } ?? 0 : 0
+        let right = min(band.maxX - CGFloat(style.headerIndents?.right ?? 0), band.maxX - expandAtRight)
         canvas.draw(totals, font: font, at: CGPoint(x: right - totalsWidth - 8, y: middle), centeredIn: nil, clippedTo: band)
         canvas.draw(header.name, font: font, at: CGPoint(x: textX, y: middle), centeredIn: nil,
                     clippedTo: CGRect(x: textX, y: band.minY, width: max(0, right - totalsWidth - 16 - textX), height: band.height))

@@ -210,9 +210,12 @@ struct AIMPSkinDataflow {
     /// (`%UserTemplate2` bound to `Visibility`), as AIMP 5.40 shows "Funkorama" over "Kevin MacLeod".
     private func fileValue(_ link: AIMPSkinLink) -> Double? {
         guard link.pin?.lowercased() == "fileinfo", let format = link.textFormat, !format.isEmpty else { return nil }
-        let text = AIMPSkinTemplate.format(format, host: host).trimmingCharacters(in: .whitespaces)
-        return Double(text) ?? (text.isEmpty ? 0 : 1)
+        return Self.textValue(AIMPSkinTemplate.format(format, host: host).trimmingCharacters(in: .whitespaces))
     }
+
+    /// Text read as a value: the number it spells, else 1 while there is any text and 0 for none. The one
+    /// rule a text read, a concatenator and the expression literal `''` (`AIMPSkinExpression`) all share.
+    static func textValue(_ text: String) -> Double { Double(text) ?? (text.isEmpty ? 0 : 1) }
 
     /// What `link` reads, as a trigger watches it: a concatenator's inputs, and theirs (its text
     /// changes when any of them does), else its value. A `FileInfo` input's text moves while its
@@ -313,7 +316,7 @@ struct AIMPSkinDataflow {
         // its artist line is empty. A trigger watches its inputs (`inputs(of:)`).
         case .concatenator(let name):
             let text = concatenatorText(name, depth: depth + 1).trimmingCharacters(in: .whitespaces)
-            return Double(text) ?? (text.isEmpty ? 0 : 1)
+            return Self.textValue(text)
         // Read through its `Module`, as a position it holds is: `PositionDefault` 4 of 3 positions is 1.
         case .counter(let name):
             if let held = state.script[name].counter { return Double(held) }

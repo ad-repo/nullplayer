@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **180**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **182**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -488,6 +488,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P4 — users never see it: code quality, tests, tooling
 
+180. **The playlist painter branches on whether a skin wrote its indents** (pre-PR review of the Soot
+    fix, ad-repo/nullplayer#1040, 2026-12-20). `AIMPSkinPainter+Lists.drawGroupedRows` keys `headerTextX`,
+    `headerSwitchX`, the lit row's start (`litFrom`), the right edge and the expand button's side on
+    `ItemIndents`/`HeaderIndents` being nil and on `expandOnRight`. With no `HeaderIndents` the header's
+    switch falls back to the row's switch column, so plain non-optional defaults would move headers.
+    **Done when** `AIMPSkinControl.Playlist` resolves the columns once at markup time (the lit row's
+    start a small enum) and the painter reads them with no nil checks, Soot, 4X and AIMPify drawing as
+    they do now.
+181. **A scripted item layout is rebuilt on every read** (same review). `AIMPSkinLayout.layout(of:)`
+    runs `AIMPSkinItem.Layout.scripted` each time an item with script-set properties is asked about,
+    per item per frame from the docking, measuring and `AutoHide` paths. Not measured as a cost. **Done
+    when** a frame resolves each item's scripted layout once and passes it down, with a frame-cost
+    measure on Soot's wide deck before and after.
 179. **The skin's lyrics observer outlives UI teardown** (CodeRabbit's second pass on #1089,
     2026-12-19, not acted on in that PR's one review round). `AIMPSkinMainWindowController` removes its
     `LyricsProvider.answersForgotten` observer only in `deinit`; `ModeDependentWindow`'s contract asks

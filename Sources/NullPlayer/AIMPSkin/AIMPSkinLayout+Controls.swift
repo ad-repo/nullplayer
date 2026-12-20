@@ -586,7 +586,8 @@ extension AIMPSkinLayout {
         }
         // One with a fixed `Frame` keeps it, as it did. One no click works is turned off all the same:
         // Soot's quick-search box (`cafSearchBackground`) shows its empty fourth frame until the box
-        // is focused or typed in, as AIMP 5.40 draws it (ad-repo/nullplayer#1040).
+        // is focused or typed in, as AIMP 5.40 draws it (ad-repo/nullplayer#1040). A key switched off
+        // shows its disabled frame over a fixed `Frame` too (`turnedOff` is checked first).
         guard let press else {
             if turnedOff { return (look(disabledFrame()), []) }
             return (look(key.fixedFrame != 0 ? key.fixedFrame : frame), [])

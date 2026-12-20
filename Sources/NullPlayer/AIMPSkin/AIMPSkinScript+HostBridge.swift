@@ -540,17 +540,17 @@ extension AIMPSkinScript.Run {
 
     /// A control's property as a script set it, else as its markup writes it, by dotted path
     /// (`Font.ID`: Soot's info strip reads its fonts' names to swap their suffix as it moves on and
-    /// off the cover; read as 0, its title lost its font). Nil where neither has it.
+    /// off the cover; read as 0, its title lost its font). Only a nested path is read from the markup:
+    /// a flat one stays the flow's, which answers it with its links. Nil where neither has it.
     private func written(_ object: HostObject, _ path: String) -> String? {
         if let set = engine.state.script[object.name].properties[path] { return set }
-        guard let node = object.control?.markup?.node else { return nil }
         let parts = path.split(separator: ".").map(String.init)
-        guard let first = parts.first, var property = node.properties[first] else { return nil }
+        guard parts.count > 1, let node = object.control?.markup?.node, var property = node.properties[parts[0]] else { return nil }
         for part in parts.dropFirst() {
             guard let next = property.named[part] else { return nil }
             property = next
         }
-        return property["value"]
+        return property.reference
     }
 
     /// A control's colour property as a script reads it (`Color`, `Font.Color`), ARGB: what a script
