@@ -168,7 +168,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         var hasher = Hasher()
         let fields = AIMPSkinTemplate.fieldNames(in: template)
         if fields.contains(where: { $0.name.lowercased() == "in" }) { hasher.combine(playlistIndex) }
-        if fields.contains(where: { $0.name == "TC" }) { hasher.combine(timeOfDay) }
+        if AIMPSkinTemplate.readsClock(template) { hasher.combine(timeOfDay) }
         if fields.contains(where: { $0.name == "DC" }) {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
         }

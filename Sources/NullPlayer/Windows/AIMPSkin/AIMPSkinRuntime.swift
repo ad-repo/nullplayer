@@ -382,17 +382,28 @@ final class AIMPSkinRuntime {
         return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
     }()
 
-    /// Whether a control shows the system clock (`prvSystemTime`'s time or its blink). Stopped, such
+    /// Whether a control shows the system clock: bound to `prvSystemTime`'s time or its blink, or a
+    /// template it shows reads `%TC` (a link's `TextFormat`, the display's own template). Stopped, such
     /// a skin wakes on each half second to redraw it (`nextClockDue`).
     lazy var showsClock: Bool = {
         func reads(_ control: AIMPSkinControl) -> Bool {
-            let shows = control.bindings.links.contains {
+            let linked = control.bindings.links.contains {
                 switch $0.read {
                 case .player(.timeOfDay), .player(.clockFlash): return true
-                default: return false
+                default: return $0.textFormat.map(AIMPSkinTemplate.readsClock) ?? false
                 }
             }
-            return shows || control.controls.contains(where: reads)
+            return linked || displayReadsClock(control.text.display) || control.controls.contains(where: reads)
+        }
+        func displayReadsClock(_ display: AIMPSkinControl.Text.Display) -> Bool {
+            switch display {
+            case .none, .caption: return false
+            case .template(let template), .file(let template): return AIMPSkinTemplate.readsClock(template)
+            case .concatenation(let inputs, let template):
+                return AIMPSkinTemplate.readsClock(template) || inputs.contains { $0.textFormat.map(AIMPSkinTemplate.readsClock) ?? false }
+            case .number(let link, let template):
+                return (template.map(AIMPSkinTemplate.readsClock) ?? false) || (link.textFormat.map(AIMPSkinTemplate.readsClock) ?? false)
+            }
         }
         func holds(_ item: AIMPSkinItem) -> Bool {
             item.controls.contains(where: reads) || item.items.contains(where: holds)

@@ -31,4 +31,24 @@ final class AIMPSkinStoppedClockTests: XCTestCase {
         XCTAssertFalse(runtime.showsClock)
         XCTAssertNil(runtime.nextClockDue(after: 10.2))
     }
+
+    /// A text that shows `%TC` in its own template, or in a link's `TextFormat`, moves with the clock
+    /// too (`AIMPSkinTemplate.readsClock`); one that shows `%T` alone does not.
+    @MainActor func testATemplateReadingTheClockWakesTheStoppedDeck() throws {
+        let templated = #"<control class="TextDisplay" name="Title"><properties><property name="Template" value="%TC"/></properties></control>"#
+        let formatted = #"<control class="TextDisplay" name="Title"><properties><property name="Bindings"><link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="DisplayValue" TextFormat="%TC %T"/></property></properties></control>"#
+        let titleOnly = #"<control class="TextDisplay" name="Title"><properties><property name="Template" value="%T"/></properties></control>"#
+        XCTAssertTrue(AIMPSkinRuntime(skin: try Self.deck(templated), player: .probe).showsClock)
+        XCTAssertTrue(AIMPSkinRuntime(skin: try Self.deck(formatted), player: .probe).showsClock)
+        XCTAssertFalse(AIMPSkinRuntime(skin: try Self.deck(titleOnly), player: .probe).showsClock)
+    }
+
+    @MainActor private static func deck(_ control: String) throws -> AIMPSkin {
+        try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,20"/></properties>
+          <controls>\(control)</controls>
+        </item></items></layout>
+        """)
+    }
 }

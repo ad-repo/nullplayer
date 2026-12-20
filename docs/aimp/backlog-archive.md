@@ -1710,7 +1710,7 @@ Rows 26, 28, 42 and 48 were split, not moved: their parts that rank differently 
   captures (`128-live/dense/`): each half second, twice a second. Idle cost: 0.74 s of CPU in 20 s with
   playback stopped (about 3.7% of a core, the debug build), at two wakes a second, under the ten a second
   `wakeForTimers` allows; no build without the change was measured beside it. Tests
-  `testAShownClockWakesOnEachHalfSecondEdge`, `testASkinWithoutAClockDoesNotWakeWhileStopped`.
+  `testAShownClockWakesOnEachHalfSecondEdge`, `testASkinWithoutAClockDoesNotWakeWhileStopped`, `testATemplateReadingTheClockWakesTheStoppedDeck`. A text that shows `%TC` (its own `Template`, a `FileInfo` link's `TextFormat`, or a concatenator's) counts too: `AIMPSkinTemplate.readsClock` is the one reading of `%TC`, shared with the fingerprint that moves a concatenator with the clock. Installed skins whose only clock is such a template: Eclipse.acs3 (`%TC %DC` in its advanced tags panel) and Vega AIO v1.01 (the same panel's `%TC` on its info page). Both panels are hidden at launch, so the stopped live check was not run on them: Vega's info button sat under macOS font-download prompts (the skin asks for an uninstalled font, 'Osaka'), which refused clicks. Live: not checked for a template-only clock; unit tests only.
 
   128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
       player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
