@@ -27,9 +27,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The playing track's waveform in columns, for the skin's waveform seek bars, and its loading.
     private var waveform: [UInt16] = []
     private var waveformTask: Task<Void, Never>?
-    /// The playing track's lyrics and their text a line to a line, for a skin's lyrics displays
-    /// (`AIMPSkinIndex.showsLiveLyrics`), and their lookup.
-    private var lyrics: (lyrics: Lyrics, text: String)?
+    /// The playing track's lyrics, for a skin's lyrics displays (`AIMPSkinIndex.showsLiveLyrics`), and their lookup.
+    /// Their text a line to a line and its hash are made once per track: a snapshot is taken ten times a second.
+    private var lyrics: (lyrics: Lyrics, text: String, textHash: Int)?
     private var lyricsTask: Task<Void, Never>?
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
@@ -511,8 +511,13 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         player.coverArt = coverArt
         player.waveform = waveform
         if let lyrics {
+            let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
             player.lyrics = lyrics.text
-            player.lyricsLine = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
+            player.lyricsLine = line
+            var hasher = Hasher()
+            hasher.combine(lyrics.textHash)
+            hasher.combine(line)
+            player.lyricsKey = hasher.finalize()
         }
         return player
     }
@@ -572,7 +577,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         lyricsTask = Task { [weak self] in
             let found = await LyricsProvider.lyrics(for: track)
             guard !Task.isCancelled, let self, WindowManager.shared.audioEngine.currentTrack?.id == track.id else { return }
-            self.lyrics = found.map { ($0, $0.texts.joined(separator: "\n")) }
+            self.lyrics = found.map { found in
+                let text = found.texts.joined(separator: "\n")
+                return (found, text, text.hashValue)
+            }
             self.refreshHostState()
         }
     }

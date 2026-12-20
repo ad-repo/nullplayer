@@ -338,10 +338,11 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// therefore only picks up when nothing did. See the `sendaction` case.
     static let scriptOwnedBrowserActions: Set<String> = ["browser_search", "browser_navigate"]
 
-    /// Opens NullPlayer's Lyrics window for a lyrics search (`hooks.lyricsRequested`); false, doing
-    /// nothing, when no host answers it.
-    func opensLyrics() -> Bool {
-        guard let open = hooks.lyricsRequested else { return false }
+    /// Opens NullPlayer's Lyrics window when the action is a lyrics search and a host answers
+    /// (`hooks.lyricsRequested`); false, doing nothing, otherwise.
+    func opensLyricsSearch(action: String, parameter: String) -> Bool {
+        guard let open = hooks.lyricsRequested, WinampModernWebNavigationPolicy.isLyricsSearch(action: action, parameter: parameter)
+        else { return false }
         open()
         return true
     }

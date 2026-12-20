@@ -92,10 +92,20 @@ enum WinampModernWebNavigationPolicy {
     }
 
     /// The same for an address: its `q` is a lyrics search (`www.google.com/search?q=… lyrics`, the
-    /// buttons' `navigateUrl` branch).
+    /// buttons' `navigateUrl` branch). A raw space is not a valid URL character, so it is encoded first.
     static func isLyricsSearch(address: String) -> Bool {
-        guard let query = address.range(of: "[?&]q=", options: .regularExpression) else { return false }
-        return isLyricsSearch(terms: String(address[query.upperBound...].prefix { $0 != "&" }))
+        let encoded = address.replacingOccurrences(of: " ", with: "%20")
+        guard let terms = URLComponents(string: encoded)?.queryItems?.first(where: { $0.name == "q" })?.value else { return false }
+        return isLyricsSearch(terms: terms)
+    }
+
+    /// Whether a skin's action is a lyrics search: `browser_search` by its terms, a navigation by its address.
+    static func isLyricsSearch(action: String, parameter: String) -> Bool {
+        switch action.lowercased() {
+        case "browser_search": return isLyricsSearch(terms: parameter)
+        case "browser_navigate", "navigateurl", "navigateurlbrowser": return isLyricsSearch(address: parameter)
+        default: return false
+        }
     }
 
     // MARK: - Consent for the external route

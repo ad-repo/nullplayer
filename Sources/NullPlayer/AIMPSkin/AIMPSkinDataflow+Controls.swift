@@ -87,13 +87,16 @@ extension AIMPSkinDataflow {
             return concatenation(inputs, template: template)
         case .number(let link, let template):
             let value = value(of: link)
-            if let template {
-                // A lyrics display's `%v` is the lyrics (Chroma's `[B][color=5856D6]%v[/color][/B]`).
-                let variables = if case .lyrics(let pin) = link.read { ["v": host.player.lyrics(pin)] } else { [String: String]() }
-                return AIMPSkinTemplate.format(template, host: host, variables: variables, value: value)
-            }
+            if let template { return AIMPSkinTemplate.format(template, host: host, variables: valueVariables(of: link), value: value) }
             return hostText(of: value, read: link.read)
         }
+    }
+
+    /// The template variables a number display's `%v` reads: a lyrics display's `%v` is the lyrics
+    /// (Chroma's `[B][color=5856D6]%v[/color][/B]`); any other read's is empty.
+    func valueVariables(of link: AIMPSkinLink) -> [String: String] {
+        guard case .lyrics(let pin) = link.read else { return [:] }
+        return ["v": host.player.lyricsText(for: pin)]
     }
 
     /// A file's formatted tags through `link`'s `Expression`, which reads the text as a number and
@@ -162,7 +165,7 @@ extension AIMPSkinDataflow {
     func hostFormatted(_ value: Double, read: AIMPSkinSource) -> String? {
         if case .player(.equalizerPreset) = read { return host.player.eqPreset }
         if case .playlistName = read { return host.player.playlistName }
-        if case .lyrics(let pin) = read { return host.player.lyrics(pin) }
+        if case .lyrics(let pin) = read { return host.player.lyricsText(for: pin) }
         return Self.formatted(value, read: read)
     }
 

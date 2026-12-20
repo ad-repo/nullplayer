@@ -86,6 +86,8 @@ extension AIMPSkinPolicy {
     /// The width a text of several lines is broken at when it does not wrap: past any skin's, so only
     /// its own line breaks break it.
     static let unwrapped: CGFloat = 100_000
+    /// The inset a text of several lines is drawn in from each side of its box (`AIMPSkinPainter`).
+    static let multilineInset: CGFloat = 4
     /// It grows toward that in a few steps, as panels may take the first growth, and no taller
     /// than three times its start or 800 px (a list in a fixed-height panel never grows).
     static let listGrowthSteps = 4

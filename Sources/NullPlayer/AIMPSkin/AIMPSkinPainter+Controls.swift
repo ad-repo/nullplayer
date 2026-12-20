@@ -64,7 +64,7 @@ extension AIMPSkinPainter {
         // line's height a line.
         if key.role == .textDisplay, text.sizesHeight, caption.contains(where: \.isNewline) {
             canvas.draw(canvas.lines(caption, font: font, width: AIMPSkinPolicy.unwrapped), font: font,
-                        in: rect.insetBy(dx: 4, dy: 0), alignment: text.alignment)
+                        in: rect.insetBy(dx: AIMPSkinPolicy.multilineInset, dy: 0), alignment: text.alignment)
             return
         }
         // A key's caption sits in its picture's content margins, centred unless its `Alignment` says

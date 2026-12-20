@@ -253,23 +253,25 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// The playing track's waveform, its peaks in columns (`AIMPSkinMainWindowController`); empty
     /// while it is worked out, or for a stream.
     var waveform: [UInt16] = []
-    /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
-    var playlist = Playlist()
-    var playlistIndex = -1
-    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
-    var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// The playing track's lyrics (NullPlayer's `LyricsProvider`), a line to a line, and the timed line
     /// sung now: empty with none, before a timed track's first line, and for untimed lyrics' line.
     /// Looked up only for a skin that shows them (`AIMPSkinIndex.showsLiveLyrics`).
     var lyrics = ""
     var lyricsLine = ""
+    /// A hash of both, set with them when the snapshot is taken, so a signature reads it without hashing the text.
+    var lyricsKey = 0
 
-    func lyrics(_ pin: AIMPSkinSource.LyricsPin) -> String {
+    func lyricsText(for pin: AIMPSkinSource.LyricsPin) -> String {
         switch pin {
         case .all: lyrics
         case .currentLine: lyricsLine
         }
     }
+    /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
+    var playlist = Playlist()
+    var playlistIndex = -1
+    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
+    var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

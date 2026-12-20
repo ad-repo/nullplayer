@@ -704,13 +704,13 @@ extension WinampModernScriptRuntime {
         // nothing else) and asks the user before the external one leaves the app (B40).
         table.add("navigateurl", 1) { runtime, call in
             let address = call.arguments[0].stringValue
-            if WinampModernWebNavigationPolicy.isLyricsSearch(address: address), runtime.opensLyrics() { return .null }
+            if runtime.opensLyricsSearch(action: "navigateurl", parameter: address) { return .null }
             runtime.hooks.globalNavigationRequested?(.defaultBrowser, address)
             return .null
         }
         table.add("navigateurlbrowser", 1) { runtime, call in
             let address = call.arguments[0].stringValue
-            if WinampModernWebNavigationPolicy.isLyricsSearch(address: address), runtime.opensLyrics() { return .null }
+            if runtime.opensLyricsSearch(action: "navigateurlbrowser", parameter: address) { return .null }
             runtime.hooks.globalNavigationRequested?(.internalBrowser, address)
             return .null
         }
