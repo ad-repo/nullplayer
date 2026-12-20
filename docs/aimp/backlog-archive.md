@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A137.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A140.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 128, the stopped deck's clock, measured live on Glass_AIMP). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1696,6 +1696,31 @@ The live backlog now ranks rows by tier instead of the work blocks below; "block
 closed rows above means these blocks (blocks 2 and 9, closed earlier, are named where they close).
 Rows 26, 28, 42 and 48 were split, not moved: their parts that rank differently became rows
 145–149 on 2026-12-18, and each parent row names its split-off rows.
+
+- **A137. Row 128, a stopped deck's clock** (2026-12-19, CodeRabbit on ad-repo/nullplayer#1025). Nothing
+  refreshed the player's snapshot while playback was stopped, and a stopped runtime armed only its skin
+  timers' wakes, so a clock kept the time it had when playback stopped and its colons stopped blinking.
+  A runtime whose window shows the system clock (`showsClock`: a control bound to `prvSystemTime`'s `Time`
+  or `Flashing`) now wakes on each half second while the clock is stopped (`nextClockDue`, through
+  `wakeForTimers`), refreshes the snapshot (`refreshPlayer`, set by `AIMPSkinMainWindowController`) and
+  draws the deck, so its time moves and its colons blink; a skin with no clock wakes as before. Glass_AIMP,
+  debug build, playback stopped (`launch.sh aimp:Glass_AIMP --no-play`): the clock read 23:07:18 at
+  23:07:18.3, 23:07:25 at 23:07:25.5 (`128-live/seq/`, a montage of its crops beside the capture times),
+  and its colons changed state at 0.49, 0.99, 1.47, 1.96, 2.54, 3.02 and 3.51 s of a dense run of 40
+  captures (`128-live/dense/`): each half second, twice a second. Idle cost: 0.74 s of CPU in 20 s with
+  playback stopped (about 3.7% of a core, the debug build), at two wakes a second, under the ten a second
+  `wakeForTimers` allows; no build without the change was measured beside it. Tests
+  `testAShownClockWakesOnEachHalfSecondEdge`, `testASkinWithoutAClockDoesNotWakeWhileStopped`.
+
+  128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
+      player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
+      (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
+      (`prvSystemTime.Flashing`, which blinks twice a second while playing, A114) stop blinking. A
+      sleep timer's countdown does tick while stopped, since `SleepTimerManager` posts a change every
+      second. Running the 30 fps clock for it was tried and dropped: it runs every skin script and
+      meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
+      AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
+      twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
 
 ### Groupings (the work blocks, retired)
 
