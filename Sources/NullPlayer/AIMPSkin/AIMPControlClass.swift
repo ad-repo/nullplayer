@@ -129,6 +129,17 @@ enum AIMPControlClass: Sendable {
         let peakColor: AIMPSkinColor?
         let peakLimits: String?
         let source: Source
+        /// The picture lit in place of `peakColumns` where that one draws nothing (`lit`).
+        let blankFallback: String?
+
+        /// The picture the bars reveal: `peakColumns`, unless it draws nothing and `blankFallback` names
+        /// one. aero_style's `SkinHitTestMask=1` `Spectrum` is all key colour, and AIMP draws its bars
+        /// from `SpectrumPeaks` (its catalogue screenshot). Asked as the bars are drawn, so the picture
+        /// decodes then, not as the skin loads.
+        func lit(_ image: (String?) -> AIMPSkinImage?) -> AIMPSkinImage? {
+            guard let own = image(peakColumns), own.firstFrameDrawsNothing, let fallback = image(blankFallback) else { return image(peakColumns) }
+            return fallback
+        }
 
         /// The bands a spectrum draws: the mono mix, or one channel alone (`SpectrumDisplay`'s `Source`:
         /// 7themes puts `ssLeft` on one display and `ssRight` on the other). Anything else is the mix.
@@ -154,7 +165,7 @@ enum AIMPControlClass: Sendable {
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
         init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false,
-             peakColor: AIMPSkinColor? = nil, peakLimits: String? = nil, source: Source = .mix) {
+             peakColor: AIMPSkinColor? = nil, peakLimits: String? = nil, source: Source = .mix, blankFallback: String? = nil) {
             self.columns = min(max(1, columns), 4_096)
             self.indent = min(max(0, indent), 4_096)
             (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
@@ -162,6 +173,7 @@ enum AIMPControlClass: Sendable {
             self.peakColor = peakColor
             self.peakLimits = peakLimits
             self.source = source
+            self.blankFallback = blankFallback
         }
     }
 

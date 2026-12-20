@@ -112,7 +112,8 @@ extension AIMPSkinAIMP3 {
                 return .spectrum(.init(columns: spec.columns.flatMap { Int($0) } ?? 16,
                                        indent: CGFloat(spec.columnsIndent.flatMap { Int($0) } ?? 1),
                                        color: spec.color.map(AIMPSkinColor.argb), peakColumns: spec.peakColumns, peakSegment: 1,
-                                       hangs: spec.hangs, peakColor: spec.peakColor.map(AIMPSkinColor.argb)))
+                                       hangs: spec.hangs, peakColor: spec.peakColor.map(AIMPSkinColor.argb),
+                                       blankFallback: spec.blankFallback))
             case .coverArt: return .coverArt(.init(coverFrame: nil, blur: nil))
             case .visualDisplay:
                 return .visualization(.init(columns: 16, indent: 1, color: nil, peakColumns: nil, peakSegment: 1), cover: nil)

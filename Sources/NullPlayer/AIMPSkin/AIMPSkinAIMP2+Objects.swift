@@ -81,10 +81,11 @@ extension AIMPSkinAIMP2 {
             images["bottomdock.img"] = state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
-        // AIMP 2 has no `main.ini` to cut an arrow by, so a single-frame arrow at least a strip wide takes
-        // the same default states AIMP 3.0's arrows without `SkinFrames` do (`ScrollArrowNames.frames`).
+        // An arrow that declares no `SkinFrames` takes the default states AIMP 3.0's arrows without one do
+        // (`ScrollArrowNames.frames`), a single-frame strip at least a state wide; a declared one stands.
         let frames = AIMPControlClass.ScrollArrowNames.frames
-        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures {
+        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures
+        where !objects.contains(where: { $0.name.lowercased() == name && $0.setting("SkinFrames") != nil }) {
             if let arrow = images[name + ".img"], arrow.frameCount == 1, arrow.width >= frames {
                 images[name + ".img"] = arrow.laidOut(AIMPSkinImage.Layout(frames: frames))
             }

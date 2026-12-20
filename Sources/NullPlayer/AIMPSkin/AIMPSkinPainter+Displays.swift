@@ -276,7 +276,7 @@ extension AIMPSkinPainter {
         context.setFillColor(AIMPSkinText.color(argb(spectrum.color) ?? 0xD0E0_E8F0))
         // A `PeakColumns` picture is the display fully lit (Sony TC-RX80's LED ladders): each column
         // reveals it up to its level, in whole `PeakColumnsSegmentation`-px segments.
-        let lit = image(spectrum.peakColumns)?.frame(0)
+        let lit = spectrum.lit { image($0) }?.frame(0)
         for i in 0..<columns {
             let column = Self.columnRect(i, of: spectrum, level: Self.band(i, of: columns, in: levels), in: rect, width: width,
                                          lit: lit != nil)

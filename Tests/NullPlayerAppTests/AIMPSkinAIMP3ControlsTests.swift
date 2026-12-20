@@ -58,17 +58,22 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
     }
 
     /// A masked spectrum (`SkinHitTestMask=1`) whose picture is all key colour draws its bars from
-    /// `<name>Peaks`, as AIMP draws aero_style's; one whose picture draws is its own bars (GREEX).
+    /// `<name>Peaks`, as AIMP draws aero_style's; one whose picture draws is its own bars (GREEX). The
+    /// picture is judged as the bars are drawn, not as the skin loads.
     func testAMaskedSpectrumWhosePictureDrawsNothingLightsItsPeaksPicture() throws {
-        func peakColumns(keyed: Bool) throws -> String? {
+        /// Whether the picture the bars reveal draws anything, with `keyed` pictures all key colour.
+        func litDraws(keyed: Set<String>) throws -> Bool? {
             let skin = try AIMPSkinTestFixtures.skin(objects: [("Bars", "ClassSpectrum")], objectSettings: "Peaks=8\r\nSkinHitTestMask=1\r\n",
-                                                     pictures: ["BarsPeaks"], keyColoured: keyed ? ["Bars"] : [])
+                                                     pictures: ["BarsPeaks"], keyColoured: keyed)
             guard case .control(let control)? = skin.index.byName["Bars"], case .spectrum(let spectrum) = control.kind else {
                 throw AIMPSkinTestFixtures.Missing(name: "Bars")
             }
-            return spectrum.peakColumns
+            XCTAssertEqual(spectrum.peakColumns, "Bars")
+            XCTAssertEqual(spectrum.blankFallback, "BarsPeaks")
+            return spectrum.lit { $0.flatMap { skin.images[$0.lowercased() + ".img"] } }.map { !$0.firstFrameDrawsNothing }
         }
-        XCTAssertEqual(try peakColumns(keyed: true), "BarsPeaks")
-        XCTAssertEqual(try peakColumns(keyed: false), "Bars")
+        XCTAssertEqual(try litDraws(keyed: ["Bars"]), true, "its own picture draws nothing: `BarsPeaks`")
+        XCTAssertEqual(try litDraws(keyed: ["BarsPeaks"]), true, "its own picture draws: itself, not the blank `BarsPeaks`")
+        XCTAssertEqual(try litDraws(keyed: ["Bars", "BarsPeaks"]), false, "both blank: its own")
     }
 }

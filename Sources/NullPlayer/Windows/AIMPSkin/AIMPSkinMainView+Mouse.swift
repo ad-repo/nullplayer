@@ -426,7 +426,9 @@ extension AIMPSkinMainView {
             if let up { runtime?.runHandler(up, sender: target.name) }
             return
         }
-        guard inputFrame?.target(at: canvasPoint(event))?.control == target.control else { return }
+        guard let hit = inputFrame?.target(at: canvasPoint(event)), hit.control == target.control else { return }
+        // A scroll bar's arrow keys share its control: a step is cancelled released over another key or the track.
+        if case .playlistStep = target.kind, hit.name != target.name { return }
         activate(target, at: convert(event.locationInWindow, from: nil))
     }
 

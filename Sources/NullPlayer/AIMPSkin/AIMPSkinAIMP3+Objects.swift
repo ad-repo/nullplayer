@@ -79,11 +79,11 @@ extension AIMPSkinAIMP3.Shape {
             bars.peakColor = peakColour.map(AIMPSkinColor.argb(delphi:))
             // With `SkinHitTestMask` 1 the picture is the bars, lit up to each one's level and see-through
             // elsewhere (GREEX's fifty spectra a pixel apart, black bars smeared into one shape over
-            // its blue display): no backdrop, no `Color`. Not a picture that draws nothing: aero_style's
-            // `Spectrum` is all key colour, and AIMP draws its bars from `SpectrumPeaks` (the skin's
-            // catalogue screenshot: eight blue bars, the clone's reflection under them).
-            if masked, let lit = picture(name), !lit.firstFrameDrawsNothing {
+            // its blue display): no backdrop, no `Color`. One that draws nothing gives way to
+            // `<name>Peaks` as it is drawn (`Spectrum.lit`: aero_style's all-key-colour `Spectrum`).
+            if masked, picture(name) != nil {
                 bars.peakColumns = name
+                if picture(name + "Peaks") != nil { bars.blankFallback = name + "Peaks" }
                 return [bars]
             }
             // Its picture is the empty display; the bars are `Peaks` columns of `<name>Peaks`, the
