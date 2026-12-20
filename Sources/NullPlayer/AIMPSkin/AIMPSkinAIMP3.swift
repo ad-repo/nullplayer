@@ -73,9 +73,7 @@ enum AIMPSkinAIMP3 {
 
     /// How each BMP picture is cut, by lowercased object name: its `main.ini` section's `SkinFrames`,
     /// `SkinLayout` (1 stacked), `Margins` (left, top, right, bottom) and the two stretched columns
-    /// `TLC` and `TRC` (each `left, top, right, bottom`), whatever its `StretchMode`, as the ASEIMG32
-    /// header's columns are: AIMP 5.40 keeps aero_style's oval (`texture1`, `StretchMode=0`) at its
-    /// own width, centred under its unanchored keys, its edge columns taking the extra width.
+    /// `TLC` and `TRC` (each `left, top, right, bottom`): columns stretch a bitmap whatever its `StretchMode`.
     static func bitmapLayouts(_ ini: INIFile) -> [String: AIMPSkinImage.Layout] {
         var layouts: [String: AIMPSkinImage.Layout] = [:]
         for section in ini.sections {

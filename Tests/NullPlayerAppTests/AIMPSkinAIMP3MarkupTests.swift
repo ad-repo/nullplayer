@@ -23,10 +23,15 @@ final class AIMPSkinAIMP3MarkupTests: XCTestCase {
     /// keeps aero_style's oval (`texture1`, `StretchMode=0`) its own width as the deck widens, so
     /// its unanchored keys stay on it and its time clear of it.
     func testABitmapStretchesByItsColumnsWhateverItsStretchMode() {
-        let ini = INIFile("[texture1]\nStretchMode=0\nTLC=0,0,5,0\nTRC=552,0,553,0\n[Plain]\nStretchMode=0\n")
+        let ini = INIFile("[texture1]\nStretchMode=0\nTLC=0,0,5,0\nTRC=552,0,553,0\n[Plain]\nStretchMode=0\n"
+            + "[Framed]\nStretchMode=0\nMargins=1,2,3,4\nTLC=10,0,15,0\nTRC=20,0,21,0\n[Empty]\nTLC=0,0,0,0\nTRC=0,0,0,0\n")
         let layouts = AIMPSkinAIMP3.bitmapLayouts(ini)
         XCTAssertEqual(layouts["texture1"]?.columns, AIMPSkinImage.StretchColumns((0, 5), (552, 1)))
         XCTAssertNil(layouts["plain"]?.columns)
+        // The parse keeps both; the image drops the margins where columns stretch (`AIMPSkinImage`).
+        XCTAssertEqual(layouts["framed"]?.margins, AIMPSkinImage.Margins(left: 1, top: 2, right: 3, bottom: 4))
+        XCTAssertEqual(layouts["framed"]?.columns, AIMPSkinImage.StretchColumns((10, 5), (20, 1)))
+        XCTAssertNil(layouts["empty"]?.columns, "two zero-width columns are none")
     }
 
     /// A control anchored to neither side is judged parked where its margins put it, not where a
