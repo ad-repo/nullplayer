@@ -347,16 +347,25 @@ class SubsonicServerClient {
     /// A song's lyrics: OpenSubsonic's structured (often timed) lyrics, else, on a server without
     /// that extension, classic `getLyrics`' plain text by artist and title.
     func fetchLyrics(songId: String, artist: String?, title: String) async throws -> Lyrics? {
-        if let request = buildRequest(endpoint: "getLyricsBySongId", params: [URLQueryItem(name: "id", value: songId)]),
-           let response: SubsonicStructuredLyricsResponse = try? await performRequest(request),
-           let lyrics = response.lyrics {
-            return lyrics
+        // An error the server answers (an endpoint it lacks) falls back to classic lyrics; any other
+        // failure (a 503, the network) is kept, so an empty fallback reads as failed, not a miss.
+        var structuredFailure: Error?
+        if let request = buildRequest(endpoint: "getLyricsBySongId", params: [URLQueryItem(name: "id", value: songId)]) {
+            do {
+                let response: SubsonicStructuredLyricsResponse = try await performRequest(request)
+                if let lyrics = response.lyrics { return lyrics }
+            } catch SubsonicClientError.apiError {
+            } catch {
+                structuredFailure = error
+            }
         }
         var params = [URLQueryItem(name: "title", value: title)]
         if let artist { params.append(URLQueryItem(name: "artist", value: artist)) }
         guard let request = buildRequest(endpoint: "getLyrics", params: params) else { throw SubsonicClientError.invalidURL }
         let response: SubsonicLyricsResponse = try await performRequest(request)
-        return response.lyrics?.value.map(Lyrics.parse).flatMap { $0.texts.isEmpty ? nil : $0 }
+        let classic = response.lyrics?.value.map(Lyrics.parse).flatMap { $0.texts.isEmpty ? nil : $0 }
+        if classic == nil, let structuredFailure { throw structuredFailure }
+        return classic
     }
     
     /// Fetch album details with tracks

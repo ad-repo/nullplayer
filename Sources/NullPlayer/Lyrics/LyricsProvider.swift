@@ -6,6 +6,8 @@ import Foundation
 @MainActor
 enum LyricsProvider {
     private static var cache: [UUID: LyricsLookup] = [:]
+    /// Bumped by `forgetAnswers()`, so a lookup that was already in flight does not cache its answer.
+    private static var cacheGeneration = 0
 
     /// Whether a track with no lyrics of its own is looked up on lrclib.net. Off until turned on.
     static var onlineLookup: Bool {
@@ -15,13 +17,16 @@ enum LyricsProvider {
 
     /// Forgets the answers kept for this session, so the next play asks the sources again.
     static func forgetAnswers() {
+        cacheGeneration += 1
         cache.removeAll()
     }
 
     static func lyrics(for track: Track) async -> Lyrics? {
         if let cached = cache[track.id] { return cached.lyrics }
+        let generation = cacheGeneration
         let answer = await resolve(track)
         if case .failed = answer { return nil }
+        guard generation == cacheGeneration else { return answer.lyrics }
         cache[track.id] = answer
         return answer.lyrics
     }
@@ -30,10 +35,10 @@ enum LyricsProvider {
         guard track.mediaType != .video, !track.isRadioStream else { return .absent }
         let server = await ServerLyrics.lyrics(for: track)
         if case .found = server { return server }
-        if track.url.isFileURL, let file = await Task.detached(operation: { localLyrics(for: track.url) }).value {
-            // A cue track's lyrics are timed against the whole source file.
-            guard let start = track.cueStartOffset else { return .found(file) }
-            return .found(file.clipped(from: start, to: track.cueEndOffset))
+        if track.url.isFileURL, let file = await Task.detached(operation: {
+            localLyrics(for: track.url, cue: track.cueStartOffset.map { ($0, track.cueEndOffset) })
+        }).value {
+            return .found(file)
         }
         guard onlineLookup else { return server }
         let online = await LRCLib.lyrics(for: track)
@@ -44,17 +49,22 @@ enum LyricsProvider {
 
     /// The sidecar `.lrc`, else the file's lyrics tag. TagLib maps ID3 USLT, MP4 ©lyr and Vorbis
     /// LYRICS to `LYRICS`; a described USLT reads as `LYRICS:<description>`, and some taggers
-    /// write `UNSYNCEDLYRICS` or a `LYRICS-…` text frame.
-    nonisolated static func localLyrics(for file: URL) -> Lyrics? {
+    /// write `UNSYNCEDLYRICS` or a `LYRICS-…` text frame. For a cue track (`cue` = its start and
+    /// end), each candidate is clipped to its span, and one with no lines left is skipped.
+    nonisolated static func localLyrics(for file: URL, cue: (start: TimeInterval, end: TimeInterval?)? = nil) -> Lyrics? {
+        func fit(_ lyrics: Lyrics) -> Lyrics? {
+            guard let cue else { return nonEmpty(lyrics) }
+            return nonEmpty(lyrics.clipped(from: cue.start, to: cue.end))
+        }
         let sidecar = sidecarURL(for: file)
         if let text = (try? String(contentsOf: sidecar, encoding: .utf8)) ?? (try? String(contentsOf: sidecar, encoding: .isoLatin1)),
-           let lyrics = nonEmpty(Lyrics.parse(text)) {
+           let lyrics = fit(Lyrics.parse(text)) {
             return lyrics
         }
         guard let tags = FileTags.read(file),
               let text = tags["LYRICS"] ?? tags["UNSYNCEDLYRICS"] ?? tags.first(where: { $0.key.hasPrefix("LYRICS") })?.value
         else { return nil }
-        return nonEmpty(Lyrics.parse(text))
+        return fit(Lyrics.parse(text))
     }
 
     nonisolated static func sidecarURL(for file: URL) -> URL {

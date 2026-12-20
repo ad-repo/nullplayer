@@ -101,4 +101,53 @@ final class LyricsTests: XCTestCase {
         XCTAssertEqual(item.lyrics?.texts, ["[Verse 1]", "Karma police"])
         XCTAssertNil(try JSONDecoder().decode(EmbyLyricsItemDTO.self, from: Data(#"{"MediaStreams":[{"Type":"Audio"}]}"#.utf8)).lyrics)
     }
+
+    /// A repeated line's word stamps move with the repetition, from the first stamp.
+    func testARepeatedLinesWordStampsFollowTheRepetition() {
+        let lyrics = Lyrics.parse("[00:01.00][00:10.00]<00:01.00>Hi <00:02.00>there")
+        XCTAssertEqual(lyrics.timedLines.map(\.time), [1, 10])
+        XCTAssertEqual(lyrics.timedLines[0].words.map(\.time), [1, 2])
+        XCTAssertEqual(lyrics.timedLines[1].words.map(\.time), [10, 11])
+        XCTAssertEqual(lyrics.lineIndex(at: 10).flatMap { lyrics.timedLines[$0].wordIndex(at: 10) }, 0)
+    }
+
+    /// A stamp too large for an integer must not trap Save Lyrics to File.
+    func testAHugeStampIsWrittenWithinRange() {
+        let text = Lyrics.parse("[99999999999999999999:00.00]Far").lrcText
+        XCTAssertTrue(text.hasPrefix("["))
+        XCTAssertTrue(text.hasSuffix("]Far\n"))
+    }
+
+    /// A cue track whose sidecar has nothing in its span falls through to the file's tag.
+    func testACueTrackSkipsASidecarWithNothingInItsSpan() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("album.flac")
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Audio/silence.flac"),
+            to: file)
+        try "[00:10.00]Earlier song".write(to: LyricsProvider.sidecarURL(for: file), atomically: true, encoding: .utf8)
+        XCTAssertNil(LyricsProvider.localLyrics(for: file, cue: (60, nil)))
+        try FileTags.write(["LYRICS": "[01:10.00]Inside"], to: file)
+        let lyrics = LyricsProvider.localLyrics(for: file, cue: (60, nil))
+        XCTAssertEqual(lyrics?.texts, ["Inside"])
+        XCTAssertEqual(lyrics?.timedLines.map(\.time), [10])
+    }
+
+    /// OpenSubsonic's offset (ms, positive sooner) moves every timing; absent means zero.
+    func testSubsonicOffsetMovesEveryTiming() throws {
+        let response = try JSONDecoder().decode(SubsonicStructuredLyricsResponse.self, from: Data(
+            #"{"lyricsList":{"structuredLyrics":[{"synced":true,"offset":500,"line":[{"start":2000,"value":"x"},{"start":100,"value":"y"}]}]}}"#.utf8))
+        XCTAssertEqual(response.lyrics?.timedLines.map(\.time), [1.5, 0])
+    }
+
+    /// Emby's lyrics are the subtitle stream titled Lyrics, not the first subtitle with text.
+    func testEmbyLyricsIgnoreOtherSubtitleStreams() throws {
+        let item = try JSONDecoder().decode(EmbyLyricsItemDTO.self, from: Data(#"""
+        {"MediaStreams":[{"Type":"Subtitle","Codec":"text","Title":"English","Extradata":"Not lyrics"},
+         {"Type":"Subtitle","Codec":"text","Title":"Lyrics","Extradata":"The lyrics"}]}
+        """#.utf8))
+        XCTAssertEqual(item.lyrics?.texts, ["The lyrics"])
+    }
 }

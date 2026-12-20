@@ -46,6 +46,8 @@ final class LyricsWindowView: AuxiliarySurfaceView {
 
     override func layout() {
         super.layout()
+        // Every skin or palette change lands here, so the text colour is read again on each layout.
+        document.color = textColor
         scroll.frame = contentArea
         document.relayout(width: scroll.contentSize.width, visibleHeight: scroll.contentSize.height, scale: controlScale)
         scrollToCurrentLine(animated: false)
@@ -85,6 +87,8 @@ final class LyricsWindowView: AuxiliarySurfaceView {
             let lyrics = await LyricsProvider.lyrics(for: track)
             guard let self, !Task.isCancelled, self.loadedTrack?.id == track.id else { return }
             self.show(lyrics, message: lyrics == nil ? "No lyrics found" : nil)
+            // A miss is not a success: reopening the window asks again (a settled miss is cached).
+            if lyrics == nil { self.loaded = nil }
         }
     }
 
@@ -203,9 +207,11 @@ private final class LyricsDocumentView: NSView {
         let texts = lyrics.texts
         let timed = lyrics.timedLines
         for (index, rect) in lineRects.enumerated() where rect.intersects(dirtyRect) {
-            let text = attributed(texts[index], color: index == currentLine ? color : dim)
-            // Word-by-word: the words sung so far are bright, the rest of the line dim. A current
-            // line exists only for timed lyrics, so `timed[index]` is in range.
+            // A current line exists only for timed lyrics, so `timed[index]` is in range. A line with
+            // word stamps stays dim until its first word starts.
+            let lit = index == currentLine && (currentWord != nil || timed[index].words.isEmpty)
+            let text = attributed(texts[index], color: lit ? color : dim)
+            // Word-by-word: the words sung so far are bright, the rest of the line dim.
             if index == currentLine, let word = currentWord {
                 let sung = timed[index].words[...word].reduce(0) { $0 + $1.text.utf16.count }
                 text.addAttribute(.foregroundColor, value: dim, range: NSRange(location: sung, length: text.length - sung))

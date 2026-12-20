@@ -397,8 +397,9 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Right-click → **Search Online (LRCLIB)** (off by default) looks up tracks that have no lyrics of
   their own. It sends the track's artist, title, album and length to lrclib.net, and keeps each
   answer, so a track is looked up once.
-- Right-click → **Save Lyrics to File** writes the lyrics shown as a `.lrc` beside a local track.
-  It never replaces a `.lrc` that is already there, and never changes the audio file.
+- Right-click → **Save Lyrics to File** writes the lyrics shown as a `.lrc` beside a local, non-cue
+  track whose folder is writable. It is disabled for a cue track, even when lyrics are shown. It
+  never replaces a `.lrc` that is already there, and never changes the audio file.
 - See the **lyrics** skill for internals
 
 ### Recording (AIMP skins)

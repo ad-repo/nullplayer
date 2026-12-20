@@ -73,7 +73,12 @@ enum Lyrics: Equatable {
                 continue
             }
             let (lineText, words) = splitWords(rest)
-            for stamp in stamps { timed.append(TimedLine(time: stamp, text: lineText, words: words)) }
+            // One text, several stamps: a repetition's word stamps move with it, from the first stamp.
+            for stamp in stamps {
+                let delta = stamp - stamps[0]
+                timed.append(TimedLine(time: stamp, text: lineText,
+                                       words: words.map { Word(time: max(0, $0.time + delta), text: $0.text) }))
+            }
         }
         if timed.isEmpty {
             // Plain lyrics keep their stanza breaks, but not the blank lines around them.
@@ -165,8 +170,12 @@ enum Lyrics: Equatable {
         return (words.map(\.text).joined(), words)
     }
 
+    /// Longest time LRC can write: 1e9 s, far past any track. A stamp from a hostile or corrupt
+    /// tag can be larger, and converting it to an integer would trap.
+    private static let formatLimit: TimeInterval = 1e9
+
     private static func format(_ time: TimeInterval) -> String {
-        let hundredths = Int((time * 100).rounded())
+        let hundredths = Int((min(max(time, 0), formatLimit) * 100).rounded())
         return String(format: "%02d:%02d.%02d", hundredths / 6000, hundredths / 100 % 60, hundredths % 100)
     }
 }

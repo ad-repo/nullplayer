@@ -615,6 +615,8 @@ struct SubsonicStructuredLyricsResponse: Decodable {
     struct List: Decodable { let structuredLyrics: [Entry]? }
     struct Entry: Decodable {
         let synced: Bool?
+        /// Milliseconds added to every timing; positive shows the lyrics sooner. Absent is 0.
+        let offset: Int?
         let line: [Line]?
     }
     struct Line: Decodable {
@@ -626,7 +628,10 @@ struct SubsonicStructuredLyricsResponse: Decodable {
     var lyrics: Lyrics? {
         let entries = lyricsList?.structuredLyrics ?? []
         guard let entry = entries.first(where: { $0.synced == true }) ?? entries.first else { return nil }
-        return Lyrics(serverLines: (entry.line ?? []).map { ($0.start.map { TimeInterval($0) / 1000 }, $0.value ?? "") })
+        let offset = entry.offset ?? 0
+        return Lyrics(serverLines: (entry.line ?? []).map { line in
+            (line.start.map { TimeInterval(max(0, $0 - offset)) / 1000 }, line.value ?? "")
+        })
     }
 }
 
