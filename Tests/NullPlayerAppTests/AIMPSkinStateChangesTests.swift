@@ -63,10 +63,11 @@ final class AIMPSkinStateChangesTests: XCTestCase {
         var motion = AIMPSkinState.Motion()
         motion.timerFired = 1
         motion.scriptInputs = [0.5]
+        motion.setupBaseline = [0.75]
         motion.frame = 3
         motion.stepped = 2
         motion.opacity = 128
-        XCTAssertEqual(Mirror(reflecting: motion).children.count, 5, "a part added to Motion needs setting here, and a field in Changes")
+        XCTAssertEqual(Mirror(reflecting: motion).children.count, 6, "a part added to Motion needs setting here, and a field in Changes")
 
         var after = AIMPSkinState()
         after.animation["Lamp"] = motion
@@ -76,6 +77,7 @@ final class AIMPSkinStateChangesTests: XCTestCase {
         var changed = motion
         changed.timerFired = 2
         changed.scriptInputs = [0.25]
+        changed.setupBaseline = [0.5]
         changed.frame = 4
         changed.stepped = 3
         changed.opacity = 64

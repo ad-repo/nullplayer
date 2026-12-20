@@ -18,11 +18,21 @@ struct AIMPSkinLink: Sendable {
          names: AIMPSkinIndex.Names) {
         (self.source, self.pin, self.target, self.expression, self.textFormat) = (source, pin, target, expression, textFormat)
         read = AIMPSkinSource(source ?? "", pin ?? "", names: names)
-        shape = expression.flatMap { names.expression($0) }
+        let compiled = expression.flatMap { names.expression($0) }
+        shape = compiled
+        readsCurrentValue = compiled?.reads("currentvalue") ?? false
     }
 
-    /// `value` as the link's `Expression` shapes it.
-    func shaped(_ value: Double) -> Double { shape?.evaluate(value: value) ?? value }
+    /// Whether the `Expression` reads the target's own value (`CurrentValue`). Stored: read per evaluation.
+    let readsCurrentValue: Bool
+
+    /// `value` as the link's `Expression` shapes it. `current` is `CurrentValue`: the target's own value
+    /// (`AIMPSkinDataflow.currentValue`), nil where its owner holds none, so an expression reading it gives nil.
+    func shaped(_ value: Double, current: Double? = nil) -> Double {
+        guard let shape else { return value }
+        guard let current else { return shape.evaluate(value: value) ?? value }
+        return shape.evaluate(variables: ["value": value, "currentvalue": current]) ?? value
+    }
 }
 
 /// An element's `Bindings`: its links in document order, and by the pin they feed.
