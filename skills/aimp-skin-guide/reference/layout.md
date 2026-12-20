@@ -586,7 +586,8 @@ given another site stops the script (`Unsupported`).
 
 Template fields: AIMP 5.40's long names (`%TrackNumber`, `%DiskNumber`, `%PlayCount`…) and the
 short ones AIMP 3 skins use, which AIMP 5.40 still reads though its list no longer names them: `%T`,
-`%A` (album), `%a`/`%R` (artist), `%IN` (position, two digits: "01"), `%TN` (track number, empty
+`%A` (album), `%a`/`%R` (artist), `%IN` (position, two digits: "01"; the long `%Index` unpadded:
+"1", Analogue's "1 / 24"), `%TN` (track number, empty
 untagged), `%TC` and `%DC` (the clock and today's date as AIMP writes them, `HH:mm:ss` and
 `yyyy.MM.dd`), `%RT`/`%Rating` (`-`: AIMP's automatic rating comes from play statistics NullPlayer
 does not keep), `%F` and `%D` (the file's name without its extension and its folder, as `%FileName`

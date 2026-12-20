@@ -62,6 +62,16 @@ enum AIMPSkinTemplate {
         link.textFormat.map { readsClock($0) } ?? false
     }
 
+    /// The fields showing the playing row's position (`%IN`, `%Index`), named in lower case: AIMP reads
+    /// them in any case.
+    private static let playingRowFields: Set<String> = ["in", "index"]
+
+    /// Whether `template` shows the playing row's position, which moves with the track while a title
+    /// can stay the same (`AIMPSkinHostState.templateFingerprint`).
+    static func readsPlayingRow(_ template: String) -> Bool {
+        fieldNames(in: template).contains { playingRowFields.contains($0.name.lowercased()) }
+    }
+
     /// Whether `field` is one this engine reads: a field's value, a text provider's input (`%Value1`,
     /// `%TextValue1`), or a call. One it does not reads empty (the static demand index's `field` rows).
     static func knows(_ field: Field) -> Bool {
@@ -165,7 +175,10 @@ enum AIMPSkinTemplate {
             switch field.lowercased() {
             // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
             // in AIMP 5.40), and reads it in any case: Dark v1.7's playing-track tag writes `%in`.
+            // A field reading the position belongs in `playingRowFields` too.
             case "in": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
+            // `%Index` is the same position unpadded: Analogue's "1 / 24" under its cover (AIMP 5.40).
+            case "index": return player.playlistIndex >= 0 ? String(player.playlistIndex + 1) : ""
             // The queue's name (`AIMPSkinPlayerSnapshot.playlistName`): AIMP 3.0's `[TabCtrl]` caption.
             case "playlistname": return player.playlistName
             // `%FileFormat` is the type AIMP names the file by, which NullPlayer takes from its

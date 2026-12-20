@@ -166,12 +166,12 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
 
     /// A hash of every field above a template can show (`AIMPSkinTemplate`), which a concatenator's
     /// text changes with (`AIMPSkinDataflow.inputs(of:)`): a field added above belongs in it too.
-    /// The playing row (`%IN`, in any case), the clock (`%TC`) and the day (`%DC`) count where
+    /// The playing row (`%IN`, `%Index`, in any case), the clock (`%TC`) and the day (`%DC`) count where
     /// `template` shows them: the clock moves every second, and would run every script watching a title.
     func templateFingerprint(_ template: String) -> Int {
         var hasher = Hasher()
         let fields = AIMPSkinTemplate.fieldNames(in: template)
-        if fields.contains(where: { $0.name.lowercased() == "in" }) { hasher.combine(playlistIndex) }
+        if AIMPSkinTemplate.readsPlayingRow(template) { hasher.combine(playlistIndex) }
         if fields.contains(where: { $0.name == "TC" }) { hasher.combine(timeOfDay) }
         if fields.contains(where: { $0.name == "DC" }) {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
