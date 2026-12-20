@@ -137,6 +137,12 @@ extension AIMPSkinMainView {
         NSPoint(x: screen.minX + place.x * scale, y: screen.maxY - place.y * scale)
     }
 
+    /// The form's screen, whole, in skin pixels (`AIMPSkinHostState.monitors`).
+    var scriptMonitor: CGSize? {
+        guard let screen = window?.screen ?? NSScreen.main else { return nil }
+        return CGSize(width: (screen.frame.width / uiScale).rounded(), height: (screen.frame.height / uiScale).rounded())
+    }
+
     /// The visible area of the form's screen (the main screen while it has no window).
     private var screenArea: CGRect? { (window?.screen ?? NSScreen.main)?.visibleFrame }
 

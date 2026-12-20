@@ -117,6 +117,9 @@ struct AIMPSkinIndex: Sendable {
     /// `IsActive` of (the window redraws as the pointer crosses them).
     var sizing: [String: Sizing] = [:]
     var hoverSources: Set<String> = []
+    /// The event handler each item runs as its laid-out size changes (`OnResize`), by item: Soot's
+    /// tree pane works out the room for its large cover from its height (`OnResizeAIOTreePane`).
+    var resizeHandlers: [String: String] = [:]
 
     /// How the user sizes a form: how near its right and bottom edges a drag does
     /// (`SizingHitTestAreaWidth`), the size it opens at before any is saved (`InitialSize`), the
@@ -211,6 +214,12 @@ struct AIMPSkinIndex: Sendable {
             }
         }
 
+        /// The `OnResize` handler of an item; a control has none.
+        var resizeHandler: String? {
+            if case .item(let item) = self { return item.resizeHandler }
+            return nil
+        }
+
         var name: String? { element.name }
         var className: String? { element.className }
         var tag: String? { element.tag }
@@ -266,8 +275,11 @@ struct AIMPSkinIndex: Sendable {
 
     /// The forms, read against this index: the main form, the companions' by name, and the item
     /// each dock site holds its form in while docked. Every item and control is then found by name,
-    /// and the pages' gates are gathered.
-    mutating func hold(main: AIMPSkinItem, companions: [(name: String, form: AIMPSkinItem)], holders: [String: AIMPSkinItem]) {
+    /// and the pages' gates are gathered. `movable`: unopened forms whose items a script may move into
+    /// a shown one (Soot's library tree and table, `Parent :=`), found by name after the shown forms'
+    /// and laid out only where moved.
+    mutating func hold(main: AIMPSkinItem, companions: [(name: String, form: AIMPSkinItem)], holders: [String: AIMPSkinItem],
+                       movable: [AIMPSkinItem] = []) {
         forms[""] = main
         for (name, form) in companions where forms[name] == nil { forms[name] = form }
         self.holders = holders
@@ -278,6 +290,8 @@ struct AIMPSkinIndex: Sendable {
             if let name, byName[name] == nil {
                 byName[name] = element
                 order[name] = order.count
+                // The winner's handler, and none from a later namesake (`resizeHandlers`).
+                resizeHandlers[name] = element.resizeHandler
                 if let parent { parentOf[name] = parent }
             }
             if case .control(let control) = element {
@@ -296,7 +310,7 @@ struct AIMPSkinIndex: Sendable {
                 for each in control.controls { walk(.control(each), in: holder) }
             }
         }
-        for root in [forms[""]] + companions.map({ forms[$0.name] }) {
+        for root in [forms[""]] + companions.map({ forms[$0.name] }) + movable {
             if let root { held(.item(root), in: nil) }
         }
         var fixed: [AIMPSkinItem] = forms.filter { sizing[$0.key] == nil }.map(\.value)

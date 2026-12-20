@@ -158,7 +158,7 @@ extension AIMPSkinRenderer {
             let children = depth < 8 ? layout.shownItems(of: item) : []
             guard !children.isEmpty else { return own }
             let held = AIMPSkinAlignment.most(children.map { child in
-                (item.isTabbedGroup ? .client : child.layout.dock, layout.layout(of: child).slot(most(child, depth: depth + 1)))
+                (item.isTabbedGroup ? .client : layout.layout(of: child).dock, layout.layout(of: child).slot(most(child, depth: depth + 1)))
             }, row: item.layout.isRow)
             return CGSize(width: min(own.width, held.width), height: min(own.height, held.height))
         }
@@ -208,7 +208,7 @@ extension AIMPSkinRenderer {
             ? item.items.filter { $0.name.flatMap { index.tabOf[$0]?.index } == docking.flow.activePage(item.name ?? "") }
             : item.items).filter { docking.flow.isShown($0) }
         // Side panels shown: any, a script's showing one saved hidden too.
-        let besidePanels = children.contains { $0.layout.room == .across }
+        let besidePanels = children.contains { docking.layout(of: $0).room == .across }
         // A top item that spans the window and says `AllowResizeByWidth` False holds it to its width:
         // AIMP 5.40 keeps Euphoria Lux's deck (`Main`) at 380 px however its edge is dragged, and
         // Aurorae's 396-px deck under AIMP 3.0's wrapper, where NullPlayer stretched them. In a row
@@ -219,7 +219,7 @@ extension AIMPSkinRenderer {
         // 398-px top deck, over its side bars, however its edge is dragged (Электроника МП-204's
         // at 487); a client between the panels is only the middle.
         if holdsWindow, !item.isTabbedGroup, let deck = children.first(where: {
-            $0.layout.fixedWidth && ($0.layout.room == .down || (!besidePanels && !item.layout.isRow))
+            $0.layout.fixedWidth && (docking.layout(of: $0).room == .down || (!besidePanels && !item.layout.isRow))
         }), let width = measured(deck) {
             return docking.layout(of: item).slotWidth(width)
         }
@@ -229,7 +229,7 @@ extension AIMPSkinRenderer {
         // Down an item that only wraps the rest, the window still; a tabbed group's page is one view.
         func wraps(_ child: AIMPSkinItem) -> Bool {
             holdsWindow && !item.isTabbedGroup && children.count == 1 && child.texture == nil
-                && (child.layout.dock == nil || child.layout.dock == .client)
+                && (docking.layout(of: child).dock == nil || docking.layout(of: child).dock == .client)
         }
         return children.lazy.compactMap { fixedWidth(of: $0, holdsWindow: wraps($0), docking: docking) }.first
             .map(docking.layout(of: item).slotWidth)
@@ -395,11 +395,11 @@ extension AIMPSkinRenderer {
             // alone, grown to the panels' minimums, 1321, the menu panel over the face).
             let wraps = { (child: AIMPSkinItem) in
                 top && !item.isTabbedGroup && children.count == 1 && child.items.count > 0
-                    && (child.layout.dock == nil || child.layout.dock == .client)
+                    && (layout.layout(of: child).dock == nil || layout.layout(of: child).dock == .client)
                 // (One with a picture of its own is sized by it, above, whatever `top` says.)
             }
             var sideBySide: [Found] = []
-            if children.count > 1, children.allSatisfy({ $0.layout.room == .across || $0.layout.room == .shares }) {
+            if children.count > 1, children.allSatisfy({ layout.layout(of: $0).room == .across || layout.layout(of: $0).room == .shares }) {
                 var bare = false
                 var sizes: [CGSize] = []
                 for child in children {
@@ -416,7 +416,7 @@ extension AIMPSkinRenderer {
                     if let minimum = layout.layout(of: child).sizeMinimal {
                         bare = true
                         sizes.append(layout.layout(of: child).slot(minimum))
-                    } else if child.layout.room == .across, let strip = strip(child) {
+                    } else if layout.layout(of: child).room == .across, let strip = strip(child) {
                         // A strip beside them, only as wide as its tile: the row's height is the
                         // others' (Himera's 22-px right edge beside its 885-px deck and 354-px
                         // playlist site, 1261 px in AIMP 5.40). A strip alone does not make pictures
@@ -426,10 +426,10 @@ extension AIMPSkinRenderer {
                 }
                 // Below the form itself, a wrapper's row is its panels around one face: two
                 // clients in an item still stack, as before.
-                let panelsAroundOne = !item.isItem || children.filter { $0.layout.room == .shares }.count <= 1
+                let panelsAroundOne = !item.isItem || children.filter { layout.layout(of: $0).room == .shares }.count <= 1
                 if sizes.count == children.count, bare || (top && panelsAroundOne) {
                     // Clients share along the item's direction, as the layout lays them (`ldVertical`: stacked).
-                    found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { ($0.layout.dock, $1) },
+                    found.size = grown(AIMPSkinAlignment.aggregate(zip(children, sizes).map { (layout.layout(of: $0).dock, $1) },
                                                                    clients: .share(row: item.layout.isRow,
                                                                                    gap: layout.flow.splitterGap(item))))
                     return found
@@ -444,14 +444,14 @@ extension AIMPSkinRenderer {
             // the picture is not counted (`tasks/AIMP_TASKS.md`): counting them too opened Tunes'
             // library 34 px too wide and W8 Dark 80 px too tall (both of its alternate title bars).
             // A `laNone` item lies over the room; a tabbed group's pages are alternatives.
-            let strips = item.isTabbedGroup || !children.contains { $0.layout.room == .shares } ? .zero
+            let strips = item.isTabbedGroup || !children.contains { layout.layout(of: $0).room == .shares } ? .zero
                 : children.reduce(CGSize.zero) { sum, child in
                     guard let strip = strip(child), search(child, revealing: revealing).size == nil else { return sum }
-                    let room = child.layout.room.project(strip)
+                    let room = layout.layout(of: child).room.project(strip)
                     return CGSize(width: sum.width + room.width, height: sum.height + room.height)
                 }
             for (i, child) in children.enumerated() {
-                let beside = child.layout.room == .shares ? strips : .zero
+                let beside = layout.layout(of: child).room == .shares ? strips : .zero
                 let within = CGSize(width: inset.width + beside.width, height: inset.height + beside.height)
                 let part = i < sideBySide.count && within == .zero && floor == .zero ? sideBySide[i]
                     : search(child, revealing: revealing, top: wraps(child), inset: within, floor: floor)

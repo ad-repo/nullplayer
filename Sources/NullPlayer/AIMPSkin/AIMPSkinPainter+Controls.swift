@@ -223,7 +223,7 @@ extension AIMPSkinPainter {
     /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
     /// its library), its tab lit, in `FontPlayingActive` while it plays (FUi's red "Default").
     func drawTabControl(_ tabs: AIMPSkinControl.Tabs, library: Bool, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
-        let caption = library ? "Music Library" : host.player.playlistName
+        let caption = library ? (tabs.listsSources ? "Local files" : "Music Library") : host.player.playlistName
         let font = self.font(playing && !library ? tabs.playingFont : tabs.font)
         inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { rect, clip in
             drawTab(tabs, caption: caption, font: font, vertical: control.height > control.width, in: rect, clip: clip ?? control)

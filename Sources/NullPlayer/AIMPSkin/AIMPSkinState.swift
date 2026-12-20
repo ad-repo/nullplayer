@@ -53,11 +53,12 @@ struct AIMPSkinState: Equatable, Sendable {
         /// Items and controls a script moved into another item (`Parent :=`), with the item each is in now.
         var parents: [String: String] { objects.values { $0.parent } }
 
-        /// The sizes and margins a script set on items, by name (`AIMPSkinItem.Layout.isScripted`): what
-        /// a fixed window is measured again by (`AIMPSkinRenderer.scriptedNatural`).
+        /// The sizes, margins, alignment and auto-hide threshold a script set on items, by name
+        /// (`AIMPSkinItem.Layout.isLayoutPath`): what a fixed window is measured again by
+        /// (`AIMPSkinRenderer.scriptedNatural`), and what refits it when it changes.
         var layouts: [String: [String: String]] {
             objects.values { object in
-                let set = object.properties.filter { AIMPSkinItem.Layout.isScripted($0.key) }
+                let set = object.properties.filter { AIMPSkinItem.Layout.isLayoutPath($0.key) }
                 return set.isEmpty ? nil : set
             }
         }
@@ -99,6 +100,9 @@ struct AIMPSkinState: Equatable, Sendable {
         /// Margins it was moved to (`PlaceInfo.Margins.Left`…: 0 left, 1 top, 2 right, 3 bottom), and
         /// text a display was given (`Template`): the reel decks' position preview follows the pointer.
         var margins: [Int: Double] = [:]
+        /// The size a control was given (`PlaceInfo.Size.Width`, `Height`: 0 width, 1 height): Soot's
+        /// tree-pane footer grows to its toggles and info as they show.
+        var sizes: [Int: Double] = [:]
         var text: String?
     }
 

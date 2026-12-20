@@ -52,9 +52,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     /// An equalizer band as another provider reads it (`prvEqualizer.Band7` into a commutator's
     /// `Value1`), 0–100: AIMP's band `aimp`, found on NullPlayer's scale by the skin's dialect.
     case equalizerBand(aimp: Int)
-
     enum TablePin: Sendable { case count, duration, size }
-    enum SearchPin: String, Sendable { case focused, text }
+    /// `Cancel` reads as `Text`: something typed, which the box's clear key clears (Soot's ✕ shows by it).
+    enum SearchPin: String, Sendable { case focused, text, cancel }
 
     /// `prvPlayingFileInfo.LiveLyrics`, the whole text (Chroma's and Telos's scrolled lyrics), and
     /// `LiveLyricsCurrentLine`, the line sung now (Soot's).

@@ -14,7 +14,8 @@ extension AIMPSkinItem {
                   controls: (node.child("controls")?.children("control") ?? []).map(compile),
                   itemsFirst: (order.firstIndex(of: "items") ?? .max) < (order.firstIndex(of: "controls") ?? .max),
                   tag: props["Tag"]?["value"], writtenMargins: AIMPNode.writtenNumbers(props["PlaceInfo"]?["margins"]),
-                  clipsChildren: props["ClipChildren"]?.reference != "False")
+                  clipsChildren: props["ClipChildren"]?.reference != "False",
+                  resizeHandler: props["OnResize"]?["value"].flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 
@@ -29,6 +30,14 @@ extension AIMPSkinItem.Layout {
         case "alignmentmargins": return ["left", "top", "right", "bottom", "all"].contains(parts[1])
         default: return false
         }
+    }
+
+    /// Whether a script's property path is one the layout reads at run time: `isScripted`'s sizes and
+    /// margins, and the `Alignment` and `AutoHideParentSizeThreshold` `scripted` applies. Load-time
+    /// assignments to the sizes and margins stay with `isScripted` alone.
+    static func isLayoutPath(_ path: String) -> Bool {
+        let lower = path.lowercased()
+        return isScripted(lower) || lower == "alignment" || lower == "autohideparentsizethreshold"
     }
 
     init(_ node: AIMPNode) {
@@ -67,6 +76,17 @@ extension AIMPSkinItem.Layout {
         // its last value).
         for (path, text) in set.sorted(by: { $0.key.lowercased() < $1.key.lowercased() }) {
             let parts = path.lowercased().split(separator: ".")
+            // Its `Alignment` and `AutoHideParentSizeThreshold`: Soot's all-in-one mode docks its
+            // playlist's tab column on the right, and hides it below 500 px rather than 450, as AIMP
+            // 5.40 shows the wide deck.
+            if parts.count == 1 {
+                switch parts[0] {
+                case "alignment": layout.dock = AIMPSkinDock(text)
+                case "autohideparentsizethreshold":
+                    if let value = Double(text), value.isFinite { layout.autoHideThreshold = value > 0 ? value : nil }
+                default: break
+                }
+            }
             guard parts.count == 2, let value = Double(text), value.isFinite else { continue }
             let side = parts[1], number = CGFloat(max(0, value))
             func resized(_ size: CGSize?) -> CGSize? {

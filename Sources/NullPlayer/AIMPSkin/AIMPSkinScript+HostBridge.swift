@@ -65,6 +65,8 @@ extension AIMPSkinScript {
 
         /// One of the lists the skin's windows draw from NullPlayer's: their style is the skin's to set.
         var list: AIMPSkinList? { AIMPSkinList(rawValue: name) }
+        /// The control it names, if it names one.
+        var control: AIMPSkinControl? { if case .control(let control)? = element { control } else { nil } }
     }
 
     /// A property a script sets or reads with `Set(name, value)` and `Get(name)`, its name read without
@@ -76,6 +78,10 @@ extension AIMPSkinScript {
         case displayText
         /// `PlaceInfo.Margins.Left` … `Bottom`: 0 left, 1 top, 2 right, 3 bottom; nil for another side.
         case margin(Int?)
+        /// `PlaceInfo.Size.Width` and `Height` (`vertical`).
+        case size(vertical: Bool)
+        /// A form's `Monitor.Width` and `Monitor.Height` (`vertical`): its screen's size.
+        case monitor(vertical: Bool)
         /// An item's `AlignmentMargins.Left` … `Bottom`, sides as `margin`'s.
         case alignmentMargin(Int?)
         /// `ActualWidth` and `ActualHeight` (`vertical`): the size it is laid out at.
@@ -114,6 +120,10 @@ extension AIMPSkinScript {
             case "windowstate": self = .windowState
             case "actualwidth": self = .actual(vertical: false)
             case "actualheight": self = .actual(vertical: true)
+            case "monitor.width": self = .monitor(vertical: false)
+            case "monitor.height": self = .monitor(vertical: true)
+            case "placeinfo.size.width": self = .size(vertical: false)
+            case "placeinfo.size.height": self = .size(vertical: true)
             default:
                 if let side = AIMPSkinFormSide.allCases.first(where: { $0.rawValue.lowercased() == name }) {
                     self = .place(side)
@@ -337,6 +347,8 @@ extension AIMPSkinScript.Run {
             engine.state.script[name].timerInterval = value.number
         case (_, .margin(let side)):
             if let side { engine.state.script[name].margins[side] = value.number }
+        case (_, .size(let vertical)) where object.control?.placement != nil:
+            engine.state.script[name].sizes[vertical ? 1 : 0] = value.number
         case (_, .template):
             let text = value.string
             guard text.utf8.count <= Self.storedTextLimit else { return }
@@ -433,6 +445,9 @@ extension AIMPSkinScript.Run {
             case .height: return .number(place.height)
             }
         }
+        if case .monitor(let vertical) = property, let monitor = flow.host.monitors[name] {
+            return .number(vertical ? monitor.height : monitor.width)
+        }
         // A4's layout keys size the deck to the layout only while it is `wsNormal` (`ResetWindowSize`).
         if case .windowState = property, flow.host.places[name] != nil {
             return .string(flow.host.maximized.contains(name) ? "wsMaximized" : "wsNormal")
@@ -457,6 +472,12 @@ extension AIMPSkinScript.Run {
             if let moved = engine.state.script[name].margins[side] { return .number(moved) }
             let margins = object.element?.writtenMargins ?? []
             return .number(margins.indices.contains(side) ? margins[side] : 0)
+        // A control's size as a script set it, else as written (Soot's toggles row, 50 px high).
+        case (_, .size(let vertical)):
+            let axis = vertical ? 1 : 0
+            if let set = engine.state.script[name].sizes[axis] { return .number(set) }
+            guard let size = object.control?.placement?.size else { return .number(0) }
+            return .number(Double(vertical ? size.height : size.width))
         // An item's margins as a script set them, else as written: Soot's settings timer adds its
         // content's side margins (25 and 18) to its rows' widths. Read as anything else, 0.
         case (_, .alignmentMargin(let side)):
@@ -465,9 +486,11 @@ extension AIMPSkinScript.Run {
             return .number(Double([margins.left, margins.top, margins.right, margins.bottom][side]))
         // As laid out (`Engine.actualSize`): Soot's settings timer sizes its rows to its hidden
         // caption templates' text and its window to its side pane's width.
+        // A window is at most 32,767 px a side (Windows' 16-bit coordinates): Soot's 400,000-px colour
+        // bar reads short of the 380,000 it tests for, and AIMP 5.40 draws its bar plain.
         case (_, .actual(let vertical)):
             let size = engine.actualSize(of: name) ?? .zero
-            return .number(Double(vertical ? size.height : size.width))
+            return .number(min(Double(vertical ? size.height : size.width), Self.largestWindowSide))
         case (_, .parent):
             return flow.parent(of: name).map { .object(HostObject($0, in: skin)) } ?? .none
         case (_, .name):
@@ -507,8 +530,27 @@ extension AIMPSkinScript.Run {
             return .number(flow.value(name, "AnimationFrameIndex"))
         default:
             if let colour = colour(of: object, path) { return .number(Double(colour)) }
+            if let text = written(object, path) { return Double(text).map { .number($0) } ?? .string(text) }
             return .number(flow.value(name, path))
         }
+    }
+
+    /// The longest side a Windows window has (`Int16.max`).
+    static let largestWindowSide = 32_767.0
+
+    /// A control's property as a script set it, else as its markup writes it, by dotted path
+    /// (`Font.ID`: Soot's info strip reads its fonts' names to swap their suffix as it moves on and
+    /// off the cover; read as 0, its title lost its font). Only a nested path is read from the markup:
+    /// a flat one stays the flow's, which answers it with its links. Nil where neither has it.
+    private func written(_ object: HostObject, _ path: String) -> String? {
+        if let set = engine.state.script[object.name].properties[path] { return set }
+        let parts = path.split(separator: ".").map(String.init)
+        guard parts.count > 1, let node = object.control?.markup?.node, var property = node.properties[parts[0]] else { return nil }
+        for part in parts.dropFirst() {
+            guard let next = property.named[part] else { return nil }
+            property = next
+        }
+        return property.reference
     }
 
     /// A control's colour property as a script reads it (`Color`, `Font.Color`), ARGB: what a script

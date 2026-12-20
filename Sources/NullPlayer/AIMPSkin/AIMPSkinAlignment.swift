@@ -114,14 +114,6 @@ enum AIMPSkinAlignment {
         }
     }
 
-    /// The room `children` take docked in `item`, each `sizeOf` big: a tabbed group's pages are
-    /// alternatives, any other item's clients share it along its `LayoutDirection`.
-    static func aggregate(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat, sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
-        let tabbed = item.isTabbedGroup
-        return aggregate(children.map { (tabbed ? .client : $0.layout.dock, sizeOf($0)) },
-                         clients: tabbed ? .overlap : .share(row: item.layout.isRow, gap: gap))
-    }
-
     /// What `item` holds: `children` docked in it, each in its slot (`sizeOf` it, its
     /// `AlignmentMargins` around), as `AIMPSkinLayout.layout` places them. The one measure of an
     /// item's content, whichever size is asked (`AIMPSkinLayout.Measure`).
@@ -129,7 +121,9 @@ enum AIMPSkinAlignment {
     static func content(_ item: AIMPSkinItem, children: [AIMPSkinItem], gap: CGFloat,
                         layoutOf: (AIMPSkinItem) -> AIMPSkinItem.Layout = { $0.layout },
                         sizeOf: (AIMPSkinItem) -> CGSize) -> CGSize {
-        aggregate(item, children: children, gap: gap) { layoutOf($0).slot(sizeOf($0)) }
+        let tabbed = item.isTabbedGroup
+        return aggregate(children.map { (tabbed ? .client : layoutOf($0).dock, layoutOf($0).slot(sizeOf($0))) },
+                         clients: tabbed ? .overlap : .share(row: item.layout.isRow, gap: gap))
     }
 
     /// The order AIMP 5.40 docks `items` in: top bars and items with no `Alignment` (one queue), then

@@ -354,6 +354,18 @@ enum AIMPSkinProbe {
                 settled = scripts(host, settled) { $0.settle() }.state
                 frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, windowIsKey: likeAIMP)
             }
+            // The items drawn run their `OnResize` handlers, as the window runs them on its first frame.
+            let resized = frame.map { $0.namedRects.keys.filter { skin.index.resizeHandlers[$0] != nil }.sorted() } ?? []
+            if !resized.isEmpty {
+                // The handlers see the window's size as the live window reports it (`AIMPSkinRuntime.places`).
+                var sized = host
+                sized.places[AIMPFormRole.mainForm] = CGRect(origin: .zero, size: canvas)
+                settled = scripts(sized, settled) { engine in
+                    for name in resized { _ = engine.handle(skin.index.resizeHandlers[name] ?? "", sender: name) }
+                    engine.settle()
+                }.state
+                frame = AIMPSkinRenderer.frame(skin, size: canvas, item: item, host: host, state: settled, windowIsKey: likeAIMP)
+            }
             // `AIMP_RENDER_HOVER=x,y`: the pointer comes to rest there (enter, move), then redraw. A
             // click (`AIMP_RENDER_CLICK`) runs from what the hover left, on the frame it drew.
             var clickHost = host, clickState = settled

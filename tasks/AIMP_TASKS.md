@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **180**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **184**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -20,23 +20,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
-    `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
-    `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
-    the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
-    where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
-    alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
-    checked on Soot against that capture (the placeholder text is A132).
-82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
-    light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
-    which setting picks the scheme, and its default, is unread.
-    M5 does the same: AIMP 5.40 opens it light ("Use app settings"), NullPlayer dark (A89).
+82. **M5 opens in its light scheme in AIMP, dark in NullPlayer** (A89). AIMP 5.40 opens it light
+    ("Use app settings"), NullPlayer dark. Soot, first logged here, opens light in both now (its
+    `WhiteThemeState` falls to `NOT AIMPMainForm.NightMode`; seen live 2026-12-20); the probe, which
+    has no night mode, still draws it dark. **Done when** M5 opens light on the live app, as AIMP 5.40's.
 132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
-    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648; what sets 648 is not measured. NullPlayer
-    opens it 731x535, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
+    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648, 714x648 on 2026-12-20 (opened from the
+    deck's menu, `AIMPOracle/pairs/2026-12-20-soot/Soot_settings_714x648.png`); what sets 648 is not measured. NullPlayer
+    opens it 731x535, its last two sections (Volume indication, Close button action) cut off, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
     side pane's version line over its credits at the pane's foot (`liStVersion`, `liStAbout`, both
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
-    wide), the credits cut to "Icons by ico…". **Done when** both are measured in AIMP 5.40 and
+    wide), the credits cut to "Icons by ico…". Also seen 2026-12-20: its reset key reads "Cancel" where
+    AIMP's reads "Reset settings", its two tint sliders lack AIMP's value labels ("2…", "5…"), and the
+    rule under its side keys is black where AIMP's is light grey. **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
@@ -482,6 +478,29 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P4 — users never see it: code quality, tests, tooling
 
+180. **The playlist painter branches on whether a skin wrote its indents** (pre-PR review of the Soot
+    fix, ad-repo/nullplayer#1040, 2026-12-20). `AIMPSkinPainter+Lists.drawGroupedRows` keys `headerTextX`,
+    `headerSwitchX`, the lit row's start (`litFrom`), the right edge and the expand button's side on
+    `ItemIndents`/`HeaderIndents` being nil and on `expandOnRight`. With no `HeaderIndents` the header's
+    switch falls back to the row's switch column, so plain non-optional defaults would move headers.
+    **Done when** `AIMPSkinControl.Playlist` resolves the columns once at markup time (the lit row's
+    start a small enum) and the painter reads them with no nil checks, Soot, 4X and AIMPify drawing as
+    they do now.
+181. **A scripted item layout is rebuilt on every read** (same review). `AIMPSkinLayout.layout(of:)`
+    runs `AIMPSkinItem.Layout.scripted` each time an item with script-set properties is asked about,
+    per item per frame from the docking, measuring and `AutoHide` paths. Not measured as a cost. **Done
+    when** a frame resolves each item's scripted layout once and passes it down, with a frame-cost
+    measure on Soot's wide deck before and after.
+182. **The probe measures its load and frame passes at the opening size** (CodeRabbit on #1102,
+    2026-12-20). `AIMPRenderDumpTests` gives the main form a place at `AIMP_RENDER_SIZE` only for the
+    `OnResize` pass; the load scripts, settles and `AIMP_RENDER_VISUALIZE` frames run with none, so a
+    script's `ActualWidth`/`ActualHeight` there read the size the form opens at (Soot's large-cover
+    room negative at 817x700). **Done when** every probe pass reads the rendered size, as the window's do.
+183. **Scripted `Alignment` has no regression test of its own** (same review). The client share, the
+    `AutoHide` exemption, the content measure and the window measure all read an item's scripted dock
+    and room (`AIMPSkinLayout.layout(of:)`), checked only through Soot's wide-deck test. **Done when** a
+    made-up skin pins each: a scripted `laClient` sharing the row, a bound client scripted `laLeft`
+    hidden by its threshold, two bars scripted `laLeft` measured side by side.
 179. **The skin's lyrics observer outlives UI teardown** (CodeRabbit's second pass on #1089,
     2026-12-19, not acted on in that PR's one review round). `AIMPSkinMainWindowController` removes its
     `LyricsProvider.answersForgotten` observer only in `deinit`; `ModeDependentWindow`'s contract asks

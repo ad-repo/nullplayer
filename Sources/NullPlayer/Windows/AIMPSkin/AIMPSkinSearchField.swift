@@ -70,8 +70,8 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
         view.skinState.lists.setSearch(list, field.stringValue, shown: view.host.playlistIndices(matching: field.stringValue))
     }
 
-    /// Return plays the playlist's first match; Escape clears the
-    /// search; either ends typing.
+    /// Return plays the playlist's first match and ends typing; Escape clears the search and keeps
+    /// typing, the empty box still focused (AIMP 5.40).
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         if selector == #selector(NSResponder.insertNewline(_:)) {
             let search = view.skinState.lists.search(list)
@@ -86,7 +86,6 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
         if selector == #selector(NSResponder.cancelOperation(_:)) {
             view.skinState.lists.setSearch(list, "", shown: view.host.playlistIndices(matching: ""))
             field.stringValue = ""
-            end()
             return true
         }
         return false

@@ -87,8 +87,8 @@ extension AIMPSkinScript {
         /// size), sized to its text as `AIMPSkinLayout.autoSized` sizes one shown. Nil for an item.
         private func actualPlacement(_ element: AIMPSkinIndex.Element, in parent: CGRect?) -> CGSize? {
             guard case .control(let control) = element, let placement = control.placement else { return nil }
-            let moved = control.name.map { state.script[$0].margins } ?? [:]
-            let written = placement.rect(in: parent ?? .zero, moved: moved)
+            let set = control.name.map { state.script[$0] }
+            let written = placement.rect(in: parent ?? .zero, moved: set?.margins ?? [:], sized: set?.sizes ?? [:])
             let rect = AIMPSkinLayout(flow: flow).autoSized(written, control, margins: flow.image(control.picture)?.contentMargins)
             return CGSize(width: abs(rect.width), height: abs(rect.height))
         }

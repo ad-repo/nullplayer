@@ -319,6 +319,39 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
     }
 
+    /// A key with a fixed `Frame` and no click shows that frame, and its disabled frame once its
+    /// `Accessibility` turns it off (`turnedOff` is checked before the fixed frame).
+    @MainActor func testAFixedFrameKeyShowsItsDisabledFrameWhenTurnedOff() throws {
+        func frame(accessibility: String?) throws -> Int? {
+            let link = accessibility.map { #"<link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="\#($0)"/>"# } ?? ""
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls><control class="Button" name="Key"><properties><property name="Bindings">\(link)</property>
+                <property name="Skin" value="Key"/><property name="Frame" value="2"/>
+                <property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("Key.img", AIMPTestProject.picture(20, 80, frames: 4))])
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                func inControls(_ controls: [AIMPSkinLayout.Control]) -> AIMPSkinLayout.Control? {
+                    for control in controls {
+                        if control.control.name == "Key" { return control }
+                        if let found = inControls(control.controls) { return found }
+                    }
+                    return nil
+                }
+                return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            return frame
+        }
+        XCTAssertEqual(try frame(accessibility: nil), 2, "on: the fixed frame")
+        XCTAssertEqual(try frame(accessibility: "1"), 2, "on, given 1: the fixed frame")
+        XCTAssertEqual(try frame(accessibility: "0"), 3, "off: the disabled frame, over the fixed one")
+    }
+
     /// A one-digit display bound to the equalizer switch is its key (Sony TC-RX80's EQUALIZER: out,
     /// latched, held): it shows frame 0 with the EQ off and 1 with it on, and a click on it switches it.
     @MainActor func testAnEqualizerKeyDrawnAsADigitFollowsTheSwitch() throws {

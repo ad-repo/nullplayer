@@ -223,13 +223,18 @@ struct AIMPSkinDataflow {
     }
 
     /// A `FileInfo` link with a `TextFormat`, read as a number: the text the format gives for the
-    /// playing track, as the number it spells, else 0. FLAT DARK shows its artist and album rows
-    /// only while `%IF(%Artist,1,0)` reads 1 in their visibility commutators; read as 0, they never
-    /// showed.
+    /// playing track, as the number it spells; other text 1, none 0. FLAT DARK shows its artist and
+    /// album rows only while `%IF(%Artist,1,0)` reads 1 in their visibility commutators; read as 0,
+    /// they never showed. Soot shows its two-line title while the artist's text is there
+    /// (`%UserTemplate2` bound to `Visibility`), as AIMP 5.40 shows "Funkorama" over "Kevin MacLeod".
     private func fileValue(_ link: AIMPSkinLink) -> Double? {
         guard link.pin?.lowercased() == "fileinfo", let format = link.textFormat, !format.isEmpty else { return nil }
-        return Double(AIMPSkinTemplate.format(format, host: host).trimmingCharacters(in: .whitespaces)) ?? 0
+        return Self.textValue(AIMPSkinTemplate.format(format, host: host).trimmingCharacters(in: .whitespaces))
     }
+
+    /// Text read as a value: the number it spells, else 1 while there is any text and 0 for none. The one
+    /// rule a text read, a concatenator and the expression literal `''` (`AIMPSkinExpression`) all share.
+    static func textValue(_ text: String) -> Double { Double(text) ?? (text.isEmpty ? 0 : 1) }
 
     /// What `link` reads, as a trigger watches it: a concatenator's inputs, and theirs (its text
     /// changes when any of them does), else its value. A `FileInfo` input's text moves while its
@@ -282,7 +287,16 @@ struct AIMPSkinDataflow {
         switch source {
         case .page(let group): return Double(activePage(group, depth: depth))
         case .pointerOver(let name, let otherwise):
-            guard let rect = host.feedback.hoverRects[name] else { return value(otherwise, depth: depth) }
+            // Not drawn in the window's last frame, it is under no pointer the window has: Soot's
+            // compact deck shows no sort key for its all-in-one playlist (`liAioPlaylist.IsActive`),
+            // which it does not show. A form's root is never drawn as an item, so it has no rect: it
+            // reads what the rest of the pin reads. Where the window has no pointer (the probe, a
+            // measure), too.
+            guard let rect = host.feedback.hoverRects[name] else {
+                if skin.index.form(name) != nil { return value(otherwise, depth: depth) }
+                if case .anywhere = host.feedback.pointer { return value(otherwise, depth: depth) }
+                return 0
+            }
             switch host.feedback.pointer {
             case .anywhere: return value(otherwise, depth: depth)
             case .outside: return 0
@@ -302,7 +316,7 @@ struct AIMPSkinDataflow {
         case .searchBox(let list, let pin):
             switch pin {
             case .focused: return state.lists.isEditing(list) ? 1 : 0
-            case .text: return state.lists.search(list).isEmpty ? 0 : 1
+            case .text, .cancel: return state.lists.search(list).isEmpty ? 0 : 1
             }
         case .playlistScrolls:
             let rows = host.playlistIndices(matching: state.lists.playlistSearch).count
@@ -316,10 +330,13 @@ struct AIMPSkinDataflow {
         // By depth as well: a value cut short near the depth limit is not one read from higher up.
         case .commutator(let name):
             return memo.cached(\.values, name, depth: depth) { commutatorValue(name, depth: depth) }
-        // Text joined from its values, read as the number it spells, else 0 (Antares' source digit:
-        // `%IFEqual(…)` to 0 for a file, 2 for radio). A trigger watches its inputs (`inputs(of:)`).
+        // Text joined from its values, read as the number it spells (Antares' source digit:
+        // `%IFEqual(…)` to 0 for a file, 2 for radio), else 1 while there is any and 0 for none, as a
+        // file's text reads (`fileValue`): Soot shows its one-line title on `Value = ''` only while
+        // its artist line is empty. A trigger watches its inputs (`inputs(of:)`).
         case .concatenator(let name):
-            return Double(concatenatorText(name, depth: depth + 1).trimmingCharacters(in: .whitespaces)) ?? 0
+            let text = concatenatorText(name, depth: depth + 1).trimmingCharacters(in: .whitespaces)
+            return Self.textValue(text)
         // Read through its `Module`, as a position it holds is: `PositionDefault` 4 of 3 positions is 1.
         case .counter(let name):
             if let held = state.script[name].counter { return Double(held) }

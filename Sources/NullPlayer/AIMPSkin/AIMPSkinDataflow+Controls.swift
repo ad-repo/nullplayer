@@ -121,7 +121,9 @@ extension AIMPSkinDataflow {
             guard let target = input.target else { continue }
             if case .concatenator(let name) = input.read {
                 let text = concatenatorText(name, depth: depth + 1)
-                (variables[target], variables["Text" + target]) = (text, text)
+                // An empty text as a value is 0: Soot's channel pill hides on `%IFEqual(%Value1,0,0,1)`
+                // over a stereo track's empty channel text, as AIMP 5.40 shows no pill for it.
+                (variables[target], variables["Text" + target]) = (text.isEmpty ? "0" : text, text)
                 continue
             }
             let number = value(of: input, depth: depth)
@@ -183,10 +185,9 @@ extension AIMPSkinDataflow {
             return AIMPSkinFormat.joined([seconds / 3_600 % 24, seconds / 60 % 60])
         case .player(.elapsed), .player(.duration), .player(.remaining), .player(.sleepTimer):
             return AIMPSkinFormat.minutes(AIMPSkinFormat.integer(value))
-        case .player(.playlistDuration):
+        // The library table's too: AIMP 5.40 writes Soot's empty library "0 / 00:00:00:00 / 0 B".
+        case .player(.playlistDuration), .table(.duration):
             return AIMPSkinFormat.days(AIMPSkinFormat.integer(value))
-        case .table(.duration):
-            return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
         case .searchBox: return nil

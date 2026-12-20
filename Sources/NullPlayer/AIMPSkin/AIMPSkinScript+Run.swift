@@ -446,10 +446,20 @@ extension AIMPSkinScript {
             return .string(left + right)
         }
 
+        /// The resources AIMP makes of the playing track's cover (AIMP 6), absent from 5.40.
+        static let albumArtResources = "AlbumArt."
+
         /// A built-in's result for `args`, its text work (what it reads and what it makes) charged
         /// to the budget: `Copy`, `Pos` or `StringReplace` on a long text cost what they copy.
         private func called(_ builtin: Builtin, _ args: [Value]) throws -> (value: Value, outputs: [Int: Value]) {
             try engine.budget.charge(args.reduce(0) { $0 + $1.textBytes })
+            // AIMP's own album-art colours (`AlbumArt.Colors.Background`), which AIMP 5.40 does not
+            // have: none, so Soot's colour bar stays plain, as AIMP 5.40 draws it (found, its colours
+            // read as black). Any other name is found, whether or not this reader indexed it.
+            if case .findResource = builtin, case .string(let name)? = args.first, name.hasPrefix(Self.albumArtResources),
+               engine.skin.resources[name] == nil {
+                return (.none, [:])
+            }
             let result = try builtin.call(args)
             try engine.budget.charge(result.outputs.values.reduce(result.value.textBytes) { $0 + $1.textBytes })
             return result

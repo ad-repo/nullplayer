@@ -35,6 +35,7 @@ extension AIMPSkinIndex {
                   resources: resources, strings: strings, dialect: dialect)
         let nodes = ([main] + companions.compactMap { forms[$0.name] }).flatMap { $0.descendants() }
         let schemaNodes = schema?.descendants() ?? []
+        let movableForms = unopened.compactMap(\.form).filter { AIMPSkinLoader.role(of: $0) == .library }
         // Providers ask too (M5's delayer swaps its wave bar's times for its hover page while the
         // pointer is over `LayoutSplitView3`): read only from the forms, it read as always under it.
         hoverSources = Set((nodes + schemaNodes).filter { $0.tag == "link" && $0["SourcePin"] == "IsActive" }
@@ -146,7 +147,11 @@ extension AIMPSkinIndex {
         let companionForms = companions.filter { named.insert($0.name).inserted }.compactMap { companion in
             forms[companion.name].map { (name: companion.name, form: read($0)) }
         }
-        hold(main: mainForm, companions: companionForms, holders: sites.mapValues { read($0.holder) })
+        // An unopened library form's items are read too (`movableForms`): a script may move its lists into the deck
+        // (Soot's all-in-one mode puts `liMlTreeView` and `liMlTable` in `liAioTreeViewHost` and
+        // `liAioTableHost`, as AIMP 5.40 shows them). Only a library form: an unopened equalizer's
+        // sliders would claim the bands they bind.
+        hold(main: mainForm, companions: companionForms, holders: sites.mapValues { read($0.holder) }, movable: movableForms.map(read))
         for node in menuNodes {
             if let name = node["name"] { customMenus[name] = AIMPSkinCustomMenu(node, index: self) }
         }

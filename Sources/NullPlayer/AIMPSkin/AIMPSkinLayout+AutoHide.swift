@@ -10,15 +10,25 @@ extension AIMPSkinLayout {
     /// purpose: a strip's natural room drops every `AutoHide` strip, but a least size keeps a part
     /// whose own binding shows it, since the threshold does not hide that part.
     func yieldsWhenSmall(_ item: AIMPSkinItem) -> Bool {
-        item.layout.autoHide && !(item.layout.autoHideThreshold != nil && item.decidesOwnVisibility)
+        let laid = layout(of: item)
+        return laid.autoHide && !(laid.autoHideThreshold != nil && decidesOwnVisibility(item))
     }
+
+    /// Whether `item`'s own `Visibility` binding decides whether it shows, as it is laid out: a client
+    /// (room `shares`) with a binding. Its `AutoHide` threshold does not hide it (`autoHides`); a bound
+    /// side panel, scripted or declared, is not one.
+    func decidesOwnVisibility(_ item: AIMPSkinItem) -> Bool {
+        layout(of: item).room == .shares && !item.gates.isEmpty
+    }
+
 
     /// Whether `AutoHide` hides `item` at the window's least size (`leastWindow`), by its threshold
     /// across the window for a side panel or client, down it for a bar, as `autoHides` judges a parent
     /// (a client along its parent's row, down a vertical one). One with no threshold is not judged here.
     func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
-        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = item.layout.autoHideThreshold else { return false }
-        let across = item.layout.room == .across || (item.layout.room == .shares && parentRows(item))
+        let laid = layout(of: item)
+        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = laid.autoHideThreshold else { return false }
+        let across = laid.room == .across || (laid.room == .shares && parentRows(item))
         return Double(across ? window.width : window.height) < threshold
     }
 

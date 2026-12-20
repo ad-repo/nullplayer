@@ -28,7 +28,7 @@ extension AIMPSkinState {
             .records(\.script.objects, [
                 .held(\.activePage, \.pageGate), .of(\.counter), .held(\.visible, \.visibleGate), .of(\.autoHidden),
                 .of(\.properties), .of(\.expression), .of(\.docked), .of(\.parent), .of(\.timerEnabled),
-                .of(\.timerInterval), .of(\.timerGate), .of(\.margins), .of(\.text), .of(\.scrollTop),
+                .of(\.timerInterval), .of(\.timerGate), .of(\.margins), .of(\.sizes), .of(\.text), .of(\.scrollTop),
             ]),
             .keyed(\.script.resourceLinks), .keyed(\.script.config), .keyed(\.script.variables), .whole(\.script.visualMode),
             .records(\.animation.objects, [

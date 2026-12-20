@@ -87,30 +87,44 @@ final class AIMPSkinFrameScheduler {
     /// mostly where the table was).
     struct Feedback: Sendable {
         let hoverRects: [String: CGRect]
+        /// The rects of the items that run a handler as their size changes (`AIMPSkinIndex.resizeHandlers`).
+        let resizeRects: [String: CGRect]
         let playlistViewport: AIMPSkinPlaylistViewport?
         let libraryArea: (rect: CGRect, colours: AIMPSkinControl.Library)?
 
-        init(_ frame: AIMPSkinFrame, hoverSources: Set<String>) {
-            hoverRects = frame.namedRects.filter { hoverSources.contains($0.key) }
+        init(_ frame: AIMPSkinFrame, index: AIMPSkinIndex) {
+            hoverRects = frame.namedRects.filter { index.hoverSources.contains($0.key) }
+            resizeRects = frame.namedRects.filter { index.resizeHandlers[$0.key] != nil }
             var playlist: AIMPSkinPlaylistViewport?
             var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
             // The largest target so far: its area, and its rect (`.zero` until one is seen, so the
             // sample below never reads a null rect; an area is only set once a target is).
             var largest: (area: CGFloat, rect: CGRect) = (-1, .zero)
+            var listsArea: CGFloat = 0
             for target in frame.targets {
                 switch target.kind {
                 case .playlist(let shown) where playlist == nil: playlist = shown.viewport
                 case .libraryArea(let colours):
                     let size = target.rect.width * target.rect.height
+                    listsArea += size
                     let chosen = size > largest.area ? colours : area?.colours ?? colours
                     if size > largest.area { largest = (size, target.rect) }
                     area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
                 default: break
                 }
             }
+            // Lists apart, the union would cover what lies between them (Soot's wide deck: its tree
+            // down the left, its table top right, its playlist under the table): the largest alone.
+            if let union = area?.rect, union.width * union.height > listsArea * Self.listsApart {
+                area = area.map { (largest.rect, $0.colours) }
+            }
             playlistViewport = playlist
             libraryArea = area.map { Self.opaqueLibraryArea($0, frame: frame, sampleAt: largest.rect) }
         }
+
+        /// How much more than the lists themselves their union may cover and still be one area: a
+        /// narrow tree beside its table, with a gap or a header between, stays one.
+        static let listsApart: CGFloat = 1.25
 
         /// A fill the skin names but leaves clear or translucent shows the pane behind the lists; the
         /// browser, which covers the union and the skin's keys inside it, wears the colour the frame
@@ -180,7 +194,7 @@ final class AIMPSkinFrameScheduler {
         let frame = AIMPSkinRenderer.frame(input.skin, size: input.size, form: input.form, host: input.host,
                                            state: input.state, interaction: input.interaction, windowIsKey: input.windowIsKey, scale: input.scale)
         let drawn = CACurrentMediaTime()
-        let feedback = frame.map { Feedback($0, hoverSources: input.skin.index.hoverSources) }
+        let feedback = frame.map { Feedback($0, index: input.skin.index) }
         var measured = false
         var drawnBounds: CGRect?
         if input.measures, let frame {

@@ -47,6 +47,9 @@ final class AIMPSkinMainView: NSView {
         refit(pages: false, shown: true, redraws: false)
         window?.invalidateCursorRects(for: self)
         hoverRects = [:]
+        resizedSizes = [:]
+        resizeFlips = [:]
+        handlerRanAt = [:]
         // The old skin's controls under the pointer and its tooltip waiting to show are not the new one's.
         pointerOverHandlers = [:]
         hoverTip.point(at: "", screenPoint: .zero)
@@ -373,10 +376,51 @@ final class AIMPSkinMainView: NSView {
     private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) -> Bool {
         runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self, clock: clock)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
+        noteResized(feedback?.resizeRects ?? [:], clock: clock)
         notePlaylistViewport(feedback?.playlistViewport)
         let libraryMoved = noteLibraryArea(feedback?.libraryArea)
         runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
         return libraryMoved
+    }
+
+    /// The size each item with an `OnResize` handler was last drawn at, and the size before that.
+    private var resizedSizes: [String: (now: CGSize, before: CGSize?)] = [:]
+    /// How many times running each item has gone back to the size it had two changes ago, by its own
+    /// handler's runs. A handler that sizes its own item back and forth would lay the window out frame
+    /// after frame; past `resizeFlipLimit` such flips it no longer runs, until the item settles on a new
+    /// size. An animation moves one way and never flips, so each of its steps, the last included, runs it.
+    /// A change a user or a script made starts the count again, so repeated maximizes never stop it.
+    private var resizeFlips: [String: Int] = [:]
+    /// When each item's handler last ran, on the frame clock: a change drawn within
+    /// `resizeEchoWindow` of it is the handler's own (a feedback loop flips every frame or two; a user's
+    /// maximize and restore come seconds apart).
+    private var handlerRanAt: [String: Double] = [:]
+    static let resizeEchoWindow = 0.5
+    static let resizeFlipLimit = 3
+
+    /// Runs the `OnResize` handler of each item drawn at another size than last time (the first time
+    /// it is drawn too), as AIMP runs it whenever the item's size changes: Soot's tree pane sizes its
+    /// large cover to its height. An item not drawn keeps the size it had.
+    private func noteResized(_ rects: [String: CGRect], clock: Double) {
+        guard let runtime else { return }
+        for (name, rect) in rects.sorted(by: { $0.key < $1.key }) {
+            let last = resizedSizes[name]
+            guard last?.now != rect.size else { continue }
+            let driven = handlerRanAt[name].map { clock - $0 < Self.resizeEchoWindow } ?? false
+            let flips = Self.flips(after: resizeFlips[name] ?? 0, from: last, to: rect.size, driven: driven)
+            resizedSizes[name] = (rect.size, last?.now)
+            resizeFlips[name] = flips
+            guard flips <= Self.resizeFlipLimit, let handler = runtime.skin.index.resizeHandlers[name] else { continue }
+            handlerRanAt[name] = clock
+            runtime.runHandler(handler, sender: name, byUser: false)
+        }
+    }
+
+    /// The flips counted once an item drawn at `last` is drawn at `size`: one more when its handler drew
+    /// it (`driven`) and it goes back to the size before; none when it moves on to another, or a user or
+    /// script drew it.
+    nonisolated static func flips(after count: Int, from last: (now: CGSize, before: CGSize?)?, to size: CGSize, driven: Bool) -> Int {
+        driven && last?.before == size ? count + 1 : 0
     }
 
     /// Settled once a measured frame of the latest change shows (or there is no frame to measure).

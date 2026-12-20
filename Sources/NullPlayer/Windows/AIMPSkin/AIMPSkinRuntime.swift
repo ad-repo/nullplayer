@@ -35,7 +35,9 @@ final class AIMPSkinRuntime {
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
         AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places,
-                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)))
+                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)),
+                          monitors: Dictionary(views.compactMap { view in view.scriptMonitor.map { (view.scriptName, $0) } },
+                                               uniquingKeysWith: { first, _ in first }))
     }
 
     /// Where each form's window is, by form name, as the scripts read it.

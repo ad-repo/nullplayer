@@ -208,7 +208,9 @@ conversions of older skins write True on all but 54 of 8,129 items that leave it
 catalogue 272 items say False (112 skins) and 1,790 True; the rest leave it unsaid. A control with an opacity or blend that
 holds others draws with them as one layer, then goes over what is under it with its own opacity
 and blend (Telos's dim `bmAddition` mask holding its `bmMultiply` picture: a faint pattern, as
-AIMP 5.40 shows it). A key whose resting picture is empty lets a click through to a key under it
+AIMP 5.40 shows it). An item laid out with no room on an axis (0 px wide or high, a bare anchor)
+clips nothing: AIMP 5.40 draws Soot's 110-px tree-pane footer (`pafTreeBottom`, its toggles and
+track info) from its 0-px `liAioTreeBottom` over the tree above it. A key whose resting picture is empty lets a click through to a key under it
 and takes it where none is (FLAT DARK's keys, drawn only while pressed, measured in AIMP 5.40).
 A control whose picture names a `MaskFrame` (on its `Skin`, or on the resource that names) shows
 itself and the controls in it only inside that frame's shape, filled as the picture fills: A4's
@@ -368,7 +370,23 @@ its dialog layer to that width pulled back by as much: AIMP 5.40 shows the windo
 as written), rows at 230 and 460; NullPlayer 731, its captions a few pixels wider in the Mac's
 stand-in font. `ActualWidth` and `ActualHeight` read what is laid out, at the window's size, else
 the size the form opens at (`AIMPSkinScript.Engine.actualSize`); a control that shows nowhere is
-placed by its `PlaceInfo`, as big as its text when it sizes to it. An item's `AlignmentMargins.<side>`
+placed by its `PlaceInfo`, as big as its text when it sizes to it. Either is at most 32,767, a
+Windows window's side: Soot's 400,000-px colour bar reads short of the 380,000 its
+`ColorbarHandler` tests for, and AIMP 5.40 draws the bar plain. A control's `PlaceInfo.Size.Width`
+and `Height` read as written until a script sets them, and lay it out as set (Soot's footer grows
+to its toggles and info as they show, `AIOInfoAltAnimTimerAction`). Any other property a script
+`Get`s reads as the script set it, else as the control's markup writes it, by dotted path (Soot's
+info strip swaps the suffix of its title's `Font.ID` as it moves on and off the cover; read as 0,
+it lost its font). A form's `Monitor.Width` and `Monitor.Height` read its screen's size
+(`AIMPSkinHostState.monitors`): Soot turns its small-screen layout on below 750 px. An item's
+`Alignment` and `AutoHideParentSizeThreshold` take what a script set, at load too (Soot's
+all-in-one mode docks its playlist's tab column `laRight` and hides it below 500 px). An item's
+`OnResize` handler runs each time a frame draws it at another size than the last, and the first
+time it is drawn (`AIMPSkinMainView.noteResized`; the probe runs each once after its first frame;
+a handler whose own runs flip its item back and forth, within half a second of each, stops after three
+flips, until the item settles on a new size):
+Soot works out the room for its large cover, its library mode and its split's flip side so. An
+item's `AlignmentMargins.<side>`
 reads as set, else as written. One set as the skin loads is
 not kept: AIMP 5.40 opens G.O.A.T. with its caption at the written 136 px and Unfavourable with its
 menu shut, though their unbound size counters run then, on 0 (52 px; 282 px, open), and so do
@@ -435,11 +453,11 @@ at 600 wide.
 | Control | Drawn and done |
 |---|---|
 | `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
-| `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` a search set (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
+| `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` (and `Cancel`) a search set; Escape clears the search and keeps the empty box focused, Return ends typing, as AIMP 5.40 does (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
 | `<control link="PlaylistSearch">` (classless, `.acs3`'s legacy box) | the same search over the box; its `Focused` and `Text` pins are not indexed and read 0, whatever the search state |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `PlaylistTabs`, `TabControl` on `prvPlaylistManager`/`prvMusicLibraryManager` | one lit tab: "Playlist", "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
-| `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |
+| `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`): over the lists' union where they lie together, over the largest alone where their union is more than a quarter bigger than they are (Soot's tree down the left, its table top right over its playlist: the browser over the table); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |
 
 **The library lists are NullPlayer's library browser**, never a second one (review round 4,
 blocker 1): the real `ClassicLibraryBrowserView`, hosted through `EmbeddedLibraryBrowserSurface` as
@@ -474,7 +492,26 @@ folder or files), `pmMLMisc` and
 `pmMLMainMenu` (adding to the library, rescanning it). `pmMLGroupingTree`, `pmMLTable`,
 `pmMLGroupingPresets` and `pmMLDelete` have no stand-in and open the player menu. Pins:
 `Playlist` `Count`, `Duration` (`dd:hh:mm:ss` as text), `Size` (MB as text); `prvMusicLibraryManager`
-`BackgroundTaskCount`. `MLTable` `Count`/`Duration`/`Size` and `GroupingPresets` read nothing.
+`BackgroundTaskCount`. `MLTable` `Count`/`Duration`/`Size` and `GroupingPresets` read nothing (the
+duration written `dd:hh:mm:ss` too: AIMP 5.40 shows Soot's empty library as `0 / 00:00:00:00 / 0 B`).
+A search box's `Cancel` reads as its `Text` (`AIMPSkinSource.searchBox`): Soot shows its ✕ while
+something is typed and its search icon otherwise, as AIMP 5.40 does (ad-repo/nullplayer#1040). A key no click works but
+its `Accessibility` turns off shows its disabled frame (Soot's search box, its empty fourth frame).
+
+The playlist takes `ItemIndents` and `HeaderIndents` (l, t, r, b) where the skin gives them: a row's
+switch and text start its left indent in, its time and marks end its right one in, its lines sit
+its top one down (Soot's 22 and 10: switch at 27, text at 46, 50-px rows, as AIMP 5.40 draws it); a
+header the same by its own. A header band is at least its `HeaderBackground` picture's height
+(Soot's 41 px). A switch shows its second frame, switched on (AIMP 5.40: Soot's filled dot, 4X's
+tick and filled square): every track plays in NullPlayer. A group's header lights in
+`HeaderBackgroundColors` `Selected` (by focus `SelectedFocused`, `SelectedInactive`) while every
+row of its group is selected (4X's orange "test", Soot's grey). A skin that indents its rows
+lights a row whole, its switch inside it (Soot); one that does not, from its text (4X).
+`HeaderExpandButtonPosition` `ebpRight` draws the expand button at the header's right, its totals
+ending clear of it, and takes no room before the switch (AIMPify in AIMP 5.40: "1 / 1:00" then the
+button; 105 installed skins ask for it, counted in the load gate's run 2026-12-20).
+A `TabControl` on the library's `DataSources` captions its one tab "Local files", as AIMP 5.40
+names Soot's first source.
 
 ## Where windows open
 
@@ -538,7 +575,11 @@ the deck and 907x700 with it closed, in AIMP 5.40. Its height stays: a site abov
 deck has not been seen giving its height back (AIMP 3.0's playlist site does, by
 `collapsibleItems`). The probe prints `DOCKED <form>`. At run time a script's `Dock` and `Undock`
 move a form into and out of the site that names it, and `Parent :=` moves an item or control into
-another item (`heldItems`); the layout follows both. A form docks only into its own site: a `Dock`
+another item (`heldItems`); the layout follows both. The library form NullPlayer opens no window
+for is read too (`AIMPSkinIndex.hold`'s `movable`), so an item a script moves out of it is laid out
+where it lands: Soot's all-in-one mode puts `liMlTreeView` and `liMlTable` in the deck's
+`liAioTreeViewHost` and `liAioTableHost`, as AIMP 5.40 shows its wide deck, the library browser
+over the table. A form docks only into its own site: a `Dock`
 given another site stops the script (`Unsupported`).
 
 ## Text
@@ -569,6 +610,23 @@ default, which macOS ships), whose narrow letters the skins are measured against
 AIMP's markup: `[COLOR=#rrggbb]` or `[COLOR=rrggbb]` (the corpus's usual form), `[B]`, `[I]`, `[U]`
 and their closing tags (Dark v1.7's title line); `[URL=…]`…`[/URL]` keeps its text plain; any other
 bracket is text.
+
+`%UserTemplate1`, `2` and `3` read the title, the artist and the album, as AIMP 5.40 fills them on a
+fresh profile (Soot's title tooltip: "Funkorama", "Kevin MacLeod", "Funk and Blues"); any other the
+artist then the title, unmeasured. A text read as a value (a file's formatted tags, a concatenator's
+`Result`) is the number it spells, else 1 while there is any and 0 for none, and a binding's
+`Expression` reads `''` as that empty text's 0: Soot shows its two-line title while the artist is
+there and its one-line title on `Value = ''`. In a concatenator's template `%ValueN` of an empty
+text input is 0 (Soot's channel pill hides for a stereo track's empty channel text).
+
+A texture resource coloured by a colour resource (`AllowColoration`, `ColorID`) is drawn in that
+colour with its own alpha, the first resource of its chain that names one doing it: AIMP 5.40 draws
+Soot's black `texSeparatorMainVert` (`texSeparatorVert` in `clrSeparatorMain`) (238, 238, 238) and its
+black search box light grey in the light scheme, and M5's search boxes light grey (multiplied, all
+three were black). `FindResource` of AIMP's own `AlbumArt.…` colours (AIMP 6) is nil, as in AIMP
+5.40: Soot's colour bar stays plain. `IsActive` of an item the window's last frame did not draw
+reads 0 (where the window has no pointer, the probe's, its visibility): Soot's compact deck shows
+no sort key for the all-in-one playlist it is not showing.
 
 ## Not yet
 

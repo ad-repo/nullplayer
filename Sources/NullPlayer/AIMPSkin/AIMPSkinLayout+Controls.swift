@@ -13,10 +13,14 @@ extension AIMPSkinLayout {
         // grows), unless the item's `ClipChildren` is False (`AIMPSkinItem.clipsChildren`). Not in
         // every format (`AIMPSkinDialect.controlsOutliveItems`).
         let dialectOutlives = skin.index.dialect.controlsOutliveItems
-        func outlives(_ control: AIMPSkinControl) -> Bool { (dialectOutlives && !control.confined) || !item.clipsChildren }
+        // Nor an item laid out with no room on an axis, a bare anchor: AIMP 5.40 draws Soot's tree-pane
+        // footer (`pafTreeBottom`, 110 px) from its 0-px `liAioTreeBottom` over the tree above it.
+        let collapsed = rect.width <= 0 || rect.height <= 0
+        func outlives(_ control: AIMPSkinControl) -> Bool { (dialectOutlives && !control.confined) || !item.clipsChildren || collapsed }
         func inside(_ control: AIMPSkinControl) -> Bool {
             guard !outlives(control), let placement = control.placement else { return true }
-            return placement.rect(in: rect, moved: control.name.map { flow.state.script[$0].margins } ?? [:]).intersects(rect)
+            let set = control.name.map { flow.state.script[$0] }
+            return placement.rect(in: rect, moved: set?.margins ?? [:], sized: set?.sizes ?? [:]).intersects(rect)
         }
         func isPlaylist(_ control: AIMPSkinControl) -> Bool { if case .playlist = control.kind { true } else { false } }
         func scrolls(_ control: AIMPSkinControl) -> Bool { if case .playlistScrollBar = control.kind { true } else { false } }
@@ -72,7 +76,8 @@ extension AIMPSkinLayout {
         guard flow.isShown(control), let placement = control.placement,
               layingControls.insert(control.id).inserted else { return nil }
         defer { layingControls.remove(control.id) }
-        let written = placement.rect(in: parent, moved: control.name.map { flow.state.script[$0].margins } ?? [:])
+        let set = control.name.map { flow.state.script[$0] }
+        let written = placement.rect(in: parent, moved: set?.margins ?? [:], sized: set?.sizes ?? [:])
         let image = flow.image(control.picture)
         // A control (not a key) whose picture is bigger than it every way is placed at its size, so its
         // mask, its flips and the controls it holds all follow where it is drawn.
@@ -219,7 +224,8 @@ extension AIMPSkinLayout {
             let shown = host.playlistIndices(matching: state.lists.playlistSearch)
             let tracks = host.player.playlist.rows
             // AIMP's two lines a track, a header over each group.
-            let metrics = AIMPSkinPlaylistMetrics(style)
+            let headerPicture = flow.image(style.headerPicture).flatMap { $0.hasPixels ? $0.frameSize.height : nil } ?? 0
+            let metrics = AIMPSkinPlaylistMetrics(style, headerPicture: headerPicture)
             let group = { (position: Int) in tracks[shown[position]].group }
             let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height, metrics: metrics,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in
@@ -251,7 +257,9 @@ extension AIMPSkinLayout {
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
         case .search(let list, let fill, let hint):
-            guard list == .playlist else { return (.search(nil, font: control.text.font, fill: fill), []) }
+            // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
+            let font = control.text.font.resolved(in: skin.resources, links: state.script.resourceLinks)
+            guard list == .playlist else { return (.search(nil, font: font, fill: fill), []) }
             let search = state.lists.search(list)
             // Empty and not being typed into, it shows its caption where it has one (AIMP 3.0's
             // "Quick search", `AIMPSkinAIMP3.aimpObject`), and AIMP's own "Quick search" in an XML
@@ -268,7 +276,7 @@ extension AIMPSkinLayout {
             let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
             // Typing into it replaces the hint, and so does a caption.
             let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil
-            return (.search(shown, font: control.text.font, fill: fill, hint: hinted),
+            return (.search(shown, font: font, fill: fill, hint: hinted),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
@@ -567,8 +575,23 @@ extension AIMPSkinLayout {
             && ((key.role == .switch && press != nil) || (image?.frameCount ?? 0) >= (stateIndex + 1) * perStateFrames)
             ? stateIndex * perStateFrames : 0
         frame += stateFrame
-        // One with a fixed `Frame` keeps it, as it did.
-        guard let press else { return (look(key.fixedFrame != 0 ? key.fixedFrame : frame), []) }
+        // A key its `Accessibility` turns off (Kenwood KX-800's PLAY while playing) shows its
+        // disabled frame and does nothing. One drawn in runs of three a state (normal, hot, pressed)
+        // has no disabled frame: it shows its state's own. M5's radio dots switch themselves off once
+        // chosen, and frame 3 is the first lit one: every dot lit. In runs of four or more, the
+        // disabled frame is the fourth of its state's run: an on key turned off keeps its lit glyph.
+        let turnedOff = key.isKey && flow.boundValue(control, "Accessibility") == 0
+        func disabledFrame() -> Int {
+            isButton && count >= 4 ? (perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3) : frame
+        }
+        // One with a fixed `Frame` keeps it, as it did. One no click works is turned off all the same:
+        // Soot's quick-search box (`cafSearchBackground`) shows its empty fourth frame until the box
+        // is focused or typed in, as AIMP 5.40 draws it (ad-repo/nullplayer#1040). A key switched off
+        // shows its disabled frame over a fixed `Frame` too (`turnedOff` is checked first).
+        guard let press else {
+            if turnedOff { return (look(disabledFrame()), []) }
+            return (look(key.fixedFrame != 0 ? key.fixedFrame : frame), [])
+        }
         // A frame left over after whole runs of state frames is the hit mask: `FramesPerState`
         // per state (4 by default: normal, hot, pressed, disabled), plus one. Pioneer CT-F1000's
         // REW and FF share one rect, each opaque only on its half of the mask.
@@ -605,16 +628,7 @@ extension AIMPSkinLayout {
             mask = count - 1
             if count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
         }
-        // A key its `Accessibility` turns off (Kenwood KX-800's PLAY while playing) shows its
-        // disabled frame and does nothing.
-        if key.isKey, flow.boundValue(control, "Accessibility") == 0 {
-            // One drawn in runs of three a state (normal, hot, pressed) has no disabled frame: it
-            // shows its state's own. M5's radio dots switch themselves off once chosen, and frame
-            // 3 is the first lit one: every dot lit. In runs of four or more, the disabled frame is
-            // the fourth of its state's run: an on key turned off keeps its lit glyph.
-            if isButton, count >= 4 { frame = perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3 }
-            return (look(frame), [])
-        }
+        if turnedOff { return (look(disabledFrame()), []) }
         // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
         // (nothing at rest or pressed), is no key at all: a press where no key is under it
         // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it

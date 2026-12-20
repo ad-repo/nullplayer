@@ -277,6 +277,10 @@ extension AIMPNode {
         } else {
             children.append(AIMPNode.element("property", ["name": first]).setting(path.dropFirst(), to: value))
         }
+        // A script's `ID` re-points what the property's `link` named, which `reference` would read
+        // first: Soot's all-in-one mode sets its tab column's `TabsOptions.Skin.ID` to the right-hand tabs.
+        var attributes = self.attributes
+        if first == "ID", path.count == 1 { attributes["link"] = nil }
         return AIMPNode(tag: tag, attributes: attributes, children: children, text: text)
     }
 }
