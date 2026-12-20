@@ -6,14 +6,20 @@ import Foundation
 
 extension AIMPSkinIndex {
     /// Each `SearchEdit` bound to a list's `QuickSearch`, by the box's name. A name two forms both
-    /// declare keeps the first, as the index's other name tables do (`tabOf`, `groups`).
+    /// declare keeps the first declaration, bound or not, as the index's other name tables do
+    /// (`tabOf`, `groups`): a later namesake never stands in for an unbound first one. The box's
+    /// links are its own `Bindings`, as `AIMPSkinBindings` reads them.
     static func searchBoxes(in nodes: [AIMPNode]) -> [String: AIMPSkinList] {
-        Dictionary(nodes.compactMap { node -> (String, AIMPSkinList)? in
-            guard node["class"] == "SearchEdit", let name = node["name"],
-                  let source = node.descendants().first(where: { $0.tag == "link" && $0["SourcePin"] == "QuickSearch" })?["Source"],
-                  let list = AIMPSkinList(rawValue: source) else { return nil }
-            return (name, list)
-        }, uniquingKeysWith: { first, _ in first })
+        var declared = Set<String>()
+        var boxes: [String: AIMPSkinList] = [:]
+        for node in nodes where node["class"] == "SearchEdit" {
+            guard let name = node["name"], declared.insert(name).inserted else { continue }
+            if let source = node.properties["Bindings"]?.children("link").first(where: { $0["SourcePin"] == "QuickSearch" })?["Source"],
+               let list = AIMPSkinList(rawValue: source) {
+                boxes[name] = list
+            }
+        }
+        return boxes
     }
 
     /// `unopened`: the forms the skin declares that NullPlayer opens no window for, by name, with
