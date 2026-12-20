@@ -60,13 +60,6 @@ final class LyricsWindowView: AuxiliarySurfaceView {
         document.needsDisplay = true
     }
 
-    /// An AIMP skin's palette moves the control appearance (`refresh` sets it); the other families'
-    /// Lyrics keep theirs until their own refresh, as they did before.
-    override func paletteDidChange() {
-        guard WindowManager.shared.uiMode.controllerFamily == .aimp else { return }
-        refresh()
-    }
-
     override func resume() {
         super.resume()
         load()
