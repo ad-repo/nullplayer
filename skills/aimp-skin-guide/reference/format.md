@@ -89,8 +89,12 @@ under Wine (ad-repo/nullplayer#874).
 mostly 32 bits with straight alpha (every alpha byte 0: opaque), else 24 bits, rarely 8 with a
 palette; bottom-up. What `ASEIMG32` keeps in its header is the object's `main.ini` section:
 `SkinFrames`, `SkinLayout` (1 stacked, 0 side by side), `Margins` (left, top, right, bottom),
-`StretchMode` (1 stretched) and with it `TLC`/`TRC`, the two stretched columns as `left, top, right,
-bottom` (`TRC=281,0,281,0`, empty, for none). `SkinHitTestMask`/`SkinHitTestMaskFrame` name a mask
+`StretchMode` and `TLC`/`TRC`, the two stretched columns as `left, top, right, bottom`
+(`TRC=281,0,281,0`, empty, for none). A bitmap stretches by its columns whatever its `StretchMode`,
+as an `ASEIMG32` does: AIMP 5.40 keeps aero_style's oval (`texture1`, `StretchMode=0`, columns at
+its two transparent ends) its own width under the transport keys (ad-repo/nullplayer#1104; 20 of
+the installed bitmap skins give such columns, 4 of them drawn wider than the picture at their
+opening size). `SkinHitTestMask`/`SkinHitTestMaskFrame` name a mask
 frame (not read; the painter finds masks itself). One decoder (`AIMPSkinBitmap`) reads these and
 AIMP 2's: magenta `FF00FF` is clear in both (`AIMP 2 (.acs)` below).
 
