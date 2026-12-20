@@ -377,6 +377,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     like the width over the pitch, not `Peaks`: confirm on a third skin before changing the reader.
     Samples: 50daysS v2.11, 220V AIO v1.0.0 (both `pairs/2026-12-19-spectrum-peaks`). Corpus: not
     counted (no sweep).
+79. **AIMP 2 (`.acs`) skins: EuphoriaLux opens taller than AIMP 5.40, and T-Black's list is a shade light**
+    (ad-repo/nullplayer#1042; left open by A134, restored 2026-12-19). EuphoriaLux v1.0 opens 347 tall at
+    1x, AIMP 5.40 310: 37 px too tall, not traced. T-Black NRJ SeReG@ v1.0.1's list paints `#7c7c7c`, its
+    `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper; not
+    traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
+    on the live app.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
