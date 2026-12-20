@@ -121,13 +121,11 @@ class AuxiliarySurfaceView: NSView, WinampModernHostedSurface {
 
     @objc private func layoutChanged() { needsLayout = true; needsDisplay = true }
     @objc private func hostedSurfaceStyleDidChange() {
-        guard [.wmp, .winampModern].contains(WindowManager.shared.uiMode.controllerFamily) else { return }
+        guard [.wmp, .winampModern, .aimp].contains(WindowManager.shared.uiMode.controllerFamily) else { return }
         layoutChanged()
-        paletteDidChange()
+        // The controls take the palette's colours and a light or dark appearance to suit it.
+        refresh()
     }
-
-    /// The `.wmz` palette changed; a surface whose controls take its colours refreshes them.
-    func paletteDidChange() {}
 
     /// Redraws the controls from the model. The base picks a light or dark control appearance to
     /// suit the background; a subclass calls it first.

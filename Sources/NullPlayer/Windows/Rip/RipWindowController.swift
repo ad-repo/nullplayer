@@ -139,8 +139,6 @@ final class RipWindowView: AuxiliarySurfaceView, NSTextFieldDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func paletteDidChange() { refresh() }
-
     // MARK: - Form
 
     private func loadChoicesIntoForm() {

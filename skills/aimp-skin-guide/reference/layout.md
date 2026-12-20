@@ -392,8 +392,12 @@ Redaw, Redly, GrooveM2 and Mareala 2 and 4 (their captures). 63 installed skins'
 `SizeMinimal`, 14 `SizeMaximal`, 13 `AlignmentMargins`; 19 read `ActualWidth` or `ActualHeight`
 (2026-12-14). A timer's `Action` bound to a counter's `Position` with
 no `Expression` steps it by one, as a key so bound does (`Engine.fireTimers`; 32 links in 6 installed skins,
-Soot's animation timers among them); Flo's retract is undone at once rather than stepped back,
-`CurrentValue` in its push being read as nothing (`tasks/AIMP_TASKS.md`).
+Soot's animation timers among them). `CurrentValue` in a link's `Expression` is the target's own
+value (`AIMPSkinDataflow.currentValue`): a counter's held `Position`, else its `PositionDefault`; an
+animator's `AnimationFrameIndex`, else 0. Flo 4K's retract pushes its slip counter's 30 + 1 = 31 and
+steps it back to rest at 0 (A138). A scripted counter's push that reads `CurrentValue` does not run as the skin loads:
+it stands at its default until its source moves (a plain counter's is read through its binding), else the load run leaves it at −1 and the
+slip never climbs (the counter's rest at −2 before A138 was the push of 0 at load).
 
 Names are read without regard to case, as AIMP 5.40 reads them: `FindObject`'s object
 (`AIMPSkinIndex.objectName`), a `Set`/`Get` property (`AIMPSkinScript.Property`) and a provider's
@@ -447,7 +451,8 @@ at 600 wide.
 | Control | Drawn and done |
 |---|---|
 | `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
-| `SearchEdit` on `Playlist.QuickSearch`, `link="PlaylistSearch"` | the search over the box; a click types into a field over it; rows hold every word |
+| `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` (and `Cancel`) a search set (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
+| `<control link="PlaylistSearch">` (classless, `.acs3`'s legacy box) | the same search over the box; its `Focused` and `Text` pins are not indexed and read 0, whatever the search state |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `PlaylistTabs`, `TabControl` on `prvPlaylistManager`/`prvMusicLibraryManager` | one lit tab: "Playlist", "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
 | `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`): over the lists' union where they lie together, over the largest alone where their union is more than a quarter bigger than they are (Soot's tree down the left, its table top right over its playlist: the browser over the table); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |
@@ -487,9 +492,8 @@ folder or files), `pmMLMisc` and
 `Playlist` `Count`, `Duration` (`dd:hh:mm:ss` as text), `Size` (MB as text); `prvMusicLibraryManager`
 `BackgroundTaskCount`. `MLTable` `Count`/`Duration`/`Size` and `GroupingPresets` read nothing (the
 duration written `dd:hh:mm:ss` too: AIMP 5.40 shows Soot's empty library as `0 / 00:00:00:00 / 0 B`).
-A `SearchEdit`'s `Focused` (typed into now) and `Text` and `Cancel` (something typed) read the quick
-search (`AIMPSkinSource.searchEdit`): Soot hides its "Quick search" caption, lights the box behind
-it and shows its ✕ by them, as AIMP 5.40 does (ad-repo/nullplayer#1040). A key no click works but
+A search box's `Cancel` reads as its `Text` (`AIMPSkinSource.searchBox`): Soot shows its ✕ while
+something is typed and its search icon otherwise, as AIMP 5.40 does (ad-repo/nullplayer#1040). A key no click works but
 its `Accessibility` turns off shows its disabled frame (Soot's search box, its empty fourth frame).
 
 The playlist takes `ItemIndents` and `HeaderIndents` (l, t, r, b) where the skin gives them: a row's

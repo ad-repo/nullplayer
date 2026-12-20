@@ -317,3 +317,51 @@ struct AIMPSkinSearchHint: Equatable, Sendable {
     let color: UInt32
     let alignment: AIMPSkinTextAlign
 }
+
+extension AIMPSkinControl {
+    /// Whether the control shows the system clock: a link (or a provider it reads, through its
+    /// inputs) reads `prvSystemTime`'s time or blink or a `%TC` template, or its display or running
+    /// line template reads `%TC`, or a control nested in it does. A stopped skin wakes on each half
+    /// second for one (`AIMPSkinRuntime.nextClockDue`).
+    func showsClock(in index: AIMPSkinIndex) -> Bool {
+        var visited: Set<String> = []
+        let linked = bindings.links.contains { Self.linkReadsClock($0, in: index, visited: &visited) }
+        let templated = Self.displayReadsClock(text.display) || (text.running.map(AIMPSkinTemplate.readsClock) ?? false)
+        return linked || templated || controls.contains { $0.showsClock(in: index) }
+    }
+
+    /// A display's own template (a concatenation's or a number's included; their links are checked as
+    /// the control's bindings).
+    private static func displayReadsClock(_ display: Text.Display) -> Bool {
+        switch display {
+        case .none, .caption: return false
+        case .template(let template), .file(let template), .concatenation(_, let template):
+            return AIMPSkinTemplate.readsClock(template)
+        case .number(_, let template):
+            return template.map(AIMPSkinTemplate.readsClock) ?? false
+        }
+    }
+
+    /// Whether a link's `TextFormat` reads the clock, or what it reads does.
+    private static func linkReadsClock(_ link: AIMPSkinLink, in index: AIMPSkinIndex, visited: inout Set<String>) -> Bool {
+        AIMPSkinTemplate.readsClock(link) || sourceReadsClock(link.read, in: index, visited: &visited)
+    }
+
+    /// Whether a pin reads the clock: `prvSystemTime`'s time or blink, or a provider that does
+    /// (`providerReadsClock`).
+    private static func sourceReadsClock(_ read: AIMPSkinSource, in index: AIMPSkinIndex, visited: inout Set<String>) -> Bool {
+        switch read {
+        case .player(.timeOfDay), .player(.clockFlash): return true
+        case .concatenator(let name), .commutator(let name): return providerReadsClock(name, in: index, visited: &visited)
+        default: return false
+        }
+    }
+
+    /// Whether a provider's template or any of its inputs reads the clock. `visited` stops a cycle
+    /// of providers reading one another.
+    private static func providerReadsClock(_ name: String, in index: AIMPSkinIndex, visited: inout Set<String>) -> Bool {
+        guard visited.insert(name).inserted, let provider = index.providers[name] else { return false }
+        if let template = provider.template, AIMPSkinTemplate.readsClock(template) { return true }
+        return provider.bindings.links.contains { linkReadsClock($0, in: index, visited: &visited) }
+    }
+}

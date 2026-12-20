@@ -75,6 +75,9 @@ final class AIMPSkinFrameScheduler {
         /// What the draw and the measure took, in seconds (`AIMP_RESIZE_TRACE`). Always taken: three
         /// clock reads against a draw of milliseconds.
         let cost: (draw: Double, measure: Double)
+        /// The colour links the frame was drawn under (`RenderInput.state`): a style read waits for
+        /// a frame under the links the skin has now.
+        let links: [String: String]
     }
 
     /// What a drawn frame tells its window for the next one: the rects of the items a skin shows or
@@ -199,7 +202,8 @@ final class AIMPSkinFrameScheduler {
             drawnBounds = measuredBounds(of: frame, input: input, feedback: feedback)
         }
         return RenderOutput(generation: input.generation, frame: frame, size: input.size, measured: measured,
-                            drawnBounds: drawnBounds, feedback: feedback, cost: (drawn - start, CACurrentMediaTime() - drawn))
+                            drawnBounds: drawnBounds, feedback: feedback, cost: (drawn - start, CACurrentMediaTime() - drawn),
+                            links: input.state.script.resourceLinks)
     }
 
     /// The drawn part of `frame`'s canvas. A settle also takes what the pointer reveals: the frame

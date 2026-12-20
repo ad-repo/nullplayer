@@ -198,9 +198,28 @@ struct AIMPSkinDataflow {
         return gate.source == mirror && gate.pin == "Visibility"
     }
 
-    /// One link's value: what it reads, shaped by the link's own `Expression`.
-    func value(of link: AIMPSkinLink, depth: Int = 0) -> Double {
-        link.shaped(fileValue(link) ?? value(link.read, depth: depth))
+    /// One link's value: what it reads, shaped by the link's own `Expression`. `owner` is the element the
+    /// link binds, whose target pin's own value is the expression's `CurrentValue` (`currentValue`).
+    func value(of link: AIMPSkinLink, owner: String? = nil, depth: Int = 0) -> Double {
+        let current = owner.flatMap { currentValue(of: $0, pin: link.target) }
+        return link.shaped(fileValue(link) ?? value(link.read, depth: depth), current: current)
+    }
+
+    /// The value `owner`'s `pin` holds before its link runs, as `CurrentValue` reads it: a counter's
+    /// `Position` as it stands (held, else its `PositionDefault` wrapped by its `Module`, read here and
+    /// not through its link, which reads this), an animator's `AnimationFrameIndex` (0 before any frame).
+    /// Nil for any other pin.
+    func currentValue(of owner: String, pin: String?) -> Double? {
+        if let provider = skin.index.providers[owner], provider.kind.isCounter, pin?.lowercased() == "position" {
+            return Double(heldOrDefaultPosition(owner, provider))
+        }
+        if pin?.lowercased() == "animationframeindex" { return Double(state.animation[owner].frame ?? 0) }
+        return nil
+    }
+
+    /// A counter's position as it stands: the position it holds, else its `PositionDefault` wrapped by its `Module`.
+    func heldOrDefaultPosition(_ name: String, _ provider: AIMPSkinIndex.Provider) -> Int {
+        state.script[name].counter ?? wrapped(provider.positionDefault, counter: name)
     }
 
     /// A `FileInfo` link with a `TextFormat`, read as a number: the text the format gives for the
@@ -292,6 +311,11 @@ struct AIMPSkinDataflow {
             return band.map { host.player.eqGains[$0] * 100 } ?? 50
         // Before the list has been drawn, any rows count.
         case .docked(let form): return isDocked(form) ? 1 : 0
+        case .searchBox(let list, let pin):
+            switch pin {
+            case .focused: return state.lists.isEditing(list) ? 1 : 0
+            case .text, .cancel: return state.lists.search(list).isEmpty ? 0 : 1
+            }
         case .playlistScrolls:
             let rows = host.playlistIndices(matching: state.lists.playlistSearch).count
             return rows > (host.feedback.playlistRowsShown ?? 0) ? 1 : 0
@@ -299,12 +323,6 @@ struct AIMPSkinDataflow {
         // totals and groups: the skin's read-outs of them read nothing.
         case .table, .text, .playlistName: return 0
         case .lyrics(let pin): return host.player.lyricsText(for: pin).isEmpty ? 0 : 1
-        case .searchEdit(let name, let pin):
-            guard case .control(let control)? = skin.index.byName[name], case .search(let list, _, _) = control.kind else { return 0 }
-            switch pin {
-            case .focused: return state.lists.searchEditing == list ? 1 : 0
-            case .typed: return state.lists.search(list).isEmpty ? 0 : 1
-            }
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
         case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.
@@ -321,10 +339,14 @@ struct AIMPSkinDataflow {
         case .counter(let name):
             if let held = state.script[name].counter { return Double(held) }
             guard let provider = skin.index.providers[name] else { return 0 }
-            if let link = provider.bindings["Position"] {
-                return Double(wrapped(AIMPSkinFormat.integer(value(of: link, depth: depth + 1)), counter: name))
+            // A scripted counter's push reading its own position takes hold once its source moves, not before: until
+            // then the counter stands at its default (Flo 4K's slip rests at 0; a push of CurrentValue + 1 would read 1).
+            // A plain counter's push is read through its binding, as any other value is.
+            if let link = provider.bindings["Position"], !(provider.kind == .counter(scripted: true) && link.readsCurrentValue) {
+                let pushed = value(of: link, owner: name, depth: depth + 1)
+                return Double(wrapped(AIMPSkinFormat.integer(pushed), counter: name))
             }
-            return Double(wrapped(provider.positionDefault, counter: name))
+            return Double(heldOrDefaultPosition(name, provider))
         }
     }
 

@@ -8,6 +8,9 @@ import Foundation
 indirect enum AIMPSkinSource: Sendable, Equatable {
     /// A tabbed group's page (`ActivePage`).
     case page(group: String)
+    /// A quick search box's state (a `SearchEdit`'s `Focused`: being typed into; `Text`: a search is
+    /// set). A skin's hint over the box shows while neither holds (Soot's `SearchStateAIO`).
+    case searchBox(AIMPSkinList, SearchPin)
     /// `IsActive`: whether the pointer is over a named item or control as last drawn; where the
     /// window has no pointer or has not drawn it (the probe), what the rest of the pin reads.
     case pointerOver(String, otherwise: AIMPSkinSource)
@@ -49,13 +52,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     /// An equalizer band as another provider reads it (`prvEqualizer.Band7` into a commutator's
     /// `Value1`), 0–100: AIMP's band `aimp`, found on NullPlayer's scale by the skin's dialect.
     case equalizerBand(aimp: Int)
-    /// A `SearchEdit`'s `Focused` (being typed into) and its `Text` or `Cancel` (something typed, which
-    /// its clear key clears): Soot shows its "Quick search" caption, the box behind it and its ✕ by them.
-    case searchEdit(String, SearchPin)
-
-    enum SearchPin: Sendable { case focused, typed }
-
     enum TablePin: Sendable { case count, duration, size }
+    /// `Cancel` reads as `Text`: something typed, which the box's clear key clears (Soot's ✕ shows by it).
+    enum SearchPin: String, Sendable { case focused, text, cancel }
 
     /// `prvPlayingFileInfo.LiveLyrics`, the whole text (Chroma's and Telos's scrolled lyrics), and
     /// `LiveLyricsCurrentLine`, the line sung now (Soot's).
@@ -221,6 +220,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             default: return .item(source)
             }
         }
+        if let list = names.searchBoxes[source], let searchPin = SearchPin(rawValue: pin.lowercased()) {
+            return .searchBox(list, searchPin)
+        }
         switch (source, pin) {
         case ("Main", "IsActive"), (AIMPFormRole.mainForm, "Visible"), (AIMPFormRole.mainForm, "IsActive"): return .value(1)
         case (AIMPFormRole.mainForm, "StayOnTop"): return .player(.stayOnTop)
@@ -232,13 +234,6 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .lyrics(.currentLine)
         case ("prvPlaylistManager", "ActivePlaylistName"): return .playlistName
         default: break
-        }
-        if names.searchEdits.contains(source) {
-            switch pin.lowercased() {
-            case "focused": return .searchEdit(source, .focused)
-            case "text", "cancel": return .searchEdit(source, .typed)
-            default: break
-            }
         }
         switch (source, pin.lowercased()) {
         case ("Playlist", "scrolling"): return .playlistScrolls

@@ -21,8 +21,11 @@ measuring budget applies unchanged: § *Do not over-measure*.
   (`reference/layout.md` § *How a frame is made*).
 - **Window:** `Sources/NullPlayer/Windows/AIMPSkin/`; `PlayerUIMode.aimp` routes it.
   - One `AIMPSkinRuntime` per skin owns its state, its one clock (30 fps while playing and seen)
-    and each window's eased gauges (`AIMPSkinGauges`). Skin scripts are untrusted input and never
-    run on main: a tick, the load, a click's or pointer's handlers and a counter key are each an
+    and each window's eased gauges (`AIMPSkinGauges`). Stopped, no clock runs: a skin's timers wake
+    it (`wakeForTimers`), and one that shows the system clock (`showsClock`: bound to it, or a
+    template reading `%TC`) also wakes on each half second, refreshing the player's snapshot
+    (`refreshPlayer`) so its time and colons move (row 128, A137).
+    Skin scripts are untrusted input and never run on main: a tick, the load, a click's or pointer's handlers and a counter key are each an
     `AIMPSkinScript.Job`, run by `AIMPSkinScriptScheduler` on the AIMP queue
     (`AIMPSkinFrameScheduler.queue`, the one the frames draw on) over a copy of the state and the
     player's snapshot, on one `AIMPSkinScript.Budget` per request (a tick; the load; one event,
@@ -158,11 +161,31 @@ Outside AIMP's folders the branch adds only what the family cannot run without: 
 `WindowManager`'s branches gated on `controllerFamily == .aimp` (docking, raise order, Snap To
 Default). The playlist and library route through the shared `SkinSurfaceRouter`, with no AIMP hook.
 
+NullPlayer's own windows (EQ, Lyrics, the analyzers, a playlist or library the skin does not draw)
+wear the skin's colours through the shared seam, as Sonique's and Audion's do: `AIMPSkinPalette`
+reads the skin's list colours and the commonest colour the frame on screen shows over its playlist
+(`SkinnedSurfaceStyle.dominantColor`: Glass_AIMP's blue panel behind a clear list), and the controller
+posts `.hostedSurfaceStyleDidChange` when the style changes: at a skin's first frame, and at the frame
+after a script repoints its theme's colour links (Soot's light and dark). A skin with no lists keeps
+`AIMPSkinPalette.neutral`, AIMP's grey with its orange accent.
+The style is read only from a frame drawn under the current colour links (`RenderOutput.links`, held
+as `drawnFrameLinks`), or with no frame when the form draws none (`onFrameAbsent`). The controller
+posts when the style or the skin it was read for (`surfaceStyleIdentity`) changes, and in AIMP mode the
+Spectrum default is keyed on that identity (`WindowManager.hostedStyleSkinIdentity`), so it never pairs
+a skin with the previous skin's colours.
+
+What an AIMP palette change writes, per `.hostedSurfaceStyleDidChange` consumer (audited, not gated):
+- `AuxiliarySurfaceView`: relayout and repaint, AIMP is in its family list;
+- `WindowManager.handleHostedSurfaceStyleDidChange`: the Spectrum window's vis_classic default, once per
+  skin identity (`VisClassicProfileMatcher`), so a theme switch in one skin writes nothing new;
+- `SkinEffectsSurfaceView`: `CavaSettings.setSkinDefaultColors`, in memory only; a user's chosen Cava
+  scheme still wins (`hasCustomColors`), and the vis_classic profile reloads only if it differs from the last pick;
+- `HostedWindowBorderLayout`: re-runs its idempotent frame pass over the hosted windows (no donor border for AIMP);
+- Peppy Meter, Art, Audio Analysis, Playlist, EQ, Library browser: relayout or repaint only.
+
 Shared behaviours AIMP does not run, on purpose:
 - `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
   visibility, size and the visual mode as they change, so nothing is left to flush on quit;
-- no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the
-  `[.wmp, .winampModern]` guard in `AuxiliarySurfaceWindow` costs nothing until AIMP derives one;
 - no `setUIScaleLevelForSkin`/`endSkinUIScaleLevel`: no AIMP skin sets the UI Size;
 - the video and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP has no video surface. Its library
   key is an indirect `togglePlexBrowser` call: it opens `toggleMediaLibrary`, which calls

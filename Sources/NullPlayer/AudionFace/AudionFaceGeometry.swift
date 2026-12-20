@@ -12,6 +12,8 @@ struct AudionFaceRect: Hashable {
         (x..<x + width).contains(px) && (y..<y + height).contains(py)
     }
 
+    var cgRect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+
     /// The part of this rect inside `other`; nil when they do not overlap.
     func intersection(_ other: AudionFaceRect) -> AudionFaceRect? {
         let left = max(x, other.x), top = max(y, other.y)

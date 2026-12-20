@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A140.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A143.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). A138–A139 closed 2026-12-20 (Soot: rows 101 and 142, ad-repo/nullplayer#1040, and its blank wide deck, reported by the maintainer). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 128, the stopped deck's clock, measured live on Glass_AIMP); A138 closed 2026-12-19 (row 130, Flo 4K's retract; the row stays open for the tape counter); A139 closed 2026-12-19 (row 142, Soot's typed search over its caption). A140 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). A141–A142 closed 2026-12-20 (Soot: row 101, ad-repo/nullplayer#1040, and its blank wide deck, reported by the maintainer). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1659,15 +1659,15 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
       traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
       AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
-- **A138. Rows 101 and 142, Soot's quick search** (2026-12-20, ad-repo/nullplayer#1040). Idle, the box
+- **A141. Row 101, Soot's quick search box** (2026-12-20, ad-repo/nullplayer#1040). Idle, the box
   is gone and only the grey "Quick search" caption shows; clicked, the light rounded box with the search
   icon; typed, the box with the text alone and the ✕; Escape, the caption again: AIMP 5.40's states,
   captured live on the compact deck. Three causes: a key no click works ignored its `Accessibility`
-  (`cafSearchBackground`, frame 0 the black box, where AIMP shows the empty fourth frame); a `SearchEdit`
-  answered no `Focused`, `Text` or `Cancel` (`AIMPSkinSource.searchEdit`), so the caption stayed under the
-  typed text and the box stayed off; and the box's picture is black, coloured by `clrSearchBackground`,
-  which NullPlayer multiplied (black) where AIMP 5.40 draws the colour (`AIMPSkinImage.colored`; M5's
-  search boxes, black before, are AIMP's light grey too). The field types in the theme's font. Verbatim:
+  (`cafSearchBackground`, frame 0 the black box, where AIMP shows the empty fourth frame); the box's
+  `Cancel` pin read nothing, so neither its ✕ nor its search icon showed (A139 had given it `Focused`
+  and `Text`); and the box's picture is black, coloured by `clrSearchBackground`, which NullPlayer
+  multiplied (black) where AIMP 5.40 draws the colour (`AIMPSkinImage.colored`; M5's search boxes,
+  black before, are AIMP's light grey too). The field types in the theme's font. Verbatim:
 
   101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
       `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
@@ -1677,17 +1677,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
       checked on Soot against that capture (the placeholder text is A132).
 
-  142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
-      2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
-      narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
-      window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
-      the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
-      either the flag is not set while the field types or the painted frame is not redrawn; not traced.
-      Escape clears it and the caption is right again. Not S2-9's (that change touches only
-      `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
-      on Soot.
 
-- **A139. Soot's wide deck drawn blank** (2026-12-20, reported by the maintainer: "large areas are
+- **A142. Soot's wide deck drawn blank** (2026-12-20, reported by the maintainer: "large areas are
   blank"). At 817x700, AIMP 5.40 (`AIMPOracle/pairs/2026-12-20-soot/Soot_wide_817x700.png`) shows the library's tree and table, the tree pane's toggles and track
   info, the playlist's tab column at the right; NullPlayer showed a black search box over an empty left
   pane and an empty top right. Fixed, each against that capture (taken under Wine by widening the
@@ -1703,7 +1694,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   day. Left, accepted as the library browser's: the tree's "No grouping", its "*" node and faint
   stripes, and AIMP's own empty table.
 
-- **A137. Row 133, a display sized to its lines draws each of them** (2026-12-19, with the lyrics
+- **A140. Row 133, a display sized to its lines draws each of them** (2026-12-19, with the lyrics
   displays, refs #1088). A display that sizes its height and does not wrap draws its text line by line in
   the box `AIMPSkinLayout.autoSized` measured (the widest line 4 px in from each side, a line's height
   each, `AIMPSkinPainter+Controls`). Seen live on SocueLyricSkin's lyrics page (`lyfTrackLyrics`,
@@ -1750,11 +1741,73 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       only the header). aero_style's list runs to the right frame, where AIMP's stops at its scroll bar
       (row 153). **Done when** both lists sit inside the bounds AIMP 5.40 gives them in the pairing.
 
+- **A139. Row 142, Soot's typed quick search over its caption** (2026-12-19, PR #1027's regression, `b3067cb9`).
+  Soot's caption "Quick search" is a separate key, `cafSearchHint`, over the box `cafSearchEdit`, and its
+  `Visibility` is the commutator `SearchStateAIO` (`Value1 or Value2`). Those two values are the box's pins
+  `Focused` and `Text`, and no pin of a `SearchEdit` was modelled: each read `value(0)` (`AIMPSkinSource`),
+  so the caption showed while the field typed over it, from the first click to Escape. The flag was never
+  the cause: `searchEditing` was set when the field took the text and the box re-measured with no text in
+  it, as traced. Measured live on Soot before the fix (captures not kept):
+  "funk" over "…ick search"; the commutator's trace read `Focused->Value1` and
+  `Text->Value2` at `value(0.0)`. Fix: `AIMPSkinSource.searchBox(list, .focused | .text)`, read from the
+  index's `names.searchBoxes` (each `SearchEdit` whose `QuickSearch` link names a list), and evaluated in
+  `AIMPSkinDataflow` from the list state. The caption now hides while typing and while a search is set. Live
+  after the fix: only "funk" in the box, the list at one row,
+  Escape restores "Quick search", and the rest state is unchanged.
+  Unit test `testASearchEditsFocusedAndTextPinsReadTheBoxState`. Row 101's black
+  fill is untouched and not folded in. The search glyph at the box's right end now shows while typing (the
+  skin's own picture bound to the same commutator); not compared with AIMP 5.40 under Wine. Verbatim:
+
+  142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
+      2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
+      narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
+      window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
+      the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
+      either the flag is not set while the field types or the painted frame is not redrawn; not traced.
+      Escape clears it and the caption is right again. Not S2-9's (that change touches only
+      `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
+      on Soot.
+
+- **A138. Row 130, `CurrentValue` in a link's `Expression` reads as nothing** (2026-12-19, the AIMP skin branch `aimp-130-currentvalue`). Verbatim:
+
+  130. **`CurrentValue` in a link's `Expression` reads as nothing** (left by the Flo 4K Mode 2 and slip
+      fix, 2026-12-14). 28 expressions in 17 installed skins read it (Flo 4K's `currentvalue+1`, Pioneer
+      RT-707's and RT-909's `currentvalue+value`, Telos, Dark v1.7, A4, Soot…); `AIMPSkinExpression`
+      has no such variable, so the expression gives nil and the link passes its source's value
+      unshaped. Flo 4K's slip retract pushes 0 instead of 31: the bar comes back at once (its script
+      steps it back from 31, a tick at a time, as its timer steps it out) and the counter rests at −2. **Done when** `CurrentValue` reads
+      the target's own value where AIMP 5.40 is seen to, checked on Flo 4K's retract and one tape counter.
+
+  Closed 2026-12-20, fixed for Flo 4K (A138); the tape-counter check stays open as row 130 in `tasks/AIMP_TASKS.md`; the tape counter is inconclusive, so the Done-when is only partly met: `CurrentValue` reads the target's own value (`AIMPSkinDataflow.currentValue`): a counter's held position, else its `PositionDefault`; an animator's frame. Flo 4K, live on the debug build (`launch.sh`, a trace of the counter's moves, the GUI lock held): the slip-out climbs 0 to 30 under SlipTimer; the retract pushes 31 (CurrentValue 30 + 1), then steps 29, 28, … one tick at a time to rest at 0 (before: the push was 0 and the counter rested at −2). A push that reads `CurrentValue` does not run as the skin loads: the counter stands at its default until its source moves (without that rule the load run left it at −1 and the slip never climbed). Tests `AIMPSkinCurrentValueTests`. Tape counter, Pioneer RT-707, live (2026-12-20, one attempt): inconclusive. The reverse button (`ReverseBtnB`, the window's (1137,544)) was clicked and registered (`RemoteControlScript` moved to 4), but `AutomataReverse` (`currentvalue+value`) never moved in the trace, so that key does not drive it; its auto-reverse at a side's end is the likely driver and was not reached on the test track. The counter's reading did not change in the captures. Plain-playback check (2026-12-20, no click): Dreaminess's `Fade_Counter` (Position ← `prvPlayerState.State`, `If(Value=0,0,CurrentValue)`), launched playing and traced 10 s on each build. origin/main runs it once at load with the source's 1 unshaped (`at=1.0`) before its skin script takes over (`at=50.0`); this branch runs no push at load and the counter holds its default 0, as the expression gives with State 1. The State change to 0 (stop or track end) was not in the window, so the held-while-playing and reset-to-0 paths are unmeasured. Not measured: the tape counter's before and after under a real auto-reverse, and the rest value in AIMP 5.40 under Wine.
+
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.
 The live backlog now ranks rows by tier instead of the work blocks below; "block N" in the
 closed rows above means these blocks (blocks 2 and 9, closed earlier, are named where they close).
 Rows 26, 28, 42 and 48 were split, not moved: their parts that rank differently became rows
 145–149 on 2026-12-18, and each parent row names its split-off rows.
+
+- **A137. Row 128, a stopped deck's clock** (2026-12-19, CodeRabbit on ad-repo/nullplayer#1025). Done:
+  a shown system clock (`AIMPSkinControl.showsClock`) wakes on each half second while playback is
+  stopped (`nextClockDue`, through `wakeForTimers`), refreshes the snapshot (`refreshPlayer`) and draws
+  the deck, so its time moves and its colons blink; a skin without a clock wakes as before. Evidence:
+  Glass_AIMP stopped (`launch.sh aimp:Glass_AIMP --no-play`), colons changing on each half second of a
+  dense capture run (`128-live/dense/`). Idle cost, debug build, Glass_AIMP stopped, 15 s settled then
+  20 s untouched: 1.27 s of CPU (about 6% of a core) at two wakes a second, against 0.05 s with no clock
+  wake (`main`'s runtime); the same before and after the pre-PR review fixes (1.25 s). Tests: `testAShownClockWakesOnEachHalfSecondEdge`, `testASkinWithoutAClockDoesNotWakeWhileStopped`,
+  `testATemplateReadingTheClockWakesTheStoppedDeck`. Ceiling: a `%TC` built at run time (a concatenated
+  string, a value read from a variable) is not seen; a script setting `%TC` is not seen either (none of
+  the 793 installed skins does). The live check of Vega AIO v1.01's `%TC` label was not done (its label
+  sits in a playlist frame the deck does not show). Verbatim:
+
+  128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
+      player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock
+      (`prvSystemTime.Time`) keeps the time it had when playback stopped, and its colons
+      (`prvSystemTime.Flashing`, which blinks twice a second while playing, A114) stop blinking. A
+      sleep timer's countdown does tick while stopped, since `SleepTimerManager` posts a change every
+      second. Running the 30 fps clock for it was tried and dropped: it runs every skin script and
+      meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
+      AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
+      twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
 
 ### Groupings (the work blocks, retired)
 

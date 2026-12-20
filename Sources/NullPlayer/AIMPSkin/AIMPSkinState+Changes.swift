@@ -32,7 +32,7 @@ extension AIMPSkinState {
             ]),
             .keyed(\.script.resourceLinks), .keyed(\.script.config), .keyed(\.script.variables), .whole(\.script.visualMode),
             .records(\.animation.objects, [
-                .of(\.timerFired), .of(\.scriptInputs), .of(\.frame), .of(\.stepped), .of(\.opacity),
+                .of(\.timerFired), .of(\.scriptInputs), .of(\.setupBaseline), .of(\.frame), .of(\.stepped), .of(\.opacity),
             ]),
             .whole(\.lists),
         ]

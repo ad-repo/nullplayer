@@ -101,13 +101,12 @@ struct AIMPSkinIndex: Sendable {
             return rejectedExpressions.contains(text) ? nil : AIMPSkinExpression(text)
         }
         var groups: Set<String> = []
+        /// Each `SearchEdit` control's name, by the list its `QuickSearch` is bound to.
+        var searchBoxes: [String: AIMPSkinList] = [:]
         /// Every form's items, and the companions: a companion's switches read and set the main
         /// form's, and the reverse.
         var items: Set<String> = []
         var providers: [String: AIMPProviderClass] = [:]
-        /// The `SearchEdit` controls by name: their `Focused`, `Text` and `Cancel` pins are the quick
-        /// search's (`AIMPSkinSource.searchEdit`).
-        var searchEdits: Set<String> = []
     }
     /// `Schema.xml`'s `<variables>`: names every script of the skin reads and writes (the GX-77
     /// 4K's reel diameters `D0`, `Dm`; Soot's `g_…` state and `gc_…` constants), by lowercased

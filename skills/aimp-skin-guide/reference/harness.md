@@ -42,7 +42,7 @@ Counts measured 2026-12-11 on the maintainer's machine, under
   zip from aimp.ru, checked against the sha256 recorded there.
 - **Pairing runs**: `AIMPOracle/pairs/2026-12-11-corpus/` (1.0 GB) and `2026-12-11-vis-music/`
   (2.7 MB), and `2026-12-12-glass/` (AIMP alone: W10, Soot and Mei Music playing
-  `03-funkorama.mp3`, the music test file with cover art; A64). `2026-12-20-soot/` holds AIMP 5.40's Soot widened to 817x700, its settings window and its main menu (A139). Local only; their findings are the
+  `03-funkorama.mp3`, the music test file with cover art; A64). `2026-12-20-soot/` holds AIMP 5.40's Soot widened to 817x700, its settings window and its main menu (A142). Local only; their findings are the
   backlog's rows. A re-run takes about 10 hours (`aimp_visual_pair.sh`, about 45 s a skin) and needs
   the oracle and the corpus. Kept evidence is not deleted; a new run goes in a new folder beside the
   old.

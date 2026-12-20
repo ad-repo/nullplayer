@@ -211,9 +211,20 @@ extension AIMPSkinScript {
                     guard let script = provider.script else { continue }
                     let moved: Moved
                     if let link = provider.bindings["Position"] {
-                        moved = runIfMoved(name, inputs: flow.inputs(of: link)) { _ in
+                        // A push reading the counter's own position (`CurrentValue`) does not run as the skin loads: nothing
+                        // has moved yet, so its input is only recorded as the baseline (the dataflow's `.counter` read holds
+                        // the default). A change to it later (a form's script moved the source) runs as usual. The baseline
+                        // is not a run, so that run, and the first one after the load, is still a setup run (`runIfMoved`).
+                        let inputs = flow.inputs(of: link)
+                        if settingUp, link.readsCurrentValue, state.script[name].counter == nil, state.animation[name].scriptInputs == nil {
+                            let baseline = state.animation[name].setupBaseline ?? inputs
+                            state.animation[name].setupBaseline = baseline
+                            if baseline == inputs { continue }
+                        }
+                        moved = runIfMoved(name, inputs: inputs) { _ in
                             guard let program = program(script) else { return false }
-                            return stopsOnLimit { try runCounter(name, program, at: flow.value(of: link)) }
+                            // Read as the pass stands, not as it began: an earlier script may have moved this counter since.
+                            return stopsOnLimit { try runCounter(name, program, at: self.flow.value(of: link, owner: name)) }
                         }
                     } else {
                         // One bound to nothing runs once as the skin loads, on where it stands, so what
@@ -264,7 +275,8 @@ extension AIMPSkinScript {
         /// only sets things up.
         private func runIfMoved(_ name: String, inputs: [Double], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
             let previous = state.animation[name].scriptInputs
-            guard previous != inputs else { return .still }
+            // A push the load only took a baseline for has seen that baseline: it waits for its source to move.
+            guard (previous ?? state.animation[name].setupBaseline) != inputs else { return .still }
             // Not reached before the load's budget ran out, a script that already ran once (an input a
             // form's script moved) runs on a later tick as an ordinary run, its requests kept.
             guard !budget.isSpent else { return .spent }

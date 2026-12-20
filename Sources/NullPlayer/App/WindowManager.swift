@@ -21,7 +21,8 @@ extension Notification.Name {
     /// size, resolved donor insets, or donor fallback. Posted on the main thread without a per-window
     /// payload. Hosted views re-read family-gated style/artwork, invalidate layout, and repaint;
     /// HostedWindowBorderLayout also observes it to update outer sizes/minima around interiors.
-    /// This is not a repaint-only event or a guarantee that every requested frame is ready.
+    /// This is not a repaint-only event or a guarantee that every requested frame is ready. An AIMP
+    /// skin-identity change posts too, with or without a change of palette.
     static let hostedSurfaceStyleDidChange = Notification.Name("hostedSurfaceStyleDidChange")
 }
 
@@ -1033,12 +1034,19 @@ class WindowManager {
         }
     }
 
+    /// The skin `hostedSurfaceStyle` was read for. An AIMP skin's style arrives at its first frame, so
+    /// its identity is the one the style carries, not the skin the window has just loaded.
+    private var hostedStyleSkinIdentity: String? {
+        if uiMode.controllerFamily == .aimp { return (mainWindowController as? AIMPSkinMainWindowController)?.surfaceStyleIdentity }
+        return hostedSkinIdentity
+    }
+
     /// Gives the Spectrum window's vis_classic scope the bundled profile nearest the hosted skin's
     /// `dimText → currentText`, once per skin (`VisClassicProfileMatcher`). Nil style or identity —
     /// Classic, Original, or a skin still loading — does nothing. `notify` pushes the pick into a
     /// visible window; a hidden one picks it up from the key when it next acquires its bridge.
     func applyHostedVisClassicSkinDefault(notify: Bool, defaults: UserDefaults = .standard) {
-        guard let style = hostedSurfaceStyle, let identity = hostedSkinIdentity,
+        guard let style = hostedSurfaceStyle, let identity = hostedStyleSkinIdentity,
               let match = VisClassicProfileMatcher.applySkinDefault(
                 for: .spectrumWindow, skinIdentity: identity,
                 low: style.visualizationLow, high: style.visualizationHigh,
