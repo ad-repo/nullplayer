@@ -7,7 +7,9 @@
 - **New: AIMP skins.** NullPlayer opens AIMP 3, 4 and 5 skins (`.acs5`, `.acs4`, `.acs3`) and AIMP
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
-  AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
+  AIMP 5.40 does. Their Record key records whatever NullPlayer plays, with the EQ and effects, to
+  MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect (**Recording** in the player menu;
+  needs macOS 14.2 and ffmpeg). Install and pick them from **Skins ▸ AIMP** (#1026).
 
 ### Sound Effects
 
