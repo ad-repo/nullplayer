@@ -230,9 +230,10 @@ OnePlayer's `verde`.
 - **Mid mode's shuttle seeks** (issue #1059, the user's call). It was inert, unmapped in
   § *Control mapping*. Seeking is NullPlayer's own action, so it maps under § *Decisions*' "no new
   behaviour" rule. It turns as the volume knob does (up or right, 150 points across), over the
-  whole track from where it is playing, and seeks as it turns. It shows its frames only while held,
-  so at rest it stays on frame 0, as the oracle draws it. With nothing loaded, or a track with no
-  length, it does nothing.
+  whole track from where it is playing, and seeks once, on release, to where it was turned, as NullPlayer's position slider does (a
+  seek per drag event restarts a local file's playback each time). It shows
+  its frames only while held, the strip turning with the drag; at rest it stays on frame 0, as the
+  oracle draws it. With nothing loaded, or a track with no length, it does nothing.
 
 ## Control mapping
 
@@ -243,7 +244,7 @@ OnePlayer's `verde`.
 | shuffle | shuffle |
 | repeat | NullPlayer's repeat on/off. Sonique's third state, loop one, is unreachable: NullPlayer's GUI has no repeat-one |
 | volume knob | volume |
-| mid shuttle | seek through the track, its strip turning while held (Amendment 7) |
+| mid shuttle | seek through the track on release, its strip turning while held (Amendment 7) |
 | drawer amp / bal / pitch knobs | **disabled** (Amendment 4); they draw the preamp / balance / playback speed. Formerly: preamp / balance / playback speed (`AudioEngine.setPlaybackSpeed`, the Playback Speed menu's control), centre detent 1.0×. The pitch knob spans NullPlayer's own speed range (`PitchTuningController`, 0.25×–4×, the menu's) on a log scale, and keeps NullPlayer's pitch-preserving speed. Sonique's own knob reads "Pitch Tempo" over 50–200 %, which is not copied |
 | nav up / down rocker | on the visual mode screen, the previous / next effect; elsewhere, a page up / down in the Playlist Editor when it is open; otherwise nothing (S17, the user's call). Sonique pages the display with it (`pathdesc.txt`: "page up arrow", "page down arrow"); the earlier "moves the menu selection" was not Sonique's |
 | menu: visual mode | the visual mode screen: the shared effects surface in the display |

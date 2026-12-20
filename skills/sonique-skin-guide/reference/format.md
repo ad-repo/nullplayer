@@ -164,7 +164,7 @@ size (identical in sonique, sTek2k, musicman, k2 and carrot, 86 to 94 px wide), 
   surface there (`SoniqueSkinScene.effectsArea`), cut to the region less the balls. With nothing
   loaded the window is the picture, as the oracle draws it.
 - **The shuttle at rest is the strip's first frame**: 258 mid captures closer than the middle frame.
-  Held, it seeks and turns one strip across the track (decision record Amendment 7).
+  Held, it turns one strip across the track and seeks where it is released (decision record Amendment 7).
 
 ## The navigator's status line
 

@@ -98,8 +98,8 @@ extension SoniqueSkinPainter {
         litStates(navigator: false)
         knob(control: .volume, strip: .volume, value: host.volume)
         // The shuttle at rest is its first frame (258 mid captures closer than the middle one); held,
-        // it turns one whole strip across the track it seeks through.
-        knob(control: .shuttle, strip: .shuttle, value: scene.state.pressed == .shuttle ? host.songProgress : 0, opaque: false)
+        // it turns one whole strip across the track, to where the drag has it.
+        knob(control: .shuttle, strip: .shuttle, value: scene.state.shuttleTurn ?? 0, opaque: false)
         // The track's ring is a whole turn; the playlist's 270°, leaving the logo's quarter, unless
         // `mid_playlistmode` is 0 (the default skin's listposring stops at 9 o'clock).
         ring(.songRing, progress: host.songProgress, sweep: 1, gradient: .track)

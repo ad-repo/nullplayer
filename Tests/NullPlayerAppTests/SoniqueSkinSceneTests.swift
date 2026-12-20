@@ -71,18 +71,28 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertEqual(closed.canvas.bottom, 30 + 50 + 60)
     }
 
-    /// The shuttle seeks (issue #1059): a knob drag from where the track is, turning while held and
-    /// back at rest on release; with nothing loaded it has no value, so a press does nothing.
-    func testTheShuttleTurnsThroughTheTrackOnlyWhileHeld() throws {
+    /// The shuttle seeks (issue #1059): a knob drag from where the track is. While held its strip
+    /// shows the drag's value; on release the scene is back at rest. With no length it has no value.
+    func testTheShuttleTurnsWhileHeldAndRestsOnRelease() throws {
         XCTAssertNil(SoniqueSkinHostState().dial(.shuttle))
-        let host = SoniqueSkinHostState(songProgress: 0.5, trackNumber: 1)
+        let host = SoniqueSkinHostState(songProgress: 0.5, duration: 200)
         XCTAssertEqual(host.dial(.shuttle), 0.5)
-        let pixels = { (pressed: SoniqueSkinControl?) throws -> Data in
-            let scene = SoniqueSkinScene(skin: .defaultSkin, state: .init(mode: .mid, host: host, pressed: pressed))
-            return try XCTUnwrap(SoniqueSkinRenderer.render(scene)?.dataProvider?.data as Data?)
+        let pixels = { (pressed: SoniqueSkinControl?, turn: Double?) throws -> Data in
+            let state = SoniqueSkinScene.State(mode: .mid, host: host, pressed: pressed, shuttleTurn: turn)
+            return try XCTUnwrap(SoniqueSkinRenderer.render(SoniqueSkinScene(skin: .defaultSkin, state: state))?
+                .dataProvider?.data as Data?)
         }
-        XCTAssertNotEqual(try pixels(.shuttle), try pixels(nil))
-        XCTAssertEqual(try pixels(nil), try pixels(.volume))
+        XCTAssertNotEqual(try pixels(.shuttle, 0.5), try pixels(nil, nil))
+        XCTAssertNotEqual(try pixels(.shuttle, 0.5), try pixels(.shuttle, 0.75))
+        XCTAssertEqual(try pixels(nil, nil), try pixels(.volume, nil))
+    }
+
+    /// A shuttle turned to its share of the track seeks to that time; with no length there is none.
+    @MainActor
+    func testTheShuttleSeeksToItsShareOfTheTrack() {
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.seekTime(for: 0.25, duration: 200), 50)
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.seekTime(for: 1, duration: 200), 200)
+        XCTAssertNil(SoniqueSkinAudioEngineHost.seekTime(for: 0.5, duration: 0))
     }
 
     /// Every key the renderer builds at run time (`NAV_` + a lit state, a knob's `_width`, a ball's
