@@ -22,6 +22,7 @@ enum SoniqueSkinAudioEngineHost {
         // ponytail: by track count, not playlist time as Sonique's ring is; sum durations if it matters.
         let count = engine.playlist.count
         state.trackNumber = engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0
+        state.trackID = engine.currentTrack?.id
         state.listProgress = count > 0 && engine.currentIndex >= 0 ? (Double(engine.currentIndex) + state.songProgress) / Double(count) : 0
         state.title = engine.currentTrack.map { track in
             [track.artist, track.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")

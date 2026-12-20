@@ -106,6 +106,19 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertNil(next.shuttleTurn)
     }
 
+    /// A different track at the same playlist index (the current track removed, its successor loaded
+    /// into the same slot) is still a new track, so a held shuttle lets go of it.
+    func testAReplacementAtTheSameIndexLetsGoOfAHeldShuttle() {
+        var old = SoniqueSkinScene.State(mode: .mid, host: SoniqueSkinHostState(duration: 200), pressed: .shuttle, shuttleTurn: 0.5)
+        old.host.trackNumber = 1
+        old.host.trackID = UUID()
+        var next = old
+        next.host.trackID = UUID()
+        next.settle(after: old)
+        XCTAssertNil(next.pressed)
+        XCTAssertNil(next.shuttleTurn)
+    }
+
     /// Every key the renderer builds at run time (`NAV_` + a lit state, a knob's `_width`, a ball's
     /// `MSM_` position) is read through `SoniqueSkinSettings.int`, which traps on an unknown one. The
     /// oracle sweep draws only the stopped state, so this draws every press in every play state.

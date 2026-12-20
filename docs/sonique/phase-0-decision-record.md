@@ -234,7 +234,8 @@ OnePlayer's `verde`.
   slider does (a seek per drag event restarts a local file's playback each time). It shows its
   frames only while held, the strip turning with the drag; at rest it stays on frame 0, as the
   oracle draws it. With nothing loaded, or a track with no length, it does nothing. A track change
-  while it is held lets go of it, so the turn never seeks the next track; a stream that failed
+  while it is held lets go of it, so the turn never seeks the next track; a track is new by identity,
+  so one that takes the held track's playlist index (the current track removed) counts too; a stream that failed
   mid-way counts as nothing loaded.
 
 ## Control mapping

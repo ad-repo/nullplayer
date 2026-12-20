@@ -16,6 +16,8 @@ struct SoniqueSkinHostState: Equatable {
     var duration: TimeInterval = 0
     /// 1-based; 0 with nothing loaded.
     var trackNumber = 0
+    /// The loaded track's identity: a track that replaces the one at the same index changes it.
+    var trackID: UUID?
     /// Whether a track is loaded: the oracle captured none, and with none mid mode's rings and top
     /// window are the picture, with no vis over it.
     var trackLoaded: Bool { trackNumber > 0 }
@@ -125,10 +127,12 @@ extension SoniqueSkinScene {
 
         /// What follows from a change from `old`: a new mode lets go of the press and closes small
         /// mode's drawer, a new title scrolls from its start, and a new track lets go of a held shuttle,
-        /// whose turn is a share of the track it was pressed on.
+        /// whose turn is a share of the track it was pressed on. A track is new by identity, so one
+        /// that replaces the track at the same playlist index lets go too.
         mutating func settle(after old: Self) {
             if mode != old.mode { letGo() }
-            if pressed == .shuttle, host.trackNumber != old.host.trackNumber { pressed = nil; shuttleTurn = nil }
+            let newTrack = host.trackNumber != old.host.trackNumber || host.trackID != old.host.trackID
+            if pressed == .shuttle, newTrack { pressed = nil; shuttleTurn = nil }
             if host.title != old.host.title { marqueeOffset = 0 }
         }
 
