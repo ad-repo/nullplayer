@@ -376,8 +376,12 @@ Redaw, Redly, GrooveM2 and Mareala 2 and 4 (their captures). 63 installed skins'
 `SizeMinimal`, 14 `SizeMaximal`, 13 `AlignmentMargins`; 19 read `ActualWidth` or `ActualHeight`
 (2026-12-14). A timer's `Action` bound to a counter's `Position` with
 no `Expression` steps it by one, as a key so bound does (`Engine.fireTimers`; 32 links in 6 installed skins,
-Soot's animation timers among them); Flo's retract is undone at once rather than stepped back,
-`CurrentValue` in its push being read as nothing (`tasks/AIMP_TASKS.md`).
+Soot's animation timers among them). `CurrentValue` in a link's `Expression` is the target's own
+value (`AIMPSkinDataflow.currentValue`): a counter's held `Position`, else its `PositionDefault`; an
+animator's `AnimationFrameIndex`, else 0. Flo 4K's retract pushes its slip counter's 30 + 1 = 31 and
+steps it back to rest at 0 (A138). A push that reads `CurrentValue` does not run as the skin loads:
+the counter stands at its default until its source moves, else the load run leaves it at −1 and the
+slip never climbs (the counter's rest at −2 before A138 was the push of 0 at load).
 
 Names are read without regard to case, as AIMP 5.40 reads them: `FindObject`'s object
 (`AIMPSkinIndex.objectName`), a `Set`/`Get` property (`AIMPSkinScript.Property`) and a provider's

@@ -56,13 +56,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     meter while idle. 32 time displays in about 20 skins blink by the clock (TDA Sound System,
     AimpModern, Antares). **Done when** a stopped deck's clock advances each second and blinks
     twice a second, on a wake no costlier than `wakeForTimers`, checked on Glass_AIMP stopped.
-130. **`CurrentValue` in a link's `Expression` reads as nothing** (left by the Flo 4K Mode 2 and slip
-    fix, 2026-12-14). 28 expressions in 17 installed skins read it (Flo 4K's `currentvalue+1`, Pioneer
-    RT-707's and RT-909's `currentvalue+value`, Telos, Dark v1.7, A4, Soot…); `AIMPSkinExpression`
-    has no such variable, so the expression gives nil and the link passes its source's value
-    unshaped. Flo 4K's slip retract pushes 0 instead of 31: the bar comes back at once (its script
-    steps it back from 31, a tick at a time, as its timer steps it out) and the counter rests at −2. **Done when** `CurrentValue` reads
-    the target's own value where AIMP 5.40 is seen to, checked on Flo 4K's retract and one tape counter.
 109. **A4's title line shows "Kevin MacLeod - Funkorama", AIMP's "Funkorama"** (seen pairing A4
     for A77, 2026-12-12, playing `03-funkorama.mp3`). In the compact player it fits; in the full
     player and the fourth layout it is cut to "Kevin MacLeod" or "Kevin MacLeod - F". AIMP's row

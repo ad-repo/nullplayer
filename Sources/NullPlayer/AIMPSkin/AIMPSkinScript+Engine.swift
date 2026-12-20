@@ -211,9 +211,15 @@ extension AIMPSkinScript {
                     guard let script = provider.script else { continue }
                     let moved: Moved
                     if let link = provider.bindings["Position"] {
+                        // A push reading the counter's own position (`CurrentValue`) does not run as the skin loads: nothing
+                        // has moved yet, so its input is only recorded (the dataflow's `.counter` read holds the default).
+                        if settingUp, link.readsCurrentValue, state.script[name].counter == nil {
+                            state.animation[name].scriptInputs = flow.inputs(of: link)
+                            continue
+                        }
                         moved = runIfMoved(name, inputs: flow.inputs(of: link)) { _ in
                             guard let program = program(script) else { return false }
-                            return stopsOnLimit { try runCounter(name, program, at: flow.value(of: link)) }
+                            return stopsOnLimit { try runCounter(name, program, at: flow.value(of: link, owner: name)) }
                         }
                     } else {
                         // One bound to nothing runs once as the skin loads, on where it stands, so what

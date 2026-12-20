@@ -21,8 +21,14 @@ struct AIMPSkinLink: Sendable {
         shape = expression.flatMap { names.expression($0) }
     }
 
-    /// `value` as the link's `Expression` shapes it.
-    func shaped(_ value: Double) -> Double { shape?.evaluate(value: value) ?? value }
+    /// Whether the `Expression` reads the target's own value (`CurrentValue`).
+    var readsCurrentValue: Bool { shape?.reads("currentvalue") ?? false }
+
+    /// `value` as the link's `Expression` shapes it. `current` is `CurrentValue`: the target's own value
+    /// (`AIMPSkinDataflow.currentValue`), nil where its owner holds none, so an expression reading it gives nil.
+    func shaped(_ value: Double, current: Double? = nil) -> Double {
+        shape?.evaluate(variables: ["value": value, "currentvalue": current].compactMapValues { $0 }) ?? value
+    }
 }
 
 /// An element's `Bindings`: its links in document order, and by the pin they feed.

@@ -34,7 +34,7 @@ extension AIMPSkinDataflow {
 
     /// A binding's value for `pin` (`DisplayValue`), nil when nothing is bound to `pin`.
     func boundValue(_ control: AIMPSkinControl, _ pin: String) -> Double? {
-        control.bindings[pin].map { value(of: $0) }
+        control.bindings[pin].map { value(of: $0, owner: control.name) }
     }
 
     /// The value a control's `Action` moves (`prvVolume`, an equalizer band, a skin counter): an
