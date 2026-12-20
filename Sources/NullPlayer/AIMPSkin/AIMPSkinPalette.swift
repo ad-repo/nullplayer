@@ -38,17 +38,21 @@ enum AIMPSkinPalette {
         let lists = library?.resolved(flow.visibleColor)
         let rows = playlist.map { $0.looks.focused }
         func own(_ argb: UInt32?) -> NSColor? { AIMPSkinColor.visible(argb: argb).flatMap { NSColor(cgColor: AIMPSkinText.color($0)) } }
+        // As drawn: a font's colour is its `ColorID`'s or its resource's under the theme's links.
+        func fontColor(_ font: AIMPSkinFont?) -> UInt32? {
+            font.map { $0.resolved(in: flow.skin.resources, links: flow.state.script.resourceLinks).color }
+        }
         let shown = drawn.flatMap { frame in
             frame.targets.first { if case .playlist = $0.kind { true } else { false } }
                 .flatMap { SkinnedSurfaceStyle.dominantColor(of: frame.image, in: frame.imageRect($0.rect)) }
         }
         let background = shown ?? own(flow.visibleColor(playlist?.background)) ?? own(lists?.fill) ?? neutral.background
-        let text = own(rows?.normal.font?.color) ?? own(lists?.rowText) ?? neutral.text
+        let text = own(fontColor(rows?.normal.font)) ?? own(lists?.rowText) ?? neutral.text
         let selection = own(flow.visibleColor(rows?.selected.fill)) ?? own(lists?.selected) ?? neutral.selectionBackground
         return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
-            background: background, text: text, currentText: own(rows?.playing.font?.color) ?? text,
+            background: background, text: text, currentText: own(fontColor(rows?.playing.font)) ?? text,
             selectionBackground: selection,
-            selectionText: own(rows?.selected.font?.color) ?? own(lists?.selectedText) ?? neutral.selectionText,
+            selectionText: own(fontColor(rows?.selected.font)) ?? own(lists?.selectedText) ?? neutral.selectionText,
             treeText: text, treeSelection: selection))
     }
 }

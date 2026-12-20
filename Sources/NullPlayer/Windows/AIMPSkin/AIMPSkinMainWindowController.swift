@@ -72,6 +72,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// drawn under them (`updateSurfaceStyle`).
     private var surfaceStyleLinks: [String: String]?
     private var surfaceStyleAwaitsFrame = false
+    /// The skin `surfaceStyle` was read for: the Spectrum default is keyed on it (`hostedStyleSkinIdentity`).
+    private(set) var surfaceStyleIdentity: String?
 
     /// `importer`: the installed skins and selection; `store`: what is kept of each skin (where its
     /// form windows were left, its sizes); `loader`: the loader a load puts up, nil for none. A test
@@ -102,6 +104,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
         skinView.onFrameShown = { [weak self] in self?.frameShown() }
+        skinView.onFrameAbsent = { [weak self] in self?.readSurfaceStyleIfAwaiting() }
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // The Lyrics window's Search Online turned on or off forgets the answers: the skin asks again.
         lyricsObserver = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil,
@@ -262,22 +265,29 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// A drawn frame shows: the first one's work, then the style if it is waiting for a frame.
     private func frameShown() {
         firstFrameShown()
-        if surfaceStyleAwaitsFrame { updateSurfaceStyle() }
+        readSurfaceStyleIfAwaiting()
     }
 
-    /// The style is read at the next frame shown (`frameShown`).
+    private func readSurfaceStyleIfAwaiting() { if surfaceStyleAwaitsFrame { updateSurfaceStyle() } }
+
+    /// The style is read at the next frame shown (`frameShown`, or a frame drawn with none).
     private func requestSurfaceStyleRead() { surfaceStyleAwaitsFrame = true }
 
     /// `surfaceStyle` from the skin on screen and the frame it drew (`AIMPSkinPalette`), posted when it
-    /// changes, as Sonique's and Audion's are. Read once a skin's frame shows, and again at the frame
-    /// after its theme's colour links move.
+    /// or the skin it was read for changes, as Sonique's and Audion's are. Read once a skin's frame
+    /// shows, and again at the frame after its theme's colour links move. A frame drawn under older
+    /// links keeps the read waiting: its ground is the old theme's.
     private func updateSurfaceStyle() {
+        if let runtime, skinView.drawnFrame != nil, skinView.drawnFrameLinks != runtime.state.script.resourceLinks { return }
         surfaceStyleAwaitsFrame = false
         surfaceStyleLinks = runtime?.state.script.resourceLinks
         let style = runtime.map { AIMPSkinPalette.surfaceStyle(for: $0.flow, drawn: skinView.drawnFrame) }
             ?? Self.unskinnedSurfaceStyle
-        guard style != surfaceStyle else { return }
+        // The identity moves with the style, so the Spectrum default never pairs a skin with the last one's colours.
+        let identity = loadedSkinURL?.path
+        guard style != surfaceStyle || identity != surfaceStyleIdentity else { return }
         surfaceStyle = style
+        surfaceStyleIdentity = identity
         libraryHost.updateFallbackStyle(style)
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
     }

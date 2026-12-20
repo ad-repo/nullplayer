@@ -168,6 +168,11 @@ reads the skin's list colours and the commonest colour the frame on screen shows
 posts `.hostedSurfaceStyleDidChange` when the style changes: at a skin's first frame, and at the frame
 after a script repoints its theme's colour links (Soot's light and dark). A skin with no lists keeps
 `AIMPSkinPalette.neutral`, AIMP's grey with its orange accent.
+The style is read only from a frame drawn under the current colour links (`RenderOutput.links`, held
+as `drawnFrameLinks`), or with no frame when the form draws none (`onFrameAbsent`). The controller
+posts when the style or the skin it was read for (`surfaceStyleIdentity`) changes, and in AIMP mode the
+Spectrum default is keyed on that identity (`WindowManager.hostedStyleSkinIdentity`), so it never pairs
+a skin with the previous skin's colours.
 
 What an AIMP palette change writes, per `.hostedSurfaceStyleDidChange` consumer (audited, not gated):
 - `AuxiliarySurfaceView`: relayout and repaint, AIMP is in its family list;

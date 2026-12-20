@@ -163,6 +163,11 @@ final class AIMPSkinMainView: NSView {
     var drawnFrame: AIMPSkinFrame?
     /// Told each time a drawn frame shows.
     var onFrameShown: (() -> Void)?
+    /// Told when a frame is adopted but none was drawn (`AIMPSkinRenderer.frame` nil): the skin's
+    /// form shows nothing, and `onFrameShown`'s first-frame work does not apply.
+    var onFrameAbsent: (() -> Void)?
+    /// The colour links `drawnFrame` was drawn under.
+    private(set) var drawnFrameLinks: [String: String] = [:]
     /// The bounds the sizing band runs along (`resetCursorRects`, `mouseDown`): the view's, less
     /// the margin a skin draws its soft shadow or glow in (mostly transparent: `isSolid`). Clicks pass
     /// through those pixels to the window behind, so a band measured from the view's own edge
@@ -331,6 +336,7 @@ final class AIMPSkinMainView: NSView {
         defer { traceResize(output, adopted: adopted) }
         guard adopted else { return }
         drawnFrame = output.frame
+        drawnFrameLinks = output.links
         drawnFrameSkin = output.generation.skin
         let libraryMoved = takeFeedback(output.feedback, clock: clock)
         let outlineMayMove = output.measured || drawnFrameSize != shadowFrameSize
@@ -355,7 +361,7 @@ final class AIMPSkinMainView: NSView {
         }
         followShadow(outlineMayMove: outlineMayMove, clock: clock)
         layoutEffects()
-        if drawnFrame != nil { onFrameShown?() }
+        if drawnFrame != nil { onFrameShown?() } else { onFrameAbsent?() }
     }
 
     /// The size of the frame drawn, in its pixels; nil with none.
