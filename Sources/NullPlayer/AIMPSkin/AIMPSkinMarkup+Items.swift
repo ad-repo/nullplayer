@@ -14,7 +14,8 @@ extension AIMPSkinItem {
                   controls: (node.child("controls")?.children("control") ?? []).map(compile),
                   itemsFirst: (order.firstIndex(of: "items") ?? .max) < (order.firstIndex(of: "controls") ?? .max),
                   tag: props["Tag"]?["value"], writtenMargins: AIMPNode.writtenNumbers(props["PlaceInfo"]?["margins"]),
-                  clipsChildren: props["ClipChildren"]?.reference != "False")
+                  clipsChildren: props["ClipChildren"]?.reference != "False",
+                  resizeHandler: props["OnResize"]?["value"].flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 

@@ -48,6 +48,7 @@ final class AIMPSkinMainView: NSView {
         window?.invalidateCursorRects(for: self)
         hoverRects = [:]
         resizedSizes = [:]
+        resizeFlips = [:]
         // The old skin's controls under the pointer and its tooltip waiting to show are not the new one's.
         pointerOverHandlers = [:]
         hoverTip.point(at: "", screenPoint: .zero)
@@ -381,19 +382,35 @@ final class AIMPSkinMainView: NSView {
         return libraryMoved
     }
 
-    /// The size each item with an `OnResize` handler was last drawn at.
-    private var resizedSizes: [String: CGSize] = [:]
+    /// The size each item with an `OnResize` handler was last drawn at, and the size before that.
+    private var resizedSizes: [String: (now: CGSize, before: CGSize?)] = [:]
+    /// How many times running each item has gone back to the size it had two changes ago. A handler
+    /// that sizes its own item back and forth would lay the window out frame after frame; past
+    /// `resizeFlipLimit` such flips it no longer runs, until the item settles on a new size. An
+    /// animation moves one way and never flips, so each of its steps, the last included, runs it.
+    private var resizeFlips: [String: Int] = [:]
+    static let resizeFlipLimit = 3
 
     /// Runs the `OnResize` handler of each item drawn at another size than last time (the first time
     /// it is drawn too), as AIMP runs it whenever the item's size changes: Soot's tree pane sizes its
     /// large cover to its height. An item not drawn keeps the size it had.
     private func noteResized(_ rects: [String: CGRect]) {
         guard let runtime else { return }
-        for (name, rect) in rects.sorted(by: { $0.key < $1.key }) where resizedSizes[name] != rect.size {
-            resizedSizes[name] = rect.size
-            guard let handler = runtime.skin.index.resizeHandlers[name] else { continue }
+        for (name, rect) in rects.sorted(by: { $0.key < $1.key }) {
+            let last = resizedSizes[name]
+            guard last?.now != rect.size else { continue }
+            let flips = Self.flips(after: resizeFlips[name] ?? 0, from: last, to: rect.size)
+            resizedSizes[name] = (rect.size, last?.now)
+            resizeFlips[name] = flips
+            guard flips <= Self.resizeFlipLimit, let handler = runtime.skin.index.resizeHandlers[name] else { continue }
             runtime.runHandler(handler, sender: name, byUser: false)
         }
+    }
+
+    /// The flips counted once an item drawn at `last` is drawn at `size`: one more when it goes back
+    /// to the size before, none when it moves on to another.
+    nonisolated static func flips(after count: Int, from last: (now: CGSize, before: CGSize?)?, to size: CGSize) -> Int {
+        last?.before == size ? count + 1 : 0
     }
 
     /// Settled once a measured frame of the latest change shows (or there is no frame to measure).

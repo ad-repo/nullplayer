@@ -30,9 +30,6 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     let writtenMargins: [Double]
     let bindings: AIMPSkinBindings
     let gates: [AIMPSkinLink]
-    /// A client (`laClient`, room `shares`) whose own `Visibility` binding decides whether it shows: its
-    /// `AutoHide` threshold does not hide it (`AIMPSkinLayout.autoHides`). A bound side panel is not one.
-    var decidesOwnVisibility: Bool { layout.room == .shares && !gates.isEmpty }
     let savedShown: Bool
     /// An `item`, not the form's root.
     let isItem: Bool
@@ -58,13 +55,15 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     /// Whether the skin wrote its items before its controls: the first of a name is found in that
     /// order (`AIMPSkinIndex.byName`).
     let itemsFirst: Bool
+    /// The event handler it runs as its laid-out size changes (`OnResize`), if it names one.
+    let resizeHandler: String?
 
     /// `isItem`: an `item`, not a form's root; `className` says whether it is a dock site, tabbed
     /// group or scroll view.
     init(name: String?, className: String?, isItem: Bool = true, layout: Layout, bindings: AIMPSkinBindings,
          texture: String? = nil, color: AIMPSkinColor? = nil, declaresColor: Bool = false,
          items: [AIMPSkinItem] = [], controls: [AIMPSkinControl] = [], itemsFirst: Bool = true,
-         tag: String? = nil, writtenMargins: [Double] = [], clipsChildren: Bool = true) {
+         tag: String? = nil, writtenMargins: [Double] = [], clipsChildren: Bool = true, resizeHandler: String? = nil) {
         self.name = name
         self.clipsChildren = clipsChildren
         self.className = className
@@ -84,6 +83,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         self.items = items
         self.controls = controls
         self.itemsFirst = itemsFirst
+        self.resizeHandler = resizeHandler
     }
 
     /// How an item docks in its parent (`reference/layout.md` § Items), as `AIMPSkinAlignment` reads it.

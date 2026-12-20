@@ -214,6 +214,12 @@ struct AIMPSkinIndex: Sendable {
             }
         }
 
+        /// The `OnResize` handler of an item; a control has none.
+        var resizeHandler: String? {
+            if case .item(let item) = self { return item.resizeHandler }
+            return nil
+        }
+
         var name: String? { element.name }
         var className: String? { element.className }
         var tag: String? { element.tag }
@@ -284,6 +290,8 @@ struct AIMPSkinIndex: Sendable {
             if let name, byName[name] == nil {
                 byName[name] = element
                 order[name] = order.count
+                // The winner's handler, and none from a later namesake (`resizeHandlers`).
+                resizeHandlers[name] = element.resizeHandler
                 if let parent { parentOf[name] = parent }
             }
             if case .control(let control) = element {

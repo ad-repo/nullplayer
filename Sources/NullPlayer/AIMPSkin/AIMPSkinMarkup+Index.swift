@@ -35,15 +35,11 @@ extension AIMPSkinIndex {
                   resources: resources, strings: strings, dialect: dialect)
         let nodes = ([main] + companions.compactMap { forms[$0.name] }).flatMap { $0.descendants() }
         let schemaNodes = schema?.descendants() ?? []
+        let movableForms = unopened.compactMap(\.form).filter { AIMPSkinLoader.role(of: $0) == .library }
         // Providers ask too (M5's delayer swaps its wave bar's times for its hover page while the
         // pointer is over `LayoutSplitView3`): read only from the forms, it read as always under it.
         hoverSources = Set((nodes + schemaNodes).filter { $0.tag == "link" && $0["SourcePin"] == "IsActive" }
             .compactMap { $0["Source"] })
-        let movableForms = unopened.compactMap(\.form).filter { AIMPSkinLoader.role(of: $0) == .library }
-        for node in nodes + movableForms.flatMap({ $0.descendants() }) where node.tag == "item" {
-            if let name = node["name"], resizeHandlers[name] == nil,
-               let handler = node.properties["OnResize"]?["value"], !handler.isEmpty { resizeHandlers[name] = handler }
-        }
         // A `SearchEdit` bound to a list's `QuickSearch`: its `Focused` and `Text` pins are the box's state.
         names.searchBoxes = Self.searchBoxes(in: nodes)
         for node in nodes + schemaNodes {

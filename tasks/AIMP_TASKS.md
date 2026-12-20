@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **182**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **184**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -491,6 +491,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     per item per frame from the docking, measuring and `AutoHide` paths. Not measured as a cost. **Done
     when** a frame resolves each item's scripted layout once and passes it down, with a frame-cost
     measure on Soot's wide deck before and after.
+182. **The probe measures its load and frame passes at the opening size** (CodeRabbit on #1102,
+    2026-12-20). `AIMPRenderDumpTests` gives the main form a place at `AIMP_RENDER_SIZE` only for the
+    `OnResize` pass; the load scripts, settles and `AIMP_RENDER_VISUALIZE` frames run with none, so a
+    script's `ActualWidth`/`ActualHeight` there read the size the form opens at (Soot's large-cover
+    room negative at 817x700). **Done when** every probe pass reads the rendered size, as the window's do.
+183. **Scripted `Alignment` has no regression test of its own** (same review). The client share, the
+    `AutoHide` exemption, the content measure and the window measure all read an item's scripted dock
+    and room (`AIMPSkinLayout.layout(of:)`), checked only through Soot's wide-deck test. **Done when** a
+    made-up skin pins each: a scripted `laClient` sharing the row, a bound client scripted `laLeft`
+    hidden by its threshold, two bars scripted `laLeft` measured side by side.
 179. **The skin's lyrics observer outlives UI teardown** (CodeRabbit's second pass on #1089,
     2026-12-19, not acted on in that PR's one review round). `AIMPSkinMainWindowController` removes its
     `LyricsProvider.answersForgotten` observer only in `deinit`; `ModeDependentWindow`'s contract asks

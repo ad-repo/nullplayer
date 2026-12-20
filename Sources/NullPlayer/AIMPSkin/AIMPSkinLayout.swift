@@ -423,7 +423,7 @@ final class AIMPSkinLayout {
             }
         }
         let free = CGRect(x: left, y: top, width: across(), height: down())
-        var clients = items.indices.filter { placed[$0] == nil && items[$0].layout.room == .shares }
+        var clients = items.indices.filter { placed[$0] == nil && layout(of: items[$0]).room == .shares }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
         if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) }) {
@@ -778,7 +778,7 @@ final class AIMPSkinLayout {
         let room = across ? rect.width : rect.height
         // At the threshold a script set (Soot's all-in-one tab column, 500 px), else the skin's.
         if let threshold = laid.autoHideThreshold {
-            return !item.decidesOwnVisibility && Double(room) < threshold
+            return !decidesOwnVisibility(item) && Double(room) < threshold
         }
         let size = size(item)
         return (across ? size.width : size.height) > room

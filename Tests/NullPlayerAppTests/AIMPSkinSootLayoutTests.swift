@@ -82,6 +82,27 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
                        CGRect(x: 80, y: 0, width: 220, height: 100), "apart, the playlist's corner between: the table alone")
     }
 
+    /// An item's `OnResize` handler stops only for an item that flips back and forth: each step of a
+    /// one-way animation, the last included, counts no flip; a size going back to the one before does.
+    func testOnlyAFlippingItemStopsRunningItsResizeHandler() {
+        func run(_ sizes: [CGFloat]) -> [Int] {
+            var last: (now: CGSize, before: CGSize?)?, count = 0, counts: [Int] = []
+            for side in sizes {
+                let size = CGSize(width: side, height: 10)
+                count = AIMPSkinMainView.flips(after: count, from: last, to: size)
+                last = (size, last?.now)
+                counts.append(count)
+            }
+            return counts
+        }
+        let animation = run(Array(stride(from: 10, through: 200, by: 10)))
+        XCTAssertTrue(animation.allSatisfy { $0 <= AIMPSkinMainView.resizeFlipLimit }, "an animation never stops it")
+        let flipping = run([10, 20, 10, 20, 10, 20, 10])
+        XCTAssertEqual(flipping, [0, 0, 1, 2, 3, 4, 5])
+        XCTAssertGreaterThan(flipping.last ?? 0, AIMPSkinMainView.resizeFlipLimit, "a flip-flop stops it")
+        XCTAssertEqual(run([10, 20, 10, 30]).last, 0, "moving on to a new size starts again")
+    }
+
     /// A file's text read as a value is the number it spells, else 1 while there is any: Soot's
     /// two-line title shows while the track has an artist, its one-line title on `Value = ''`.
     func testAFilesTextReadAsAValue() throws {
@@ -121,8 +142,8 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         // A second of the window's frames, its timers and delayers run.
         func run(_ jobs: [AIMPSkinScript.Job]) {
             state = AIMPSkinScript.perform(jobs, skin: skin, host: host, state: state).state
-            for tick in 1...30 {
-                host.feedback.clock += Double(tick) / 30
+            for _ in 1...30 {
+                host.feedback.clock += 1.0 / 30
                 state = AIMPSkinScript.perform([.frame], skin: skin, host: host, state: state).state
             }
         }
@@ -136,8 +157,8 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         run(resized.map { .handle(skin.index.resizeHandlers[$0] ?? "", sender: $0, arguments: [:]) })
         frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: host, state: state))
         let rects = frame.namedRects
-        XCTAssertEqual(rects["liMlTreeView"], rects["liAioTreeViewHost"], "the library's tree in the tree pane")
-        XCTAssertEqual(rects["liMlTable"], rects["liAioTableHost"], "its table over the playlist")
+        XCTAssertEqual(try XCTUnwrap(rects["liMlTreeView"]), try XCTUnwrap(rects["liAioTreeViewHost"]), "the library's tree in the tree pane")
+        XCTAssertEqual(try XCTUnwrap(rects["liMlTable"]), try XCTUnwrap(rects["liAioTableHost"]), "its table over the playlist")
         let footer = try XCTUnwrap(rects["pafTreeBottom"]), pane = try XCTUnwrap(rects["liAioTreePane"])
         XCTAssertEqual(footer.maxY, pane.maxY, "the toggles and track info at the tree pane's foot")
         XCTAssertEqual(footer.height, 110)

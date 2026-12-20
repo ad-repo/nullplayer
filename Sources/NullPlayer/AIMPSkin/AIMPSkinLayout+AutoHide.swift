@@ -11,8 +11,16 @@ extension AIMPSkinLayout {
     /// whose own binding shows it, since the threshold does not hide that part.
     func yieldsWhenSmall(_ item: AIMPSkinItem) -> Bool {
         let laid = layout(of: item)
-        return laid.autoHide && !(laid.autoHideThreshold != nil && item.decidesOwnVisibility)
+        return laid.autoHide && !(laid.autoHideThreshold != nil && decidesOwnVisibility(item))
     }
+
+    /// Whether `item`'s own `Visibility` binding decides whether it shows, as it is laid out: a client
+    /// (room `shares`) with a binding. Its `AutoHide` threshold does not hide it (`autoHides`); a bound
+    /// side panel, scripted or declared, is not one.
+    func decidesOwnVisibility(_ item: AIMPSkinItem) -> Bool {
+        layout(of: item).room == .shares && !item.gates.isEmpty
+    }
+
 
     /// Whether `AutoHide` hides `item` at the window's least size (`leastWindow`), by its threshold
     /// across the window for a side panel or client, down it for a bar, as `autoHides` judges a parent

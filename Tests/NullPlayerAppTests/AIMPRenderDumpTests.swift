@@ -357,7 +357,10 @@ enum AIMPSkinProbe {
             // The items drawn run their `OnResize` handlers, as the window runs them on its first frame.
             let resized = frame.map { $0.namedRects.keys.filter { skin.index.resizeHandlers[$0] != nil }.sorted() } ?? []
             if !resized.isEmpty {
-                settled = scripts(host, settled) { engine in
+                // The handlers see the window's size as the live window reports it (`AIMPSkinRuntime.places`).
+                var sized = host
+                sized.places[AIMPFormRole.mainForm] = CGRect(origin: .zero, size: canvas)
+                settled = scripts(sized, settled) { engine in
                     for name in resized { _ = engine.handle(skin.index.resizeHandlers[name] ?? "", sender: name) }
                     engine.settle()
                 }.state
