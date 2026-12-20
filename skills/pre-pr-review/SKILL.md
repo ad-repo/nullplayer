@@ -63,7 +63,9 @@ rejects each one; only then does the author agent fix the accepted ones.
    a rejected finding you judge right, and write down why. Loose ends the implementer found but left
    alone (a stale cross-reference, say) are the author agent's call too: fix them, or log them as a
    `tasks/` row. Every overrule goes in the PR description (§ 4) and in the report to the user.
-3. **The author agent tests the result** (§ 3).
+3. **The author agent tests the result** (§ 3). Code the author agent wrote in an overrule is
+   verified on screen even if it looks headless; that call is the author's own, so it is not left to
+   the author's judgment. Its evidence goes in the PR description.
 
 ## 3. Test the fixes
 
