@@ -72,6 +72,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// drawn under them (`updateSurfaceStyle`).
     private var surfaceStyleLinks: [String: String]?
     private var surfaceStyleAwaitsFrame = false
+    /// Whether `surfaceStyle` was read from a drawn frame: a read with none (the list fallback) gives
+    /// way to the first frame that lands after it.
+    private var surfaceStyleFromFrame = false
     /// The skin `surfaceStyle` was read for: the Spectrum default is keyed on it (`hostedStyleSkinIdentity`).
     private(set) var surfaceStyleIdentity: String?
 
@@ -265,6 +268,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// A drawn frame shows: the first one's work, then the style if it is waiting for a frame.
     private func frameShown() {
         firstFrameShown()
+        if !surfaceStyleFromFrame { requestSurfaceStyleRead() }
         readSurfaceStyleIfAwaiting()
     }
 
@@ -280,6 +284,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private func updateSurfaceStyle() {
         if let runtime, skinView.drawnFrame != nil, skinView.drawnFrameLinks != runtime.state.script.resourceLinks { return }
         surfaceStyleAwaitsFrame = false
+        surfaceStyleFromFrame = skinView.drawnFrame != nil
         surfaceStyleLinks = runtime?.state.script.resourceLinks
         let style = runtime.map { AIMPSkinPalette.surfaceStyle(for: $0.flow, drawn: skinView.drawnFrame) }
             ?? Self.unskinnedSurfaceStyle
