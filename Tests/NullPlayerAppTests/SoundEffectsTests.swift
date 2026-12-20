@@ -113,6 +113,8 @@ final class SoundEffectsTests: XCTestCase {
         let paths = MCPMenu.entries(ContextMenuBuilder.buildEffectsMenu(), includeDisabled: true).map(\.path)
         XCTAssertEqual(Set(paths).count, paths.count)
         XCTAssertTrue(paths.contains { $0.hasSuffix("Depth Low") })
+        XCTAssertTrue(paths.contains("DSP › Reverb › On"))
+        XCTAssertTrue(paths.contains("DSP › Sound Effects Off"))
     }
 
     /// The flanger at its slowest and shallowest, 48 kHz: its read wraps past the line's start within

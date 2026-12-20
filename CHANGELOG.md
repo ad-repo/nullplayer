@@ -13,11 +13,11 @@
 
 ### Sound Effects
 
-- **New: Echo, Reverb, Flanger and Chorus, in one Effects menu.** **Playback ▸ Effects** turns each
-  on and sets its Mix and its own settings, and gathers what shapes the sound beside them: EQ
+- **New: Echo, Reverb, Flanger and Chorus, in one Effects menu.** **Playback ▸ Effects ▸ DSP** turns each
+  on and sets its Mix and its own settings; **Playback ▸ Effects** gathers what shapes the sound beside them: EQ
   Profiles, SRS, Reference Tuning, Playback Speed and Volume Normalization (Reference Tuning used to
   be in Playback ▸ Options). The player's right-click menu has the same Effects item in every skin
-  family. The effects play on local files and streams, are off until turned on, and are remembered (#1001).
+  family. The effects play on local files and streams, are off until turned on, and are remembered (#1001, #1108).
 
 ### Lyrics
 
