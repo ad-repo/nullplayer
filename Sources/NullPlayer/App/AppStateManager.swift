@@ -232,6 +232,7 @@ class AppStateManager {
         var isCavaVisible: Bool = false
         var isSonosVisible: Bool = false
         var isRipVisible: Bool = false
+        var isLyricsVisible: Bool = false
         var isWaveformVisible: Bool = false
         var isEqualizerStudioVisible: Bool = false
         var isVizCubeVisible: Bool = false
@@ -260,6 +261,7 @@ class AppStateManager {
         var cavaWindowFrame: String?
         var sonosWindowFrame: String?
         var ripWindowFrame: String?
+        var lyricsWindowFrame: String?
         var waveformWindowFrame: String?
         var equalizerStudioWindowFrame: String?
         var isProjectMFullscreen: Bool = false
@@ -339,8 +341,8 @@ class AppStateManager {
         // MARK: - Custom Decoding for Backward Compatibility
         
         enum CodingKeys: String, CodingKey {
-            case isPlaylistVisible, isEqualizerVisible, isPlexBrowserVisible, isProjectMVisible, isSpectrumVisible, isAudioAnalysisVisible, isPeppyMeterVisible, isArtVisible, isNetworkMonitorVisible, isCavaVisible, isSonosVisible, isRipVisible, isWaveformVisible, isEqualizerStudioVisible, isVizCubeVisible
-            case mainWindowFrame, playlistWindowFrame, equalizerWindowFrame, plexBrowserWindowFrame, projectMWindowFrame, spectrumWindowFrame, audioAnalysisWindowFrame, peppyMeterWindowFrame, artWindowFrame, networkMonitorWindowFrame, cavaWindowFrame, sonosWindowFrame, ripWindowFrame, waveformWindowFrame, equalizerStudioWindowFrame, isProjectMFullscreen
+            case isPlaylistVisible, isEqualizerVisible, isPlexBrowserVisible, isProjectMVisible, isSpectrumVisible, isAudioAnalysisVisible, isPeppyMeterVisible, isArtVisible, isNetworkMonitorVisible, isCavaVisible, isSonosVisible, isRipVisible, isLyricsVisible, isWaveformVisible, isEqualizerStudioVisible, isVizCubeVisible
+            case mainWindowFrame, playlistWindowFrame, equalizerWindowFrame, plexBrowserWindowFrame, projectMWindowFrame, spectrumWindowFrame, audioAnalysisWindowFrame, peppyMeterWindowFrame, artWindowFrame, networkMonitorWindowFrame, cavaWindowFrame, sonosWindowFrame, ripWindowFrame, lyricsWindowFrame, waveformWindowFrame, equalizerStudioWindowFrame, isProjectMFullscreen
             case volume, balance, shuffleEnabled, repeatEnabled, gaplessPlaybackEnabled, volumeNormalizationEnabled
             case sweetFadeEnabled, sweetFadeDuration
             case eqEnabled, eqAutoEnabled, eqPreamp, eqBands, eqBandsByLayout
@@ -378,6 +380,7 @@ class AppStateManager {
             isCavaVisible = try container.decodeIfPresent(Bool.self, forKey: .isCavaVisible) ?? false
             isSonosVisible = try container.decodeIfPresent(Bool.self, forKey: .isSonosVisible) ?? false
             isRipVisible = try container.decodeIfPresent(Bool.self, forKey: .isRipVisible) ?? false
+            isLyricsVisible = try container.decodeIfPresent(Bool.self, forKey: .isLyricsVisible) ?? false
             isWaveformVisible = try container.decodeIfPresent(Bool.self, forKey: .isWaveformVisible) ?? false
             isEqualizerStudioVisible = try container.decodeIfPresent(Bool.self, forKey: .isEqualizerStudioVisible) ?? false
             isVizCubeVisible = try container.decodeIfPresent(Bool.self, forKey: .isVizCubeVisible) ?? false
@@ -400,6 +403,7 @@ class AppStateManager {
             cavaWindowFrame = try container.decodeIfPresent(String.self, forKey: .cavaWindowFrame)
             sonosWindowFrame = try container.decodeIfPresent(String.self, forKey: .sonosWindowFrame)
             ripWindowFrame = try container.decodeIfPresent(String.self, forKey: .ripWindowFrame)
+            lyricsWindowFrame = try container.decodeIfPresent(String.self, forKey: .lyricsWindowFrame)
             waveformWindowFrame = try container.decodeIfPresent(String.self, forKey: .waveformWindowFrame)
             equalizerStudioWindowFrame = try container.decodeIfPresent(String.self, forKey: .equalizerStudioWindowFrame)
             isProjectMFullscreen = try container.decodeIfPresent(Bool.self, forKey: .isProjectMFullscreen) ?? false

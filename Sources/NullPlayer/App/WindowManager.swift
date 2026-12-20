@@ -720,6 +720,7 @@ class WindowManager {
     private var cavaWindowController: CavaWindowProviding?
     private var sonosWindowController: SonosWindowController?
     private var ripWindowController: RipWindowController?
+    var lyricsWindowController: LyricsWindowController?
 
     /// Shared vis_classic bridge — created on first use, driven by audioWaveform576DataUpdated notifications.
     private(set) var sharedVisClassicBridge: VisClassicBridge?
@@ -812,6 +813,7 @@ class WindowManager {
         case .cava: CenterStackFeatureWindow(controller: cavaWindowController, show: showCava)
         case .sonos: CenterStackFeatureWindow(controller: sonosWindowController, show: showSonos)
         case .rip: CenterStackFeatureWindow(controller: ripWindowController, show: { self.showRip(at: $0) })
+        case .lyrics: CenterStackFeatureWindow(controller: lyricsWindowController, show: showLyrics)
         case .waveform: CenterStackFeatureWindow(controller: waveformWindowController, show: showWaveform)
         }
     }
@@ -1450,7 +1452,8 @@ class WindowManager {
             // only where a `.wmz` lends it a border.
             (isRunningWMPUI ? sonosWindowController?.window : nil, .spectrumFamily),
             // The Rip window is built the same way and joins the rule on the same terms.
-            (isRunningWMPUI ? ripWindowController?.window : nil, .spectrumFamily)
+            (isRunningWMPUI ? ripWindowController?.window : nil, .spectrumFamily),
+            (isRunningWMPUI ? lyricsWindowController?.window : nil, .spectrumFamily)
         ]
     }
 
@@ -1571,7 +1574,7 @@ class WindowManager {
             return SkinElements.ProjectM.defaultSize
         case plexBrowserWindowController?.window:
             return ClassicLibraryBrowserWindowController.defaultSize
-        case sonosWindowController?.window:
+        case sonosWindowController?.window, lyricsWindowController?.window:
             return CGSize(width: width, height: 270 * scale)
         case ripWindowController?.window:
             return CGSize(width: width, height: 400 * scale)
@@ -1902,6 +1905,7 @@ class WindowManager {
         case .cava: return cavaWindowController?.window
         case .sonos: return sonosWindowController?.window
         case .rip: return ripWindowController?.window
+        case .lyrics: return lyricsWindowController?.window
         case .flow: return networkMonitorWindowController?.window
         case .peppyMeter: return peppyMeterWindowController?.window
         case .art: return artWindowController?.window
@@ -2038,6 +2042,7 @@ class WindowManager {
         case .cava: showOnly ? showCava() : toggleCava()
         case .sonos: showOnly ? showSonos() : toggleSonos()
         case .rip: showOnly ? showRip() : toggleRip()
+        case .lyrics: showOnly ? showLyrics() : toggleLyrics()
         case .flow: showOnly ? showNetworkMonitor() : toggleNetworkMonitor()
         case .peppyMeter: showOnly ? showPeppyMeter() : togglePeppyMeter()
         case .art: showOnly ? showArt() : toggleArt()
@@ -4424,7 +4429,7 @@ class WindowManager {
         updateDockedChildWindows()
     }
 
-    // MARK: - Auxiliary windows (Sonos Rooms, Stream Ripper)
+    // MARK: - Auxiliary windows (Sonos Rooms, Stream Ripper, Lyrics)
 
     var isSonosVisible: Bool { isCenterStackWindowVisible(.sonos) }
     var isRipVisible: Bool { isCenterStackWindowVisible(.rip) }
@@ -4453,7 +4458,7 @@ class WindowManager {
     /// Shows an auxiliary center-stack window, building its controller on first use, or routes it
     /// into the running `.wal` skin's container (returning nil).
     @discardableResult
-    private func showAuxiliaryWindow<Controller: AuxiliarySurfaceWindowController>(
+    func showAuxiliaryWindow<Controller: AuxiliarySurfaceWindowController>(
         _ kind: CenterStackWindowKind, hosted: WinampModernHostedWindowID,
         controller slot: ReferenceWritableKeyPath<WindowManager, Controller?>, make: () -> Controller,
         classicMinSize: NSSize, defaultSize: NSSize, restoredFrame: NSRect?
@@ -4493,8 +4498,8 @@ class WindowManager {
         return controller
     }
 
-    private func toggleAuxiliaryWindow(_ hosted: WinampModernHostedWindowID,
-                                       controller: AuxiliarySurfaceWindowController?, show: () -> Void) {
+    func toggleAuxiliaryWindow(_ hosted: WinampModernHostedWindowID,
+                               controller: AuxiliarySurfaceWindowController?, show: () -> Void) {
         if routeWinampModernHostedWindow(hosted, toggle: true) { return }
         if let window = controller?.window, window.isVisible {
             let frame = window.frame
@@ -5683,7 +5688,7 @@ class WindowManager {
                                          titleBarDelta: CGFloat,
                                          preservePlaylistContentHeight: Bool) -> CGFloat {
         let target = centerStackHeight(for: kind, base: expectedMainHeightForCurrentHT(mainWindowController?.window))
-        guard kind == .playlist || kind == .waveform || kind == .sonos || kind == .rip else { return target }
+        guard kind.keepsContentHeightOnReflow else { return target }
         guard preservePlaylistContentHeight else { return target }
         let adjusted = hideTitleBars ? (currentHeight - titleBarDelta) : (currentHeight + titleBarDelta)
         return max(target, adjusted)
@@ -5728,7 +5733,7 @@ class WindowManager {
             return mainWindowController?.window?.frame.width ?? ModernSkinElements.mainWindowSize.width
         case .playlist:
             return ModernSkinElements.playlistMinSize.width
-        case .spectrum, .audioAnalysis, .peppyMeter, .art, .networkMonitor, .cava, .sonos, .rip:
+        case .spectrum, .audioAnalysis, .peppyMeter, .art, .networkMonitor, .cava, .sonos, .rip, .lyrics:
             return ModernSkinElements.spectrumMinSize.width
         case .waveform:
             return ModernSkinElements.waveformMinSize.width
@@ -5753,7 +5758,7 @@ class WindowManager {
 
         let topY = normalized.maxY
         switch kind {
-        case .sonos, .rip:
+        case .sonos, .rip, .lyrics:
             normalized.size.height = max(targetHeight * kind.heightMultiplier, normalized.height)
         case .equalizer:
             normalized.size.height = targetHeight
@@ -7417,6 +7422,8 @@ class WindowManager {
         // Only the window goes: its jobs belong to `RipJobCenter` and keep running.
         ripWindowController?.window?.close()
         ripWindowController = nil
+        lyricsWindowController?.window?.close()
+        lyricsWindowController = nil
         waveformWindowController?.window?.close()
         waveformWindowController = nil
 

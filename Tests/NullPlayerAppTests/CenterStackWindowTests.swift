@@ -17,6 +17,7 @@ final class CenterStackWindowTests: XCTestCase {
         .cava: ("isCavaVisible", "cavaWindowFrame"),
         .sonos: ("isSonosVisible", "sonosWindowFrame"),
         .rip: ("isRipVisible", "ripWindowFrame"),
+        .lyrics: ("isLyricsVisible", "lyricsWindowFrame"),
         .waveform: ("isWaveformVisible", "waveformWindowFrame"),
     ]
 

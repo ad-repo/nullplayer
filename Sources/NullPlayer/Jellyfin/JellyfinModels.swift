@@ -574,3 +574,17 @@ enum JellyfinClientError: LocalizedError {
         }
     }
 }
+
+/// Jellyfin's `GET /Audio/{id}/Lyrics`; each `Start` is in 100 ns ticks.
+struct JellyfinLyricsDTO: Decodable {
+    struct Line: Decodable {
+        let Text: String?
+        let Start: Int64?
+    }
+    let lines: [Line]?
+    enum CodingKeys: String, CodingKey { case lines = "Lyrics" }
+
+    var lyrics: Lyrics? {
+        Lyrics(serverLines: (lines ?? []).map { ($0.Start.map { TimeInterval($0) / 10_000_000 }, $0.Text ?? "") })
+    }
+}

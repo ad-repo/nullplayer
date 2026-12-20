@@ -397,6 +397,15 @@ class JellyfinServerClient {
         return dto.Overview
     }
 
+    /// A track's lyrics (Jellyfin 10.9+); nil when it has none (a 404).
+    func fetchLyrics(itemId: String) async throws -> Lyrics? {
+        guard let request = buildRequest(path: "/Audio/\(itemId)/Lyrics") else { throw JellyfinClientError.invalidURL }
+        do {
+            let dto: JellyfinLyricsDTO = try await performRequest(request)
+            return dto.lyrics
+        } catch JellyfinClientError.httpError(statusCode: 404) { return nil }
+    }
+
     // MARK: - Show Operations
     
     /// Fetch all TV shows from a library (paginated). If libraryId is nil, fetches from entire server.

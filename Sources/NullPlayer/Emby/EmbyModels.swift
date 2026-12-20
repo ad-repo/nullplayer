@@ -579,3 +579,22 @@ enum EmbyClientError: LocalizedError {
         }
     }
 }
+
+/// An Emby item's streams: its embedded lyrics are a text `Subtitle` stream titled `Lyrics`, the text in `Extradata`.
+struct EmbyLyricsItemDTO: Decodable {
+    struct Stream: Decodable {
+        let kind: String?
+        let title: String?
+        let Extradata: String?
+        enum CodingKeys: String, CodingKey { case kind = "Type", title = "Title", Extradata }
+    }
+    let MediaStreams: [Stream]?
+
+    var lyrics: Lyrics? {
+        guard let text = MediaStreams?.first(where: {
+            $0.kind == "Subtitle" && $0.title == "Lyrics" && $0.Extradata?.isEmpty == false
+        })?.Extradata else { return nil }
+        let lyrics = Lyrics.parse(text)
+        return lyrics.texts.isEmpty ? nil : lyrics
+    }
+}
