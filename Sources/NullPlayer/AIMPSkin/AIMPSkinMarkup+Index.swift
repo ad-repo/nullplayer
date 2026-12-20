@@ -5,6 +5,23 @@ import Foundation
 // scripts read, then the forms themselves.
 
 extension AIMPSkinIndex {
+    /// Each `SearchEdit` bound to a list's `QuickSearch`, by the box's name. A name two forms both
+    /// declare keeps the first declaration, bound or not, as the index's other name tables do
+    /// (`tabOf`, `groups`): a later namesake never stands in for an unbound first one. The box's
+    /// links are its own `Bindings`, as `AIMPSkinBindings` reads them.
+    static func searchBoxes(in nodes: [AIMPNode]) -> [String: AIMPSkinList] {
+        var declared = Set<String>()
+        var boxes: [String: AIMPSkinList] = [:]
+        for node in nodes where node["class"] == "SearchEdit" {
+            guard let name = node["name"], declared.insert(name).inserted else { continue }
+            if let source = node.properties["Bindings"]?.children("link").first(where: { $0["SourcePin"] == "QuickSearch" })?["Source"],
+               let list = AIMPSkinList(rawValue: source) {
+                boxes[name] = list
+            }
+        }
+        return boxes
+    }
+
     /// `unopened`: the forms the skin declares that NullPlayer opens no window for, by name, with
     /// their document where the skin has one. Their items are known, though never laid out: what
     /// they hold still reads as AIMP keeps it (AIMP Modern v3.63's visualizer modes are the pages of
@@ -22,6 +39,8 @@ extension AIMPSkinIndex {
         // pointer is over `LayoutSplitView3`): read only from the forms, it read as always under it.
         hoverSources = Set((nodes + schemaNodes).filter { $0.tag == "link" && $0["SourcePin"] == "IsActive" }
             .compactMap { $0["Source"] })
+        // A `SearchEdit` bound to a list's `QuickSearch`: its `Focused` and `Text` pins are the box's state.
+        names.searchBoxes = Self.searchBoxes(in: nodes)
         for node in nodes + schemaNodes {
             let text = node.tag == "property" && node["name"] == "Expression" ? node["value"] : node["Expression"]
             if let text { names.compile(text) }

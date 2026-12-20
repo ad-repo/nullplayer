@@ -264,7 +264,7 @@ extension AIMPSkinLayout {
             let caption = flow.displayText(control)
             let linked = control.className == nil && control.styleKey == "PlaylistSearch"
             let placeholder = caption.isEmpty && (linked || hint != nil) ? "Quick search" : caption
-            let editing = state.lists.searchEditing == list
+            let editing = state.lists.isEditing(list)
             let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
             // Typing into it replaces the hint, and so does a caption.
             let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil

@@ -118,6 +118,9 @@ struct AIMPSkinState: Equatable, Sendable {
         var timerFired: Double?
         /// The inputs a script last ran on (`AIMPSkinScript.Engine.settle`, `AIMPSkinDataflow.inputs`).
         var scriptInputs: [Double]?
+        /// The inputs a `CurrentValue`-bound counter's push was first seen on as the skin loaded, before any run of it:
+        /// a baseline, not a run, so the first run still sets the counter up (`AIMPSkinScript.Engine.settle`).
+        var setupBaseline: [Double]?
         /// An animator that keeps its own frame: one a script set (`Set('FrameIndex', 0)`: a speaker's
         /// visualization handler kicks its cone) or one that stops itself (`Accessibility` on its own
         /// `AnimationFrameIndex`), and when it last stepped; a `StateDisplay`'s `State` a script set.
@@ -171,6 +174,9 @@ struct AIMPSkinState: Equatable, Sendable {
 
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }
+
+        /// Whether `list`'s quick search box is being typed into.
+        func isEditing(_ list: AIMPSkinList) -> Bool { searchEditing == list }
 
         /// The search becomes `text`, leaving rows `shown` (`AIMPSkinHostState.playlistIndices`): a
         /// chosen row the search hides is no longer chosen; the chosen rows it shows stay chosen.

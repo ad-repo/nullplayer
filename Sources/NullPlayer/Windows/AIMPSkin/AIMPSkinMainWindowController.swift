@@ -144,6 +144,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let runtime = AIMPSkinRuntime(skin: skin, player: currentPlayer(),
                                       records: store.skin(url.deletingPathExtension().lastPathComponent))
         runtime.onStateChange = { [weak self] in self?.updateCompanionVisibility() }
+        runtime.refreshPlayer = { [weak self] in self?.refreshHostState() }
         // The meters run with the skin's clock: playing, and on screen.
         runtime.onClockChange = { [weak self] running in
             guard let self else { return }
