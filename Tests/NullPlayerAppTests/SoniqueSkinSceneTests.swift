@@ -95,6 +95,17 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertNil(SoniqueSkinAudioEngineHost.seekTime(for: 0.5, duration: 0))
     }
 
+    /// A track change while the shuttle is held lets go of it, so its turn never seeks the next track.
+    func testATrackChangeLetsGoOfAHeldShuttle() {
+        var old = SoniqueSkinScene.State(mode: .mid, host: SoniqueSkinHostState(duration: 200), pressed: .shuttle, shuttleTurn: 0.5)
+        old.host.trackNumber = 1
+        var next = old
+        next.host.trackNumber = 2
+        next.settle(after: old)
+        XCTAssertNil(next.pressed)
+        XCTAssertNil(next.shuttleTurn)
+    }
+
     /// Every key the renderer builds at run time (`NAV_` + a lit state, a knob's `_width`, a ball's
     /// `MSM_` position) is read through `SoniqueSkinSettings.int`, which traps on an unknown one. The
     /// oracle sweep draws only the stopped state, so this draws every press in every play state.

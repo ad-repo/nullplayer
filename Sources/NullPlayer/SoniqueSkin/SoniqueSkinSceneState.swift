@@ -124,9 +124,11 @@ extension SoniqueSkinScene {
         }
 
         /// What follows from a change from `old`: a new mode lets go of the press and closes small
-        /// mode's drawer, and a new title scrolls from its start.
+        /// mode's drawer, a new title scrolls from its start, and a new track lets go of a held shuttle,
+        /// whose turn is a share of the track it was pressed on.
         mutating func settle(after old: Self) {
             if mode != old.mode { letGo() }
+            if pressed == .shuttle, host.trackNumber != old.host.trackNumber { pressed = nil; shuttleTurn = nil }
             if host.title != old.host.title { marqueeOffset = 0 }
         }
 

@@ -227,13 +227,15 @@ OnePlayer's `verde`.
 
 ### Amendment 7 (S24, 2026-12-20)
 
-- **Mid mode's shuttle seeks** (issue #1059, the user's call). It was inert, unmapped in
-  § *Control mapping*. Seeking is NullPlayer's own action, so it maps under § *Decisions*' "no new
-  behaviour" rule. It turns as the volume knob does (up or right, 150 points across), over the
-  whole track from where it is playing, and seeks once, on release, to where it was turned, as NullPlayer's position slider does (a
-  seek per drag event restarts a local file's playback each time). It shows
-  its frames only while held, the strip turning with the drag; at rest it stays on frame 0, as the
-  oracle draws it. With nothing loaded, or a track with no length, it does nothing.
+- **Mid mode's shuttle seeks** (issue #1059, the user's call). It was inert, unmapped in § *Control
+  mapping*. Seeking is NullPlayer's own action, so it maps under § *Decisions*' "no new behaviour"
+  rule. It turns as the volume knob does (up or right, 150 points across), over the whole track from
+  where it is playing, and seeks once, on release, to where it was turned, as NullPlayer's position
+  slider does (a seek per drag event restarts a local file's playback each time). It shows its
+  frames only while held, the strip turning with the drag; at rest it stays on frame 0, as the
+  oracle draws it. With nothing loaded, or a track with no length, it does nothing. A track change
+  while it is held lets go of it, so the turn never seeks the next track; a stream that failed
+  mid-way counts as nothing loaded.
 
 ## Control mapping
 

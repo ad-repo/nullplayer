@@ -279,6 +279,8 @@ final class SoniqueSkinMainView: NSView {
             return
         }
         if let knobDrag {
+            // A press the skin, a mode or a track change let go of ends its drag: it must not turn again.
+            guard state.pressed == knobDrag.control else { self.knobDrag = nil; return }
             // Up or right turns clockwise (help `02.htm` § *Using Knobs*); 150 points spans the knob.
             let dx = event.locationInWindow.x - knobDrag.start.x, dy = event.locationInWindow.y - knobDrag.start.y
             let value = min(1, max(0, knobDrag.value + Double(dx + dy) / 150))

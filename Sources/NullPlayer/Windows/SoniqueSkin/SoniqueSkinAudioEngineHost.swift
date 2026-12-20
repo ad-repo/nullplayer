@@ -14,7 +14,7 @@ enum SoniqueSkinAudioEngineHost {
         state.shuffle = engine.shuffleEnabled
         state.repeatAll = engine.repeatEnabled
         state.volume = Double(engine.volume)
-        let elapsed = finite(engine.currentTime), duration = finite(engine.duration)
+        let elapsed = finite(engine.currentTime), duration = finite(seekableDuration(engine))
         state.elapsedSeconds = Int(elapsed)
         state.elapsedHundredths = Int(elapsed * 100) % 100
         state.duration = duration
@@ -44,10 +44,16 @@ enum SoniqueSkinAudioEngineHost {
         switch control {
         case .volume: engine.volume = Float(v)
         case .shuttle:
-            if let time = seekTime(for: v, duration: engine.duration) { engine.seek(to: time) }
+            if let time = seekTime(for: v, duration: seekableDuration(engine)) { engine.seek(to: time) }
         case .eqSlider(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }
+    }
+
+    /// The length the shuttle seeks through: none with no track loaded. A stream that failed mid-way
+    /// clears `currentTrack` but keeps its library entry, so `engine.duration` stays positive.
+    private static func seekableDuration(_ engine: AudioEngine) -> TimeInterval {
+        engine.currentTrack == nil ? 0 : engine.duration
     }
 
     /// The time a shuttle turned to `value` (0–1) seeks to, or nil with no length to seek through.
