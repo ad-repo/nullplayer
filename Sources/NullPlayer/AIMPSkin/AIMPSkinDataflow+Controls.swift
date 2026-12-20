@@ -176,6 +176,7 @@ extension AIMPSkinDataflow {
             return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
+        case .searchBox: return nil
         case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName,
              .libraryScanning, .visualizationOn, .commutator, .concatenator, .counter, .equalizerBand:
             return nil

@@ -42,4 +42,73 @@ final class AIMPSkinSearchHintTests: XCTestCase {
             return XCTFail("a hint drawn where the skin makes it transparent")
         }
     }
+
+    /// A skin's hint over its box is a commutator of the box's `Focused` and `Text` pins (Soot's
+    /// `SearchStateAIO`, `Focused or Text`): the box reads them from the search it is typing into.
+    func testASearchEditsFocusedAndTextPinsReadTheBoxState() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="300,300"/></properties>
+              <controls>
+                <control class="SearchEdit" name="Find"><properties>
+                  <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+                <control class="SearchEdit" name="Loose"><properties>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+              </controls>
+            </item></items></layout>
+            """),
+        ]))
+        let names = skin.index.names
+        XCTAssertEqual(AIMPSkinSource("Find", "Focused", names: names), .searchBox(.playlist, .focused))
+        XCTAssertEqual(AIMPSkinSource("Find", "Text", names: names), .searchBox(.playlist, .text))
+        XCTAssertEqual(AIMPSkinSource("Loose", "Focused", names: names), .value(0), "a box with no QuickSearch link")
+        var state = AIMPSkinState()
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value(.searchBox(.playlist, .focused)), 0)
+        state.lists.searchEditing = .playlist
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value(.searchBox(.playlist, .focused)), 1,
+                       "typing into the box")
+        state.lists.searchEditing = nil
+        state.lists.playlistSearch = "funk"
+        let typed = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
+        XCTAssertEqual(typed.value(.searchBox(.playlist, .text)), 1, "a search set")
+        XCTAssertEqual(typed.value(.searchBox(.playlist, .focused)), 0)
+    }
+
+    /// A name's first declaration decides, bound or not: a later `SearchEdit` of the same name with
+    /// a `QuickSearch` binding does not stand in for an unbound first one. A linked control nested
+    /// inside an unbound box is not that box's binding.
+    func testTheFirstSearchEditOfAName() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="300,300"/></properties>
+              <controls>
+                <control class="SearchEdit" name="Twice"><properties>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+                <control class="SearchEdit" name="Twice"><properties>
+                  <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+                <control class="SearchEdit" name="Outer"><properties>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties>
+                <controls>
+                  <control class="SearchEdit" name="Inner"><properties>
+                    <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                    <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                  </properties></control>
+                </controls></control>
+              </controls>
+            </item></items></layout>
+            """),
+        ]))
+        let names = skin.index.names
+        XCTAssertEqual(AIMPSkinSource("Twice", "Text", names: names), .value(0), "the unbound first declaration")
+        XCTAssertEqual(AIMPSkinSource("Outer", "Text", names: names), .value(0), "a nested box's binding is not the outer box's")
+    }
 }

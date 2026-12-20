@@ -175,6 +175,9 @@ struct AIMPSkinState: Equatable, Sendable {
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }
 
+        /// Whether `list`'s quick search box is being typed into.
+        func isEditing(_ list: AIMPSkinList) -> Bool { searchEditing == list }
+
         /// The search becomes `text`, leaving rows `shown` (`AIMPSkinHostState.playlistIndices`): a
         /// chosen row the search hides is no longer chosen; the chosen rows it shows stay chosen.
         mutating func setSearch(_ list: AIMPSkinList, _ text: String, shown: [Int]) {
