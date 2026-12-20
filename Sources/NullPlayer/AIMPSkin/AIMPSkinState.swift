@@ -165,6 +165,10 @@ struct AIMPSkinState: Equatable, Sendable {
         var shapesLayout: LayoutPart { LayoutPart(search: playlistSearch, editing: searchEditing) }
         struct LayoutPart: Equatable { let search: String; let editing: AIMPSkinList? }
 
+        /// Whether the skin's playlist has the keyboard, as AIMP 5.40 lights a selected row
+        /// (`…Focused`): its window is the key one and its quick search is not typed into.
+        func playlistHasKeyboard(windowIsKey: Bool) -> Bool { windowIsKey && searchEditing == nil }
+
         /// The quick search of `list`; the library's lists keep none.
         func search(_ list: AIMPSkinList) -> String { list == .playlist ? playlistSearch : "" }
 

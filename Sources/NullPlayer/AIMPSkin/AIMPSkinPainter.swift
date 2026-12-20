@@ -12,9 +12,13 @@ final class AIMPSkinPainter {
     let canvas: AIMPSkinCanvas
     var context: CGContext { canvas.context }
     var host: AIMPSkinHostState { flow.host }
+    /// Where the keyboard is, for the playlist's selected rows: with it while its window is the key
+    /// one and its quick search is not typed into (`AIMPSkinState.Lists.playlistHasKeyboard`).
+    let listFocus: AIMPSkinControl.Playlist.Focus
 
-    init(flow: AIMPSkinDataflow, context: CGContext) {
+    init(flow: AIMPSkinDataflow, context: CGContext, windowIsKey: Bool) {
         self.flow = flow
+        listFocus = .init(hasKeyboard: flow.state.lists.playlistHasKeyboard(windowIsKey: windowIsKey))
         canvas = AIMPSkinCanvas(context: context, clock: flow.host.feedback.clock, fonts: flow.skin.fontShelf)
     }
 

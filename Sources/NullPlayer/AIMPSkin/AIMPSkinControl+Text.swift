@@ -84,6 +84,9 @@ extension AIMPSkinControl {
         enum Row: String, Sendable, CaseIterable {
             case normal = "Normal", playing = "Playing", selected = "Selected", playingSelected = "PlayingSelected"
 
+            /// The rows a selection lights: the ones with a look of their own by focus.
+            static let selectedRows: [Row] = [.selected, .playingSelected]
+
             /// Its name in a flat key, `.acs3`'s and AIMP 3's form: none for the normal row, and
             /// `SelectedPlaying` for the playing and selected one, in the order of
             /// `ItemHighlightColorSelectedPlaying` (4X's orange title). The nested form
@@ -105,11 +108,18 @@ extension AIMPSkinControl {
         /// `ItemBackground`: a picture under every row (Sony Media Tower Reborn's white rows, its
         /// list's own colour black).
         let rowPicture: String?
-        /// Each row's font and its fill (the normal row has none of its own).
-        let fonts: [Row: AIMPSkinFont]
-        let fills: [Row: AIMPSkinColor]
-        /// AIMP's second line, the track's format and size (`ItemLine2Fonts`), by row state.
-        let detailFonts: [Row: AIMPSkinFont]
+        /// Each row's look by where the keyboard is (`looks(fills:fonts:details:byFocus:)`).
+        let looks: Looks
+        /// A row's fill (the normal row has none of its own), its first line's font, and its
+        /// second's, the track's format and size (`ItemLine2Fonts`).
+        struct Look: Equatable, Sendable {
+            var fill: AIMPSkinColor?
+            var font: AIMPSkinFont?
+            var detailFont: AIMPSkinFont?
+        }
+        /// The dotted rectangle round the focused row (`FocusRectColor`, AIMP 3's `FocusColor`); a
+        /// clear one, as a `FocusRectColor` of 0 (CYBERWAVE), draws none.
+        var focusRect: AIMPSkinColor?
         /// A group's header (`HeaderFonts`), its picture under it (`HeaderBackground`) and its
         /// expand button (`HeaderExpandButtons`: collapsed, expanded).
         let headerFont: AIMPSkinFont
@@ -134,6 +144,55 @@ extension AIMPSkinControl {
         /// conversion's one spelling.
         static func flatFontKey(_ line: String, _ row: Row) -> String {
             line + "Font" + row.flatSuffix
+        }
+
+        /// Where the keyboard is, as AIMP 5.40 lights a selected row: `focused` while the list has it
+        /// (its window in front, the quick search not typed into), `inactive` otherwise. A row
+        /// state's own name followed by it names its look (`PlayingSelectedFocused`).
+        enum Focus: String, Sendable, CaseIterable {
+            case focused = "Focused", inactive = "Inactive"
+
+            init(hasKeyboard: Bool) { self = hasKeyboard ? .focused : .inactive }
+        }
+
+        /// A row's look while the keyboard is `focus`; the normal and playing rows look the same
+        /// wherever it is.
+        func look(_ row: Row, _ focus: Focus) -> Look { looks[row, focus] }
+
+        /// Every row's look, both ways the keyboard can be: one for each, none left out.
+        struct Looks: Equatable, Sendable {
+            let focused: ByRow, inactive: ByRow
+            subscript(row: Row, focus: Focus) -> Look { (focus == .focused ? focused : inactive)[row] }
+
+            struct ByRow: Equatable, Sendable {
+                let normal: Look, playing: Look, selected: Look, playingSelected: Look
+                init(_ look: (Row) -> Look) {
+                    (normal, playing, selected, playingSelected) = (look(.normal), look(.playing), look(.selected), look(.playingSelected))
+                }
+                subscript(row: Row) -> Look {
+                    switch row {
+                    case .normal: normal
+                    case .playing: playing
+                    case .selected: selected
+                    case .playingSelected: playingSelected
+                    }
+                }
+            }
+        }
+
+        /// Every row's look by focus, resolved once: a selected row's own `…Focused` or `…Inactive`
+        /// look where the skin declares one (`byFocus`: `ItemBackgroundColors` `SelectedFocused`,
+        /// `ItemLine1Fonts` `PlayingSelectedInactive`), and what it leaves out its plain state's
+        /// (`fills`, `fonts`, `details`), not its normal row's.
+        static func looks(fills: [Row: AIMPSkinColor], fonts: [Row: AIMPSkinFont], details: [Row: AIMPSkinFont],
+                          byFocus: (Row, Focus) -> Look = { _, _ in Look() }) -> Looks {
+            func byRow(_ focus: Focus) -> Looks.ByRow {
+                .init { row in
+                    let own = Row.selectedRows.contains(row) ? byFocus(row, focus) : Look()
+                    return Look(fill: own.fill ?? fills[row], font: own.font ?? fonts[row], detailFont: own.detailFont ?? details[row])
+                }
+            }
+            return Looks(focused: byRow(.focused), inactive: byRow(.inactive))
         }
 
         /// Each row's font, its second line's and the header's, from what the skin declares

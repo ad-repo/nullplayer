@@ -19,7 +19,7 @@ import Foundation
 enum AIMPSkinRenderer {
     static func frame(_ skin: AIMPSkin, size: CGSize, item rootName: String? = nil, form formName: String? = nil,
                       host: AIMPSkinHostState = .init(), state: AIMPSkinState = .init(),
-                      interaction: AIMPSkinInteraction = .init(), scale: CGFloat = 1) -> AIMPSkinFrame? {
+                      interaction: AIMPSkinInteraction = .init(), windowIsKey: Bool = false, scale: CGFloat = 1) -> AIMPSkinFrame? {
         assert(AIMPSkinWorker.hasDeepStack, "AIMP skin layout needs a deep stack (AIMPSkinWorker)")
         let flow = AIMPSkinDataflow(skin: skin, host: host, state: state)
         // `scale` device pixels per skin pixel: drawn at the screen's resolution, what NullPlayer
@@ -39,7 +39,7 @@ enum AIMPSkinRenderer {
         // The skin's pictures keep their pixels at a whole-number scale, as the window showed them
         // scaled up before; smoothed in between.
         context.interpolationQuality = scale == 1 || scale != scale.rounded() ? .high : .none
-        AIMPSkinPainter(flow: flow, context: context).paint(layout.root, asItem: layout.rootIsItem)
+        AIMPSkinPainter(flow: flow, context: context, windowIsKey: windowIsKey).paint(layout.root, asItem: layout.rootIsItem)
         return context.makeImage().map { AIMPSkinFrame(image: $0, layout: layout, scale: scale) }
     }
 }

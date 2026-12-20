@@ -20,10 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-80. **The playing track's row and its group header are not highlighted.** AIMP 5.40 fills them in
-    the skin's colours (CYBERWAVE's pink row, 4X's orange header, for granny V22's light-green row
-    and red group title); NullPlayer draws both plain. Samples: CYBERWAVE, CYBERWAVE (Calibri Font),
-    4X, for granny V22. Reported again for 4X (All-In-One) in ad-repo/nullplayer#1042.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -173,11 +169,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
     unresolved name still draws the proportional one, and CMD's playlist and preset name are
     fixed-width as in the skin's catalogue preview (attached to #1054).
-151. **The focused playlist entry's dotted outline is not drawn** (ad-repo/nullplayer#1042,
-    2026-12-18). In the 2026-12-11 pairing AIMP 5.40 draws a dotted rectangle round the focused entry,
-    both its lines, in 4X (All-In-One) (orange), 220V AIO v1.0.0 and aero_style; NullPlayer draws
-    none. Where its colour comes from is not read. **Done when** NullPlayer draws it round the focused
-    entry in AIMP's colour, checked on those three against the pairing.
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -602,6 +593,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
+
+178. **Delete leaves no row selected; AIMP 5.40 selects the row in its place** (review of #1062,
+    2026-12-19). After Delete (or Remove Selected) AIMP 5.40 selects and focuses the row that moved
+    into the removed one's place (4X All-in-One); NullPlayer's rebuild of the playlist chooses no
+    row (`AIMPSkinRuntime.update`), and the menu's removals clear the selection first. **Done when**
+    a removal leaves the row in the first removed one's place selected and focused, checked against
+    AIMP on CT 107 for one row, several rows, and the last row.
 
 ## Waiting on the maintainer (no code until decided)
 

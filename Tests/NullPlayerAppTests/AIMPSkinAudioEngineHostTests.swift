@@ -21,6 +21,60 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNotNil(host.snapshot().today, "the day is still there for %DC")
     }
 
+    /// The playing entry's identity through the host's own rebuild: replaced where it stands
+    /// (`AudioEngine.replaceTrack`, as a resolve or a tag reread does) it is the same track, and the
+    /// playlist's entries have not moved; another playlist of the same length, playing the same
+    /// row, is a new track.
+    func testAReplacedPlayingEntryKeepsItsIdentityThroughARebuild() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        func load(_ name: String) {
+            engine.clearPlaylist()
+            engine.appendTracks((0..<4).map { Track(url: URL(fileURLWithPath: "/nonexistent/\(name)-\($0).mp3"), title: "\(name) \($0)") })
+            engine.currentIndex = 1
+            engine.currentTrack = engine.playlist[1]
+        }
+        func snapshot() -> AIMPSkinPlayerSnapshot {
+            host.playlistChanged()
+            host.refreshPlaylist()
+            return host.snapshot()
+        }
+        load("first")
+        let before = snapshot()
+        XCTAssertNotNil(before.playingEntry)
+        let playing = engine.playlist[1]
+        let reread = Track(url: playing.url, title: "first 1, read again")
+        // The engine's playing track stays the one it loaded (`replaceTrack` leaves `currentTrack`).
+        engine.replaceTrack(id: playing.id, with: reread)
+        let after = snapshot()
+        XCTAssertEqual(after.playingEntry, before.playingEntry, "the same track")
+        XCTAssertEqual(after.playlist.order, before.playlist.order, "the same entries in the same rows")
+        XCTAssertNotEqual(after.playlist.generation, before.playlist.generation, "its row reads anew")
+        // Played again from its row, then its tags read again with others': still the same entry.
+        engine.currentTrack = reread
+        XCTAssertEqual(snapshot().playingEntry, before.playingEntry)
+        // Reload Tags on every row, as the menu does it: the host is told, then the engine replaces.
+        let again = engine.playlist.map { (old: $0.id, track: Track(url: $0.url, title: "\($0.title), again")) }
+        host.noteReplacements(again.map { (old: $0.old, new: $0.track.id) })
+        for each in again { engine.replaceTrack(id: each.old, with: each.track) }
+        let reloaded = snapshot()
+        XCTAssertEqual(reloaded.playingEntry, before.playingEntry, "the playing track, replaced twice, is still its entry's")
+        XCTAssertEqual(reloaded.playlist.order, before.playlist.order, "every row the same entry")
+        // Read again twice before the host rebuilds: each row still leads back to its entry.
+        for _ in 0..<2 {
+            let twice = engine.playlist.map { (old: $0.id, track: Track(url: $0.url, title: $0.title)) }
+            host.noteReplacements(twice.map { (old: $0.old, new: $0.track.id) })
+            for each in twice { engine.replaceTrack(id: each.old, with: each.track) }
+        }
+        let twice = snapshot()
+        XCTAssertEqual(twice.playingEntry, before.playingEntry)
+        XCTAssertEqual(twice.playlist.order, before.playlist.order)
+        load("second")
+        XCTAssertNotEqual(snapshot().playingEntry, before.playingEntry, "another playlist's entry")
+    }
+
     /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a
     /// track of unknown length, as a cast of one is, still seeks; a known one is held a second short.
     func testASeekDropsNonFiniteTimesAndSeeksATrackOfUnknownLength() {

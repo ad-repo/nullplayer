@@ -16,6 +16,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// land: the snapshot is otherwise rebuilt a turn after a change, and a command between the two
     /// would read the old row numbers. Nothing to do when the rows are current.
     var refreshRows: (() -> Void)?
+    /// Tells the audio host which tracks Reload Tags is about to put in which tracks' rows (old, new),
+    /// so each row stays the same entry (`AIMPSkinAudioEngineHost.noteReplacements`).
+    var noteReplacements: (([(old: Track.ID, new: Track.ID)]) -> Void)?
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
 
@@ -37,13 +40,13 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     private var shown: Set<Int> { Set(shownRows) }
 
-    /// Selects `rows` from `anchor`, as one change of the skin's state.
+    /// Selects `rows` from `anchor`, as one change of the skin's state; the focused row stays (Select
+    /// All, Select None and Invert, not measured in AIMP).
     private func select(_ rows: Set<Int>, anchor: Int?) {
-        guard let runtime else { return }
-        var lists = runtime.state.lists
-        lists.playlistSelection = rows
-        lists.playlistAnchor = anchor
-        runtime.state.lists = lists
+        change {
+            $0.playlistSelection = rows
+            $0.playlistAnchor = anchor
+        }
     }
 
     /// The track File Info is about: the one selected row, else the playing track.
@@ -61,7 +64,20 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
                                  autoenablesItems: false)
     }
 
-    func selectForMenu(_ row: Int) { select([row], anchor: row) }
+    /// A right-click on a row outside the selection: it alone is selected and focused, as a click
+    /// selects it (`Lists.select`), and as AIMP 5.40 moves both (4X All-in-One, 2026-12-19).
+    func selectForMenu(_ row: Int) { change { $0.select(row) } }
+
+    /// Chooses no row: selection, anchor and focus, as a rebuild of the playlist does (`AIMPSkinRuntime.update`).
+    private func clearSelection() { change { $0.select(nil) } }
+
+    /// Changes the skin's lists as one change of its state.
+    private func change(_ edit: (inout AIMPSkinState.Lists) -> Void) {
+        guard let runtime else { return }
+        var lists = runtime.state.lists
+        edit(&lists)
+        runtime.state.lists = lists
+    }
 
     func playSelected(_ sender: Any?) {
         guard let row = selection.min() else { return }
@@ -70,27 +86,34 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     // MARK: Removing
 
+    // Each clears the selection before it removes, and only when it removes a row: removing the
+    // playing row loads the next track in its place, which the runtime selects
+    // (`AIMPSkinRuntime.followPlayingRow`), as AIMP 5.40 selects the next row.
     func removeSelected(_ sender: Any?) {
-        PlaylistMenuBuilder.removeTracks(at: selection)
-        select([], anchor: nil)
+        remove(selection)
     }
 
     /// The shown rows not selected go; the rows the quick search hides stay with the selection.
     func cropSelection(_ sender: Any?) {
-        let shown = shown, selected = selection
+        let selected = selection
         guard !selected.isEmpty else { return }
-        PlaylistMenuBuilder.cropPlaylist(to: selected.union(Set(engine.playlist.indices).subtracting(shown)))
-        select([], anchor: nil)
+        remove(shown.subtracting(selected))
     }
 
     func removeAll(_ sender: Any?) {
+        guard !engine.playlist.isEmpty else { return }
+        clearSelection()
         engine.clearPlaylist()
-        select([], anchor: nil)
     }
 
     func removeDeadFiles(_ sender: Any?) {
-        PlaylistMenuBuilder.removeDeadFiles()
-        select([], anchor: nil)
+        remove(PlaylistMenuBuilder.deadFileRows())
+    }
+
+    private func remove(_ rows: Set<Int>) {
+        guard !rows.isEmpty else { return }
+        clearSelection()
+        PlaylistMenuBuilder.removeTracks(at: rows)
     }
 
     // MARK: Selecting
@@ -157,8 +180,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
         guard !files.isEmpty else { return }
         Task.detached(priority: .userInitiated) {
             let reread = files.map { (id: $0.id, track: Track(url: $0.url)) }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 let engine = WindowManager.shared.audioEngine
+                self?.noteReplacements?(reread.map { (old: $0.id, new: $0.track.id) })
                 for each in reread { engine.replaceTrack(id: each.id, with: each.track) }
             }
         }

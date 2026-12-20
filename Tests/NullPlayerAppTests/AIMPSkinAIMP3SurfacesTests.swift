@@ -192,9 +192,23 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
             guard case .control(let control) = item, case .playlist(let style) = control.kind else { return nil }
             return style
         }.first, "no playlist")
-        XCTAssertEqual(style.fonts[.playingSelected]?.height, 15)
-        XCTAssertEqual(style.fonts[.playingSelected]?.color, AIMPSkinFont(flat: "Tahoma,255,15,0")?.color)
-        XCTAssertEqual(style.detailFonts[.playingSelected]?.height, 11)
-        XCTAssertEqual(style.fonts[.normal]?.height, 13)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.height, 15)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).font?.color, AIMPSkinFont(flat: "Tahoma,255,15,0")?.color)
+        XCTAssertEqual(style.look(.playingSelected, .inactive).detailFont?.height, 11)
+        XCTAssertEqual(style.look(.normal, .inactive).font?.height, 13)
+    }
+
+    /// `[Playlist]`'s `FocusColor` is the focused row's dotted rectangle, a Delphi colour: Aero Style's
+    /// (128, 128, 255); 0 is black, as AIMP 5.40 draws Polymeric Sunrise's (ad-repo/nullplayer#1042).
+    func testAnAIMP3PlaylistsFocusColorIsItsFocusRectangle() throws {
+        func focusRect(_ value: String) throws -> AIMPSkinColor? {
+            let skin = try AIMPSkinTestFixtures.skin(pictureSettings: "[Playlist]\r\nNrmHdr=Tahoma,16777215,13,0\r\nFocusColor=\(value)\r\n")
+            return try XCTUnwrap(skin.index.byName.values.lazy.compactMap { item -> AIMPSkinControl.Playlist? in
+                guard case .control(let control) = item, case .playlist(let style) = control.kind else { return nil }
+                return style
+            }.first, "no playlist").focusRect
+        }
+        XCTAssertEqual(try focusRect("16744576"), .argb(0xFF80_80FF))
+        XCTAssertEqual(try focusRect("0"), .argb(0xFF00_0000))
     }
 }

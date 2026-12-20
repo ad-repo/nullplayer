@@ -243,6 +243,25 @@ final class AIMPSkinMainView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// The window's coming to the front or leaving it: its playlist's selected rows change their
+    /// look (`AIMPSkinPainter.listFocus`), as `WMPWidgetViews` redraws its selection.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: window)
+            if let newWindow {
+                center.addObserver(self, selector: #selector(keyStateDidChange), name: name, object: newWindow)
+            }
+        }
+    }
+
+    /// Only a view that draws the playlist draws again.
+    @objc private func keyStateDidChange() {
+        guard shownPlaylistRows != nil else { return }
+        requestRender()
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         runtime?.updateClock()
@@ -287,7 +306,7 @@ final class AIMPSkinMainView: NSView {
         if refits.measuring { return refits.renderWaits = true }
         let drawn = runtime.host(drawnBy: self, clock: scheduler.probeClock ?? clock)
         let input = AIMPSkinFrameScheduler.RenderInput(skin: runtime.skin, size: sizing.canvas, form: formName, host: drawn, state: runtime.state,
-                                                       interaction: interaction, scale: renderScale, measures: contentDirty,
+                                                       interaction: interaction, windowIsKey: window?.isKeyWindow == true, scale: renderScale, measures: contentDirty,
                                                        presentation: sizing.drag == nil ? .settle : .dragStep, generation: generation)
         if inPlace {
             dispatchPrecondition(condition: .onQueue(.main))

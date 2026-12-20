@@ -451,6 +451,18 @@ one; then the selected row's and the row text. `ColorContent` and `ColorText` ar
 sets them aside as it converts an `.acs4` (FUi's orange `LayoutContainer1` stays under its white
 rows). An `.acs4`'s flat values here are Delphi colours (`AIMPSkinDialect.delphiFlatColors`:
 FUi's `RowColorSelected` 52479 is yellow, as the converter writes it over, -13312); nested ones are ARGB.
+
+**The skin's own playlist lights its rows as AIMP 5.40 does** (ad-repo/nullplayer#1042): a playing
+row that is not selected in `Playing`; a selected one in its `…Focused` look while the list has the
+keyboard (its window in front, the quick search not typed into) and its `…Inactive` one otherwise,
+else its plain state's (`.acs3` declares none); the focused row (the last clicked, right-clicked or moved to by a key)
+inside a 1-pixel dotted rectangle in `FocusRectColor`, every other pixel of its fill's edge
+(`AIMPSkinCanvas.dots`), whatever has the keyboard. `FocusRectColor` is ARGB in `.acs3` too: 0,
+or a colour without alpha (DS v1.1), draws none; AIMP 3's `[Playlist]` `FocusColor` is a Delphi
+colour, 0 black (Polymeric Sunrise). Each new track, and the playing one when a skin loads, becomes
+the one row selected and focused (`AIMPSkinRuntime.followPlayingRow`), when the quick search shows it;
+then Return plays it and Delete removes it, as AIMP 5.40 does (4X All-in-One).
+
 Menus by name: `pmPlaylistMain` and `pmMisc` (NullPlayer's playlist menu), `pmDelete` and
 `pmSorting` (its Remove and Misc sections, `.wal`'s `PE_REM` and `PE_MISC`), `pmAdd` (add a URL,
 folder or files), `pmMLMisc` and

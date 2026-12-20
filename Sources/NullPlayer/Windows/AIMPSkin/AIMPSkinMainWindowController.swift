@@ -102,6 +102,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         skinView.delegate = self
         skinView.onFrameShown = { [weak self] in self?.firstFrameShown() }  // per frame: a no-op after the first
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
+        playlistMenu.noteReplacements = { [weak self] in self?.engineHost.noteReplacements($0) }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
         forms.onFormHidden = { [weak self] view in self?.libraryHost.release(from: view) }

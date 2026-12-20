@@ -188,7 +188,9 @@ final class AIMPSkinRuntime {
 
     /// What the player shows now. A changed playlist (a new build of it) chooses no row, unless
     /// only its file sizes filled in; a new track scrolls the skin's own playlist to it
-    /// (`placePlayingRow`).
+    /// (`followPlayingRow`), at a new index or at the same one (the playing row removed, the next
+    /// track loaded in its place), but not the same track shifted to another index or replaced
+    /// where it stands.
     func update(player new: AIMPSkinPlayerSnapshot) {
         let old = player
         guard new != old else { return }
@@ -197,8 +199,13 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
-        if new.playlistIndex != old.playlistIndex { followsPlayingRow = true }
-        placePlayingRow(in: &state)
+        // A new track: another entry playing (`playingEntry`), not the same one at another index.
+        // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 does not
+        // jump to the playing row then (4X All-in-One: Delete on a row above it). Entries that
+        // share a file (a cue sheet's tracks, a file queued twice) are each their own; one
+        // replaced where it stands is the same.
+        if new.playingEntry != old.playingEntry { followsPlayingRow = true }
+        followPlayingRow(in: &state)
         // A form's `Visible` may be bound to the player (a provider): it follows a player change too,
         // not only a change of the skin's own state (which tells it itself, `state`).
         let stateMoved = state != self.state
@@ -234,19 +241,23 @@ final class AIMPSkinRuntime {
         playlistViewport = viewport
         guard followsPlayingRow else { return }
         var state = self.state
-        placePlayingRow(in: &state)
+        followPlayingRow(in: &state)
         self.state = state
     }
 
-    /// Scrolls the skin's own playlist to the playing track, among the rows its quick search
-    /// leaves, by the rule every family's playlist follows (`PlayingRowPlacement`): the least scroll
-    /// that shows it, or under shuffle the row centred. Rows are as tall as their headers make them,
-    /// so the rule runs over each row's top in points, and the row it lands on is picked from those tops.
-    private func placePlayingRow(in state: inout AIMPSkinState) {
+    /// Selects the playing track and scrolls the skin's own playlist to it, among the rows its quick
+    /// search leaves, by the rule every family's playlist follows (`PlayingRowPlacement`): the least
+    /// scroll that shows it, or under shuffle the row centred. It becomes the one row selected and
+    /// the focused one, as AIMP 5.40 moves both to each new track, over a row clicked meanwhile, and
+    /// to the playing one at launch (4X, CYBERWAVE, 2026-12-18). Rows are as tall as their headers
+    /// make them, so the rule runs over each row's top in points, and the row it lands on is picked
+    /// from those tops.
+    private func followPlayingRow(in state: inout AIMPSkinState) {
         guard followsPlayingRow, let viewport = playlistViewport else { return }
         followsPlayingRow = false
         let shown = host.playlistIndices(matching: state.lists.playlistSearch)
         guard player.playlistIndex >= 0, let row = shown.firstIndex(of: player.playlistIndex) else { return }
+        state.lists.select(player.playlistIndex)
         let tracks = player.playlist.rows
         let group = { (position: Int) in tracks[shown[position]].group }
         var tops: [CGFloat] = [], total: CGFloat = 0
