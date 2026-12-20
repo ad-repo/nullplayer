@@ -25,18 +25,26 @@ extension ContextMenuBuilder {
         normalize.target = MenuActions.shared
         normalize.state = engine.volumeNormalizationEnabled ? .on : .off
         menu.addItem(normalize)
+        menu.addItem(local(buildDSPItem(engine.soundEffectsController)))
 
-        menu.addItem(.separator())
-        let effects = engine.soundEffectsController
+        return menu
+    }
+
+    /// Effects ▸ **DSP ▸**: the four sound effects and Sound Effects Off, ticked while any is on.
+    private static func buildDSPItem(_ effects: SoundEffectsController) -> NSMenuItem {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
         for effect in SoundEffect.allCases {
-            menu.addItem(local(soundEffectItem(effect, effects)))
+            menu.addItem(soundEffectItem(effect, effects))
         }
         menu.addItem(.separator())
         let off = ClosureMenuItem(title: "Sound Effects Off") { effects.allOff() }
         off.isEnabled = !effects.settings.on.isEmpty
-        menu.addItem(local(off))
+        menu.addItem(off)
 
-        return menu
+        let root = submenuItem("DSP", menu)
+        root.state = effects.settings.on.isEmpty ? .off : .on
+        return root
     }
 
     /// Greyed out with its reason while casting: the one rule for the Effects menu's local-audio rows.
