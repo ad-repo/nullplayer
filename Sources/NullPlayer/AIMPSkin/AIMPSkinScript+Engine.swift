@@ -182,7 +182,7 @@ extension AIMPSkinScript {
         /// cone back to frame 0 on a beat, and the cone plays to where its own gate stops it. A
         /// handler only animates: what it asks of the player is dropped.
         func visualize() {
-            if host.player.playState == .playing, !host.feedback.spectrum.isEmpty {
+            if host.player.playState == .playing, !host.feedback.spectra.mix.isEmpty {
                 droppingRequests {
                     for (_, provider) in skin.index.visualizationHandlers {
                         guard let script = provider.script, let program = program(script) else { continue }

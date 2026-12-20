@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A133.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A136.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
 A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). Check this file before reusing any number: the live
@@ -1599,7 +1599,76 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       shows there). Drawn in the box's font it moved 58 catalogue renders farther, so only an XML
       `.acs3`'s `<control link="PlaylistSearch">` (MediaTower) and AIMP 3.0's `[QuickSearch]` show it.
 
+- **A133. Row 150, AIMP skins' spectrum and its peak lines** (2026-12-19, PR #1079, refs #1047, #1049). Peaks
+  hold 0.02 s and fall 33 px a second (`AIMPSkinPainter.peakHold`, `peakFall`), 1 px thick, as AIMP 5.40 does
+  on 50daysS v2.11 and 220V AIO v1.0.0 at 60 fps. `DisablePeaks=True` hides them like `1`. A `PeakLimits`
+  picture is the marker (7themes' 5×2 dash). The spectrum under them is AIMP's own: `AIMPSkinAnalyzer` over the
+  shared `Visualization/PCMSpectrum` (the `.wal` analyzer's FFT, moved, pinned by
+  `WinampModernAnalyzerGoldenTests`), log 60 Hz–16 kHz, −60…−12 dB, rise 60 and fall 3.0 a second, each
+  display's `Source` channel, a 60 Hz clock while shown. It replaces the Classic window's display bands, which
+  pinned the bars high, flattened the middle and lagged. Against AIMP 5.40 on 7themes, `01-hackbeat.mp3`:
+  profile correlation 0.95, heights median 0.28 / p90 0.84 / 4.3% at the top (AIMP 0.30 / 0.81 / 4.7%), fall
+  0.93/s (AIMP 0.93). Closed at the maintainer's word, by decision, not by a passing measurement. Not re-measured:
+  the peak hold and fall on the corrected spectrum, 50daysS on the new spectrum, a second track. The peak hold
+  is the gap: the status below measured AIMP at about 0.05 s and set `peakHold` to 0.02 s, and that difference
+  has not been resolved. The verbatim row and its status block are kept as they stood, including "still open",
+  which was the state when the maintainer closed it. Verbatim:
+
+  150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
+      narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
+      `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
+      the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
+      captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
+      on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
+      before it falls. NullPlayer falls at 28 px a second with no hold, so the
+      hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
+      50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
+      checked on screen (the offscreen render draws no peak: its gauges are the window's).
+      **Status (PR #1079, 2026-12-19; still open):** measured at 60 fps (`reference/harness.md` § *Fast
+      capture*; the old 7-fps captures aliased the hold). AIMP 5.40, `01-hackbeat.mp3`: a peak falls 33 px a
+      second on 50daysS v2.11 and 220V AIO v1.0.0, is 1 px thick, and holds about 0.05 s; set as `peakFall` 33
+      and `peakHold` 0.02. `DisablePeaks=True` (124 corpus values) now hides peaks like `1`. 7themes: AIMP draws
+      a 5×2 dash from the `PeakLimits` picture, and NullPlayer now does the same. The spectrum under the peaks
+      is AIMP's own (`AIMPSkinAnalyzer` over the shared `PCMSpectrum`), not the Classic window's display
+      bands. Its range, dB window, speed and channels are fitted to AIMP on 7themes (harness § *Comparing a
+      spectrum with AIMP's*: profile correlation 0.95, height spread and fall within 10%). **Open:** the peak
+      hold and fall re-measured on the corrected spectrum (the NullPlayer-side peak numbers above came from a
+      debug build fed the Classic bands), a check on 50daysS v2.11, and the fit checked on a second track.
+
+- **A134. Row 79, AIMP 2 windows at AIMP 5.40's size** (2026-12-19, PR #1080, refs #1042): the playlist's
+  170-px floor is `AIMPSkinDialect.playlistMinimum` (54 px, no room for rows), and the docked `BottomDock`
+  keeps its own width (Hameleon All-In-One and its Playlist Tabs version 624 → 634, AIMP's). At 1x:
+  Yellow v1.1 320 (AIMP 320), T-Black NRJ SeReG@ v1.0.1 299 (297), Dark night v1.0.1 458 (458); 82 of the
+  161 paired `.acs` skins within 3 px (80 before Hameleon). The offscreen sweep of the 165 paired AIMP 2
+  renders changes only Hameleon All-In-One's two renders (the dock width); the 274 `.acs4`/`.acs5` renders
+  are byte-identical. The measurements and the rejected alternatives are in
+  `skills/aimp-skin-guide/reference/format.md`. Closed on what the evidence settles; the rest is open:
+
+  Verbatim:
+
+  79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+      Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body
+      colour are done). The window: NullPlayer was taller, not shorter (2× px, AIMP 5.40 against
+      NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
+      SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
+      playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
+      AIMP 2 skins. **Done:** the playlist's floor is `AIMPSkinDialect.playlistMinimum` (54 px, one group
+      and one track; the list keeps no room for rows). At 1x: Yellow 320 (AIMP 320, live 349×320 on the
+      app), T-Black 299 (AIMP 297), Dark night 458 (unchanged, pairing `same`). **Still open:** EuphoriaLux
+      v1.0 347 against AIMP 310, 37 px still too tall, not traced; T-Black's list paints `#7c7c7c`, its
+      `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
+      traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
+      AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 ## Context moved out of the live backlog (2026-12-18)
+
+- **A135. Row 157, 7themes' spectrum frame rate** (2026-12-19, ad-repo/nullplayer#1043, closed by A133's change, PR #1079).
+  60 fps screen recordings of 7themes playing `01-hackbeat.mp3` (`aimp-skin-guide` harness § *Comparing a
+  spectrum with AIMP's*): AIMP 5.40 draws 36.5 distinct spectrum frames a second, NullPlayer 56.1 (29.9
+  before), its runtime clock at 60 Hz while a spectrum shows and plays. Verbatim:
+
+  157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
+      not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
+      5.40 and NullPlayer playing music, and NullPlayer's is no lower.
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.
 The live backlog now ranks rows by tier instead of the work blocks below; "block N" in the

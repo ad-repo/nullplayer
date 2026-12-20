@@ -144,6 +144,13 @@ struct AIMPSkinImage: Sendable {
         masks.value(MaskKey(frame: frame, width: width, height: height), making: make)
     }
 
+    /// The first run of lit rows of frame 0, cut by `cut` once per tint: a `PeakLimits` marker, drawn every frame.
+    private let firstLitCells = AIMPSkinCache<Int, CGImage?>(limit: 8, byteLimit: 4 << 20) { $0?.aimpCacheBytes ?? 0 }
+
+    func firstLitCell(_ cut: (CGImage) -> CGImage?) -> CGImage? {
+        firstLitCells.value(tint.map(Int.init) ?? -1) { frame(0).flatMap(cut) }
+    }
+
     var frameSize: CGSize {
         stacked ? CGSize(width: width, height: height / frameCount)
             : CGSize(width: width / frameCount, height: height)
@@ -260,14 +267,6 @@ struct AIMPSkinImage: Sendable {
         let rows = height / frames
         return AIMPSkinImage(width: width, height: rows, layout: Layout(),
                              source: pixels.source.rows((index * rows)..<((index + 1) * rows), width: width))
-    }
-
-    /// The picture's left `columns`, its other columns cut off (an AIMP 2 `BottomDock` wider than the
-    /// player it docks under); itself when it is no wider.
-    func clipped(toWidth columns: Int) -> AIMPSkinImage {
-        guard let pixels, columns > 0, columns < width else { return self }
-        return AIMPSkinImage(width: columns, height: height, layout: Layout(),
-                             source: pixels.source.padded(width: width, height: height, toWidth: columns, toHeight: height))
     }
 
     /// Pictures each below the last, as the frames of one, at the first one's size; nil when a later

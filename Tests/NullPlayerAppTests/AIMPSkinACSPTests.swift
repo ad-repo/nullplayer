@@ -389,6 +389,21 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
     }
 
+    /// A docked `BottomDock` keeps its own width past `MainClient`'s (Hameleon's 348 px under a 338-px
+    /// player), and an AIMP 2 playlist opens at 54 px, which AIMP 3.0 and AIMP 5 skins do not take.
+    func testAIMP2DockKeepsItsWidthAndPlaylistTakesItsMinimum() throws {
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", Self.ini("[File]\nFormDisableResizing=0\n[Parents]\nPlayBtn=MAIN\n[PlayBtn]\nBounds=0,0,10,10\n")),
+            ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+            ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("BottomDock.bmp", Self.solid(width: 60, height: 8)),
+            ("PlayBtn.bmp", Self.solid(width: 10, height: 10)),
+        ]))
+        XCTAssertEqual(skin.images["bottomdock.img"]?.width, 60, "the dock is not cut to MainClient's width")
+        XCTAssertEqual(skin.images["bottomdock.img"]?.height, 4, "the docked state of two")
+        XCTAssertEqual(skin.index.dialect.playlistMinimum, 54)
+        XCTAssertNil(AIMPSkinDialect.modern.playlistMinimum)
+    }
+
     /// Every control of the skin's windows, by name, the first of a name.
     static func controls(_ skin: AIMPSkin) -> [String: AIMPSkinControl] {
         var found: [String: AIMPSkinControl] = [:]

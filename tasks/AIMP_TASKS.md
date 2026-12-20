@@ -20,24 +20,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-150. **A spectrum's peak lines do not hold before they fall** (ad-repo/nullplayer#1047, #1049; 2026-12-18;
-    narrowed 2026-12-19). Drawn now: one skin pixel over each bar, in `PeakColor`, none where
-    `DisablePeaks=1` (`AIMPSkinPainter.drawSpectrum`; the fall is `AIMPSkinPainter.peakFall`, eased by
-    the gauge seam). AIMP 5.40 playing `01-hackbeat.mp3` (`AIMPOracle/pairs/2026-12-19-spectrum-peaks`,
-    captures at about 7 a second): on 50daysS v2.11 a detached peak falls 32 px a second (336 steps),
-    on 220V AIO v1.0.0 24 (13 steps), and it stays still about 0.15 to 0.3 s after its bar drops
-    before it falls. NullPlayer falls at 28 px a second with no hold, so the
-    hold is the open part. **Done when** a peak holds for AIMP's time before it falls, measured on
-    50daysS v2.11 and 220V AIO v1.0.0 with a capture at 20 fps or more, and 7themes' `.acs4` peaks are
-    checked on screen (the offscreen render draws no peak: its gauges are the window's).
-79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
-    Narrowed by A130 (the group headers, the two-line entries and the list body's colour are done). What
-    is left: the window opens taller than AIMP 5.40 does (2× px: Yellow v1.1 640 against 872, T-Black
-    NRJ SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926; the harness's 1× Yellow opens at
-    349×436, not re-measured against AIMP's). The cause is not traced: its height is unchanged by A130.
-    T-Black's list paints `#7c7c7c`, its `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints
-    `#696969` over the same wallpaper; the cause is not traced either. Samples: Yellow v1.1, T-Black NRJ
-    SeReG@ v1.0.1, EuphoriaLux v1.0. Reach not re-measured in this change.
 101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
     `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
     `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
@@ -124,6 +106,15 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
+
+178. **Clicking 50daysS v2.11's scrolling title does not open File Info** (maintainer report,
+    2026-12-19). In other AIMP skins a click on the track-info area opens NullPlayer's File Info sheet
+    (A36). On 50daysS v2.11 (`.acs`) it opens nothing. Its `main.ini` places the scrolling line as
+    `Infobar` and a separate `FileInfo` key (`FileInfo.bmp`), both on `MAIN`. The AIMP 2/3.0 reader
+    gives `fileinfo` the File Info action (`AIMPSkinAIMP3+Objects.swift`, `actions`) and `infobar` none.
+    Not measured: what AIMP 5.40 does on a click on 50daysS's `Infobar`, and which element the other
+    skins' clicks hit. **Done when** AIMP 5.40 under Wine is clicked on 50daysS v2.11's scrolling line
+    and its `FileInfo` key, and NullPlayer does the same for each, checked on screen.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
@@ -413,9 +404,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
     `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 
-157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
-    not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
-    5.40 and NullPlayer playing music, and NullPlayer's is no lower.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and

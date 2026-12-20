@@ -198,6 +198,44 @@ that 1× frame doubled pixel for pixel (every 2 × 2 block one colour; checked o
 take every second pixel to compare with NullPlayer per skin pixel, since NullPlayer draws at 2×
 natively and an edge measured per device pixel is then not like for like.
 
+**Fast capture (A133).** `screencapture -l` takes about 7 frames a second, too slow to time a peak's hold
+or fall. A timed measure records the screen instead, cropped to the spectrum, at 60 fps: `ffmpeg -f
+avfoundation -framerate 60 -pixel_format bgr0 -capture_cursor 0 -i "<screen index>:none" -t <s> -vf
+crop=<w>:<h>:<x>:<y> -c:v ffv1 out.mkv` (the screen index is the `Capture screen 0` line of `ffmpeg -f
+avfoundation -list_devices true -i ""`; `bgr0` is the only pixel format the screen input takes). The crop is in
+device pixels, 2 per point on this Retina display, so a Wine window at (x, y) points with a spectrum at
+(sx, sy) inside it is crop `2*(x+sx), 2*(y+sy)`. AIMP's or NullPlayer's window must be frontmost and
+uncovered: `skills/app-control/scripts/winhelper raise <pid>`, and check with a full-screen frame. Start the
+track first (AIMP may open a file without playing it: a click on its play button, `AIMPOracle/poke click`).
+The 60 fps recording gives a frame every 17 ms; a peak moves about 1 px (2 device rows) a tick, and
+its line is 2 device rows thick (1 px). Read the rows per frame with a per-column scan (the bar is one
+colour, the peak line another, a dark gap between them when detached), then the hold is the time from the last
+frame a peak was touching its bar to its first step down, and the fall the least-squares slope over a run of steps
+with the bar well below. The analysis scripts are in `scripts/aimp_spectrum/` (its README lists them).
+
+**Comparing a spectrum with AIMP's (A133).** Look at how the other families draw theirs first: the `.wal`
+family had already found the shared display bands unusable for a skin's analyzer (B73). The first AIMP
+attempt reused `Visualization/HostSpectrum` (clamped to 1, square-rooted, 512 points), which only moved the
+plateau. Measure NullPlayer on an **optimised** build: `launch.sh` runs the debug build, whose frames are
+slower, and an hour of fall-rate chasing was the debug build plus the wrong input. `NULLPLAYER_PLAY` is
+`#if DEBUG`, so build release with the hooks: `swift build -c release -Xswiftc -DDEBUG --build-path
+.build-reldbg`, then link the frameworks into the directory that build's products are in (`BIN=$(swift build -c release
+--build-path .build-reldbg --show-bin-path)`, `ln -sfn "$PWD/.build/arm64-apple-macosx/Frameworks" "$(dirname "$BIN")/Frameworks"`,
+after one `kill_build_run.sh --release` has staged them), then
+`NULLPLAYER_PLAY=<track> "$BIN/NullPlayer" -uiMode aimp -rememberStateEnabled NO
+-compactModeEnabled NO` (the skin is the saved `aimpSkinName`, so run `launch.sh aimp:<skin>` once first).
+Record both players with *Fast capture* on the same track and crop: AIMP through `aimp_oracle.sh` with
+`AIMP_PLAY` (7themes opens on its Inf tab; its Vis tab is at about (+451, +66) pt from the window's
+top-left, `AIMPOracle/poke click`), NullPlayer the same way (`winhelper click`). Then
+`scripts/aimp_spectrum/` (README there): `meter.py` for frames/s, the bar-height spread and the
+per-column profile's correlation, `speed.py` for rise and fall over 1/6 s windows (a frame-to-frame
+speed is quantised by the bar's segments and moves with the frame rate), `fit_window.py` and
+`fit_profile.py` to fit the constants from the track's own audio. Measured 2026-12-19, 7themes,
+`01-hackbeat.mp3`, read with the corrected `meter.py` (a bar counts only from its baseline): AIMP 5.40
+36.5 distinct frames/s, heights median 0.30 / p90 0.83 / 4.8% at full height, fall 0.93/s; NullPlayer
+(PR #1079's final build) 56.1, 0.34 / 0.88 / 6.9%, 0.93/s, profile correlation 0.95 (0.71 on the Classic
+bands), 33% of a core. One track and one skin: a second of each is the check still owed.
+
 **Pairing AIMP with NullPlayer.** `scripts/aimp_visual_pair.sh <outdir> <skin file>…` (file names as
 in NullPlayer's `AIMPSkins`) plays the same track (`AIMP_PLAY`, default the music test file
 `01-hackbeat.mp3`, see below) for the same time (`SETTLE`, default 10 s) in both players: AIMP

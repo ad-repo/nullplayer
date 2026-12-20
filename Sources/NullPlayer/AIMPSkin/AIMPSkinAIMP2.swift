@@ -111,7 +111,7 @@ struct AIMPSkinAIMP2 {
         var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: images, objects: objects(placed), activeTab: settings.activeTab,
                                         playlist: settings.playlist)
         shape.equalizerWindow = ownsEqualizer ? Self.equalizerWindow : nil
-        shape.playlistRoom = true
+        shape.playlistMinimum = dialect.playlistMinimum
         // The main window's least size is its own: the equalizer window opens at what it holds.
         let form = shape.form(main, sizingEdge: settings.sizingEdge, minimumSize: settings.minimumSize)
         var companions: [(companion: AIMPSkin.Companion, root: AIMPSkinAIMP3.Shaped)] = []

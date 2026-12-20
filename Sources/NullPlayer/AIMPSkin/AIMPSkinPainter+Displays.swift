@@ -231,7 +231,7 @@ extension AIMPSkinPainter {
     func drawWaveForm(_ trace: AIMPControlClass.Trace, image: AIMPSkinImage?, in rect: CGRect) {
         paint(image, in: rect)
         let inner = rect.insetBy(dx: 2, dy: 2)
-        let spectrum = host.feedback.spectrum
+        let spectrum = host.feedback.spectra.mix
         guard inner.width > 2, AIMPSkinPolicy.isDrawable(inner.size), !spectrum.isEmpty, host.player.playState == .playing else { return }
         let channel = trace.channel == "ssRight" ? host.feedback.levelR : trace.channel == "ssLeft" ? host.feedback.levelL
             : max(host.feedback.levelL, host.feedback.levelR)
@@ -268,7 +268,7 @@ extension AIMPSkinPainter {
     /// spectrum, in the control's `Color` (a light default when it names none), with its peak lines
     /// (`peakColor`) over them.
     func drawSpectrum(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect) {
-        let levels = host.feedback.spectrum
+        let levels = host.feedback.spectra[spectrum.source]
         guard !levels.isEmpty, rect.width > 0, rect.height > 0 else { return }
         let columns = spectrum.columns, indent = spectrum.indent
         let width = (rect.width - indent * CGFloat(columns - 1)) / CGFloat(columns)
@@ -298,29 +298,58 @@ extension AIMPSkinPainter {
     private func drawPeakLines(_ spectrum: AIMPControlClass.Spectrum, id: AIMPSkinControl.ID, in rect: CGRect, width: CGFloat) {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
-        let levels = host.feedback.spectrum
+        let levels = host.feedback.spectra[spectrum.source]
+        // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, A133).
+        let marker = image(spectrum.peakLimits)?.firstLitCell(Self.peakCell)
+        let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
         for column in 0..<spectrum.columns {
             let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
             guard level > 0 else { continue }
             let bar = Self.columnRect(column, of: spectrum, level: level, in: rect, width: width, lit: false)
-            context.fill(Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect))
+            let line = Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect, thickness: thickness)
+            if let marker { canvas.drawUpright(marker, in: line) } else { context.fill(line) }
         }
     }
 
+    /// A `PeakLimits` picture's first lit cell: its first run of opaque rows, cut out whole (7themes' is a clear
+    /// row, then two lit ones, then a clear one, repeated down the picture). Nil when it has none.
+    static func peakCell(_ picture: CGImage) -> CGImage? {
+        let (w, h) = (picture.width, picture.height)
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let lit: [Bool]? = pixels.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return (0..<h).map { row in (0..<w).contains { raw[(row * w + $0) * 4 + 3] != 0 } }
+        }
+        guard let lit, let top = lit.firstIndex(of: true) else { return nil }
+        let bottom = lit[top...].firstIndex(of: false) ?? h
+        return picture.cropping(to: CGRect(x: 0, y: top, width: w, height: bottom - top))
+    }
+
     /// A peak line's thickness in skin pixels, and how far it falls in skin pixels a second, as AIMP 5.40
-    /// measures it (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
+    /// measures it at 60 fps (`peakFallStep` turns the fall into a share of the display's height per thirtieth).
+    /// Measured on 50daysS v2.11 and 220V AIO v1.0.0 (A133): 33 px a second on both.
     static let peakThickness: CGFloat = 1
-    static let peakFall: CGFloat = 28
+    static let peakFall: CGFloat = 33
     static func peakFallStep(height: CGFloat) -> Double { Double(peakFall / max(1, height)) / 30 }
+    /// Seconds a peak line stays where its bar last reached it before it falls. Set to 0.02 s (A133). A133's
+    /// 60 fps capture of AIMP 5.40 measured about 0.05 s on 7themes and 50daysS, and 0.02 is not re-measured
+    /// against the corrected spectrum: the gap between the two is open (see A133 in `docs/aimp/backlog-archive.md`).
+    /// Not `AnalyzerCurve`'s hold: that one counts frames down under gravity fall.
+    static let peakHold: Double = 0.02
 
     /// The inset of a `VisualDisplay`'s spectrum from its box: `drawSpectrum` runs in the inset rect.
     static let visualizationSpectrumInset: CGFloat = 4
 
     /// The peak line lying on `bar`'s top, or under its bottom when the bars hang, kept inside `rect` (the
     /// spectrum's own rectangle), so a full-height peak lies on its edge rather than over the skin beside it.
-    static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect) -> CGRect {
-        let y = hangs ? bar.maxY : bar.minY - peakThickness
-        return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - peakThickness), width: bar.width, height: peakThickness)
+    static func peakLine(over bar: CGRect, hangs: Bool, within rect: CGRect, thickness: CGFloat = peakThickness) -> CGRect {
+        // A line taller than the spectrum is cut to it: otherwise its bottom edge lies above the top edge.
+        let thickness = min(thickness, rect.height)
+        let y = hangs ? bar.maxY : bar.minY - thickness
+        return CGRect(x: bar.minX, y: min(max(y, rect.minY), rect.maxY - thickness), width: bar.width, height: thickness)
     }
 
     /// Column `index`'s rect: `level` of the rect's height, standing on its bottom (hanging from its top

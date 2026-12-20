@@ -338,7 +338,8 @@ struct AIMPSkinFrameFeedback: Sendable {
     /// visualization handlers and spectrum displays.
     var levelL = 0.0
     var levelR = 0.0
-    var spectrum: [Double] = []
+    /// The mono mix, and each channel alone for a spectrum whose `Source` names one (`spectra[source]`).
+    var spectra = AIMPSkinAnalyzer.Spectra.empty
     /// The spectrum over the last seconds, for spectrograms; empty unless the skin has one.
     var spectrogram = AIMPSkinSpectrumHistory()
     /// Where the pointer is, in skin pixels, and where each named item and control was last drawn:
