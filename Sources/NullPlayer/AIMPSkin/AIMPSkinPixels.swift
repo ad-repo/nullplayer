@@ -286,10 +286,9 @@ final class AIMPSkinPixels: @unchecked Sendable {
                            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         }
 
-        /// Nothing drawn in frame `index` of several.
+        /// Nothing drawn in frame `index`: every alpha byte 0.
         func blank(_ index: Int) -> Bool {
-            guard count > 1 else { return false }
-            return withFrame(index) { bytes in
+            withFrame(index) { bytes in
                 !stride(from: 3, to: bytes.count, by: 4).contains { bytes[$0] != 0 }
             }
         }

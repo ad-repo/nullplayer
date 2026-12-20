@@ -115,9 +115,12 @@ struct AIMPSkinImage: Sendable {
     /// Whether the picture draws anything.
     var hasPixels: Bool { pixels != nil }
 
+    /// Nothing drawn in its first frame, however many it has: aero_style's `Spectrum`, all key
+    /// colour. Decodes the picture the first time it is asked.
+    var firstFrameDrawsNothing: Bool { pixels?.flags()?.firstFrameBlank == true }
     /// Nothing drawn in the first of several frames: an invisible hit area whose later frames are
     /// its mask (Technics SL-1200's `Navigator`), not states to show.
-    var firstFrameBlank: Bool { frameCount > 1 && pixels?.flags()?.firstFrameBlank == true }
+    var firstFrameBlank: Bool { frameCount > 1 && firstFrameDrawsNothing }
     /// The last of several frames is one flat colour where drawn: a hit mask, not a state (Denon
     /// DR-F8's DSP and MENU share a knob, each key's mask its half).
     var lastFrameFlat: Bool { frameCount > 1 && pixels?.flags()?.lastFrameFlat == true }

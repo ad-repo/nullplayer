@@ -47,8 +47,8 @@ enum AIMPControlClass: Sendable {
     case playlist(AIMPSkinControl.Playlist)
     case libraryTree(AIMPSkinControl.Library)
     case libraryTable(AIMPSkinControl.Library)
-    /// A scroll bar bound to the playlist, and its `SkinThumb`.
-    case playlistScrollBar(thumb: String?)
+    /// A scroll bar bound to the playlist, its `SkinThumb`, and an AIMP 3.0 bar's arrow keys.
+    case playlistScrollBar(thumb: String?, arrows: ScrollArrows? = nil)
     /// A scroll bar bound to a scroll view's `ScrollBarVert` (M5's skin settings).
     case viewScrollBar(view: String, thumb: String?)
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
@@ -74,7 +74,8 @@ enum AIMPControlClass: Sendable {
         let framesPerState: Int?
         /// A `Panel`'s `CoverFrame`, drawn over it and the controls it holds where it is not the
         /// frame shown (`AIMPSkinLayout.Control.cover`): the Onkyo M-504's VU dial, its markings
-        /// clear over the backlight panel under it (AIMP 5.40).
+        /// clear over the backlight panel under it (AIMP 5.40). An AIMP 3.0 running line's is its
+        /// second frame, over its text.
         let coverFrame: Int?
 
         /// Keys have normal, hot, pressed and disabled frames.
@@ -193,5 +194,16 @@ enum AIMPControlClass: Sendable {
         case .key(let key), .rating(let key, _): return key
         default: return nil
         }
+    }
+}
+
+extension AIMPControlClass {
+    /// An AIMP 3.0 playlist scroll bar's arrow keys, by picture: `up` at the bar's top, `down` at
+    /// its foot, the track between. AIMP 5.40 draws aero_style's `PlaylistScroll_down` (its ▲) at
+    /// the top and `PlaylistScroll_up` (▼) at the foot, and Light WMP12 Aero's pictures are named
+    /// the same way round, so `up` is the `_down` picture.
+    struct ScrollArrows: Equatable, Sendable {
+        let up: String
+        let down: String
     }
 }

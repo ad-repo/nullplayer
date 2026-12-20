@@ -31,10 +31,13 @@ enum AIMPSkinText {
         }
     }
 
-    /// Whether `font`, asked for bold, is a regular face the skin ships (not one Windows has a bold of).
-    static func emboldens(_ font: CTFont, shelf: AIMPSkinFonts.Shelf) -> Bool {
+    /// Whether `font`, asked for bold, is a regular face Windows would embolden: one the skin ships
+    /// (not one Windows has a bold of), or a stand-in with no bold (`AIMPSkinFont.standIns`: CMD's
+    /// bold Lucida Console rows, Andale Mono here, as its catalogue screenshot draws them bold).
+    static func emboldens(_ font: CTFont, shelf: AIMPSkinFonts.Shelf?) -> Bool {
         let family = CTFontCopyFamilyName(font) as String
-        guard shelf.font(named: family) != nil, !AIMPSkinFont.windowsBold.contains(family.lowercased()) else { return false }
+        let shipped = shelf?.font(named: family) != nil && !AIMPSkinFont.windowsBold.contains(family.lowercased())
+        guard shipped || AIMPSkinFont.standIns.values.contains(where: { $0.face == family }) else { return false }
         if CTFontGetSymbolicTraits(font).contains(.traitBold) { return false }
         let weight = (CTFontCopyTraits(font) as? [CFString: Any])?[kCTFontWeightTrait] as? CGFloat ?? 0
         return weight <= 0.2
@@ -79,11 +82,11 @@ enum AIMPSkinText {
             ]
             if underline { attributes[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = CTUnderlineStyle.single.rawValue }
             if font.strikeout { attributes[strikeout] = true }
-            // Bold asked of a face the skin ships with no bold of its own (`AIMPSkinFont.face`):
+            // Bold asked of a face the skin ships, or a stand-in, with no bold of its own (`AIMPSkinFont.face`):
             // emboldened as Windows does, by about a pixel, its outline stroked in its own colour and
             // each letter a pixel further on (iMac Dark Mod's Droid Serif header, Karo Block's
             // handwriting in AIMP 5.40).
-            if bold, let shelf, Self.emboldens(ctFont, shelf: shelf) {
+            if bold, Self.emboldens(ctFont, shelf: shelf) {
                 attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = -100 / max(CTFontGetSize(ctFont), 1)
                 attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = colors.last!
                 attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = 1

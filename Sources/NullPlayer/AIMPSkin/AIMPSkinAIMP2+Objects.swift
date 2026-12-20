@@ -81,6 +81,11 @@ extension AIMPSkinAIMP2 {
             images["bottomdock.img"] = state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
+        for name in AIMPSkinAIMP3.scrollArrows {
+            if let arrow = images[name + ".img"], arrow.frameCount == 1, arrow.width >= AIMPSkinAIMP3.scrollArrowFrames {
+                images[name + ".img"] = arrow.laidOut(AIMPSkinImage.Layout(frames: AIMPSkinAIMP3.scrollArrowFrames))
+            }
+        }
     }
 
     /// How many states an object's picture holds: a digit strip's glyphs, else `SkinFrames` when the

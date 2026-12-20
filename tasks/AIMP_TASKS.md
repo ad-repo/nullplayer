@@ -78,7 +78,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     with no Segoe UI, draws the system face bold, where Windows draws Segoe UI Semibold at weight
     600. FUi's lit "Default" tab is visibly heavier than in the 2026-12-11 pairing (Wine draws its
     own stand-in there, so the pairing shows the weight only roughly). Corpus: 97 skins ask for
-    `Segoe UI Semibold`, none of them shipping it. Row 156 is the same seam. **Done when** an
+    `Segoe UI Semibold`, none of them shipping it. **Done when** an
     unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
     pairing, and a shipped Semibold file draws as before.
 
@@ -99,47 +99,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
-153. **An AIMP 3.0 playlist's scroll bar is missing, and its arrow keys are never drawn**
-    (ad-repo/nullplayer#1051, 2026-12-18). aero_style ships `PlaylistScroll_up` and
-    `PlaylistScroll_down` (four frames each) beside `PlaylistScroll` and its thumb; with one entry
-    AIMP 5.40 draws the bar with both arrows (2026-12-11 pairing), NullPlayer no bar at all. The
-    reader takes only `PlaylistScroll` and `PlaylistScroll_thumb` (`AIMPSkinAIMP3+Objects`). Reach not
-    measured. **Done when** aero_style's bar and arrows match the pairing and the arrows scroll.
-154. **220V AIO's running line shows past its left end, beside the green lamp**
-    (ad-repo/nullplayer#1049, 2026-12-18). Its `[Infobar]` starts 90 px in (`PlaceMargins=90,13,89,11`),
-    right of the lamp; in the 2026-12-11 pairing AIMP 5.40 shows the text only there, NullPlayer also
-    shows the scrolled text's tail left of the lamp ("ɔs, ●"). The reporter's fade before the lamp
-    may be row 143's `CoverFrame`; not read. **Done when** the line stays inside its box as AIMP's does.
-155. **7themes draws a small "AIMP" over its logo** (ad-repo/nullplayer#1043, 2026-12-18). In the
-    2026-12-11 pairing NullPlayer draws a few-pixel "AIMP" just left of the logo's A; AIMP 5.40 draws
-    nothing there. The control is not traced. **Done when** it is traced and drawn as AIMP's.
-156. **A face neither the Mac nor the skin has falls back larger than AIMP's**
-    (ad-repo/nullplayer#1051, 2026-12-18). aero_style sets its playlist in Calibri 13 and 15
-    (`[Playlist]`), which is not on this Mac, so `AIMPSkinFonts` draws the Mac's system face; its
-    entries are visibly larger than AIMP 5.40's in the 2026-12-11 pairing. Wine has no Calibri either,
-    so which face AIMP drew there is not read. Corpus: 25 skins ask for Calibri;
-    other unshipped faces not counted. **Done when** the fallback's size
-    matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
-    does not ship; AIMP falls back too.)
-170. **A named Windows monospace face the Mac lacks falls back to a Mac monospace face** (ad-repo/nullplayer#1054,
-    2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
-    info bar, the quick search, the playlist's size, length and count labels, the quick file info and
-    the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
-    not. `AIMPSkinFonts.face` then draws the Mac's proportional system face (its fallback has no
-    monospace branch). The sections are read from the skin's `main.ini`, dumped with `AIMP_DUMP_FILES`
-    (UTF-16). The 2026-12-11 pairing (`cmd.png`) shows AIMP 5.40's playlist in a sans under
-    Wine, which has no Lucida Console either, so it does not show what Windows draws. Scope against
-    **B131** (`WasabiTextMetrics.swift`, `substituteFont`): B131 removed a monospaced fallback for
-    *unresolved* names, because GDI does not substitute a monospaced face and 25 of the 73 `.wal` corpus skins
-    drew in one by accident. This row does not revive that. It maps only a *named* Windows monospace
-    family (Lucida Console, Consolas; both already listed in `AIMPSkinFonts.windowsBold`) to a Mac
-    monospace face, a family the skin asked for by name. An unresolved name keeps B131's proportional
-    fallback. Same seam as row 156; this row is about the face's kind, that one about its size. Land
-    after row 156 (both edit `AIMPSkinFonts.face`). Tier is provisional: only CMD is seen, and reach is
-    not measured (count corpus skins naming Lucida Console or Consolas before tiering). The Mac has
-    Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
-    unresolved name still draws the proportional one, and CMD's playlist and preset name are
-    fixed-width as in the skin's catalogue preview (attached to #1054).
 143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
     by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
     displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
@@ -321,10 +280,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     unloads the film and closes the held window without showing it, and the deck's return (or a family
     switch's `releaseHeldWindows`) orders that empty player front. **Done when** a held window closed
     natively leaves the hold, and the deck's return after that sequence leaves the Video Player closed.
-158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
-    the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
-    NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
-    control is read from the skin and drawn as AIMP's.
 160. **A form placed above its master with margins stands 2 px off AIMP's** (2026-12-18, A124). AIMP
     5.40 puts Red House's `TrayControlFlow` (`Placement` 1, margins `0,1,0,1`) over the Mini
     Player's top edge by 1 px (bar 1069–1094, Mini Player from 1093, Wine points); NullPlayer leaves
@@ -466,15 +421,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     moved toward AIMP. Not judged: 72 changed main windows with no same-size capture, every changed
     companion window, and 4 skins whose capture showed another page or a dialog. **Done when** those
     are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
-
-176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
-    skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
-    bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
-    draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
-    went through macOS colour management, which would shift every colour, so the difference may be the
-    capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
-    capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
-    AIMP's colour on 220V AIO.
 
 ## P4 — users never see it: code quality, tests, tooling
 

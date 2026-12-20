@@ -83,8 +83,12 @@ extension AIMPSkinAIMP3 {
         }
 
         private func kind(_ spec: Spec, bindings: AIMPSkinBindings) -> AIMPControlClass {
+            // A running line's second frame lies over its text: 220V AIO's `Infobar` fades the line
+            // out before its green lamp and at its right end, as its catalogue screenshot from AIMP
+            // shows (the layout keeps a cover only where the picture has that frame).
             func keyed(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass.Key {
-                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState, coverFrame: nil)
+                .init(role: role, fill: nil, fixedFrame: spec.frame ?? 0, framesPerState: spec.framesPerState,
+                      coverFrame: role == .runningLine ? 1 : nil)
             }
             func key(_ role: AIMPControlClass.Key.Role) -> AIMPControlClass { .key(keyed(role)) }
             func slider(seek: Bool) -> AIMPControlClass {
@@ -114,7 +118,7 @@ extension AIMPSkinAIMP3 {
             case .visualDisplay:
                 return .visualization(.init(columns: 16, indent: 1, color: nil, peakColumns: nil, peakSegment: 1), cover: nil)
             case .equalizer: return .equalizer(preamp: AIMPSkinColor.visible(argb: spec.preamp), curve: AIMPSkinColor.visible(argb: spec.curve))
-            case .scrollBar: return .playlistScrollBar(thumb: spec.thumb)
+            case .scrollBar: return .playlistScrollBar(thumb: spec.thumb, arrows: spec.arrows)
             case .panel: return key(.picture)
             case .rating: return .rating(keyed(.picture), indent: digits.indent)
             }

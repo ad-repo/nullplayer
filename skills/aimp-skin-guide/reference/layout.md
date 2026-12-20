@@ -606,7 +606,13 @@ key's words ("Quick search" for Soot's `Actions\QuickSearch`). A template a scri
 trimmed with it.
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
-default, which macOS ships), whose narrow letters the skins are measured against. Text may carry
+default, which macOS ships), whose narrow letters the skins are measured against. A height is drawn
+as small as it asks (7themes' 1-px logo caption stays unseen, as in AIMP 5.40); 0 is 8. A Windows face
+the Mac lacks and the skin does not ship is drawn in `AIMPSkinFont.standIns`' Mac face at the Windows
+face's own line, as `.wal` sizes its missing faces (`substituteScale(forMissing:)`), listed only where
+a skin's screenshot confirms the size: Microsoft YaHei as Heiti SC, Calibri as Seravek (aero_style),
+Lucida Console as Andale Mono, emboldened where bold (CMD). Any other name draws the proportional
+system face, never a fixed-pitch one (`.wal`'s B131). Text may carry
 AIMP's markup: `[COLOR=#rrggbb]` or `[COLOR=rrggbb]` (the corpus's usual form), `[B]`, `[I]`, `[U]`
 and their closing tags (Dark v1.7's title line); `[URL=…]`…`[/URL]` keeps its text plain; any other
 bracket is text.

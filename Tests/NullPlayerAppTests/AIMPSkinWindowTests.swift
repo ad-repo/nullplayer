@@ -49,7 +49,8 @@ final class AIMPSkinWindowTests: XCTestCase {
         let draggable: [AIMPSkinTarget.Kind] = [.knob(provider: nil), .slider(provider: nil, vertical: false), .seek]
         let keys: [AIMPSkinTarget.Kind] = [.action(.playerPlay), .menu(nil), .maximize]
         let others: [AIMPSkinTarget.Kind] = [.handler("OnClick"), .toggle(item: "Meters"), .counter(name: "C", step: AIMPSkinStep("Value + 1")),
-                                             .page(group: "G", step: AIMPSkinStep(nil)), .playlistScroll(maxTop: 3, thumb: 8)]
+                                             .page(group: "G", step: AIMPSkinStep(nil)), .playlistScroll(maxTop: 3, thumb: 8),
+                                             .playlistStep(rows: 1, maxTop: 3)]
         for kind in draggable { XCTAssertTrue(kind.isDraggable, "\(kind)"); XCTAssertFalse(kind.passesDragsThrough, "\(kind)") }
         for kind in keys { XCTAssertFalse(kind.isDraggable, "\(kind)"); XCTAssertTrue(kind.passesDragsThrough, "\(kind)") }
         for kind in others { XCTAssertFalse(kind.isDraggable, "\(kind)"); XCTAssertFalse(kind.passesDragsThrough, "\(kind)") }

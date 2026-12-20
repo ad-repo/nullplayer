@@ -116,10 +116,12 @@ extension AIMPSkinLayout {
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
         if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
-        // A panel's cover, unless it is the frame shown. Only keys place their picture other than at
-        // `rect` (`drawKey`'s own size and glyph-first), and a panel is never a key, so the cover
-        // lands where its picture does.
-        if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame { made.cover = cover }
+        // A panel's or running line's cover, unless it is the frame shown or one its picture lacks
+        // (drawn, the last frame would cover the text: CMD's one-frame `Infobar`). Only keys place
+        // their picture other than at `rect` (`drawKey`'s own size and glyph-first), and neither is a
+        // key, so the cover lands where its picture does.
+        if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame,
+           cover < image?.frameCount ?? 0 { made.cover = cover }
         return made
     }
 
@@ -352,17 +354,28 @@ extension AIMPSkinLayout {
     /// The playlist's scroll bar: the thumb as long as the share of the playlist's rows in view.
     /// Its range ends at the last row that can be at the top (`lastTop`); without a list laid out
     /// before it, where `playlistRows` rows leave it.
-    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, in rect: CGRect, playlistRows: Int,
-                           lastTop: Int?) -> (Look, [AIMPSkinTarget]) {
+    /// An AIMP 3.0 bar's arrow keys sit at its ends, the thumb running between them; a click on one
+    /// scrolls a row.
+    private func scrollBar(_ control: AIMPSkinControl, thumb: String?, arrows names: AIMPControlClass.ScrollArrows?, in rect: CGRect,
+                           playlistRows: Int, lastTop: Int?) -> (Look, [AIMPSkinTarget]) {
         let lists = flow.state.lists
         let total = flow.host.playlistIndices(matching: lists.playlistSearch).count
         let maxTop = lastTop ?? max(0, total - playlistRows)
         let picture = flow.image(thumb)
+        let arrows = names.flatMap { names in
+            flow.image(names.up).flatMap { up in flow.image(names.down).map { ScrollArrows(up: up, down: $0) } }
+        }
+        let parts = arrows?.parts(of: rect) ?? (up: .null, track: rect, down: .null)
         let top = min(max(0, lists.playlistTop), maxTop)
-        let (length, share) = Self.thumb(picture, length: rect.height, visible: CGFloat(playlistRows), total: CGFloat(total),
+        let (length, share) = Self.thumb(picture, length: parts.track.height, visible: CGFloat(playlistRows), total: CGFloat(total),
                                          top: CGFloat(top), maxTop: CGFloat(maxTop))
-        return (.scrollBar(thumb: picture, length: length, share: share),
-                [AIMPSkinTarget(control: control.id, name: "PlaylistScrollBar", kind: .playlistScroll(maxTop: maxTop, thumb: length), rect: rect)])
+        var targets = [AIMPSkinTarget(control: control.id, name: "PlaylistScrollBar", kind: .playlistScroll(maxTop: maxTop, thumb: length),
+                                      rect: parts.track)]
+        if arrows != nil {
+            targets += [AIMPSkinTarget(control: control.id, name: "PlaylistScrollUp", kind: .playlistStep(rows: -1, maxTop: maxTop), rect: parts.up),
+                        AIMPSkinTarget(control: control.id, name: "PlaylistScrollDown", kind: .playlistStep(rows: 1, maxTop: maxTop), rect: parts.down)]
+        }
+        return (.scrollBar(thumb: picture, length: length, share: share, arrows: arrows), targets)
     }
 
     /// A scroll view's bar: the thumb as long as the share of the view in sight, where it is scrolled.
@@ -399,9 +412,9 @@ extension AIMPSkinLayout {
         func resized(_ control: Control) -> Control {
             var control = control
             if case .playlist(_, let rows, _, _) = control.look { (shown, lastTop) = (rows.visible, rows.lastTop) }
-            if case .playlistScrollBar(let thumb) = control.control.kind {
-                (control.look, control.targets) = scrollBar(control.control, thumb: thumb, in: control.rect, playlistRows: shown,
-                                                            lastTop: lastTop)
+            if case .playlistScrollBar(let thumb, let arrows) = control.control.kind {
+                (control.look, control.targets) = scrollBar(control.control, thumb: thumb, arrows: arrows, in: control.rect,
+                                                            playlistRows: shown, lastTop: lastTop)
             }
             if case .viewScrollBar(let view, let thumb) = control.control.kind, let scroll = scrolls[view] {
                 (control.look, control.targets) = viewScrollBar(control.control, view: view, scroll: scroll, thumb: thumb, in: control.rect)

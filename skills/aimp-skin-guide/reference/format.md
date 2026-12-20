@@ -125,7 +125,9 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   the `<name>Peaks` picture (the display lit) where the skin has one, else filled with `Color`;
   `Orientation=1` hangs them from the top, the picture as stored (AIMP 5.40 on ABP Black and ABP
   White: their dark and pale gradients, never the orange `Color`; AIMP's own `Spectrum` object is
-  read the same way); `ClassCoverArt`; `ClassRating` the playing track's rating, five
+  read the same way; with `SkinHitTestMask=1` its own picture is the bars, unless that picture
+  draws nothing: aero_style's all-key-colour `Spectrum` lights `SpectrumPeaks`, as its catalogue
+  screenshot shows, A146); `ClassCoverArt`; `ClassRating` the playing track's rating, five
   stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
   `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
   unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else
@@ -138,6 +140,13 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   (Siveria v1.2), so they stay pictures that take no click.
 - `[Playlist]` gives the playlist's fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`,
   `SBK`, `SABK`); `[TabCtrl]` the tabs' (`ActiveTab`).
+- `Infobar` is the running line. Its picture's first frame lies under the text, a second over it
+  (220V AIO fades its line out before its lamp; A144).
+- `PlaylistScroll_up` and `PlaylistScroll_down` are the bar's arrow keys, named the other way round
+  from where they stand: `_down` (every one seen is ▲) at the top, `_up` at the foot (aero_style,
+  Light WMP12 Aero, CMD, Eternal v1.0 in AIMP 5.40). Each is four states across unless its section
+  says; the track picture runs under the whole bar, the thumb between the keys, and a click on one
+  scrolls a row (A145).
 - `PlsLBrdr` and `PlsRBrdr` are the list's side borders: drawn down the `Container` site's edges, the
   list and its `PlaylistScroll` bar between them, as AIMP 5.40 draws them (A simple series' 9 and 10
   px, Siveria's, Granatum's; AIMP 2 skins' `.bmp` alike). An AIMP 3.0 list is no shorter than the taller

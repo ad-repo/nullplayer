@@ -53,6 +53,9 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// The playlist's scroll bar: a press or drag puts the thumb (`thumb` px long) under the
         /// pointer, scrolling to that share of `maxTop`, the last row that can be at the top.
         case playlistScroll(maxTop: Int, thumb: CGFloat)
+        /// An AIMP 3.0 scroll bar's arrow key: a click scrolls the playlist `rows` (-1 up, 1 down),
+        /// no further than `maxTop`.
+        case playlistStep(rows: Int, maxTop: Int)
         /// A scroll view (`view`), over all it shows, which the wheel scrolls; or its scroll bar
         /// (`thumb` > 0), whose thumb a press or drag puts under the pointer. `maxTop` px of it can
         /// scroll out of sight.

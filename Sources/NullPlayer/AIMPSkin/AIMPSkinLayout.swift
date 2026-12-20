@@ -47,8 +47,24 @@ final class AIMPSkinLayout {
         let gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge]
         var controls: [Control]
         /// The frame of its picture drawn over it and the controls it holds: a panel's `CoverFrame`
-        /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its backlight).
+        /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its
+        /// backlight), or an AIMP 3.0 running line's second frame (`AIMPControlClass.Key.coverFrame`).
         var cover: Int? = nil
+    }
+
+    /// A playlist scroll bar's arrow keys, each its picture's own height at an end of the bar, over
+    /// its track picture; the thumb runs between them (`parts`).
+    struct ScrollArrows {
+        let up: AIMPSkinImage
+        let down: AIMPSkinImage
+
+        /// The top key's rect, the track's and the foot key's, in the bar's `rect`.
+        func parts(of rect: CGRect) -> (up: CGRect, track: CGRect, down: CGRect) {
+            let top = min(up.frameSize.height, rect.height / 2), foot = min(down.frameSize.height, rect.height / 2)
+            return (CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: top),
+                    CGRect(x: rect.minX, y: rect.minY + top, width: rect.width, height: rect.height - top - foot),
+                    CGRect(x: rect.minX, y: rect.maxY - foot, width: rect.width, height: foot))
+        }
     }
 
     /// How a control looks this frame, all the painter needs to draw it: its class's settings and
@@ -79,8 +95,8 @@ final class AIMPSkinLayout {
         /// covers in the window (`AIMPSkinTarget.Kind.libraryArea`).
         case libraryArea(fill: UInt32?)
         /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down (nil: all
-        /// the rows are in view).
-        case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
+        /// the rows are in view), and an AIMP 3.0 bar's arrow keys at its ends.
+        case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?, arrows: ScrollArrows? = nil)
         /// A quick search box and the search shown in it, if any, over its `fill` (ARGB). `hint` is set
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)

@@ -124,6 +124,11 @@ extension AIMPSkinMainView {
         skinState.lists.playlistTop = Int((Self.thumbShare(target.rect, thumb: thumb, at: point) * CGFloat(maxTop)).rounded())
     }
 
+    /// The playlist `rows` further down (up where negative), its top row no further than `maxTop`.
+    func scrollPlaylist(by rows: Int, maxTop: Int) {
+        skinState.lists.playlistTop = min(max(0, min(skinState.lists.playlistTop, maxTop) + rows), maxTop)
+    }
+
     /// A scroll view's thumb to the pointer: its middle there, the view following.
     func scrollView(_ target: AIMPSkinTarget, to point: CGPoint) {
         guard case .viewScroll(let view, let maxTop, let thumb) = target.kind, thumb > 0, maxTop > 0 else { return }
@@ -156,13 +161,13 @@ extension AIMPSkinMainView {
         let maxTop: Int?
         switch target?.kind {
         case .playlist(let rows): maxTop = max(0, host.playlistIndices(matching: lists.playlistSearch).count - rows.visible)
-        case .playlistScroll(let top, _): maxTop = top
+        case .playlistScroll(let top, _), .playlistStep(_, let top): maxTop = top
         default: maxTop = nil
         }
         if let maxTop {
             let step = wholeRows()
             guard step != 0 else { return }
-            skinState.lists.playlistTop = min(max(0, min(lists.playlistTop, maxTop) + step), maxTop)
+            scrollPlaylist(by: step, maxTop: maxTop)
             return
         }
         // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or
@@ -448,6 +453,7 @@ extension AIMPSkinMainView {
             (popup.flatMap { delegate?.menu(for: $0, clickedRow: nil, at: point, from: self) } ?? contextMenu()).popUp(positioning: nil, at: point, in: self)
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
+        case .playlistStep(let rows, let maxTop): scrollPlaylist(by: rows, maxTop: maxTop)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
         case .hold, .slider, .knob, .pick, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea, .face: break
         }

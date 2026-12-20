@@ -19,4 +19,40 @@ final class AIMPSkinFontStandInTests: XCTestCase {
             XCTAssertLessThanOrEqual(ink, 35, "the elapsed time fits SocueLyricSkin's box")
         }
     }
+
+    /// Calibri is Seravek at Calibri's line: aero_style's catalogue screenshot sets its 15-px title line
+    /// at a 12-px em and its 13-px lines at 11 (ad-repo/nullplayer#1051).
+    func testCalibriIsSeravekAtCalibrisSize() throws {
+        let installed = CTFontCopyFamilyName(CTFontCreateWithName("Calibri" as CFString, 10, nil)) as String
+        try XCTSkipIf(installed == "Calibri", "Calibri is installed: its own face is drawn")
+        for (height, em) in [(15, 12), (13, 11)] {
+            let font = AIMPSkinFont(name: "Calibri", height: height, bold: false, color: 0xFFFF_FFFF).ctFont(on: nil)
+            XCTAssertEqual(CTFontCopyFamilyName(font) as String, "Seravek")
+            XCTAssertEqual(CTFontGetSize(font), CGFloat(em), "height \(height)")
+        }
+    }
+
+    /// Lucida Console, a named Windows monospace face, is Andale Mono at its own 1.0 line, and bold
+    /// is drawn emboldened (CMD's playing row, ad-repo/nullplayer#1054); a name nothing answers keeps
+    /// the proportional system face, as GDI never hands back a fixed-pitch one (`.wal`'s B131).
+    func testLucidaConsoleIsAMonospaceFaceAndAnUnknownNameIsNot() throws {
+        let installed = CTFontCopyFamilyName(CTFontCreateWithName("Lucida Console" as CFString, 10, nil)) as String
+        try XCTSkipIf(installed == "Lucida Console", "Lucida Console is installed: its own face is drawn")
+        let console = AIMPSkinFont(name: "Lucida Console", height: 13, bold: false, color: 0xFFFF_FFFF).ctFont(on: nil)
+        XCTAssertEqual(CTFontCopyFamilyName(console) as String, "Andale Mono")
+        XCTAssertEqual(CTFontGetSize(console), 13)
+        XCTAssertTrue(CTFontGetSymbolicTraits(console).contains(.traitMonoSpace))
+        let bold = AIMPSkinFont(name: "Lucida Console", height: 13, bold: true, color: 0xFFFF_FFFF).ctFont(on: nil)
+        XCTAssertTrue(AIMPSkinText.emboldens(bold, shelf: nil), "Andale Mono has no bold: emboldened as Windows does")
+        let unknown = AIMPSkinFont(name: "No Such Face", height: 13, bold: false, color: 0xFFFF_FFFF).ctFont(on: nil)
+        XCTAssertFalse(CTFontGetSymbolicTraits(unknown).contains(.traitMonoSpace))
+        XCTAssertFalse(AIMPSkinText.emboldens(unknown, shelf: nil), "the system face has a bold of its own")
+    }
+
+    /// A height draws as small as it asks: 7themes' 1-px `ButtonMenu` caption over its logo, which
+    /// AIMP 5.40 leaves unseen (ad-repo/nullplayer#1043), is not raised to a readable size; 0 is 8.
+    func testAFontAsSmallAsItAsks() {
+        XCTAssertEqual(CTFontGetSize(AIMPSkinFont(name: "Tahoma", height: 1, bold: false, color: 0).ctFont(on: nil)), 1)
+        XCTAssertEqual(CTFontGetSize(AIMPSkinFont(name: "Tahoma", height: 0, bold: false, color: 0).ctFont(on: nil)), 8)
+    }
 }
