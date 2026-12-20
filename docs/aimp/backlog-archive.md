@@ -1606,6 +1606,30 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       hold and fall re-measured on the corrected spectrum (the NullPlayer-side peak numbers above came from a
       debug build fed the Classic bands), a check on 50daysS v2.11, and the fit checked on a second track.
 
+- **A134. Row 79, AIMP 2 windows at AIMP 5.40's size** (2026-12-19, PR #1080, refs #1042): the playlist's
+  170-px floor is `AIMPSkinDialect.playlistMinimum` (54 px, no room for rows), and the docked `BottomDock`
+  keeps its own width (Hameleon All-In-One and its Playlist Tabs version 624 → 634, AIMP's). At 1x:
+  Yellow v1.1 320 (AIMP 320), T-Black NRJ SeReG@ v1.0.1 299 (297), Dark night v1.0.1 458 (458); 82 of the
+  161 paired `.acs` skins within 3 px (80 before Hameleon). The offscreen sweep of the 165 paired AIMP 2
+  renders changes only Hameleon All-In-One's two renders (the dock width); the 274 `.acs4`/`.acs5` renders
+  are byte-identical. The measurements and the rejected alternatives are in
+  `skills/aimp-skin-guide/reference/format.md`. Closed on what the evidence settles; the rest is open:
+
+  Verbatim:
+
+  79. **AIMP 2 (`.acs`) skins: the window opens taller than AIMP 5.40's, and T-Black's list is a shade light.**
+      Narrowed by A130 (the group headers, the two-line entries and Yellow's and Dark night's list body
+      colour are done). The window: NullPlayer was taller, not shorter (2× px, AIMP 5.40 against
+      NullPlayer, from the 2026-12-11 pairing's captures: Yellow v1.1 640 against 872, T-Black NRJ
+      SeReG@ v1.0.1 594 against 830, EuphoriaLux v1.0 620 against 926). Cause: `AIMPSkinAIMP2` gave the
+      playlist a 170-px floor and an AIMP 2 list room for rows, both on the premise AIMP 5.40 does not open
+      AIMP 2 skins. **Done:** the playlist's floor is `AIMPSkinDialect.playlistMinimum` (54 px, one group
+      and one track; the list keeps no room for rows). At 1x: Yellow 320 (AIMP 320, live 349×320 on the
+      app), T-Black 299 (AIMP 297), Dark night 458 (unchanged, pairing `same`). **Still open:** EuphoriaLux
+      v1.0 347 against AIMP 310, 37 px still too tall, not traced; T-Black's list paints `#7c7c7c`, its
+      `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
+      traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
+      AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 ## Context moved out of the live backlog (2026-12-18)
 
 Verbatim from `AIMP_TASKS.md` before its reorder by priority.

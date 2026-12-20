@@ -129,9 +129,9 @@ extension AIMPSkinAIMP3 {
         /// An AIMP 3.0 deck's playlist dock site (`PlaylistFrame`): the playlist key shows and hides
         /// it, and the deck's `MainDock` picture follows it.
         var playlistSite: String?
-        /// AIMP 2's: the playlist keeps 170 px of its own (AIMP 5.40 does not open AIMP 2 skins); an
-        /// AIMP 3.0 skin's takes none, as AIMP 5.40 opens it.
-        var playlistRoom = false
+        /// The playlist dock site's minimum height (AIMP 2's, `AIMPSkinDialect.playlistMinimum`); nil
+        /// for AIMP 3.0's, which takes none, as AIMP 5.40 opens it.
+        var playlistMinimum: CGFloat?
         var unnamed = 0
         /// The dock sites' frame documents being read into the tree (lowercased), and how many have
         /// been: a frame that docks itself, or frames that dock each other, would recurse until the
@@ -220,9 +220,10 @@ extension AIMPSkinAIMP3 {
                     }
                 } else if name == "Container" {
                     // An AIMP 3.0 skin's playlist takes no room of its own: AIMP 5.40 opens it at what its
-                    // other parts take (Bloom's list, 0 px under its tab row; Pure White's and BYG's).
+                    // other parts take (Bloom's list, 0 px under its tab row; Pure White's and BYG's). An
+                    // AIMP 2 skin's takes `playlistMinimum` instead, set by its reader.
                     controls += playlistControls()
-                    if playlistRoom { siteMinimum = CGSize(width: 0, height: 170) }
+                    if let playlistMinimum { siteMinimum = CGSize(width: 0, height: playlistMinimum) }
                 }
             }
             // The item's own limits and resize flags (Experience's 176x301 cover panel, bars the user
