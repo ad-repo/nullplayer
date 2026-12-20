@@ -36,12 +36,13 @@ enum SoniqueSkinAudioEngineHost {
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):
-    /// volume, and each EQ band across ±12 dB. The drawer's amp, balance and pitch knobs only show
+    /// volume, each EQ band across ±12 dB, and the shuttle's seek to its share of the track. The drawer's amp, balance and pitch knobs only show
     /// the engine's values (Amendment 4).
     static func setDial(_ control: SoniqueSkinControl, to value: Double, _ engine: AudioEngine) {
         let v = min(1, max(0, value))
         switch control {
         case .volume: engine.volume = Float(v)
+        case .shuttle where engine.duration > 0: engine.seek(to: v * engine.duration)
         case .eqSlider(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }

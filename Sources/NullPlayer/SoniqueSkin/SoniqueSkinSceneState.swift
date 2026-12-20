@@ -41,6 +41,8 @@ struct SoniqueSkinHostState: Equatable {
         case .balance: return balance
         case .pitch: return pitch
         case .eqSlider(let index): return eq.indices.contains(index) ? eq[index] : nil
+        // The shuttle turns through the track (issue #1059): a knob drag from where it is playing.
+        case .shuttle: return trackLoaded ? songProgress : nil
         default: return nil
         }
     }

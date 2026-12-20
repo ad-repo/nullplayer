@@ -194,7 +194,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             } else if let playlist = WindowManager.shared.playlistWindowController, playlist.window?.isVisible == true {
                 playlist.page(by: step)
             }
-        // The dials turn by dragging (`onDial`); the shuttle and rings do nothing yet.
+        // The dials and the shuttle turn by dragging (`onDial`); the rings do nothing yet.
         case .volume, .amp, .balance, .pitch, .eqSlider, .shuttle, .songRing, .listRing: break
         }
         refreshHostState()

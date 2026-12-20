@@ -71,6 +71,20 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertEqual(closed.canvas.bottom, 30 + 50 + 60)
     }
 
+    /// The shuttle seeks (issue #1059): a knob drag from where the track is, turning while held and
+    /// back at rest on release; with nothing loaded it has no value, so a press does nothing.
+    func testTheShuttleTurnsThroughTheTrackOnlyWhileHeld() throws {
+        XCTAssertNil(SoniqueSkinHostState().dial(.shuttle))
+        let host = SoniqueSkinHostState(songProgress: 0.5, trackNumber: 1)
+        XCTAssertEqual(host.dial(.shuttle), 0.5)
+        let pixels = { (pressed: SoniqueSkinControl?) throws -> Data in
+            let scene = SoniqueSkinScene(skin: .defaultSkin, state: .init(mode: .mid, host: host, pressed: pressed))
+            return try XCTUnwrap(SoniqueSkinRenderer.render(scene)?.dataProvider?.data as Data?)
+        }
+        XCTAssertNotEqual(try pixels(.shuttle), try pixels(nil))
+        XCTAssertEqual(try pixels(nil), try pixels(.volume))
+    }
+
     /// Every key the renderer builds at run time (`NAV_` + a lit state, a knob's `_width`, a ball's
     /// `MSM_` position) is read through `SoniqueSkinSettings.int`, which traps on an unknown one. The
     /// oracle sweep draws only the stopped state, so this draws every press in every play state.
