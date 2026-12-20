@@ -1675,9 +1675,10 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   and its scroll bar between them (`AIMPSkinAIMP3+Objects.playlistControls`), and an AIMP 3.0 skin's
   list is no shorter than they are (`AIMPSkinAIMP3+Shape`; AIMP 2 keeps `playlistMinimum`). A simple
   series now opens 350x184 as AIMP 5.40 does (169 before), its list at 15–327 and scroll bar at 327–335
-  inside the 6–345 container, within a pixel of the pairing. Of the 82 paired AIMP 3.0 skins with
-  borders, 82 open at AIMP 5.40's height (70 within 3 px before: CLN White 253 → 403, Plate 374 → 568,
-  Reflex 2 217 → 268). Render sweep of those 82 and the 166 AIMP 2 skins: 222 of 452 images change,
+  inside the 6–345 container, within a pixel of the pairing. Of the 96 paired AIMP 3.0 skins with
+  borders (82 `.myimg`, 14 `.bmp`), 94 open at AIMP 5.40's height (CLN White 253 → 403, Plate 374 → 568,
+  Reflex 2 217 → 268, Nefarious 508 → 757); Millenium v.2.0 is 1 px taller, and Euphoria 17 px taller,
+  as it is with or without the minimum. Render sweep of the 82 and the 166 AIMP 2 skins: 222 of 452 images change,
   no AIMP 2 window's size; side by side with the pairing, Granatum, Siveria, 50daysS v2.11, Yellow v1.1
   and AIMP Steam keep their lists inside the frame as AIMP does. aero_style's list already stopped at
   its scroll bar on `main` (its arrows are row 153). Live: `launch.sh aimp:"A simple series"` opens
