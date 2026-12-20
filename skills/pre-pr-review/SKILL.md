@@ -1,6 +1,6 @@
 ---
 name: pre-pr-review
-description: The procedure every PR goes through before it opens, and its CodeRabbit rounds after (one if clean, two if the first produced fixes). It first asks the user for human-in-the-loop or full automation. A fresh reviewer agent reviews the whole branch; in human-in-the-loop the user decides which findings to fix, in full automation a second fresh implementer agent decides and fixes and the author agent may overrule it; the author agent tests the result; the PR description records every finding; then CodeRabbit's comments go through the same decide-and-test loop with a new implementer agent each round, and every thread is answered and resolved; then, only when the user has said auto merge is allowed for the task, the author agent merges it. Use before opening any PR, after opening one, or when the user says to have a fresh agent review, triage or implement review findings.
+description: The procedure every PR goes through before it opens and through its CodeRabbit rounds after; it first asks the user for human-in-the-loop or full automation. Use before opening any PR, after opening one, or when the user asks for a fresh-agent review or to triage or implement review findings.
 ---
 
 # Pre-PR Review
@@ -23,11 +23,11 @@ the user already declared one in this task. A mode can be declared at any point,
 start of the task, before any code is written ("full automation", "fully automated"); it then holds
 when this skill is reached, with no question asked.
 
-- **Full automation** (the default offered first): fresh implementer agents decide and fix the
-  findings, the author agent judges and may overrule them (§ 2), and nothing waits on the user
-  until the PR is ready.
+- **Full automation**: fresh implementer agents decide and fix the findings, the author agent
+  judges and may overrule them (§ 2), and nothing waits on the user until the PR is ready.
 - **Human-in-the-loop (HIL)**: every finding goes to the user to accept or reject (§ 2).
 
+The question has no default: if the user does not answer, ask again rather than choosing a mode.
 The mode holds for the whole skill, the pre-PR review and every CodeRabbit round, unless the user
 changes it. Neither mode authorizes the merge (§ 6).
 
@@ -68,7 +68,8 @@ rejects each one; only then does the author agent fix the accepted ones.
 ## 3. Test the fixes
 
 Whoever implemented them, the author agent tests the fixed branch before it is committed. A long
-check that comes back unusable is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never re-run a long operation to get around a bad first run; fix the cause first).
+check that comes back unusable is not re-run until its cause is fixed (CLAUDE.md § *Rules*: never
+re-run a long operation to get around a bad first run; fix the cause first).
 
 - Review the fix diff line by line.
 - Run the full suite.
@@ -87,8 +88,7 @@ Then commit, with the review fixes in their own commit.
 - That the review was run on this branch by a fresh agent, not the author agent.
 - Every finding it returned, each with its decision: accepted and fixed (what changed), or rejected
   and why.
-- The mode. In full automation: each decision as the implementer gave it, and each one the author
-  agent overruled, with why.
+- The mode from § 0, and in full automation the § 2 decisions and overrules as § 2 records them.
 
 ## 5. CodeRabbit's review, after the PR opens
 
@@ -116,11 +116,13 @@ Each round runs these steps.
    `gh api --paginate repos/<owner>/<repo>/pulls/<N>/reviews`. The REST comments carry no resolved
    state, so take the unresolved threads from GraphQL, `reviewThreads` with `isResolved == false`,
    paginated with `gh api graphql --paginate` and an `$endCursor` variable. Skip its walkthrough
-   summary, which asks for nothing.
-3. **Decide** (§ 2), in the mode chosen in § 0. In full automation each round's implementer is a
-   **new** fresh agent, not one that handled earlier findings: it gets the round's CodeRabbit
-   comments verbatim with the § 2 brief, and the author agent judges and may overrule it the same
-   way. In round 2, collect only the comments that pass added.
+   summary, which asks for nothing. Record the id of every comment and review collected, so round 2
+   can skip the ones round 1 handled: resolved threads drop out of GraphQL, but REST review bodies
+   and "outside diff range" items have no resolved state and would come back.
+3. **Decide** (§ 2) in the mode from § 0. In full automation each round's implementer is a **new**
+   fresh agent, not one that handled earlier findings: it gets the round's CodeRabbit comments
+   verbatim with the § 2 brief. In round 2, collect only comments whose ids are not on the list
+   from step 2, which are the ones the push added.
 4. **Test** (§ 3), then commit the fixes in their own commit and push. If every comment was
    rejected there is nothing to commit or push; make no empty commit.
 5. **Answer every thread.** Reply to each CodeRabbit comment with its decision: fixed in `<sha>`
@@ -129,8 +131,9 @@ Each round runs these steps.
 6. **Record it in the PR description:** a **CodeRabbit review** section after *Code quality review*,
    listing every comment with its round and decision, in the § 4 format.
 
-After round 1, a push starts round 2. After round 2, the push makes CodeRabbit review again; do
-not wait for that pass or act on it.
+After round 1, a push starts round 2. After round 2, the push makes CodeRabbit review again. That
+last pass is not acted on: the CodeRabbit review section lists it as unacted, with its check and
+any threads it raised. It is the one pass that may still be pending or unanswered at merge (§ 6).
 
 ## 6. Merge
 
@@ -140,9 +143,10 @@ allowed. Nothing else authorizes it: not a request to start this skill, not full
 Without that authorization, stop once the PR is ready, report that state, and wait. With it, the
 author agent merges the PR itself once all of these hold.
 
-- The CodeRabbit rounds (§ 5) are done, and every thread it raised, and any human's, is answered
-  and resolved.
-- `gh pr checks <N>` shows no failing or pending check.
+- The CodeRabbit rounds (§ 5) are done: every thread raised up to the end of round 2, and any
+  human's, is answered and resolved. The pass after round 2 is exempt; it is listed in the PR.
+- `gh pr checks <N>` shows no failing check, and no pending check except CodeRabbit's pass on the
+  last push (§ 5).
 - The PR description has its *Code quality review* and *CodeRabbit review* sections, and the How to
   test comment is posted.
 - `gh pr view <N> --json mergeable,mergeStateStatus` reports it mergeable. If `main` moved and the
