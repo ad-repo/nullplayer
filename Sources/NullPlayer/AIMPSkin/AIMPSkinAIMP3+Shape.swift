@@ -72,6 +72,8 @@ extension AIMPSkinAIMP3 {
         var font: String?
         var alignment: String?
         var thumb: String?
+        /// A playlist scroll bar's arrow keys.
+        var arrows: AIMPControlClass.ScrollArrowNames?
         var digits: String?
         var indent: String?
         var interval: String?
@@ -81,6 +83,8 @@ extension AIMPSkinAIMP3 {
         var columnsIndent: String?
         var color: UInt32?
         var peakColumns: String?
+        /// Lit in place of `peakColumns` where that picture draws nothing (`Spectrum.blankFallback`).
+        var blankFallback: String?
         var hangs = false
         /// A spectrum's peak-line colour (ARGB); nil draws none.
         var peakColor: UInt32?

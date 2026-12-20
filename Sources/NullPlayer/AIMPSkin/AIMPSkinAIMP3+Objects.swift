@@ -79,9 +79,11 @@ extension AIMPSkinAIMP3.Shape {
             bars.peakColor = peakColour.map(AIMPSkinColor.argb(delphi:))
             // With `SkinHitTestMask` 1 the picture is the bars, lit up to each one's level and see-through
             // elsewhere (GREEX's fifty spectra a pixel apart, black bars smeared into one shape over
-            // its blue display; Aero Style's dark bars on glass): no backdrop, no `Color`.
+            // its blue display): no backdrop, no `Color`. One that draws nothing gives way to
+            // `<name>Peaks` as it is drawn (`Spectrum.lit`: aero_style's all-key-colour `Spectrum`).
             if masked, picture(name) != nil {
                 bars.peakColumns = name
+                if picture(name + "Peaks") != nil { bars.blankFallback = name + "Peaks" }
                 return [bars]
             }
             // Its picture is the empty display; the bars are `Peaks` columns of `<name>Peaks`, the
@@ -282,6 +284,7 @@ extension AIMPSkinAIMP3.Shape {
         scroll.picture = "PlaylistScroll"
         scroll.links = [.init(source: "Playlist", pin: "Position", target: "Action")]
         if picture("PlaylistScroll_thumb") != nil { scroll.thumb = "PlaylistScroll_thumb" }
+        if AIMPControlClass.ScrollArrowNames.aimp3.pictures.allSatisfy({ picture($0) != nil }) { scroll.arrows = .aimp3 }
         return specs + [list, scroll]
     }
 

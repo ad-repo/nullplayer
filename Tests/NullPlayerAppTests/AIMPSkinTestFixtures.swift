@@ -16,11 +16,12 @@ enum AIMPSkinTestFixtures {
     /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section;
     /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names;
     /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges;
-    /// `pictureSizes` the pictures of other sizes than 8x8, by name.
+    /// `pictureSizes` the pictures of other sizes than 8x8, by name; `keyColoured` the pictures drawn
+    /// all in the key colour (magenta), which draw nothing.
     static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
                              pictures: [String] = [], pictureSizes: [String: (width: Int, height: Int)] = [:],
-                             pictureSettings: String = "") throws -> AIMPSkin {
+                             pictureSettings: String = "", keyColoured: Set<String> = []) throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
@@ -54,17 +55,18 @@ enum AIMPSkinTestFixtures {
             "PlsBtn.bmp": bitmap(width: 8, height: 8), "EQBtn.bmp": bitmap(width: 8, height: 8),
             "EQ.bmp": bitmap(width: 30, height: 20), "PlsBody.bmp": bitmap(width: 40, height: 30),
         ]
-        for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8) }
-        for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height) }
+        for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, keyed: keyColoured.contains(name)) }
+        for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, keyed: keyColoured.contains(name)) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(zlib(toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))
     }
 
-    /// A grey 24-bit Windows bitmap.
-    private static func bitmap(width: Int, height: Int) -> Data {
+    /// A grey 24-bit Windows bitmap, or `keyed` all magenta (BGR 255, 0, 255).
+    private static func bitmap(width: Int, height: Int, keyed: Bool = false) -> Data {
         func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
-        let row = [UInt8](repeating: 0x80, count: width * 3) + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
+        let pixel: [UInt8] = keyed ? [0xFF, 0x00, 0xFF] : [0x80, 0x80, 0x80]
+        let row = (0..<width).flatMap { _ in pixel } + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
         let pixels = (0..<height).flatMap { _ in row }
         return Data(Array("BM".utf8) + u32(54 + pixels.count) + u32(0) + u32(54)
             + u32(40) + u32(width) + u32(height) + [1, 0, 24, 0] + u32(0) + u32(pixels.count)

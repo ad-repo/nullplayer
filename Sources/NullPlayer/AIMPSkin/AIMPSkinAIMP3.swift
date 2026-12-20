@@ -88,6 +88,10 @@ enum AIMPSkinAIMP3 {
             }
             layouts[section.name.lowercased()] = layout
         }
+        // An arrow whose section names no `SkinFrames` takes the default states (`ScrollArrowNames.frames`).
+        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures where ini[name, "SkinFrames"] == nil {
+            layouts[name, default: .init()].frames = AIMPControlClass.ScrollArrowNames.frames
+        }
         return layouts
     }
 }

@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A143.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A150.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 128, the stopped deck's clock, measured live on Glass_AIMP); A138 closed 2026-12-19 (row 130, Flo 4K's retract; the row stays open for the tape counter); A139 closed 2026-12-19 (row 142, Soot's typed search over its caption). A140 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). A141–A142 closed 2026-12-20 (Soot: row 101, ad-repo/nullplayer#1040, and its blank wide deck, reported by the maintainer). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 128, the stopped deck's clock, measured live on Glass_AIMP); A138 closed 2026-12-19 (row 130, Flo 4K's retract; the row stays open for the tape counter); A139 closed 2026-12-19 (row 142, Soot's typed search over its caption). A140 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). A141–A142 closed 2026-12-20 (Soot: row 101, ad-repo/nullplayer#1040, and its blank wide deck, reported by the maintainer). A143–A149 closed 2026-12-20 (rows 155, 154, 153, 158, 156, 170 and 176: the four open issues ad-repo/nullplayer#1043, #1049, #1051, #1054). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1694,6 +1694,80 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   reads `dd:hh:mm:ss`. The compact deck was checked against `2026-12-12-glass/Soot_0.png` the same
   day. Left, accepted as the library browser's: the tree's "No grouping", its "*" node and faint
   stripes, and AIMP's own empty table.
+
+- **A143. Row 155, 7themes' small "AIMP" over its logo** (2026-12-20, ad-repo/nullplayer#1043). Traced: `ButtonMenu`, the logo's menu key, captions itself "AIMP" in ProFontWindows at `Height` 1. AIMP 5.40 leaves it unseen; NullPlayer raised every height to 8 px (`AIMPSkinFont.ctFont`, a floor from the engine's first commit, never measured), so it read over the logo. A height now draws as small as it asks, 0 alone drawing at 8. A 40-skin sample rendered before and after moved two other small labels (Arctur b v5's, M.Jukebox9's "KHz"), each toward AIMP 5.40's own small text in the 2026-12-11 pairing. Verbatim:
+
+  155. **7themes draws a small "AIMP" over its logo** (ad-repo/nullplayer#1043, 2026-12-18). In the
+      2026-12-11 pairing NullPlayer draws a few-pixel "AIMP" just left of the logo's A; AIMP 5.40 draws
+      nothing there. The control is not traced. **Done when** it is traced and drawn as AIMP's.
+
+- **A144. Row 154, 220V AIO's running line past its lamp** (2026-12-20, ad-repo/nullplayer#1049). An AIMP 3.0 running line's picture has two frames: the first under the text, the second over it. 220V's `Infobar` second frame is its background, opaque for the first 50 px and the last few, fading to a light tint between, so the line fades out before the lamp and at its right end, as the skin's catalogue screenshot from AIMP shows (`191-220V_AIO_full.jpg`). The AIMP 3.0 reader gives a running line `coverFrame` 1, and the layout keeps a cover only where the picture has that frame (CMD's one-frame `Infobar`). Seen live: the line fades in past the lamp, nothing left of it. In the 40-skin sample NRG v1.3, Nefarious, replete, Grayvee, x_Black and Experience AIO took a cover too, and AIMP 5.40's captures of each show their text faded at the box's ends or under the cover's glare. An `.acs4` running line's `CoverFrame` stays row 143's. Verbatim:
+
+  154. **220V AIO's running line shows past its left end, beside the green lamp**
+      (ad-repo/nullplayer#1049, 2026-12-18). Its `[Infobar]` starts 90 px in (`PlaceMargins=90,13,89,11`),
+      right of the lamp; in the 2026-12-11 pairing AIMP 5.40 shows the text only there, NullPlayer also
+      shows the scrolled text's tail left of the lamp ("ɔs, ●"). The reporter's fade before the lamp
+      may be row 143's `CoverFrame`; not read. **Done when** the line stays inside its box as AIMP's does.
+
+- **A145. Row 153, an AIMP 3.0 playlist's scroll arrows** (2026-12-20, ad-repo/nullplayer#1051). The bar carries its arrow keys (`AIMPControlClass.ScrollArrows`), each its picture's height at an end of the bar over the track picture, the thumb running between them; a click on one scrolls a row (`AIMPSkinTarget.Kind.playlistStep`). `PlaylistScroll_down` is the top key: aero_style's, Light WMP12 Aero's, CMD's and Eternal v1.0's `_down` pictures are all ▲, which AIMP 5.40 draws at the top. An arrow picture whose section does not say is four states across (`AIMPSkinAIMP3.scrollArrows`, for AIMP 2's reader too). CMD's track has arrows of its own at its ends, which AIMP 5.40 shows once each: hence the track under the whole bar. Seen live on aero_style with 18 rows: three clicks on ▼ moved the list down, one on ▲ back a row. In the 40-skin sample, eleven skins took arrows: 3,5'', Eternal v1.0, Ellipse_Gentator, Euphoria AIO, Experience AIO, Hameleon, Runic, Nefarious and Grayvee match AIMP 5.40's captures in the 2026-12-11 pairing; x_Black v1.0's draw nothing to see, as in AIMP's; Zeon v1.0's capture lays its bar out elsewhere, so it is not judged. Verbatim:
+
+  153. **An AIMP 3.0 playlist's scroll bar is missing, and its arrow keys are never drawn**
+      (ad-repo/nullplayer#1051, 2026-12-18). aero_style ships `PlaylistScroll_up` and
+      `PlaylistScroll_down` (four frames each) beside `PlaylistScroll` and its thumb; with one entry
+      AIMP 5.40 draws the bar with both arrows (2026-12-11 pairing), NullPlayer no bar at all. The
+      reader takes only `PlaylistScroll` and `PlaylistScroll_thumb` (`AIMPSkinAIMP3+Objects`). Reach not
+      measured. **Done when** aero_style's bar and arrows match the pairing and the arrows scroll.
+
+- **A146. Row 158, aero_style's foot spectrum** (2026-12-20, ad-repo/nullplayer#1051). The mark is `Spectrum` and its `Orientation=1` clone, two 24x10 displays: eight blue bars and their reflection in the skin's catalogue screenshot. Both say `SkinHitTestMask=1`, read as "the picture is the bars", but aero_style's `Spectrum.bmp` is all key colour, so only the peak lines drew. A masked spectrum whose picture draws nothing now lights `<name>Peaks` (`AIMPSkinImage.firstFrameDrawsNothing`; `Strip.blank` now answers for a one-frame picture too). Seen live playing music: the bars and the hanging reflection, as the catalogue shows them. Verbatim:
+
+  158. **aero_style's foot: a mark left of the elapsed time** (ad-repo/nullplayer#1051, 2026-12-18). In
+      the 2026-12-11 pairing AIMP 5.40 draws a small vertical mark there (perhaps a level meter);
+      NullPlayer draws nothing. The time itself sits within a few pixels of AIMP's. **Done when** the
+      control is read from the skin and drawn as AIMP's.
+
+- **A147. Row 156, Calibri drawn too large** (2026-12-20, ad-repo/nullplayer#1051). Calibri is Seravek at Calibri's own line, 2500 of 2048 (`AIMPSkinFont.standIns`, the table YaHei's Heiti SC was in; `.wal`'s `substituteScale(forMissing:)` is the same rule). Measured on aero_style's catalogue screenshot (Windows, Calibri installed): its 15-px title line is a 12-px em, "1. 08-Trance-atlantic (Атлантика транса)" 207 px of ink with 8-px capitals; Seravek sets it 210 px, the system face 236. Its 13-px lines are an 11-px em. Seen live on aero_style. LUMINESCENCE's tray time and Ora Mulih's headings, in Calibri, drew narrower in the sample. Verbatim:
+
+  156. **A face neither the Mac nor the skin has falls back larger than AIMP's**
+      (ad-repo/nullplayer#1051, 2026-12-18). aero_style sets its playlist in Calibri 13 and 15
+      (`[Playlist]`), which is not on this Mac, so `AIMPSkinFonts` draws the Mac's system face; its
+      entries are visibly larger than AIMP 5.40's in the 2026-12-11 pairing. Wine has no Calibri either,
+      so which face AIMP drew there is not read. Corpus: 25 skins ask for Calibri;
+      other unshipped faces not counted. **Done when** the fallback's size
+      matches AIMP 5.40's on aero_style. (4CarPC's `Molot`, ad-repo/nullplayer#1041, is a face the skin
+      does not ship; AIMP falls back too.)
+
+- **A148. Row 170, CMD's Lucida Console** (2026-12-20, ad-repo/nullplayer#1054). Lucida Console is Andale Mono (both 0.6 em a letter) at Lucida Console's own 1.0 line: CMD's catalogue screenshot sets its 13-px playlist lines at about 7.8 px a letter, a 13-px em. Bold, it is emboldened as a shipped regular face is (`AIMPSkinText.emboldens`: a stand-in with no bold), as the catalogue draws the playing row. A name no face answers keeps the proportional system face (B131). Seen live: CMD's playlist, header, labels and the equalizer's preset name fixed-width, the playing row bold. Consolas has no stand-in: no skin's screenshot gives its line yet. Verbatim:
+
+  170. **A named Windows monospace face the Mac lacks falls back to a Mac monospace face** (ad-repo/nullplayer#1054,
+      2026-12-18). CMD v1.2 (`cmd.acs3`) sets its playlist (`[Playlist]`), its tabs (`[TabCtrl]`), the
+      info bar, the quick search, the playlist's size, length and count labels, the quick file info and
+      the equalizer's preset name (`[DSPBox]`) in Lucida Console, which every Windows has and macOS does
+      not. `AIMPSkinFonts.face` then draws the Mac's proportional system face (its fallback has no
+      monospace branch). The sections are read from the skin's `main.ini`, dumped with `AIMP_DUMP_FILES`
+      (UTF-16). The 2026-12-11 pairing (`cmd.png`) shows AIMP 5.40's playlist in a sans under
+      Wine, which has no Lucida Console either, so it does not show what Windows draws. Scope against
+      **B131** (`WasabiTextMetrics.swift`, `substituteFont`): B131 removed a monospaced fallback for
+      *unresolved* names, because GDI does not substitute a monospaced face and 25 of the 73 `.wal` corpus skins
+      drew in one by accident. This row does not revive that. It maps only a *named* Windows monospace
+      family (Lucida Console, Consolas; both already listed in `AIMPSkinFonts.windowsBold`) to a Mac
+      monospace face, a family the skin asked for by name. An unresolved name keeps B131's proportional
+      fallback. Same seam as row 156; this row is about the face's kind, that one about its size. Land
+      after row 156 (both edit `AIMPSkinFonts.face`). Tier is provisional: only CMD is seen, and reach is
+      not measured (count corpus skins naming Lucida Console or Consolas before tiering). The Mac has
+      Courier New. **Done when** a named Lucida Console or Consolas draws a Mac monospace face, an
+      unresolved name still draws the proportional one, and CMD's playlist and preset name are
+      fixed-width as in the skin's catalogue preview (attached to #1054).
+
+- **A149. Row 176, 220V AIO's spectrum colour** (2026-12-20, ad-repo/nullplayer#1049). Not a difference: AIMP 5.40 draws `Color` as written. The capture carries the display's ICC profile ("Display"); converted from sRGB into it, the skin's (152, 114, 36) is (146, 116, 51), the colour read off AIMP's bars, and 220V's own flat warm bitmap colours shift the same way in that capture (84, 65, 26 to 81, 66, 32), within 1 of the conversion. No change. Verbatim:
+
+  176. **220V AIO's spectrum bars may be a shade off AIMP's** (ad-repo/nullplayer#1049, 2026-12-19). The
+      skin's `[Spectrum]` has `Color=2388632`, RGB (152, 114, 36). NullPlayer's single-skin render draws the
+      bars' brightest pixels in exactly that colour. AIMP 5.40 playing music (`AIMPOracle/pairs/2026-12-19-spectrum-peaks/220v-aimp`)
+      draws them in (146, 116, 51): duller, with more blue. Both draw 35 bars. Not ruled out: the capture
+      went through macOS colour management, which would shift every colour, so the difference may be the
+      capture's. **Next:** compare a flat colour from the skin's own bitmaps with the same pixels in that
+      capture. **Done when** that shows whether AIMP draws `Color` as is, and if it doesn't, the bars match
+      AIMP's colour on 220V AIO.
 
 - **A140. Row 133, a display sized to its lines draws each of them** (2026-12-19, with the lyrics
   displays, refs #1088). A display that sizes its height and does not wrap draws its text line by line in

@@ -134,6 +134,26 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertFalse(equalizer.initiallyVisible)
     }
 
+    /// An arrow that declares `SkinFrames=1` but has no `Bounds` is no placed object, yet its declared
+    /// single state stands: the four-state default is for an arrow that declares none.
+    func testVersion3ArrowThatDeclaresOneStateKeepsIt() throws {
+        let ini = Self.ini("""
+        [FILE]
+        SkinName=Test
+        [PlaylistScroll_up]
+        SkinFrames=1
+        [PlaylistScroll_down]
+        """)
+        let layout = Data("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>\n".utf8)
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", ini), ("MainLayout.xml", layout),
+            ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("PlaylistScroll_up.bmp", Self.solid(width: 8, height: 8)),
+            ("PlaylistScroll_down.bmp", Self.solid(width: 8, height: 8)),
+        ]))
+        XCTAssertEqual(skin.images["playlistscroll_up.img"]?.frameCount, 1, "declared: one state, not the default four")
+        XCTAssertEqual(skin.images["playlistscroll_down.img"]?.frameCount, 4, "undeclared: the four-state default")
+    }
+
     /// A play-state strip that leaves columns over is still cut by its box: Eternity's 152-px
     /// `PlayerMode` in a 50-px box shows one of STOPPED, PLAYING, PAUSED in AIMP 5.40 (#936).
     /// Another object's strip that does not fit its box stays one picture, and so does a status

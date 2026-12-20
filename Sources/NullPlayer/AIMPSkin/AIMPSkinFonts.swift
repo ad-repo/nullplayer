@@ -126,24 +126,36 @@ struct AIMPSkinFont: Equatable, Sendable {
     /// The face at AIMP's pixel height, bold when asked; one neither the Mac nor the skin has
     /// (`Segoe UI`) falls back to the system font. A height is Windows': a line's, ascent
     /// and descent, unless `emHeight`; so the letters' size is the face's own share of it (Poppins
-    /// 0.57, Segoe UI 0.75, Tahoma 0.83: M5's "NOW PLAYING" in its 88-px box). Never below 8. Made
+    /// 0.57, Segoe UI 0.75, Tahoma 0.83: M5's "NOW PLAYING" in its 88-px box). A height of 0 draws
+    /// at 8; any other as small as it asks, as AIMP 5.40 draws it: 7themes' `ButtonMenu` captions
+    /// its logo "AIMP" at `Height` 1, which AIMP 5.40 leaves unseen (at 8 it read over the logo). Made
     /// once per face, height and weight: text is set many times a frame. `shelf` is the fonts the
     /// skin being drawn ships (`AIMPSkin.fontShelf`).
-    func ctFont(on shelf: AIMPSkinFonts.Shelf?) -> CTFont {
+    func ctFont(on shelf: AIMPSkinFonts.Shelf?) -> CTFont { drawn(on: shelf).font }
+
+    /// The face drawn, and whether it stands in for a Windows face the Mac lacks (`standIns`): bold
+    /// asked of a stand-in is emboldened as Windows does (`AIMPSkinText.emboldens`).
+    struct Drawn {
+        let font: CTFont
+        let standIn: Bool
+    }
+
+    /// `ctFont(on:)`, with whether the face is a stand-in.
+    func drawn(on shelf: AIMPSkinFonts.Shelf?) -> Drawn {
         let key = Face(name: name, height: height, emHeight: emHeight, bold: bold, shelf: shelf?.id ?? 0)
         if let made = Self.faces.withLockUnchecked({ $0[key] }) { return made }
-        let (family, line) = Self.family(of: name, bold: bold, shelf: shelf)
-        let size = max(8, (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded())
-        let face = Self.face(family, size: size, bold: bold, shelf: shelf).font
+        let (family, line, standIn) = Self.family(of: name, bold: bold, shelf: shelf)
+        let size = height == 0 ? 8 : max(1, (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded())
+        let made = Drawn(font: Self.face(family, size: size, bold: bold, shelf: shelf).font, standIn: standIn)
         Self.faces.withLockUnchecked { faces in
             // Every load of a skin with fonts makes a new shelf, and a face made from one holds its
             // font data: past `faceLimit` the faces are let go and made again as drawn.
             // Other shelves' faces go first (skins since reloaded); only then the rest.
             if faces.count >= Self.faceLimit { faces = faces.filter { $0.key.shelf == key.shelf } }
             if faces.count >= Self.faceLimit { faces.removeAll(keepingCapacity: true) }
-            faces[key] = face
+            faces[key] = made
         }
-        return face
+        return made
     }
 
     /// `name`, a family or a family and weight (`Segoe UI Semibold`: Segoe UI, bold); else the
@@ -182,20 +194,28 @@ struct AIMPSkinFont: Equatable, Sendable {
 
     /// The family `name` is drawn in and its line per em: the Windows face's own line when the Mac has
     /// it; a stand-in's (below) for a face it lacks that has one; else the system face at 1.25.
-    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat) {
+    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat, standIn: Bool) {
         let sample = face(name, size: 100, bold: bold, shelf: shelf)
-        if sample.found { return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100) }
-        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line) }
-        return (name, 1.25)
+        if sample.found { return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100, false) }
+        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line, true) }
+        return (name, 1.25, false)
     }
 
     /// Windows faces the Mac lacks and the skin does not ship, drawn in the Mac face whose widths
     /// are nearest, sized by the Windows face's own line (its `usWinAscent` + `usWinDescent` per em).
+    /// Listed only where a skin's own screenshot confirms the face's size, as `.wal`'s
+    /// `WasabiTextMetrics.substituteScale(forMissing:)` lists its faces.
     /// Microsoft YaHei, which Chinese skins name in Chinese (微软雅黑), is Heiti SC (digits 0.554 em,
     /// YaHei's about 0.56) at YaHei's 1.32: the system font in its place overflowed
     /// SocueLyricSkin's 35-px elapsed time into "00...".
+    /// Calibri is Seravek at Calibri's 1.22 (2500 of 2048): aero_style's catalogue screenshot sets
+    /// its 15-px title line at a 12-px em, 207 px of "1. 08-Trance-atlantic (Атлантика транса)"
+    /// (Seravek 210, the system face 236) with 8-px capitals, and its 13-px lines at 11.
+    /// Lucida Console is Andale Mono, both 0.6 em a letter, at Lucida Console's 1.0 (2048 of 2048):
+    /// CMD's catalogue screenshot sets its 13-px playlist lines at about 7.8 px a letter, a 13-px em.
     static let standIns: [String: (face: String, line: CGFloat)] = [
         "微软雅黑": ("Heiti SC", 1.32), "microsoft yahei": ("Heiti SC", 1.32),
+        "calibri": ("Seravek", 2500.0 / 2048), "lucida console": ("Andale Mono", 1.0),
     ]
 
     /// Families Windows ships with a bold face of their own.
@@ -228,7 +248,7 @@ struct AIMPSkinFont: Equatable, Sendable {
     }
 
     /// The faces made, shared by every skin (CTFont is immutable and safe across threads).
-    private static let faces = OSAllocatedUnfairLock<[Face: CTFont]>(uncheckedState: [:])
+    private static let faces = OSAllocatedUnfairLock<[Face: Drawn]>(uncheckedState: [:])
     /// More faces than a few skins' text sets (M5 sets a few dozen), so a skin drawn keeps its own.
     private static let faceLimit = 512
 }

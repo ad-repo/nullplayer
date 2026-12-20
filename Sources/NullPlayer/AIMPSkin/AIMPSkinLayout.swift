@@ -47,7 +47,8 @@ final class AIMPSkinLayout {
         let gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge]
         var controls: [Control]
         /// The frame of its picture drawn over it and the controls it holds: a panel's `CoverFrame`
-        /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its backlight).
+        /// (1 or more) where it is not the frame the panel shows (the Onkyo M-504's VU dial over its
+        /// backlight), or an AIMP 3.0 running line's second frame (`AIMPControlClass.Key.coverFrame`).
         var cover: Int? = nil
     }
 
@@ -78,9 +79,9 @@ final class AIMPSkinLayout {
         /// The library's tree or table: only the list's fill, which NullPlayer's library browser
         /// covers in the window (`AIMPSkinTarget.Kind.libraryArea`).
         case libraryArea(fill: UInt32?)
-        /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down (nil: all
-        /// the rows are in view).
-        case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?)
+        /// The playlist's scroll bar: its thumb, `length` long, `share` of the way down the `track` (nil:
+        /// all the rows are in view), and an AIMP 3.0 bar's arrow keys at its ends.
+        case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?, track: CGRect, arrows: ScrollArrowPlacement?)
         /// A quick search box and the search shown in it, if any, over its `fill` (ARGB). `hint` is set
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)

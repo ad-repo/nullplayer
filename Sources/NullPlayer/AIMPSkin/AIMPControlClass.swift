@@ -47,8 +47,8 @@ enum AIMPControlClass: Sendable {
     case playlist(AIMPSkinControl.Playlist)
     case libraryTree(AIMPSkinControl.Library)
     case libraryTable(AIMPSkinControl.Library)
-    /// A scroll bar bound to the playlist, and its `SkinThumb`.
-    case playlistScrollBar(thumb: String?)
+    /// A scroll bar bound to the playlist, its `SkinThumb`, and an AIMP 3.0 bar's arrow keys.
+    case playlistScrollBar(thumb: String?, arrows: ScrollArrowNames? = nil)
     /// A scroll bar bound to a scroll view's `ScrollBarVert` (M5's skin settings).
     case viewScrollBar(view: String, thumb: String?)
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
@@ -74,7 +74,8 @@ enum AIMPControlClass: Sendable {
         let framesPerState: Int?
         /// A `Panel`'s `CoverFrame`, drawn over it and the controls it holds where it is not the
         /// frame shown (`AIMPSkinLayout.Control.cover`): the Onkyo M-504's VU dial, its markings
-        /// clear over the backlight panel under it (AIMP 5.40).
+        /// clear over the backlight panel under it (AIMP 5.40). An AIMP 3.0 running line's is its
+        /// second frame, over its text.
         let coverFrame: Int?
 
         /// Keys have normal, hot, pressed and disabled frames.
@@ -128,6 +129,17 @@ enum AIMPControlClass: Sendable {
         let peakColor: AIMPSkinColor?
         let peakLimits: String?
         let source: Source
+        /// The picture lit in place of `peakColumns` where that one draws nothing (`lit`).
+        let blankFallback: String?
+
+        /// The picture the bars reveal: `peakColumns`, unless it draws nothing and `blankFallback` names
+        /// one. aero_style's `SkinHitTestMask=1` `Spectrum` is all key colour, and AIMP draws its bars
+        /// from `SpectrumPeaks` (its catalogue screenshot). Asked as the bars are drawn, so the picture
+        /// decodes then, not as the skin loads.
+        func lit(_ image: (String?) -> AIMPSkinImage?) -> AIMPSkinImage? {
+            guard let own = image(peakColumns), own.firstFrameDrawsNothing, let fallback = image(blankFallback) else { return image(peakColumns) }
+            return fallback
+        }
 
         /// The bands a spectrum draws: the mono mix, or one channel alone (`SpectrumDisplay`'s `Source`:
         /// 7themes puts `ssLeft` on one display and `ssRight` on the other). Anything else is the mix.
@@ -153,7 +165,7 @@ enum AIMPControlClass: Sendable {
         /// `columns` held to 1…4,096 and `indent` to 0…4,096 px: past 4,096 columns no screen shows
         /// another bar, and each is drawn every frame.
         init(columns: Int, indent: CGFloat, color: AIMPSkinColor?, peakColumns: String?, peakSegment: CGFloat, hangs: Bool = false,
-             peakColor: AIMPSkinColor? = nil, peakLimits: String? = nil, source: Source = .mix) {
+             peakColor: AIMPSkinColor? = nil, peakLimits: String? = nil, source: Source = .mix, blankFallback: String? = nil) {
             self.columns = min(max(1, columns), 4_096)
             self.indent = min(max(0, indent), 4_096)
             (self.color, self.peakColumns, self.peakSegment) = (color, peakColumns, peakSegment)
@@ -161,6 +173,7 @@ enum AIMPControlClass: Sendable {
             self.peakColor = peakColor
             self.peakLimits = peakLimits
             self.source = source
+            self.blankFallback = blankFallback
         }
     }
 
@@ -193,5 +206,25 @@ enum AIMPControlClass: Sendable {
         case .key(let key), .rating(let key, _): return key
         default: return nil
         }
+    }
+}
+
+extension AIMPControlClass {
+    /// An AIMP 3.0 playlist scroll bar's arrow keys, by picture name: `top` is drawn at the bar's top,
+    /// `foot` at its foot, the track between. AIMP 5.40 draws aero_style's `PlaylistScroll_down` (its ▲)
+    /// at the top and `PlaylistScroll_up` (▼) at the foot, and Light WMP12 Aero's pictures are named
+    /// the same way round, so `top` is the `_down` picture.
+    struct ScrollArrowNames: Equatable, Sendable {
+        let top: String
+        let foot: String
+
+        static let aimp3 = ScrollArrowNames(top: "PlaylistScroll_down", foot: "PlaylistScroll_up")
+        /// The pictures' names as `AIMPSkin` files them (lowercased).
+        var pictures: [String] { [top.lowercased(), foot.lowercased()] }
+        /// The states an arrow picture holds where its skin does not say: four side by side (normal,
+        /// hot, pressed, disabled). aero_style's 70x17 `PlaylistScroll_up`, its section empty, shows one
+        /// 17-px arrow in AIMP 5.40; the `ASEIMG32` arrows of the Aero skins beside it store four frames
+        /// across, and AIMP 2's Eternal v1.0 draws the first of its 36-px strip's four.
+        static let frames = 4
     }
 }
