@@ -413,9 +413,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
     `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 
-157. **7themes' spectrum looks slow** (ad-repo/nullplayer#1043, 2026-12-18): reported from the screen,
-    not measured. **Done when** the frame rate of 7themes' two `SpectrumDisplay`s is measured in AIMP
-    5.40 and NullPlayer playing music, and NullPlayer's is no lower.
 27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
