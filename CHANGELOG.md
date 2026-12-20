@@ -8,20 +8,6 @@
   2's (`.acs`), drawn from the skin with its own scripts running: the deck, playlist, equalizer and
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Install and pick them from **Skins ▸ AIMP** (#1026).
-- **AIMP 2 skins show their playlist as AIMP 5.40 does.** An AIMP 2 (`.acs`) skin's list has a
-  header over each group and two lines a track, and its body takes the skin's own dark colour, not white.
-  The window opens at AIMP 5.40's height on Yellow v1.1 and near it on T-Black NRJ SeReG@ v1.0.1 (2 px taller);
-  EuphoriaLux v1.0 still opens 37 px taller than AIMP 5.40 does.
-- An AIMP skin's spectrum draws its peak lines: one pixel over each bar, in the skin's `PeakColor`, falling about as AIMP's do, and none where `DisablePeaks` is 1 (ad-repo/nullplayer#1047, #1049). The hold before a peak falls is not matched yet.
-- **AIMP skins show the playlist's name.** A playlist opened with **Load Playlist** shows its file's
-  name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
-  the queue after the saved file. A queue built on the fly still shows "Default".
-- **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
-- An AIMP display's text of several lines draws each line, not one cut line, and a cover-art display
-  does the `Action` its skin gives it (#1088).
-- An AIMP skin's time reads in full where its box was sized for its font: Microsoft YaHei (微软雅黑),
-  which the Mac lacks, is drawn in Heiti SC at YaHei's size, and text that fits its box is no longer cut
-  to "..." by the text's inset or a trailing space (SocueLyricSkin's elapsed time read "00:...") (#1088).
 
 ### Sound Effects
 
@@ -38,11 +24,8 @@
   Navidrome/Subsonic, Emby; Plex is not yet confirmed), in a `.lrc` beside the file, or in the file's
   tags. Timed lyrics follow the music, the sung line bright and centred, word by word where the file
   has word timings. Right-click for **Search Online (LRCLIB)**, off until turned on, and **Save
-  Lyrics to File**, which never replaces an existing `.lrc` (#1084).
-- **Skins show lyrics too.** Big Bento Modern's lyrics buttons open the Lyrics window in the skin's
-  frame instead of searching the web. An AIMP skin's lyrics key opens and closes the Lyrics window, and
-  its own lyrics displays show the playing track's lyrics, such as SocueLyricSkin's lyrics page (its
-  cover opens it) (#1088).
+  Lyrics to File**, which never replaces an existing `.lrc`. Big Bento Modern's lyrics buttons
+  and an AIMP skin's lyrics key open it, and an AIMP skin's own lyrics displays show the lyrics too (#1084, #1088).
 
 ### Visualizations
 
