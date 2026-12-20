@@ -87,8 +87,7 @@ enum Lyrics: Equatable {
             return .plain(first <= last ? Array(plain[first...last]) : [])
         }
         // A positive [offset:] shows the lyrics that many milliseconds sooner.
-        let sorted = timed.enumerated().sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }.map(\.element)
-        return Lyrics.synced(sorted).shifted(by: -offset)
+        return Lyrics.synced(inTimeOrder(timed)).shifted(by: -offset)
     }
 
     /// The line playing at `time`: the last line started by then. Nil before the first line and
@@ -174,6 +173,12 @@ enum Lyrics: Equatable {
     /// tag can be larger, and converting it to an integer would trap.
     private static let formatLimit: TimeInterval = 1e9
 
+    /// The lines by time; equal stamps keep their input order. `lineIndex(at:)` binary-searches, so
+    /// synced lines must always come through here.
+    fileprivate static func inTimeOrder(_ lines: [TimedLine]) -> [TimedLine] {
+        lines.enumerated().sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }.map(\.element)
+    }
+
     private static func format(_ time: TimeInterval) -> String {
         let hundredths = Int((min(max(time, 0), formatLimit) * 100).rounded())
         return String(format: "%02d:%02d.%02d", hundredths / 6000, hundredths / 100 % 60, hundredths % 100)
@@ -186,7 +191,7 @@ extension Lyrics {
     init?(serverLines: [(time: TimeInterval?, text: String)]) {
         guard serverLines.contains(where: { !$0.text.isEmpty }) else { return nil }
         let timed = serverLines.compactMap { line in line.time.map { TimedLine(time: $0, text: line.text) } }
-        self = timed.count == serverLines.count ? .synced(timed) : .plain(serverLines.map(\.text))
+        self = timed.count == serverLines.count ? .synced(Lyrics.inTimeOrder(timed)) : .plain(serverLines.map(\.text))
     }
 }
 

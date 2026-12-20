@@ -139,7 +139,27 @@ final class LyricsTests: XCTestCase {
     func testSubsonicOffsetMovesEveryTiming() throws {
         let response = try JSONDecoder().decode(SubsonicStructuredLyricsResponse.self, from: Data(
             #"{"lyricsList":{"structuredLyrics":[{"synced":true,"offset":500,"line":[{"start":2000,"value":"x"},{"start":100,"value":"y"}]}]}}"#.utf8))
-        XCTAssertEqual(response.lyrics?.timedLines.map(\.time), [1.5, 0])
+        let lyrics = response.lyrics
+        // Chronological order: the clamped "y" at 0 comes first, so playback at 1.5 s finds "x".
+        XCTAssertEqual(lyrics?.timedLines.map(\.time), [0, 1.5])
+        XCTAssertEqual(lyrics?.texts, ["y", "x"])
+        XCTAssertEqual(lyrics?.lineIndex(at: 0.5), 0)
+        XCTAssertEqual(lyrics?.lineIndex(at: 1.5), 1)
+    }
+
+    /// An empty synced entry must not hide the usable plain entry after it.
+    func testSubsonicUsesTheFirstEntryWithText() throws {
+        let response = try JSONDecoder().decode(SubsonicStructuredLyricsResponse.self, from: Data(
+            #"{"lyricsList":{"structuredLyrics":[{"synced":true,"line":[{"start":0,"value":""}]},{"synced":false,"line":[{"value":"Plain line"}]}]}}"#.utf8))
+        XCTAssertEqual(response.lyrics, .plain(["Plain line"]))
+    }
+
+    /// An offset near Int.min must not overflow the subtraction from a zero start.
+    func testSubsonicHugeNegativeOffsetDoesNotTrap() throws {
+        let response = try JSONDecoder().decode(SubsonicStructuredLyricsResponse.self, from: Data(
+            #"{"lyricsList":{"structuredLyrics":[{"synced":true,"offset":-9223372036854775808,"line":[{"start":0,"value":"x"}]}]}}"#.utf8))
+        XCTAssertEqual(response.lyrics?.texts, ["x"])
+        XCTAssertEqual(response.lyrics?.timedLines.count, 1)
     }
 
     /// Emby's lyrics are the subtitle stream titled Lyrics, not the first subtitle with text.

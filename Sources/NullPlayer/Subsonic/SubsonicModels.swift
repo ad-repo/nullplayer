@@ -625,13 +625,18 @@ struct SubsonicStructuredLyricsResponse: Decodable {
     }
     let lyricsList: List?
 
+    /// The first entry that yields lyrics, synced entries first. A server may send an empty entry
+    /// ahead of a usable one, so an empty entry must not end the search.
     var lyrics: Lyrics? {
         let entries = lyricsList?.structuredLyrics ?? []
-        guard let entry = entries.first(where: { $0.synced == true }) ?? entries.first else { return nil }
-        let offset = entry.offset ?? 0
-        return Lyrics(serverLines: (entry.line ?? []).map { line in
-            (line.start.map { TimeInterval(max(0, $0 - offset)) / 1000 }, line.value ?? "")
-        })
+        let preferred = entries.filter { $0.synced == true } + entries.filter { $0.synced != true }
+        return preferred.lazy.compactMap { entry -> Lyrics? in
+            // Convert before subtracting: an Int offset near Int.min would overflow.
+            let offset = TimeInterval(entry.offset ?? 0)
+            return Lyrics(serverLines: (entry.line ?? []).map { line in
+                (line.start.map { max(0, TimeInterval($0) - offset) / 1000 }, line.value ?? "")
+            })
+        }.first
     }
 }
 
