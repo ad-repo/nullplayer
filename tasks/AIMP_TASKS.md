@@ -121,7 +121,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
-   `LyricsFrame` 114, `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
+   `LyricsFrame` 114 (NullPlayer's Lyrics window, `skills/lyrics`, is what it opens), `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).

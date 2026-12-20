@@ -101,6 +101,7 @@ playing while it turns. See `skills/cube-mode`.
 | **PeppyMeter** | Skinnable analog VU meter — needle/bar meters that track left/right levels; right-click to pick a meter or enable Random | Context menu or Window menu |
 | **Art** | The playing track's cover — click to rate, double-click to step through a file's embedded pictures, **V** for 30 audio-reactive effects, **F** for fullscreen; right-click for the effect, intensity and rating menus. Opens under the player, shaped to the cover | AR button (Original), Windows menu |
 | **Flow** | Live network throughput meter — download/upload views with interface selection | Context menu or Window menu |
+| **Lyrics** | The playing track's lyrics (see *Lyrics* below). Timed lyrics follow playback, the current line bright and centred | Windows menu |
 | **Library Browser** | Browse Plex/Jellyfin/Subsonic/Emby and local media. The source bar shows the item count after the library name, e.g. *Music (1110 items)*. Three icons before refresh (**F5**; a refresh icon in Original) switch between **List**, **Flow** (Cover Flow) and **Tiles** (art grid; click selects, double-click or Return plays or opens, **‹ Back** returns, right-click gives the row's menu); the choice is remembered. Opening an album in Flow or Tiles shows its screen: cover, details, the album's star rating, review, **▶ Play** and its tracks with their ratings over the artist's picture (click a star to rate, the current one to clear); **‹ Artists** beside **‹ Back** returns to the artists when it was opened from one. Right-clicking a cover (Flow, Tiles, the album screen) offers **Open in Art Window**, which shows it in the Art window until the playing track changes. Any artist's picture — local, Plex, Jellyfin, Emby or Subsonic — and any YouTube channel's or radio station's can be overridden: right-click it for **Set Artist / Channel / Station Image...** (any image file) or, for artists and channels, **Find … Image Online** (Deezer — it shows every artist online with that name, each photo with its album and fan counts; click the right one, then **Use Image**, or **Cancel** to change nothing). Each server's artist has its own override, kept in NullPlayer and never written to the server; **Remove … Image Override** goes back to the source's own picture, or a local artist's first album cover | Logo button or context menu |
 | **Visualizations** | Visualization engine host for ProjectM, Geiss, Tripex, AVS, Goom, Corona, Smear, NullPlayer-Fractal and NullPlayer-Fluid (consistently labeled "Visualizations" in menus and window chrome) | VZ button, Windows menu, or context menu |
 
@@ -384,6 +385,21 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Needs a system-installed `yt-dlp` and `ffmpeg` (`brew install yt-dlp ffmpeg`).
 - Writes a `.cue` sheet when the source has chapter timestamps.
 - See the **stream-ripper** skill for internals
+
+### Lyrics (Windows → Lyrics)
+- A window that docks with the others and shows the playing track's lyrics. It looks in this order:
+  the track's own server (Jellyfin, Navidrome/Subsonic, Emby, Plex), a `.lrc` file beside the track
+  (`Song.flac` → `Song.lrc`), the lyrics saved in the file's tags, then, only if you turn it on,
+  lrclib.net.
+- Timed lyrics (LRC) follow the music: the line being sung is bright and kept in the middle, and a
+  file with word timings fills in each line word by word. Seeking moves the highlight. Lyrics
+  without timings just scroll.
+- Right-click → **Search Online (LRCLIB)** (off by default) looks up tracks that have no lyrics of
+  their own. It sends the track's artist, title, album and length to lrclib.net, and keeps each
+  answer, so a track is looked up once.
+- Right-click → **Save Lyrics to File** writes the lyrics shown as a `.lrc` beside a local track.
+  It never replaces a `.lrc` that is already there, and never changes the audio file.
+- See the **lyrics** skill for internals
 
 ### Recording (AIMP skins)
 

@@ -71,6 +71,7 @@ enum WinampModernSurfaceID: Hashable, CustomStringConvertible {
 enum WinampModernHostedWindowID: String, CaseIterable {
     case sonos
     case rip
+    case lyrics
     case spectrum
     case equalizer
     case cava
@@ -124,6 +125,10 @@ extension WinampModernHostedWindowID {
             return hosted("Stream Ripper", size: CGSize(width: 300, height: 350),
                           minimum: CGSize(width: 300, height: 300), heightMultiplier: stack.rip.heightMultiplier,
                           RipWindowView(frame: NSRect(x: 0, y: 0, width: 300, height: 350)))
+        case .lyrics:
+            return hosted("Lyrics", size: CGSize(width: 275, height: 250),
+                          minimum: CGSize(width: 250, height: 160), heightMultiplier: stack.lyrics.heightMultiplier,
+                          LyricsWindowView(frame: NSRect(x: 0, y: 0, width: 275, height: 250)))
         case .spectrum:
             return hosted("Spectrum Analyzer", size: spectrum.windowSize, minimum: spectrum.minSize,
                           SpectrumView(frame: NSRect(origin: .zero, size: spectrum.windowSize)))

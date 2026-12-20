@@ -485,6 +485,19 @@ class PlexServerClient {
     
     // MARK: - Detailed Item Metadata
     
+    /// A track's lyrics: the text behind its lyrics stream (`streamType` 4), LRC or plain.
+    func fetchLyrics(ratingKey: String) async throws -> Lyrics? {
+        guard let request = buildRequest(path: "/library/metadata/\(ratingKey)") else { throw PlexServerError.invalidURL }
+        let metadata: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        let streams = metadata.mediaContainer.metadata?.first?.media?.flatMap { $0.parts ?? [] }.flatMap { $0.streams ?? [] } ?? []
+        guard let key = streams.first(where: { $0.streamType == 4 })?.key,
+              let lyricsRequest = buildRequest(path: key) else { return nil }
+        let (data, response) = try await session.data(for: lyricsRequest)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let lyrics = Lyrics.parse(String(decoding: data, as: UTF8.self))
+        return lyrics.lines.isEmpty ? nil : lyrics
+    }
+
     /// Fetch detailed metadata for a movie (includes external IDs like IMDB, TMDB)
     func fetchMovieDetails(movieID: String) async throws -> PlexMovie? {
         let queryItems = [

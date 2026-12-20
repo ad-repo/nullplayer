@@ -206,6 +206,7 @@ class ContextMenuBuilder {
         let runningRips = MainActor.assumeIsolated { RipJobCenter.shared.runningCount }
         menu.addItem(buildWindowItem(runningRips > 0 ? "Stream Ripper (\(runningRips) running)" : "Stream Ripper", visible: wm.isRipVisible,
                                      action: #selector(MenuActions.toggleRip), enabled: supportsSkinnedAuxiliaryWindows))
+        menu.addItem(buildWindowItem("Lyrics", visible: wm.isLyricsVisible, action: #selector(MenuActions.toggleLyrics), enabled: supportsSkinnedAuxiliaryWindows))
         menu.addItem(buildWindowItem("Flow", visible: wm.isNetworkMonitorVisible, action: #selector(MenuActions.toggleNetworkMonitor), enabled: supportsSkinnedAuxiliaryWindows))
         menu.addItem(buildWindowItem("Debug Console", visible: wm.isDebugWindowVisible, action: #selector(MenuActions.toggleDebugConsole)))
 
@@ -3259,6 +3260,7 @@ class MenuActions: NSObject {
     @objc func showSonos() { WindowManager.shared.showSonos() }
     @objc func toggleSonos() { WindowManager.shared.toggleSonos() }
     @objc func toggleRip() { WindowManager.shared.toggleRip() }
+    @objc func toggleLyrics() { WindowManager.shared.toggleLyrics() }
 
     @objc func toggleEqualizerStudio() { WindowManager.shared.toggleEqualizerStudio() }
 

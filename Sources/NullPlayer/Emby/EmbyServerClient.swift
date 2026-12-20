@@ -369,6 +369,14 @@ class EmbyServerClient {
         return dto.toMovie()
     }
 
+    /// A track's embedded lyrics. Emby has no lyrics API: they are a text subtitle stream on the
+    /// item, the text in its `Extradata`.
+    func fetchLyrics(itemId: String) async throws -> Lyrics? {
+        guard let request = buildRequest(path: "/Users/\(server.userId)/Items/\(itemId)") else { throw EmbyClientError.invalidURL }
+        let dto: EmbyLyricsItemDTO = try await performRequest(request)
+        return dto.lyrics
+    }
+
     /// An item's description (an album's review), which the list requests leave out.
     func fetchOverview(itemId: String) async throws -> String? {
         guard let request = buildRequest(path: "/Users/\(server.userId)/Items/\(itemId)") else {

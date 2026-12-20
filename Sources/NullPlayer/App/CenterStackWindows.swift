@@ -15,6 +15,7 @@ extension WindowManager {
         case cava
         case sonos
         case rip
+        case lyrics
         case waveform
 
         /// The window's default and minimum height, in main-window heights. PeppyMeter is taller
@@ -22,7 +23,7 @@ extension WindowManager {
         var heightMultiplier: CGFloat {
             switch self {
             case .peppyMeter: 1.75
-            case .sonos: 2
+            case .sonos, .lyrics: 2
             case .rip: 3
             default: 1
             }
@@ -49,6 +50,7 @@ extension WindowManager {
         case cava
         case sonos
         case rip
+        case lyrics
         case waveform
 
         /// Every feature window but Spectrum and Waveform, which the UI Size reflow restacks by
@@ -69,6 +71,7 @@ extension WindowManager {
             case .cava: .cava
             case .sonos: .sonos
             case .rip: .rip
+            case .lyrics: .lyrics
             case .waveform: .waveform
             }
         }
@@ -84,6 +87,7 @@ extension WindowManager {
             case .cava: .cava
             case .sonos: .sonos
             case .rip: .rip
+            case .lyrics: .lyrics
             case .waveform: .waveform
             }
         }
@@ -103,6 +107,7 @@ extension WindowManager {
             case .cava: \.isCavaVisible
             case .sonos: \.isSonosVisible
             case .rip: \.isRipVisible
+            case .lyrics: \.isLyricsVisible
             case .waveform: \.isWaveformVisible
             }
         }
@@ -117,6 +122,7 @@ extension WindowManager {
             case .cava: \.cavaWindowFrame
             case .sonos: \.sonosWindowFrame
             case .rip: \.ripWindowFrame
+            case .lyrics: \.lyricsWindowFrame
             case .waveform: \.waveformWindowFrame
             }
         }
