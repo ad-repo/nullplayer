@@ -17,7 +17,7 @@ extension AIMPSkinLayout {
     /// across the window for a side panel or client, down it for a bar, as `autoHides` judges a parent
     /// (a client along its parent's row, down a vertical one). One with no threshold is not judged here.
     func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
-        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = item.layout.autoHideThreshold else { return false }
+        guard let window = leastWindow, yieldsWhenSmall(item), let threshold = layout(of: item).autoHideThreshold else { return false }
         let across = item.layout.room == .across || (item.layout.room == .shares && parentRows(item))
         return Double(across ? window.width : window.height) < threshold
     }

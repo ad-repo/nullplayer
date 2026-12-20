@@ -111,7 +111,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         var sizeMaximal: CGSize?
         let autoHide: Bool
         /// `AutoHideParentSizeThreshold`, when one is given above 0.
-        let autoHideThreshold: Double?
+        var autoHideThreshold: Double?
         /// `AutoSize` is not False: a docked item's size follows what it holds.
         let autoSize: Bool
         /// Its clients share it along its row: AIMP's default; `ldVertical` shares it down.

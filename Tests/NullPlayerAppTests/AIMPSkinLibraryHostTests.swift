@@ -55,7 +55,7 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         }.first)
         XCTAssertEqual(written.sources.fill, .argb(0), "clNone: clear")
         XCTAssertNil(written.fill, "so no fill drawn")
-        let shown = try XCTUnwrap(AIMPSkinFrameScheduler.Feedback(frame, hoverSources: []).libraryArea?.colours.fill)
+        let shown = try XCTUnwrap(AIMPSkinFrameScheduler.Feedback(frame, index: skin.index).libraryArea?.colours.fill)
         XCTAssertEqual(shown, 0xFF24_2424, "the table's RowColor1 (36, 36, 36), every other row in AIMP 5.40")
     }
 

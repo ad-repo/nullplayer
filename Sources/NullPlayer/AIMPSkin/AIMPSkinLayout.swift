@@ -380,10 +380,10 @@ final class AIMPSkinLayout {
             return CGRect(x: x + CGFloat(m.left), y: y + CGFloat(m.top),
                           width: width - CGFloat(m.left + m.right), height: height - CGFloat(m.top + m.bottom))
         }
-        for i in AIMPSkinAlignment.dockOrder(items.map(\.layout)) {
+        for i in AIMPSkinAlignment.dockOrder(items.map(layout(of:))) {
             let child = items[i]
             let (w, h) = slot(child)
-            switch child.layout.dock {
+            switch layout(of: child).dock {
             case .top?:
                 placed[i] = inSlot(child, x: left, y: top, width: across(), height: h)
                 top += h
@@ -774,7 +774,8 @@ final class AIMPSkinLayout {
         guard item.layout.autoHide else { return false }
         let across = item.layout.room == .across || (item.layout.room == .shares && row)
         let room = across ? rect.width : rect.height
-        if let threshold = item.layout.autoHideThreshold {
+        // At the threshold a script set (Soot's all-in-one tab column, 500 px), else the skin's.
+        if let threshold = layout(of: item).autoHideThreshold {
             return !item.decidesOwnVisibility && Double(room) < threshold
         }
         let size = size(item)

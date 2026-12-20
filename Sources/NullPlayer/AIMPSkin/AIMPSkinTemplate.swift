@@ -198,8 +198,13 @@ enum AIMPSkinTemplate {
             case "trackgain", "albumgain", "trackpeak", "albumpeak", "bitdepth", "lyricist", "mood",
                  "conductor", "encodedby", "tracktotal", "disktotal":
                 return ""
-            // The templates AIMP's user sets in its options: NullPlayer has none, so AIMP's own
-            // title line, the artist then the title.
+            // The templates AIMP's user sets in its options, as AIMP 5.40 fills them on a fresh
+            // profile: the title, the artist, the album (Soot's title tooltip reads "Funkorama",
+            // "Kevin MacLeod", "Funk and Blues"). Any other, not measured: the title line, the artist
+            // then the title.
+            case "usertemplate1": return player.title
+            case "usertemplate2": return player.artist
+            case "usertemplate3": return player.album
             case let user where user.hasPrefix("usertemplate"):
                 return player.artist.isEmpty ? player.title : player.artist + " - " + player.title
             default: return nil

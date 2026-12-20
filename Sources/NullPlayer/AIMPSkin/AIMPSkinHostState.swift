@@ -19,6 +19,10 @@ struct AIMPSkinHostState: Sendable {
     var places: [String: CGRect] = [:]
     /// The forms of `places` whose window is maximized: `Get('WindowState')` reads `wsMaximized`.
     var maximized: Set<String> = []
+    /// The size of each form window's screen, in skin pixels, by form name, as a script reads it with
+    /// `Get('Monitor.Width')` and `Get('Monitor.Height')`: Soot turns on its small-screen layout below
+    /// 750 px; read as 0, it always did.
+    var monitors: [String: CGSize] = [:]
 
     /// The rows `search` leaves of the playlist build `generation` (`Playlist.generation`).
     struct PlaylistMatches: Equatable, Sendable {

@@ -253,6 +253,10 @@ struct AIMPSkinExpression: Sendable, Equatable {
                 switch token {
                 case "true": return .number(1)
                 case "false": return .number(0)
+                // The empty text, which a text read as a value equals while it is empty
+                // (`AIMPSkinDataflow.fileValue`): Soot's one-line title shows on `Value = ''` while the
+                // track has no artist.
+                case "''": return .number(0)
                 default: return Double(token).map { .number($0) } ?? .variable(token)
                 }
             }

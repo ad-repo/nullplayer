@@ -99,6 +99,9 @@ struct AIMPSkinState: Equatable, Sendable {
         /// Margins it was moved to (`PlaceInfo.Margins.Left`…: 0 left, 1 top, 2 right, 3 bottom), and
         /// text a display was given (`Template`): the reel decks' position preview follows the pointer.
         var margins: [Int: Double] = [:]
+        /// The size a control was given (`PlaceInfo.Size.Width`, `Height`: 0 width, 1 height): Soot's
+        /// tree-pane footer grows to its toggles and info as they show.
+        var sizes: [Int: Double] = [:]
         var text: String?
     }
 

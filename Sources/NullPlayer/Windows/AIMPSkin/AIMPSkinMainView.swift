@@ -47,6 +47,7 @@ final class AIMPSkinMainView: NSView {
         refit(pages: false, shown: true, redraws: false)
         window?.invalidateCursorRects(for: self)
         hoverRects = [:]
+        resizedSizes = [:]
         // The old skin's controls under the pointer and its tooltip waiting to show are not the new one's.
         pointerOverHandlers = [:]
         hoverTip.point(at: "", screenPoint: .zero)
@@ -367,10 +368,26 @@ final class AIMPSkinMainView: NSView {
     private func takeFeedback(_ feedback: AIMPSkinFrameScheduler.Feedback?, clock: Double) -> Bool {
         runtime?.noteAutoHidden(drawnFrame?.autoHidden ?? [], by: self, clock: clock)
         if let rects = feedback?.hoverRects, rects != hoverRects { hoverRects = rects }
+        noteResized(feedback?.resizeRects ?? [:])
         notePlaylistViewport(feedback?.playlistViewport)
         let libraryMoved = noteLibraryArea(feedback?.libraryArea)
         runtime?.easeGauges(drawnFrame?.gauges ?? [:], drawnBy: self, clock: clock)
         return libraryMoved
+    }
+
+    /// The size each item with an `OnResize` handler was last drawn at.
+    private var resizedSizes: [String: CGSize] = [:]
+
+    /// Runs the `OnResize` handler of each item drawn at another size than last time (the first time
+    /// it is drawn too), as AIMP runs it whenever the item's size changes: Soot's tree pane sizes its
+    /// large cover to its height. An item not drawn keeps the size it had.
+    private func noteResized(_ rects: [String: CGRect]) {
+        guard let runtime else { return }
+        for (name, rect) in rects.sorted(by: { $0.key < $1.key }) where resizedSizes[name] != rect.size {
+            resizedSizes[name] = rect.size
+            guard let handler = runtime.skin.index.resizeHandlers[name] else { continue }
+            runtime.runHandler(handler, sender: name, byUser: false)
+        }
     }
 
     /// Settled once a measured frame of the latest change shows (or there is no frame to measure).

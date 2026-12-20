@@ -174,12 +174,14 @@ struct AIMPSkinImage: Sendable {
         guard let source = pixels?.frame(index) else { return nil }
         guard let tint else { return source }
         return Self.tintings.value(Tinting(source: ObjectIdentifier(source), tint: tint), isValid: { $0.isMade(from: source) }) {
-            AIMPDerivedImage(source: source, image: Self.multiply(source, by: tint))
+            AIMPDerivedImage(source: source, image: Self.colored(source, as: tint))
         }.image
     }
 
-    /// The picture with its frames multiplied by `argb`'s colour (AIMP's coloration, `ColorMode` 0:
-    /// M5's near-white panels in its theme's `Skin.Color.Content.Bottom+`, light or dark).
+    /// The picture with its frames in `argb`'s colour, their own alpha kept (AIMP's coloration,
+    /// `ColorMode` 0: M5's near-white panels in its theme's `Skin.Color.Content.Bottom+`, light or
+    /// dark; Soot's black separator and search box drawn (238, 238, 238) and light grey in its light
+    /// scheme by AIMP 5.40, where multiplying left them black).
     func tinted(_ argb: UInt32) -> AIMPSkinImage {
         var image = self
         image.tint = argb
@@ -198,7 +200,7 @@ struct AIMPSkinImage: Sendable {
         $0.image?.aimpCacheBytes ?? 0
     }
 
-    private static func multiply(_ source: CGImage, by argb: UInt32) -> CGImage? {
+    private static func colored(_ source: CGImage, as argb: UInt32) -> CGImage? {
         let width = source.width, height = source.height
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -207,11 +209,10 @@ struct AIMPSkinImage: Sendable {
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         let bytes = data.assumingMemoryBound(to: UInt8.self)
         let factors = [UInt32(argb >> 16 & 0xFF), UInt32(argb >> 8 & 0xFF), UInt32(argb & 0xFF)]
+        // Premultiplied: each channel is the colour's at the pixel's alpha.
         for pixel in 0..<(width * height) {
-            for channel in 0..<3 {
-                let at = pixel * 4 + channel
-                bytes[at] = UInt8(UInt32(bytes[at]) * factors[channel] / 255)
-            }
+            let alpha = UInt32(bytes[pixel * 4 + 3])
+            for channel in 0..<3 { bytes[pixel * 4 + channel] = UInt8(factors[channel] * alpha / 255) }
         }
         return context.makeImage()
     }

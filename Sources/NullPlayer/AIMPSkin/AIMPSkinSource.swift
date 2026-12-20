@@ -49,6 +49,11 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     /// An equalizer band as another provider reads it (`prvEqualizer.Band7` into a commutator's
     /// `Value1`), 0–100: AIMP's band `aimp`, found on NullPlayer's scale by the skin's dialect.
     case equalizerBand(aimp: Int)
+    /// A `SearchEdit`'s `Focused` (being typed into) and its `Text` or `Cancel` (something typed, which
+    /// its clear key clears): Soot shows its "Quick search" caption, the box behind it and its ✕ by them.
+    case searchEdit(String, SearchPin)
+
+    enum SearchPin: Sendable { case focused, typed }
 
     enum TablePin: Sendable { case count, duration, size }
 
@@ -227,6 +232,13 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .lyrics(.currentLine)
         case ("prvPlaylistManager", "ActivePlaylistName"): return .playlistName
         default: break
+        }
+        if names.searchEdits.contains(source) {
+            switch pin.lowercased() {
+            case "focused": return .searchEdit(source, .focused)
+            case "text", "cancel": return .searchEdit(source, .typed)
+            default: break
+            }
         }
         switch (source, pin.lowercased()) {
         case ("Playlist", "scrolling"): return .playlistScrolls

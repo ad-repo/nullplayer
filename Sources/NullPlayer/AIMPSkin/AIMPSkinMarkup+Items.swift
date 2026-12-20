@@ -67,6 +67,17 @@ extension AIMPSkinItem.Layout {
         // its last value).
         for (path, text) in set.sorted(by: { $0.key.lowercased() < $1.key.lowercased() }) {
             let parts = path.lowercased().split(separator: ".")
+            // Its `Alignment` and `AutoHideParentSizeThreshold`: Soot's all-in-one mode docks its
+            // playlist's tab column on the right, and hides it below 500 px rather than 450, as AIMP
+            // 5.40 shows the wide deck.
+            if parts.count == 1 {
+                switch parts[0] {
+                case "alignment": layout.dock = AIMPSkinDock(text)
+                case "autohideparentsizethreshold":
+                    if let value = Double(text), value.isFinite { layout.autoHideThreshold = value > 0 ? value : nil }
+                default: break
+                }
+            }
             guard parts.count == 2, let value = Double(text), value.isFinite else { continue }
             let side = parts[1], number = CGFloat(max(0, value))
             func resized(_ size: CGSize?) -> CGSize? {

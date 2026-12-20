@@ -17,6 +17,11 @@
   name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
   the queue after the saved file. A queue built on the fly still shows "Default".
 - **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
+- **Fixed: Soot's quick search and wide deck.** Soot's search box is no longer a black block: it shows
+  "Quick search" idle, a light box while typing with the typed text alone and its ✕, as AIMP 5.40 does.
+  Widened, Soot no longer leaves large areas blank: its library pane, track info and toggles, and
+  right-hand playlist tabs show where AIMP 5.40 shows them, and its compact deck's title, playlist
+  rows and header match AIMP's (#1040).
 - An AIMP display's text of several lines draws each line, not one cut line, and a cover-art display
   does the `Action` its skin gives it (#1088).
 - An AIMP skin's time reads in full where its box was sized for its font: Microsoft YaHei (微软雅黑),

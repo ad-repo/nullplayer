@@ -233,8 +233,11 @@ struct AIMPSkin: Sendable {
         let name = entry?.value.flatMap { $0.isEmpty ? nil : $0 } ?? resolved.id
         guard let image = images[(name + ".img").lowercased()] ?? images[(name + "Resource.img").lowercased()] else { return nil }
         // A texture resource coloured by a colour resource (`AllowColoration`, `ColorID`), through
-        // the theme's aliases: M5's panels and windows, light or dark.
-        if entry?.allowsColoration == true, let id = entry?.colorID, let argb = Self.color(id, in: resources, links: links) {
+        // the theme's aliases: M5's panels and windows, light or dark. One that names another to colour
+        // it colours it too, the first named first: Soot's `texSeparatorMainVert` is its plain
+        // `texSeparatorVert` in `clrSeparatorMain` (light grey in its light scheme, in AIMP 5.40).
+        let coloured = ([entry].compactMap { $0 } + resolved.chain.reversed()).first { $0.allowsColoration && $0.colorID != nil }
+        if let id = coloured?.colorID, let argb = Self.color(id, in: resources, links: links) {
             return image.tinted(argb)
         }
         return image

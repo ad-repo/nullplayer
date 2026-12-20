@@ -20,32 +20,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
-    `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
-    `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
-    the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
-    where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
-    alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
-    checked on Soot against that capture (the placeholder text is A132).
-142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
-    2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
-    narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
-    window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
-    the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
-    either the flag is not set while the field types or the painted frame is not redrawn; not traced.
-    Escape clears it and the caption is right again. Not S2-9's (that change touches only
-    `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
-    on Soot.
-82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
-    light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
-    which setting picks the scheme, and its default, is unread.
-    M5 does the same: AIMP 5.40 opens it light ("Use app settings"), NullPlayer dark (A89).
+82. **M5 opens in its light scheme in AIMP, dark in NullPlayer** (A89). AIMP 5.40 opens it light
+    ("Use app settings"), NullPlayer dark. Soot, first logged here, opens light in both now (its
+    `WhiteThemeState` falls to `NOT AIMPMainForm.NightMode`; seen live 2026-12-20); the probe, which
+    has no night mode, still draws it dark. **Done when** M5 opens light on the live app, as AIMP 5.40's.
 132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
-    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648; what sets 648 is not measured. NullPlayer
-    opens it 731x535, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
+    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648, 714x648 on 2026-12-20 (opened from the
+    deck's menu, `AIMPOracle/pairs/2026-12-20-soot/Soot_settings_714x648.png`); what sets 648 is not measured. NullPlayer
+    opens it 731x535, its last two sections (Volume indication, Close button action) cut off, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
     side pane's version line over its credits at the pane's foot (`liStVersion`, `liStAbout`, both
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
-    wide), the credits cut to "Icons by ico…". **Done when** both are measured in AIMP 5.40 and
+    wide), the credits cut to "Icons by ico…". Also seen 2026-12-20: its reset key reads "Cancel" where
+    AIMP's reads "Reset settings", its two tint sliders lack AIMP's value labels ("2…", "5…"), and the
+    rule under its side keys is black where AIMP's is light grey. **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
 128. **A stopped deck's clock stands still** (CodeRabbit on #1025, 2026-12-15). Nothing refreshes the
     player snapshot while playback is stopped (the deck redraws on the engine's events), so a clock

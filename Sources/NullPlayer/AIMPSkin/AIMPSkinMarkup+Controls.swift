@@ -90,6 +90,13 @@ extension AIMPSkinControl.Playlist {
         marks = (resources["ItemMarks"] ?? resources["SkinMarks"])?.reference
         switches = (resources["ItemSwitches"] ?? resources["SkinSwitches"])?.reference
         headerSwitches = resources["HeaderSwitches"]?.reference ?? switches
+        itemIndents = AIMPSkinImage.Margins(resources["ItemIndents"]?.reference)
+        headerIndents = AIMPSkinImage.Margins(resources["HeaderIndents"]?.reference)
+        expandOnRight = resources["HeaderExpandButtonPosition"]?.reference == "ebpRight"
+        let headerFills = resources["HeaderBackgroundColors"]?.named ?? [:]
+        for focus in Focus.allCases {
+            headerSelected[focus] = AIMPSkinColor(headerFills["Selected" + focus.rawValue]) ?? AIMPSkinColor(headerFills["Selected"])
+        }
         var fills: [Row: AIMPSkinColor] = [:]
         fills[.playingSelected] = color("ItemHighlightColorSelectedPlaying", "ItemBackgroundColors", "PlayingSelected")
         fills[.playing] = color("ItemHighlightColorPlaying", "ItemBackgroundColors", "Playing")
@@ -181,6 +188,7 @@ extension AIMPSkinControl.Tabs {
         offsets = AIMPSkinImage.Margins(options["TextOffsetsActive"]?.reference)
         alignment = options["TextAlignment"]?.reference.map { AIMPSkinTextAlign($0) ?? .left } ?? .center
         rowOffsets = AIMPSkinImage.Margins(props["TabsOffset"]?.reference)
+        listsSources = bindings.links.contains { $0.source == "prvMusicLibraryManager" && $0.pin == "DataSources" }
     }
 }
 

@@ -42,7 +42,7 @@ Counts measured 2026-12-11 on the maintainer's machine, under
   zip from aimp.ru, checked against the sha256 recorded there.
 - **Pairing runs**: `AIMPOracle/pairs/2026-12-11-corpus/` (1.0 GB) and `2026-12-11-vis-music/`
   (2.7 MB), and `2026-12-12-glass/` (AIMP alone: W10, Soot and Mei Music playing
-  `03-funkorama.mp3`, the music test file with cover art; A64). Local only; their findings are the
+  `03-funkorama.mp3`, the music test file with cover art; A64). `2026-12-20-soot/` holds AIMP 5.40's Soot widened to 817x700, its settings window and its main menu (A139). Local only; their findings are the
   backlog's rows. A re-run takes about 10 hours (`aimp_visual_pair.sh`, about 45 s a skin) and needs
   the oracle and the corpus. Kept evidence is not deleted; a new run goes in a new folder beside the
   old.
@@ -136,7 +136,10 @@ RENDERED <n> of <m>
 Without the last two flags the probe draws the default state: its sample player
 (`AIMPSkinPlayerSnapshot.probe`: a sample title, volume 0.7, dark) stopped, the first tab of every
 tabbed group. Either way it first runs the skin's load scripts (`AIMPSkinScript.Engine.loaded`), as the
-window does when the skin is shown.
+window does when the skin is shown, and after its first frame the `OnResize` handlers of the items it
+drew, as the window runs them, then draws again. The probe has no window places, so `ActualWidth` and
+`ActualHeight` read the size the form opens at, not `AIMP_RENDER_SIZE` (Soot's large-cover room comes
+out negative in a probe at 817x700; the window reads its own).
 
 ## The oracle
 

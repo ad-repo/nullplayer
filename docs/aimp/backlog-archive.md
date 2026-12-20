@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A138.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
+**The next free number is A140.** A1–A28 closed 2026-10-31 to 2026-11-03 (the family's build-up and
 three pre-PR review rounds); A29–A38 closed 2026-11-04 in review round 4 (the maintainer's
 review of ad-repo/nullplayer#691); A39–A44 closed 2026-11-27, each measured in AIMP 5.40 under Wine;
-A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). Check this file before reusing any number: the live
+A45–A47 closed 2026-12-10 (the family-gap audit); A48–A49 closed 2026-12-10 (the pre-main gap fixes); A50–A54 moved 2026-12-10, rows the live backlog had already marked done; A55 closed 2026-12-10 (the oracle rebuilt); A56 closed 2026-12-11 (the map generator checked in); A57 closed 2026-12-11 (the assigned controls wired); A58 closed 2026-12-11 (the visualization display off by default); A61–A62 closed 2026-12-11 (the EQ preset name and display); A63 closed 2026-12-11 (row 88, the controls held for the maintainer); A64 closed 2026-12-12 (row 99, a light glass's blur). A65–A71 closed 2026-12-12 (the tooling block: rows 92, 97, 52, 51, 49, 84, 17); A72 closed 2026-12-12 (row 67, recording); A73 closed 2026-12-12 (row 69, the sound effects). A74 closed 2026-12-12 (row 102, the AIMP 3.0 spectrum); A75 closed 2026-12-12 (row 71, the visualization gate); A76 closed 2026-12-12 (row 103, the function map regenerated); A77 closed 2026-12-12 (A4 stuck small, reported by the maintainer); A78 closed 2026-12-12 (row 106, Kenwood KX-800's seek bar); A79 closed 2026-12-12 (row 53, the hotkey matrix); A80–A81 closed 2026-12-12 (rows 111 and 112, the keys it found); A82–A92 closed 2026-12-13 (block 9, the picture and painter rules: rows 35, 29, 64, 22, 86, 60, 56, 13, 19, 38, 21); A93–A95 closed 2026-12-13 (its input half: rows 34, 32, 40); A96 closed 2026-12-13 (row 113, no reach); A97–A104 closed 2026-12-13 (block 8, the layout measure: rows 58, 59, 33, 65, 37, 41, 15, 55). A105 closed 2026-12-14 (row 105, dropped by the maintainer). A106–A109 closed 2026-12-14 (block 2, the text the host formats: rows 77, 85, 14, 74). A110–A114 closed 2026-12-15 (block 3, the player pins: rows 66, 68, 70, and what they left, 126 and 127). A115–A116 closed 2026-12-16 (the maintainer accepted the round-4 items M1, M3, M4, M5 and M7 as they are, and with M1 row 125); A117 closed 2026-12-14 (row 131, Soot's settings window). A118–A119 closed 2026-12-16 (rows 140 and 141, found by PR #1027's pre-merge UI regression). A120–A123 closed 2026-12-18 (rows 3, 5, 24 and 75, stale, in the backlog's reorder by priority). A124 closed 2026-12-18 (row 2's Mini Player, ad-repo/nullplayer#1050). A125 closed 2026-12-18 (row 162, windows the Mini Player hid across a family switch). A126–A127 closed 2026-12-18 (rows 151 and 80, the playlist's focus, ad-repo/nullplayer#1042). A131 closed 2026-12-19 (row 30, the visible-edge snapping, measured live). A136 closed 2026-12-19 (row 152, the playlist between its borders, ad-repo/nullplayer#1048). A137 closed 2026-12-19 (row 133, a display's text of several lines, with the lyrics displays, #1088). A138–A139 closed 2026-12-20 (Soot: rows 101 and 142, ad-repo/nullplayer#1040, and its blank wide deck, reported by the maintainer). Check this file before reusing any number: the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
 
 ## Closed
@@ -1659,6 +1659,50 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper (not
       traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
       AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
+- **A138. Rows 101 and 142, Soot's quick search** (2026-12-20, ad-repo/nullplayer#1040). Idle, the box
+  is gone and only the grey "Quick search" caption shows; clicked, the light rounded box with the search
+  icon; typed, the box with the text alone and the ✕; Escape, the caption again: AIMP 5.40's states,
+  captured live on the compact deck. Three causes: a key no click works ignored its `Accessibility`
+  (`cafSearchBackground`, frame 0 the black box, where AIMP shows the empty fourth frame); a `SearchEdit`
+  answered no `Focused`, `Text` or `Cancel` (`AIMPSkinSource.searchEdit`), so the caption stayed under the
+  typed text and the box stayed off; and the box's picture is black, coloured by `clrSearchBackground`,
+  which NullPlayer multiplied (black) where AIMP 5.40 draws the colour (`AIMPSkinImage.colored`; M5's
+  search boxes, black before, are AIMP's light grey too). The field types in the theme's font. Verbatim:
+
+  101. **Soot's quick-search box is a solid black block** (seen closing A64, 2026-12-12). Its
+      `cafSearchEdit` (a `SearchEdit`, 250x50, bottom bar) names its `Color` by the resource ID
+      `clrNone`. AIMP 5.40 under Wine (`AIMPOracle/pairs/2026-12-12-glass/Soot_0.png`, playing) draws
+      the bar's grey through it with "Quick search" in it; NullPlayer fills the box black, (0,0,0)
+      where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
+      alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
+      checked on Soot against that capture (the placeholder text is A132).
+
+  142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
+      2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
+      narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
+      window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
+      the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
+      either the flag is not set while the field types or the painted frame is not redrawn; not traced.
+      Escape clears it and the caption is right again. Not S2-9's (that change touches only
+      `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
+      on Soot.
+
+- **A139. Soot's wide deck drawn blank** (2026-12-20, reported by the maintainer: "large areas are
+  blank"). At 817x700, AIMP 5.40 (`AIMPOracle/pairs/2026-12-20-soot/Soot_wide_817x700.png`) shows the library's tree and table, the tree pane's toggles and track
+  info, the playlist's tab column at the right; NullPlayer showed a black search box over an empty left
+  pane and an empty top right. Fixed, each against that capture (taken under Wine by widening the
+  first-run window): the unopened library form is read so `AIOMode`'s `Parent :=` lands its tree and
+  table in the deck (the library browser over the table alone, as the lists lie apart); items'
+  `OnResize` handlers run; `PlaceInfo.Size`, `Monitor.Width`/`Height`, the 32,767-px window side, a
+  property's written value (`Font.ID`) and an item's scripted `Alignment` and
+  `AutoHideParentSizeThreshold` are read; a 0-px item clips nothing; `%UserTemplate1`–`3` are the
+  title, artist and album; a text read as a value is 1 while there is any; `IsActive` of an undrawn
+  item is 0; `AlbumArt.…` resources are nil; the playlist takes its indents, header picture height,
+  switched-on switches and lit headers; the library tab reads "Local files"; the library's duration
+  reads `dd:hh:mm:ss`. The compact deck was checked against `2026-12-12-glass/Soot_0.png` the same
+  day. Left, accepted as the library browser's: the tree's "No grouping", its "*" node and faint
+  stripes, and AIMP's own empty table.
+
 - **A137. Row 133, a display sized to its lines draws each of them** (2026-12-19, with the lyrics
   displays, refs #1088). A display that sizes its height and does not wrap draws its text line by line in
   the box `AIMPSkinLayout.autoSized` measured (the widest line 4 px in from each side, a line's height

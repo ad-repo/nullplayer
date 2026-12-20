@@ -63,28 +63,50 @@ extension AIMPSkinPainter {
     private func drawGroupedRows(_ style: AIMPSkinControl.Playlist, rows: AIMPSkinLayout.Rows, shown: [Int],
                                  headers: [Int: AIMPSkinLayout.GroupHeader], in rect: CGRect) {
         let drawn = { (name: String?) in self.image(name).flatMap { $0.hasPixels ? $0 : nil } }
-        let expand = drawn(style.expandButtons), switches = drawn(style.switches)
+        let expand = drawn(style.expandOnRight ? nil : style.expandButtons), switches = drawn(style.switches)
         let headerSwitches = drawn(style.headerSwitches) ?? switches, marks = drawn(style.marks)
-        // The switches stand in a column after the expand buttons'; the text after them.
-        let switchX = rect.minX + 3 + (expand.map { $0.frameSize.width + 3 } ?? 0)
+        // The switches stand in a column after the expand buttons', from the skin's indents where it
+        // gives them; the text after them.
+        let expandRoom = expand.map { $0.frameSize.width + 3 } ?? 0
+        let switchX = rect.minX + (style.itemIndents.map { CGFloat($0.left) } ?? 3) + expandRoom
         let textX = switchX + (switches.map { $0.frameSize.width + 4 } ?? 0)
+        let headerSwitchX = style.headerIndents.map { rect.minX + CGFloat($0.left) + expandRoom } ?? switchX
         // A header's name clears its own switch (a skin may give headers one and rows none).
-        let headerTextX = max(textX, switchX + (headerSwitches.map { $0.frameSize.width + 4 } ?? 0))
+        let headerTextX = style.headerIndents == nil
+            ? max(textX, switchX + (headerSwitches.map { $0.frameSize.width + 4 } ?? 0))
+            : headerSwitchX + (headerSwitches.map { $0.frameSize.width + 4 } ?? 0)
+        // A skin that indents its rows lights the whole row, its switch inside (Soot in AIMP 5.40);
+        // one that does not, from its text, its switches in a column outside (4X).
+        let litFrom = { (x: CGFloat) in style.itemIndents == nil ? x - 2 : rect.minX }
+        let selection = flow.state.lists.playlistSelection
         for slot in rows.slots {
             if slot.header > 0, let header = headers[slot.row] {
-                drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: switchX, textX: headerTextX,
-                                in: CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header))
+                let band = CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header)
+                // Lit while every row of its group is selected.
+                let group = slot.row..<min(shown.count, slot.row + header.count)
+                if !group.isEmpty, group.allSatisfy({ selection.contains(shown[$0]) }), let fill = style.headerSelected[listFocus] {
+                    let from = litFrom(headerTextX)
+                    canvas.fill(CGRect(x: from, y: band.minY, width: max(0, band.maxX - from), height: band.height), argb: argb(fill))
+                }
+                drawGroupHeader(header, style: style, expand: expand, switches: headerSwitches, switchX: headerSwitchX, textX: headerTextX,
+                                in: band)
             }
-            let (index, row, line, look) = beginRow(slot, style: style, shown: shown, in: rect) { line in
-                CGRect(x: textX - 2, y: line.minY, width: max(0, line.maxX - textX + 2), height: line.height)
+            let (index, row, full, look) = beginRow(slot, style: style, shown: shown, in: rect) { line in
+                let from = litFrom(textX)
+                return CGRect(x: from, y: line.minY, width: max(0, line.maxX - from), height: line.height)
             }
+            // The time and marks end the skin's right indent in.
+            let line = CGRect(x: full.minX, y: full.minY, width: max(0, full.width - CGFloat(style.itemIndents?.right ?? 0)), height: full.height)
             guard let font = look.font.map({ self.font($0) }) else { continue }
             let detail = look.detailFont.map { self.font($0) } ?? font
-            let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height))
-            let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height))
+            let above = AIMPSkinPlaylistMetrics.padding(style).above
+            let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height), above: above)
+            let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height),
+                                                               above: above)
             if let switches {
                 let size = switches.frameSize
-                paint(switches, in: CGRect(x: switchX, y: (first - size.height / 2).rounded(), width: size.width, height: size.height))
+                paint(switches, in: CGRect(x: switchX, y: (first - size.height / 2).rounded(), width: size.width, height: size.height),
+                      frame: Self.switchedOn(switches))
             }
             // The number, the title after it, and the details under the title.
             let number = "\(index + 1). "
@@ -127,12 +149,19 @@ extension AIMPSkinPainter {
         }
         if let switches {
             let size = switches.frameSize
-            paint(switches, in: CGRect(x: switchX, y: (middle - size.height / 2).rounded(), width: size.width, height: size.height))
+            paint(switches, in: CGRect(x: switchX, y: (middle - size.height / 2).rounded(), width: size.width, height: size.height),
+                  frame: Self.switchedOn(switches))
         }
         let totals = "\(header.count) / \(AIMPSkinFormat.length(header.seconds))"
         let totalsWidth = canvas.width(totals, font: font)
-        canvas.draw(totals, font: font, at: CGPoint(x: band.maxX - totalsWidth - 8, y: middle), centeredIn: nil, clippedTo: band)
+        let right = band.maxX - CGFloat(style.headerIndents?.right ?? 0)
+        canvas.draw(totals, font: font, at: CGPoint(x: right - totalsWidth - 8, y: middle), centeredIn: nil, clippedTo: band)
         canvas.draw(header.name, font: font, at: CGPoint(x: textX, y: middle), centeredIn: nil,
-                    clippedTo: CGRect(x: textX, y: band.minY, width: max(0, band.maxX - totalsWidth - 16 - textX), height: band.height))
+                    clippedTo: CGRect(x: textX, y: band.minY, width: max(0, right - totalsWidth - 16 - textX), height: band.height))
     }
+
+    /// A switch's frame for a track or group that plays: every one does in NullPlayer, which has no
+    /// per-track switch. The second frame is the switch on (AIMP 5.40: Soot's filled dot, 4X's tick
+    /// and filled square); a picture of one frame has only that.
+    private static func switchedOn(_ switches: AIMPSkinImage) -> Int { min(1, switches.frameCount - 1) }
 }

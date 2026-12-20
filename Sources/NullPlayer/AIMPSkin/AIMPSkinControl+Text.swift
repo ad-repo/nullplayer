@@ -138,6 +138,17 @@ extension AIMPSkinControl {
         /// `OverlayAlpha`, 0–255, laid on `overlay` as drawn (a colour resource's too); nil keeps the
         /// colour's own alpha.
         var overlayAlpha: Int?
+        /// `ItemIndents` and `HeaderIndents` (l, t, r, b): where a row's and a header's switch and
+        /// text start in from the list's left, and its time and totals end in from its right (Soot's
+        /// 22 and 15, as AIMP 5.40 draws them). Nil: AIMP's own few pixels.
+        var itemIndents: AIMPSkinImage.Margins?
+        var headerIndents: AIMPSkinImage.Margins?
+        /// `HeaderExpandButtonPosition` `ebpRight`: the expand button takes no room before the switch.
+        var expandOnRight = false
+        /// A header's fill while every row of its group is selected (`HeaderBackgroundColors`
+        /// `Selected`, and by focus `SelectedFocused`, `SelectedInactive`): AIMP 5.40 lights 4X's
+        /// "test" header orange and Soot's grey over its one selected track.
+        var headerSelected: [Focus: AIMPSkinColor] = [:]
 
         /// A row's flat font key, as `.acs3` and AIMP 3 name it (`ItemLine1Font`, `ItemLine1FontPlaying`,
         /// `ItemLine1FontSelected`, `ItemLine1FontSelectedPlaying`): the readers' and the AIMP 3
@@ -268,6 +279,9 @@ extension AIMPSkinControl {
         /// the same control (ad-repo/nullplayer#1055). Nil for an AIMP 3.0 skin, which places its
         /// tab itself (`AIMPSkinAIMP3`).
         let rowOffsets: AIMPSkinImage.Margins?
+        /// Bound to the library's `DataSources`: its tabs are the sources, NullPlayer's library its
+        /// local files (AIMP 5.40 names Soot's first tab "Local files").
+        var listsSources = false
 
         /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it
         /// (`2,-3,2,0`; the tabs are drawn within the control); nil when they leave no room.

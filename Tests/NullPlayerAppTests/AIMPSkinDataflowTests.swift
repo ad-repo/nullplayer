@@ -99,7 +99,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         let outer = try XCTUnwrap(skin.index.providers["Outer"]).bindings.links
         XCTAssertEqual(flow.concatenation(outer, template: "[%TextValue1]"), "[3-4]")
         XCTAssertEqual(flow.value("Digit", "Result"), 3, "a text read as a number is the number it spells")
-        XCTAssertEqual(flow.value("Outer", "Result"), 0, "else none")
+        XCTAssertEqual(flow.value("Outer", "Result"), 1, "other text 1: Soot's title shows while its artist line has any (AIMP 5.40)")
         state.script["Join"].expression = "%Value2"
         XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).concatenatorText("Outer"), "[4]",
                        "an `Expression` a script set")
