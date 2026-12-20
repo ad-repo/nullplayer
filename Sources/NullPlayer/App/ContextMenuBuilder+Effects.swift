@@ -25,6 +25,7 @@ extension ContextMenuBuilder {
         normalize.target = MenuActions.shared
         normalize.state = engine.volumeNormalizationEnabled ? .on : .off
         menu.addItem(normalize)
+        menu.addItem(.separator())
         menu.addItem(local(buildDSPItem(engine.soundEffectsController)))
 
         return menu
@@ -38,12 +39,13 @@ extension ContextMenuBuilder {
             menu.addItem(soundEffectItem(effect, effects))
         }
         menu.addItem(.separator())
+        let anyOn = !effects.settings.on.isEmpty
         let off = ClosureMenuItem(title: "Sound Effects Off") { effects.allOff() }
-        off.isEnabled = !effects.settings.on.isEmpty
+        off.isEnabled = anyOn
         menu.addItem(off)
 
         let root = submenuItem("DSP", menu)
-        root.state = effects.settings.on.isEmpty ? .off : .on
+        root.state = anyOn ? .on : .off
         return root
     }
 
