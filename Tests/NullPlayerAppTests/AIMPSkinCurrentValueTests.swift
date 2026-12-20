@@ -19,6 +19,13 @@ final class AIMPSkinCurrentValueTests: XCTestCase {
         XCTAssertEqual(link("If(Value=0,0,CurrentValue)").shaped(1, current: 5), 5, "a hold keeps the target's value")
     }
 
+    /// The flag the dataflow's counter read and the engine's load run both key on.
+    func testReadsCurrentValueIsStoredFromTheExpression() {
+        XCTAssertTrue(link("currentvalue+1").readsCurrentValue)
+        XCTAssertFalse(link("value+1").readsCurrentValue)
+        XCTAssertFalse(link("").readsCurrentValue, "no expression reads nothing")
+    }
+
     /// Flo 4K's slip button pushes its slip counter: `Position` ← `SlipBtnCounter.Position` shaped by
     /// `currentvalue+1`. Held at 30 (the slip's end), the push gives 31, not the 0 it pushed before.
     func testFloSlipPushReadsTheCounterItPushes() throws {

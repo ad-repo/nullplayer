@@ -201,8 +201,8 @@ struct AIMPSkinDataflow {
     /// One link's value: what it reads, shaped by the link's own `Expression`. `owner` is the element the
     /// link binds, whose target pin's own value is the expression's `CurrentValue` (`currentValue`).
     func value(of link: AIMPSkinLink, owner: String? = nil, depth: Int = 0) -> Double {
-        link.shaped(fileValue(link) ?? value(link.read, depth: depth),
-                    current: owner.flatMap { currentValue(of: $0, pin: link.target) })
+        let current = owner.flatMap { currentValue(of: $0, pin: link.target) }
+        return link.shaped(fileValue(link) ?? value(link.read, depth: depth), current: current)
     }
 
     /// The value `owner`'s `pin` holds before its link runs, as `CurrentValue` reads it: a counter's
@@ -211,10 +211,15 @@ struct AIMPSkinDataflow {
     /// Nil for any other pin.
     func currentValue(of owner: String, pin: String?) -> Double? {
         if let provider = skin.index.providers[owner], provider.kind.isCounter, pin?.lowercased() == "position" {
-            return Double(state.script[owner].counter ?? wrapped(provider.positionDefault, counter: owner))
+            return Double(heldOrDefaultPosition(owner, provider))
         }
         if pin?.lowercased() == "animationframeindex" { return Double(state.animation[owner].frame ?? 0) }
         return nil
+    }
+
+    /// A counter's position as it stands: the position it holds, else its `PositionDefault` wrapped by its `Module`.
+    func heldOrDefaultPosition(_ name: String, _ provider: AIMPSkinIndex.Provider) -> Int {
+        state.script[name].counter ?? wrapped(provider.positionDefault, counter: name)
     }
 
     /// A `FileInfo` link with a `TextFormat`, read as a number: the text the format gives for the
@@ -315,9 +320,10 @@ struct AIMPSkinDataflow {
             // A push reading the counter's own position takes hold once its source moves, not before: until then
             // the counter stands at its default (Flo 4K's slip rests at 0; a push of CurrentValue + 1 would read 1).
             if let link = provider.bindings["Position"], !link.readsCurrentValue {
-                return Double(wrapped(AIMPSkinFormat.integer(value(of: link, owner: name, depth: depth + 1)), counter: name))
+                let pushed = value(of: link, owner: name, depth: depth + 1)
+                return Double(wrapped(AIMPSkinFormat.integer(pushed), counter: name))
             }
-            return Double(wrapped(provider.positionDefault, counter: name))
+            return Double(heldOrDefaultPosition(name, provider))
         }
     }
 

@@ -4,8 +4,8 @@ import Foundation
 /// `not value`, `value=1`, `value<>50`, `value div 3600`, `(value+1) mod 3`,
 /// `if(value3,value1,value2)`, `round(x)`, `log10(x)`. Numbers only; `value` is a link's source,
 /// `value1…valueN` a provider's inputs, `currentvalue` the target's own value (`CurrentValue`, a
-/// counter's position or an animator's frame: `If(Value=0,0,CurrentValue)`). True is 1, false 0. Unknown syntax evaluates to nil, and
-/// the caller keeps the unshaped value.
+/// counter's position or an animator's frame: `If(Value=0,0,CurrentValue)`). True is 1, false 0.
+/// Unknown syntax evaluates to nil, and the caller keeps the unshaped value.
 struct AIMPSkinExpression: Sendable, Equatable {
     /// The expression, parsed: compiled once (a skin's are compiled as it loads, `AIMPSkinIndex`)
     /// and evaluated many times a frame.
