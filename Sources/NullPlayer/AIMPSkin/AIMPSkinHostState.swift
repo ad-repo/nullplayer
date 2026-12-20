@@ -171,7 +171,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     func templateFingerprint(_ template: String) -> Int {
         var hasher = Hasher()
         let fields = AIMPSkinTemplate.fieldNames(in: template)
-        if fields.contains(where: { ["in", "index"].contains($0.name.lowercased()) }) { hasher.combine(playlistIndex) }
+        if AIMPSkinTemplate.readsPlayingRow(template) { hasher.combine(playlistIndex) }
         if fields.contains(where: { $0.name == "TC" }) { hasher.combine(timeOfDay) }
         if fields.contains(where: { $0.name == "DC" }) {
             hasher.combine(today.map { Calendar.current.dateComponents([.year, .month, .day], from: $0) })
