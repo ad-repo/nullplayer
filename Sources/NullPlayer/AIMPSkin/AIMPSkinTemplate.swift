@@ -55,6 +55,11 @@ enum AIMPSkinTemplate {
         fieldNames(in: template).contains { $0.name == "TC" }
     }
 
+    /// Whether a link's `TextFormat` reads the clock; no format reads nothing.
+    static func readsClock(_ link: AIMPSkinLink) -> Bool {
+        link.textFormat.map { readsClock($0) } ?? false
+    }
+
     /// Whether `field` is one this engine reads: a field's value, a text provider's input (`%Value1`,
     /// `%TextValue1`), or a call. One it does not reads empty (the static demand index's `field` rows).
     static func knows(_ field: Field) -> Bool {

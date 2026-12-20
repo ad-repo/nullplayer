@@ -22,8 +22,9 @@ measuring budget applies unchanged: § *Do not over-measure*.
 - **Window:** `Sources/NullPlayer/Windows/AIMPSkin/`; `PlayerUIMode.aimp` routes it.
   - One `AIMPSkinRuntime` per skin owns its state, its one clock (30 fps while playing and seen)
     and each window's eased gauges (`AIMPSkinGauges`). Stopped, no clock runs: a skin's timers wake
-    it (`wakeForTimers`), and one that shows the system clock (`showsClock`: bound to it, or a template reading `%TC`) also wakes on each half
-    second, refreshing the player's snapshot (`refreshPlayer`) so its time and colons move (row 128, A137).
+    it (`wakeForTimers`), and one that shows the system clock (`showsClock`: bound to it, or a
+    template reading `%TC`) also wakes on each half second, refreshing the player's snapshot
+    (`refreshPlayer`) so its time and colons move (row 128, A137).
     Skin scripts are untrusted input and never run on main: a tick, the load, a click's or pointer's handlers and a counter key are each an
     `AIMPSkinScript.Job`, run by `AIMPSkinScriptScheduler` on the AIMP queue
     (`AIMPSkinFrameScheduler.queue`, the one the frames draw on) over a copy of the state and the

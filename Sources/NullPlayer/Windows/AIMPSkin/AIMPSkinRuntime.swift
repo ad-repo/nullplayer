@@ -382,39 +382,24 @@ final class AIMPSkinRuntime {
         return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
     }()
 
-    /// Whether a control shows the system clock: bound to `prvSystemTime`'s time or its blink, or a
-    /// template it shows reads `%TC` (a link's `TextFormat`, the display's own template). Stopped, such
-    /// a skin wakes on each half second to redraw it (`nextClockDue`).
-    lazy var showsClock: Bool = {
-        func reads(_ control: AIMPSkinControl) -> Bool {
-            let linked = control.bindings.links.contains {
-                switch $0.read {
-                case .player(.timeOfDay), .player(.clockFlash): return true
-                default: return $0.textFormat.map(AIMPSkinTemplate.readsClock) ?? false
-                }
-            }
-            return linked || displayReadsClock(control.text.display) || control.controls.contains(where: reads)
-        }
-        func displayReadsClock(_ display: AIMPSkinControl.Text.Display) -> Bool {
-            switch display {
-            case .none, .caption: return false
-            case .template(let template), .file(let template): return AIMPSkinTemplate.readsClock(template)
-            case .concatenation(let inputs, let template):
-                return AIMPSkinTemplate.readsClock(template) || inputs.contains { $0.textFormat.map(AIMPSkinTemplate.readsClock) ?? false }
-            case .number(let link, let template):
-                return (template.map(AIMPSkinTemplate.readsClock) ?? false) || (link.textFormat.map(AIMPSkinTemplate.readsClock) ?? false)
-            }
-        }
-        func holds(_ item: AIMPSkinItem) -> Bool {
-            item.controls.contains(where: reads) || item.items.contains(where: holds)
-        }
-        return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
-    }()
+    /// Whether a window shows the system clock (`AIMPSkinControl.showsClock`); stopped, such a skin
+    /// wakes on each half second to redraw it (`nextClockDue`).
+    lazy var showsClock: Bool = skin.index.controls.contains { $0.showsClock }
 
     /// The next half-second edge after `now` while a clock is shown: its colons blink on each edge
     /// (`Flashing` is the even half second, `AIMPSkinHostState`), and its time moves with the snapshot.
     func nextClockDue(after now: Double) -> Double? {
         showsClock ? (floor(now * 2) + 1) / 2 : nil
+    }
+
+    /// The earlier of the skin's next timer and its clock's next edge, nil when neither is due.
+    private func nextWakeDue(after now: Double) -> Double? {
+        switch (nextTimerDue(), nextClockDue(after: now)) {
+        case let (timer?, clock?): return min(timer, clock)
+        case let (timer?, nil): return timer
+        case let (nil, clock?): return clock
+        case (nil, nil): return nil
+        }
     }
 
     /// Starts or stops the clock as playing and being seen say: a skin sent to the tray, minimized,
@@ -508,16 +493,16 @@ final class AIMPSkinRuntime {
     private func wakeForTimers(after now: Double, late: Double) {
         timerWake?.invalidate()
         timerWake = nil
-        guard clock == nil, let due = [nextTimerDue(), nextClockDue(after: now)].compactMap({ $0 }).min(),
-              views.contains(where: \.isSeen) else { return }
+        guard clock == nil, let due = nextWakeDue(after: now), views.contains(where: \.isSeen) else { return }
         let delay = max(0.1, due - now - max(0, late))
         let wake = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.clock == nil else { return }
                 self.timerWake = nil
-                // A clock's wake redraws the deck even when no script changed: its colons blink.
-                if self.showsClock { self.refreshPlayer?() }
-                self.tick(woken: !self.showsClock)
+                // A shown clock's wake redraws the deck even when no script changed: its colons blink.
+                let clockShown = self.showsClock
+                if clockShown { self.refreshPlayer?() }
+                self.tick(woken: !clockShown)
             }
         }
         RunLoop.main.add(wake, forMode: .common)

@@ -303,3 +303,29 @@ struct AIMPSkinSearchHint: Equatable, Sendable {
     let color: UInt32
     let alignment: AIMPSkinTextAlign
 }
+
+extension AIMPSkinControl {
+    /// Whether the control shows the system clock: bound to `prvSystemTime`'s time or its blink, or a
+    /// template it shows reads `%TC` (a link's `TextFormat`, the display's own template), or a control
+    /// nested in it does. A stopped skin wakes on each half second for one (`AIMPSkinRuntime.nextClockDue`).
+    var showsClock: Bool {
+        let linked = bindings.links.contains {
+            switch $0.read {
+            case .player(.timeOfDay), .player(.clockFlash): return true
+            default: return AIMPSkinTemplate.readsClock($0)
+            }
+        }
+        return linked || Self.displayReadsClock(text.display) || controls.contains { $0.showsClock }
+    }
+
+    private static func displayReadsClock(_ display: Text.Display) -> Bool {
+        switch display {
+        case .none, .caption: return false
+        case .template(let template), .file(let template): return AIMPSkinTemplate.readsClock(template)
+        case .concatenation(let inputs, let template):
+            return AIMPSkinTemplate.readsClock(template) || inputs.contains { AIMPSkinTemplate.readsClock($0) }
+        case .number(let link, let template):
+            return (template.map { AIMPSkinTemplate.readsClock($0) } ?? false) || AIMPSkinTemplate.readsClock(link)
+        }
+    }
+}
