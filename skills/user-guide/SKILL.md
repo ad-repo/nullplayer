@@ -400,6 +400,9 @@ Import discovery is now unified across classic + modern entry points (main windo
 - Right-click → **Save Lyrics to File** writes the lyrics shown as a `.lrc` beside a local, non-cue
   track whose folder is writable. It is disabled for a cue track, even when lyrics are shown. It
   never replaces a `.lrc` that is already there, and never changes the audio file.
+- Skins open it too: Big Bento Modern's lyrics buttons, and an AIMP skin's lyrics key. An AIMP skin
+  with its own lyrics display (SocueLyricSkin's lyrics page, Soot's current line) shows the same
+  lyrics there.
 - See the **lyrics** skill for internals
 
 ### Recording (AIMP skins)

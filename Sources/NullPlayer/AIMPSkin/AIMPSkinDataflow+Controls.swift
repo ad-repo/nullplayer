@@ -87,7 +87,11 @@ extension AIMPSkinDataflow {
             return concatenation(inputs, template: template)
         case .number(let link, let template):
             let value = value(of: link)
-            if let template { return AIMPSkinTemplate.format(template, host: host, value: value) }
+            if let template {
+                // A lyrics display's `%v` is the lyrics (Chroma's `[B][color=5856D6]%v[/color][/B]`).
+                let variables = if case .lyrics(let pin) = link.read { ["v": host.player.lyrics(pin)] } else { [String: String]() }
+                return AIMPSkinTemplate.format(template, host: host, variables: variables, value: value)
+            }
             return hostText(of: value, read: link.read)
         }
     }
@@ -158,6 +162,7 @@ extension AIMPSkinDataflow {
     func hostFormatted(_ value: Double, read: AIMPSkinSource) -> String? {
         if case .player(.equalizerPreset) = read { return host.player.eqPreset }
         if case .playlistName = read { return host.player.playlistName }
+        if case .lyrics(let pin) = read { return host.player.lyrics(pin) }
         return Self.formatted(value, read: read)
     }
 
@@ -176,7 +181,7 @@ extension AIMPSkinDataflow {
             return AIMPSkinFormat.hours(AIMPSkinFormat.integer(value))
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
-        case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName,
+        case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName, .lyrics,
              .libraryScanning, .visualizationOn, .commutator, .concatenator, .counter, .equalizerBand:
             return nil
         }

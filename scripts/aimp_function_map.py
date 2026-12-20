@@ -183,7 +183,7 @@ NOTES = [
  ("form", "traycontrolflow", ("the Mini Player's child, beside it while the pointer is over it or pinned (`AIMPSkinFormWindowMaterializer.update`)", "mapped", "seen 5.40", "Red House's floating bar (ad-repo/nullplayer#1050)")),
  ("form", "traycontrol*", ("—", "gap", "unverified", "the tray mini player")),
  ("form", "dropwheel", ("—", "gap", "unverified", "AIMP's drag-and-drop wheel")),
- ("form", "*lyrics*", ("—", "gap", "unverified", "lyrics window")),
+ ("form", "*lyrics*", ("NullPlayer's Lyrics window (`AIMPFormRole.windowStand`)", "mapped", "unverified", "its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's")),
  ("form", "contextmenu", ("—", "won't", "unverified", "a skinned context menu; NullPlayer's menus are the system's")),
 ]
 UNANSWERED = {

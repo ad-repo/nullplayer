@@ -89,6 +89,10 @@ struct WinampModernScriptHooks {
     /// the address is skin-authored, so the window layer resolves it against
     /// `WinampModernWebNavigationPolicy` and the external route is confirmation-gated (B40).
     var globalNavigationRequested: ((WinampModernWebNavigationTarget, String) -> Void)?
+    /// A lyrics search (`WinampModernWebNavigationPolicy.isLyricsSearch`), by any of the routes above
+    /// or `browser_search`: NullPlayer's Lyrics window opens instead, before a skin's own reader can
+    /// answer. Unset, the search goes to the web as before.
+    var lyricsRequested: (() -> Void)?
     /// A script showing or hiding a **container** is asking for its *window*, not just for an
     /// attribute on the graph. Defix's SUI is reachable only this way: its four round PL/EQ/ML/VD
     /// buttons send the skin's own `opentab` action, and `skin.xml`'s `onAction` answers it with

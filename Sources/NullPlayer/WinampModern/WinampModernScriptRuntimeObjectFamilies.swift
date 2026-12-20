@@ -445,6 +445,12 @@ extension WinampModernScriptRuntime {
             //
             // Delivered to the addressed object only, not down its subtree: every measured use names
             // the exact group whose script declares the handler.
+            //
+            // A lyrics search opens the Lyrics window before the skin's reader can take it to the web.
+            let (action, parameter) = (call.arguments[0].stringValue.lowercased(), call.arguments[1].stringValue)
+            let lyricsSearch = action == "browser_search" ? WinampModernWebNavigationPolicy.isLyricsSearch(terms: parameter)
+                : action == "browser_navigate" && WinampModernWebNavigationPolicy.isLyricsSearch(address: parameter)
+            if lyricsSearch, runtime.opensLyrics() { return .null }
             let source = call.program.ownerID.flatMap(runtime.loadedSkin.runtime.graph.object(withID:))
             if WinampModernScriptRuntime.tracesActions {
                 print("ACTION \(call.arguments[0].stringValue) param=\(call.arguments[1].stringValue) "
@@ -461,8 +467,7 @@ extension WinampModernScriptRuntime {
             // navigates its `<browser>` — so letting the host act as well loads that same surface a
             // second time, with a URL the skin did not choose. They reach the host only when no
             // script took them, which is the skin that sends one and ships no reader.
-            let action = call.arguments[0].stringValue
-            if handled == 0 || !WinampModernScriptRuntime.scriptOwnedBrowserActions.contains(action.lowercased()) {
+            if handled == 0 || !WinampModernScriptRuntime.scriptOwnedBrowserActions.contains(action) {
                 runtime.hooks.actionRequested?(call.arguments[0].stringValue, call.arguments[1].stringValue)
             }
             return .null

@@ -59,6 +59,14 @@ extension AIMPSkinPainter {
             canvas.draw(canvas.lines(caption, font: font, width: rect.width), font: font, in: rect, alignment: text.alignment)
             return
         }
+        // One sized to its lines draws each of them (SocueLyricSkin's and Chroma's lyrics), in the box
+        // `AIMPSkinLayout.autoSized` measured them into: the widest line 4 px in from each side, one
+        // line's height a line.
+        if key.role == .textDisplay, text.sizesHeight, caption.contains(where: \.isNewline) {
+            canvas.draw(canvas.lines(caption, font: font, width: AIMPSkinPolicy.unwrapped), font: font,
+                        in: rect.insetBy(dx: 4, dy: 0), alignment: text.alignment)
+            return
+        }
         // A key's caption sits in its picture's content margins, centred unless its `Alignment` says
         // otherwise (FLAT DARK's text keys); a display's `Alignment` (`taCenter`, `taRightJustify`)
         // places its text in its box; a running line scrolls what does not fit, a display ends it in "...".

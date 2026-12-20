@@ -81,6 +81,23 @@ enum WinampModernWebNavigationPolicy {
         return .duckDuckGo
     }
 
+    // MARK: - A lyrics search
+
+    /// Whether `browser_search`'s terms are a lyrics search: their last word is "lyrics", as Big
+    /// Bento Modern's lyrics finder and its `INET|LYRICS` tools button write them
+    /// (`urlEncode(artist) + " " + urlEncode(title) + " lyrics"`). NullPlayer's Lyrics window answers
+    /// those instead of the web (`WinampModernScriptHooks.lyricsRequested`).
+    static func isLyricsSearch(terms: String) -> Bool {
+        (terms.removingPercentEncoding ?? terms).lowercased().split { $0.isWhitespace || $0 == "+" }.last == "lyrics"
+    }
+
+    /// The same for an address: its `q` is a lyrics search (`www.google.com/search?q=… lyrics`, the
+    /// buttons' `navigateUrl` branch).
+    static func isLyricsSearch(address: String) -> Bool {
+        guard let query = address.range(of: "[?&]q=", options: .regularExpression) else { return false }
+        return isLyricsSearch(terms: String(address[query.upperBound...].prefix { $0 != "&" }))
+    }
+
     // MARK: - Consent for the external route
 
     /// Where the answer to "yes, this skin may use my browser" is kept. The configuration is already

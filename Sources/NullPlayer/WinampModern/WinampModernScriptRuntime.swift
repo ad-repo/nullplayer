@@ -338,6 +338,14 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// therefore only picks up when nothing did. See the `sendaction` case.
     static let scriptOwnedBrowserActions: Set<String> = ["browser_search", "browser_navigate"]
 
+    /// Opens NullPlayer's Lyrics window for a lyrics search (`hooks.lyricsRequested`); false, doing
+    /// nothing, when no host answers it.
+    func opensLyrics() -> Bool {
+        guard let open = hooks.lyricsRequested else { return false }
+        open()
+        return true
+    }
+
     /// What `System.urlEncode` leaves alone — RFC 3986's unreserved characters.
     static let urlUnreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")

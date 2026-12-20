@@ -17,6 +17,7 @@ final class AIMPSkinStandInTests: XCTestCase {
         ("VisualizationForm", .visualizationShow, .visualization),
         ("EqualizerFrame", .equalizerShow, .equalizer),
         ("PlaylistFrame", .playlistShow, .playlist),
+        ("LyricsFrame", .lyricsShow, .lyrics),
     ]
 
     @MainActor
@@ -36,6 +37,7 @@ final class AIMPSkinStandInTests: XCTestCase {
             case .library: host.player.libraryVisible = true
             case .equalizer: host.player.equalizerVisible = true
             case .visualization: host.player.visualizationVisible = true
+            case .lyrics: host.player.lyricsVisible = true
             }
             XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: host, state: runtime.state).value(item.form, "Visible"), 1, item.form)
         }

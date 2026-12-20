@@ -229,6 +229,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var tracksFinished = 0
     var equalizerVisible = false
     var visualizationVisible = false
+    var lyricsVisible = false
     /// The equalizer: each NullPlayer band's gain and the preamp, 0…1 over −12…+12 dB. AIMP's band
     /// sliders are spread over the bands (`eqBand`).
     var eqGains = Array(repeating: 0.5, count: 10)
@@ -257,6 +258,18 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var playlistIndex = -1
     /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
+    /// The playing track's lyrics (NullPlayer's `LyricsProvider`), a line to a line, and the timed line
+    /// sung now: empty with none, before a timed track's first line, and for untimed lyrics' line.
+    /// Looked up only for a skin that shows them (`AIMPSkinIndex.showsLiveLyrics`).
+    var lyrics = ""
+    var lyricsLine = ""
+
+    func lyrics(_ pin: AIMPSkinSource.LyricsPin) -> String {
+        switch pin {
+        case .all: lyrics
+        case .currentLine: lyricsLine
+        }
+    }
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

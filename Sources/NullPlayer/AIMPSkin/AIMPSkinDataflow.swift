@@ -223,6 +223,7 @@ struct AIMPSkinDataflow {
         // The EQ preset and the queue's name read 0 whatever they are named (`value`), so the name is what moves.
         if case .player(.equalizerPreset) = link.read { return [value(of: link), Double(host.player.eqPreset.hashValue)] }
         if case .playlistName = link.read { return [value(of: link), Double(host.player.playlistName.hashValue)] }
+        if case .lyrics(let pin) = link.read { return [value(of: link), Double(host.player.lyrics(pin).hashValue)] }
         guard case .concatenator(let name) = link.read, depth < DepthLimit.concatenators else { return [value(of: link)] }
         return memo.cached(\.inputs, name, depth: depth) {
             let provider = skin.index.providers[name]
@@ -285,6 +286,7 @@ struct AIMPSkinDataflow {
         // The library's table and grouping presets are the library browser's, which shows its own
         // totals and groups: the skin's read-outs of them read nothing.
         case .table, .text, .playlistName: return 0
+        case .lyrics(let pin): return host.player.lyrics(pin).isEmpty ? 0 : 1
         case .libraryScanning: return host.player.libraryScanning ? 1 : 0
         case .visualizationOn: return state.script.visualMode == .off ? 0 : 1
         // By depth as well: a value cut short near the depth limit is not one read from higher up.

@@ -83,6 +83,9 @@ extension AIMPSkinPolicy {
     static let listRoom: CGFloat = 160
     /// A scroll view counts no taller than this when its window is sized: it scrolls the rest.
     static let scrollViewRoom: CGFloat = 480
+    /// The width a text of several lines is broken at when it does not wrap: past any skin's, so only
+    /// its own line breaks break it.
+    static let unwrapped: CGFloat = 100_000
     /// It grows toward that in a few steps, as panels may take the first growth, and no taller
     /// than three times its start or 800 px (a list in a fixed-height panel never grows).
     static let listGrowthSteps = 4

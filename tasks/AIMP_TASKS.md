@@ -14,7 +14,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161, 177. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 143, 144, 157, 161, 177. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -118,7 +118,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
-   `LyricsFrame` 114 (`LyricsFrame.Visible` does not open NullPlayer's Lyrics window yet: `AIMPFormRole.opens` returns nil for `.lyrics`, and the Windows menu opens it separately, so this is a remaining gap; `skills/lyrics`), `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
+   `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
@@ -474,13 +474,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
     when a case can be checked against AIMP 5.40.
-133. **A display sized to its lines draws a text of several as one** (left by the Soot settings fix,
-    2026-12-16). A display that sizes its height to its text and does not wrap is measured by its
-    text's lines (`AIMPSkinLayout+Controls`: the widest line, one line's height each), as Soot's hidden
-    caption templates need; the painter draws its text on one line (`AIMPSkinPainter+Controls`), so a
-    tag that holds a line break (a comment, lyrics) gets a box taller and narrower than what is drawn.
-    Reach not measured; no gate skin shows one. **Done when** AIMP 5.40 is seen drawing such a tag in
-    such a display, and NullPlayer measures and paints it the same, through one inset rule.
 42. **A skin script can open the native file/URL dialogs or reveal the playing track in Finder
     without a fresh user action** (CodeRabbit round 9 advisory (a), 2026-11-30), where quit and
     clipboard writes need one ((c), a superseded load's error, closed as A48; (b) is row 148). Not

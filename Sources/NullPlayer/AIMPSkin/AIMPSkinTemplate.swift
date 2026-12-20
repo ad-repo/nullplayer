@@ -129,9 +129,8 @@ enum AIMPSkinTemplate {
             // (AIMP 5.40: `b2_01` and `C:\test` for `C:\test\b2_01.mp3`).
             case "F": return fileName
             case "D": return player.fileDirectory
-            // The display's own value as text: in the corpus a lyrics display's line
-            // (`prvPlayingFileInfo.LiveLyrics`, A4, AndroEvolution, Chroma), which NullPlayer does
-            // not have, so empty, as AIMP shows a track without lyrics.
+            // The display's own value as text: a lyrics display's passes its lyrics as a variable
+            // (`AIMPSkinDataflow.displayText`, A4, AndroEvolution, Chroma); any other reads empty.
             case "v": return ""
             case "TC": return clock
             case "DC": return host.player.today.map { Self.day.string(from: $0) } ?? ""
