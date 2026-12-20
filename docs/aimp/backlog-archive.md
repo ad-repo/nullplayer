@@ -1660,7 +1660,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       traced); the 54 px is measured on three skins, not derived. **Done when** EuphoriaLux v1.0 opens at
       AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 - **A136. Row 133, a display sized to its lines draws each of them** (2026-12-19, with the lyrics
-  displays, refs #1084). A display that sizes its height and does not wrap draws its text line by line in
+  displays, refs #1088). A display that sizes its height and does not wrap draws its text line by line in
   the box `AIMPSkinLayout.autoSized` measured (the widest line 4 px in from each side, a line's height
   each, `AIMPSkinPainter+Controls`). Seen live on SocueLyricSkin's lyrics page (`lyfTrackLyrics`,
   `AutoSize` `csWidth,csHeight`, nine `.lrc` lines), which drew them as one cut line before. Not seen in
