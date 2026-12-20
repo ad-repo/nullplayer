@@ -122,12 +122,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
-152. **The playlist runs past the window's sides** (ad-repo/nullplayer#1048, #1051; 2026-12-18). In
-    the 2026-12-11 pairing A simple series' group header row starts left of the window's frame and
-    runs past its right edge over the scroll bar's place, where AIMP 5.40 keeps it inside the frame;
-    NullPlayer's window is also shorter there (AIMP shows the entry under the header, NullPlayer
-    only the header). aero_style's list runs to the right frame, where AIMP's stops at its scroll bar
-    (row 153). **Done when** both lists sit inside the bounds AIMP 5.40 gives them in the pairing.
 153. **An AIMP 3.0 playlist's scroll bar is missing, and its arrow keys are never drawn**
     (ad-repo/nullplayer#1051, 2026-12-18). aero_style ships `PlaylistScroll_up` and
     `PlaylistScroll_down` (four frames each) beside `PlaylistScroll` and its thumb; with one entry

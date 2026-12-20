@@ -138,6 +138,11 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   (Siveria v1.2), so they stay pictures that take no click.
 - `[Playlist]` gives the playlist's fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`,
   `SBK`, `SABK`); `[TabCtrl]` the tabs' (`ActiveTab`).
+- `PlsLBrdr` and `PlsRBrdr` are the list's side borders: drawn down the `Container` site's edges, the
+  list and its `PlaylistScroll` bar between them, as AIMP 5.40 draws them (A simple series' 9 and 10
+  px, Siveria's, Granatum's; AIMP 2 skins' `.bmp` alike). An AIMP 3.0 list is no shorter than the taller
+  of them; the measured counts are in `docs/aimp/backlog-archive.md` (A136). An AIMP 2 list keeps
+  `playlistMinimum` instead (below).
 
 ## AIMP 2 (`.acs`)
 
