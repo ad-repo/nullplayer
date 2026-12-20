@@ -223,7 +223,10 @@ extension AIMPSkinAIMP3 {
                     // other parts take (Bloom's list, 0 px under its tab row; Pure White's and BYG's). An
                     // AIMP 2 skin's takes `playlistMinimum` instead, set by its reader.
                     controls += playlistControls()
-                    if let playlistMinimum { siteMinimum = CGSize(width: 0, height: playlistMinimum) }
+                    // An AIMP 3.0 skin's list is no shorter than its side borders (`PlsLBrdr`, `PlsRBrdr`):
+                    // CLN White's 150 px, Reflex 2's 51, A simple series' 38 (row 152).
+                    let borders = ["PlsLBrdr", "PlsRBrdr"].compactMap { picture($0)?.frameSize.height }.max()
+                    if let least = playlistMinimum ?? borders { siteMinimum = CGSize(width: 0, height: least) }
                 }
             }
             // The item's own limits and resize flags (Experience's 176x301 cover panel, bars the user

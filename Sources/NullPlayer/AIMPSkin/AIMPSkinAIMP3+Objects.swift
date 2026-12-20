@@ -262,20 +262,31 @@ extension AIMPSkinAIMP3.Shape {
         // `PlaylistWallpaper` is the list's background where the skin has one (GREEX's blue, Aero
         // Style's white glass; 14 of the catalogue's AIMP 3 skins), over `BK`.
         if picture("PlaylistWallpaper") != nil { resources["Skin"] = "PlaylistWallpaper" }
-        var list = AIMPSkinAIMP3.Spec(name: "Playlist", placement: Self.place(anchors: [1, 1, 1, 1], margins: [0, 0, bar, 0], size: .zero))
+        // `PlsLBrdr` and `PlsRBrdr` frame the list and its scroll bar down each side, which AIMP 5.40
+        // keeps between them (A simple series' 9 and 10 px, Siveria's, Granatum's: row 152).
+        let left = Int(picture("PlsLBrdr")?.frameSize.width ?? 0), right = Int(picture("PlsRBrdr")?.frameSize.width ?? 0)
+        let borders = [("PlsLBrdr", left, [1, 1, 0, 1]), ("PlsRBrdr", right, [0, 1, 1, 1])].filter { $0.1 > 0 }.map { name, width, anchors in
+            var border = AIMPSkinAIMP3.Spec(name: name, placement: Self.place(anchors: anchors, margins: [0, 0, 0, 0],
+                                                                             size: CGSize(width: width, height: 0)))
+            border.type = .panel
+            border.picture = name
+            border.confined = true
+            return border
+        }
+        var list = AIMPSkinAIMP3.Spec(name: "Playlist", placement: Self.place(anchors: [1, 1, 1, 1], margins: [left, 0, right + bar, 0], size: .zero))
         list.type = .panel
         list.isPlaylist = true
         list.confined = true
         list.playlist = resources
-        guard bar > 0 else { return [list] }
+        guard bar > 0 else { return borders + [list] }
         var scroll = AIMPSkinAIMP3.Spec(name: "PlaylistScroll",
-                                        placement: Self.place(anchors: [0, 1, 1, 1], margins: [0, 0, 0, 0], size: CGSize(width: bar, height: 0)))
+                                        placement: Self.place(anchors: [0, 1, 1, 1], margins: [0, 0, right, 0], size: CGSize(width: bar, height: 0)))
         scroll.type = .scrollBar
         scroll.confined = true
         scroll.picture = "PlaylistScroll"
         scroll.links = [.init(source: "Playlist", pin: "Position", target: "Action")]
         if picture("PlaylistScroll_thumb") != nil { scroll.thumb = "PlaylistScroll_thumb" }
-        return [list, scroll]
+        return borders + [list, scroll]
     }
 
     /// Whether a row with the fill `key` names (`ABK`, `SBK`, `SABK`) is dark: its own fill where the
