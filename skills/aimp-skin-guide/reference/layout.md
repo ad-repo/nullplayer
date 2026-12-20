@@ -379,8 +379,8 @@ no `Expression` steps it by one, as a key so bound does (`Engine.fireTimers`; 32
 Soot's animation timers among them). `CurrentValue` in a link's `Expression` is the target's own
 value (`AIMPSkinDataflow.currentValue`): a counter's held `Position`, else its `PositionDefault`; an
 animator's `AnimationFrameIndex`, else 0. Flo 4K's retract pushes its slip counter's 30 + 1 = 31 and
-steps it back to rest at 0 (A138). A push that reads `CurrentValue` does not run as the skin loads:
-the counter stands at its default until its source moves, else the load run leaves it at −1 and the
+steps it back to rest at 0 (A138). A scripted counter's push that reads `CurrentValue` does not run as the skin loads:
+it stands at its default until its source moves (a plain counter's is read through its binding), else the load run leaves it at −1 and the
 slip never climbs (the counter's rest at −2 before A138 was the push of 0 at load).
 
 Names are read without regard to case, as AIMP 5.40 reads them: `FindObject`'s object

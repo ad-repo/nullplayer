@@ -317,9 +317,10 @@ struct AIMPSkinDataflow {
         case .counter(let name):
             if let held = state.script[name].counter { return Double(held) }
             guard let provider = skin.index.providers[name] else { return 0 }
-            // A push reading the counter's own position takes hold once its source moves, not before: until then
-            // the counter stands at its default (Flo 4K's slip rests at 0; a push of CurrentValue + 1 would read 1).
-            if let link = provider.bindings["Position"], !link.readsCurrentValue {
+            // A scripted counter's push reading its own position takes hold once its source moves, not before: until
+            // then the counter stands at its default (Flo 4K's slip rests at 0; a push of CurrentValue + 1 would read 1).
+            // A plain counter's push is read through its binding, as any other value is.
+            if let link = provider.bindings["Position"], !(provider.kind == .counter(scripted: true) && link.readsCurrentValue) {
                 let pushed = value(of: link, owner: name, depth: depth + 1)
                 return Double(wrapped(AIMPSkinFormat.integer(pushed), counter: name))
             }

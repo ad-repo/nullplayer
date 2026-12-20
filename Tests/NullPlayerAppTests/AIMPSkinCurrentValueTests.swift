@@ -39,6 +39,28 @@ final class AIMPSkinCurrentValueTests: XCTestCase {
         XCTAssertEqual(flow.value(of: binding), 0, "the link alone, with no counter to read, passes the source's 0")
     }
 
+    /// A plain counter (`LogicalOperatorCounter`) whose push reads `CurrentValue` still follows its source:
+    /// at 1 it stands at its default, at 0 the push takes the source's 0 (`If(Value=0,0,CurrentValue)`).
+    func testPlainCounterWithCurrentValueFollowsItsSource() throws {
+        let schema = """
+        <schema><providers>
+          <provider name="Src" class="LogicalOperatorCounter"/>
+          <provider name="Plain" class="LogicalOperatorCounter"><properties>
+            <property name="Module" value="4"/><property name="PositionDefault" value="3"/>
+            <property name="Bindings"><link Source="Src" SourcePin="Position" TargetPin="Position" Expression="If(Value=0,0,CurrentValue)"/></property>
+          </properties></provider>
+        </providers></schema>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        func plain(source: Int) -> Double {
+            var state = AIMPSkinState()
+            state.script["Src"].counter = source
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value("Plain", "Position")
+        }
+        XCTAssertEqual(plain(source: 1), 3, "the source moved off 0: the counter stands at its default")
+        XCTAssertEqual(plain(source: 0), 0, "the source at 0 reaches the counter at once, as Expression gives it")
+    }
+
     /// As the skin loads, a counter whose push reads its own position stands at its default until its
     /// source moves: Flo 4K's slip rests at 0 (a push of CurrentValue + 1 read 1 and slipped the bar out).
     func testSlipCounterStandsAtItsDefaultUntilItsSourceMoves() throws {
