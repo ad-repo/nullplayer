@@ -26,4 +26,23 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
         XCTAssertEqual(try text(expression: nil), "01")
         XCTAssertEqual(try text(expression: "Value MOD 10000"), "1")
     }
+
+    /// Analogue's track counter under its cover (`INF_TrackIndex`): the playing row's `%Index` over the
+    /// playlist's `Count`. AIMP 5.40 shows "1 / 24" on the first of 24; it read "0 / 24".
+    @MainActor func testAnaloguesTrackCounterReadsThePlayingRowOfTheList() throws {
+        let skin = try AIMPSkinScriptTests.skin(schema: """
+        <providers><provider name="INF_TrackIndex" class="StringOperatorConcatenator"><properties>
+          <property name="Bindings"><link Source="Playlist" SourcePin="Count" TargetPin="Value2"/>
+            <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="Value1" TextFormat="%Index"/></property>
+          <property name="Expression" value="%Value1 / %Value2"/></properties></provider></providers>
+        """)
+        var host = AIMPSkinHostState()
+        host.player.playlist = .init(rows: (1...24).map { .init(title: "Track \($0)", seconds: 120) })
+        func counter(row: Int) -> String {
+            host.player.playlistIndex = row
+            return AIMPSkinDataflow(skin: skin, host: host, state: AIMPSkinState()).concatenatorText("INF_TrackIndex")
+        }
+        XCTAssertEqual(counter(row: 0), "1 / 24")
+        XCTAssertEqual(counter(row: 23), "24 / 24")
+    }
 }

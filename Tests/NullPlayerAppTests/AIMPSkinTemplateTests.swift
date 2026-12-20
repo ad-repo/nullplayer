@@ -82,6 +82,29 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("a[%TN]i[%IN]c[%DC]", host: host), "a[]i[101]c[]", "untagged reads empty")
     }
 
+    /// `%Index` is the playing row's position unpadded, in any case (Analogue's "1 / 24" under its
+    /// cover, AIMP 5.40); nothing playing, it reads empty, as `%IN` does.
+    func testIndexIsThePositionUnpadded() {
+        var host = AIMPSkinHostState()
+        host.player.playlistIndex = 0
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Index][%index][%IN]", host: host), "[1][1][01]")
+        host.player.playlistIndex = 100
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Index]", host: host), "[101]")
+        host.player.playlistIndex = -1
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Index]", host: host), "[]")
+    }
+
+    /// A text showing `%Index` changes with the playing row, so its display follows the next track.
+    func testATemplateShowingIndexChangesWithThePlayingRow() {
+        var player = AIMPSkinHostState().player
+        player.playlistIndex = 0
+        let first = player.templateFingerprint("%Index"), firstTitle = player.templateFingerprint("%T")
+        player.playlistIndex = 1
+        XCTAssertNotEqual(player.templateFingerprint("%Index"), first)
+        XCTAssertNotEqual(player.templateFingerprint("%index"), first)
+        XCTAssertEqual(player.templateFingerprint("%T"), firstTitle, "a title alone does not follow the row")
+    }
+
     /// The fields a template names, read as the parser reads them: letters and digits, nested too, a
     /// call marked by the `(` after it.
     func testFieldNamesAreReadAsTheParserReadsThem() {
@@ -97,7 +120,7 @@ final class AIMPSkinTemplateTests: XCTestCase {
     /// a known field with nothing to show also does). A bare name is a field, not the call of that name.
     func testKnowsTheFieldsAndCallsItReads() {
         typealias Field = AIMPSkinTemplate.Field
-        for name in ["T", "TN", "in", "PlayCount", "Lyricist", "UserTemplate2", "TextValue3", "Value1"] {
+        for name in ["T", "TN", "in", "Index", "PlayCount", "Lyricist", "UserTemplate2", "TextValue3", "Value1"] {
             XCTAssertTrue(AIMPSkinTemplate.knows(Field(name: name, isCall: false)), name)
         }
         for name in ["IF", "ifequal", "replace"] {

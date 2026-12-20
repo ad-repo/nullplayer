@@ -166,6 +166,8 @@ enum AIMPSkinTemplate {
             // AIMP pads the position to two digits, whatever the list's length ("01" of 1 and of 101
             // in AIMP 5.40), and reads it in any case: Dark v1.7's playing-track tag writes `%in`.
             case "in": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
+            // `%Index` is the same position unpadded: Analogue's "1 / 24" under its cover (AIMP 5.40).
+            case "index": return player.playlistIndex >= 0 ? String(player.playlistIndex + 1) : ""
             // The queue's name (`AIMPSkinPlayerSnapshot.playlistName`): AIMP 3.0's `[TabCtrl]` caption.
             case "playlistname": return player.playlistName
             // `%FileFormat` is the type AIMP names the file by, which NullPlayer takes from its
