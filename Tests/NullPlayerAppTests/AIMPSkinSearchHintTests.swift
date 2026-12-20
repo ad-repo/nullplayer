@@ -55,6 +55,9 @@ final class AIMPSkinSearchHintTests: XCTestCase {
                   <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
                   <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
                 </properties></control>
+                <control class="SearchEdit" name="Loose"><properties>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
               </controls>
             </item></items></layout>
             """),
@@ -62,6 +65,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         let names = skin.index.names
         XCTAssertEqual(AIMPSkinSource("Find", "Focused", names: names), .searchBox(.playlist, .focused))
         XCTAssertEqual(AIMPSkinSource("Find", "Text", names: names), .searchBox(.playlist, .text))
+        XCTAssertEqual(AIMPSkinSource("Loose", "Focused", names: names), .value(0), "a box with no QuickSearch link")
         var state = AIMPSkinState()
         XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value(.searchBox(.playlist, .focused)), 0)
         state.lists.searchEditing = .playlist

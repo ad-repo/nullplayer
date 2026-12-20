@@ -51,7 +51,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     case equalizerBand(aimp: Int)
 
     enum TablePin: Sendable { case count, duration, size }
-    enum SearchPin: Sendable { case focused, text }
+    enum SearchPin: String, Sendable { case focused, text }
 
     /// A player pin, as `AIMPSkinHostState.value(_:)` reads it.
     enum PlayerPin: Sendable, Equatable {
@@ -213,12 +213,8 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             default: return .item(source)
             }
         }
-        if let list = names.searchBoxes[source] {
-            switch pin.lowercased() {
-            case "focused": return .searchBox(list, .focused)
-            case "text": return .searchBox(list, .text)
-            default: break
-            }
+        if let list = names.searchBoxes[source], let searchPin = SearchPin(rawValue: pin.lowercased()) {
+            return .searchBox(list, searchPin)
         }
         switch (source, pin) {
         case ("Main", "IsActive"), (AIMPFormRole.mainForm, "Visible"), (AIMPFormRole.mainForm, "IsActive"): return .value(1)
