@@ -34,7 +34,7 @@ extension AIMPSkinDataflow {
 
     /// A binding's value for `pin` (`DisplayValue`), nil when nothing is bound to `pin`.
     func boundValue(_ control: AIMPSkinControl, _ pin: String) -> Double? {
-        control.bindings[pin].map { value(of: $0) }
+        control.bindings[pin].map { value(of: $0, owner: control.name) }
     }
 
     /// The value a control's `Action` moves (`prvVolume`, an equalizer band, a skin counter): an
@@ -201,7 +201,9 @@ extension AIMPSkinDataflow {
            let leader = skin.index.animators[source], depth < DepthLimit.animatorLeaders {
             let leaderFrames = max(1, image(leader.picture)?.frameCount ?? 1)
             let frame = Double(animatorFrame(leader, frames: leaderFrames, depth: depth + 1))
-            return min(max(AIMPSkinFormat.integer(link.shaped(frame)), 0), frames - 1)
+            // The control's own `AnimationFrameIndex` is its `CurrentValue` here (no frame of its own yet: 0).
+            let current = control.name.flatMap { currentValue(of: $0, pin: link.target) }
+            return min(max(AIMPSkinFormat.integer(link.shaped(frame, current: current)), 0), frames - 1)
         }
         if let index = boundValue(control, "AnimationFrameIndex") { return min(max(AIMPSkinFormat.integer(index), 0), frames - 1) }
         let running = boundValue(control, "Accessibility").map { $0 != 0 } ?? (host.player.playState == .playing)

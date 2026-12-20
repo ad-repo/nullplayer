@@ -38,13 +38,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
     wide), the credits cut to "Icons by ico…". **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
-130. **`CurrentValue` in a link's `Expression` reads as nothing** (left by the Flo 4K Mode 2 and slip
-    fix, 2026-12-14). 28 expressions in 17 installed skins read it (Flo 4K's `currentvalue+1`, Pioneer
-    RT-707's and RT-909's `currentvalue+value`, Telos, Dark v1.7, A4, Soot…); `AIMPSkinExpression`
-    has no such variable, so the expression gives nil and the link passes its source's value
-    unshaped. Flo 4K's slip retract pushes 0 instead of 31: the bar comes back at once (its script
-    steps it back from 31, a tick at a time, as its timer steps it out) and the counter rests at −2. **Done when** `CurrentValue` reads
-    the target's own value where AIMP 5.40 is seen to, checked on Flo 4K's retract and one tape counter.
+130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
+    Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
+    reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
+    under a live reverse click on 2026-12-20, so the tape counter's reading is unmeasured under a real auto-reverse, and its
+    rest value in AIMP 5.40 under Wine is not known. **Done when** one tape counter's reading is captured before and after
+    an auto-reverse, checked against AIMP 5.40 under Wine or on NullPlayer.
 109. **A4's title line shows "Kevin MacLeod - Funkorama", AIMP's "Funkorama"** (seen pairing A4
     for A77, 2026-12-12, playing `03-funkorama.mp3`). In the compact player it fits; in the full
     player and the fourth layout it is cut to "Kevin MacLeod" or "Kevin MacLeod - F". AIMP's row
