@@ -35,6 +35,8 @@ enum AIMPSkinAIMP3 {
             items.contains { ($0.isDockSite && $0.name?.caseInsensitiveCompare(name) == .orderedSame) || site(name, in: $0.items) }
         }
         if site("PlaylistFrame", in: main) { shape.playlistSite = "PlaylistFrame" }
+        // The list is no shorter than its side borders (row 152).
+        shape.playlistMinimum = shape.playlistBorderHeight()
         // `EqFrame.xml` that no dock site names is a window of its own beside the deck: AIMP 5.40
         // opens one for each of the 139 AIMP 3.0 catalogue skins so made (Crysis 2 Nanosuite's
         // "GRAPHIC EQUALIZER", 399x262 at 401,11 beside its 415-px deck), its key and its own hide
