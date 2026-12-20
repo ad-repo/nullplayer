@@ -579,10 +579,10 @@ extension AIMPSkinMainView {
     }
 
     /// NullPlayer's menu (with the Record key's settings, `ContextMenuBuilder`), under the skin's
-    /// companion windows when it has any.
+    /// own items when it has any (its companion windows, its credits).
     func contextMenu() -> NSMenu {
         let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
-        let extra = delegate?.companionMenuItems() ?? []
+        let extra = delegate?.skinMenuItems() ?? []
         guard !extra.isEmpty else { return menu }
         menu.insertItem(.separator(), at: 0)
         for item in extra.reversed() { menu.insertItem(item, at: 0) }

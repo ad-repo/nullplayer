@@ -738,10 +738,12 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
         libraryHost.libraryArea(rect, colours: colours, in: view)
     }
 
-    /// The companion windows, checked while shown, for the context menu (AIMP lists them in its own).
-    func companionMenuItems() -> [NSMenuItem] {
+    /// The companion windows, checked while shown (AIMP lists them in its own menu), then the skin's
+    /// credits where it has any (`AIMPSkinAbout`), for the context menu.
+    func skinMenuItems() -> [NSMenuItem] {
         guard let runtime else { return [] }
-        return forms.menuItems(runtime.flow) { [weak runtime] name, visible in runtime?.setVisible(name, visible) }
+        let windows = forms.menuItems(runtime.flow) { [weak runtime] name, visible in runtime?.setVisible(name, visible) }
+        return windows + [AIMPSkinAbout.menuItem(for: runtime.skin.archive)].compactMap { $0 }
     }
 
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? {

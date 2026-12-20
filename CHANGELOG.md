@@ -9,7 +9,8 @@
   library windows play, seek, set the volume and the EQ through NullPlayer, and dock and resize as
   AIMP 5.40 does. Their Record key records whatever NullPlayer plays, with the EQ and effects, to
   MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect (**Recording** in the player menu;
-  needs macOS 14.2 and ffmpeg). Install and pick them from **Skins ▸ AIMP** (#1026).
+  needs macOS 14.2 and ffmpeg). Right-click ▸ **About This Skin…** shows the skin author's credits and
+  preview. Install and pick them from **Skins ▸ AIMP** (#1026).
 
 ### Sound Effects
 
