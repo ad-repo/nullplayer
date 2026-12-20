@@ -63,19 +63,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private var skinPresented = false
     private var opensAwaitingSkin: [() -> Void] = []
     private var playlistRefreshPending = false
-    /// NullPlayer's own windows (EQ, a skin without its own playlist or library) wear AIMP's dark
-    /// grey with its orange accent beside every skin, never another family's chrome: an AIMP skin
-    /// authors no palette for windows it does not draw. `SkinnedSurfaceStyle` runs every foreground
-    /// through `legible`.
-    let surfaceStyle = unskinnedSurfaceStyle
-    static let unskinnedSurfaceStyle: SkinnedSurfaceStyle = {
-        let ground = NSColor(calibratedWhite: 0.14, alpha: 1)
-        let text = NSColor(calibratedWhite: 0.8, alpha: 1)
-        let selection = SkinnedSurfaceStyle.blend(ground, toward: NSColor(calibratedRed: 0.94, green: 0.49, blue: 0.09, alpha: 1), by: 0.45)
-        return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
-            background: ground, text: text, currentText: .white, selectionBackground: selection, selectionText: .white,
-            treeText: text, treeSelection: selection))
-    }()
+    /// The colours NullPlayer's own windows (EQ, Lyrics, a skin without its own playlist or library)
+    /// wear: the skin's own list colours as it draws them now (`AIMPSkinPalette`), never another
+    /// family's chrome.
+    private(set) var surfaceStyle = unskinnedSurfaceStyle
+    static let unskinnedSurfaceStyle = AIMPSkinPalette.neutral
+    /// The theme's colour links `surfaceStyle` was last read under, and whether it waits for a frame
+    /// drawn under them (`updateSurfaceStyle`).
+    private var surfaceStyleLinks: [String: String]?
+    private var surfaceStyleAwaitsFrame = false
 
     /// `importer`: the installed skins and selection; `store`: what is kept of each skin (where its
     /// form windows were left, its sizes); `loader`: the loader a load puts up, nil for none. A test
@@ -105,7 +101,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         window.delegate = self
         window.contentView = AIMPSkinWindowContent(skin: skinView)
         skinView.delegate = self
-        skinView.onFrameShown = { [weak self] in self?.firstFrameShown() }  // per frame: a no-op after the first
+        skinView.onFrameShown = { [weak self] in  // per frame: a no-op after the first, but for the style
+            self?.firstFrameShown()
+            if self?.surfaceStyleAwaitsFrame == true { self?.updateSurfaceStyle() }
+        }
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
         // The Lyrics window's Search Online turned on or off forgets the answers: the skin asks again.
         lyricsObserver = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil,
@@ -143,7 +142,13 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private func makeRuntime(_ skin: AIMPSkin, url: URL) -> AIMPSkinRuntime {
         let runtime = AIMPSkinRuntime(skin: skin, player: currentPlayer(),
                                       records: store.skin(url.deletingPathExtension().lastPathComponent))
-        runtime.onStateChange = { [weak self] in self?.updateCompanionVisibility() }
+        runtime.onStateChange = { [weak self] in
+            guard let self else { return }
+            self.updateCompanionVisibility()
+            // A script that switches the skin's theme (Soot's light and dark) changes its colour links
+            // with no load: the next frame reads the style again.
+            if self.runtime?.state.script.resourceLinks != self.surfaceStyleLinks { self.surfaceStyleAwaitsFrame = true }
+        }
         runtime.refreshPlayer = { [weak self] in self?.refreshHostState() }
         // The meters run with the skin's clock: playing, and on screen.
         runtime.onClockChange = { [weak self] running in
@@ -235,6 +240,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
             || WindowManager.shared.isEqualizerVisible || isHeldByMiniPlayer(equalizerWindow)
         swapRuntime(to: shown)
+        surfaceStyleAwaitsFrame = true
+        // No skin draws no frame: the style is the neutral one now.
+        if shown == nil { updateSurfaceStyle() }
         let nativeOpens = carry(carried)
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
         // another equalizer panel is the skin's own keys' to show, and NullPlayer's window stays
@@ -253,6 +261,23 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
             WindowManager.shared.showEqualizer()
         }
+    }
+
+    /// `surfaceStyle` from the skin on screen and the frame it drew (`AIMPSkinPalette`), posted when it
+    /// changes, as Sonique's and Audion's are. Read once a skin's frame shows, and again at the frame
+    /// after its theme's colour links move.
+    private func updateSurfaceStyle() {
+        surfaceStyleAwaitsFrame = false
+        surfaceStyleLinks = runtime?.state.script.resourceLinks
+        let style = runtime.map { AIMPSkinPalette.surfaceStyle(for: $0.flow, drawn: skinView.drawnFrame) }
+            ?? Self.unskinnedSurfaceStyle
+        guard style != surfaceStyle else { return }
+        surfaceStyle = style
+        // The library browser over lists that name no colours wears the same.
+        libraryHost.fallbackStyle = style
+        skinView.reportLibraryArea()
+        forms.reportLibraryAreas()
+        NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
     }
 
     /// The loader while a skin's first frame is pending; released by `onFrameShown`.

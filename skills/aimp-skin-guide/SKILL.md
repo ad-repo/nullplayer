@@ -161,11 +161,17 @@ Outside AIMP's folders the branch adds only what the family cannot run without: 
 `WindowManager`'s branches gated on `controllerFamily == .aimp` (docking, raise order, Snap To
 Default). The playlist and library route through the shared `SkinSurfaceRouter`, with no AIMP hook.
 
+NullPlayer's own windows (EQ, Lyrics, the analyzers, a playlist or library the skin does not draw)
+wear the skin's colours through the shared seam, as Sonique's and Audion's do: `AIMPSkinPalette`
+reads the skin's list colours and the commonest colour the frame on screen shows over its playlist
+(`SkinnedSurfaceStyle.dominantColor`: Glass_AIMP's blue panel behind a clear list), and the controller
+posts `.hostedSurfaceStyleDidChange` when the style changes: at a skin's first frame, and at the frame
+after a script repoints its theme's colour links (Soot's light and dark). A skin with no lists keeps
+`AIMPSkinPalette.neutral`, AIMP's grey with its orange accent.
+
 Shared behaviours AIMP does not run, on purpose:
 - `prepareForTermination` stays the no-op default: `AIMPSkinStore` writes each form's place,
   visibility, size and the visual mode as they change, so nothing is left to flush on quit;
-- no `.hostedSurfaceStyleDidChange`: AIMP's `surfaceStyle` is the constant unskinned style, so the
-  `[.wmp, .winampModern]` guard in `AuxiliarySurfaceWindow` costs nothing until AIMP derives one;
 - no `setUIScaleLevelForSkin`/`endSkinUIScaleLevel`: no AIMP skin sets the UI Size;
 - the video and ProjectM calls `.wal`/`.wmz` skin buttons make: AIMP has no video surface. Its library
   key is an indirect `togglePlexBrowser` call: it opens `toggleMediaLibrary`, which calls

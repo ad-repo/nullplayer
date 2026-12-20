@@ -9,15 +9,15 @@ import AppKit
 /// The one browser moves into whichever on-screen view reports a library area (the skin's library
 /// window, the deck's lists, a docked library site) and leaves a view that stops reporting one. It
 /// wears the skin's list colours (`AIMPSkinControl.Library`), through `SkinnedSurfaceStyle`'s
-/// legibility rules; a skin that names none gets AIMP mode's own neutral style.
+/// legibility rules; what its lists leave out comes from the skin's palette (`AIMPSkinPalette`).
 @MainActor
 final class AIMPSkinLibraryHost {
     private var surface: EmbeddedLibraryBrowserSurface?
     /// The view the browser is in now.
     private weak var holder: AIMPSkinMainView?
     private var style: SkinnedSurfaceStyle?
-    /// The style for a skin whose lists name no colours.
-    private let fallbackStyle: SkinnedSurfaceStyle
+    /// The style for lists that name no colours: the skin's palette (`AIMPSkinPalette`).
+    var fallbackStyle: SkinnedSurfaceStyle
 
     init(fallbackStyle: SkinnedSurfaceStyle) {
         self.fallbackStyle = fallbackStyle

@@ -45,7 +45,7 @@ final class AudionFacePhase5Tests: XCTestCase {
         let red: [UInt8] = [255, 0, 0, 255], blue: [UInt8] = [0, 0, 255, 255]
         let image = try XCTUnwrap(NSBitmapImageRep(data: try WMPSkinTestSupport.encodedImage(
             width: 2, height: 2, rgba: Array([blue, red, blue, red].joined())))?.cgImage)
-        XCTAssertEqual(rgb(try XCTUnwrap(AudionFacePalette.dominantColor(of: image, in: nil))), [255, 0, 0])
+        XCTAssertEqual(rgb(try XCTUnwrap(SkinnedSurfaceStyle.dominantColor(of: image))), [255, 0, 0])
     }
 
     /// A face whose authored text is its ground's colour still gets a selection that stands off it:

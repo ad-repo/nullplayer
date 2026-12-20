@@ -148,7 +148,7 @@ the seam. The answers in use:
 - reuse the **classic** providers (`winampModern` does, by Phase-1 policy),
 - use the **nullPlayerModern** providers,
 - **your own** — the shared NullPlayer window controllers, painted in chrome derived from your skin
-  (`wmp`, 2026-09-09),
+  (`wmp`, 2026-09-09; Audion, Sonique, and AIMP from its list colours and drawn frame, `AIMPSkinPalette`),
 - **unavailable** — hide or disable the window until it has chrome of your own. A holding answer,
   not a destination: `wmp` shipped in this state for eight phases and it left the mode with no route
   to a track at all (`wmp-skin-guide`: *`.wmz` mode must offer a route to a track*).

@@ -121,7 +121,7 @@ class AuxiliarySurfaceView: NSView, WinampModernHostedSurface {
 
     @objc private func layoutChanged() { needsLayout = true; needsDisplay = true }
     @objc private func hostedSurfaceStyleDidChange() {
-        guard [.wmp, .winampModern].contains(WindowManager.shared.uiMode.controllerFamily) else { return }
+        guard [.wmp, .winampModern, .aimp].contains(WindowManager.shared.uiMode.controllerFamily) else { return }
         layoutChanged()
         paletteDidChange()
     }
