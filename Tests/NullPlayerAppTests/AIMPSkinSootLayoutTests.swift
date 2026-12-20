@@ -82,14 +82,15 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
                        CGRect(x: 80, y: 0, width: 220, height: 100), "apart, the playlist's corner between: the table alone")
     }
 
-    /// An item's `OnResize` handler stops only for an item that flips back and forth: each step of a
-    /// one-way animation, the last included, counts no flip; a size going back to the one before does.
+    /// An item's `OnResize` handler stops only for an item that flips back and forth under its own runs: each
+    /// step of a one-way animation, the last included, counts no flip; a size going back to the one before does;
+    /// a size a user or a script drew counts none, so repeated maximizes never stop it.
     func testOnlyAFlippingItemStopsRunningItsResizeHandler() {
-        func run(_ sizes: [CGFloat]) -> [Int] {
+        func run(_ sizes: [CGFloat], driven: Bool = true) -> [Int] {
             var last: (now: CGSize, before: CGSize?)?, count = 0, counts: [Int] = []
             for side in sizes {
                 let size = CGSize(width: side, height: 10)
-                count = AIMPSkinMainView.flips(after: count, from: last, to: size)
+                count = AIMPSkinMainView.flips(after: count, from: last, to: size, driven: driven)
                 last = (size, last?.now)
                 counts.append(count)
             }
@@ -101,6 +102,7 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         XCTAssertEqual(flipping, [0, 0, 1, 2, 3, 4, 5])
         XCTAssertGreaterThan(flipping.last ?? 0, AIMPSkinMainView.resizeFlipLimit, "a flip-flop stops it")
         XCTAssertEqual(run([10, 20, 10, 30]).last, 0, "moving on to a new size starts again")
+        XCTAssertEqual(run([10, 20, 10, 20, 10, 20, 10], driven: false), [0, 0, 0, 0, 0, 0, 0], "a user's flips count none")
     }
 
     /// A file's text read as a value is the number it spells, else 1 while there is any: Soot's

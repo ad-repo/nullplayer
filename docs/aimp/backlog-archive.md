@@ -1661,7 +1661,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       AIMP's 310 and T-Black's list reads `#696969`, both on the live app; reach not re-measured.
 - **A141. Row 101, Soot's quick search box** (2026-12-20, ad-repo/nullplayer#1040). Idle, the box
   is gone and only the grey "Quick search" caption shows; clicked, the light rounded box with the search
-  icon; typed, the box with the text alone and the ✕; Escape, the caption again: AIMP 5.40's states,
+  icon; typed, the box with the text alone and the ✕; Escape, the box empty and still focused with the
+  search icon: AIMP 5.40's states,
   captured live on the compact deck. Three causes: a key no click works ignored its `Accessibility`
   (`cafSearchBackground`, frame 0 the black box, where AIMP shows the empty fourth frame); the box's
   `Cancel` pin read nothing, so neither its ✕ nor its search icon showed (A139 had given it `Focused`

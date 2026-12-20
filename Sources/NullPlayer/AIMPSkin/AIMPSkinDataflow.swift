@@ -289,9 +289,11 @@ struct AIMPSkinDataflow {
         case .pointerOver(let name, let otherwise):
             // Not drawn in the window's last frame, it is under no pointer the window has: Soot's
             // compact deck shows no sort key for its all-in-one playlist (`liAioPlaylist.IsActive`),
-            // which it does not show. Where the window has no pointer (the probe, a measure), what the
-            // rest of the pin reads.
+            // which it does not show. A form's root is never drawn as an item, so it has no rect: it
+            // reads what the rest of the pin reads. Where the window has no pointer (the probe, a
+            // measure), too.
             guard let rect = host.feedback.hoverRects[name] else {
+                if skin.index.form(name) != nil { return value(otherwise, depth: depth) }
                 if case .anywhere = host.feedback.pointer { return value(otherwise, depth: depth) }
                 return 0
             }

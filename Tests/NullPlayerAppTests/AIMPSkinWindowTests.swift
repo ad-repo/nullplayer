@@ -406,7 +406,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertNil(drag.drawnBounds, "what the pointer reveals is not measured")
     }
 
-    func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsIt() throws {
+    func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsItAndKeepsTyping() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
         XCTAssertFalse(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
@@ -417,6 +417,10 @@ final class AIMPSkinWindowTests: XCTestCase {
         let editor = NSTextView()
         XCTAssertTrue(view.search.control(NSTextField(), textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
         XCTAssertEqual(view.skinState.lists.search(.playlist), "")
+        // AIMP 5.40: Escape leaves the empty box open and focused, the search icon showing.
+        XCTAssertEqual(view.skinState.lists.searchEditing, .playlist)
+        XCTAssertTrue(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
+        XCTAssertTrue(view.search.control(NSTextField(), textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))))
         XCTAssertNil(view.skinState.lists.searchEditing)
         XCTAssertFalse(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
     }

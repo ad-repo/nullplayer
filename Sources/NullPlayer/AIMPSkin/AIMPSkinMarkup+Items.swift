@@ -32,6 +32,14 @@ extension AIMPSkinItem.Layout {
         }
     }
 
+    /// Whether a script's property path is one the layout reads at run time: `isScripted`'s sizes and
+    /// margins, and the `Alignment` and `AutoHideParentSizeThreshold` `scripted` applies. Load-time
+    /// assignments to the sizes and margins stay with `isScripted` alone.
+    static func isLayoutPath(_ path: String) -> Bool {
+        let lower = path.lowercased()
+        return isScripted(lower) || lower == "alignment" || lower == "autohideparentsizethreshold"
+    }
+
     init(_ node: AIMPNode) {
         let props = node.properties
         isTabbedGroup = node["class"] == "LayoutTabbedGroup"

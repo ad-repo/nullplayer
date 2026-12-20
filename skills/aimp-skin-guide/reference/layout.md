@@ -382,7 +382,9 @@ it lost its font). A form's `Monitor.Width` and `Monitor.Height` read its screen
 `Alignment` and `AutoHideParentSizeThreshold` take what a script set, at load too (Soot's
 all-in-one mode docks its playlist's tab column `laRight` and hides it below 500 px). An item's
 `OnResize` handler runs each time a frame draws it at another size than the last, and the first
-time it is drawn (`AIMPSkinMainView.noteResized`; the probe runs each once after its first frame):
+time it is drawn (`AIMPSkinMainView.noteResized`; the probe runs each once after its first frame;
+a handler whose own runs flip its item back and forth, within half a second of each, stops after three
+flips, until the item settles on a new size):
 Soot works out the room for its large cover, its library mode and its split's flip side so. An
 item's `AlignmentMargins.<side>`
 reads as set, else as written. One set as the skin loads is
@@ -451,7 +453,7 @@ at 600 wide.
 | Control | Drawn and done |
 |---|---|
 | `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
-| `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` (and `Cancel`) a search set (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
+| `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` (and `Cancel`) a search set; Escape clears the search and keeps the empty box focused, Return ends typing, as AIMP 5.40 does (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
 | `<control link="PlaylistSearch">` (classless, `.acs3`'s legacy box) | the same search over the box; its `Focused` and `Text` pins are not indexed and read 0, whatever the search state |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `PlaylistTabs`, `TabControl` on `prvPlaylistManager`/`prvMusicLibraryManager` | one lit tab: "Playlist", "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
