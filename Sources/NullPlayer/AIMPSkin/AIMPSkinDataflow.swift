@@ -279,6 +279,8 @@ struct AIMPSkinDataflow {
             return band.map { host.player.eqGains[$0] * 100 } ?? 50
         // Before the list has been drawn, any rows count.
         case .docked(let form): return isDocked(form) ? 1 : 0
+        case .searchBox(let list, .focused): return state.lists.searchEditing == list ? 1 : 0
+        case .searchBox(let list, .text): return state.lists.search(list).isEmpty ? 0 : 1
         case .playlistScrolls:
             let rows = host.playlistIndices(matching: state.lists.playlistSearch).count
             return rows > (host.feedback.playlistRowsShown ?? 0) ? 1 : 0

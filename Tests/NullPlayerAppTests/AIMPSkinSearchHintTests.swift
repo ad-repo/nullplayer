@@ -42,4 +42,35 @@ final class AIMPSkinSearchHintTests: XCTestCase {
             return XCTFail("a hint drawn where the skin makes it transparent")
         }
     }
+
+    /// A skin's hint over its box is a commutator of the box's `Focused` and `Text` pins (Soot's
+    /// `SearchStateAIO`, `Focused or Text`): the box reads them from the search it is typing into.
+    func testASearchEditsFocusedAndTextPinsReadTheBoxState() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="300,300"/></properties>
+              <controls>
+                <control class="SearchEdit" name="Find"><properties>
+                  <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+              </controls>
+            </item></items></layout>
+            """),
+        ]))
+        let names = skin.index.names
+        XCTAssertEqual(AIMPSkinSource("Find", "Focused", names: names), .searchBox(.playlist, .focused))
+        XCTAssertEqual(AIMPSkinSource("Find", "Text", names: names), .searchBox(.playlist, .text))
+        var state = AIMPSkinState()
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value(.searchBox(.playlist, .focused)), 0)
+        state.lists.searchEditing = .playlist
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state).value(.searchBox(.playlist, .focused)), 1,
+                       "typing into the box")
+        state.lists.searchEditing = nil
+        state.lists.playlistSearch = "funk"
+        let typed = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
+        XCTAssertEqual(typed.value(.searchBox(.playlist, .text)), 1, "a search set")
+        XCTAssertEqual(typed.value(.searchBox(.playlist, .focused)), 0)
+    }
 }

@@ -22,6 +22,13 @@ extension AIMPSkinIndex {
         // pointer is over `LayoutSplitView3`): read only from the forms, it read as always under it.
         hoverSources = Set((nodes + schemaNodes).filter { $0.tag == "link" && $0["SourcePin"] == "IsActive" }
             .compactMap { $0["Source"] })
+        // A `SearchEdit` bound to a list's `QuickSearch`: its `Focused` and `Text` pins are the box's state.
+        names.searchBoxes = Dictionary(nodes.compactMap { node -> (String, AIMPSkinList)? in
+            guard node["class"] == "SearchEdit", let name = node["name"],
+                  let source = node.descendants().first(where: { $0.tag == "link" && $0["SourcePin"] == "QuickSearch" })?["Source"],
+                  let list = AIMPSkinList(rawValue: source) else { return nil }
+            return (name, list)
+        }, uniquingKeysWith: { first, _ in first })
         for node in nodes + schemaNodes {
             let text = node.tag == "property" && node["name"] == "Expression" ? node["value"] : node["Expression"]
             if let text { names.compile(text) }

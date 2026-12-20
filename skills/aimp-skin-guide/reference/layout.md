@@ -431,7 +431,7 @@ at 600 wide.
 | Control | Drawn and done |
 |---|---|
 | `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
-| `SearchEdit` on `Playlist.QuickSearch`, `link="PlaylistSearch"` | the search over the box; a click types into a field over it; rows hold every word |
+| `SearchEdit` on `Playlist.QuickSearch`, `link="PlaylistSearch"` | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` a search set (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds) |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `PlaylistTabs`, `TabControl` on `prvPlaylistManager`/`prvMusicLibraryManager` | one lit tab: "Playlist", "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
 | `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |

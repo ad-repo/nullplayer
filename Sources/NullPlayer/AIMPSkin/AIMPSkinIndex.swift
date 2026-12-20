@@ -101,6 +101,8 @@ struct AIMPSkinIndex: Sendable {
             return rejectedExpressions.contains(text) ? nil : AIMPSkinExpression(text)
         }
         var groups: Set<String> = []
+        /// Each `SearchEdit` control's name, by the list its `QuickSearch` is bound to.
+        var searchBoxes: [String: AIMPSkinList] = [:]
         /// Every form's items, and the companions: a companion's switches read and set the main
         /// form's, and the reverse.
         var items: Set<String> = []

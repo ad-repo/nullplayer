@@ -27,15 +27,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     where AIMP has (125,125,125) and (235,235,235), in the 2026-12-11 pairing's capture and live
     alike. Reach not measured. **Done when** a `SearchEdit` whose `Color` is `clrNone` draws no fill,
     checked on Soot against that capture (the placeholder text is A132).
-142. **Soot's typed quick search is drawn over its "Quick search" caption** (PR #1027 UI regression,
-    2026-12-16, `b3067cb9`). Click the box (`cpfSearchEdit`, 10,650 165x40), type "funk": the list
-    narrows to one row as it should, but the box reads "funk" over the caption's "…ick search" (the
-    window's field over the deck's painted caption, a capture 1.5 s after typing). The layout gives
-    the box no text while `searchEditing` is the playlist (`AIMPSkinLayout+Controls`, `.search`), so
-    either the flag is not set while the field types or the painted frame is not redrawn; not traced.
-    Escape clears it and the caption is right again. Not S2-9's (that change touches only
-    `setSearch`'s selection). **Done when** the box shows only the typed text while typing, captured
-    on Soot.
 82. **Soot opens in its light scheme in AIMP, dark in NullPlayer.** The whole window: AIMP's is
     light grey and white, NullPlayer's near black. Soot is one of the 18 skins with a settings page;
     which setting picks the scheme, and its default, is unread.

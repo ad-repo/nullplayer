@@ -8,6 +8,9 @@ import Foundation
 indirect enum AIMPSkinSource: Sendable, Equatable {
     /// A tabbed group's page (`ActivePage`).
     case page(group: String)
+    /// A quick search box's state (a `SearchEdit`'s `Focused`: being typed into; `Text`: a search is
+    /// set). A skin's hint over the box shows while neither holds (Soot's `SearchStateAIO`).
+    case searchBox(AIMPSkinList, SearchPin)
     /// `IsActive`: whether the pointer is over a named item or control as last drawn; where the
     /// window has no pointer or has not drawn it (the probe), what the rest of the pin reads.
     case pointerOver(String, otherwise: AIMPSkinSource)
@@ -48,6 +51,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     case equalizerBand(aimp: Int)
 
     enum TablePin: Sendable { case count, duration, size }
+    enum SearchPin: Sendable { case focused, text }
 
     /// A player pin, as `AIMPSkinHostState.value(_:)` reads it.
     enum PlayerPin: Sendable, Equatable {
@@ -207,6 +211,13 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case "StayOnTop": return .value(0)
             case "Docked": return .docked(source)
             default: return .item(source)
+            }
+        }
+        if let list = names.searchBoxes[source] {
+            switch pin.lowercased() {
+            case "focused": return .searchBox(list, .focused)
+            case "text": return .searchBox(list, .text)
+            default: break
             }
         }
         switch (source, pin) {
