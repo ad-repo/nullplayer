@@ -82,20 +82,24 @@ final class AIMPStaticDemandTests: XCTestCase {
     }
 
     /// A form the skin opens no window for is answered where NullPlayer's own window serves it (a
-    /// library form, by its lists: NullPlayer's library window), and not where none does (lyrics).
+    /// library form, by its lists: NullPlayer's library window; a lyrics form: its Lyrics window), and
+    /// not where none does (quick file info).
     func testAFormNullPlayersWindowServesIsAnswered() throws {
         let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
         let library = #"<layout><items><item name="Lists"/></items><controls><control name="Table" link="MLTable"/></controls></layout>"#
         let lyrics = #"<layout><items><item name="Words"/></items></layout>"#
-        let schema = #"<schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/><form name="LyricsForm" master="AIMPMainForm"/></forms></schema>"#
+        let card = #"<layout><items><item name="Card"/></items></layout>"#
+        let schema = #"<schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/><form name="LyricsForm" master="AIMPMainForm"/><form name="QFIForm" master="AIMPMainForm"/></forms></schema>"#
         let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema),
-                                                                       ("MusicLibraryFrame.xml", library), ("LyricsForm.xml", lyrics)]))
+                                                                       ("MusicLibraryFrame.xml", library), ("LyricsForm.xml", lyrics),
+                                                                       ("QFIForm.xml", card)]))
         var rows: [Row] = []
         Self.features(of: skin) { rows.append($0) }
         XCTAssertEqual(Set(rows.filter { $0.kind == "form" }),
                        [Row(kind: "form", feature: "aimpmainform", implemented: "yes"),
                         Row(kind: "form", feature: "musiclibraryframe", implemented: "yes"),
-                        Row(kind: "form", feature: "lyricsform", implemented: "no")])
+                        Row(kind: "form", feature: "lyricsform", implemented: "yes"),
+                        Row(kind: "form", feature: "qfiform", implemented: "no")])
     }
 
     /// A script's `FindObject('prvEqualizer')` is the script bridge's equalizer object, answered; a

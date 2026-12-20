@@ -173,6 +173,19 @@ struct AIMPSkinIndex: Sendable {
         }
         return forms.values.contains(where: draws)
     }
+    /// Whether a display or provider reads the playing track's lyrics (`AIMPSkinSource.lyrics`). A skin
+    /// that reads none never has them looked up, which for a server track is a request.
+    var showsLiveLyrics: Bool {
+        func reads(_ bindings: AIMPSkinBindings) -> Bool {
+            bindings.links.contains { if case .lyrics = $0.read { true } else { false } }
+        }
+        // An item's own bindings count too: a layout item's `Visibility` can read the lyrics with no control behind it.
+        func readsItem(_ item: AIMPSkinItem) -> Bool {
+            reads(item.bindings) || item.items.contains(where: readsItem)
+        }
+        return controls.contains { reads($0.bindings) } || providers.values.contains { reads($0.bindings) }
+            || forms.values.contains(where: readsItem)
+    }
     /// Controls a script restyled, read again once per set of properties (`control(_:restyledBy:)`):
     /// a theme a script picked stays picked frame after frame (Unsquareable's light theme), and is
     /// read once, not every frame.

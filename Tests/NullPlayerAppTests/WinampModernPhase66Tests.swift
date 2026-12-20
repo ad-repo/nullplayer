@@ -294,6 +294,43 @@ final class WinampModernPhase66Tests: XCTestCase {
         XCTAssertEqual(actions.first?.1, "radiohead creep lyrics")
     }
 
+    // MARK: - A lyrics search opens the Lyrics window (#1084)
+
+    /// Big Bento Modern's lyrics finder and its `INET|LYRICS` tools button, both branches: the terms
+    /// `browser_search` sends, and the address `navigateUrl` takes.
+    func testALyricsSearchIsKnownByItsLastWord() {
+        typealias Policy = WinampModernWebNavigationPolicy
+        XCTAssertTrue(Policy.isLyricsSearch(terms: "Some%20Artist A%20Title lyrics"))
+        XCTAssertTrue(Policy.isLyricsSearch(terms: "  lyrics"), "nothing playing: still the lyrics button")
+        XCTAssertTrue(Policy.isLyricsSearch(address: "www.google.com/search?q=AC%2FDC Back%20in%20Black lyrics"))
+        XCTAssertTrue(Policy.isLyricsSearch(address: "www.bing.com/search?q=Bjork+Joga+Lyrics&form=x"))
+        XCTAssertFalse(Policy.isLyricsSearch(terms: "Lyrics Born Callin Out"), "an artist named Lyrics…")
+        XCTAssertFalse(Policy.isLyricsSearch(address: "www.youtube.com/results?search_query=a b lyrics"), "not a q search")
+        XCTAssertFalse(Policy.isLyricsSearch(address: "https://example.com/lyrics"))
+        XCTAssertFalse(Policy.isLyricsSearch(address: "https://example.com/search?q=Radiohead lyrics"), "not a search engine")
+        XCTAssertFalse(Policy.isLyricsSearch(address: "https://www.google.com/search?q=lyr%2569cs"), "the q is read once: lyr%69cs is not lyrics")
+        XCTAssertFalse(Policy.isLyricsSearch(terms: "lyr%2569cs"), "terms are decoded once")
+    }
+
+    func testALyricsSearchOpensTheLyricsWindowOnEveryRoute() throws {
+        let (loaded, runtime) = try makeSkin()
+        let target = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "sui.content").first)
+        var opened = 0, web: [String] = []
+        runtime.hooks.lyricsRequested = { opened += 1 }
+        runtime.hooks.globalNavigationRequested = { web.append($1) }
+        runtime.hooks.actionRequested = { web.append($1 ?? "") }
+        let system = MakiObjectReference(.system)
+        for address in ["www.google.com/search?q=Radiohead Creep lyrics", "www.google.com/search?q=Radiohead Creep"] {
+            _ = try runtime.invoke(method: "navigateurl", on: system, arguments: [.string(address)], program: Self.makeProgram())
+        }
+        _ = try runtime.invoke(method: "sendaction", on: MakiObjectReference(.gui(target.stableID)),
+                               arguments: [.string("browser_search"), .string("Radiohead Creep lyrics"),
+                                           .integer(0), .integer(0), .integer(0), .integer(0)],
+                               program: Self.makeProgram())
+        XCTAssertEqual(opened, 2)
+        XCTAssertEqual(web, ["www.google.com/search?q=Radiohead Creep"], "any other search still goes to the web")
+    }
+
     // MARK: - `ML_SendTo`
 
     /// Winamp's Send To menu is built from installed plugins; NullPlayer publishes no targets, so the

@@ -389,13 +389,27 @@ struct AIMPSkinCanvas {
         // Right-aligned against `alignBox` where given (a button's caption, drawn unclipped), else the clip.
         let edge = rightAligned ? alignBox ?? clip : nil
         var place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
-        if overflow == .ellipsize, let room = place.room, width > room {
-            let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
-            // Where not even the dots fit, the dots, cut by the clip: AIMP 5.40 draws Chroma's
-            // narrowest display as ". .".
-            line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
-            width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-            place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
+        if overflow == .ellipsize, let room = place.room {
+            // Fitted on its ink: a trailing space (SocueLyricSkin's `%time(MS;:;) `) draws nothing.
+            let ink = width - CGFloat(CTLineGetTrailingWhitespaceWidth(line))
+            if ink <= room, width > room, box != nil || edge != nil {
+                // Centred or right-aligned on the ink where only the trailing space overflows: placed by
+                // its padded width, its first letters fell outside the clip.
+                place = Self.placement(width: ink, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
+            }
+            if ink > room, box == nil, edge == nil, let clip, ink <= clip.width {
+                // Ink that fits its box but not past the text's inset moves left into the inset rather
+                // than losing letters: SocueLyricSkin's elapsed time, 32 px in a 35-px box, read "00:..."
+                // (AIMP 5.40 sets it about 3.5 px further left than the inset does, the 2026-12-11 pairing).
+                place.x = clip.maxX - ink
+            } else if ink > room {
+                let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
+                // Where not even the dots fit, the dots, cut by the clip: AIMP 5.40 draws Chroma's
+                // narrowest display as ". .".
+                line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
+                width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+                place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
+            }
         }
         var x = place.x
         let baseline = point.y + (CTFontGetAscent(ctFont) - CTFontGetDescent(ctFont)) / 2

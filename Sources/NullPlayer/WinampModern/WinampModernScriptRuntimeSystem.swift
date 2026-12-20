@@ -703,11 +703,15 @@ extension WinampModernScriptRuntime {
         // which resolves it through `WinampModernWebNavigationPolicy` (HTTP/HTTPS with a real host,
         // nothing else) and asks the user before the external one leaves the app (B40).
         table.add("navigateurl", 1) { runtime, call in
-            runtime.hooks.globalNavigationRequested?(.defaultBrowser, call.arguments[0].stringValue)
+            let address = call.arguments[0].stringValue
+            if runtime.opensLyricsSearch(action: "navigateurl", parameter: address) { return .null }
+            runtime.hooks.globalNavigationRequested?(.defaultBrowser, address)
             return .null
         }
         table.add("navigateurlbrowser", 1) { runtime, call in
-            runtime.hooks.globalNavigationRequested?(.internalBrowser, call.arguments[0].stringValue)
+            let address = call.arguments[0].stringValue
+            if runtime.opensLyricsSearch(action: "navigateurlbrowser", parameter: address) { return .null }
+            runtime.hooks.globalNavigationRequested?(.internalBrowser, address)
             return .null
         }
         // The skin's own copy commands — Defix's playlist "Copy … to clipboard" items, the

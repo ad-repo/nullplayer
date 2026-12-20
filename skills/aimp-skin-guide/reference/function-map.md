@@ -231,7 +231,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvPlayerState.OnTrackFinished` | 36 (38) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvPlayerState.TrackBuffering` | 31 (237) | — | gap | unverified |  |
 | provider | `prvSystemTime.Flashing` | 27 (36) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
-| provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | — | gap | unverified |  |
+| provider | `prvPlayingFileInfo.LiveLyrics` | 24 (77) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvBalance` | 22 (32) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvEnhancer.Progress` | 21 (33) | WOW effect's WOW level (`WMPWOWController.setMenuLevel`) | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); Kenwood KX-800's ENHANCER knob sets `[AIMPSoundOut.DSP] Enhancer` in AIMP 5.40 |
 | provider | `prvSpeed.Progress` | 21 (29) | speed, read 0–100 | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
@@ -381,14 +381,14 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `qfi` | 434 (434) | — | gap | unverified | AIMP's quick file info card |
 | form | `traycontrol` | 434 (434) | the Mini Player, in the deck's place (`AIMPSkinMainWindowController.showMiniPlayer`) | mapped | unverified | shown by Minimize, the tray toggle and the context menu (ad-repo/nullplayer#1050) |
 | form | `traycontrolflow` | 212 (212) | the Mini Player's child, beside it while the pointer is over it or pinned (`AIMPSkinFormWindowMaterializer.update`) | mapped | seen 5.40 | Red House's floating bar (ad-repo/nullplayer#1050) |
-| form | `lyricsframe` | 114 (114) | — | gap | unverified | lyrics window |
+| form | `lyricsframe` | 114 (114) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
 | form | `contextmenu` | 60 (60) | — | won't | unverified | a skinned context menu; NullPlayer's menus are the system's |
 | form | `infoframe` | 25 (25) | — | gap | unverified |  |
 | form | `infoboxwindow` | 19 (19) | — | gap | unverified | answered elsewhere in 1 skins |
 | form | `tcfh` | 8 (8) | — | gap | unverified |  |
 | form | `tcfv` | 7 (7) | — | gap | unverified |  |
-| form | `lyrics` | 5 (5) | — | gap | unverified | lyrics window |
-| form | `lyricswindow` | 2 (2) | — | gap | unverified | lyrics window |
+| form | `lyrics` | 5 (5) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
+| form | `lyricswindow` | 2 (2) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
 | form | `menu` | 2 (2) | — | gap | unverified |  |
 | form | `newform` | 2 (2) | — | gap | unverified | answered elsewhere in 7 skins |
 | form | `newform1` | 2 (2) | — | gap | unverified | answered elsewhere in 3 skins |
@@ -402,11 +402,11 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `customqfi` | 1 (1) | — | gap | unverified |  |
 | form | `dual_infoframe` | 1 (1) | — | gap | unverified |  |
 | form | `eko` | 1 (1) | — | gap | unverified |  |
-| form | `fulllyricswindow` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `fulllyricswindow` | 1 (1) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
 | form | `info1window` | 1 (1) | — | gap | unverified |  |
 | form | `info2window` | 1 (1) | — | gap | unverified |  |
 | form | `infobox` | 1 (1) | — | gap | unverified |  |
-| form | `lyricstry` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `lyricstry` | 1 (1) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
 | form | `menegeroftabs` | 1 (1) | — | gap | unverified |  |
 | form | `mineqfi` | 1 (1) | — | gap | unverified |  |
 | form | `qfi_artwindow` | 1 (1) | — | gap | unverified |  |
@@ -437,7 +437,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | form | `traycontrolvertical` | 1 (1) | — | gap | unverified | the tray mini player |
 | form | `traycoverflow` | 1 (1) | — | gap | unverified |  |
 | form | `traydisplay` | 1 (1) | — | gap | unverified |  |
-| form | `traylyricswindow` | 1 (1) | — | gap | unverified | lyrics window |
+| form | `traylyricswindow` | 1 (1) | NullPlayer's Lyrics window (`AIMPFormRole.windowStand`) | mapped | unverified | its key opens and closes the Lyrics window; a form docked in the deck (Telos) is the deck's |
 | form | `traypl` | 1 (1) | — | gap | unverified |  |
 | form | `traysettingsframe` | 1 (1) | — | gap | unverified |  |
 | form | `traysettingspectrum` | 1 (1) | — | gap | unverified |  |

@@ -18,6 +18,7 @@ to the capture before it.
 
 | ID | Item | Reach | Notes |
 |---|---|---|---|
+| A20 | A face that names Osaka makes macOS offer to download it | PP, Bull, Vertical for Audion 2.0 (installed faces whose `index.json` names Osaka); the full `swift test` run | Seen 2026-12-19: after full `swift test` runs, four stacked `com.apple.FontRegistryUIAgent` dialogs read "bin needs to download the font “Osaka”. “Osaka” is 2.1 MB. Download / Skip" ("bin" is the test runner). The targeted AIMP and lyrics tests raise none. `AudionFaceFontSubstitutes` maps no Osaka (A12 lists its bitmaps among the names with no lookalike), so the face's name reaches CoreText, and Osaka is a font macOS downloads on request. **Done when** a face naming Osaka draws in a stand-in that is installed, with no download dialog, under the app and the full test run. |
 | A18 | JustApple draws nothing | JustApple (the only face) | Both `base-alpha.png` and `inactive-alpha.png` are wholly clear (alpha 0 everywhere, 211×228) while `base.png` carries the apple's own alpha; Panic's screenshot (`justapple.jpg`) shows the apple on its green streaks. The face renders 100% clear in every state, and since the whole face rectangle takes clicks it is an invisible window. Find what the 2021 conversion did to its mask (its original archive) before choosing between ignoring a wholly clear mask and rebuilding it from `base.png`'s alpha. **Done when** JustApple draws as its screenshot and no other face's render changes. |
 
 ## App integration

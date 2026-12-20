@@ -189,6 +189,9 @@ Two things to know before touching this area again:
   [reference/components/browser.md](../reference/components/browser.md) → *The four routes a skin reaches the web by*.
   This skin's Web Content page also decides internal-vs-external **itself** (`Use Default Browser to
   open links`, its own default `1`), so both routes have to work before either button is judged.
+  The lyrics button and the `INET|LYRICS` tools button no longer search: they open NullPlayer's
+  Lyrics window in the skin's frame ([browser.md](../reference/components/browser.md)); the YouTube
+  and cover buttons still go to the web.
 
 - **Everything in … → File Info Components is ticked by default, and that is the skin, not us.**
   The submenu is built from `newAttribute` registrations whose shipped default is `"1"` for every

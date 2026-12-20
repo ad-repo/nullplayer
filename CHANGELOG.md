@@ -17,6 +17,11 @@
   name on the skin's playlist tab, and the name stays while tracks are added. **Save Playlist** names
   the queue after the saved file. A queue built on the fly still shows "Default".
 - **Fixed: AIMP search box hint.** An empty AIMP search box shows "Quick search" in the skin's own colour and alignment (Urania centres it), and shows none where the skin makes it transparent (Soot, Liada).
+- An AIMP display's text of several lines draws each line, not one cut line, and a cover-art display
+  does the `Action` its skin gives it (#1088).
+- An AIMP skin's time reads in full where its box was sized for its font: Microsoft YaHei (微软雅黑),
+  which the Mac lacks, is drawn in Heiti SC at YaHei's size, and text that fits its box is no longer cut
+  to "..." by the text's inset or a trailing space (SocueLyricSkin's elapsed time read "00:...") (#1088).
 
 ### Sound Effects
 
@@ -34,6 +39,10 @@
   tags. Timed lyrics follow the music, the sung line bright and centred, word by word where the file
   has word timings. Right-click for **Search Online (LRCLIB)**, off until turned on, and **Save
   Lyrics to File**, which never replaces an existing `.lrc` (#1084).
+- **Skins show lyrics too.** Big Bento Modern's lyrics buttons open the Lyrics window in the skin's
+  frame instead of searching the web. An AIMP skin's lyrics key opens and closes the Lyrics window, and
+  its own lyrics displays show the playing track's lyrics, such as SocueLyricSkin's lyrics page (its
+  cover opens it) (#1088).
 
 ### Visualizations
 

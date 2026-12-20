@@ -212,6 +212,7 @@ final class AIMPSkinAudioEngineHost {
         player.libraryVisible = WindowManager.shared.isMediaLibraryVisible
         player.equalizerVisible = WindowManager.shared.isEqualizerVisible
         player.visualizationVisible = WindowManager.shared.isSpectrumVisible
+        player.lyricsVisible = WindowManager.shared.isLyricsVisible
         player.otherValues = otherValues
         player.tracksStarted = tracksStarted
         player.tracksFinished = tracksFinished
@@ -368,6 +369,7 @@ final class AIMPSkinAudioEngineHost {
         case .mainShowMusicLibrary, .musicLibraryShow: WindowManager.shared.toggleMediaLibrary()
         case .equalizerShow, .mainShowEqualizer: WindowManager.shared.toggleEqualizer()
         case .visualizationShow: WindowManager.shared.toggleSpectrum()
+        case .lyricsShow: WindowManager.shared.toggleLyrics()
         case .playableFileShowFileInfoAtCursor, .playlistFocusedItemShowQTE, .playableFileShowQTE:
             showFileInfo?(window)
         // The playing file: its tags (when the library has it), its folder, it or its tags copied.

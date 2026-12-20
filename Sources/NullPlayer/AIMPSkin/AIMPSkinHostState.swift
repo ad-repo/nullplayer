@@ -229,6 +229,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var tracksFinished = 0
     var equalizerVisible = false
     var visualizationVisible = false
+    var lyricsVisible = false
     /// The equalizer: each NullPlayer band's gain and the preamp, 0…1 over −12…+12 dB. AIMP's band
     /// sliders are spread over the bands (`eqBand`).
     var eqGains = Array(repeating: 0.5, count: 10)
@@ -252,6 +253,20 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// The playing track's waveform, its peaks in columns (`AIMPSkinMainWindowController`); empty
     /// while it is worked out, or for a stream.
     var waveform: [UInt16] = []
+    /// The playing track's lyrics (NullPlayer's `LyricsProvider`), a line to a line, and the timed line
+    /// sung now: empty with none, before a timed track's first line, and for untimed lyrics' line.
+    /// Looked up only for a skin that shows them (`AIMPSkinIndex.showsLiveLyrics`).
+    var lyrics = ""
+    var lyricsLine = ""
+    /// A hash of both, set with them when the snapshot is taken, so a signature reads it without hashing the text.
+    var lyricsKey = 0
+
+    func lyricsText(for pin: AIMPSkinSource.LyricsPin) -> String {
+        switch pin {
+        case .all: lyrics
+        case .currentLine: lyricsLine
+        }
+    }
     /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
     var playlist = Playlist()
     var playlistIndex = -1

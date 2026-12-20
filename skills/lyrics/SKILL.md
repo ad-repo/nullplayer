@@ -60,6 +60,29 @@ Writes the shown lyrics as LRC beside a local, non-cue track, only when its fold
 `.lrc` is there, with `.withoutOverwriting`, so a user's own `.lrc` is never replaced. The audio file
 is untouched.
 
+## In skins
+
+- **`.wal`: a skin's lyrics search opens the Lyrics window.** Big Bento Modern's lyrics finder
+  (`lyricfinder`, `fileinfo_lyrics_finder.maki`) and its `INET|LYRICS` tools button build
+  `<artist> <title> lyrics` and send it by `System.navigateUrl("www.google.com/search?q=…")` or, with
+  the skin's *Use Default Browser* off, `sendAction("browser_search", …)`. The script runtime catches
+  either (`WinampModernWebNavigationPolicy.isLyricsSearch`: last word "lyrics"; for an address, a
+  Google, Bing or DuckDuckGo search's `q`) before the skin's own reader can answer, and calls `hooks.lyricsRequested`, which shows the
+  window hosted in the skin's frame. Unset (the headless harness), the search goes to the web as
+  before. Any other search (YouTube, album cover) still does.
+- **AIMP: the skin's lyrics form is NullPlayer's window.** A form whose name holds `Lyrics`
+  (`LyricsFrame` in 114 skins) is a `WindowStand` (`AIMPFormRole`): a key on its `Visible` toggles the
+  Lyrics window (`AIMPAction.lyricsShow`, traced as `LyricsFrame.Visible`) and lights while it is open
+  (`AIMPSkinPlayerSnapshot.lyricsVisible`). One docked in the deck (Telos's `LyricsForm`) stays the
+  deck's to show.
+- **AIMP: the skin's lyrics displays show the lyrics.** `prvPlayingFileInfo.LiveLyrics` is the whole
+  text, a line to a line; `LiveLyricsCurrentLine` the timed line sung now (empty for untimed lyrics);
+  each reads 1 as a number while it has text (`AIMPSkinSource.lyrics`). A display's `%v` is that text.
+  The controller looks them up (`loadLyrics`) only for a skin that reads them
+  (`AIMPSkinIndex.showsLiveLyrics`), with the cover art and waveform, and puts them in each snapshot.
+  Seen live on SocueLyricSkin (its cover opens the lyrics page). What AIMP 5.40 shows there with a
+  lyrics track is not yet captured under Wine.
+
 ## Window behaviour
 
 - Loads on `.audioTrackDidChange` while shown, and on `resume()`.

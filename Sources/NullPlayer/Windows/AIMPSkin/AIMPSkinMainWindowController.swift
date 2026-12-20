@@ -27,6 +27,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The playing track's waveform in columns, for the skin's waveform seek bars, and its loading.
     private var waveform: [UInt16] = []
     private var waveformTask: Task<Void, Never>?
+    /// The playing track's lyrics, for a skin's lyrics displays (`AIMPSkinIndex.showsLiveLyrics`), and their lookup.
+    /// Their text a line to a line and its hash are made once per track: a snapshot is taken ten times a second.
+    private var lyrics: (lyrics: Lyrics, text: String, textHash: Int)?
+    private var lyricsTask: Task<Void, Never>?
+    private var lyricsObserver: NSObjectProtocol?
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
     /// A skin can take seconds to load: the loader shows meanwhile, for at most `loadWait`.
@@ -102,6 +107,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         skinView.delegate = self
         skinView.onFrameShown = { [weak self] in self?.firstFrameShown() }  // per frame: a no-op after the first
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
+        // The Lyrics window's Search Online turned on or off forgets the answers: the skin asks again.
+        lyricsObserver = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil,
+                                                               queue: .main) { [weak self] _ in
+            self?.loadLyrics(for: WindowManager.shared.audioEngine.currentTrack)
+        }
         playlistMenu.noteReplacements = { [weak self] in self?.engineHost.noteReplacements($0) }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
@@ -295,6 +305,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         } else if waveform.isEmpty, let track = WindowManager.shared.audioEngine.currentTrack, track.id == mediaTrackID {
             loadWaveform(for: track)
         }
+        // The lyrics likewise, for a skin that shows them; `LyricsProvider` keeps them for the session.
+        loadLyrics(for: WindowManager.shared.audioEngine.currentTrack)
         // A skin shown for the first time opens centred, as AIMP opens it, before its load scripts read
         // where it is (Flo 4K works the screen's width out from its centred bar).
         if runtime?.records?.takeFirstShow() == true { skinView.centerOnScreen() }
@@ -505,6 +517,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
         player.coverArt = coverArt
         player.waveform = waveform
+        if let lyrics {
+            let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
+            player.lyrics = lyrics.text
+            player.lyricsLine = line
+            var hasher = Hasher()
+            hasher.combine(lyrics.textHash)
+            hasher.combine(line)
+            player.lyricsKey = hasher.finalize()
+        }
         return player
     }
 
@@ -530,6 +551,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         artworkTask?.cancel()
         coverArt = nil
         loadWaveform(for: track)
+        loadLyrics(for: track)
         guard let track else { return refreshHostState() }
         artworkTask = Task { [weak self] in
             let image = await TrackArtworkLoader.loadArtwork(for: track)
@@ -549,6 +571,23 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
             guard !Task.isCancelled, let self, self.mediaTrackID == track.id, snapshot.state == .ready, !snapshot.samples.isEmpty else { return }
             self.waveform = WaveformDrawing.makeColumnAmplitudes(samples: snapshot.samples, pixelWidth: 512)
+            self.refreshHostState()
+        }
+    }
+
+    /// The playing track's lyrics from NullPlayer's sources (`skills/lyrics`), only for a skin that
+    /// shows them: for a server track the lookup is a request.
+    private func loadLyrics(for track: Track?) {
+        lyricsTask?.cancel()
+        lyrics = nil
+        guard let track, runtime?.skin.index.showsLiveLyrics == true else { return }
+        lyricsTask = Task { [weak self] in
+            let found = await LyricsProvider.lyrics(for: track)
+            guard !Task.isCancelled, let self, WindowManager.shared.audioEngine.currentTrack?.id == track.id else { return }
+            self.lyrics = found.map { found in
+                let text = found.texts.joined(separator: "\n")
+                return (found, text, text.hashValue)
+            }
             self.refreshHostState()
         }
     }
@@ -599,6 +638,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         updateCompanionVisibility()
     }
 
+    deinit {
+        if let lyricsObserver { NotificationCenter.default.removeObserver(lyricsObserver) }
+    }
+
     /// The app is quitting: the skin's counters are kept, as AIMP keeps them at a clean exit.
     func prepareForTermination() { runtime?.keepCounters() }
 
@@ -616,6 +659,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         holdLoaderUntilFirstFrame(false)
         artworkTask?.cancel()
         waveformTask?.cancel()
+        lyricsTask?.cancel()
     }
 
     // MARK: - Window delegate

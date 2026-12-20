@@ -8,23 +8,25 @@ enum AIMPSkinTemplate {
     /// The most UTF-8 bytes a template's text holds: far more than any skin shows in one line.
     static let textLimit = 4_096
 
-    /// `text` cut to `textLimit` bytes, between code points.
-    static func clipped(_ text: String) -> String {
+    /// `text` cut to `limit` bytes, between code points.
+    static func clipped(_ text: String, limit: Int = textLimit) -> String {
         var bytes = 0
         let scalars = text.unicodeScalars
         let end = scalars.firstIndex { scalar in
             bytes += scalar.utf8.count
-            return bytes > textLimit
+            return bytes > limit
         } ?? scalars.endIndex
         return String(scalars[..<end])
     }
 
     /// `variables` are a text provider's inputs (`%Value1`, `%TextValue1`); `value` is the number a
-    /// display is bound to, for `%time(MS;:;)`.
-    static func format(_ template: String, host: AIMPSkinHostState, variables: [String: String] = [:], value: Double? = nil) -> String {
+    /// display is bound to, for `%time(MS;:;)`. `limit` is the most bytes the text holds: a lyrics
+    /// display's `%v` is the whole text, so it passes none.
+    static func format(_ template: String, host: AIMPSkinHostState, variables: [String: String] = [:], value: Double? = nil,
+                       limit: Int = textLimit) -> String {
         var parser = Parser(chars: Array(template), host: host,
                             variables: Dictionary(variables.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a }),
-                            value: value)
+                            value: value, limit: limit)
         return parser.text(until: [])
     }
 
@@ -81,6 +83,7 @@ enum AIMPSkinTemplate {
         let host: AIMPSkinHostState
         let variables: [String: String]
         let value: Double?
+        var limit = AIMPSkinTemplate.textLimit
         var at = 0
         /// Calls open around the one being read (`field`).
         var depth = 0
@@ -93,9 +96,9 @@ enum AIMPSkinTemplate {
                 // Past `textLimit` the rest of the template reads empty: concatenators feeding each
                 // other (`%TextValue1%TextValue1`, eight deep) would otherwise double their text at
                 // every level.
-                if out.utf8.count > AIMPSkinTemplate.textLimit {
+                if out.utf8.count > limit {
                     at = chars.count
-                    return AIMPSkinTemplate.clipped(out)
+                    return AIMPSkinTemplate.clipped(out, limit: limit)
                 }
             }
             return out
@@ -140,9 +143,8 @@ enum AIMPSkinTemplate {
             // (AIMP 5.40: `b2_01` and `C:\test` for `C:\test\b2_01.mp3`).
             case "F": return fileName
             case "D": return player.fileDirectory
-            // The display's own value as text: in the corpus a lyrics display's line
-            // (`prvPlayingFileInfo.LiveLyrics`, A4, AndroEvolution, Chroma), which NullPlayer does
-            // not have, so empty, as AIMP shows a track without lyrics.
+            // The display's own value as text: a lyrics display's passes its lyrics as a variable
+            // (`AIMPSkinDataflow.displayText`, A4, AndroEvolution, Chroma); any other reads empty.
             case "v": return ""
             case "TC": return clock
             case "DC": return host.player.today.map { Self.day.string(from: $0) } ?? ""

@@ -172,7 +172,7 @@ extension AIMPSkinLayout {
         // A text of several lines (`\n`, as Soot's caption templates write it) is as wide as its widest.
         let lines = shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         if text.sizesWidth, !text.wraps {
-            let widest = lines.map { AIMPSkinText.width(String($0), font: font, shelf: skin.fontShelf) }.max() ?? 0
+            let widest = AIMPSkinText.widestLine(shown, font: font, shelf: skin.fontShelf)
             let width = shown.isEmpty ? 0 : widest + 8 + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
             sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
             sized.size.width = width
@@ -307,7 +307,9 @@ extension AIMPSkinLayout {
         case .digits(let digits):
             return self.digits(control, digits, image: image, name: name, in: rect)
         case .equalizer(let preamp, let curve): return (.equalizer(preamp: preamp, curve: curve), [])
-        case .coverArt(let cover): return (.coverArt(cover), [])
+        // A cover that names an `Action` does it on a click, as a key does: SocueLyricSkin's swaps its
+        // playlist for its lyrics page (`MainFormLayoutContainer.Visibility`).
+        case .coverArt(let cover): return (.coverArt(cover), control.input.press.map { target(name, $0) } ?? [])
         case .glass(let blur, let tint): return (.glass(blur: blur, tint: tint), [])
         case .waveform(let background, let content):
             return (.trackWaveform(peaks: host.player.waveform, played: host.player.position, background: flow.color(background),

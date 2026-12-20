@@ -132,12 +132,9 @@ struct AIMPSkinFont: Equatable, Sendable {
     func ctFont(on shelf: AIMPSkinFonts.Shelf?) -> CTFont {
         let key = Face(name: name, height: height, emHeight: emHeight, bold: bold, shelf: shelf?.id ?? 0)
         if let made = Self.faces.withLockUnchecked({ $0[key] }) { return made }
-        let sample = Self.face(name, size: 100, bold: bold, shelf: shelf)
-        // A face the Mac stands in for (`Segoe UI` on most Macs) keeps AIMP's usual share, 0.8: its
-        // own line says nothing of the face the skin was drawn with.
-        let line = sample.found ? Self.windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100 : 1.25
+        let (family, line) = Self.family(of: name, bold: bold, shelf: shelf)
         let size = max(8, (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded())
-        let face = Self.face(name, size: size, bold: bold, shelf: shelf).font
+        let face = Self.face(family, size: size, bold: bold, shelf: shelf).font
         Self.faces.withLockUnchecked { faces in
             // Every load of a skin with fonts makes a new shelf, and a face made from one holds its
             // font data: past `faceLimit` the faces are let go and made again as drawn.
@@ -182,6 +179,24 @@ struct AIMPSkinFont: Equatable, Sendable {
         let system = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)
         return (system ?? CTFontCreateWithName(name as CFString, size, nil), false)
     }
+
+    /// The family `name` is drawn in and its line per em: the Windows face's own line when the Mac has
+    /// it; a stand-in's (below) for a face it lacks that has one; else the system face at 1.25.
+    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat) {
+        let sample = face(name, size: 100, bold: bold, shelf: shelf)
+        if sample.found { return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100) }
+        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line) }
+        return (name, 1.25)
+    }
+
+    /// Windows faces the Mac lacks and the skin does not ship, drawn in the Mac face whose widths
+    /// are nearest, sized by the Windows face's own line (its `usWinAscent` + `usWinDescent` per em).
+    /// Microsoft YaHei, which Chinese skins name in Chinese (微软雅黑), is Heiti SC (digits 0.554 em,
+    /// YaHei's about 0.56) at YaHei's 1.32: the system font in its place overflowed
+    /// SocueLyricSkin's 35-px elapsed time into "00...".
+    static let standIns: [String: (face: String, line: CGFloat)] = [
+        "微软雅黑": ("Heiti SC", 1.32), "microsoft yahei": ("Heiti SC", 1.32),
+    ]
 
     /// Families Windows ships with a bold face of their own.
     static let windowsBold: Set<String> = [

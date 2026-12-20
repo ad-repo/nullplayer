@@ -45,7 +45,7 @@ enum AIMPFormRole: Equatable {
 
     /// Which of the player's window flags a stand-in reads.
     enum OpenFlag: Equatable, Sendable {
-        case playlist, library, equalizer, visualization
+        case playlist, library, equalizer, visualization, lyrics
 
         func isOpen(in player: AIMPSkinPlayerSnapshot) -> Bool {
             switch self {
@@ -53,19 +53,21 @@ enum AIMPFormRole: Equatable {
             case .library: return player.libraryVisible
             case .equalizer: return player.equalizerVisible
             case .visualization: return player.visualizationVisible
+            case .lyrics: return player.lyricsVisible
             }
         }
     }
 
     /// The window NullPlayer keeps for the form, if it keeps one: AIMP's own windows the skin does not
-    /// draw (the playlist, library, equalizer, visualization).
+    /// draw (the playlist, library, equalizer, visualization, lyrics).
     var windowStand: WindowStand? {
         switch self {
         case .playlist: return WindowStand(opens: .playlistShow, flag: .playlist)
         case .library: return WindowStand(opens: .mainShowMusicLibrary, flag: .library)
         case .equalizer: return WindowStand(opens: .equalizerShow, flag: .equalizer)
         case .visualization: return WindowStand(opens: .visualizationShow, flag: .visualization)
-        case .main, .menu, .info, .lyrics, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other: return nil
+        case .lyrics: return WindowStand(opens: .lyricsShow, flag: .lyrics)
+        case .main, .menu, .info, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other: return nil
         }
     }
 

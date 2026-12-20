@@ -81,6 +81,44 @@ enum WinampModernWebNavigationPolicy {
         return .duckDuckGo
     }
 
+    // MARK: - A lyrics search
+
+    /// Whether `browser_search`'s terms are a lyrics search: their last word is "lyrics", as Big
+    /// Bento Modern's lyrics finder and its `INET|LYRICS` tools button write them
+    /// (`urlEncode(artist) + " " + urlEncode(title) + " lyrics"`). NullPlayer's Lyrics window answers
+    /// those instead of the web (`WinampModernScriptHooks.lyricsRequested`).
+    static func isLyricsSearch(terms: String) -> Bool {
+        endsInLyrics(terms.removingPercentEncoding ?? terms)
+    }
+
+    /// The same for an address: a search on Google, Bing or DuckDuckGo whose `q` ends in "lyrics"
+    /// (`www.google.com/search?q=… lyrics`, the buttons' `navigateUrl` branch). Any other address
+    /// keeps its route, whatever its `q`. A raw space is not a valid URL character, so it is encoded first.
+    static func isLyricsSearch(address: String) -> Bool {
+        let encoded = address.replacingOccurrences(of: " ", with: "%20")
+        guard let url = URLComponents(string: encoded.contains("://") ? encoded : "https://" + encoded),
+              let host = url.host?.lowercased(),
+              ["google.com", "bing.com", "duckduckgo.com"].contains(where: { host == $0 || host == "www." + $0 }),
+              url.path == "/search" || url.path == "/",
+              // `queryItems` are decoded already: the value is read once, not again.
+              let terms = url.queryItems?.first(where: { $0.name == "q" })?.value
+        else { return false }
+        return endsInLyrics(terms)
+    }
+
+    private static func endsInLyrics(_ decoded: String) -> Bool {
+        decoded.lowercased().split { $0.isWhitespace || $0 == "+" }.last == "lyrics"
+    }
+
+    /// Whether a skin's action is a lyrics search: `browser_search` by its terms, a navigation by its address.
+    static func isLyricsSearch(action: String, parameter: String) -> Bool {
+        switch action.lowercased() {
+        case "browser_search": return isLyricsSearch(terms: parameter)
+        case "browser_navigate", "navigateurl", "navigateurlbrowser": return isLyricsSearch(address: parameter)
+        default: return false
+        }
+    }
+
     // MARK: - Consent for the external route
 
     /// Where the answer to "yes, this skin may use my browser" is kept. The configuration is already

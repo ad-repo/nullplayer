@@ -2167,6 +2167,9 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         scripts.hooks.globalNavigationRequested = { [weak self] target, address in
             self?.routeWebNavigation(target, address: address)
         }
+        // A skin's lyrics search (Big Bento Modern's lyrics finder): NullPlayer's Lyrics window, in
+        // the skin's frame (`WinampModernHostedWindows`), rather than a web search.
+        scripts.hooks.lyricsRequested = { WindowManager.shared.showLyrics() }
         let webNavigation: (WinampModernWebNavigationTarget, String) -> Void = { [weak self] target, address in
             self?.routeWebNavigation(target, address: address)
         }

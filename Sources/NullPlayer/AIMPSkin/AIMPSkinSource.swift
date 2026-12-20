@@ -35,9 +35,12 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
     /// (`AIMPVisualMode`, off until chosen, as AIMP's is). A4's placeholder icon shows while it is 0.
     case visualizationOn
     /// A text of NullPlayer's own, 0 as a number. Empty where it has none: the library's grouping
-    /// preset (its browser shows its own), the playing track's live lyrics line (Soot shows it
-    /// blurred over the cover while it is not empty; read as "0", that was always).
+    /// preset (its browser shows its own).
     case text(String)
+    /// The playing track's lyrics (`AIMPSkinPlayerSnapshot.lyrics`) as a text, 1 as a number while
+    /// there are any: Chroma shows its no-lyrics panel at `NOT Value`, and Soot its current line
+    /// blurred over the cover while it is not empty (read as "0", that was always).
+    case lyrics(LyricsPin)
     /// The queue's name, as the player's snapshot has it (`prvPlaylistManager`'s `ActivePlaylistName`):
     /// AIMP's first playlist's, "Default", until the queue is loaded or saved under a name.
     case playlistName
@@ -52,6 +55,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
 
     enum TablePin: Sendable { case count, duration, size }
     enum SearchPin: String, Sendable { case focused, text }
+
+    /// `prvPlayingFileInfo.LiveLyrics`, the whole text (Chroma's and Telos's scrolled lyrics), and
+    /// `LiveLyricsCurrentLine`, the line sung now (Soot's).
+    enum LyricsPin: Sendable { case all, currentLine }
 
     /// A player pin, as `AIMPSkinHostState.value(_:)` reads it.
     enum PlayerPin: Sendable, Equatable {
@@ -222,7 +229,9 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         // AIMP 5: skins hide their speakers and warn below 4.6 (`< 4600`, or `< 460`).
         case ("acMainAbout", "Version"): return .value(5_000)
         case ("prvMusicLibraryManager", "BackgroundTaskCount"): return .libraryScanning
-        case ("prvMusicLibraryManager", "GroupingPresets"), ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .text("")
+        case ("prvMusicLibraryManager", "GroupingPresets"): return .text("")
+        case ("prvPlayingFileInfo", "LiveLyrics"): return .lyrics(.all)
+        case ("prvPlayingFileInfo", "LiveLyricsCurrentLine"): return .lyrics(.currentLine)
         case ("prvPlaylistManager", "ActivePlaylistName"): return .playlistName
         default: break
         }

@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **179**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **180**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -14,7 +14,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 133, 143, 144, 157, 161, 177. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 143, 144, 157, 161, 177. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -99,7 +99,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
-   `LyricsFrame` 114 (`LyricsFrame.Visible` does not open NullPlayer's Lyrics window yet: `AIMPFormRole.opens` returns nil for `.lyrics`, and the Windows menu opens it separately, so this is a remaining gap; `skills/lyrics`), `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
+   `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
@@ -455,13 +455,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     above the page; a row form with two clients, one holding such a page, would be held to the
     page's width. No catalogue skin shows it (gate m31: no width change); fix with a regression test
     when a case can be checked against AIMP 5.40.
-133. **A display sized to its lines draws a text of several as one** (left by the Soot settings fix,
-    2026-12-16). A display that sizes its height to its text and does not wrap is measured by its
-    text's lines (`AIMPSkinLayout+Controls`: the widest line, one line's height each), as Soot's hidden
-    caption templates need; the painter draws its text on one line (`AIMPSkinPainter+Controls`), so a
-    tag that holds a line break (a comment, lyrics) gets a box taller and narrower than what is drawn.
-    Reach not measured; no gate skin shows one. **Done when** AIMP 5.40 is seen drawing such a tag in
-    such a display, and NullPlayer measures and paints it the same, through one inset rule.
 42. **A skin script can open the native file/URL dialogs or reveal the playing track in Finder
     without a fresh user action** (CodeRabbit round 9 advisory (a), 2026-11-30), where quit and
     clipboard writes need one ((c), a superseded load's error, closed as A48; (b) is row 148). Not
@@ -489,6 +482,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P4 — users never see it: code quality, tests, tooling
 
+179. **The skin's lyrics observer outlives UI teardown** (CodeRabbit's second pass on #1089,
+    2026-12-19, not acted on in that PR's one review round). `AIMPSkinMainWindowController` removes its
+    `LyricsProvider.answersForgotten` observer only in `deinit`; `ModeDependentWindow`'s contract asks
+    observers to go in `prepareForUITeardown()`, as deinit can be delayed. Between the two, Search
+    Online toggled in the Lyrics window runs `loadLyrics` on the torn-down controller and starts a
+    lookup after teardown cancelled the last one. Not seen to misbehave. **Done when** teardown removes
+    the observer and clears it, `deinit` keeping the removal as a fallback.
 16. **Structural findings from review round 3** (deferred by the owner, listed in the
     AIMP PR's description): the window layer's frame feedback,
     clock and list interaction (A3–A8, A10); the index built from a half-built copy of itself (B1);

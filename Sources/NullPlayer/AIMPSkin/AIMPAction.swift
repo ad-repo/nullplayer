@@ -40,6 +40,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     /// The Mini Player's children (its floating bar, `TrayControlFlow`) kept shown, not only while the
     /// pointer is over it: AIMP's "Pin floating bar", which skins bind as `TrayControl.PinChildren`.
     case miniPlayerPinChildren
+    /// NullPlayer's Lyrics window, which a key bound to the skin's lyrics form's `Visible` opens
+    /// (`AIMPFormRole.windowStand`): the form itself is not drawn.
+    case lyricsShow
     /// A name NullPlayer has no counterpart for, as the skin wrote it.
     case unknown(String)
 
@@ -160,6 +163,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         // Not an action name AIMP has: `init` never reads it (no `ac`), the trace prints it.
         (.equalizerAuto, "prvEqualizer.Auto", "Automatic equalizer"),
         (.miniPlayerPinChildren, "TrayControl.PinChildren", "Pin floating bar"),
+        (.lyricsShow, "LyricsFrame.Visible", "Lyrics"),
     ]
     private static let byName = Dictionary(uniqueKeysWithValues: table.map { ($0.name, $0.action) })
     private static let entries = Dictionary(uniqueKeysWithValues: table.map { ($0.action, (name: $0.name, title: $0.title)) })
