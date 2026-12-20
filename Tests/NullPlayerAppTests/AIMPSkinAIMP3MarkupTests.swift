@@ -19,6 +19,16 @@ final class AIMPSkinAIMP3MarkupTests: XCTestCase {
         XCTAssertEqual(x([0, 126, 0], 118), 45, "no margins: the middle")
     }
 
+    /// A BMP picture stretches by its `TLC` and `TRC` columns whatever its `StretchMode`: AIMP 5.40
+    /// keeps aero_style's oval (`texture1`, `StretchMode=0`) its own width as the deck widens, so
+    /// its unanchored keys stay on it and its time clear of it.
+    func testABitmapStretchesByItsColumnsWhateverItsStretchMode() {
+        let ini = INIFile("[texture1]\nStretchMode=0\nTLC=0,0,5,0\nTRC=552,0,553,0\n[Plain]\nStretchMode=0\n")
+        let layouts = AIMPSkinAIMP3.bitmapLayouts(ini)
+        XCTAssertEqual(layouts["texture1"]?.columns, AIMPSkinImage.StretchColumns((0, 5), (552, 1)))
+        XCTAssertNil(layouts["plain"]?.columns)
+    }
+
     /// A control anchored to neither side is judged parked where its margins put it, not where a
     /// smaller item moves it: in an item narrower than its design size it still shows, while one
     /// whose margins put it left of the item is still parked (#871).
