@@ -49,9 +49,20 @@ final class AIMPSkinAIMP3SizeTests: XCTestCase {
         XCTAssertEqual(try margins("PlsRBrdr"), [0, 0, 0, 0])
     }
 
-    /// An AIMP 3.0 list is no shorter than its borders: AIMP 5.40 opens A simple series (38-px
-    /// borders) 184 tall and CLN White (150-px) 403 (row 152, ad-repo/nullplayer#1048).
+    /// An AIMP 3.0 list is no shorter than its tallest border (row 152). The synthetic deck's other
+    /// parts take 24 px and its list body 30, so a 40-px border opens it 64 tall and a 90-px one 114.
     func testTheListIsNoShorterThanItsBorders() throws {
+        let plain = try AIMPSkinTestFixtures.skin(pictures: ["PlsLBrdr", "PlsRBrdr"],
+                                                  pictureSizes: ["PlsLBrdr": (9, 40), "PlsRBrdr": (10, 40)])
+        let tall = try AIMPSkinTestFixtures.skin(pictures: ["PlsLBrdr", "PlsRBrdr"],
+                                                 pictureSizes: ["PlsLBrdr": (9, 40), "PlsRBrdr": (10, 90)])
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(plain)?.height, 64)
+        XCTAssertEqual(AIMPSkinRenderer.naturalSize(tall)?.height, 114)
+    }
+
+    /// The same rule on the corpus (ad-repo/nullplayer#1048): AIMP 5.40 opens A simple series (38-px
+    /// borders) 184 tall and CLN White (150-px) 403. Skips where those skins are not installed.
+    func testTheListIsNoShorterThanItsBordersInTheCorpus() throws {
         XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load("A simple series.acs3")), CGSize(width: 350, height: 184))
         XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load("CLN White v1.0.acs3")), CGSize(width: 360, height: 403))
     }

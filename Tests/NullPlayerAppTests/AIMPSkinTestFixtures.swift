@@ -15,10 +15,12 @@ enum AIMPSkinTestFixtures {
     /// `AllowResizeByWidth` False when `fixedWidth`; `objects` more 8x8 objects in the client, each
     /// of its `[CustomObjects]` class, if any, and `objectSettings` more lines in each one's section;
     /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names;
-    /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges.
+    /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges;
+    /// `pictureSizes` the pictures of other sizes than 8x8, by name.
     static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
-                             pictures: [String] = [], pictureSettings: String = "") throws -> AIMPSkin {
+                             pictures: [String] = [], pictureSizes: [String: (width: Int, height: Int)] = [:],
+                             pictureSettings: String = "") throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
@@ -53,6 +55,7 @@ enum AIMPSkinTestFixtures {
             "EQ.bmp": bitmap(width: 30, height: 20), "PlsBody.bmp": bitmap(width: 40, height: 30),
         ]
         for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8) }
+        for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(zlib(toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))

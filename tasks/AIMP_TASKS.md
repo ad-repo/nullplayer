@@ -122,12 +122,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
-79. **AIMP 2 (`.acs`) skins: EuphoriaLux opens taller than AIMP 5.40, and T-Black's list is a shade light**
-    (ad-repo/nullplayer#1042; left open by A134, restored 2026-12-19). EuphoriaLux v1.0 opens 347 tall at
-    1x, AIMP 5.40 310: 37 px too tall, not traced. T-Black NRJ SeReG@ v1.0.1's list paints `#7c7c7c`, its
-    `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper; not
-    traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
-    on the live app.
 153. **An AIMP 3.0 playlist's scroll bar is missing, and its arrow keys are never drawn**
     (ad-repo/nullplayer#1051, 2026-12-18). aero_style ships `PlaylistScroll_up` and
     `PlaylistScroll_down` (four frames each) beside `PlaylistScroll` and its thumb; with one entry

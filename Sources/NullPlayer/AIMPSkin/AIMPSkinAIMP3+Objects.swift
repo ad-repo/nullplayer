@@ -262,23 +262,19 @@ extension AIMPSkinAIMP3.Shape {
         // `PlaylistWallpaper` is the list's background where the skin has one (GREEX's blue, Aero
         // Style's white glass; 14 of the catalogue's AIMP 3 skins), over `BK`.
         if picture("PlaylistWallpaper") != nil { resources["Skin"] = "PlaylistWallpaper" }
-        // `PlsLBrdr` and `PlsRBrdr` frame the list and its scroll bar down each side, which AIMP 5.40
-        // keeps between them (A simple series' 9 and 10 px, Siveria's, Granatum's: row 152).
-        let left = Int(picture("PlsLBrdr")?.frameSize.width ?? 0), right = Int(picture("PlsRBrdr")?.frameSize.width ?? 0)
-        let borders = [("PlsLBrdr", left, [1, 1, 0, 1]), ("PlsRBrdr", right, [0, 1, 1, 1])].filter { $0.1 > 0 }.map { name, width, anchors in
-            var border = AIMPSkinAIMP3.Spec(name: name, placement: Self.place(anchors: anchors, margins: [0, 0, 0, 0],
-                                                                             size: CGSize(width: width, height: 0)))
-            border.type = .panel
-            border.picture = name
-            border.confined = true
-            return border
-        }
+        // The side borders frame the list and its scroll bar, which AIMP 5.40 keeps between them
+        // (A simple series' 9 and 10 px, Siveria's, Granatum's: row 152).
+        let borders = playlistBorders()
+        let left = Int(borders["PlsLBrdr"]?.frameSize.width ?? 0), right = Int(borders["PlsRBrdr"]?.frameSize.width ?? 0)
+        var specs: [AIMPSkinAIMP3.Spec] = []
+        if left > 0 { specs.append(Self.playlistBorderSpec(name: "PlsLBrdr", width: left, anchors: [1, 1, 0, 1])) }
+        if right > 0 { specs.append(Self.playlistBorderSpec(name: "PlsRBrdr", width: right, anchors: [0, 1, 1, 1])) }
         var list = AIMPSkinAIMP3.Spec(name: "Playlist", placement: Self.place(anchors: [1, 1, 1, 1], margins: [left, 0, right + bar, 0], size: .zero))
         list.type = .panel
         list.isPlaylist = true
         list.confined = true
         list.playlist = resources
-        guard bar > 0 else { return borders + [list] }
+        guard bar > 0 else { return specs + [list] }
         var scroll = AIMPSkinAIMP3.Spec(name: "PlaylistScroll",
                                         placement: Self.place(anchors: [0, 1, 1, 1], margins: [0, 0, right, 0], size: CGSize(width: bar, height: 0)))
         scroll.type = .scrollBar
@@ -286,7 +282,27 @@ extension AIMPSkinAIMP3.Shape {
         scroll.picture = "PlaylistScroll"
         scroll.links = [.init(source: "Playlist", pin: "Position", target: "Action")]
         if picture("PlaylistScroll_thumb") != nil { scroll.thumb = "PlaylistScroll_thumb" }
-        return borders + [list, scroll]
+        return specs + [list, scroll]
+    }
+
+    /// The list's side borders the skin has, by name: `PlsLBrdr` down the left, `PlsRBrdr` down the right.
+    func playlistBorders() -> [String: AIMPSkinImage] {
+        Dictionary(uniqueKeysWithValues: ["PlsLBrdr", "PlsRBrdr"].compactMap { name in picture(name).map { (name, $0) } })
+    }
+
+    /// The least height the list's site keeps for its borders: the taller of the two, nil with neither.
+    func playlistBorderHeight() -> CGFloat? {
+        playlistBorders().values.map(\.frameSize.height).max()
+    }
+
+    /// A list border: a confined panel picture `width` wide, hugging the sides its `anchors` name.
+    private static func playlistBorderSpec(name: String, width: Int, anchors: [Int]) -> AIMPSkinAIMP3.Spec {
+        var border = AIMPSkinAIMP3.Spec(name: name, placement: place(anchors: anchors, margins: [0, 0, 0, 0],
+                                                                      size: CGSize(width: width, height: 0)))
+        border.type = .panel
+        border.picture = name
+        border.confined = true
+        return border
     }
 
     /// Whether a row with the fill `key` names (`ABK`, `SBK`, `SABK`) is dark: its own fill where the
