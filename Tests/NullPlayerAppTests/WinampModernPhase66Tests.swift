@@ -307,6 +307,9 @@ final class WinampModernPhase66Tests: XCTestCase {
         XCTAssertFalse(Policy.isLyricsSearch(terms: "Lyrics Born Callin Out"), "an artist named Lyrics…")
         XCTAssertFalse(Policy.isLyricsSearch(address: "www.youtube.com/results?search_query=a b lyrics"), "not a q search")
         XCTAssertFalse(Policy.isLyricsSearch(address: "https://example.com/lyrics"))
+        XCTAssertFalse(Policy.isLyricsSearch(address: "https://example.com/search?q=Radiohead lyrics"), "not a search engine")
+        XCTAssertFalse(Policy.isLyricsSearch(address: "https://www.google.com/search?q=lyr%2569cs"), "the q is read once: lyr%69cs is not lyrics")
+        XCTAssertFalse(Policy.isLyricsSearch(terms: "lyr%2569cs"), "terms are decoded once")
     }
 
     func testALyricsSearchOpensTheLyricsWindowOnEveryRoute() throws {

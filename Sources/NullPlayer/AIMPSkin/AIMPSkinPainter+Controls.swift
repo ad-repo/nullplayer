@@ -59,12 +59,17 @@ extension AIMPSkinPainter {
             canvas.draw(canvas.lines(caption, font: font, width: rect.width), font: font, in: rect, alignment: text.alignment)
             return
         }
+        // A display sized to its text sets it past its picture's left content margin too (FLAT
+        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it).
+        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(max(0, image?.contentMargins.left ?? 0)) : 0
         // One sized to its lines draws each of them (SocueLyricSkin's and Chroma's lyrics), in the box
-        // `AIMPSkinLayout.autoSized` measured them into: the widest line 4 px in from each side, one
-        // line's height a line.
+        // `AIMPSkinLayout.autoSized` measured them into: the widest line 4 px in from each side (past
+        // the left content margin when left-aligned), one line's height a line.
         if key.role == .textDisplay, text.sizesHeight, caption.contains(where: \.isNewline) {
+            let inset = rect.insetBy(dx: AIMPSkinPolicy.multilineInset, dy: 0)
+            let box = text.alignment == nil || text.alignment == .left ? inset.offsetBy(dx: indent, dy: 0) : inset
             canvas.draw(canvas.lines(caption, font: font, width: AIMPSkinPolicy.unwrapped), font: font,
-                        in: rect.insetBy(dx: AIMPSkinPolicy.multilineInset, dy: 0), alignment: text.alignment)
+                        in: box, alignment: text.alignment)
             return
         }
         // A key's caption sits in its picture's content margins, centred unless its `Alignment` says
@@ -72,9 +77,6 @@ extension AIMPSkinPainter {
         // places its text in its box; a running line scrolls what does not fit, a display ends it in "...".
         let isButton = key.role == .button, running = key.role == .runningLine
         let box = isButton ? image.map { $0.contentMargins.inset(rect) } ?? rect : rect
-        // A display sized to its text sets it past its picture's left content margin too (FLAT
-        // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it).
-        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(max(0, image?.contentMargins.left ?? 0)) : 0
         let alignment = running ? nil : text.alignment ?? (isButton ? .center : nil)
         canvas.draw(caption, font: font, at: CGPoint(x: isButton ? box.minX : rect.minX + indent + 4, y: box.midY),
                     centeredIn: alignment == .center ? box : nil,

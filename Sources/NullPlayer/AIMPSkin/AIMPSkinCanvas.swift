@@ -392,6 +392,11 @@ struct AIMPSkinCanvas {
         if overflow == .ellipsize, let room = place.room {
             // Fitted on its ink: a trailing space (SocueLyricSkin's `%time(MS;:;) `) draws nothing.
             let ink = width - CGFloat(CTLineGetTrailingWhitespaceWidth(line))
+            if ink <= room, width > room, box != nil || edge != nil {
+                // Centred or right-aligned on the ink where only the trailing space overflows: placed by
+                // its padded width, its first letters fell outside the clip.
+                place = Self.placement(width: ink, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
+            }
             if ink > room, box == nil, edge == nil, let clip, ink <= clip.width {
                 // Ink that fits its box but not past the text's inset moves left into the inset rather
                 // than losing letters: SocueLyricSkin's elapsed time, 32 px in a 35-px box, read "00:..."

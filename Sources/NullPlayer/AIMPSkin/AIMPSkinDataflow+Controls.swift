@@ -87,7 +87,12 @@ extension AIMPSkinDataflow {
             return concatenation(inputs, template: template)
         case .number(let link, let template):
             let value = value(of: link)
-            if let template { return AIMPSkinTemplate.format(template, host: host, variables: valueVariables(of: link), value: value) }
+            if let template {
+                // A lyrics display's `%v` is the whole text: it is not cut to a display's text limit.
+                let lyrics: Bool = if case .lyrics = link.read { true } else { false }
+                return AIMPSkinTemplate.format(template, host: host, variables: valueVariables(of: link), value: value,
+                                               limit: lyrics ? .max : AIMPSkinTemplate.textLimit)
+            }
             return hostText(of: value, read: link.read)
         }
     }

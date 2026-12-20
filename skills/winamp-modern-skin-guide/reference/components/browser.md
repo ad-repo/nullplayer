@@ -138,10 +138,13 @@ Three traps live in that table, all of them measured on Big Bento Modern:
   setting and navigating its `<browser>`. The host route is therefore a **fallback**, taken only when
   no script handled the action — otherwise the same surface is loaded twice, the second time with a
   URL the skin did not choose.
-- **A lyrics search never reaches the web.** A `browser_search` whose last word is "lyrics", or an
-  address whose `q` is one (Bento's lyrics finder and `INET|LYRICS` tools button, by any route above),
-  opens NullPlayer's Lyrics window instead, caught in the script runtime before a skin's reader can
-  answer (`hooks.lyricsRequested`; `skills/lyrics` § *In skins*).
+- **A lyrics search never reaches the web.** A `browser_search` or `browser_navigate` `sendAction` whose
+  last word is "lyrics", or a `System.navigateUrl` / `navigateUrlBrowser` to Google, Bing or DuckDuckGo
+  search whose `q` ends in "lyrics" (Bento's lyrics finder and `INET|LYRICS` tools button), opens
+  NullPlayer's Lyrics window instead, caught in the script runtime before a skin's reader can answer.
+  The object form, `<browser>.navigateUrl`, is not intercepted. It needs `hooks.lyricsRequested`
+  installed; the headless harness leaves it unset and the search goes on as before
+  (`skills/lyrics` § *In skins*).
 
 The **external** route is the only place a `.wal` skin reaches `NSWorkspace`, and it is gated: the
 address is untrusted markup, so the first request raises a sheet (Open / Always Allow / Cancel)

@@ -66,8 +66,8 @@ is untouched.
   (`lyricfinder`, `fileinfo_lyrics_finder.maki`) and its `INET|LYRICS` tools button build
   `<artist> <title> lyrics` and send it by `System.navigateUrl("www.google.com/search?q=…")` or, with
   the skin's *Use Default Browser* off, `sendAction("browser_search", …)`. The script runtime catches
-  either (`WinampModernWebNavigationPolicy.isLyricsSearch`, last word "lyrics", in a `q` for an
-  address) before the skin's own reader can answer, and calls `hooks.lyricsRequested`, which shows the
+  either (`WinampModernWebNavigationPolicy.isLyricsSearch`: last word "lyrics"; for an address, a
+  Google, Bing or DuckDuckGo search's `q`) before the skin's own reader can answer, and calls `hooks.lyricsRequested`, which shows the
   window hosted in the skin's frame. Unset (the headless harness), the search goes to the web as
   before. Any other search (YouTube, album cover) still does.
 - **AIMP: the skin's lyrics form is NullPlayer's window.** A form whose name holds `Lyrics`

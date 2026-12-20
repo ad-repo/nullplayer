@@ -52,6 +52,14 @@ enum AIMPSkinText {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
+    /// How wide the widest of `text`'s lines (its own line breaks) draws in `font`, measured as
+    /// `lines` breaks it: a bold or coloured run that opens on one line and closes on a later one
+    /// carries over into that later line.
+    static func widestLine(_ text: String, font: AIMPSkinFont, shelf: AIMPSkinFonts.Shelf?) -> CGFloat {
+        lines(text, font: font, width: AIMPSkinPolicy.unwrapped, shelf: shelf)
+            .map { CGFloat(CTLineGetTypographicBounds($0, nil, nil, nil)) }.max() ?? 0
+    }
+
     /// `text` in `font`, through the markup AIMP's templates allow (Dark v1.7's title line):
     /// `[COLOR=#rrggbb]` (or `rrggbb`: Telos's, Analogue's), `[B]`, `[I]`, `[U]` and their closing
     /// tags; `[URL=…]` and `[/URL]` leave their text plain (Kantaris-Teyp's web page line). An

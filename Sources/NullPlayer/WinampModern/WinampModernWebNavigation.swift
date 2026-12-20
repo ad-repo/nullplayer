@@ -88,15 +88,26 @@ enum WinampModernWebNavigationPolicy {
     /// (`urlEncode(artist) + " " + urlEncode(title) + " lyrics"`). NullPlayer's Lyrics window answers
     /// those instead of the web (`WinampModernScriptHooks.lyricsRequested`).
     static func isLyricsSearch(terms: String) -> Bool {
-        (terms.removingPercentEncoding ?? terms).lowercased().split { $0.isWhitespace || $0 == "+" }.last == "lyrics"
+        endsInLyrics(terms.removingPercentEncoding ?? terms)
     }
 
-    /// The same for an address: its `q` is a lyrics search (`www.google.com/search?q=… lyrics`, the
-    /// buttons' `navigateUrl` branch). A raw space is not a valid URL character, so it is encoded first.
+    /// The same for an address: a search on Google, Bing or DuckDuckGo whose `q` ends in "lyrics"
+    /// (`www.google.com/search?q=… lyrics`, the buttons' `navigateUrl` branch). Any other address
+    /// keeps its route, whatever its `q`. A raw space is not a valid URL character, so it is encoded first.
     static func isLyricsSearch(address: String) -> Bool {
         let encoded = address.replacingOccurrences(of: " ", with: "%20")
-        guard let terms = URLComponents(string: encoded)?.queryItems?.first(where: { $0.name == "q" })?.value else { return false }
-        return isLyricsSearch(terms: terms)
+        guard let url = URLComponents(string: encoded.contains("://") ? encoded : "https://" + encoded),
+              let host = url.host?.lowercased(),
+              ["google.com", "bing.com", "duckduckgo.com"].contains(where: { host == $0 || host == "www." + $0 }),
+              url.path == "/search" || url.path == "/",
+              // `queryItems` are decoded already: the value is read once, not again.
+              let terms = url.queryItems?.first(where: { $0.name == "q" })?.value
+        else { return false }
+        return endsInLyrics(terms)
+    }
+
+    private static func endsInLyrics(_ decoded: String) -> Bool {
+        decoded.lowercased().split { $0.isWhitespace || $0 == "+" }.last == "lyrics"
     }
 
     /// Whether a skin's action is a lyrics search: `browser_search` by its terms, a navigation by its address.

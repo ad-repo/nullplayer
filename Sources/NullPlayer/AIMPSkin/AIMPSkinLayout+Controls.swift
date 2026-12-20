@@ -172,7 +172,7 @@ extension AIMPSkinLayout {
         // A text of several lines (`\n`, as Soot's caption templates write it) is as wide as its widest.
         let lines = shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         if text.sizesWidth, !text.wraps {
-            let widest = lines.map { AIMPSkinText.width(String($0), font: font, shelf: skin.fontShelf) }.max() ?? 0
+            let widest = AIMPSkinText.widestLine(shown, font: font, shelf: skin.fontShelf)
             let width = shown.isEmpty ? 0 : widest + 8 + CGFloat(margins.map { max(0, $0.left) + max(0, $0.right) } ?? 0)
             sized.origin.x = text.alignment == .center ? (sized.midX - width / 2).rounded() : sized.minX
             sized.size.width = width

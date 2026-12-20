@@ -8,6 +8,12 @@ enum LyricsProvider {
     private static var cache: [UUID: LyricsLookup] = [:]
     /// Bumped by `forgetAnswers()`, so a lookup that was already in flight does not cache its answer.
     private static var cacheGeneration = 0
+    /// The lookups under way, by track: a second request for a track (the Lyrics window and a skin both
+    /// ask as it plays) waits for the first rather than sending its own.
+    private static var pending: [UUID: Task<LyricsLookup, Never>] = [:]
+
+    /// Posted by `forgetAnswers()`, so whoever shows lyrics asks again.
+    static let answersForgotten = Notification.Name("LyricsProvider.answersForgotten")
 
     /// Whether a track with no lyrics of its own is looked up on lrclib.net. Off until turned on.
     static var onlineLookup: Bool {
@@ -19,12 +25,18 @@ enum LyricsProvider {
     static func forgetAnswers() {
         cacheGeneration += 1
         cache.removeAll()
+        pending.removeAll()
+        NotificationCenter.default.post(name: answersForgotten, object: nil)
     }
 
     static func lyrics(for track: Track) async -> Lyrics? {
         if let cached = cache[track.id] { return cached.lyrics }
+        if let lookup = pending[track.id] { return await lookup.value.lyrics }
         let generation = cacheGeneration
-        let answer = await resolve(track)
+        let lookup = Task { await resolve(track) }
+        pending[track.id] = lookup
+        let answer = await lookup.value
+        if pending[track.id] == lookup { pending[track.id] = nil }
         if case .failed = answer { return nil }
         guard generation == cacheGeneration else { return answer.lyrics }
         cache[track.id] = answer

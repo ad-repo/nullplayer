@@ -31,6 +31,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// Their text a line to a line and its hash are made once per track: a snapshot is taken ten times a second.
     private var lyrics: (lyrics: Lyrics, text: String, textHash: Int)?
     private var lyricsTask: Task<Void, Never>?
+    private var lyricsObserver: NSObjectProtocol?
     /// What the last waveform load for the playing track was keyed on.
     private var waveformSource: WaveformSource?
     /// A skin can take seconds to load: the loader shows meanwhile, for at most `loadWait`.
@@ -106,6 +107,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         skinView.delegate = self
         skinView.onFrameShown = { [weak self] in self?.firstFrameShown() }  // per frame: a no-op after the first
         playlistMenu.refreshRows = { [weak self] in self?.flushPendingPlaylistRefresh() }
+        // The Lyrics window's Search Online turned on or off forgets the answers: the skin asks again.
+        lyricsObserver = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil,
+                                                               queue: .main) { [weak self] _ in
+            self?.loadLyrics(for: WindowManager.shared.audioEngine.currentTrack)
+        }
         playlistMenu.noteReplacements = { [weak self] in self?.engineHost.noteReplacements($0) }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
@@ -631,6 +637,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         updateCompanionVisibility()
     }
 
+    deinit {
+        if let lyricsObserver { NotificationCenter.default.removeObserver(lyricsObserver) }
+    }
+
     /// The app is quitting: the skin's counters are kept, as AIMP keeps them at a clean exit.
     func prepareForTermination() { runtime?.keepCounters() }
 
@@ -648,6 +658,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         holdLoaderUntilFirstFrame(false)
         artworkTask?.cancel()
         waveformTask?.cancel()
+        lyricsTask?.cancel()
     }
 
     // MARK: - Window delegate
