@@ -61,8 +61,9 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
     /// `<name>Peaks`, as AIMP draws aero_style's; one whose picture draws is its own bars (GREEX). The
     /// picture is judged as the bars are drawn, not as the skin loads.
     func testAMaskedSpectrumWhosePictureDrawsNothingLightsItsPeaksPicture() throws {
-        /// Whether the picture the bars reveal draws anything, with `keyed` pictures all key colour.
-        func litDraws(keyed: Set<String>) throws -> Bool? {
+        /// The picture the bars reveal, by name, with `keyed` pictures all key colour. `lit` ends on the
+        /// last picture it returns, so that is the one selected.
+        func selected(keyed: Set<String>) throws -> String? {
             let skin = try AIMPSkinTestFixtures.skin(objects: [("Bars", "ClassSpectrum")], objectSettings: "Peaks=8\r\nSkinHitTestMask=1\r\n",
                                                      pictures: ["BarsPeaks"], keyColoured: keyed)
             guard case .control(let control)? = skin.index.byName["Bars"], case .spectrum(let spectrum) = control.kind else {
@@ -70,10 +71,17 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
             }
             XCTAssertEqual(spectrum.peakColumns, "Bars")
             XCTAssertEqual(spectrum.blankFallback, "BarsPeaks")
-            return spectrum.lit { $0.flatMap { skin.images[$0.lowercased() + ".img"] } }.map { !$0.firstFrameDrawsNothing }
+            var selected: String?
+            _ = spectrum.lit { name in
+                guard let name, let image = skin.images[name.lowercased() + ".img"] else { return nil }
+                selected = name
+                return image
+            }
+            return selected
         }
-        XCTAssertEqual(try litDraws(keyed: ["Bars"]), true, "its own picture draws nothing: `BarsPeaks`")
-        XCTAssertEqual(try litDraws(keyed: ["BarsPeaks"]), true, "its own picture draws: itself, not the blank `BarsPeaks`")
-        XCTAssertEqual(try litDraws(keyed: ["Bars", "BarsPeaks"]), false, "both blank: its own")
+        XCTAssertEqual(try selected(keyed: ["Bars"]), "BarsPeaks", "its own picture draws nothing: `BarsPeaks`")
+        XCTAssertEqual(try selected(keyed: ["BarsPeaks"]), "Bars", "its own picture draws: itself, not the blank `BarsPeaks`")
+        XCTAssertEqual(try selected(keyed: ["Bars", "BarsPeaks"]), "BarsPeaks",
+                       "both blank: the fallback, as the rule says; both draw nothing, so nothing shows either way")
     }
 }
