@@ -153,17 +153,66 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertEqual(engine.flow.value("State", "Position"), 2)
     }
 
-    /// In a group no page binding turns, a script showing a page does not turn it: G.O.A.T.'s and
-    /// Unfavourable's scripts, run at load, show page after page, and AIMP 5.40 opens them on their first.
-    func testAPageShownInAGroupNoPageBindingTurnsLeavesTheGroup() throws {
-        let skin = try Self.skin(follow: false)
+    /// In a group nothing else turns, a script showing a page turns the group to it, the page shown
+    /// before going: AIMP 5.40 swaps Unfavourable's `Group_Full` page for the one each rail key's
+    /// script shows (`Set('Visible', 1)`), table, then visualization (#1114).
+    func testAScriptShowingAPageTurnsAGroupNothingElseTurns() throws {
+        let engine = Self.engine(on: try Self.graphSkin(followed: false))
+        engine.loaded()
+        XCTAssertEqual(Self.graphShown(engine), ["Spec1"])
+        try Self.run(AIMPSkinScriptTests.set("Spec2", "Visible", "1"), on: engine)
+        XCTAssertEqual(engine.flow.activePage("Graph"), 1)
+        XCTAssertEqual(Self.graphShown(engine), ["Spec2"], "one page shows")
+        try Self.run(AIMPSkinScriptTests.set("Spec3", "Visible", "1"), on: engine)
+        XCTAssertEqual(Self.graphShown(engine), ["Spec3"])
+        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "1"), on: engine)
+        XCTAssertEqual(Self.graphShown(engine), ["Spec1"], "and back to the first")
+    }
+
+    /// Analogue's display graph: a key turns the group, the counter bound to its page follows, and
+    /// the counter's script shows that page with `Set('visible', 'true')`. One page shows each step,
+    /// as AIMP 5.40 steps the graph a view at a time; at load the script shows the first (#1114).
+    func testAKeyTurningAGroupWhoseScriptShowsItsPageLeavesOnePage() throws {
+        let skin = try Self.graphSkin(followed: true)
         let engine = Self.engine(on: skin)
         engine.loaded()
-        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("Phono", "Visible", "1"))</compoundstmt></procedure></program>")))
-        engine.settle()
-        XCTAssertNil(engine.state.script["Function"].activePage, "not turned")
-        XCTAssertEqual(engine.state.script["Phono"].visible, true, "the page shown, as set")
+        XCTAssertEqual(Self.graphShown(engine), ["Spec1"], "the script ran at load on the first page")
+        for page in 1...2 {
+            var state = engine.state
+            state.turn("Graph", to: page, mirroring: false, flow: engine.flow)
+            let clicked = Self.engine(on: skin, state: state)
+            clicked.settle()
+            XCTAssertEqual(clicked.flow.activePage("Graph"), page)
+            XCTAssertEqual(Self.graphShown(clicked), ["Spec\(page + 1)"], "one page shows")
+            engine.state = clicked.state
+        }
+    }
+
+    /// A script that shows a page as the skin sets up leaves a group no page binding turns on its
+    /// page: G.O.A.T.'s `SizeAnim2`, which its skin menu fires, runs at load here, and AIMP 5.40
+    /// opens G.O.A.T. on its full caption, not the compact one it shows. Run later, it turns (#1114).
+    func testAPageShownAsTheSkinSetsUpLeavesTheGroupOnItsPage() throws {
+        let engine = Self.engine(on: try Self.graphSkin(followed: false, compact: true))
+        engine.loaded()
+        XCTAssertEqual(engine.flow.activePage("Graph"), 0, "not turned at load")
+        try Self.run(AIMPSkinScriptTests.set("Spec2", "Visible", "1"), on: engine)
+        XCTAssertEqual(engine.flow.activePage("Graph"), 1, "turned once the skin is up")
+        XCTAssertEqual(Self.graphShown(engine), ["Spec2"])
+    }
+
+    /// `Visible` and `Enabled` read text as Delphi reads it into a Boolean: `True` and `False` in any
+    /// case, else a number. Read as a number, Analogue's `'true'` hid every page it showed (#1114).
+    func testTextTrueAndFalseReadAsDelphiReadsThem() throws {
+        let engine = Self.engine(on: try Self.graphSkin(followed: false))
+        engine.loaded()
+        for (text, shown) in [("false", false), ("TRUE", true), ("False", false), ("true", true), ("0", false), ("1", true)] {
+            try Self.run(Self.setText("Lamp", "Visible", text), on: engine)
+            XCTAssertEqual(engine.flow.isVisible("Lamp"), shown, "Visible '\(text)'")
+            try Self.run(Self.setText("Lamp", "Enabled", text), on: engine)
+            XCTAssertEqual(engine.state.script["Lamp"].timerEnabled, shown, "Enabled '\(text)'")
+        }
+        try Self.run(Self.setText("Spec3", "visible", "True"), on: engine)
+        XCTAssertEqual(Self.graphShown(engine), ["Spec3"], "a page shown by text turns its group too")
     }
 
     /// A page its own bindings hide is shown as set, not turned to (the group showed none); turned
@@ -280,6 +329,55 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         """
         return try AIMPSkinScriptTests.skin(form: form, scripts: follow ? ["Follow": followScript] : [:],
                                             schema: "<providers>\(state)\(follow ? followProvider : "")</providers>")
+    }
+
+    /// `Graph`, Analogue's `SW_DisplayGraph`: three pages with no bindings, nothing binding its page,
+    /// and `Lamp` beside it. With `followed`, `GraphScript`, bound to the page, shows the page it
+    /// reads with `Set('visible', 'true')`, as Analogue's `SW_GraphVarScript` does. With `compact`,
+    /// `Compact`, bound to nothing, shows `Spec2`, as G.O.A.T.'s `SizeAnim2` shows its compact caption.
+    private static func graphSkin(followed: Bool, compact: Bool = false) throws -> AIMPSkin {
+        let page = { (name: String) in #"<item class="LayoutContainer" name="\#(name)"/>"# }
+        let form = """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,100"/></properties>
+          <items><item class="LayoutTabbedGroup" name="Graph"><properties><property name="Alignment" value="laClient"/></properties>
+            <items>\(page("Spec1"))\(page("Spec2"))\(page("Spec3"))</items></item>\(page("Lamp"))</items>
+        </item></items></layout>
+        """
+        let provider = """
+        <provider name="GraphScript" class="ScriptableOperatorCounter"><properties><property name="Script" value="GraphScript"/>
+          <property name="Module" value="3"/>
+          <property name="Bindings"><link Source="Graph" SourcePin="ActivePage" TargetPin="Position"/></property></properties></provider>
+        """
+        let selector = { (state: Int) in
+            "<caseselector><set><expr><number text=\"\(state)\"/></expr></set><compoundstmt>\(setText("Spec\(state + 1)", "visible", "true"))</compoundstmt></caseselector>"
+        }
+        let script = """
+        <program><procedure><name text="Execute"/>
+          <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
+          <compoundstmt><casestmt><expr><dsgn><node text="State"/></dsgn></expr>\((0...2).map(selector).joined())</casestmt></compoundstmt>
+        </procedure></program>
+        """
+        let compactProvider = """
+        <provider name="Compact" class="ScriptableOperatorCounter"><properties><property name="Script" value="Compact"/>
+          <property name="Module" value="2"/></properties></provider>
+        """
+        let compactScript = "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("Spec2", "Visible", "1"))</compoundstmt></procedure></program>"
+        var scripts = followed ? ["GraphScript": script] : [:]
+        if compact { scripts["Compact"] = compactScript }
+        return try AIMPSkinScriptTests.skin(form: form, scripts: scripts,
+                                            schema: "<providers>\(followed ? provider : "")\(compact ? compactProvider : "")</providers>")
+    }
+
+    /// The pages of `Graph` shown.
+    private static func graphShown(_ engine: AIMPSkinScript.Engine) -> [String] {
+        ["Spec1", "Spec2", "Spec3"].filter { engine.flow.isVisible($0) }
+    }
+
+    /// `FindObject(object).Set(property, 'text')`: a value given as text, as Analogue gives `'true'`.
+    private static func setText(_ object: String, _ property: String, _ text: String) -> String {
+        "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
+            + "<expr><string text=\"'\(property)'\"/></expr><expr><string text=\"'\(text)'\"/></expr></dsgn></callstmt>"
     }
 
     private static func engine(on skin: AIMPSkin, state: AIMPSkinState = AIMPSkinState()) -> AIMPSkinScript.Engine {

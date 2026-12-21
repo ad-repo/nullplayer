@@ -28,6 +28,19 @@ extension AIMPSkinScript {
             }
         }
 
+        /// As Delphi reads it into a Boolean property: `True` or `False` in any case, else any number
+        /// but 0. Analogue shows its pages with `Set('visible', 'true')`, which AIMP 5.40 shows.
+        var isTrue: Bool {
+            if case .string(let s) = self {
+                switch s.lowercased() {
+                case "true": return true
+                case "false": return false
+                default: break
+                }
+            }
+            return number != 0
+        }
+
         var string: String {
             switch self {
             case .number(let n): return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
