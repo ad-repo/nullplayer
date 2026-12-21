@@ -702,6 +702,27 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), 80)
     }
 
+    /// A client shown because a part's `AutoHide` hid it (bound to `NOT` its `Visibility`) takes the
+    /// height: a key hiding the form's other client holds nothing while it shows.
+    @MainActor func testAClientShownByAnAutoHidePartTakesTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,80"/></properties><items>
+            <item class="LayoutContainer" name="Extra"><properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="40,30"/>
+              <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="475"/></properties></item>
+          </items></item>
+          <item class="LayoutContainer" name="MainClient"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="160,100"/></properties></item>
+          <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="160,100"/>
+            <property name="Bindings"><link Expression=" NOT Value" Source="Extra" SourcePin="Visibility" TargetPin="Visibility"/></property></properties></item>
+        </items></layout>
+        """, schema: #"<forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms>"#)
+        var state = AIMPSkinState()
+        state.script["MainClient"].visible = false
+        XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: state), 80, "Extra shown: Body hidden, nothing takes the height")
+        state.script.autoHidden = ["Extra"]
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: state), "Extra hidden by its AutoHide: Body takes the height")
+    }
+
     /// Arc and G.O.A.T. relaunched on their equalizer page (`CenterGroup`, kept by `AIMPSkinStore`)
     /// open at full height, as AIMP 5.40 opens them (790x480, 630x496; #1130): its `Eq3`, hidden by
     /// its `AutoHide` after the first frame, held both at 75 px.

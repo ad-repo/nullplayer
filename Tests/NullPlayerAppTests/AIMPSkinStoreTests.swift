@@ -137,6 +137,32 @@ final class AIMPSkinStoreTests: XCTestCase {
                        "each off the page the skin opens it on (Opened opens on On, its first page saved hidden), as shown")
     }
 
+    /// A fixed window opens with a page restored bigger than the one it opens on as a turn to it
+    /// sizes it: Flo 4K relaunched on its Mode 2 page stood clipped to its bar's 24x22, not 272x100
+    /// (#1130). With nothing restored it opens as before.
+    @MainActor func testAFixedWindowOpensAtARestoredPagesSize() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutTabbedGroup" name="Mode"><properties><property name="Alignment" value="laClient"/></properties><items>
+          <item class="LayoutContainer" name="Bar"><properties><property name="SizeMinimal" value="40,20"/></properties></item>
+          <item class="LayoutContainer" name="Panel"><properties><property name="Visible" value="False"/><property name="SizeMinimal" value="200,100"/></properties></item>
+        </items></item></items></layout>
+        """, scripts: [:])
+        func launch(_ pages: [String: String]) throws -> CGSize {
+            let records = AIMPSkinStore(defaults: scopedDefaults()).skin("Fixed")
+            records.setPages(pages)
+            let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))))
+            view.scheduler.timing = .probe(clock: nil)
+            let runtime = AIMPSkinRuntime(skin: skin, player: AIMPSkinPlayerSnapshot(), records: records)
+            runtime.scripts.timing = .inline
+            view.runtime = runtime
+            runtime.start()
+            defer { runtime.stop() }
+            return view.sizing.canvas
+        }
+        XCTAssertEqual(try launch([:]), CGSize(width: 40, height: 20), "opens on its bar")
+        XCTAssertEqual(try launch(["Mode": "Panel"]), CGSize(width: 200, height: 100), "opens on the panel it was left on")
+    }
+
     /// A runtime puts back the counters its skin still declares, bound to nothing, before its load
     /// scripts run, wrapped by their `Module`; it keeps, when asked and not as they move, those away
     /// from their `PositionDefault`, as AIMP 5.40 writes them: 0 kept where the default is 9, the

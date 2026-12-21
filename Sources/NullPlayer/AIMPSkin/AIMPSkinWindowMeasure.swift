@@ -184,13 +184,15 @@ extension AIMPSkinRenderer {
     /// takes the height: it hides for want of the room the window's size gives it, and held to what
     /// is left the window would keep it hidden. AIMP 5.40 relaunches Arc and G.O.A.T. on their saved
     /// equalizer page at full height (790x480, 630x496), where `Eq3`'s `AutoHide` hides the client
-    /// bound to it, `Eq2` (#1130); held, both stood 75 px tall.
+    /// bound to it, `Eq2` (#1130); held, both stood 75 px tall. What it shows (a client bound to
+    /// `NOT` its `Visibility`) takes the height too: held only when neither takes it.
     static func collapsedHeight(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGFloat? {
         guard let form = skin.index.form(formName) else { return nil }
         let now = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
         var unhidden = state
         unhidden.script.autoHidden = []
-        guard !AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: unhidden)).stretchesDown(form),
+        guard !now.stretchesDown(form),
+              !AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: unhidden)).stretchesDown(form),
               skin.startStretching[formName ?? ""]
                 ?? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).stretchesDown(form) else { return nil }
         let height = now.size(form).height.rounded(.up)
