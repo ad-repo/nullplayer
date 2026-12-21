@@ -1475,7 +1475,7 @@ class RadioManager {
                 }
                 
                 // Parse the playlist content
-                let streamURL = self.parsePlaylistForStreamURL(content, sourceURL: url)
+                let streamURL = Self.parsePlaylistForStreamURL(content, sourceURL: url)
                 // Block SSRF: don't follow playlist redirects from public URLs to private IPs
                 if let resolved = streamURL, self.isPrivateIPRedirect(from: url, to: resolved) {
                     NSLog("RadioManager: Blocked playlist redirect to private IP: %@", resolved.redacted)
@@ -1488,12 +1488,12 @@ class RadioManager {
     }
     
     /// Parse playlist content to extract the first stream URL
-    private func parsePlaylistForStreamURL(_ content: String, sourceURL: URL) -> URL? {
+    static func parsePlaylistForStreamURL(_ content: String, sourceURL: URL) -> URL? {
         let lines = content.components(separatedBy: .newlines)
         let ext = sourceURL.pathExtension.lowercased()
 
-        // HLS (a master or media playlist) plays as it is: `HLSAudioSource` follows it. An
-        // extended M3U without HLS tags is a station list, read below.
+        // HLS (a master or media playlist, by its `#EXT-X-` tags) plays as it is: `HLSAudioSource`
+        // follows it. An `#EXTM3U` station list, `.m3u8` or not, resolves to its first stream.
         if content.contains("#EXT-X-") {
             return sourceURL
         }
@@ -1528,7 +1528,7 @@ class RadioManager {
         return nil
     }
 
-    private func resolvedPlaylistEntryURL(_ entry: String, sourceURL: URL) -> URL? {
+    private static func resolvedPlaylistEntryURL(_ entry: String, sourceURL: URL) -> URL? {
         let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 

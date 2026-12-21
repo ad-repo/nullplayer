@@ -121,12 +121,14 @@ if isRadioContent { stopLocalOnly() } else { stop() }
 
 Radio stations often use `.pls`/`.m3u`/`.m3u8` playlist URLs. Always check `CastManager.shared.isCasting` **fresh inside the async callback** — resolution can take up to 10 seconds.
 
-A playlist with any `#EXT-X-` tag is HLS and resolves to itself (master or media playlist alike);
-anything else, an `#EXTM3U` station list included, resolves to its first stream. Deciding by tags
-rather than by `#EXTM3U` or the extension matters: a `.m3u` station list with an `#EXTM3U` header
-used to resolve to itself and fail.
+Resolution decides HLS by content: a playlist with any `#EXT-X-` tag resolves to itself (master
+or media playlist alike); anything else, an `#EXTM3U` station list included, `.m3u8` or not,
+resolves to its first stream. Playback then picks `HLSAudioSource` by the `.m3u8` extension
+(`HLSAudioSource.handles`), the only rule it can apply without fetching. So an HLS playlist whose
+URL lacks `.m3u8` resolves to itself and plays as plain HTTP, which fails: a known gap, as on main.
+(Deciding resolution by extension instead would send a `.m3u8` station list to the HLS player.)
 
-### HLS Stations (`Audio/HLSAudioSource.swift`)
+### HLS Stations (`Audio/HLSAudioSource.swift`, `HLSPlaylist.swift`, `HLSSegment.swift`)
 
 AudioStreaming has no HLS of its own, so `StreamingAudioPlayer.play(url:)` hands any remote `.m3u8`
 URL (`HLSAudioSource.handles`) to `AudioPlayer.play(source:entryId:format:)` with an
@@ -142,16 +144,14 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   PES header so a segment without PAT/PMT still plays. The file type hint is sniffed from the first
   frame header before AudioStreaming opens its file stream. fMP4 (`#EXT-X-MAP`) and encrypted
   (`#EXT-X-KEY` other than `NONE`) playlists fail at once as `HLSPlaylist.Unsupported`.
+- **Title attributes:** `title="…"` is matched as a whole attribute (at the start or after `,`/space),
+  so a `subtitle="…"` does not stand for the title.
 - **Metadata:** a segment's ID3 `TIT2`/`TPE1` (packed audio, or a TS PES opening with `ID3`), else
   its `#EXTINF` title (`title="…",artist="…"` attributes, else the text as `StreamTitle`), is sent
   through `metadataReceived` when it changes. It is sent as the segment enters the decode buffer, so
   it can lead the audio by up to the buffer's length.
 - **Errors:** a failed reload or segment is retried; the third in a row reports the error, which
   reaches `RadioManager`'s reconnect. Pause suspends fetching (`suspend()`), it does not close.
-- **Unreproduced (2026-12-21):** once, after StreamOn → FIP → a 40 s pause, the NeonWave main
-  window's spectrum stayed flat after resume while the clock and BPM kept updating, and stayed flat
-  for an Icecast station played next. Three repeats on a fresh launch (FIP and Groove Salad, with and
-  without the Art window) drew the spectrum after resume every time.
 
 ### Per-Song Artwork
 

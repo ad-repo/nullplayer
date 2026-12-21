@@ -64,4 +64,11 @@ final class UntaggedAlbumArtworkTests: XCTestCase {
         XCTAssertEqual(items.first { $0.name == "term" }?.value, term)
         XCTAssertEqual(items.first { $0.name == "entity" }?.value, "album")
     }
+
+    @MainActor
+    func testASongLookupNeedsAnArtistAndTitleSeparator() async {
+        // Without " - " the title is an ident or a show: no request is made.
+        let art = await LibraryArtwork.song(streamTitle: "Station ident")
+        XCTAssertNil(art)
+    }
 }

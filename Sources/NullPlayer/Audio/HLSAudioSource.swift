@@ -79,8 +79,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
                 let first = playlist.sequence, end = first + playlist.segments.count
                 // Start three segments from the live edge, as the HLS spec asks; do the same after
                 // falling out of the window (a long pause) or a server that restarted its numbering.
-                if next == nil || next! < first || next! > end { next = max(first, end - 3) }
-                for (offset, segment) in playlist.segments.enumerated() where first + offset >= next! {
+                let start = next.flatMap { (first...end).contains($0) ? $0 : nil } ?? max(first, end - 3)
+                for (offset, segment) in playlist.segments.enumerated() where first + offset >= start {
                     if Task.isCancelled || isSuspended { break }
                     let unpacked = HLSSegment.unpack(try await fetch(segment.url))
                     let metadata = unpacked.metadata ?? segment.metadata
@@ -95,7 +95,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
                     return
                 }
                 try await Task.sleep(for: .seconds(playlist.targetDuration / 2))
-            } catch is CancellationError {
+            } catch where Task.isCancelled {
+                // close() and seek() cancel the run; URLSession reports that as URLError(.cancelled).
                 return
             } catch let error as HLSPlaylist.Unsupported {
                 finish(generation: generation, error: error)
@@ -143,185 +144,5 @@ final class HLSAudioSource: CoreAudioStreamSource {
                   let delegate = self.delegate else { return }
             if let error { delegate.errorOccurred(source: self, error: error) } else { delegate.endOfFileOccurred(source: self) }
         }
-    }
-}
-
-/// An HLS media playlist: its segments in order, and what a reload needs.
-struct HLSPlaylist {
-    struct Unsupported: LocalizedError {
-        let errorDescription: String?
-    }
-
-    var targetDuration: Double = 10
-    var sequence = 0
-    var ended = false
-    var segments: [(url: URL, metadata: [String: String]?)] = []
-
-    init(media text: String, base: URL) throws {
-        guard text.contains("#EXT-X-TARGETDURATION") else {
-            throw URLError(.cannotParseResponse)
-        }
-        if text.contains("#EXT-X-MAP") { throw Unsupported(errorDescription: "HLS fMP4 segments are not supported") }
-        if text.contains("#EXT-X-KEY"), !text.contains("METHOD=NONE") {
-            throw Unsupported(errorDescription: "Encrypted HLS streams are not supported")
-        }
-        var metadata: [String: String]?
-        for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
-            if let value = line.value(after: "#EXT-X-TARGETDURATION:") {
-                targetDuration = Double(value) ?? targetDuration
-            } else if let value = line.value(after: "#EXT-X-MEDIA-SEQUENCE:") {
-                sequence = Int(value) ?? 0
-            } else if line.hasPrefix("#EXT-X-ENDLIST") {
-                ended = true
-            } else if let value = line.value(after: "#EXTINF:") {
-                metadata = Self.metadata(inTitle: value)
-            } else if !line.isEmpty, !line.hasPrefix("#"), let url = URL(string: line, relativeTo: base)?.absoluteURL {
-                segments.append((url, metadata))
-                metadata = nil
-            }
-        }
-    }
-
-    /// A master playlist's highest-bandwidth variant, or nil for a media playlist.
-    static func bestVariant(in text: String, base: URL) -> URL? {
-        var best: (bandwidth: Int, url: URL)?
-        var pending: Int?
-        for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
-            if let attributes = line.value(after: "#EXT-X-STREAM-INF:") {
-                // `AVERAGE-BANDWIDTH=` ends in `BANDWIDTH=` too, so match the whole attribute.
-                let bandwidth = attributes.split(separator: ",").first { $0.hasPrefix("BANDWIDTH=") }
-                pending = bandwidth.flatMap { Int($0.dropFirst("BANDWIDTH=".count)) } ?? 0
-            } else if let bandwidth = pending, !line.isEmpty, !line.hasPrefix("#") {
-                pending = nil
-                if let url = URL(string: line, relativeTo: base)?.absoluteURL, bandwidth > best?.bandwidth ?? -1 {
-                    best = (bandwidth, url)
-                }
-            }
-        }
-        return best?.url
-    }
-
-    /// The title part of `#EXTINF:<duration>,<title>`: `title="…",artist="…"` attributes, else the
-    /// text itself as the stream title.
-    static func metadata(inTitle value: String) -> [String: String]? {
-        guard let comma = value.firstIndex(of: ",") else { return nil }
-        let title = value[value.index(after: comma)...].trimmingCharacters(in: .whitespaces)
-        func attribute(_ name: String) -> String? {
-            guard let start = title.range(of: "\(name)=\"")?.upperBound,
-                  let end = title[start...].firstIndex(of: "\"") else { return nil }
-            return String(title[start..<end])
-        }
-        if let song = attribute("title") {
-            return ["title": song].merging(attribute("artist").map { ["artist": $0] } ?? [:]) { $1 }
-        }
-        return title.isEmpty ? nil : ["StreamTitle": title]
-    }
-}
-
-/// One downloaded segment's audio and metadata.
-enum HLSSegment {
-    /// Packed audio has its ID3 tags taken off; MPEG-TS gives up its audio PES payload.
-    static func unpack(_ data: Data) -> (audio: Data, metadata: [String: String]?) {
-        let bytes = [UInt8](data)
-        if bytes.first == 0x47 {
-            let (audio, tag) = demuxTS(bytes)
-            return (Data(audio), id3Metadata(tag))
-        }
-        var start = 0
-        var metadata: [String: String]?
-        while let size = id3Size(bytes, at: start) {
-            metadata = metadata ?? id3Metadata(Array(bytes[start..<min(bytes.count, start + size)]))
-            start += size
-        }
-        return (Data(bytes[min(start, bytes.count)...]), metadata)
-    }
-
-    /// AAC in ADTS frames unless the first frame header says MPEG audio (layer bits set).
-    static func fileType(of audio: Data) -> AudioFileTypeID {
-        let bytes = [UInt8](audio.prefix(4096))
-        for i in 0..<max(0, bytes.count - 1) where bytes[i] == 0xFF && bytes[i + 1] & 0xF0 == 0xF0 {
-            return bytes[i + 1] & 0x06 == 0 ? kAudioFileAAC_ADTSType : kAudioFileMP3Type
-        }
-        return kAudioFileAAC_ADTSType
-    }
-
-    /// The payload of the first audio PES stream (stream ids 0xC0–0xDF carry ADTS AAC as well as
-    /// MPEG audio) and of the first one that opens with an ID3 tag (timed metadata). Streams are
-    /// found by their PES headers, so a segment without PAT/PMT tables demuxes too.
-    static func demuxTS(_ bytes: [UInt8]) -> (audio: [UInt8], id3: [UInt8]) {
-        var audio: [UInt8] = [], id3: [UInt8] = []
-        var audioPID: Int?, id3PID: Int?
-        var packet = 0
-        while packet + 188 <= bytes.count {
-            defer { packet += 188 }
-            guard bytes[packet] == 0x47 else { continue }
-            let pid = Int(bytes[packet + 1] & 0x1F) << 8 | Int(bytes[packet + 2])
-            let unitStart = bytes[packet + 1] & 0x40 != 0
-            let adaptation = (bytes[packet + 3] >> 4) & 3
-            guard adaptation & 1 != 0 else { continue }  // no payload
-            let end = packet + 188
-            var payload = packet + 4 + (adaptation & 2 != 0 ? 1 + Int(bytes[packet + 4]) : 0)
-            if unitStart, payload + 9 <= end, bytes[payload] == 0, bytes[payload + 1] == 0, bytes[payload + 2] == 1 {
-                let streamID = bytes[payload + 3]
-                payload += 9 + Int(bytes[payload + 8])
-                if audioPID == nil, (0xC0...0xDF).contains(streamID) { audioPID = pid }
-                if id3PID == nil, payload + 3 <= end, bytes[payload..<payload + 3].elementsEqual("ID3".utf8) { id3PID = pid }
-            }
-            guard payload < end else { continue }
-            if pid == audioPID { audio += bytes[payload..<end] } else if pid == id3PID { id3 += bytes[payload..<end] }
-        }
-        return (audio, id3)
-    }
-
-    /// The whole size of the ID3v2 tag at `offset` (header, body and any footer), or nil if none.
-    static func id3Size(_ bytes: [UInt8], at offset: Int) -> Int? {
-        guard offset + 10 <= bytes.count, bytes[offset..<offset + 3].elementsEqual("ID3".utf8) else { return nil }
-        let footer = bytes[offset + 5] & 0x10 != 0 ? 10 : 0
-        return 10 + syncsafe(bytes[offset + 6..<offset + 10]) + footer
-    }
-
-    /// The title and artist of an ID3v2.3/2.4 tag (TIT2, TPE1), keyed as `RadioManager` reads them.
-    static func id3Metadata(_ tag: [UInt8]) -> [String: String]? {
-        guard let size = id3Size(tag, at: 0) else { return nil }
-        let isV4 = tag[3] >= 4
-        let end = min(tag.count, size)
-        var frame = 10
-        var result: [String: String] = [:]
-        while frame + 10 <= end {
-            let header = tag[frame + 4..<frame + 8]
-            let frameSize = isV4 ? syncsafe(header) : header.reduce(0) { $0 << 8 | Int($1) }
-            guard frameSize > 0, frame + 10 + frameSize <= end else { break }
-            let key: String? = switch String(decoding: tag[frame..<frame + 4], as: UTF8.self) {
-            case "TIT2": "title"
-            case "TPE1": "artist"
-            default: nil
-            }
-            if let key, let text = id3Text(tag[frame + 10..<frame + 10 + frameSize]) { result[key] = text }
-            frame += 10 + frameSize
-        }
-        return result.isEmpty ? nil : result
-    }
-
-    private static func id3Text(_ body: ArraySlice<UInt8>) -> String? {
-        guard let encodingByte = body.first else { return nil }
-        let encoding: String.Encoding = switch encodingByte {
-        case 1: .utf16
-        case 2: .utf16BigEndian
-        case 3: .utf8
-        default: .isoLatin1
-        }
-        let text = String(data: Data(body.dropFirst()), encoding: encoding)?
-            .trimmingCharacters(in: CharacterSet(charactersIn: "\0").union(.whitespaces))
-        return text?.isEmpty == false ? text : nil
-    }
-
-    private static func syncsafe(_ bytes: ArraySlice<UInt8>) -> Int {
-        bytes.reduce(0) { $0 << 7 | Int($1 & 0x7F) }
-    }
-}
-
-private extension String {
-    func value(after prefix: String) -> String? {
-        hasPrefix(prefix) ? String(dropFirst(prefix.count)) : nil
     }
 }

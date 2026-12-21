@@ -83,9 +83,10 @@ class NowPlayingManager {
     
     /// The new song's cover, or the station's logo when the lookup finds none.
     @objc private func handleStreamTitleChanged(_ notification: Notification) {
-        guard let track = WindowManager.shared.audioEngine.currentTrack,
+        guard let streamTitle = notification.userInfo?["streamTitle"] as? String,
+              let track = WindowManager.shared.audioEngine.currentTrack,
               track.isRadioOrigin, track.id == currentTrackId else { return }
-        loadArtwork(for: track, reload: true)
+        refreshRadioArtwork(for: track, streamTitle: streamTitle)
     }
 
     @objc private func handlePlaybackStateChanged(_ notification: Notification) {
@@ -298,9 +299,7 @@ class NowPlayingManager {
     
     // MARK: - Artwork Loading
     
-    /// `reload` fetches again for the same track: a radio station whose song changed. The art
-    /// shown stays until the new one arrives.
-    private func loadArtwork(for track: Track, reload: Bool = false) {
+    private func loadArtwork(for track: Track) {
         // A real track change must invalidate both the previous request and its failure
         // suppression. Do this before any early return so an older request cannot finish
         // and apply its artwork to the newly displayed track.
@@ -310,14 +309,10 @@ class NowPlayingManager {
             currentArtwork = nil
             currentTrackId = track.id
             artworkFailedTrackId = nil
-        } else if reload {
-            artworkLoadTask?.cancel()
-            artworkLoadTask = nil
-            artworkFailedTrackId = nil
         }
 
         // Skip if artwork is already loaded or a request is already in flight.
-        if !reload, currentArtwork != nil || artworkLoadTask != nil {
+        if currentArtwork != nil || artworkLoadTask != nil {
             return
         }
 
@@ -327,51 +322,32 @@ class NowPlayingManager {
             return
         }
 
+        startArtworkTask(for: track) { await self.artwork(for: track) }
+    }
+
+    /// A radio station's song changed: fetch the new song's cover, keeping the art shown until
+    /// it arrives. The station's logo is the fallback.
+    private func refreshRadioArtwork(for track: Track, streamTitle: String) {
+        artworkLoadTask?.cancel()
+        artworkLoadTask = nil
+        artworkFailedTrackId = nil
+        startArtworkTask(for: track) { await self.radioArtwork(for: track, streamTitle: streamTitle) }
+    }
+
+    private func startArtworkTask(for track: Track, fetch: @escaping () async -> NSImage?) {
         let expectedTrackId = track.id
 
         artworkLoadTask = Task { [weak self] in
             guard let self = self else { return }
-            
-            var image: NSImage?
-            
-            // Load based on track source
-            if track.isRadioOrigin, !CommandLine.arguments.contains("--ui-testing"),
-               let streamTitle = RadioManager.shared.currentMetadataTitle,
-               let songArtwork = await LibraryArtwork.song(streamTitle: streamTitle) {
-                // The radio song's own cover; without one, the station's logo below.
-                image = songArtwork
-            } else if track.url.isFileURL {
-                image = await LocalArtwork.imageOrWeb(for: track)
-            } else if track.plexRatingKey != nil {
-                // Plex track - load from server
-                if let thumb = track.artworkThumb {
-                    NSLog("NowPlayingManager: Loading Plex artwork, thumb=%@", thumb.redactingSensitiveURLQueryItems)
-                    image = await self.loadPlexArtwork(thumb: thumb)
-                    if image == nil {
-                        NSLog("NowPlayingManager: Plex artwork load returned nil")
-                    }
-                } else {
-                    NSLog("NowPlayingManager: Plex track has no artworkThumb")
-                }
-            } else if let serverURL = track.serverArtworkURL(size: 400) {
-                // Subsonic, Jellyfin or Emby track - load cover art
-                image = await self.loadServerArtwork(url: serverURL)
-            } else if let thumb = track.artworkThumb, let url = URL(string: thumb),
-                      ["http", "https"].contains(url.scheme?.lowercased()) {
-                // A radio station's logo (`RadioStation.toTrack`), or any stream that names its
-                // cover by URL. The Art window shows it as the station's art.
-                if let (data, response) = try? await URLSession.shared.data(from: url),
-                   (response as? HTTPURLResponse)?.statusCode == 200 {
-                    image = NSImage(data: data)
-                }
-            }
-            
+
+            let image = await fetch()
+
             // Check if cancelled
             guard !Task.isCancelled else { return }
-            
+
             // Capture image value for MainActor closure (Swift 6 compatibility)
             let loadedImage = image
-            
+
             // Update Now Playing with artwork on main thread
             await MainActor.run {
                 // Guard against a track change, or a radio song change's reload, that occurred
@@ -385,6 +361,51 @@ class NowPlayingManager {
                 self.applyArtworkToNowPlaying(loadedImage)
             }
         }
+    }
+
+    private func artwork(for track: Track) async -> NSImage? {
+        if track.isRadioOrigin {
+            return await radioArtwork(for: track, streamTitle: RadioManager.shared.currentMetadataTitle)
+        }
+        if track.url.isFileURL {
+            return await LocalArtwork.imageOrWeb(for: track)
+        }
+        if track.plexRatingKey != nil {
+            // Plex track - load from server
+            if let thumb = track.artworkThumb {
+                NSLog("NowPlayingManager: Loading Plex artwork, thumb=%@", thumb.redactingSensitiveURLQueryItems)
+                let image = await loadPlexArtwork(thumb: thumb)
+                if image == nil {
+                    NSLog("NowPlayingManager: Plex artwork load returned nil")
+                }
+                return image
+            }
+            NSLog("NowPlayingManager: Plex track has no artworkThumb")
+            return nil
+        }
+        if let serverURL = track.serverArtworkURL(size: 400) {
+            // Subsonic, Jellyfin or Emby track - load cover art
+            return await loadServerArtwork(url: serverURL)
+        }
+        return await stationLogo(for: track)
+    }
+
+    /// The radio song's own cover; without one, the station's logo.
+    private func radioArtwork(for track: Track, streamTitle: String?) async -> NSImage? {
+        if let streamTitle, let songArtwork = await LibraryArtwork.song(streamTitle: streamTitle) {
+            return songArtwork
+        }
+        return await stationLogo(for: track)
+    }
+
+    /// A radio station's logo (`RadioStation.toTrack`), or any stream that names its cover by
+    /// URL. The Art window shows it as the station's art.
+    private func stationLogo(for track: Track) async -> NSImage? {
+        guard let thumb = track.artworkThumb, let url = URL(string: thumb),
+              ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return NSImage(data: data)
     }
     
     private func applyArtworkToNowPlaying(_ image: NSImage?) {

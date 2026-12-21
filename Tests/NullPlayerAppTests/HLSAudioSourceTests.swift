@@ -83,6 +83,22 @@ final class HLSAudioSourceTests: XCTestCase {
         XCTAssertFalse(HLSAudioSource.handles(URL(fileURLWithPath: "/tmp/list.m3u8")))
     }
 
+    func testTheTitleAttributeIsNotTakenFromASubtitle() {
+        XCTAssertEqual(HLSPlaylist.metadata(inTitle: #"-1,subtitle="Live",title="Clarity""#), ["title": "Clarity"])
+        XCTAssertEqual(HLSPlaylist.metadata(inTitle: #"-1,subtitle="Live""#), ["StreamTitle": #"subtitle="Live""#])
+    }
+
+    func testResolutionPlaysHLSAsItIsAndReadsAStationList() {
+        let media = URL(string: "https://radio.example/live/hifi.m3u8")!
+        XCTAssertEqual(RadioManager.parsePlaylistForStreamURL("#EXTM3U\n#EXT-X-TARGETDURATION:4", sourceURL: media), media)
+
+        let list = "#EXTM3U\n#EXTINF:-1,Station\nhttps://radio.example/station.mp3\n"
+        for name in ["stations.m3u", "stations.m3u8"] {
+            XCTAssertEqual(RadioManager.parsePlaylistForStreamURL(list, sourceURL: URL(string: "https://radio.example/\(name)")!)?
+                .absoluteString, "https://radio.example/station.mp3", "\(name) is a station list, not HLS")
+        }
+    }
+
     // MARK: - Builders
 
     /// An ID3v2.4 tag of UTF-8 text frames.

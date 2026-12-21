@@ -463,6 +463,7 @@ class StreamingAudioPlayer {
     /// Uses AudioStreaming's built-in queue API
     /// AudioStreaming appends every call, so a URL already queued is not queued again: the track
     /// would play twice.
+    // Not HLS-routed like `play(url:)`: radio never queues (AudioEngine+TrackEnd), so a `.m3u8` cannot reach here.
     func queue(url: URL) {
         guard queuedURL != url else { return }
         NSLog("StreamingAudioPlayer: Queueing URL for gapless: %@", url.redacted)

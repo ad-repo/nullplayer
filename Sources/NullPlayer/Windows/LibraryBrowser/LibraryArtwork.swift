@@ -150,8 +150,8 @@ enum LibraryArtwork {
     /// The cover of the song a radio stream names ("Artist - Title", either way round). A song
     /// search, since a single's title rarely names its album.
     static func song(streamTitle: String) async -> NSImage? {
-        // A title with no separator is a station ident or a show, not a song.
-        guard streamTitle.contains(" - ") else { return nil }
+        // A title with no separator is a station ident or a show, not a song. UI tests stay off the network.
+        guard streamTitle.contains(" - "), !CommandLine.arguments.contains("--ui-testing") else { return nil }
         return await itunesArtwork(term: streamTitle.replacingOccurrences(of: " - ", with: " "), entity: "song")
     }
 
