@@ -86,7 +86,7 @@ final class WinampModernPhase46Tests: XCTestCase {
                                program: program)
 
         XCTAssertEqual(requested, [1.75])
-        XCTAssertEqual(requested.map { UIScaleLevel.nearest(toScaleFactor: $0) }, [.p175])
+        XCTAssertEqual(requested.map(UIScaleLevel.nearest(toScaleFactor:)), [.p175])
     }
 
     /// Accepted and inert on anything else — *accepted*, because refusing a method aborts the whole
