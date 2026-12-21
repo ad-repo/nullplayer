@@ -14,7 +14,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
 - **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 143, 144, 157, 161, 177, 178. Batch them into one Wine run
+  96, 100, 104, 114, 115, 124, 132, 143, 144, 157, 161, 177. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -83,16 +83,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
-
-178. **50daysS v2.11's scrolling title and File Info: AIMP 5.40's click not captured** (maintainer
-    report, 2026-12-19). The maintainer reports that in AIMP a click on many skins' scrolling line opens
-    the file's info. The AIMP 2/3.0 reader now binds `Infobar` to `acPlayableFileShowFileInfoAtCursor`,
-    the action its `FileInfo` key has (`AIMPSkinAIMP3+Objects.swift`). Probe (2026-12-20): 50daysS's
-    `Infobar` target is `17,31 315x15`, and its deck and equalizer PNGs are byte-identical with and
-    without the binding. Seen live: a click on the line opens NullPlayer's File Info sheet for the playing
-    track. A press on the line no longer drags the window. **Done when** AIMP 5.40 under Wine is clicked
-    on 50daysS v2.11's scrolling line and its `FileInfo` key, and NullPlayer does the same for each,
-    checked on screen.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
