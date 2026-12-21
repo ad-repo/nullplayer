@@ -26,6 +26,8 @@ extension AIMPSkinControl {
                   maskFrame: (props["Skin"]?["MaskFrame"].flatMap { Int($0) }
                       ?? picture.flatMap { index.resources[$0]?.entry?.maskFrame }.flatMap { Int($0) })
                       .flatMap { $0 >= 0 ? $0 : nil },
+                  hitTestMask: (props["Skin"]?["HitTestMask"] ?? picture.flatMap { index.resources[$0]?.entry?.hitTestMask })
+                      .flatMap { Int($0) },
                   opacity: Double(props["BlendingModeOpacity"]?.reference ?? "").flatMap { $0 < 255 ? $0 : nil },
                   blend: Self.blendMode(props["BlendingMode"]?.reference),
                   flipX: props["FlipHorizontally"]?.reference == "True", flipY: props["FlipVertically"]?.reference == "True",

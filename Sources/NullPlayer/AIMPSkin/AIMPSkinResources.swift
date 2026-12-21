@@ -27,6 +27,8 @@ struct AIMPSkinResource: Sendable {
         /// Player 11's gloss, frame 2, over its cover).
         let maskFrame: String?
         let coverFrame: String?
+        /// `HitTestMask` likewise (`AIMPSkinControl.hitTestMask`).
+        let hitTestMask: String?
         /// `MaskMode` a control's `Skin` takes when it gives none (`AIMPControlClass.Cover.maskOnly`).
         let maskMode: String?
         /// What it declares of a font (`TASEFont`).
@@ -64,6 +66,7 @@ extension AIMPSkinResource.Entry {
         colorID = node["ColorID"]
         maskFrame = node["MaskFrame"]
         coverFrame = node["CoverFrame"]
+        hitTestMask = node["HitTestMask"]
         maskMode = node["MaskMode"]
         font = AIMPSkinFont.Declaration(node)
     }
