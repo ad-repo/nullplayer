@@ -241,7 +241,11 @@ struct AIMPSkinSizing {
         // first to see a turn, which the refit asked for the turn would then find already measured.
         let pagesNow = pageNames.map { state.script[$0].activePage }
         defer { pagesMeasured = pagesNow }
-        let turned = pagesMeasured.map { $0 != pagesNow } ?? false
+        // The first measure finds a page turned only as the skin's kept pages left it (`AIMPSkinStore`,
+        // restored before the window attaches, its load scripts after): measured as a turn from the
+        // pages it opens on, as a live turn is: Flo 4K relaunched on its Mode 2 page opens at its
+        // 272x100, not clipped to its bar's 24x22 (#1130).
+        let turned = pagesMeasured.map { $0 != pagesNow } ?? pagesNow.contains { $0 != nil }
         guard turned || shown else { return nil }
         if turned { turnedAt = canvas }
         // Once turned, what shows next is measured within the limits of the pages then shown, not

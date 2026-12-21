@@ -173,6 +173,19 @@ final class AIMPSkinRuntime {
         for (name, position) in records?.counters ?? [:] where keepsCounter(name) {
             state.script[name].counter = flow.wrapped(position, counter: name)
         }
+        // The page each group was left on, by its name, also before the load scripts run: a page
+        // the skin no longer has is dropped.
+        for (group, page) in records?.pages ?? [:] where flow.keepsPage(group) {
+            if let index = skin.index.groups[group]?.firstIndex(of: page) { state.script[group].activePage = index }
+        }
+    }
+
+    /// What AIMP writes of the skin as it closes (a skin switch, the app quitting), not as it
+    /// changes: where its counters were left (`keepCounters`) and the page each group was left on
+    /// (`keepPages`).
+    func keepRecords() {
+        keepCounters()
+        keepPages()
     }
 
     /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
@@ -189,12 +202,26 @@ final class AIMPSkinRuntime {
     /// is written at 0; at 9 it is not). Called as the skin goes (a skin switch, the app quitting), not
     /// as they move, as AIMP writes them only as it closes: an animation's counter moves every frame
     /// (Denon Classic Style's `Frame_L_Counter`).
-    func keepCounters() {
+    private func keepCounters() {
         guard let records else { return }
         let flow = self.flow
         records.setCounters(state.script.objects.values(\.counter).filter { name, position in
             guard keepsCounter(name), let provider = skin.index.providers[name] else { return false }
             return position != flow.wrapped(provider.positionDefault, counter: name)
+        })
+    }
+
+    /// Keeps the page each group was left on (`AIMPSkinStore.Skin.pages`): those off the page the
+    /// skin opens it on, as counters are kept off their default. The page the group shows
+    /// (`AIMPSkinDataflow.activePage`): a script's turn past its ends shows, and is kept as, the end.
+    private func keepPages() {
+        guard let records else { return }
+        let flow = self.flow
+        records.setPages(skin.index.groups.reduce(into: [:]) { kept, entry in
+            let (group, pages) = entry
+            guard flow.keepsPage(group), !pages.isEmpty else { return }
+            let page = flow.activePage(group)
+            if page != (skin.index.initialPages[group] ?? 0) { kept[group] = pages[page] }
         })
     }
 

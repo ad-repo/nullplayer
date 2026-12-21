@@ -150,13 +150,17 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 272, height: 22))
     }
 
-    /// The first refit after a load only notes the pages shown: the form opens at what it measures.
+    /// The first refit after a load with no page set only notes the pages shown: the form opens at
+    /// what it measures. A page already set then is one the skin's kept pages left (#1130), measured
+    /// as a turn (`AIMPSkinStoreTests.testAFixedWindowOpensAtARestoredPagesSize`).
     func testTheFirstRefitAfterALoadTurnsNothing() throws {
         let skin = try deck()
         var sizing = AIMPSkinSizing()
         sizing.load(skin, form: nil)
-        guard case .shown? = refit(&sizing, skin, page(1), pages: true, shown: true) else { return XCTFail("nothing turned yet") }
-        guard case .turned? = refit(&sizing, skin, page(0), pages: true, shown: false) else { return XCTFail("a turn after it is one") }
+        guard case .shown? = refit(&sizing, skin, AIMPSkinState(), pages: true, shown: true) else { return XCTFail("nothing turned yet") }
+        guard case .turned? = refit(&sizing, skin, page(1), pages: true, shown: false) else { return XCTFail("a turn after it is one") }
+        sizing.load(skin, form: nil)
+        guard case .turned? = refit(&sizing, skin, page(1), pages: false, shown: true) else { return XCTFail("a kept page is a turn") }
     }
 
     /// The next load starts from what the store kept, not the page's limits: they are measured again

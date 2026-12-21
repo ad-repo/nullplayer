@@ -327,7 +327,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// outgoing windows, its scripts showed and hid those.
     private func swapRuntime(to shown: (skin: AIMPSkin, url: URL)?) {
         // Kept across a switch, where AIMP 5.40 drops them: switching back finds them as left.
-        runtime?.keepCounters()
+        runtime?.keepRecords()
         runtime?.stop()
         forms.teardown()
         libraryHost.teardown()
@@ -684,8 +684,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         if let lyricsObserver { NotificationCenter.default.removeObserver(lyricsObserver) }
     }
 
-    /// The app is quitting: the skin's counters are kept, as AIMP keeps them at a clean exit.
-    func prepareForTermination() { runtime?.keepCounters() }
+    /// The app is quitting: the skin's counters and pages are kept, as AIMP keeps them at a clean exit.
+    func prepareForTermination() { runtime?.keepRecords() }
 
     func prepareForUITeardown() {
         releaseHeldWindows()
@@ -693,7 +693,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // After the form windows: each view's detach updates the clock, which a playing deck on
         // screen would start again.
         forms.teardown()
-        runtime?.keepCounters()
+        runtime?.keepRecords()
         runtime?.stop()
         libraryHost.teardown()
         levelModel.stop()

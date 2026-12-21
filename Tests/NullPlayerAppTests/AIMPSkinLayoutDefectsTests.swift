@@ -680,6 +680,69 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: hidden))
     }
 
+    /// A client shown with a part its `AutoHide` hid still takes the height: nothing is held (held,
+    /// the window would keep the part hidden). Arc's equalizer page, its client `Eq2` bound to its
+    /// `AutoHide` part `Eq3`'s `Visibility`. A client a script hid is held, as before.
+    @MainActor func testAClientHiddenWithAnAutoHidePartTakesTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,80"/></properties><items>
+            <item class="LayoutContainer" name="Extra"><properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="40,30"/>
+              <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="475"/></properties></item>
+          </items></item>
+          <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="160,100"/>
+            <property name="Bindings"><link Source="Extra" SourcePin="Visibility" TargetPin="Visibility"/></property></properties></item>
+        </items></layout>
+        """, schema: #"<forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms>"#)
+        var autoHidden = AIMPSkinState()
+        autoHidden.script.autoHidden = ["Extra"]
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: autoHidden))
+        var hidden = AIMPSkinState()
+        hidden.script["Body"].visible = false
+        XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: hidden), 80)
+    }
+
+    /// A client shown because a part's `AutoHide` hid it (bound to `NOT` its `Visibility`) takes the
+    /// height: a key hiding the form's other client holds nothing while it shows.
+    @MainActor func testAClientShownByAnAutoHidePartTakesTheHeight() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items>
+          <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,80"/></properties><items>
+            <item class="LayoutContainer" name="Extra"><properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="40,30"/>
+              <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="475"/></properties></item>
+          </items></item>
+          <item class="LayoutContainer" name="MainClient"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="160,100"/></properties></item>
+          <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="160,100"/>
+            <property name="Bindings"><link Expression=" NOT Value" Source="Extra" SourcePin="Visibility" TargetPin="Visibility"/></property></properties></item>
+        </items></layout>
+        """, schema: #"<forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms>"#)
+        var state = AIMPSkinState()
+        state.script["MainClient"].visible = false
+        XCTAssertEqual(AIMPSkinRenderer.collapsedHeight(skin, state: state), 80, "Extra shown: Body hidden, nothing takes the height")
+        state.script.autoHidden = ["Extra"]
+        XCTAssertNil(AIMPSkinRenderer.collapsedHeight(skin, state: state), "Extra hidden by its AutoHide: Body takes the height")
+    }
+
+    /// Arc and G.O.A.T. relaunched on their equalizer page (`CenterGroup`, kept by `AIMPSkinStore`)
+    /// open at full height, as AIMP 5.40 opens them (790x480, 630x496; #1130): its `Eq3`, hidden by
+    /// its `AutoHide` after the first frame, held both at 75 px.
+    @MainActor func testAnEqualizerPageRestoredAtLaunchOpensAtFullHeight() throws {
+        for (name, size) in [("Arc_1.3.acs4", CGSize(width: 790, height: 480)), ("G.O.A.T..acs4", CGSize(width: 630, height: 496))] {
+            let skin = try AIMPCorpusSkin.load(name)
+            let records = AIMPSkinStore(defaults: scopedDefaults()).skin(name)
+            records.setPages(["CenterGroup": "Equalizer"])
+            let view = AIMPSkinMainView(frame: CGRect(origin: .zero, size: try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))))
+            view.scheduler.timing = .probe(clock: nil)
+            let runtime = AIMPSkinRuntime(skin: skin, player: .probe, records: records)
+            runtime.scripts.timing = .inline
+            view.runtime = runtime
+            runtime.start()
+            XCTAssertEqual(runtime.flow.activePage("CenterGroup"), 2, name)
+            XCTAssertEqual(view.sizing.canvas, size, name)
+            runtime.stop()
+        }
+    }
+
     /// A side panel left beside a hidden client still takes the height: nothing is held.
     @MainActor func testASidePanelLeftTakesTheHeight() throws {
         let skin = try AIMPSkinScriptTests.skin(form: """
