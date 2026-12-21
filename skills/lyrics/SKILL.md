@@ -33,8 +33,16 @@ Lyrics to File**.
    - Emby: **no lyrics API** (`/Audio/{id}/Lyrics` answers 500, `/Items/{id}/Lyrics` 404). An item's
      embedded lyrics are a text `Subtitle` stream on the item (`Codec` `text`, `Title` `Lyrics`) with
      the text in `Extradata` (measured 2026-12-19). A `.lrc` beside the file on the server is not read.
-   - Plex: the `/library/metadata/{ratingKey}` stream with `streamType` 4, then its `key`'s text.
-     **Never seen live**: the LAN server lists no such stream, `includeLyrics=1` or not (M142).
+   - Plex: the `/library/metadata/{ratingKey}` stream with `streamType` 4, then the file at its `key`
+     (`/library/streams/{id}`), fetched with `Accept: text/plain`: the client's usual JSON `Accept`
+     gets a `MediaContainer.Lyrics` object instead, which reads as one line of JSON. The lyrics are
+     LyricFind's (Plex Pass, the library's **Find Lyrics**), gathered when the server refreshes an
+     album's metadata, so an album not refreshed since has none; Plex does not read lyrics embedded
+     in a file. A timed track lists its `lrc` stream before its `txt` twin. After
+     about eight stream fetches in three minutes (2026-12-20), every stream answered Plex's own 404
+     page for a while, never-fetched ones included, while the metadata still listed them: likely
+     the server's on-demand LyricFind fetch being throttled, unconfirmed without the server's log.
+     A 404 falls through to the next source and is not cached.
 2. **`.lrc` beside a local file** (`Song.flac` → `Song.lrc`), UTF-8 or Latin-1.
 3. **The file's tag** through `FileTags.read`: `LYRICS` (TagLib's name for ID3 USLT, MP4 ©lyr and
    Vorbis LYRICS), `UNSYNCEDLYRICS`, or any key starting `LYRICS` (a described USLT reads as
@@ -101,4 +109,5 @@ with a `.lrc` beside it, `mcp-call.sh window '{"name":"lyrics","show":true}'`, s
 `set_playback {position:…}`, raise, then capture the `Lyrics` window. The log says what each source
 did: `Lyrics: LRCLIB get|search answered <status>`, `Lyrics: server lookup failed: …` (a server
 that answers with no lyrics logs nothing). Server tracks with lyrics on the LAN servers: Radiohead
-– Karma Police (*Interactive*) on Jellyfin, Subsonic and Emby.
+– Karma Police (*Interactive*) on Jellyfin, Subsonic and Emby; on Plex, AC/DC – Hells Bells (*Back in
+Black*, timed) or most of AC/DC and Accept, never Radiohead.
