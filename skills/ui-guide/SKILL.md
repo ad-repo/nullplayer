@@ -733,6 +733,8 @@ outlining it.
 
 UI label is **UI Size** with mutually-exclusive percentage rows: **50%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, **175%**, **200%**, **250%**, and **300%**.
 
+AIMP skins also get **25%**, **30%**, **40%**, **60%**, **70%** and **80%**, because an AIMP deck can be larger than the screen. The family trait `offersSmallUISizes` gates them, and `UIScaleLevel.levels(for:)` builds each family's menu from it. A mode switch carries a small step into another family as the nearest level that family offers (`offered(by:)`), so AIMP at 25% becomes 50%. The exception is WMP: `performReloadUI` does not carry a level into a WMP window (it opens at 100%), so a switch from AIMP at 25% to `.wmp` lands at 100%.
+
 `UIScaleLevel.nearest(toScaleFactor:)` maps an arbitrary multiplier onto the ladder (ties to the larger level, ends clamp). It exists for callers that think in factors rather than menu rows — a `.wal` skin's `setScale`, which is answered by this system and not by a scale of the skin's own; 175/250/300 are on the ladder because that skin's configurator offers them.
 
 - **Scale levels**: `UIScaleLevel` stores percentage raw values (`"100"`, `"105"`, etc.); `scaleFactor` is `percent / 100`.

@@ -86,58 +86,6 @@ enum TimeDisplayNumberSystem: String, CaseIterable {
     }
 }
 
-enum UIScaleLevel: String, Codable, CaseIterable {
-    case p50 = "50"
-    case p90 = "90"
-    case p100 = "100"
-    case p105 = "105"
-    case p110 = "110"
-    case p115 = "115"
-    case p125 = "125"
-    case p135 = "135"
-    case p150 = "150"
-    case p175 = "175"
-    case p200 = "200"
-    case p250 = "250"
-    case p300 = "300"
-
-    var percent: Int {
-        Int(rawValue) ?? 100
-    }
-
-    var menuTitle: String {
-        "\(percent)%"
-    }
-
-    /// Linear scale multiplier applied on top of Skin.scaleFactor.
-    var scaleFactor: CGFloat {
-        CGFloat(percent) / 100.0
-    }
-
-    /// The level closest to an arbitrary multiplier, for a caller that thinks in factors rather
-    /// than in menu entries — a `.wal` skin's `setScale`, whose configurator offers 100–300%. Ties
-    /// go to the larger level; there is no "off the end" case, because the ends clamp.
-    static func nearest(toScaleFactor factor: CGFloat) -> UIScaleLevel {
-        allCases.min(by: {
-            let (a, b) = (abs($0.scaleFactor - factor), abs($1.scaleFactor - factor))
-            return a == b ? $0.scaleFactor > $1.scaleFactor : a < b
-        }) ?? .p100
-    }
-
-    init?(storedRawValue: String) {
-        switch storedRawValue {
-        case "normal":
-            self = .p100
-        case "medium":
-            self = .p125
-        case "large":
-            self = .p150
-        default:
-            self.init(rawValue: storedRawValue)
-        }
-    }
-}
-
 /// Determines how a window drag affects its connected group.
 enum DragMode {
     case pending   // mouseDown received, drag not yet started
@@ -8027,7 +7975,7 @@ class WindowManager {
         // the enlarged regular layout, not a 1x one. Then restore every auxiliary that was outside
         // the active main-window cluster; this also covers Compact Window, where main is hidden.
         if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
-            uiScaleLevel = restoreScaleLevel
+            uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
 

@@ -774,7 +774,7 @@ class ContextMenuBuilder {
     private static func buildUISizeMenuItem(wm: WindowManager) -> NSMenuItem {
         let parent = NSMenuItem(title: "UI Size", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
-        for level in UIScaleLevel.allCases {
+        for level in UIScaleLevel.levels(for: wm.uiMode.controllerFamily) {
             let item = NSMenuItem(title: level.menuTitle, action: #selector(MenuActions.setUIScaleLevel(_:)), keyEquivalent: "")
             item.target = MenuActions.shared
             item.representedObject = level.rawValue

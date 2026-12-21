@@ -1040,4 +1040,4 @@ changes.
 - **Right-click** anywhere for the context menu
 - **Shift+Click** for multi-select in playlist/browser
 - Windows **dock automatically** when dragged near each other
-- **UI Size** offers 50%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart)
+- **UI Size** offers 50%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart); AIMP skins also offer 25%, 30%, 40%, 60%, 70% and 80%
