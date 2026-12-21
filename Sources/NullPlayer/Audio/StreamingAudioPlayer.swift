@@ -366,12 +366,7 @@ class StreamingAudioPlayer {
         bpmDetector.reset()         // Reset BPM for new track
         pausedSeekTime = nil
         routeOutput()
-        if HLSAudioSource.handles(url) {
-            player.play(source: HLSAudioSource(playlistURL: url, queue: player.sourceQueue),
-                        entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
-        } else {
-            player.play(url: url)
-        }
+        send(url, queued: false)
         playStartedAt = Date()
         armConnectWatchdog(for: url)
     }
@@ -463,14 +458,29 @@ class StreamingAudioPlayer {
     /// Uses AudioStreaming's built-in queue API
     /// AudioStreaming appends every call, so a URL already queued is not queued again: the track
     /// would play twice.
-    // Not HLS-routed like `play(url:)`: radio never queues (AudioEngine+TrackEnd), so a `.m3u8` cannot reach here.
     func queue(url: URL) {
         guard queuedURL != url else { return }
         NSLog("StreamingAudioPlayer: Queueing URL for gapless: %@", url.redacted)
-        player.queue(url: url)
+        send(url, queued: true)
         queuedURL = url
     }
     
+    /// Plays or queues `url` in AudioStreaming: a remote `.m3u8` through an `HLSAudioSource`, which
+    /// AudioStreaming has no HLS of its own to replace. The entry id is the URL either way, as
+    /// `runWhenStarted` and the queue bookkeeping expect.
+    private func send(_ url: URL, queued: Bool) {
+        guard HLSAudioSource.handles(url) else {
+            queued ? player.queue(url: url) : player.play(url: url)
+            return
+        }
+        let source = HLSAudioSource(playlistURL: url, queue: player.sourceQueue)
+        if queued {
+            player.queue(source: source, entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
+        } else {
+            player.play(source: source, entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
+        }
+    }
+
     /// Clear all queued tracks (e.g., when playlist changes or Sweet Fades takes over)
     func clearQueue() {
         NSLog("StreamingAudioPlayer: Clearing queue")

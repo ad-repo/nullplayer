@@ -125,12 +125,16 @@ Resolution decides HLS by content: a playlist with any `#EXT-X-` tag resolves to
 or media playlist alike); anything else, an `#EXTM3U` station list included, `.m3u8` or not,
 resolves to its first stream. Playback then picks `HLSAudioSource` by the `.m3u8` extension
 (`HLSAudioSource.handles`), the only rule it can apply without fetching. So an HLS playlist whose
-URL lacks `.m3u8` resolves to itself and plays as plain HTTP, which fails: a known gap, as on main.
+URL lacks `.m3u8` resolves to itself and plays as plain HTTP, which fails: backlog row M146.
 (Deciding resolution by extension instead would send a `.m3u8` station list to the HLS player.)
 
-### HLS Stations (`Audio/HLSAudioSource.swift`, `HLSPlaylist.swift`, `HLSSegment.swift`, `HLSFragmentedMP4.swift`)
+### HLS Stations (`Audio/HLSAudioSource.swift`, `HLSSegmentReader.swift`, `HLSPlaylist.swift`, `HLSSegment.swift`, `HLSFragmentedMP4.swift`)
 
-AudioStreaming has no HLS of its own, so `StreamingAudioPlayer.play(url:)` hands any remote `.m3u8`
+`HLSAudioSource` runs the playlist loop (cursor, reload, retry, failure); `HLSSegmentReader` owns
+the per-stream AES key and fMP4 init section caches and turns one segment into audio. Its `fetch`
+is injectable (`HLSAudioSource(playlistURL:queue:fetch:)`), which is how the tests run without a network.
+
+AudioStreaming has no HLS of its own, so `StreamingAudioPlayer.play(url:)` and `queue(url:)` (one `send`) hand any remote `.m3u8`
 URL (`HLSAudioSource.handles`) to `AudioPlayer.play(source:entryId:format:)` with an
 `HLSAudioSource` — the same player, so EQ, visualizations, output routing, the connect watchdog and
 reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarted` expects.
@@ -138,7 +142,8 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
 - **Playlists:** a master playlist is followed to its highest `BANDWIDTH` variant (not
   `AVERAGE-BANDWIDTH`, which ends in the same text). The media playlist is reloaded every half
   target duration; playback starts three segments from the live edge and rejoins there after falling
-  out of the window (a long pause) or a renumbering. A finished playlist (`#EXT-X-ENDLIST` or
+  out of the window (a long pause) or a renumbering; the reload interval is at least 1 s, so a
+  `TARGETDURATION:0` playlist does not reload in a hot loop. A finished playlist (`#EXT-X-ENDLIST` or
   `PLAYLIST-TYPE:VOD`) plays from its first segment and ends the entry with EOF.
 - **Byte ranges:** `#EXT-X-BYTERANGE` (and `BYTERANGE=` on `#EXT-X-MAP`) are fetched with a `Range`
   header; a range with no offset continues the last range of the same file. A server that answers
@@ -149,14 +154,16 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   frame header before AudioStreaming opens its file stream.
 - **fMP4 (CMAF):** AudioFileStream cannot read fragmented MP4, so `HLSFragmentedMP4` re-frames it:
   the `#EXT-X-MAP` init section gives the `soun` track's id and its AudioSpecificConfig (`esds`), and
-  each `moof`/`mdat` sample of that track gets a 7-byte ADTS header. HE-AAC (object types 5 and 29)
+  each sample of that track gets a 7-byte ADTS header. A sample cursor carries across the runs and
+  trafs of a `moof`: a run with a data offset sets it, a run without one continues after the last. HE-AAC (object types 5 and 29)
   is written as its AAC-LC core at the core rate; Core Audio's decoder finds the SBR layer and
   decodes at the full rate (measured: an `aac_at` HE-AAC 48 kHz stream decodes to 48 kHz). Other
   codecs (`ec-3`, `Opus`, `fLaC`) and CENC-encrypted tracks (`enca`) fail as
   `HLSPlaylist.Unsupported`. ID3 in `emsg` boxes is not read; `#EXTINF` titles still are.
 - **AES-128:** each `#EXT-X-KEY` applies to the segments after it (`METHOD=NONE` clears it). The key
   is fetched once per key URL, the IV is the tag's or the segment's media sequence number, and the
-  whole segment is decrypted (CBC, PKCS7) before unpacking. `SAMPLE-AES` (FairPlay DRM; only Apple's
+  whole segment is decrypted (CBC, PKCS7) before unpacking. A malformed `IV=` is an error, not the
+  sequence-number IV (that would decrypt to garbage silently). `SAMPLE-AES` (FairPlay DRM; only Apple's
   players get its keys) fails as `HLSPlaylist.Unsupported`. An encrypted init section is not handled.
 - **Title attributes:** `title="…"` is matched as a whole attribute (at the start or after `,`/space),
   so a `subtitle="…"` does not stand for the title.
@@ -165,15 +172,19 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   through `metadataReceived` when it changes. It is sent as the segment enters the decode buffer, so
   it can lead the audio by up to the buffer's length.
 - **Errors:** a failed reload or segment is retried; the third in a row reports the error, which
-  reaches `RadioManager`'s reconnect. Pause suspends fetching (`suspend()`), it does not close.
+  reaches `RadioManager`'s reconnect. Pause suspends fetching (`suspend()`), it does not close;
+  while paused the loop polls every 250 ms (cheap, no network), and a resume continues from the
+  last segment handed on, or rejoins at the edge if that fell out of the window.
 
 ### Per-Song Artwork
 
 `NowPlayingManager` observes `streamMetadataDidChangeNotification` and reloads the art of the
-playing radio track (`isRadioOrigin`) with `loadArtwork(for:reload:)`, keeping the old art up until
-the new one arrives. For a radio track it first tries `LibraryArtwork.song(streamTitle:)` — an
-iTunes Search **song** search for a title containing `" - "` (an album search misses most singles);
-a title without one is a station ident and is not looked up — then the station logo. Every surface
+playing radio track (`isRadioOrigin`) through `refreshRadioArtwork` → `startArtworkTask`, which
+cancels the load in flight (`cancelArtworkLoad`) and keeps the old art up until the new one arrives.
+For a radio track `radioArtwork` first tries `LibraryArtwork.song(streamTitle:)` — an iTunes Search
+**song** search, for a title containing `" - "` (checked there, the caller parses the title; an album
+search misses most singles); a title without one is a station ident and is not looked up — then the
+station logo. `--ui-testing` makes no artwork request (`AppDelegate.networkAllowed()`). Every surface
 that follows `NowPlayingManager` (the Art window, `.wal` `<AlbumArt>`, macOS Now Playing) shows it;
 the Library Browser's playing-track background still shows the station logo.
 

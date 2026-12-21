@@ -304,11 +304,9 @@ class NowPlayingManager {
         // suppression. Do this before any early return so an older request cannot finish
         // and apply its artwork to the newly displayed track.
         if track.id != currentTrackId {
-            artworkLoadTask?.cancel()
-            artworkLoadTask = nil
+            cancelArtworkLoad()
             currentArtwork = nil
             currentTrackId = track.id
-            artworkFailedTrackId = nil
         }
 
         // Skip if artwork is already loaded or a request is already in flight.
@@ -328,10 +326,15 @@ class NowPlayingManager {
     /// A radio station's song changed: fetch the new song's cover, keeping the art shown until
     /// it arrives. The station's logo is the fallback.
     private func refreshRadioArtwork(for track: Track, streamTitle: String) {
+        cancelArtworkLoad()
+        startArtworkTask(for: track) { await self.radioArtwork(for: track, streamTitle: streamTitle) }
+    }
+
+    /// Cancels the load in flight and forgets its failure, so the next load starts clean.
+    private func cancelArtworkLoad() {
         artworkLoadTask?.cancel()
         artworkLoadTask = nil
         artworkFailedTrackId = nil
-        startArtworkTask(for: track) { await self.radioArtwork(for: track, streamTitle: streamTitle) }
     }
 
     private func startArtworkTask(for track: Track, fetch: @escaping () async -> NSImage?) {
@@ -392,7 +395,9 @@ class NowPlayingManager {
 
     /// The radio song's own cover; without one, the station's logo.
     private func radioArtwork(for track: Track, streamTitle: String?) async -> NSImage? {
-        if let streamTitle, let songArtwork = await LibraryArtwork.song(streamTitle: streamTitle) {
+        // Only an "Artist - Title" title names a song; a station ident or show does not.
+        if let streamTitle, streamTitle.contains(" - "),
+           let songArtwork = await LibraryArtwork.song(streamTitle: streamTitle) {
             return songArtwork
         }
         return await stationLogo(for: track)

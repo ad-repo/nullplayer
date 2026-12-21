@@ -27,14 +27,18 @@ final class HLSAudioSource: CoreAudioStreamSource {
     let length = 0  // live: no length, so AudioStreaming treats it as unseekable
 
     private let playlistURL: URL
+    private let fetch: (HLSResource) async throws -> Data
     private let lock = NSLock()
     private var task: Task<Void, Never>?
     private var generation = 0
     private var suspended = false
 
-    init(playlistURL: URL, queue: DispatchQueue) {
+    /// `fetch` gets each playlist, segment, key and init section; a test can stand in for the network.
+    init(playlistURL: URL, queue: DispatchQueue,
+         fetch: @escaping (HLSResource) async throws -> Data = HLSAudioSource.download) {
         self.playlistURL = playlistURL
         underlyingQueue = queue
+        self.fetch = fetch
     }
 
     /// AudioStreaming starts every source with `seek(at: 0)`; a live stream starts at its edge.
@@ -62,18 +66,17 @@ final class HLSAudioSource: CoreAudioStreamSource {
 
     private func run(generation: Int) async {
         var url = playlistURL
+        var reader = HLSSegmentReader(fetch: fetch)
         var next: Int?  // media sequence number of the next segment to hand on
         var lastMetadata: [String: String]?
         var failures = 0
-        var key: (url: URL, bytes: [UInt8])?            // the last AES-128 key fetched
-        var initSection: (resource: HLSResource, track: HLSFragmentedMP4.AudioTrack)?
         while !Task.isCancelled {
             do {
                 if isSuspended {
                     try await Task.sleep(for: .milliseconds(250))
                     continue
                 }
-                let text = String(decoding: try await fetch(url), as: UTF8.self)
+                let text = String(decoding: try await fetch(HLSResource(url: url)), as: UTF8.self)
                 if let variant = HLSPlaylist.bestVariant(in: text, base: url) {
                     url = variant
                     continue
@@ -87,33 +90,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
                 let start = next.flatMap { (first...end).contains($0) ? $0 : nil } ?? edge
                 for segment in playlist.segments where segment.sequence >= start {
                     if Task.isCancelled || isSuspended { break }
-                    var bytes = [UInt8](try await fetch(segment.resource))
-                    if let segmentKey = segment.key {
-                        let keyBytes: [UInt8]
-                        if let key, key.url == segmentKey.url {
-                            keyBytes = key.bytes
-                        } else {
-                            keyBytes = [UInt8](try await fetch(segmentKey.url))
-                            key = (segmentKey.url, keyBytes)
-                        }
-                        bytes = try HLSSegment.decryptAES128(bytes, key: keyBytes, iv: segmentKey.iv)
-                    }
-                    let unpacked: (audio: Data, metadata: [String: String]?)
-                    if let map = segment.map {
-                        let track: HLSFragmentedMP4.AudioTrack
-                        if let initSection, initSection.resource == map {
-                            track = initSection.track
-                        } else {
-                            track = try HLSFragmentedMP4.audioTrack(inInit: [UInt8](try await fetch(map)))
-                            initSection = (map, track)
-                        }
-                        unpacked = (Data(HLSFragmentedMP4.adtsFrames(inFragment: bytes, track: track)), nil)
-                    } else {
-                        unpacked = HLSSegment.unpack(Data(bytes))
-                    }
-                    let metadata = unpacked.metadata ?? segment.metadata
-                    deliver(unpacked.audio, metadata: metadata == lastMetadata ? nil : metadata,
-                            generation: generation)
+                    let (audio, metadata) = try await reader.audio(for: segment)
+                    deliver(audio, metadata: metadata == lastMetadata ? nil : metadata, generation: generation)
                     if metadata != nil { lastMetadata = metadata }
                     next = segment.sequence + 1
                 }
@@ -122,7 +100,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
                     finish(generation: generation, error: nil)
                     return
                 }
-                try await Task.sleep(for: .seconds(playlist.targetDuration / 2))
+                // A playlist that claims a zero target duration would otherwise reload in a hot loop.
+                try await Task.sleep(for: .seconds(max(playlist.targetDuration / 2, 1)))
             } catch where Task.isCancelled {
                 // close() and seek() cancel the run; URLSession reports that as URLError(.cancelled).
                 return
@@ -143,12 +122,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
         }
     }
 
-    private func fetch(_ url: URL) async throws -> Data {
-        try await fetch(HLSResource(url: url))
-    }
-
     /// A resource's bytes; for a byte range, just those (cut locally if the server sends it all).
-    private func fetch(_ resource: HLSResource) async throws -> Data {
+    static func download(_ resource: HLSResource) async throws -> Data {
         var request = URLRequest(url: resource.url)
         request.timeoutInterval = 10
         if let range = resource.range {

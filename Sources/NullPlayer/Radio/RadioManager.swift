@@ -1494,7 +1494,7 @@ class RadioManager {
 
         // HLS (a master or media playlist, by its `#EXT-X-` tags) plays as it is: `HLSAudioSource`
         // follows it. An `#EXTM3U` station list, `.m3u8` or not, resolves to its first stream.
-        if content.contains("#EXT-X-") {
+        if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-") }) {
             return sourceURL
         }
 

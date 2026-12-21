@@ -1,3 +1,4 @@
+import AudioStreaming
 import AudioToolbox
 import CommonCrypto
 import XCTest
@@ -109,6 +110,26 @@ final class HLSAudioSourceTests: XCTestCase {
                        "another track's samples are left out")
     }
 
+    func testARunWithoutADataOffsetContinuesAfterThePreviousRun() throws {
+        let track = try HLSFragmentedMP4.audioTrack(inInit: initSection(trackID: 2, audioSpecificConfig: [0x12, 0x10]))
+        let samples: [[UInt8]] = [[0xA1, 0xA2, 0xA3], [0xB1, 0xB2], [0xC1]]
+        let tfhd = box("tfhd", [0, 0x02, 0, 0] + be(2, 4))
+        func moof(dataOffset: Int) -> [UInt8] {
+            // The first run names the data; the second has no data offset and follows the first.
+            let first = box("trun", [0, 0, 0x02, 0x01] + be(2, 4) + be(dataOffset, 4) + samples[0...1].flatMap { be($0.count, 4) })
+            let second = box("trun", [0, 0, 0x02, 0x00] + be(1, 4) + samples[2...].flatMap { be($0.count, 4) })
+            return box("moof", box("mfhd", [0, 0, 0, 0, 0, 0, 0, 1]) + box("traf", tfhd + first + second))
+        }
+        let fragment = moof(dataOffset: moof(dataOffset: 0).count + 8) + box("mdat", samples.flatMap { $0 })
+        let expected = samples.flatMap { HLSFragmentedMP4.adtsHeader(track, payloadSize: $0.count) + $0 }
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: fragment, track: track), expected)
+    }
+
+    func testAMalformedAES128IVIsAnErrorNotTheSequenceIV() {
+        let media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0xZZ\n#EXTINF:4,\na.aac"
+        XCTAssertThrowsError(try HLSPlaylist(media: media, base: base))
+    }
+
     func testHEAACPlaysAsItsCoreAndOtherCodecsAreRefused() throws {
         // HE-AAC (object type 5), core 24 kHz (index 6), stereo, SBR at 48 kHz (index 3), core LC.
         let heAAC: [UInt8] = [0x2B, 0x11, 0x88, 0x00]
@@ -167,6 +188,37 @@ final class HLSAudioSourceTests: XCTestCase {
     }
 
     // MARK: - Builders
+
+    /// Counts the failed reloads and reports the stream's error.
+    private final class FailureDelegate: AudioStreamSourceDelegate {
+        let failed: XCTestExpectation
+        private(set) var errors: [Error] = []
+
+        init(failed: XCTestExpectation) { self.failed = failed }
+
+        func dataAvailable(source: CoreAudioStreamSource, data: Data) {}
+        func errorOccurred(source: CoreAudioStreamSource, error: Error) {
+            errors.append(error)
+            failed.fulfill()
+        }
+        func endOfFileOccurred(source: CoreAudioStreamSource) {}
+        func metadataReceived(data: [String: String]) {}
+    }
+
+    private struct NetworkDown: Error {}
+
+    func testThreeFailedReloadsEndTheStreamWithTheLastError() async {
+        // Each reload fails at once; the stream gives up on the third, after two one-second retries.
+        let failed = expectation(description: "stream errored")
+        let source = HLSAudioSource(playlistURL: base, queue: DispatchQueue(label: "hls-test"),
+                                    fetch: { _ in throw NetworkDown() })
+        let delegate = FailureDelegate(failed: failed)
+        source.delegate = delegate
+        source.seek(at: 0)
+        await fulfillment(of: [failed], timeout: 10)
+        source.close()
+        XCTAssertTrue(delegate.errors.first is NetworkDown)
+    }
 
     private func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
         be(payload.count + 8, 4) + Array(type.utf8) + payload

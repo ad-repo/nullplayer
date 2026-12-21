@@ -42,6 +42,9 @@ enum HLSFragmentedMP4 {
         let top = boxes(bytes, in: 0..<bytes.count)
         for (index, moof) in top.enumerated() where moof.type == "moof" {
             let mdat = top[(index + 1)...].first { $0.type == "mdat" }
+            // Where the next sample is. A run with a data offset sets it; a run without one continues
+            // after the previous run, and a traf or run without a base starts at the mdat's payload.
+            var cursor = mdat?.payload.lowerBound ?? bytes.count
             for traf in boxes(bytes, in: moof.payload) where traf.type == "traf" {
                 guard let tfhd = child("tfhd", of: traf, bytes), tfhd.payload.count >= 8 else { continue }
                 var p = tfhd.payload.lowerBound
@@ -49,7 +52,7 @@ enum HLSFragmentedMP4 {
                 guard UInt32(integer(bytes, at: p + 4, size: 4)) == track.trackID else { continue }
                 p += 8
                 var base = moof.start  // default-base-is-moof, and CMAF's rule for the first traf
-                if tfhdFlags & 0x01 != 0 { base = integer(bytes, at: p, size: 8); p += 8 }
+                if tfhdFlags & 0x01 != 0 { base = integer(bytes, at: p, size: 8); p += 8; cursor = base }
                 if tfhdFlags & 0x02 != 0 { p += 4 }
                 if tfhdFlags & 0x08 != 0 { p += 4 }
                 let defaultSize = tfhdFlags & 0x10 != 0 ? integer(bytes, at: p, size: 4) : 0
@@ -58,8 +61,7 @@ enum HLSFragmentedMP4 {
                     let flags = integer(bytes, at: q, size: 4) & 0xFFFFFF
                     let count = integer(bytes, at: q + 4, size: 4)
                     q += 8
-                    var offset = mdat?.payload.lowerBound ?? trun.payload.upperBound
-                    if flags & 0x001 != 0 { offset = base + Int(Int32(truncatingIfNeeded: integer(bytes, at: q, size: 4))); q += 4 }
+                    if flags & 0x001 != 0 { cursor = base + Int(Int32(truncatingIfNeeded: integer(bytes, at: q, size: 4))); q += 4 }
                     if flags & 0x004 != 0 { q += 4 }
                     for _ in 0..<count {
                         if flags & 0x100 != 0 { q += 4 }
@@ -67,9 +69,9 @@ enum HLSFragmentedMP4 {
                         if flags & 0x200 != 0 { q += 4 }
                         if flags & 0x400 != 0 { q += 4 }
                         if flags & 0x800 != 0 { q += 4 }
-                        guard size > 0, offset + size <= bytes.count, q <= trun.payload.upperBound else { break }
-                        frames += adtsHeader(track, payloadSize: size) + bytes[offset..<offset + size]
-                        offset += size
+                        guard size > 0, cursor + size <= bytes.count, q <= trun.payload.upperBound else { break }
+                        frames += adtsHeader(track, payloadSize: size) + bytes[cursor..<cursor + size]
+                        cursor += size
                     }
                 }
             }

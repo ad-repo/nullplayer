@@ -18,6 +18,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Set while a failed-play alert is up, so a burst of retried double-clicks shows one.
     private var isShowingPlayFailureAlert = false
+
+    /// Whether artwork and other lookups may use the network: not under `--ui-testing`, which promises none.
+    static func networkAllowed(arguments: [String] = CommandLine.arguments) -> Bool {
+        !arguments.contains("--ui-testing")
+    }
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -25,7 +30,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
 
         // Check for UI testing mode
-        if CommandLine.arguments.contains("--ui-testing") {
+        if !Self.networkAllowed() {
             setupUITestingMode()
             return
         }

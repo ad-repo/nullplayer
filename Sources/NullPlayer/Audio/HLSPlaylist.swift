@@ -53,7 +53,12 @@ struct HLSPlaylist {
                     guard let uri = attributes["URI"], let url = URL(string: uri, relativeTo: base)?.absoluteURL else {
                         throw URLError(.cannotParseResponse)
                     }
-                    key = (url, attributes["IV"].flatMap(Self.hexBytes))
+                    // A malformed IV would decrypt to garbage under the sequence-number IV, so it is an error.
+                    let iv = try attributes["IV"].map { value -> [UInt8] in
+                        guard let bytes = Self.hexBytes(value) else { throw URLError(.cannotParseResponse) }
+                        return bytes
+                    }
+                    key = (url, iv)
                 default:
                     // SAMPLE-AES is Apple's FairPlay DRM: only Apple's own players get its keys.
                     throw Unsupported(errorDescription: "HLS \(attributes["METHOD"] ?? "") encryption is not supported")
