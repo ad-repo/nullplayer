@@ -49,19 +49,22 @@ enum UIScaleLevel: String, Codable, CaseIterable {
     /// This level if `family` offers it, else the nearest one that it does: AIMP's 25% carried into
     /// a family without the small steps becomes 50%.
     func offered(by family: PlayerUIControllerFamily) -> UIScaleLevel {
-        Self.nearest(toScaleFactor: scaleFactor, among: Self.levels(for: family))
+        // Integer percent distances: factor distances tie inexactly (70 to 50 and 70 to 90 differ in the last bits).
+        Self.nearest(among: Self.levels(for: family)) { abs($0.percent - self.percent) }
     }
 
     /// The level closest to an arbitrary multiplier, for a caller that thinks in factors rather
     /// than in menu entries — a `.wal` skin's `setScale`, whose configurator offers 100–300%. Ties
     /// go to the larger level; there is no "off the end" case, because the ends clamp.
     static func nearest(toScaleFactor factor: CGFloat) -> UIScaleLevel {
-        nearest(toScaleFactor: factor, among: standardLevels)
+        nearest(among: standardLevels) { abs($0.scaleFactor - factor) }
     }
 
-    private static func nearest(toScaleFactor factor: CGFloat, among levels: [UIScaleLevel]) -> UIScaleLevel {
+    /// The level with the smallest `distance`; a tie goes to the larger level.
+    private static func nearest<Distance: Comparable>(among levels: [UIScaleLevel],
+                                                      distance: (UIScaleLevel) -> Distance) -> UIScaleLevel {
         levels.min(by: {
-            let (a, b) = (abs($0.scaleFactor - factor), abs($1.scaleFactor - factor))
+            let (a, b) = (distance($0), distance($1))
             return a == b ? $0.scaleFactor > $1.scaleFactor : a < b
         }) ?? .p100
     }

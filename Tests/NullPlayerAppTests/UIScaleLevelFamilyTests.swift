@@ -20,4 +20,10 @@ final class UIScaleLevelFamilyTests: XCTestCase {
         XCTAssertEqual(UIScaleLevel.p25.offered(by: .aimp), .p25)
         XCTAssertEqual(UIScaleLevel.p135.offered(by: .classic), .p135)
     }
+
+    /// 70% is exactly 20 points from both 50% and 90%; the tie goes to the larger level, even though the
+    /// factor distances are not exactly equal in floating point.
+    func testATieLeavingAIMPTakesTheLargerLevel() {
+        XCTAssertEqual(UIScaleLevel.p70.offered(by: .classic), .p90)
+    }
 }

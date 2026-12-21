@@ -979,9 +979,11 @@ class AppStateManager {
             // doesn't re-scale frames that are already at their saved sizes.
             // At this point only the main window is visible, so applyDoubleSize
             // correctly updates its minSize/frame without touching sub-window heights.
-            if savedScaleLevel != .p100 {
-                wm.uiScaleLevel = savedScaleLevel
-                NSLog("AppStateManager: Restored UI scale level: %@", savedScaleLevel.rawValue)
+            // A mode switch can land during the delay: an AIMP-only step is clamped to what the live family offers.
+            let scaleLevel = savedScaleLevel.offered(by: wm.uiMode.controllerFamily)
+            if scaleLevel != .p100 {
+                wm.uiScaleLevel = scaleLevel
+                NSLog("AppStateManager: Restored UI scale level: %@", scaleLevel.rawValue)
             }
             
             if state.isEqualizerVisible {
