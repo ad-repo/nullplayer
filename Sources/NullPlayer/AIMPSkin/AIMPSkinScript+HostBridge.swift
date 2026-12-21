@@ -320,20 +320,8 @@ extension AIMPSkinScript.Run {
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
-            // A group shows one page: shown, a page turns its group to it, the rest going. AIMP 5.40
-            // shows Sharp GF-777's `FF`, then `Null`, in its seek group (shown beside the page the
-            // group had, both seek timers ran and REW went down with FF, #939), steps Analogue's
-            // display graph a view at a time, and swaps Unfavourable's `Group_Full` page for the one
-            // its rail key's script shows (#1114).
-            // Not as the skin sets up, in a group no page binding turns: the scripts keys fire run
-            // at load here (`Engine.settle`), where AIMP does not run them (Unfavourable's two menu
-            // scripts would leave its rail 282 wide; AIMP opens it narrow). Turned then, G.O.A.T.
-            // opened on its compact caption and Unfavourable on its visualization page; AIMP 5.40
-            // opens both on their first.
-            // Only a group with no `ActivePage` binding (that turns it, unmeasured in AIMP over
-            // one), to a page its bindings leave on (turned to one they hide, the group showed none).
-            if value.isTrue, let tab = skin.index.tabOf[name], !engine.settingUp || skin.index.pageGates[tab.group] != nil,
-               flow.pageLink(tab.group) == nil, flow.pageIsOn(tab.group, page: tab.index) {
+            // A page shown turns its group to it, the rest going (`showTurnsGroup`).
+            if value.isTrue, let tab = skin.index.tabOf[name], flow.showTurnsGroup(tab, keysScriptAtLoad: engine.runningKeysScriptAtLoad) {
                 engine.state.showPage(tab, flow: flow)
             } else {
                 // Holds until its `Visibility` bindings next change from where they stand now

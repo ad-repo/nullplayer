@@ -26,6 +26,25 @@ extension AIMPSkinDataflow {
         return pages[page].allSatisfy { value(of: $0, gating: name, depth: depth + 1) != 0 }
     }
 
+    /// Whether a script showing page `tab` turns its group to it (`AIMPSkinState.showPage`), the rest
+    /// going: a group shows one page. AIMP 5.40 shows Sharp GF-777's `FF`, then `Null`, in its seek
+    /// group (shown beside the page the group had, both seek timers ran and REW went down with FF,
+    /// #939), steps Analogue's display graph a view at a time, and swaps Unfavourable's `Group_Full`
+    /// page for the one its rail key's script shows (#1114).
+    /// Not in a group no page binding turns, by a script a key fires run as the skin loads
+    /// (`keysScriptAtLoad`): NullPlayer runs those at load (`Engine.settle`), where AIMP does not
+    /// (Unfavourable's two menu scripts would leave its rail 282 wide; AIMP opens it narrow). Turned
+    /// then, G.O.A.T. opened on its compact caption and Unfavourable on its visualization page; AIMP
+    /// 5.40 opens both on their first. A bound script AIMP runs at load turns as any: Analogue's
+    /// `TG_NavigatorDualPlaylistTopResizeScript` shows its `_True` page, else stacked on `_False`
+    /// over the playlist.
+    /// Only a group with no `ActivePage` binding (that turns it, unmeasured in AIMP over one), to a
+    /// page its bindings leave on (turned to one they hide, the group showed none).
+    func showTurnsGroup(_ tab: (group: String, index: Int), keysScriptAtLoad: Bool) -> Bool {
+        (!keysScriptAtLoad || skin.index.pageGates[tab.group] != nil)
+            && pageLink(tab.group) == nil && pageIsOn(tab.group, page: tab.index)
+    }
+
     /// The pages of `group` whose own `Visibility` bindings are all on, as bits (page n, bit n; a
     /// page with none is never on); nil for a group no page of which has any (`AIMPSkinIndex.pageGates`).
     func pagesShownByBindings(_ group: String, depth: Int = 0) -> Int? {
