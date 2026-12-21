@@ -175,7 +175,7 @@ speaker cones). A control with no size is not grown.
 | `Switch` | as a button, plus `FramesPerState` frames on while its action's `State` is 1 (shuffle, repeat, stay on top, mute) |
 | `TextDisplay` | text from a `FileInfo` binding's `TextFormat` (`%Title`, `%Artist`, `%Album`), read as a number through the link's `Expression` when it has one (Sony Media Tower's `%IN` through `Value MOD 10000` shows 1, not "01"); bound to nothing, its own `Template` (window titles, labels, RealPlayer 11's skin-info lines: 4,874 displays in 279 corpus skins); `WordWrap` True or a `MultiLine` `Layout` breaks it into lines down from the top; `AutoSize` `csHeight` makes it as tall as its lines |
 | `Slider*`, `SeekBar` | track frame 0, progress frame 1 over the whole track clipped to the value, `SkinThumb` |
-| `SliderMasked` | a filmstrip of positions (knob rotation, tape reel): the value picks the frame |
+| `SliderMasked` | a filmstrip of positions (knob rotation, tape reel): the value picks the frame; a last frame named its `HitTestMask` (on its `Skin`, else on the resource) is never drawn, the positions spread over the frames before it (K-2's record-size switch: three sizes, two pictures, `HitTestMask="2"`); read for its grey only if grey, a flat one leaves a press stepping (K-2's glass-lid sliders, solid black) |
 | `RunningLine` | the playing track (`%R - %T`) unless a `DisplayValue` binding says otherwise; scrolling not yet |
 | `Gauge` | a filmstrip of needle positions; `DisplayValue` 0–100 picks the frame (VU meters read `prvVisual.LevelL/R`, about 0–145) |
 | `Animator` | a filmstrip: `AnimationFrameIndex` when bound; else, while its `Accessibility` binding is non-zero (or, unbound, while playing), one frame per `AnimationInterval` ms (none set: it holds its first frame, AIMP's default), reversed while `AnimationReversed` is |
@@ -225,10 +225,14 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   else the page that binding reads (Soot's playlist page while `LyricsVisibility` is 0); else at the
   start its first not saved hidden, else its first (`AIMPSkinIndex.initialPages`; the editor saves
   the pages it was not showing hidden). A script's `Visible` holds over `Visibility` bindings the
-  same way, until their reading changes. In a group no `ActivePage` binding turns but its pages'
-  own `Visibility` bindings do, a script's `Visible` true on a page they leave on turns the group
-  to it, until one of its pages comes on by its bindings (Sharp GF-777's seek group shows `FF`
-  alone, and `Null` again as its APLD count is back at 0). A page's own `Visible`/`InitialVisible` says only that: it shows
+  same way, until their reading changes. In a group no `ActivePage` binding turns, a script's
+  `Visible` true on a page its own bindings leave on turns the group to it, until one of its pages
+  comes on by its bindings (Sharp GF-777's seek group shows `FF` alone, and `Null` again as its
+  APLD count is back at 0; Analogue's graph key steps its display graph a view at a time). Not as
+  the skin loads (or on the later tick its budget puts one off to), from a script a key fires, in a
+  group its pages' bindings do not turn: AIMP runs those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
+  script's text `'true'`/`'false'` for `Visible` or `Enabled` reads as Delphi reads a Boolean, in
+  any case (Analogue's `Set('visible', 'true')`). A page's own `Visible`/`InitialVisible` says only that: it shows
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).

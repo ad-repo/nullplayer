@@ -83,6 +83,61 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         guard case .page = try XCTUnwrap(Self.lever(view)).kind else { return XCTFail("picks") }
     }
 
+    /// A named mask one flat colour is never drawn but read for no grey: it steps. K-2's glass-lid
+    /// sliders name a solid black mask; read for its grey, a press picked the page the lid was on,
+    /// and the lid never opened.
+    func testANamedFlatMaskSteps() throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true, frames: 3, hitTestMask: 2, blackMask: true))
+        defer { runtime.stop() }
+        let lever = try XCTUnwrap(Self.lever(view))
+        guard case .page = lever.kind else { return XCTFail("\(lever.kind)") }
+        view.activate(lever, at: .zero)
+        runtime.tick()
+        XCTAssertEqual(runtime.flow.activePage("Function"), 1)
+    }
+
+    /// One whose skin names its last frame its `HitTestMask` has that mask, though it has a frame a
+    /// page: it is set where it is pressed, and its pages spread over the pictures before the mask,
+    /// which is never drawn. AIMP 5.40 draws K-2's record-size switch (three sizes, two pictures and
+    /// `HitTestMask="2"`) down for 17 cm, up for 25 and 30, and sets it by where it is pressed.
+    func testAStripNamingItsLastFrameItsHitTestMaskPicksAndNeverDrawsIt() async throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true, frames: 3, hitTestMask: 2))
+        defer { runtime.stop() }
+        let lever = try XCTUnwrap(Self.lever(view))
+        XCTAssertEqual(lever.kind, .pick(.page(group: "Function"), positions: 3))
+        var drawn: [Int] = []
+        for page in 0...2 {
+            view.pick(lever, at: CGPoint(x: 4.5, y: [10.5, 6.5, 2.5][page]))
+            runtime.tick()
+            XCTAssertEqual(runtime.flow.activePage("Function"), page)
+            let (skin, state) = (runtime.skin, runtime.state)
+            drawn.append(try await AIMPSkinWorker.run {
+                let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state)
+                let root = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: CGSize(width: 40, height: 20))).root
+                func frame(_ item: AIMPSkinLayout.Item) -> Int? {
+                    for control in item.controls where control.control.name == "Lever" {
+                        if case .frame(let frame) = control.look { return frame }
+                    }
+                    return item.items.lazy.compactMap(frame).first
+                }
+                return try XCTUnwrap(frame(root))
+            })
+        }
+        XCTAssertEqual(drawn, [0, 1, 1], "two pictures, then the mask")
+    }
+
+    /// Named by the resource its `Skin` names, as `MaskFrame` may be (`AIMPSkinResource.Entry.hitTestMask`);
+    /// its `Skin`'s own first.
+    func testAHitTestMaskTheResourceNamesIsTheMask() throws {
+        let skin = try Self.groupSkin(mask: true, frames: 3, resourceHitTestMask: 2)
+        XCTAssertEqual(skin.index.controls.first { $0.name == "Lever" }?.hitTestMask, 2)
+        let (view, runtime) = try Self.open(skin)
+        defer { runtime.stop() }
+        XCTAssertEqual(try XCTUnwrap(Self.lever(view)).kind, .pick(.page(group: "Function"), positions: 3))
+        let own = try Self.groupSkin(mask: true, frames: 3, hitTestMask: 1, resourceHitTestMask: 2)
+        XCTAssertEqual(own.index.controls.first { $0.name == "Lever" }?.hitTestMask, 1)
+    }
+
     /// The wheel still steps it a notch.
     func testTheWheelStillStepsIt() throws {
         let (view, runtime) = try Self.open(Self.groupSkin(mask: true))
@@ -152,8 +207,14 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     /// A 3-page group `Function` with a 10 × 16 lever over it; `mask`, its strip ends in a grey
     /// mask (drawn across `track`), else in one more coloured picture.
     /// `frames`, the strip's frames, its last the grey one (4: a picture per page and a mask).
-    private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6, frames: Int = 4) throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(form: """
+    /// `hitTestMask`, the `HitTestMask` its `Skin` names; `resourceHitTestMask`, the one its resource does.
+    private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6, frames: Int = 4, hitTestMask: Int? = nil,
+                                  resourceHitTestMask: Int? = nil, blackMask: Bool = false) throws -> AIMPSkin {
+        let named = hitTestMask.map { #" HitTestMask="\#($0)""# } ?? ""
+        let resource = resourceHitTestMask.map {
+            #"<properties><resources><item><property name="ID" value="Lever.Skin"/><property name="Resource" HitTestMask="\#($0)"/></item></resources></properties>"#
+        } ?? ""
+        return try AIMPSkinScriptTests.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
           <items><item class="LayoutTabbedGroup" name="Function"><properties><property name="PlaceInfo" margins="20,0,0,0" Size="10,10"/></properties>
@@ -161,10 +222,10 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
           </item></items>
           <controls>
             <control class="SliderMasked" name="Lever"><properties><property name="Bindings"><link Source="Function" SourcePin="ActivePage" TargetPin="Action"/></property>
-              <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"/></properties></control>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"\(named)/></properties></control>
           </controls>
         </item></items></layout>
-        """, files: [("Lever.Skin.img", strip(positions: frames - 1, horizontal: false, coloured: !mask, track: track))])
+        """, files: [("Lever.Skin.img", strip(positions: frames - 1, horizontal: false, coloured: !mask, black: blackMask, track: track))], schema: resource)
     }
 
     /// A 2-position counter `Operation` with a 16 × 10 horizontal lever over it.
@@ -184,7 +245,8 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     /// A lever strip: `positions` flat pictures, then its mask, `rows` greys from row 2 (column 2
     /// from the right, for a horizontal one), drawn across `track` and clear elsewhere.
     /// `coloured`, the last frame is a red picture instead.
-    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false, track: ClosedRange<Int> = 3...6) -> Data {
+    /// `black`, a last frame solid black (K-2's glass-lid sliders' mask).
+    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false, black: Bool = false, track: ClosedRange<Int> = 3...6) -> Data {
         let (width, height) = horizontal ? (16, 10) : (10, 16)
         let frames = positions + 1
         var pixels = Data(count: width * height * frames * 4)
@@ -196,7 +258,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
                     if frame == positions {
                         let (along, across) = horizontal ? (width - 1 - x, y) : (y, x)
                         let row = along - 2
-                        rgba = coloured ? [255, 0, 0, 255]
+                        rgba = black ? [0, 0, 0, 255] : coloured ? [255, 0, 0, 255]
                             : track.contains(across) && rows.indices.contains(row) ? [rows[row], rows[row], rows[row], 255] : [0, 0, 0, 0]
                     }
                     pixels.replaceSubrange(pixels.startIndex + at ..< pixels.startIndex + at + 4, with: rgba)

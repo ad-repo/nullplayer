@@ -48,6 +48,9 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
     /// The frame that is its mask (`MaskFrame`, on its `Skin` or on the resource that names; `-1`
     /// is none: Red Bias 2.0's visualization, which clipped to its logo).
     let maskFrame: Int?
+    /// The frame that is its hit-test mask (`HitTestMask`, on its `Skin` or on the resource that
+    /// names it): K-2's record-size switch, `2`, after its two pictures.
+    let hitTestMask: Int?
     /// `BlendingModeOpacity` below 255, and `BlendingMode` as Core Graphics draws it.
     let opacity: Double?
     let blend: CGBlendMode?
@@ -70,7 +73,7 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
 
     init(id: ID, name: String?, className: String?, styleKey: String?, kind: AIMPControlClass, bindings: AIMPSkinBindings,
          savedShown: Bool = true, placement: AIMPPlacement.Info?, controls: [AIMPSkinControl] = [],
-         picture: String?, maskFrame: Int? = nil, opacity: Double? = nil, blend: CGBlendMode? = nil,
+         picture: String?, maskFrame: Int? = nil, hitTestMask: Int? = nil, opacity: Double? = nil, blend: CGBlendMode? = nil,
          flipX: Bool = false, flipY: Bool = false, text: Text, input: Input,
          tag: String? = nil, writtenMargins: [Double] = [], markup: Markup? = nil, confined: Bool = false) {
         self.id = id
@@ -85,6 +88,7 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
         self.controls = controls
         self.picture = picture
         self.maskFrame = maskFrame
+        self.hitTestMask = hitTestMask
         self.opacity = opacity
         self.blend = blend
         self.flipX = flipX

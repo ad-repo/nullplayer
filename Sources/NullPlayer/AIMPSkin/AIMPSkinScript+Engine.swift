@@ -27,6 +27,10 @@ extension AIMPSkinScript {
         /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
         /// skin up, as a first run does (`runIfMoved`).
         private(set) var settingUp = false
+        /// Whether a script a key fires is running with no press (`settle`'s one run of a counter bound
+        /// to nothing that a control's `Action` sets, as the skin loads or on the later tick the load's
+        /// budget put it off to): AIMP runs it only on a press.
+        private(set) var runningKeysScriptAtLoad = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []
         /// What the scripts wrote to AIMP's EQ bands, in dB, by the NullPlayer band each lands on:
@@ -234,10 +238,12 @@ extension AIMPSkinScript {
                         // (`AIMPSkinIndex.commandCounters`).
                         guard state.animation[name].scriptInputs == nil, !skin.index.commandCounters.contains(name) else { continue }
                         let position = Double(state.script[name].counter ?? provider.positionDefault)
+                        runningKeysScriptAtLoad = skin.index.selectorCounters.contains(name)
                         moved = runIfMoved(name, inputs: [position]) { _ in
                             guard let program = program(script) else { return false }
                             return stopsOnLimit { try runCounter(name, program, at: position) }
                         }
+                        runningKeysScriptAtLoad = false
                     }
                     if moved == .spent { break }
                     if moved == .ran { changed = true }

@@ -18,8 +18,17 @@ extension AIMPSkinScriptTests {
 
     /// FastScript's tree of `FindObject('object').Set('property', value)`, `value` a number.
     static func set(_ object: String, _ property: String, _ value: String) -> String {
+        setting(object, property, to: "<number text=\"\(value)\"/>")
+    }
+
+    /// As `set`, `text` given as text (`'true'`, as Analogue gives it).
+    static func set(_ object: String, _ property: String, text: String) -> String {
+        setting(object, property, to: "<string text=\"'\(text)'\"/>")
+    }
+
+    private static func setting(_ object: String, _ property: String, to value: String) -> String {
         "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(object)'\"/></expr><node text=\"Set\"/>"
-            + "<expr><string text=\"'\(property)'\"/></expr><expr><number text=\"\(value)\"/></expr></dsgn></callstmt>"
+            + "<expr><string text=\"'\(property)'\"/></expr><expr>\(value)</expr></dsgn></callstmt>"
     }
 
     /// `program` compiled and run once from a fresh state; its results are the skin's variables.

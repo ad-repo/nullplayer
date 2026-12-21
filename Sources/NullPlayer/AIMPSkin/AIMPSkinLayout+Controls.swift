@@ -459,27 +459,34 @@ extension AIMPSkinLayout {
     private func selector(_ control: AIMPSkinControl, image: AIMPSkinImage?, name: String, in rect: CGRect) -> (Look, [AIMPSkinTarget]) {
         let source = control.input.source
         let frames = max(1, image?.frameCount ?? 1)
+        // A last frame the skin names its `HitTestMask` is the mask, as many positions as frames
+        // or not: K-2's record-size switch, three sizes over its two pictures and the mask, which
+        // AIMP 5.40 draws down for 17 cm and up for 25 and 30, and sets by where it is pressed.
+        let namedMask = frames > 1 && control.hitTestMask == frames - 1
         func target(_ kind: AIMPSkinTarget.Kind) -> [AIMPSkinTarget] { [AIMPSkinTarget(control: control.id, name: name, kind: kind, rect: rect)] }
         // One whose last frame is a grey mask is set where it is pressed: AIMP 5.40 reads the
         // position from the mask's grey under the pointer, white the last, and takes a press only
         // on the mask's drawn pixels (Sharp GF-777's function switch, Pioneer CT-F1000's TAPE,
         // Akai CS-F33's levers and REV SELECTOR knob, #944). The wheel still steps it a notch.
         // Its last frame is a mask grey by angle or along the lever, not one more picture of it
-        // (`AIMPSkinPixels.Strip.lastFrameGrey`).
+        // (`AIMPSkinPixels.Strip.lastFrameGrey`). A named mask one flat colour is only never drawn: K-2's
+        // glass-lid sliders, a black mask over two pages, step the lid (read for its grey, black
+        // picked the page the lid was already on, and the lid never opened).
         let masked = image.map { $0.lastFrameGrey && !$0.lastFrameFlat } ?? false
         // Read untinted: a skin colour (`AllowColoration`) would shift the grey a selector reads.
         let mask = masked ? AIMPAlphaMask.shared(image?.untintedFrame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) } : nil
+        // The pictures before its mask, for `positions`: a strip of one per position has no mask
+        // frame, however grey its last, unless the skin names it.
+        func pictures(_ positions: Int) -> Int { frames == positions && !namedMask ? frames : max(1, frames - 1) }
         func picked(_ selection: AIMPSkinTarget.Kind.Selection, of positions: Int, else stepped: AIMPSkinTarget.Kind) -> [AIMPSkinTarget] {
-            // A strip of one picture per position has no mask frame (`frame(of:among:frames:)`),
-            // however grey its last picture.
-            guard let mask, frames != positions else { return target(stepped) }
+            guard let mask, pictures(positions) != frames else { return target(stepped) }
             var picker = AIMPSkinTarget(control: control.id, name: name, kind: .pick(selection, positions: positions), rect: rect, mask: mask)
             picker.wheel = stepped
             return [picker]
         }
         // A selector over a tabbed group (Pioneer's TAPE switch): its page picks the position.
         if let group = source, let pages = skin.index.groups[group], pages.count > 1 {
-            return (.frame(Self.frame(of: flow.activePage(group), among: pages.count, frames: frames)),
+            return (.frame(Self.frame(of: flow.activePage(group), among: pages.count, pictures: pictures(pages.count))),
                     picked(.page(group: group), of: pages.count, else: .page(group: group, step: AIMPSkinStep("(value+1) mod \(pages.count)"))))
         }
         // A selector over a skin counter (Akai CS-F33's TAPE SELECTOR, DISPLAY MODE and REV
@@ -492,7 +499,7 @@ extension AIMPSkinLayout {
             // (`Input.wheel`: Soot's play/pause).
             let stepped: AIMPSkinTarget.Kind = module > 12 ? .knob(provider: .named(counter)) : .counter(name: counter, step: AIMPSkinStep("Value + 1"))
             let press = control.input.wheel != nil ? control.input.press ?? stepped : stepped
-            return (.frame(Self.frame(of: position, among: module, frames: frames)),
+            return (.frame(Self.frame(of: position, among: module, pictures: pictures(module))),
                     press == stepped && module <= 12 ? picked(.counter(name: counter), of: module, else: stepped) : target(press))
         }
         // A filmstrip of a player value (a knob's rotation): the value picks the frame. Its last
@@ -512,13 +519,13 @@ extension AIMPSkinLayout {
         return (.frame(frame), [AIMPSkinTarget(control: control.id, name: name, kind: .knob(provider: provider), rect: rect, mask: mask)])
     }
 
-    /// The frame showing `position` of `count` in a strip of `frames`: one frame per position (plus
-    /// a mask) maps straight; otherwise the positions spread over the turns (Technicss' tape
-    /// selector: 7 over 91; the GX-F90's tone knobs: 121 over 101).
-    static func frame(of position: Int, among count: Int, frames: Int) -> Int {
-        let turns = max(1, frames - 1)
-        guard turns != count, frames != count else { return position }
-        return Int((Double(position) / Double(max(1, count - 1)) * Double(turns - 1)).rounded())
+    /// The frame showing `position` of `count` over a strip's `pictures` (its frames before any
+    /// mask, never drawn): one picture per position maps straight; otherwise the positions spread
+    /// over them (Technicss' tape selector: 7 over 90; the GX-F90's tone knobs: 121 over 100; K-2's
+    /// record-size switch: 3 over 2).
+    static func frame(of position: Int, among count: Int, pictures: Int) -> Int {
+        guard pictures != count else { return position }
+        return Int((Double(position) / Double(max(1, count - 1)) * Double(pictures - 1)).rounded())
     }
 
     /// A key's or picture's frame and caption, and the click target a key offers.

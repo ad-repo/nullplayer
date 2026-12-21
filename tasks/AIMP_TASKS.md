@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **186**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **187**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -300,6 +300,21 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper; not
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
+
+186. **K-2's volume sliders shake after a drag, flipping between two positions** (maintainer report on
+    #1122, 2026-12-21). Released, the right-hand pair (`VolLeft`, `VolRight`) flips about every 43 ms
+    between two settings a step apart, until moved again: `AIMP_ACTION_TRACE=1` logged left 20 with right
+    41 and 42 (`prvVolume` 0.41/0.42), and 43/44 on another drag, over 7,000 writes. The two
+    scripts are a loop through the player (`SetSettings`: volume max/100, balance ±(1 − min/max);
+    `SetSlider` back), each holding the other off 10 ms (`UpdatingSlider`, `UpdatingSettings`). Run
+    inline the loop settles at every position, the player a frame late or not
+    (`AIMPSkinVolumeLoopTests`), so the flip is the background timing: each queued request carries
+    the player snapshot from when it was asked (`AIMPSkinScriptScheduler`), and a script reading
+    `prvVolume` there reads a volume from before a change still on its way round, so two settings
+    chase each other round the ~43 ms loop. AIMP 5.40 reads a `Set` back at once. Same on `main` by
+    the code (bare `True` read as 1 there too); not run on `main`. **Done when** a script reads back
+    the player value scripts last asked for until the snapshot shows it, K-2's sliders hold still
+    after a drag in the app, and `AIMPSkinVolumeLoopTests` runs the loop on the background timing.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
