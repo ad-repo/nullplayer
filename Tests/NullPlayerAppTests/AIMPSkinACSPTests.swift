@@ -90,6 +90,7 @@ final class AIMPSkinACSPTests: XCTestCase {
         CloseBtn=MAIN
         EQBtn=MAIN
         time=MAIN
+        Infobar=MAIN
         Gone=TCCTRL
         [PlayBtn]
         Align=0
@@ -109,6 +110,10 @@ final class AIMPSkinACSPTests: XCTestCase {
         Bounds=0,14,26,24
         ParentBounds=0,0,40,24
         Digits=2
+        [Infobar]
+        Align=2
+        Bounds=26,14,40,24
+        ParentBounds=0,0,40,24
         """)
         let layout = Data("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>\n".utf8)
         let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
@@ -120,7 +125,7 @@ final class AIMPSkinACSPTests: XCTestCase {
         ]))
 
         let controls = Self.controls(skin)
-        XCTAssertEqual(Set(controls.keys), ["PlayBtn", "CloseBtn", "EQBtn", "time"], "the tray's objects are AIMP's window")
+        XCTAssertEqual(Set(controls.keys), ["PlayBtn", "CloseBtn", "EQBtn", "time", "Infobar"], "the tray's objects are AIMP's window")
         let play = try XCTUnwrap(controls["PlayBtn"]?.placement)
         XCTAssertEqual(play.anchors, [1, 1, 0, 0])
         XCTAssertEqual(play.margins, [2, 3, 0, 0])
@@ -130,6 +135,8 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(controls["time"]?.className, "TimeDisplay")
         XCTAssertEqual(controls["EQBtn"]?.bindings["Action"]?.source, "EquaForm",
                        "the equalizer is a window of its own")
+        XCTAssertEqual(controls["Infobar"]?.bindings["Action"]?.source, "acPlayableFileShowFileInfoAtCursor",
+                       "a click on the running line opens File Info (row 178)")
 
         XCTAssertEqual(skin.images["playbtn.img"]?.frameCount, 4)
         XCTAssertEqual(skin.images["closebtn.img"]?.frameCount, 2, "as many states as fit its width")

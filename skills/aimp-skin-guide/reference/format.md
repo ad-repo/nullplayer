@@ -145,7 +145,8 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
 - `[Playlist]` gives the playlist's fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`,
   `SBK`, `SABK`); `[TabCtrl]` the tabs' (`ActiveTab`).
 - `Infobar` is the running line. Its picture's first frame lies under the text, a second over it
-  (220V AIO fades its line out before its lamp; A144).
+  (220V AIO fades its line out before its lamp; A144). A click on it opens File Info, as the
+  `FileInfo` key does (A151).
 - `PlaylistScroll_up` and `PlaylistScroll_down` are the bar's arrow keys, named the other way round
   from where they stand: `_down` (every one seen is ▲) at the top, `_up` at the foot (aero_style,
   Light WMP12 Aero, CMD, Eternal v1.0 in AIMP 5.40). Each is four states across unless its section
