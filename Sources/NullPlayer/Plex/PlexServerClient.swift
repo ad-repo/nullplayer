@@ -485,13 +485,17 @@ class PlexServerClient {
     
     // MARK: - Detailed Item Metadata
     
-    /// A track's lyrics: the text behind its lyrics stream (`streamType` 4), LRC or plain.
+    /// A track's lyrics: the file behind its lyrics stream (`streamType` 4), LRC or plain. A timed
+    /// LyricFind `lrc` stream is preferred over its `txt` twin.
     func fetchLyrics(ratingKey: String) async throws -> Lyrics? {
         guard let request = buildRequest(path: "/library/metadata/\(ratingKey)") else { throw PlexServerError.invalidURL }
         let metadata: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
         let streams = metadata.mediaContainer.metadata?.first?.media?.flatMap { $0.parts ?? [] }.flatMap { $0.streams ?? [] } ?? []
-        guard let key = streams.first(where: { $0.streamType == 4 })?.key,
-              let lyricsRequest = buildRequest(path: key) else { return nil }
+        let lyricStreams = streams.filter { $0.streamType == 4 }
+        guard let key = (lyricStreams.first { $0.codec == "lrc" } ?? lyricStreams.first)?.key,
+              var lyricsRequest = buildRequest(path: key) else { return nil }
+        // The client's JSON Accept gets a MediaContainer instead of the file.
+        lyricsRequest.setValue("text/plain", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: lyricsRequest)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw PlexServerError.httpError(statusCode: status) }
