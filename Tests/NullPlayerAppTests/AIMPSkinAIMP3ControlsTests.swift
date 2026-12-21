@@ -57,6 +57,15 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
         XCTAssertNil(try cover(frames: 1))
     }
 
+    /// A running line is hit over its whole rect, whatever its picture's frames: a fifth frame is
+    /// not a button's hit mask (the click opens File Info wherever it lands on the line).
+    func testARunningLineWithFiveFramesIsHitWholly() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Infobar", nil)], objectSettings: "SkinFrames=5\r\nSkinLayout=1\r\n",
+                                                 pictureSizes: ["Infobar": (8, 8 * 5)])
+        let target = try XCTUnwrap(Self.placed("Infobar", in: skin).targets.first)
+        XCTAssertNil(target.mask, "the running line's fifth frame is no hit mask")
+    }
+
     /// A masked spectrum (`SkinHitTestMask=1`) whose picture is all key colour draws its bars from
     /// `<name>Peaks`, as AIMP draws aero_style's; one whose picture draws is its own bars (GREEX). The
     /// picture is judged as the bars are drawn, not as the skin loads.
