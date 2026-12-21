@@ -218,7 +218,9 @@ How to read the rows (`app-control` § *Window open / stretch / close matrix*):
   skin, so `WINDOWS="Playlist Editor,Equalizer"` gives no rows at all: `NOT COVERED (skin-drawn)`.
 
 For a regression, compare against the same run on `origin/main`, through the worktree A/B that
-section describes.
+section describes. For a release candidate, `origin/main` is the candidate itself, so the baseline
+is the last release tag (§ 1 step 3), as § 4's sweeps use. Against `origin/main` it would miss a
+regression introduced since the last release.
 
 If the user declines the matrix, check one window by hand. Use `winhelper drag` on an opaque edge
 point, then one `winhelper click` on the close button, at a point taken from a probe or a capture.
