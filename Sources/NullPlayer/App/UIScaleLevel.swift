@@ -30,6 +30,11 @@ enum UIScaleLevel: String, Codable, CaseIterable {
         "\(percent)%"
     }
 
+    /// The legacy `isDoubleSize` flag saved beside the level: set for any level but 100%, except the
+    /// AIMP-only steps. A build from before them reads a level it does not know as 150% when the flag
+    /// is set, so an AIMP deck saved at 25% would reopen there far larger than the screen; unset, it opens at 100%.
+    var legacyDoubleSizeFlag: Bool { self != .p100 && !Self.smallSteps.contains(self) }
+
     /// Linear scale multiplier applied on top of Skin.scaleFactor.
     var scaleFactor: CGFloat {
         CGFloat(percent) / 100.0

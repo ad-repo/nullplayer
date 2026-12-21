@@ -21,6 +21,17 @@ final class UIScaleLevelFamilyTests: XCTestCase {
         XCTAssertEqual(UIScaleLevel.p135.offered(by: .classic), .p135)
     }
 
+    /// The AIMP-only steps leave the legacy flag unset, so a rolled-back build never reads them as 150%;
+    /// every other level saves the flag as it always has.
+    func testOnlyTheAIMPOnlyStepsLeaveTheLegacyDoubleSizeFlagUnset() {
+        XCTAssertFalse(UIScaleLevel.p25.legacyDoubleSizeFlag)
+        XCTAssertFalse(UIScaleLevel.p80.legacyDoubleSizeFlag)
+        XCTAssertFalse(UIScaleLevel.p100.legacyDoubleSizeFlag)
+        XCTAssertTrue(UIScaleLevel.p50.legacyDoubleSizeFlag)
+        XCTAssertTrue(UIScaleLevel.p90.legacyDoubleSizeFlag)
+        XCTAssertTrue(UIScaleLevel.p150.legacyDoubleSizeFlag)
+    }
+
     /// 70% is exactly 20 points from both 50% and 90%; the tie goes to the larger level, even though the
     /// factor distances are not exactly equal in floating point.
     func testATieLeavingAIMPTakesTheLargerLevel() {

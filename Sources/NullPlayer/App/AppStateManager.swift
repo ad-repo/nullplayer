@@ -464,7 +464,7 @@ class AppStateManager {
                 .flatMap(UIScaleLevel.init(storedRawValue:))
                 ?? (legacyDoubleSize ? .p150 : .p100)
             uiScaleLevel = decodedScaleLevel
-            isDoubleSize = decodedScaleLevel != .p100
+            isDoubleSize = decodedScaleLevel.legacyDoubleSizeFlag
             modernSkinName = try container.decodeIfPresent(String.self, forKey: .modernSkinName)
             metalSkinName = try container.decodeIfPresent(String.self, forKey: .metalSkinName)
             wmpSkinName = try container.decodeIfPresent(String.self, forKey: .wmpSkinName)
@@ -561,7 +561,7 @@ class AppStateManager {
             self.projectMPresetIndex = projectMPresetIndex
             let effectiveScaleLevel = uiScaleLevel == .p100 && isDoubleSize ? UIScaleLevel.p150 : uiScaleLevel
             self.uiScaleLevel = effectiveScaleLevel
-            self.isDoubleSize = effectiveScaleLevel != .p100
+            self.isDoubleSize = effectiveScaleLevel.legacyDoubleSizeFlag
             self.modernSkinName = modernSkinName
             self.metalSkinName = metalSkinName
             self.wmpSkinName = wmpSkinName
