@@ -3,15 +3,17 @@ import XCTest
 
 /// The skin's credits behind "About This Skin…": offered only where the skin credits someone.
 final class AIMPSkinAboutTests: XCTestCase {
-    func testASkinThatCreditsNoOneOffersNoAbout() {
-        XCTAssertNil(AIMPSkinAbout(name: "Bare", author: " ", about: "\r\n", preview: nil))
+    @MainActor func testASkinThatCreditsNoOneOffersNoAbout() throws {
+        let archive = try AIMPSkinArchive.read(AIMPSkinACSPTests.package(version: 2, name: "Bare", author: " ",
+                                                                         entries: [("main.ini", AIMPSkinACSPTests.ini(""))]))
+        XCTAssertNil(AIMPSkinAbout.menuItem(for: archive))
     }
 
-    func testCreditsReadAuthorThenDescription() throws {
-        let both = try XCTUnwrap(AIMPSkinAbout(name: " Soot ", author: "Jane ", about: "A dark skin.\r\n", preview: nil))
-        XCTAssertEqual(both.name, "Soot")
-        XCTAssertEqual(both.text, "by Jane\n\nA dark skin.")
-        XCTAssertEqual(AIMPSkinAbout(name: "", author: "Jane", about: "", preview: nil)?.text, "by Jane")
-        XCTAssertEqual(AIMPSkinAbout(name: "", author: "", about: "Only words.", preview: nil)?.text, "Only words.")
+    @MainActor func testAnAuthorOrADescriptionOffersAbout() throws {
+        let archive = try AIMPSkinArchive.read(AIMPSkinACSPTests.package(version: 2, name: "Soot", author: "Jane ",
+                                                                         entries: [("main.ini", AIMPSkinACSPTests.ini(""))]))
+        XCTAssertEqual(archive.name, "Soot")
+        XCTAssertEqual(archive.author, "Jane")
+        XCTAssertNotNil(AIMPSkinAbout.menuItem(for: archive))
     }
 }

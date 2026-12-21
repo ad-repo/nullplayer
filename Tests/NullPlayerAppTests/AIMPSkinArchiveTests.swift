@@ -9,7 +9,7 @@ import XCTest
 final class AIMPSkinArchiveTests: XCTestCase {
     private static let key: [UInt8] = [0x45, 0x24, 0x9A, 0xD9]
     /// A description longer than 255 characters: its count's high byte is not zero.
-    private static let about = String(repeating: "Skin for AIMP 3. ", count: 20)
+    private static let about = String(repeating: "Skin for AIMP 3. ", count: 20).trimmingCharacters(in: .whitespaces)
     /// A preview whose file header overstates its size, as many `.acs3` previews do.
     private static let preview: [UInt8] = Array("BM".utf8) + u32(1_078) + [UInt8](repeating: 0x5A, count: 50)
 

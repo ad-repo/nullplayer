@@ -10,7 +10,7 @@
   AIMP 5.40 does. Their Record key records whatever NullPlayer plays, with the EQ and effects, to
   MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect (**Recording** in the player menu;
   needs macOS 14.2 and ffmpeg). Right-click ▸ **About This Skin…** shows the skin author's credits and
-  preview. Install and pick them from **Skins ▸ AIMP** (#1026).
+  preview (#1110). Install and pick them from **Skins ▸ AIMP** (#1026).
 
 ### Sound Effects
 

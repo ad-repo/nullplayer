@@ -95,7 +95,7 @@ struct AIMPSkinArchive: Sendable {
             }
         }
         if meta == nil {
-            (name, author) = (mainINI?["FILE", "SkinName"] ?? "", mainINI?["FILE", "Author"] ?? "")
+            (name, author) = (Self.credit(mainINI?["FILE", "SkinName"]), Self.credit(mainINI?["FILE", "Author"]))
             if let bitmap = entry("preview.bmp") { preview = try openingPayload(bitmap) }
         }
     }
@@ -116,7 +116,7 @@ struct AIMPSkinArchive: Sendable {
         var table: [String: Entry] = [:]
         for entry in entries { Self.file(Entry(name: entry.name, location: .plain(entry.range)), in: &table) }
         try self.init(format: .acsp, meta: nil, entries: table, storage: storage, key: [], opened: storage.count)
-        if !header.name.isEmpty { (name, author) = header }
+        if !header.name.isEmpty { (name, author) = (Self.credit(header.name), Self.credit(header.author)) }
     }
 
     /// Files `entry` by its lowercased name. A name met twice keeps its first entry, whichever
@@ -313,6 +313,11 @@ struct AIMPSkinArchive: Sendable {
         let preview: Data?
     }
 
+    /// A credit as the skin's About shows it: its text without the blanks around it.
+    private static func credit(_ text: String?) -> String {
+        (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// A u32 length, then that many bytes: three strings (name, author, description), a u8 preview
     /// flag and the preview bitmap. The bitmap's own file header can overstate its size (by about a
     /// kilobyte in many `.acs3`), so it ends where the block does. Leaves the reader after the block.
@@ -320,9 +325,9 @@ struct AIMPSkinArchive: Sendable {
         let block = try reader.skip(try reader.u32())
         var meta = AIMPSkinBytes(reader.data, code: reader.code, key: reader.key, plainBefore: reader.plainBefore, end: block.upperBound)
         meta.offset = block.lowerBound
-        let name = try meta.name()
-        let author = try meta.name()
-        let about = try meta.name()
+        let name = try credit(meta.name())
+        let author = try credit(meta.name())
+        let about = try credit(meta.name())
         var preview: Data?
         if try meta.u8() != 0, try meta.peek(2) == [0x42, 0x4D] {
             let size = try meta.u32(at: meta.offset + 2)

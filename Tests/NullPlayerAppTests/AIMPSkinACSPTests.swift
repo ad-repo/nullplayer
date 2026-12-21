@@ -346,7 +346,7 @@ final class AIMPSkinACSPTests: XCTestCase {
     // MARK: - Fixtures
 
     /// An `ACSP` package: the header, then the zlib body of inline entries.
-    private static func package(version: UInt8, name: String = "", author: String = "", entries: [(String, Data)],
+    static func package(version: UInt8, name: String = "", author: String = "", entries: [(String, Data)],
                                 declaredSizes: [String: Int] = [:]) -> Data {
         var header = Data("ACSP".utf8) + [version]
         header += padded(name, to: 32) + padded(author, to: 35)
@@ -368,7 +368,7 @@ final class AIMPSkinACSPTests: XCTestCase {
     private static func le32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }
 
     /// `main.ini` as AIMP 2 writes it: UTF-16 with a byte-order mark.
-    private static func ini(_ text: String) -> Data { text.data(using: .utf16)! }
+    static func ini(_ text: String) -> Data { text.data(using: .utf16)! }
 
     /// A `BITMAPINFOHEADER` bitmap; `rows` bottom row first, each padded to 4 bytes by the caller.
     private static func bitmap(width: Int, height: Int, depth: Int, rows: [[UInt8]], palette: [[UInt8]] = []) -> Data {
