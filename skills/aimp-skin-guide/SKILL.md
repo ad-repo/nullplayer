@@ -28,7 +28,9 @@ measuring budget applies unchanged: § *Do not over-measure*.
     Skin scripts are untrusted input and never run on main: a tick, the load, a click's or pointer's handlers and a counter key are each an
     `AIMPSkinScript.Job`, run by `AIMPSkinScriptScheduler` on the AIMP queue
     (`AIMPSkinFrameScheduler.queue`, the one the frames draw on) over a copy of the state and the
-    player's snapshot, on one `AIMPSkinScript.Budget` per request (a tick; the load; one event,
+    player's snapshot, both as they stand when the request goes out, and a script's `Set` of the
+    volume or balance reads back at once for the rest of the batch (`readBack`; without both, K-2's
+    volume pair flipped, A152), on one `AIMPSkinScript.Budget` per request (a tick; the load; one event,
     `asOneEvent`). What lands on main is an `AIMPSkinScript.Outcome` per job: its
     `AIMPSkinState.Changes` (part by part of each object's record, applied over the state as it
     stands then, so a list scrolled meanwhile stays) and its `AIMPSkinCommand`s. Main never waits

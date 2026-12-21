@@ -322,6 +322,24 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         static func == (lhs: Playlist, rhs: Playlist) -> Bool { lhs.generation == rhs.generation }
     }
 
+    /// A script's `Set` of the volume or balance, read back at once, as AIMP 5.40 reads it, rather
+    /// than after the player reports it (K-2's two volume scripts each read what the other set).
+    /// Held as `AIMPSkinAudioEngineHost` stores them (a `Float`, the balance as −1…1), so the
+    /// player's next snapshot reads the same. A volume set ends a held mute, as the host does. The
+    /// other values wait for the player: the host snaps speed and pitch to their middle, and gates
+    /// the effects on their switch.
+    mutating func readBack(_ command: AIMPSkinCommand) {
+        guard case .set(let provider, let asked) = command else { return }
+        let value = min(1, max(0, asked))
+        switch provider {
+        case .volume:
+            volume = Double(Float(value))
+            muted = false
+        case .balance: balance = (Double(Float(value * 2 - 1)) + 1) / 2
+        default: break
+        }
+    }
+
     /// The NullPlayer band at the same place along the scale as AIMP band `n`: AIMP 4 has 18
     /// (`Band1`–`Band18`), AIMP 5 has 20 (`Band0`–`Band19`); a ten-band NullPlayer EQ takes them in pairs.
     func eqBand(aimp n: Int, aimp5: Bool) -> Int? {

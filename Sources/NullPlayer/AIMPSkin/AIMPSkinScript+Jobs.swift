@@ -34,27 +34,28 @@ extension AIMPSkinScript {
         var didSomething: Bool { !changes.isEmpty || !commands.isEmpty }
     }
 
-    /// Runs `jobs` in order on one budget, each on a fresh engine over the state the one before it
-    /// left; returns what each did and the state they leave. Pure: it reads only what it is given,
+    /// Runs `jobs` in order on one budget, each on a fresh engine over the state and the player the
+    /// one before it left (a player value a script set reads back at once: `readBack`); returns what
+    /// each did and the state and player they leave. Pure: it reads only what it is given,
     /// so it runs on any thread with a deep stack (`AIMPSkinWorker.hasDeepStack`; the window runs
     /// it on the AIMP queue, `AIMPSkinScriptScheduler`).
     static func perform(_ jobs: [Job], skin: AIMPSkin, host: AIMPSkinHostState,
-                        state: AIMPSkinState) -> (outcomes: [Outcome], state: AIMPSkinState) {
+                        state: AIMPSkinState) -> (outcomes: [Outcome], state: AIMPSkinState, player: AIMPSkinPlayerSnapshot) {
         assert(AIMPSkinWorker.hasDeepStack, "AIMP skin scripts need a deep stack (AIMPSkinWorker)")
         let budget = Budget()
-        var state = state
+        var state = state, host = host
         let outcomes = jobs.map { job in
             let engines = job == .load ? load(skin: skin, host: host, state: state, budget: budget) : {
                 let engine = Engine(skin: skin, host: host, state: state, budget: budget)
                 engine.perform(job)
                 return [engine]
             }()
-            let after = engines.last?.state ?? state
-            defer { state = after }
-            return Outcome(changes: AIMPSkinState.Changes(from: state, to: after), commands: engines.flatMap(\.actions),
+            let last = engines[engines.count - 1]
+            defer { state = last.state; host.player = last.host.player }
+            return Outcome(changes: AIMPSkinState.Changes(from: state, to: last.state), commands: engines.flatMap(\.actions),
                            spentBudget: budget.isSpent)
         }
-        return (outcomes, state)
+        return (outcomes, state, host.player)
     }
 
     /// The load job: AIMP makes the forms before it shows one, so no window is active as the skin
@@ -68,7 +69,7 @@ extension AIMPSkinScript {
         loading.keyForm = nil
         let load = Engine(skin: skin, host: loading, state: state, budget: budget)
         load.loaded()
-        var opening = host
+        var opening = load.host
         opening.keyForm = AIMPFormRole.mainForm
         let opened = Engine(skin: skin, host: opening, state: load.state, budget: budget)
         opened.opened()

@@ -14,7 +14,14 @@ extension AIMPSkinScript {
     /// thread (`AIMPSkinScriptScheduler`); the main actor gets back what it changed and asked for.
     final class Engine {
         let skin: AIMPSkin
-        let host: AIMPSkinHostState
+        /// What the scripts read of the player and the windows; its player takes what they set of
+        /// it at once (`ask`).
+        private(set) var host: AIMPSkinHostState {
+            didSet {
+                cachedFlow = nil
+                laidOut = [:]
+            }
+        }
         /// Set by the scripts as they run (`AIMPSkinScript.Run` and its host bridge).
         var state: AIMPSkinState {
             didSet {
@@ -406,25 +413,28 @@ extension AIMPSkinScript {
         /// `body`, what it asks of the player dropped when `drop` holds (a run that only sets the
         /// skin up, as it loads, or a visualization handler, which only animates).
         private func droppingRequests(if drop: Bool = true, _ body: () -> Void) {
-            let asked = (actions, eqWrites)
+            let asked = (actions, eqWrites, host)
             body()
-            if drop { (actions, eqWrites) = asked }
+            if drop { (actions, eqWrites, host) = asked }
         }
 
         /// `body`, all or nothing: when it throws, what it set and asked for is undone.
         private func atomically<T>(_ body: () throws -> T) throws -> T {
-            let saved = (state, actions, eqWrites)
+            let saved = (state, actions, eqWrites, host)
             do {
                 return try body()
             } catch {
-                (state, actions, eqWrites) = saved
+                (state, actions, eqWrites, host) = saved
                 throw error
             }
         }
 
         // MARK: - What the scripts ask of the player
 
-        func ask(_ command: AIMPSkinCommand) { actions.append(command) }
+        func ask(_ command: AIMPSkinCommand) {
+            actions.append(command)
+            host.player.readBack(command)
+        }
 
         /// AIMP's preamp, 0–1: the latest a script set is the one asked for.
         func setPreamp(_ value: Double) {

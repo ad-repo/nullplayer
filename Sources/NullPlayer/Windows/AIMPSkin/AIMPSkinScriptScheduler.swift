@@ -7,8 +7,12 @@ import AppKit
 ///
 /// One request is out at a time, so each starts from the state every request before it left: those
 /// asked meanwhile wait, in order, and go out together when it lands (a tick waiting gives way to a
-/// later tick, as only the latest is drawn). The probe runs each request as it asks, so what it
-/// clicks and counts is that request's.
+/// later tick, as only the latest is drawn). A request reads the state and the player as they stand
+/// when it goes out, not when it is asked: a player read before the last outcome's change would
+/// feed that change back against a state that has already seen it. Within a batch each request
+/// reads the player the one before it left: what its scripts set of it reads back at once
+/// (`AIMPSkinPlayerSnapshot.readBack`). The probe runs each request as
+/// it asks, so what it clicks and counts is that request's.
 @MainActor
 final class AIMPSkinScriptScheduler {
     enum Timing: Equatable {
@@ -23,8 +27,9 @@ final class AIMPSkinScriptScheduler {
     typealias Job = AIMPSkinScript.Job
     typealias Outcome = AIMPSkinScript.Outcome
 
-    /// Jobs that share one budget (a tick, the load, one pointer move over several handlers), the
-    /// player as they were asked, and what takes their outcomes, one per job, on the main actor.
+    /// Jobs that share one budget (a tick, the load, one pointer move over several handlers), what
+    /// they read of the frame as they were asked (its clock and feedback), and what takes their
+    /// outcomes, one per job, on the main actor. The host's player is set when the request goes out.
     private struct Request {
         let jobs: [Job]
         let host: AIMPSkinHostState
@@ -33,23 +38,24 @@ final class AIMPSkinScriptScheduler {
     }
 
     private let skin: AIMPSkin
-    /// The skin's state as it stands: a request starts from it when it goes out.
-    private let state: @MainActor () -> AIMPSkinState
+    /// The skin's state and the player as they stand: a request reads both when it goes out.
+    private let snapshot: @MainActor () -> (state: AIMPSkinState, player: AIMPSkinPlayerSnapshot)
     private var running = false
     private var waiting: [Request] = []
     /// Moves on `cancel`, so an outcome of a request sent before it is dropped.
     private var generation = 0
 
-    init(skin: AIMPSkin, state: @escaping @MainActor () -> AIMPSkinState) {
+    init(skin: AIMPSkin, snapshot: @escaping @MainActor () -> (state: AIMPSkinState, player: AIMPSkinPlayerSnapshot)) {
         self.skin = skin
-        self.state = state
+        self.snapshot = snapshot
     }
 
     /// Runs `jobs` over `host` and hands their outcomes to `done`. `coalesces`: a request that
     /// stands for the latest of its kind (a tick), replacing one of its kind still waiting.
     func run(_ jobs: [Job], host: AIMPSkinHostState, coalesces: Bool = false, done: @escaping @MainActor ([Outcome]) -> Void) {
         guard timing == .background else {
-            return done(AIMPSkinScript.perform(jobs, skin: skin, host: host, state: state()).outcomes)
+            let now = snapshot()
+            return done(AIMPSkinScript.perform(jobs, skin: skin, host: Self.host(host, player: now.player), state: now.state).outcomes)
         }
         if coalesces { waiting.removeAll(where: \.coalesces) }
         waiting.append(Request(jobs: jobs, host: host, coalesces: coalesces, done: done))
@@ -62,20 +68,28 @@ final class AIMPSkinScriptScheduler {
         generation += 1
     }
 
-    /// Sends what is waiting as one hop to the AIMP queue, each request from the state the one
-    /// before it left there.
+    /// The host with `player` as the one a request's scripts read: the single point where a request
+    /// takes the player.
+    nonisolated private static func host(_ host: AIMPSkinHostState, player: AIMPSkinPlayerSnapshot) -> AIMPSkinHostState {
+        var host = host
+        host.player = player
+        return host
+    }
+
+    /// Sends what is waiting as one hop to the AIMP queue, each request from the state and player
+    /// the one before it left there, the first from them as they stand now.
     private func send() {
         guard !waiting.isEmpty else { return }
         let requests = waiting
         waiting = []
         running = true
-        let skin = skin, start = state(), sent = generation
+        let skin = skin, start = snapshot(), sent = generation
         let asked = requests.map { (jobs: $0.jobs, host: $0.host) }
         AIMPSkinFrameScheduler.queue.async { [weak self] in
-            var state = start
+            var (state, player) = start
             let outcomes = asked.map { request in
-                let performed = AIMPSkinScript.perform(request.jobs, skin: skin, host: request.host, state: state)
-                state = performed.state
+                let performed = AIMPSkinScript.perform(request.jobs, skin: skin, host: Self.host(request.host, player: player), state: state)
+                (state, player) = (performed.state, performed.player)
                 return performed.outcomes
             }
             DispatchQueue.main.async {
