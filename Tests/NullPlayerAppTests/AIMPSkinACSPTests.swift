@@ -136,7 +136,7 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(controls["EQBtn"]?.bindings["Action"]?.source, "EquaForm",
                        "the equalizer is a window of its own")
         XCTAssertEqual(controls["Infobar"]?.bindings["Action"]?.source, "acPlayableFileShowFileInfoAtCursor",
-                       "a click on the running line opens File Info (row 178)")
+                       "a click on the running line opens File Info")
 
         XCTAssertEqual(skin.images["playbtn.img"]?.frameCount, 4)
         XCTAssertEqual(skin.images["closebtn.img"]?.frameCount, 2, "as many states as fit its width")
