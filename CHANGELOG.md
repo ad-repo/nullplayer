@@ -68,7 +68,8 @@
   a **Write tags to file** checkbox: ticked, your changes are saved into the file itself, where other
   apps read them, as well as in the library. The file ends up matching the panel; a tag NullPlayer
   does not read, such as an MP3's comment or a track total, is kept. A full date is kept only while
-  its year is unchanged (#361).
+  its year is unchanged. Two saves of one file made close together both land, in the file and the
+  library, and a save the library could not store says so (#361, #1123).
 - **New: watch folders are watched.** A file added, changed or removed in a watch folder in Finder
   or another app reaches the library within seconds, with no rescan. A watch folder that comes back
   empty is not cleaned by a rescan, since an unmounted volume looks the same (#361).
