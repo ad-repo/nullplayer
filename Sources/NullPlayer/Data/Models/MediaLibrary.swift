@@ -958,7 +958,8 @@ class MediaLibrary {
     }
 
     /// Update a track's metadata in the library (in-app only, no file write-back). False when the
-    /// track is no longer in the library (removed while its editor was open): nothing is saved.
+    /// track is no longer in the library (removed while its editor was open): nothing is saved; and
+    /// false when the database did not store it, though the in-memory row then holds it until quit.
     @discardableResult
     func updateTrack(_ track: LibraryTrack) -> Bool {
         var normalizedTrack = track
@@ -991,12 +992,13 @@ class MediaLibrary {
                 if let s = sig { scanSignaturesByPath[normalizedTrack.url.path] = s }
             }
         }
-        store.upsertTrack(normalizedTrack, sig: sig)
+        let stored = store.upsertTrack(normalizedTrack, sig: sig)
         notifyChange()
-        return true
+        return stored
     }
 
-    /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone.
+    /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone
+    /// or the database did not store it.
     @discardableResult
     func updateMovie(_ movie: LocalVideo) -> Bool {
         var sig: FileScanSignature?
@@ -1008,11 +1010,14 @@ class MediaLibrary {
             if let s = sig { scanSignaturesByPath[movie.url.path] = s }
             didUpdate = true
         }
-        if didUpdate { store.upsertMovie(movie, sig: sig); notifyChange() }
-        return didUpdate
+        guard didUpdate else { return false }
+        let stored = store.upsertMovie(movie, sig: sig)
+        notifyChange()
+        return stored
     }
 
-    /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone.
+    /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone
+    /// or the database did not store it.
     @discardableResult
     func updateEpisode(_ episode: LocalEpisode) -> Bool {
         var sig: FileScanSignature?
@@ -1025,8 +1030,10 @@ class MediaLibrary {
             if let s = sig { scanSignaturesByPath[episode.url.path] = s }
             didUpdate = true
         }
-        if didUpdate { store.upsertEpisode(episode, sig: sig); notifyChange() }
-        return didUpdate
+        guard didUpdate else { return false }
+        let stored = store.upsertEpisode(episode, sig: sig)
+        notifyChange()
+        return stored
     }
 
     /// Remove a movie from the library (file is not deleted)
@@ -1085,6 +1092,14 @@ class MediaLibrary {
     /// Find a library track by its file URL
     func findTrack(byURL url: URL) -> LibraryTrack? {
         dataQueue.sync { tracksByPath[url.path] }
+    }
+
+    func findMovie(byURL url: URL) -> LocalVideo? {
+        dataQueue.sync { moviesByPath[url.path] }
+    }
+
+    func findEpisode(byURL url: URL) -> LocalEpisode? {
+        dataQueue.sync { episodesByPath[url.path] }
     }
     
     // MARK: - Folder Scanning

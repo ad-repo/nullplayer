@@ -148,15 +148,14 @@ class EditVideoTagsPanel: NSWindow {
     }
 
     @objc private func saveClicked(_ sender: NSButton) {
-        let edit: (url: URL, saved: [String: String], edited: [String: String])
-        let saveToLibrary: () -> Bool
+        let edit: WriteTagsToFile.Edit
         switch item {
         case .movie(let original):
             var movie = original
             movie.title = fields["title"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? movie.title
             movie.year = intValue("year", fallback: movie.year)
-            edit = (movie.url, original.fileTags, movie.fileTags)
-            saveToLibrary = { MediaLibrary.shared.updateMovie(movie) }
+            edit = .init(loaded: original, edited: movie,
+                         find: MediaLibrary.shared.findMovie(byURL:), store: MediaLibrary.shared.updateMovie)
 
         case .episode(let original):
             var episode = original
@@ -164,14 +163,12 @@ class EditVideoTagsPanel: NSWindow {
             episode.showTitle = fields["showTitle"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? episode.showTitle
             if let season = intValue("season", fallback: episode.seasonNumber) { episode.seasonNumber = season }
             episode.episodeNumber = intValue("episode", fallback: episode.episodeNumber)
-            edit = (episode.url, original.fileTags, episode.fileTags)
-            saveToLibrary = { MediaLibrary.shared.updateEpisode(episode) }
+            edit = .init(loaded: original, edited: episode,
+                         find: MediaLibrary.shared.findEpisode(byURL:), store: MediaLibrary.shared.updateEpisode)
         }
         WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
-            let saved = saveToLibrary()
             onSave?()
             close()
-            return saved
         }
     }
 

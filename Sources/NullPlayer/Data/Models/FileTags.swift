@@ -89,35 +89,21 @@ enum FileTags {
         }
     }
 
-    /// Brings each edited file in line with its edit (see `changes`) off the main thread, then
-    /// calls `done` on the main thread with a line per file that could not be read or written.
-    static func write(_ edits: [(url: URL, saved: [String: String], edited: [String: String])],
-                      done: @escaping @MainActor ([String]) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            var failures: [String] = []
-            for edit in edits {
-                do {
-                    // The whole read-changes-copy-save-replace runs under the file's lock (`withFileLock`).
-                    try withFileLock(edit.url) {
-                        // A file that cannot be read is a failure, not an empty tag set: a readable
-                        // untagged file reads as [:], and its edits still go in.
-                        guard let current = read(edit.url) else {
-                            let exists = FileManager.default.fileExists(atPath: edit.url.path)
-                            throw failure(exists ? "NullPlayer can't read this file." : "The file is missing.")
-                        }
-                        try write(changes(saved: edit.saved, edited: edit.edited, file: current), to: edit.url)
-                    }
-                } catch {
-                    failures.append("\(edit.url.lastPathComponent): \(error.localizedDescription)")
-                }
-            }
-            Task { @MainActor in done(failures) }
+    /// Brings the file in line with an edit (see `changes`). The caller holds the file's lock (`withFileLock`),
+    /// so the read, the changes and the write see no other save of the file in between.
+    static func update(_ file: URL, saved: [String: String], edited: [String: String]) throws {
+        // A file that cannot be read is a failure, not an empty tag set: a readable untagged file reads as [:],
+        // and its edits still go in.
+        guard let current = read(file) else {
+            let exists = FileManager.default.fileExists(atPath: file.path)
+            throw failure(exists ? "NullPlayer can't read this file." : "The file is missing.")
         }
+        try write(changes(saved: saved, edited: edited, file: current), to: file)
     }
 
-    /// The one entry point that takes a file's lock: the batch loop above and `RipFileTags.write` both run
-    /// their read-write under it, so two saves of one file cannot interleave and lose an edit. Not reentrant
-    /// (NSLock), so `write(_:to:)` itself never takes it.
+    /// The one entry point that takes a file's lock: a library tag save (`WriteTagsToFile.run`) and
+    /// `RipFileTags.write` both run their read-write under it, so two saves of one file cannot interleave and
+    /// lose an edit. Not reentrant (NSLock), so `write(_:to:)` and `update` never take it.
     static func withFileLock<T>(_ file: URL, _ body: () throws -> T) rethrows -> T {
         let gate = lock(for: file.resolvingSymlinksInPath())
         gate.lock()
@@ -163,7 +149,24 @@ enum FileTags {
     }
 }
 
-extension LibraryTrack {
+/// A library row a tag panel edits: its fields as file tags, and the row with only the tag fields an edit
+/// changed taken from it, so a save rebased onto the library's row as it is now (`WriteTagsToFile.Edit`)
+/// never undoes a change made to that row since the panel opened.
+protocol TagEditable {
+    var url: URL { get }
+    var fileTags: [String: String] { get }
+    func withTagFields(of edited: Self, changedFrom original: Self) -> Self
+}
+
+extension TagEditable {
+    /// Takes `field` from `edited` when the edit changed it from `original`.
+    fileprivate mutating func take<Value: Equatable>(_ field: WritableKeyPath<Self, Value>, from edited: Self,
+                                                     changedFrom original: Self) {
+        if original[keyPath: field] != edited[keyPath: field] { self[keyPath: field] = edited[keyPath: field] }
+    }
+}
+
+extension LibraryTrack: TagEditable {
     /// The library's fields as file tags; a field with no value is "".
     var fileTags: [String: String] {
         func text(_ value: String?) -> String { value ?? "" }
@@ -186,7 +189,7 @@ extension LibraryTrack {
     func withTagFields(of edited: LibraryTrack, changedFrom original: LibraryTrack) -> LibraryTrack {
         var track = self
         func take<Value: Equatable>(_ field: WritableKeyPath<LibraryTrack, Value>) {
-            if original[keyPath: field] != edited[keyPath: field] { track[keyPath: field] = edited[keyPath: field] }
+            track.take(field, from: edited, changedFrom: original)
         }
         take(\.title); take(\.artist); take(\.album); take(\.albumArtist); take(\.genre); take(\.year)
         take(\.trackNumber); take(\.discNumber); take(\.composer); take(\.comment); take(\.grouping)
@@ -197,13 +200,31 @@ extension LibraryTrack {
     }
 }
 
-extension LocalVideo {
+extension LocalVideo: TagEditable {
     var fileTags: [String: String] { ["TITLE": title, "DATE": year.map(String.init) ?? ""] }
+
+    /// This movie with the fields `EditVideoTagsPanel` edits taken from `edited` where it changed them.
+    func withTagFields(of edited: LocalVideo, changedFrom original: LocalVideo) -> LocalVideo {
+        var movie = self
+        movie.take(\.title, from: edited, changedFrom: original)
+        movie.take(\.year, from: edited, changedFrom: original)
+        return movie
+    }
 }
 
-extension LocalEpisode {
+extension LocalEpisode: TagEditable {
     var fileTags: [String: String] {
         ["TITLE": title, "TVSHOW": showTitle, "TVSEASON": String(seasonNumber),
          "TVEPISODE": episodeNumber.map(String.init) ?? ""]
+    }
+
+    /// This episode with the fields `EditVideoTagsPanel` edits taken from `edited` where it changed them.
+    func withTagFields(of edited: LocalEpisode, changedFrom original: LocalEpisode) -> LocalEpisode {
+        var episode = self
+        episode.take(\.title, from: edited, changedFrom: original)
+        episode.take(\.showTitle, from: edited, changedFrom: original)
+        episode.take(\.seasonNumber, from: edited, changedFrom: original)
+        episode.take(\.episodeNumber, from: edited, changedFrom: original)
+        return episode
     }
 }

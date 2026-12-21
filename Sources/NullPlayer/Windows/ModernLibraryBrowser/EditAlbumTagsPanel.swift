@@ -226,17 +226,11 @@ class EditAlbumTagsPanel: NSWindow {
     }
 
     @objc private func saveClicked(_ sender: NSButton) {
-        let pairs = editsFromForm()
-        let edits = pairs.map { (url: $0.new.url, saved: $0.old.fileTags, edited: $0.new.fileTags) }
+        let finder = trackFinder, updater = trackUpdater
+        let edits = editsFromForm().map { WriteTagsToFile.Edit(loaded: $0.old, edited: $0.new, find: finder, store: updater) }
         WriteTagsToFile.save(edits, checkbox: writeToFileBox, saveButton: sender) { [self] in
-            // Each track as the library holds it now, with only the fields this save changed (from what the
-            // track held at the click), so a rating or another panel's edit made while the files were written survives.
-            let saved = persistEdits(pairs.map { pair in
-                (trackFinder(pair.new.url) ?? pair.new).withTagFields(of: pair.new, changedFrom: pair.old)
-            })
             onSave?()
             close()
-            return saved
         }
     }
 
@@ -253,16 +247,6 @@ class EditAlbumTagsPanel: NSWindow {
             }
             return (currentTrack, updated)
         }
-    }
-
-    /// Saves `savedTracks`, the edits the Save click computed and wrote to the files. False when the
-    /// library no longer has one of them.
-    private func persistEdits(_ savedTracks: [LibraryTrack]) -> Bool {
-        let allSaved = savedTracks.map(trackUpdater).allSatisfy { $0 }
-        editingTracks = savedTracks
-        pendingPerTrackPatches.removeAll()
-        lastAppliedAutoTagCandidateID = nil
-        return allSaved
     }
 
     /// Clears fields on `track` that the user explicitly blanked out (dirty + empty).

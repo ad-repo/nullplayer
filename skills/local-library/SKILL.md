@@ -501,14 +501,13 @@ used); on a volume that cannot clone (an SMB share, HFS+, exFAT) it is a full co
 save there takes as long as copying the movie. The cue splitter's per-track write is `inPlace`: the track was just cut
 by ffmpeg into the split's staging folder and is deleted on failure, so it skips the copy. A transaction
 on one file (read, changes, copy, save, replace) runs under that file's lock, keyed by its resolved path, so two
-saves of one file cannot interleave. The lock comes from one entry point, `FileTags.withFileLock`: the batch
-`FileTags.write(_:done:)` loop and `RipFileTags.write` (rip, recording and AIMP tag saves) both call it, and the
-single-file writer `FileTags.write(_:to:)` never takes it, since `NSLock` is not recursive. A batch edit whose file
+saves of one file cannot interleave. The lock comes from one entry point, `FileTags.withFileLock`: the library
+save `WriteTagsToFile.run` and `RipFileTags.write` (rip, recording and AIMP tag saves) both call it, and the
+writers `FileTags.write(_:to:)` and `FileTags.update` never take it, since `NSLock` is not recursive. A batch edit whose file
 cannot be read (`read` returns nil) is a failure, not an empty tag set; a readable untagged file still reads as `[:]`. A symbolic link is resolved first: the target is written and the link stays a link.
 A replace is refused if the file changed on disk since the copy was made. A movie's write still copies the whole
 file (a `ponytail:` note in `FileTags.swift` records the ceiling). Every route goes through it: the library's Edit Tags, Edit Album Tags
-and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`, which writes the
-file first so `updateTrack` records its new signature and the watcher's rescan skips it; the alert says what the library took, since `updateTrack`/`updateMovie`/`updateEpisode` return false for a row removed while its editor was open), the
+and movie/episode panels when **Write tags to file** is ticked (`WriteTagsToFile`), the
 rip/recording tag dialog (`RipFileTags`; AIMP's recordings and its Edit Tags on a file the library
 lacks open it too), and the cue splitter's per-track tags. The library panels write
 `FileTags.changes`, computed against the file's own tags at write time: every filled-in field the
@@ -519,6 +518,18 @@ Discogs and MusicBrainz IDs) and an empty form field must not clear the file's o
 track or disc number written alone keeps the file's total. A read-only file is refused, not replaced. `LibraryMetadataReader` reads M4A's year (`©day`) and binary `trkn`/`disk`, which it missed
 for every M4A before #361. Tests: `FileTagsTests` (MP3, M4A and FLAC round trips through the
 library's own reader), `CueAlbumSplitterTests.testSplitTracksAreTaggedFromTheCueAndTheSourceTags`.
+
+A library panel's save (`WriteTagsToFile.Edit`, box ticked or not) runs whole under the file's lock, off
+the main thread: it takes the library's row as it is then, applies only the fields the form changed from
+what the panel loaded (`TagEditable.withTagFields`, for tracks, movies and episodes), writes the file, and
+commits the row. So two saves of one file reach the file and the library in the same order, each rebased
+onto the one before: a save clicked with a stale panel never writes an older value back, and a rating or
+rescan made meanwhile survives. The file goes first so the commit records its new signature and the
+watcher's rescan skips it. The alert says what the library took: `updateTrack`/`updateMovie`/`updateEpisode`
+return false for a row removed while its editor was open and for a row the database failed to store (the
+store's `upsert*` return false), so it never reports "Saved in the library" for an edit lost on restart.
+Tests: `FileTagsTests` (`testALaterSaveKeepsAnEarlierSavesFieldInTheFileAndTheLibrary`,
+`testTwoVideoSavesFromTheSameLoadKeepBothEdits`), `WriteTagsToFileTests.testAFailedDatabaseWriteIsReportedAsNotSaved`.
 
 Column rows lay out their cells through `LibraryColumnVisibility.cellFrames`, in the list painter both
 browsers share (`LibraryBrowserListPainter.drawCells`): a title indents from the leading pad as a plain row does, and only by what the cells
