@@ -12,6 +12,8 @@ check() {  # check <name> <actual> <expected substring>
   if [[ "$2" == *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: got '${2:0:200}'"; FAILED=1; fi
 }
 post() { curl -s -o /dev/null -w '%{http_code}' "$URL" "$@"; }
+# The server starts after launch.sh reports LAUNCH PASS: wait for it (up to 15 s), or every check misreads.
+for _ in $(seq 30); do [ "$(post)" != 000 ] && break; sleep 0.5; done
 
 check "initialize" "$(./mcp-call.sh --method initialize '{"protocolVersion":"2025-06-18"}')" '"protocolVersion":"2025-06-18"'
 check "15 tools" "$(./mcp-call.sh --method tools/list | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["tools"]))')" "15"

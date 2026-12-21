@@ -44,7 +44,9 @@ if lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
 fi
 mkdir -p "$OUT"
 VIDEO=$(scripts/testdata.sh path video-short)
-AUDIO=$(scripts/testdata.sh path audio-short)
+# 60 s, not audio-short: the CLI plays locally while it discovers the room (4.1 s on 2026-12-21)
+# and hands off at that position, so a 5 s clip ends before the first 5 s Sonos poll.
+AUDIO=$(scripts/testdata.sh path audio-tagged)
 [ -f "$VIDEO" ] && [ -f "$AUDIO" ] && scripts/testdata.sh path video-srt >/dev/null 2>&1 \
   && scripts/testdata.sh path video-vtt >/dev/null 2>&1 || { echo "FAIL  preflight: scripts/testdata.sh ensure"; exit 1; }
 python3 -c "open('$OUT/corrupt.mp4','wb').write(b'NullPlayer cast-test corrupt media\n'*6000)"

@@ -35,6 +35,7 @@ done
 mkdir -p "$OUT"; rm -f "$OUT"/*
 LOG="$OUT/app.log"
 WH=skills/app-control/scripts/winhelper
+skills/app-control/scripts/build.sh >/dev/null || { echo "FAIL  preflight: winhelper did not build"; exit 1; }
 D=NullPlayer   # the debug build's defaults domain
 URL=http://127.0.0.1:8765/viscast
 

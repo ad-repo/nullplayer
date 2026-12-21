@@ -64,6 +64,15 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    `git fetch origin && git diff --name-only origin/main...HEAD`.
 3. Use the table below to map each touched path to the checks it needs. Anything under `App/`,
    `Audio/` or `Data/` touches every family.
+
+   **A release candidate** (smoke testing `main` before a release) has no branch. Test
+   `origin/main` in a fresh `scripts/baseline_worktree.sh <dir> origin/main`; the main checkout is
+   often stale or holds a dead agent's edits. The scope is `git diff --name-only <last release
+   tag> origin/main`, and the base for § 6 step 5 is that tag. That worktree's `Frameworks/`
+   entries are links into another checkout: replace them with real copies (`cp -R` of each link's
+   target) before the Finder open matrix or `build_dmg.sh`, whose codesign rejects a link out of
+   the bundle (`invalid destination for symbolic link in bundle`). Don't `git worktree move` it
+   after a build: SwiftPM's `.build` keeps the old absolute path.
 4. Pick one **representative skin per touched family**. Use the defaults unless the branch names
    other skins:
 
@@ -127,7 +136,9 @@ $Q --restore $O/restore                               # once: ⌘Q with Save Sta
 Run it under bash, not zsh, from the repo root: `lib/mcp.sh` finds itself through `BASH_SOURCE`.
 `--switch-to` takes the name the Skins menu shows, so Metal is `"Original › Brushed Steel"`, not
 the `metal:` form `launch.sh` takes. A name the menu doesn't hold fails step 6 instead of passing
-6a and 6b on the old skin.
+6a and 6b on the old skin. A short name can land on another family: `Bento` picked Classic's
+`Bento_Classified`, not the `.wal` skin. Give the full path the step's `Done:` line prints, such
+as `Media Player › C › corona` or `AIMP › S › Soot`.
 
 Each run takes about 1.5 minutes. It plays music aloud and posts real clicks: a library tab click,
 a library row double-click, and a drag of the main window. Each step prints one row,
@@ -203,8 +214,9 @@ How to read the rows (`app-control` § *Window open / stretch / close matrix*):
 - A stretch result of `resize`, `move` or `none` is recorded, not judged.
 - A `transparent` edge was not dragged, because that edge is a shadow margin.
 - `NO-WINDOW` is expected where a family shows that window as a tab of its main window: the `.wal`
-  Playlist, the AIMP Playlist and the Sonique Equalizer. It reads `NOT COVERED (a tab)`, and is
-  not a failure.
+  Playlist and Equalizer, the AIMP Playlist and the Sonique Equalizer. It reads `NOT COVERED (a
+  tab)`, and is not a failure. In `.wmz` (corona) the Playlist and Equalizer are drawn inside the
+  skin, so `WINDOWS="Playlist Editor,Equalizer"` gives no rows at all: `NOT COVERED (skin-drawn)`.
 
 For a regression, compare against the same run on `origin/main`, through the worktree A/B that
 section describes.
@@ -321,7 +333,9 @@ anything, go through these steps in order:
    reproduces there, it was already there before the branch. To replay a `ui-flow.sh` step there,
    run the branch's copy of `ui-flow.sh` with `QUAL_APP_TREE=<the worktree>` set, so it launches the
    base build while keeping this branch's driver, `lib/mcp.sh` and winhelper. Don't use the worktree's own scripts:
-   `origin/main` may not have them.
+   `origin/main` may not have them. `ui-flow.sh` drives transport and the family switch through
+   the MCP server, so it can't replay on a base without one (0.36.0 and older): classify those
+   steps another way, or leave the finding unclassified and say why.
 6. **Give it one class:**
 
 | Class | Meaning | Action | Blocks the merge? |
