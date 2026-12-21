@@ -476,19 +476,17 @@ var artworkImage: NSImage?   // backed by _artworkImage via scheduleArtwork(_:)
 
 ### Artwork Loading in ModernMainWindowView
 
-`ModernMainWindowView` loads artwork itself — it does **not** depend on `NowPlayingManager` or any other window being open.
+`ModernMainWindowView` loads artwork itself, without depending on any other window being open; only
+internet radio takes its art from `NowPlayingManager`.
 
 Loading is triggered from `updateTrackInfo(_ track:)` via a private `loadArtwork(for:)` method:
 
-| Source | Key used | Notes |
-|--------|----------|-------|
-| Plex | `plexRatingKey` | Requires `artworkThumb` for URL |
-| Subsonic | `subsonicId` (as cover art ID) | Does not require `artworkThumb` |
-| Jellyfin | `jellyfinId`, `imageTag: nil` | Server picks image; does not require `artworkThumb` |
-| Emby | `embyId`, `artworkThumb` as imageTag | Falls back gracefully if `artworkThumb` is nil |
-| Local | `track.url` | Extracts from ID3/iTunes/common metadata via `AVURLAsset` |
-
-**Critical**: Subsonic and Jellyfin do not require `artworkThumb` to be set — the loaders fall back to server-side defaults. Using `artworkThumb` as a required guard (as `NowPlayingManager` does) silently skips tracks where the field is absent.
+| Source | Where the art comes from |
+|--------|--------------------------|
+| Local | `LocalArtwork.image(for:)`: embedded or folder art only (no web lookup, unlike the Art window) |
+| Plex, Subsonic, Jellyfin, Emby | `Track.serverArtworkURL(size: 400)`, which needs the track's `artworkThumb` |
+| Internet radio (`isRadioOrigin`) | `NowPlayingManager.currentArtwork`, and every `artworkDidLoadNotification` for the playing track: the song's cover when the stream names one, else the station logo (`radio-streaming` § *Per-Song Artwork*). A station stays one track while its songs change, so a load per track change would keep the first song's art |
+| Any other stream | its `artworkThumb` when it is an http(s) URL |
 
 ### Caching
 

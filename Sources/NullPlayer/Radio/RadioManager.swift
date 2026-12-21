@@ -1475,9 +1475,11 @@ class RadioManager {
                 }
                 
                 // Parse the playlist content
-                let streamURL = self.parsePlaylistForStreamURL(content, sourceURL: url)
-                // Block SSRF: don't follow playlist redirects from public URLs to private IPs
-                if let resolved = streamURL, self.isPrivateIPRedirect(from: url, to: resolved) {
+                let streamURL = Self.parsePlaylistForStreamURL(content, sourceURL: url)
+                // Block SSRF: don't follow playlist redirects from public URLs to private IPs. An HLS master
+                // is checked at the variant HLSAudioSource plays, since the stream URL is the master itself.
+                if let resolved = streamURL,
+                   Self.isPrivateIPRedirect(from: url, to: HLSPlaylist.bestVariant(in: content, base: url) ?? resolved) {
                     NSLog("RadioManager: Blocked playlist redirect to private IP: %@", resolved.redacted)
                     completion(nil)
                     return
@@ -1488,36 +1490,16 @@ class RadioManager {
     }
     
     /// Parse playlist content to extract the first stream URL
-    private func parsePlaylistForStreamURL(_ content: String, sourceURL: URL) -> URL? {
+    static func parsePlaylistForStreamURL(_ content: String, sourceURL: URL) -> URL? {
         let lines = content.components(separatedBy: .newlines)
         let ext = sourceURL.pathExtension.lowercased()
 
-        // HLS manifests:
-        // - Master playlist: return first variant URL (can be relative path)
-        // - Media playlist: keep original manifest URL (stream client follows segments)
-        if ext == "m3u8" || content.contains("#EXTM3U") {
-            if content.uppercased().contains("#EXT-X-STREAM-INF") {
-                for (index, line) in lines.enumerated() {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    guard trimmed.uppercased().hasPrefix("#EXT-X-STREAM-INF") else { continue }
-
-                    var nextIndex = index + 1
-                    while nextIndex < lines.count {
-                        let candidate = lines[nextIndex].trimmingCharacters(in: .whitespaces)
-                        if candidate.isEmpty {
-                            nextIndex += 1
-                            continue
-                        }
-                        if candidate.hasPrefix("#") {
-                            break
-                        }
-                        return resolvedPlaylistEntryURL(candidate, sourceURL: sourceURL)
-                    }
-                }
-            }
+        // HLS (a master or media playlist, by its `#EXT-X-` tags) plays as it is: `HLSAudioSource`
+        // follows it. An `#EXTM3U` station list, `.m3u8` or not, resolves to its first stream.
+        if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-") }) {
             return sourceURL
         }
-        
+
         // PLS format
         if ext == "pls" || content.lowercased().contains("[playlist]") {
             for line in lines {
@@ -1548,7 +1530,7 @@ class RadioManager {
         return nil
     }
 
-    private func resolvedPlaylistEntryURL(_ entry: String, sourceURL: URL) -> URL? {
+    private static func resolvedPlaylistEntryURL(_ entry: String, sourceURL: URL) -> URL? {
         let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
@@ -1576,14 +1558,15 @@ class RadioManager {
         return URL(string: trimmed, relativeTo: base)?.absoluteURL
     }
     
-    private func isPrivateIPRedirect(from sourceURL: URL, to resolvedURL: URL) -> Bool {
+    /// Whether a station at `sourceURL` reaches a private address at `resolvedURL`. A LAN source may (user-configured).
+    static func isPrivateIPRedirect(from sourceURL: URL, to resolvedURL: URL) -> Bool {
         // Allow if source is already a local/private host (user-configured LAN radio)
         guard let sourceHost = sourceURL.host, !isPrivateHost(sourceHost) else { return false }
         guard let resolvedHost = resolvedURL.host else { return false }
         return isPrivateHost(resolvedHost)
     }
 
-    private func isPrivateHost(_ host: String) -> Bool {
+    private static func isPrivateHost(_ host: String) -> Bool {
         // Strip IPv6 bracket notation: [::1] → ::1
         let h = host.hasPrefix("[") ? String(host.dropFirst().dropLast()) : host
 

@@ -64,4 +64,9 @@ final class UntaggedAlbumArtworkTests: XCTestCase {
         XCTAssertEqual(items.first { $0.name == "term" }?.value, term)
         XCTAssertEqual(items.first { $0.name == "entity" }?.value, "album")
     }
+
+    func testUITestingLaunchesAllowNoArtworkNetwork() {
+        XCTAssertFalse(AppDelegate.networkAllowed(arguments: ["NullPlayer", "--ui-testing"]))
+        XCTAssertTrue(AppDelegate.networkAllowed(arguments: ["NullPlayer"]))
+    }
 }

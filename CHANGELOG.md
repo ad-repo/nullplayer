@@ -51,6 +51,18 @@
   used to show only black, and "justin - steve likes it" now has its FyrewurX too. The effect is
   oops (Jimmy Cassis)'s port from foo_vis_avs (#974).
 
+### Internet Radio
+
+- **New: HLS (`.m3u8`) stations.** A station whose address is an HLS playlist now plays, with the EQ,
+  visualizations and output device of any other stream: NullPlayer picks the best-quality variant,
+  follows the live playlist and reads song titles from the stream. MPEG-TS, packed AAC/MP3 and
+  fMP4 (CMAF) AAC segments play, AES-128 encrypted streams included; FairPlay-protected (SAMPLE-AES)
+  streams cannot. A `.m3u` station address that starts with
+  `#EXTM3U` now plays its first stream instead of failing (#1126).
+- **New: the playing song's cover for radio.** When a station names its song ("Artist - Title"),
+  the Art window, the Original skins' marquee, a skin's album art and macOS Now Playing show that song's cover, looked up on the
+  iTunes Store, and the station's logo between songs (#1126).
+
 ### MCP Server/Library Query Optimizations
 
 - **New: control NullPlayer from Claude or any other MCP client.** Turn on **nullPlayer ▸ MCP

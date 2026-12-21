@@ -366,7 +366,7 @@ class StreamingAudioPlayer {
         bpmDetector.reset()         // Reset BPM for new track
         pausedSeekTime = nil
         routeOutput()
-        player.play(url: url)
+        send(url, queued: false)
         playStartedAt = Date()
         armConnectWatchdog(for: url)
     }
@@ -461,10 +461,26 @@ class StreamingAudioPlayer {
     func queue(url: URL) {
         guard queuedURL != url else { return }
         NSLog("StreamingAudioPlayer: Queueing URL for gapless: %@", url.redacted)
-        player.queue(url: url)
+        send(url, queued: true)
         queuedURL = url
     }
     
+    /// Plays or queues `url` in AudioStreaming: a remote `.m3u8` through an `HLSAudioSource`, which
+    /// AudioStreaming has no HLS of its own to replace. The entry id is the URL either way, as
+    /// `runWhenStarted` and the queue bookkeeping expect.
+    private func send(_ url: URL, queued: Bool) {
+        guard HLSAudioSource.handles(url) else {
+            queued ? player.queue(url: url) : player.play(url: url)
+            return
+        }
+        let source = HLSAudioSource(playlistURL: url, queue: player.sourceQueue)
+        if queued {
+            player.queue(source: source, entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
+        } else {
+            player.play(source: source, entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
+        }
+    }
+
     /// Clear all queued tracks (e.g., when playlist changes or Sweet Fades takes over)
     func clearQueue() {
         NSLog("StreamingAudioPlayer: Clearing queue")
