@@ -727,7 +727,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// open at full height, as AIMP 5.40 opens them (790x480, 630x496; #1130): its `Eq3`, hidden by
     /// its `AutoHide` after the first frame, held both at 75 px.
     @MainActor func testAnEqualizerPageRestoredAtLaunchOpensAtFullHeight() throws {
-        for (name, size) in [("Arc v1.3.acs4", CGSize(width: 790, height: 480)), ("G.O.A.T..acs4", CGSize(width: 630, height: 496))] {
+        for (name, size) in [("Arc_1.3.acs4", CGSize(width: 790, height: 480)), ("G.O.A.T..acs4", CGSize(width: 630, height: 496))] {
             let skin = try AIMPCorpusSkin.load(name)
             let records = AIMPSkinStore(defaults: scopedDefaults()).skin(name)
             records.setPages(["CenterGroup": "Equalizer"])
