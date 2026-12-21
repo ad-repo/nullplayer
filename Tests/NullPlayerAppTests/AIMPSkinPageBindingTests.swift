@@ -211,6 +211,29 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertEqual(Self.graphShown(engine), ["Spec2"])
     }
 
+    /// Nor once the load's budget put its first run off to a later tick: `settle` still runs it on
+    /// no press. Here it runs first after the load, as it would on a tick the budget left it to.
+    func testAKeysScriptTheLoadPutOffLeavesTheGroupToo() throws {
+        let engine = Self.engine(on: try Self.graphSkin([.keys]))
+        XCTAssertFalse(engine.settingUp)
+        engine.settle()
+        XCTAssertNotNil(engine.state.animation["Compact"].scriptInputs, "it ran")
+        XCTAssertEqual(engine.flow.activePage("Graph"), 0, "not turned")
+    }
+
+    /// A page a script hid and shows again comes back: its hide goes as it turns the group to it, and
+    /// another page's holds.
+    func testAPageAScriptHidAndShowsAgainComesBack() throws {
+        let engine = Self.engine(on: try Self.graphSkin())
+        engine.loaded()
+        try Self.run(AIMPSkinScriptTests.set("Spec3", "Visible", "0"), on: engine)
+        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "0"), on: engine)
+        XCTAssertEqual(Self.graphShown(engine), [])
+        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "1"), on: engine)
+        XCTAssertEqual(Self.graphShown(engine), ["Spec1"])
+        XCTAssertEqual(engine.state.script["Spec3"].visible, false, "another page's hide holds")
+    }
+
     /// `Visible` and `Enabled` read text as Delphi reads it into a Boolean: `True` and `False` in any
     /// case, else a number. Read as a number, Analogue's `'true'` hid every page it showed (#1114).
     func testTextTrueAndFalseReadAsDelphiReadsThem() throws {

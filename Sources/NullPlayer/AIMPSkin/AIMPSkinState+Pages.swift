@@ -94,8 +94,10 @@ extension AIMPSkinState {
 
     /// Turns `tab`'s group to the page a script showed, handed back as one of its pages comes on by
     /// its bindings (`Held.page`); the pages a script showed before go with the rest: one page shows.
+    /// A script's hide of the page itself goes too, or the group would show none; another page's holds.
     mutating func showPage(_ tab: (group: String, index: Int), flow: AIMPSkinDataflow) {
-        for page in flow.skin.index.groups[tab.group] ?? [] where script[page].visible == true { release(.visible, of: page) }
+        for (index, page) in (flow.skin.index.groups[tab.group] ?? []).enumerated()
+        where script[page].visible == true || index == tab.index { release(.visible, of: page) }
         turn(tab.group, to: tab.index, mirroring: false, flow: flow)
         script[tab.group].pageGate = flow.pagesShownByBindings(tab.group)
     }

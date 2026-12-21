@@ -229,8 +229,8 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   `Visible` true on a page its own bindings leave on turns the group to it, until one of its pages
   comes on by its bindings (Sharp GF-777's seek group shows `FF` alone, and `Null` again as its
   APLD count is back at 0; Analogue's graph key steps its display graph a view at a time). Not as
-  the skin loads, from a script a key fires, in a group its pages' bindings do not turn: AIMP runs
-  those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
+  the skin loads (or on the later tick its budget puts one off to), from a script a key fires, in a
+  group its pages' bindings do not turn: AIMP runs those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
   script's text `'true'`/`'false'` for `Visible` or `Enabled` reads as Delphi reads a Boolean, in
   any case (Analogue's `Set('visible', 'true')`). A page's own `Visible`/`InitialVisible` says only that: it shows
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
