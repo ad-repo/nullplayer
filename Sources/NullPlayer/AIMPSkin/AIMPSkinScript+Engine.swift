@@ -17,7 +17,10 @@ extension AIMPSkinScript {
         /// What the scripts read of the player and the windows; its player takes what they set of
         /// it at once (`ask`).
         private(set) var host: AIMPSkinHostState {
-            didSet { cachedFlow = nil }
+            didSet {
+                cachedFlow = nil
+                laidOut = [:]
+            }
         }
         /// Set by the scripts as they run (`AIMPSkinScript.Run` and its host bridge).
         var state: AIMPSkinState {

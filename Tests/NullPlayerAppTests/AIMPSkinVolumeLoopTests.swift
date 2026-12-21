@@ -10,6 +10,25 @@ import XCTest
 /// runs it, where each tick is asked while the last may still be out. A request must read the player
 /// as it goes out, or a volume from before the last change feeds back and the pair flips every frame.
 final class AIMPSkinVolumeLoopTests: XCTestCase {
+    /// A set reads back as the host stores it: the balance scaled to −1…1 in a `Float` before it
+    /// is halved back, so the player's next snapshot agrees with what the script saw at once.
+    func testReadBackMatchesWhatTheHostStores() {
+        var player = AIMPSkinPlayerSnapshot()
+        player.readBack(.set(.balance, 0.7))
+        XCTAssertEqual(player.balance, (Double(Float(0.7 * 2 - 1)) + 1) / 2, accuracy: 1e-12)
+        player.readBack(.set(.volume, 0.3))
+        XCTAssertEqual(player.volume, Double(Float(0.3)), accuracy: 1e-12)
+    }
+
+    /// A volume set ends the mute the batch started with, as the host clears its held mute on any
+    /// volume set: a later script must not see the new volume with the mute still on.
+    func testAVolumeSetEndsAHeldMuteInTheSnapshot() {
+        var player = AIMPSkinPlayerSnapshot()
+        player.muted = true
+        player.readBack(.set(.volume, 0.8))
+        XCTAssertFalse(player.muted)
+    }
+
     /// How the test runs the scripts: inline, with the player taking each command at once or a frame
     /// late (`lag`), or on the background timing the app uses.
     private enum Timing {
