@@ -30,7 +30,7 @@ final class AIMPSkinFormActiveTests: XCTestCase {
 
     /// Analogue's placement scripts, bound to the main form's and the tray form's `Active`: as the
     /// skin loads neither form is active, so both run, the tray's last; then the main window opens
-    /// active and its script runs again, taking the list back, before any frame. A companion coming
+    /// active and its script runs again, taking the list back, in the load job. A companion coming
     /// to the front runs its own.
     func testAsTheSkinLoadsNoFormIsActiveThenTheMainFormIs() throws {
         let skin = try Self.skin()
@@ -64,6 +64,22 @@ final class AIMPSkinFormActiveTests: XCTestCase {
         XCTAssertEqual(frame.script.variables["where"], "main")
     }
 
+    /// The main window opening active is still the load: what the scripts it runs again ask of the
+    /// player is dropped, as on the load's first run (no Play as the skin loads); the same script run
+    /// later, as the main window goes behind another app, asks.
+    func testTheMainWindowOpeningAsksNothingOfThePlayer() throws {
+        let skin = try Self.skin()
+        let host = AIMPSkinHostState(player: .probe)
+        let load = AIMPSkinScript.perform([.load], skin: skin, host: host, state: AIMPSkinState())
+        XCTAssertEqual(load.state.script.variables["where"], "main", "the main form's script ran as its window opened")
+        XCTAssertTrue(load.outcomes.allSatisfy { $0.commands.isEmpty }, "asked \(load.outcomes.map(\.commands))")
+
+        var away = host
+        away.keyForm = nil
+        let behind = AIMPSkinScript.perform([.frame], skin: skin, host: away, state: load.state)
+        XCTAssertFalse(behind.outcomes.allSatisfy { $0.commands.isEmpty }, "the main window going behind another app asks")
+    }
+
     /// A main form with an item `Panel`, a companion `TrayForm`, and two scripted counters each
     /// bound to one form's `Active` and writing where it put the list.
     private static func skin() throws -> AIMPSkin {
@@ -74,14 +90,17 @@ final class AIMPSkinFormActiveTests: XCTestCase {
               <property name="Bindings"><link Source="\(form)" SourcePin="Active" TargetPin="Position"/></property></properties></provider>
             """
         }
-        func program(_ value: String) -> String {
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>"
-                + AIMPSkinScriptTests.assign("Where", "<string text=\"'\(value)'\"/>") + "</compoundstmt></procedure></program>"
+        // The main form's also asks the player to play, as a skin's script may.
+        func program(_ value: String, plays: Bool = false) -> String {
+            let play = #"<callstmt><dsgn><node text="FindObject"/><expr><string text="'acPlayerPlay'"/></expr><node text="Execute"/></dsgn></callstmt>"#
+            return "<program><procedure><name text=\"Execute\"/><compoundstmt>"
+                + AIMPSkinScriptTests.assign("Where", "<string text=\"'\(value)'\"/>") + (plays ? play : "")
+                + "</compoundstmt></procedure></program>"
         }
         return try AIMPSkinScriptTests.skin(
             form: #"<layout><items><item name="Panel"/></items></layout>"#,
             entries: [("TrayForm.xml", #"<form name="TrayForm"/>"#)],
-            scripts: ["PlaceOnMain": program("main"), "PlaceOnTray": program("tray")],
+            scripts: ["PlaceOnMain": program("main", plays: true), "PlaceOnTray": program("tray")],
             schema: #"<forms><form name="TrayForm" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/></properties></form></forms>"#
                 + "<providers>\(placing("PlaceOnMain", on: AIMPFormRole.mainForm))\(placing("PlaceOnTray", on: "TrayForm"))</providers>")
     }

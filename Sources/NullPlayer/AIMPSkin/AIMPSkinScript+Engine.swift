@@ -131,6 +131,13 @@ extension AIMPSkinScript {
             settle()
         }
 
+        /// The settle as AIMP opens the main window active, right after the load (`AIMPSkinScript.load`):
+        /// still part of the load, so what its scripts ask of the player is dropped, as the load's is;
+        /// what they lay out is kept (Analogue's playlist back in the main window, #1121).
+        func opened() {
+            droppingRequests { settle() }
+        }
+
         /// One frame, as the window runs it: due timers fire, visualization handlers run and
         /// animators step, then the scripts whose input moved.
         func frame() {

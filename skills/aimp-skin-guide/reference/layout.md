@@ -644,7 +644,7 @@ or a companion's) is whether its window is the key one (`AIMPSkinHostState.keyFo
 draws GrooveM2's caption orange while its main window is active and FLAT DARK's blue frame only
 round the active window. With no window to go by (the probe, the render sweep) the main form is
 the active one. As the skin loads none is yet; then AIMP opens with its main window active,
-whatever is in front, so a script bound to it runs again before the first frame (Analogue's
+whatever is in front, so a script bound to it runs again in the load job (Analogue's
 playlist placement, ad-repo/nullplayer#1121).
 
 ## Not yet

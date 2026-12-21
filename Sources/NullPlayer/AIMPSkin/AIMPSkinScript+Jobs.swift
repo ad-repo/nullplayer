@@ -60,7 +60,7 @@ extension AIMPSkinScript {
     /// The load job: AIMP makes the forms before it shows one, so no window is active as the skin
     /// loads and every form's `Active` reads 0 (`Engine.loaded`); then it opens with its main window
     /// active, whatever is in front, and the scripts bound to the main form's `Active` run again
-    /// before any frame draws. Analogue's two playlist placement scripts both run as it loads, the
+    /// in this job. Analogue's two playlist placement scripts both run as it loads, the
     /// tray's last, and the main form's then takes the list back to the main window (#1121); a frame
     /// after reads which window is really the key one (NullPlayer behind another app or window, none).
     private static func load(skin: AIMPSkin, host: AIMPSkinHostState, state: AIMPSkinState, budget: Budget) -> [Engine] {
@@ -71,7 +71,7 @@ extension AIMPSkinScript {
         var opening = host
         opening.keyForm = AIMPFormRole.mainForm
         let opened = Engine(skin: skin, host: opening, state: load.state, budget: budget)
-        opened.settle()
+        opened.opened()
         return [load, opened]
     }
 }
