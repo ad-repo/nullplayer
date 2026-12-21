@@ -61,6 +61,8 @@ private struct RipChoices {
 /// The Rip window's content: the form, the Jobs / History list and the footer. A `.wal` skin
 /// hosts the same view.
 final class RipWindowView: AuxiliarySurfaceView, NSTextFieldDelegate {
+    /// Attached to `RipJobCenter` while shown; `resume` sets it, `suspend` clears it. It also gates the
+    /// History file check, so a hidden window skips it.
     private var observing = false
     private var choices = RipChoices.load()
     private var message: String?
