@@ -61,6 +61,8 @@ private struct RipChoices {
 /// The Rip window's content: the form, the Jobs / History list and the footer. A `.wal` skin
 /// hosts the same view.
 final class RipWindowView: AuxiliarySurfaceView, NSTextFieldDelegate {
+    /// Attached to `RipJobCenter` while shown; `resume` sets it, `suspend` clears it. It also gates the
+    /// History file check, so a hidden window skips it.
     private var observing = false
     private var choices = RipChoices.load()
     private var message: String?
@@ -279,7 +281,8 @@ final class RipWindowView: AuxiliarySurfaceView, NSTextFieldDelegate {
 
         let models = showsHistory ? center.history.entries.map(model(for:)) : center.jobs.map(model(for:))
         drawnHistoryRevision = showsHistory ? center.history.revision : -1
-        if showsHistory { checkHistoryFiles() }
+        // A hidden window still takes palette changes; its files are checked when it shows (`resume`).
+        if showsHistory, observing { checkHistoryFiles() }
         while rows.count < models.count {
             let row = RipJobRowView()
             rows.append(row)
