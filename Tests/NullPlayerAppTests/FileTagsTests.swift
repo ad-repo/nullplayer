@@ -131,6 +131,20 @@ final class FileTagsTests: XCTestCase {
         XCTAssertEqual(library.find(movie.url)?.year, 2001)
     }
 
+    /// Two panels load ARTIST=A and both clear it. The first save clears the library only; the second, with the
+    /// file write on, still removes the file's A, since its own edit cleared the field, not the library's row.
+    func testAClearAnotherSaveAlreadyStoredStillClearsTheFile() throws {
+        let file = try fixture("silence.flac")
+        try FileTags.write(["ARTIST": "A"], to: file)
+        let library = TestLibrary<LibraryTrack>()
+        var row = LibraryTrack(url: file); row.artist = "A"
+        _ = library.store(row)
+        var cleared = row; cleared.artist = nil
+        XCTAssertTrue(save([edit(row, cleared, in: library)], writeToFile: false).saved)
+        XCTAssertTrue(save([edit(row, cleared, in: library)], writeToFile: true).saved)
+        XCTAssertNil(FileTags.read(file)?["ARTIST"])
+    }
+
     private func edit<Row: TagEditable>(_ loaded: Row, _ edited: Row, in library: TestLibrary<Row>) -> WriteTagsToFile.Edit {
         WriteTagsToFile.Edit(loaded: loaded, edited: edited, find: library.find, update: library.update)
     }

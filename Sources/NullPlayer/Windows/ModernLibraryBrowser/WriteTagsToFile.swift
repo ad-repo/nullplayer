@@ -16,7 +16,9 @@ enum WriteTagsToFile {
     /// file, a rating, or a rescan made since the panel opened is not undone in the file or the library.
     struct Edit {
         let url: URL
-        /// The row as the library holds it now, and with this edit applied.
+        /// The file's delta inputs: `now` is the library's tags as they are now, except that a field this edit
+        /// cleared is taken as the panel loaded it, so a clear another save already stored still removes the
+        /// file's value; `edited` is the row with this edit applied.
         let rebased: () -> (now: [String: String], edited: [String: String])
         /// Stores the edit on the library's row as it is when `update` runs; false when the library did not take it.
         let commit: () -> Bool
@@ -29,7 +31,9 @@ enum WriteTagsToFile {
             url = edited.url
             // A row removed since the panel opened rebases onto what the panel loaded; `update` then refuses it.
             func rebase(_ now: Row) -> Row { now.withTagFields(of: edited, changedFrom: loaded) }
-            rebased = { let now = find(edited.url) ?? loaded; return (now.fileTags, rebase(now).fileTags) }
+            let loadedTags = loaded.fileTags, editedTags = edited.fileTags
+            let cleared = loadedTags.filter { key, value in !value.isEmpty && editedTags[key, default: ""].isEmpty }
+            rebased = { let now = find(edited.url) ?? loaded; return (now.fileTags.merging(cleared) { $1 }, rebase(now).fileTags) }
             commit = { update(edited.url, rebase) }
         }
     }
@@ -48,12 +52,16 @@ enum WriteTagsToFile {
         }
     }
 
+    /// Every save runs on this one serial queue, so saves commit in the order they were submitted, whichever
+    /// panel or file they came from: an older unchecked save cannot take a file lock after a newer one.
+    private static let saveQueue = DispatchQueue(label: "WriteTagsToFile.save", qos: .userInitiated)
+
     /// The save off the main thread. Each edit runs whole under its file's lock (`FileTags.withFileLock`):
     /// rebase, file write (when `writeToFile`), library commit. So two saves of one file reach the file
     /// and the library in the same order, and the later one is rebased onto the earlier one in both.
     /// The file goes first so the commit records its new signature and the watcher's rescan skips it.
     static func run(_ edits: [Edit], writeToFile: Bool, done: @escaping @MainActor (Bool, [String]) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        saveQueue.async {
             var saved = true
             var failures: [String] = []
             for edit in edits {

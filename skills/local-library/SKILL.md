@@ -520,16 +520,21 @@ for every M4A before #361. Tests: `FileTagsTests` (MP3, M4A and FLAC round trips
 library's own reader), `CueAlbumSplitterTests.testSplitTracksAreTaggedFromTheCueAndTheSourceTags`.
 
 A library panel's save (`WriteTagsToFile.Edit`, box ticked or not) runs whole under the file's lock, off
-the main thread: it takes the library's row as it is then, applies only the fields the form changed from
-what the panel loaded (`TagEditable.withTagFields`, for tracks, movies and episodes), writes the file, and
-commits the row. So two saves of one file reach the file and the library in the same order, each rebased
+the main thread, on one serial queue (`WriteTagsToFile.saveQueue`), so saves commit in the order they were
+submitted, whichever panel or file they came from: it takes the library's row as it is then, applies only the
+fields the form changed from what the panel loaded (`TagEditable.withTagFields`, for tracks, movies and episodes),
+writes the file, and commits the row. A field the edit cleared is removed from the file even when another save
+already cleared it in the library. So two saves of one file reach the file and the library in the same order, each rebased
 onto the one before: a save clicked with a stale panel never writes an older value back. The commit is
 `MediaLibrary.updateTrack`/`updateMovie`/`updateEpisode(atURL:merge:)`, which reads the current row, merges the
 edit and stores it in one `dataQueue` step, so a rating set meanwhile survives; the in-memory row changes only
 once the database stored it. Because commits now run off main, every removal deletes its database rows inside
-the same `dataQueue` block that drops them from memory: otherwise a save in between finds the row still in the
-store (the cache-miss fallback) and puts it back. The file goes first so the commit records its new signature
-and the watcher's rescan skips it. The alert says what the library took: the `update*` methods return false for
+the same `dataQueue` block that drops them from memory (the scan's cleanup and CUE backing removal, the removals
+of movies and episodes, and the watch-folder and orphan paths, all batched through `store.delete*(byURLs:)`): otherwise
+a save in between finds the row still in the store (the cache-miss fallback) and puts it back. Likewise every scan
+stores the rows it publishes in the same block (videos, the quick-add and CUE-split track batches, the metadata
+flush), so a delayed upsert cannot overwrite a saved edit.
+The file goes first so the commit records its new signature and the watcher's rescan skips it. The alert says what the library took: the `update*` methods return false for
 a row removed while its editor was open and for a row the database failed to store (the store's `upsert*`
 return false), so it never reports "Saved in the library" for an edit lost on restart.
 Tests: `FileTagsTests` (`testALaterSaveKeepsAnEarlierSavesFieldInTheFileAndTheLibrary`,
