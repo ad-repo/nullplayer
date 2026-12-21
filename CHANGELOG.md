@@ -94,6 +94,9 @@
 
 ### Fixes
 
+- **UI Size goes down to 25%.** Below 100% it now steps 25%, 30%, then every 10% to 90%, so a
+  skin drawn larger than the screen, such as some AIMP skins, fits.
+
 - **A closed Stream Ripper no longer checks its files at each skin change.** Left on History, it
   looked for every rip on disk whenever a `.wmz`, `.wal` or AIMP skin changed its colours, though
   nothing showed it; it now checks them when it opens (#1113).

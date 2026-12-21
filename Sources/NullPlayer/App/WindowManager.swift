@@ -87,7 +87,13 @@ enum TimeDisplayNumberSystem: String, CaseIterable {
 }
 
 enum UIScaleLevel: String, Codable, CaseIterable {
+    case p25 = "25"
+    case p30 = "30"
+    case p40 = "40"
     case p50 = "50"
+    case p60 = "60"
+    case p70 = "70"
+    case p80 = "80"
     case p90 = "90"
     case p100 = "100"
     case p105 = "105"

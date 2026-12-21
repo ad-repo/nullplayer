@@ -412,7 +412,7 @@ Float `0.0...1.0` opacity override for the waveform window background. Falls bac
 
 ## UI Size Mode
 
-UI label is **UI Size**. Choose **50%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, or **200%** from the Windows menu or right-click context menu. Available in Original, Original-Metal, and Classic UI modes.
+UI label is **UI Size**. Choose **25%**, **30%**, **40%**, **50%**, **60%**, **70%**, **80%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, or **200%** from the Windows menu or right-click context menu. Available in Original, Original-Metal, and Classic UI modes.
 
 - **Original UI**: live change -- windows resize immediately, views recreate their renderers
 - **Classic UI**: live change -- windows resize immediately with no restart
