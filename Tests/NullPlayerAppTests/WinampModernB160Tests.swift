@@ -54,7 +54,7 @@ final class WinampModernB160Tests: XCTestCase {
         let layoutID = scene.renderer.layoutForTesting.stableID
         let note = Notification(name: NSWindow.didResizeNotification, object: scene.window)
 
-        for level in UIScaleLevel.allCases {
+        for level in UIScaleLevel.levels(for: .winampModern) {
             let scale = level.scaleFactor
             scene.controller.applyUIScale(scale)
             scene.view.skinScale = scale

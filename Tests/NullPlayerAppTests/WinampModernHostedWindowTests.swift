@@ -184,7 +184,7 @@ final class WinampModernHostedWindowTests: XCTestCase {
         let view = instance.view
         let limits = view.renderer.userResizeLimits
 
-        for level in UIScaleLevel.allCases {
+        for level in UIScaleLevel.levels(for: .winampModern) {
             let scale = level.scaleFactor
             skinScale = scale
             parts.materializer.applySkinScale(scale)
@@ -238,7 +238,7 @@ final class WinampModernHostedWindowTests: XCTestCase {
         let minimum = instance.view.renderer.userResizeLimits.minimum
         let asked = CGSize(width: minimum.width + 53, height: minimum.height + 35)
 
-        for level in UIScaleLevel.allCases {
+        for level in UIScaleLevel.levels(for: .winampModern) {
             skinScale = level.scaleFactor
             // Each of these sizes the window, and AppKit reports every one of them back.
             let note = Notification(name: NSWindow.didResizeNotification, object: instance.window)

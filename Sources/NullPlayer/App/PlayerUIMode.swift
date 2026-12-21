@@ -44,6 +44,8 @@ enum PlayerUIControllerFamily: CaseIterable {
         var hasRecordKey: Bool = false
         /// Its windows' content may inset their docking frame (`DockingInsetProviding`); no other family's does.
         var hasDockingInsets: Bool = false
+        /// UI Size offers the steps below 50% and between 50% and 90% (`UIScaleLevel.levels(for:)`).
+        var offersSmallUISizes: Bool = false
     }
 
     private static let walPlaceTrace = PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
@@ -83,7 +85,7 @@ enum PlayerUIControllerFamily: CaseIterable {
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: false, runsWalEngine: false,
                           sizesOwnMainWindow: true, placeTrace: Self.aimpPlaceTrace,
                           followsMatchWidthSetting: false, clampsEveryDockedWindow: true, hasRecordKey: true,
-                          hasDockingInsets: true)
+                          hasDockingInsets: true, offersSmallUISizes: true)
         // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback:
         // it brings no runtime of its own.
         case .cube:
@@ -138,6 +140,10 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// Its windows' content may inset the frame they dock by (`WindowManager.dockingInsets(of:)`). Only AIMP's:
     /// a window of another family, left with an AIMP content view during a switch, docks by its frame.
     var hasDockingInsets: Bool { traits.hasDockingInsets }
+
+    /// UI Size goes down to 25% in steps of 10%. Only AIMP's: an AIMP deck can be larger than the
+    /// screen (Denon-DR-F2-4K is 2682pt). Every other family keeps 50% and 90% as its only sizes below 100%.
+    var offersSmallUISizes: Bool { traits.offersSmallUISizes }
 
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's

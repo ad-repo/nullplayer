@@ -857,7 +857,7 @@ visual mode.
   tab back in its original order.
 
 ### UI Size Mode
-- **Original/Original-Metal UI**: choose context menu -> **UI Size** -> **25%**, **30%**, **40%**, **50%**, **60%**, **70%**, **80%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, or **200%**
+- **Original/Original-Metal UI**: choose context menu -> **UI Size** -> **50%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, or **200%**
 - **Classic UI**: choose context menu -> **UI Size** or use the classic size control to enlarge
 - Scales all windows to the selected percentage
 - Persists across same-mode restarts; a saved session from a different UI mode starts at 100% with default window geometry
@@ -1040,4 +1040,4 @@ changes.
 - **Right-click** anywhere for the context menu
 - **Shift+Click** for multi-select in playlist/browser
 - Windows **dock automatically** when dragged near each other
-- **UI Size** offers 25%, 30%, 40%, 50%, 60%, 70%, 80%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart)
+- **UI Size** offers 50%, 90%, 100%, 105%, 110%, 115%, 125%, 135%, 150%, and 200% in both modern and classic UI; size changes apply live instantly (no restart); AIMP skins also offer 25%, 30%, 40%, 60%, 70% and 80%

@@ -120,11 +120,29 @@ enum UIScaleLevel: String, Codable, CaseIterable {
         CGFloat(percent) / 100.0
     }
 
-    /// The level closest to an arbitrary multiplier, for a caller that thinks in factors rather
-    /// than in menu entries — a `.wal` skin's `setScale`, whose configurator offers 100–300%. Ties
-    /// go to the larger level; there is no "off the end" case, because the ends clamp.
-    static func nearest(toScaleFactor factor: CGFloat) -> UIScaleLevel {
-        allCases.min(by: {
+    /// The steps only a family that `offersSmallUISizes` has.
+    private var isSmallStep: Bool { [.p25, .p30, .p40, .p60, .p70, .p80].contains(self) }
+
+    /// The levels every family but AIMP offers.
+    static let standardLevels = allCases.filter { !$0.isSmallStep }
+
+    /// The levels the UI Size menu offers in `family`.
+    static func levels(for family: PlayerUIControllerFamily) -> [UIScaleLevel] {
+        family.offersSmallUISizes ? allCases : standardLevels
+    }
+
+    /// This level if `family` offers it, else the nearest one that it does: AIMP's 25% carried into
+    /// a family without the small steps becomes 50%.
+    func offered(by family: PlayerUIControllerFamily) -> UIScaleLevel {
+        Self.nearest(toScaleFactor: scaleFactor, among: Self.levels(for: family))
+    }
+
+    /// The level among `levels` closest to an arbitrary multiplier, for a caller that thinks in
+    /// factors rather than in menu entries — a `.wal` skin's `setScale`, whose configurator offers
+    /// 100–300%. Ties go to the larger level; there is no "off the end" case, because the ends clamp.
+    static func nearest(toScaleFactor factor: CGFloat,
+                        among levels: [UIScaleLevel] = standardLevels) -> UIScaleLevel {
+        levels.min(by: {
             let (a, b) = (abs($0.scaleFactor - factor), abs($1.scaleFactor - factor))
             return a == b ? $0.scaleFactor > $1.scaleFactor : a < b
         }) ?? .p100
@@ -8033,7 +8051,7 @@ class WindowManager {
         // the enlarged regular layout, not a 1x one. Then restore every auxiliary that was outside
         // the active main-window cluster; this also covers Compact Window, where main is hidden.
         if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
-            uiScaleLevel = restoreScaleLevel
+            uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
 

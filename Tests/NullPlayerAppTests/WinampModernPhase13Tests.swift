@@ -155,7 +155,7 @@ final class WinampModernPhase13Tests: XCTestCase {
     func testLayoutLimitsScaleWithEveryUISizeLevel() throws {
         let renderer = try makeRenderer(layout: "<layer id=\"x\" x=\"0\" y=\"0\" w=\"4\" h=\"4\"/>")
         let minimum = renderer.layoutMinimumSize
-        for level in UIScaleLevel.allCases {
+        for level in UIScaleLevel.levels(for: .winampModern) {
             let scale = level.scaleFactor
             let scaled = NSSize(width: (minimum.width * scale).rounded(),
                                 height: (minimum.height * scale).rounded())

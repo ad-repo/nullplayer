@@ -94,8 +94,8 @@
 
 ### Fixes
 
-- **UI Size goes down to 25%.** Below 100% it now steps 25%, 30%, then every 10% to 90%, so a
-  skin drawn larger than the screen, such as some AIMP skins, fits.
+- **AIMP skins: UI Size goes down to 25%.** Below 100% an AIMP skin now steps 25%, 30%, then every
+  10% to 90%, so a deck drawn larger than the screen fits. Other skin families keep their sizes (#1133).
 
 - **A closed Stream Ripper no longer checks its files at each skin change.** Left on History, it
   looked for every rip on disk whenever a `.wmz`, `.wal` or AIMP skin changed its colours, though

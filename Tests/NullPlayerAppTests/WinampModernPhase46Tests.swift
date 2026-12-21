@@ -66,7 +66,7 @@ final class WinampModernPhase46Tests: XCTestCase {
     func testAnOffLadderFactorTakesTheNearestLevelAndTheEndsClamp() {
         XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 1.4), .p135)
         XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 2.2), .p200)
-        XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 0.1), .p25, "below the ladder clamps")
+        XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 0.1), .p50, "below the ladder clamps")
         XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 12), .p300, "above the ladder clamps")
         XCTAssertEqual(UIScaleLevel.nearest(toScaleFactor: 1.625), .p175,
                        "a tie goes to the larger level")
@@ -86,7 +86,7 @@ final class WinampModernPhase46Tests: XCTestCase {
                                program: program)
 
         XCTAssertEqual(requested, [1.75])
-        XCTAssertEqual(requested.map(UIScaleLevel.nearest(toScaleFactor:)), [.p175])
+        XCTAssertEqual(requested.map { UIScaleLevel.nearest(toScaleFactor: $0) }, [.p175])
     }
 
     /// Accepted and inert on anything else — *accepted*, because refusing a method aborts the whole
