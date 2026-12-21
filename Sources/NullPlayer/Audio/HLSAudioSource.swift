@@ -27,18 +27,31 @@ final class HLSAudioSource: CoreAudioStreamSource {
     let length = 0  // live: no length, so AudioStreaming treats it as unseekable
 
     private let playlistURL: URL
-    private let fetch: (HLSResource) async throws -> Data
+    /// Gets a resource and the URL it finally came from (after redirects).
+    private let fetch: (HLSResource) async throws -> (data: Data, url: URL)
     private let lock = NSLock()
     private var task: Task<Void, Never>?
     private var generation = 0
     private var suspended = false
 
     /// `fetch` gets each playlist, segment, key and init section; a test can stand in for the network.
+    /// A public station's playlist may not lead to this machine or LAN, so its variants, segments and keys
+    /// are refused (and a redirect to one too) before anything is requested; a LAN station is trusted.
     init(playlistURL: URL, queue: DispatchQueue,
-         fetch: @escaping (HLSResource) async throws -> Data = HLSAudioSource.download) {
+         fetch: @escaping (HLSResource) async throws -> (data: Data, url: URL) = HLSAudioSource.download) {
         self.playlistURL = playlistURL
         underlyingQueue = queue
-        self.fetch = fetch
+        func refuseIfPrivate(_ url: URL) throws {
+            guard !RadioManager.isPrivateIPRedirect(from: playlistURL, to: url) else {
+                throw HLSPlaylist.Unsupported(errorDescription: "HLS stream points at a private address")
+            }
+        }
+        self.fetch = { resource in
+            try refuseIfPrivate(resource.url)
+            let result = try await fetch(resource)
+            try refuseIfPrivate(result.url)
+            return result
+        }
     }
 
     /// AudioStreaming starts every source with `seek(at: 0)`; a live stream starts at its edge.
@@ -76,7 +89,9 @@ final class HLSAudioSource: CoreAudioStreamSource {
                     try await Task.sleep(for: .milliseconds(250))
                     continue
                 }
-                let text = String(decoding: try await fetch(HLSResource(url: url)), as: UTF8.self)
+                let (body, final) = try await fetch(HLSResource(url: url))
+                url = final  // relative entries resolve against where the playlist really is
+                let text = String(decoding: body, as: UTF8.self)
                 if let variant = HLSPlaylist.bestVariant(in: text, base: url) {
                     url = variant
                     continue
@@ -91,7 +106,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
                 for segment in playlist.segments where segment.sequence >= start {
                     if Task.isCancelled || isSuspended { break }
                     let (audio, metadata) = try await reader.audio(for: segment)
-                    deliver(audio, metadata: metadata == lastMetadata ? nil : metadata, generation: generation)
+                    guard await deliver(audio, metadata: metadata == lastMetadata ? nil : metadata,
+                                        generation: generation) else { return }
                     if metadata != nil { lastMetadata = metadata }
                     next = segment.sequence + 1
                 }
@@ -122,8 +138,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
         }
     }
 
-    /// A resource's bytes; for a byte range, just those (cut locally if the server sends it all).
-    static func download(_ resource: HLSResource) async throws -> Data {
+    /// A resource's bytes and final URL; for a byte range, just those (cut locally if the server sends it all).
+    static func download(_ resource: HLSResource) async throws -> (data: Data, url: URL) {
         var request = URLRequest(url: resource.url)
         request.timeoutInterval = 10
         if let range = resource.range {
@@ -132,24 +148,47 @@ final class HLSAudioSource: CoreAudioStreamSource {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         guard (200..<300).contains(status) else { throw URLError(.badServerResponse) }
+        let finalURL = response.url ?? resource.url
         if let range = resource.range, status == 200 {
             guard range.upperBound <= data.count else { throw URLError(.badServerResponse) }
-            return data.subdata(in: data.startIndex + range.lowerBound..<data.startIndex + range.upperBound)
+            return (data.subdata(in: data.startIndex + range.lowerBound..<data.startIndex + range.upperBound), finalURL)
         }
-        return data
+        return (data, finalURL)
     }
 
-    /// Hands `audio` to AudioStreaming on its source queue, unless this run was closed meanwhile.
-    private func deliver(_ audio: Data, metadata: [String: String]?, generation: Int) {
-        underlyingQueue.async { [weak self] in
-            guard let self, self.lock.withLock({ self.generation == generation }),
-                  let delegate = self.delegate else { return }
-            if let metadata { delegate.metadataReceived(data: metadata) }
-            guard !audio.isEmpty else { return }
-            if self.position == 0 { self.audioFileHint = HLSSegment.fileType(of: audio) }
-            self.position += audio.count
-            delegate.dataAvailable(source: self, data: audio)
+    /// How much audio one hand-off carries: about a quarter second at radio bitrates.
+    private static let chunkSize = 4096
+
+    /// Hands `audio` to AudioStreaming on its source queue a small piece at a time, each after the
+    /// last was taken; false once this run was closed. AudioStreaming parses on that queue and
+    /// blocks it while its buffer is full, and `AudioPlayer.stop()` queues its clean-up there: a
+    /// backlog of whole segments (a VOD playlist is all of them) made that clean-up run after the
+    /// next station was queued, and cancel it. One small piece in flight keeps the queue clear.
+    private func deliver(_ audio: Data, metadata: [String: String]?, generation: Int) async -> Bool {
+        let chunks = audio.isEmpty ? [Data()] : stride(from: 0, to: audio.count, by: Self.chunkSize).map {
+            audio.subdata(in: audio.startIndex + $0..<audio.startIndex + min($0 + Self.chunkSize, audio.count))
         }
+        for (index, chunk) in chunks.enumerated() {
+            let chunkMetadata = index == 0 ? metadata : nil
+            let taken: Bool = await withCheckedContinuation { continuation in
+                underlyingQueue.async { [weak self] in
+                    guard let self, self.lock.withLock({ self.generation == generation }),
+                          let delegate = self.delegate else {
+                        continuation.resume(returning: false)
+                        return
+                    }
+                    if let chunkMetadata { delegate.metadataReceived(data: chunkMetadata) }
+                    if !chunk.isEmpty {
+                        if self.position == 0 { self.audioFileHint = HLSSegment.fileType(of: chunk) }
+                        self.position += chunk.count
+                        delegate.dataAvailable(source: self, data: chunk)
+                    }
+                    continuation.resume(returning: true)
+                }
+            }
+            guard taken else { return false }
+        }
+        return true
     }
 
     private func finish(generation: Int, error: Error?) {

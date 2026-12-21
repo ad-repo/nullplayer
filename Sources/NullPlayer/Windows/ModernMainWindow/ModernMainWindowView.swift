@@ -153,6 +153,9 @@ class ModernMainWindowView: NSView {
                                                 name: RadioManager.streamMetadataDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(radioConnectionStateDidChange),
                                                 name: RadioManager.connectionStateDidChangeNotification, object: nil)
+        // A radio song's cover arrives through Now Playing (see `loadArtwork(for:)`).
+        NotificationCenter.default.addObserver(self, selector: #selector(nowPlayingArtworkDidLoad(_:)),
+                                                name: NowPlayingManager.artworkDidLoadNotification, object: nil)
 
         // Observe playback option changes so menu-triggered toggles update button state.
         NotificationCenter.default.addObserver(self, selector: #selector(playbackOptionsDidChange),
@@ -1038,6 +1041,14 @@ class ModernMainWindowView: NSView {
         artworkLoadTask = nil
 
         guard let track = track else { return }
+        // Radio art follows the song while the station stays one track, so it is Now Playing's:
+        // the song's cover, or the station's logo (`NowPlayingManager.refreshRadioArtwork`).
+        if track.isRadioOrigin {
+            if NowPlayingManager.shared.currentTrackId == track.id {
+                showArtwork(NowPlayingManager.shared.currentArtwork)
+            }
+            return
+        }
         let expectedId = track.id
 
         artworkLoadTask = Task { [weak self] in
@@ -1070,8 +1081,7 @@ class ModernMainWindowView: NSView {
 
             await MainActor.run {
                 guard self.currentArtworkTrackId == expectedId else { return }
-                self.currentArtworkImage = image
-                self.marqueeLayer.artworkImage = image
+                self.showArtwork(image)
             }
         }
     }
@@ -1095,6 +1105,17 @@ class ModernMainWindowView: NSView {
         errorMessage = "[Error] \(message)"
         refreshMarqueeText()
         needsDisplay = true
+    }
+
+    @objc private func nowPlayingArtworkDidLoad(_ notification: Notification) {
+        guard let track = currentTrack, track.isRadioOrigin, currentArtworkTrackId == track.id,
+              notification.userInfo?["trackId"] as? UUID == track.id else { return }
+        showArtwork(notification.userInfo?["image"] as? NSImage)
+    }
+
+    private func showArtwork(_ image: NSImage?) {
+        currentArtworkImage = image
+        marqueeLayer.artworkImage = image
     }
 
     @objc private func radioMetadataDidChange() {

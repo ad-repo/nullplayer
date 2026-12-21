@@ -46,6 +46,7 @@ enum HLSSegment {
     static func demuxTS(_ bytes: [UInt8]) -> (audio: [UInt8], id3: [UInt8]) {
         var audio: [UInt8] = [], id3: [UInt8] = []
         var audioPID: Int?, id3PID: Int?
+        var pesHeaders: [Int: PESHeader] = [:]  // per PID, a header that runs past its packet
         var packet = 0
         while packet + 188 <= bytes.count {
             defer { packet += 188 }
@@ -56,16 +57,36 @@ enum HLSSegment {
             guard adaptation & 1 != 0 else { continue }  // no payload
             let end = packet + 188
             var payload = packet + 4 + (adaptation & 2 != 0 ? 1 + Int(bytes[packet + 4]) : 0)
-            if unitStart, payload + 9 <= end, bytes[payload] == 0, bytes[payload + 1] == 0, bytes[payload + 2] == 1 {
-                let streamID = bytes[payload + 3]
-                payload += 9 + Int(bytes[payload + 8])
-                if audioPID == nil, (0xC0...0xDF).contains(streamID) { audioPID = pid }
-                if id3PID == nil, payload + 3 <= end, bytes[payload..<payload + 3].elementsEqual("ID3".utf8) { id3PID = pid }
+            var startsPES = false
+            if unitStart, payload + 3 <= end, bytes[payload] == 0, bytes[payload + 1] == 0, bytes[payload + 2] == 1 {
+                startsPES = true
+                if audioPID == nil, (0xC0...0xDF).contains(bytes[payload + 3]) { audioPID = pid }
+                pesHeaders[pid] = PESHeader()
+            }
+            // Stuffing can leave a PES header split across packets, so its bytes are skipped wherever they end.
+            if var header = pesHeaders[pid] {
+                while payload < end, !header.isComplete {
+                    if header.seen == 8 { header.length = 9 + Int(bytes[payload]) }
+                    header.seen += 1
+                    payload += 1
+                }
+                pesHeaders[pid] = header.isComplete ? nil : header
+            }
+            if startsPES, pesHeaders[pid] == nil, id3PID == nil, payload + 3 <= end,
+               bytes[payload..<payload + 3].elementsEqual("ID3".utf8) {
+                id3PID = pid
             }
             guard payload < end else { continue }
             if pid == audioPID { audio += bytes[payload..<end] } else if pid == id3PID { id3 += bytes[payload..<end] }
         }
         return (audio, id3)
+    }
+
+    /// A PES header being read: its bytes so far, and its total length once byte 8 (the header data length) is.
+    private struct PESHeader {
+        var seen = 0
+        var length = 9
+        var isComplete: Bool { seen == length }
     }
 
     /// The whole size of the ID3v2 tag at `offset` (header, body and any footer), or nil if none.

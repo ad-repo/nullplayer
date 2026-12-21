@@ -16,17 +16,17 @@ struct HLSSegmentReader {
         let track: HLSFragmentedMP4.AudioTrack
     }
 
-    private let fetch: (HLSResource) async throws -> Data
+    private let fetch: (HLSResource) async throws -> (data: Data, url: URL)
     private var key: Key?
     private var initSection: InitSection?
 
-    init(fetch: @escaping (HLSResource) async throws -> Data) {
+    init(fetch: @escaping (HLSResource) async throws -> (data: Data, url: URL)) {
         self.fetch = fetch
     }
 
     /// The segment's audio, and its metadata: the ID3 tag's, else the playlist's `#EXTINF` title.
     mutating func audio(for segment: HLSPlaylist.Segment) async throws -> (audio: Data, metadata: [String: String]?) {
-        var bytes = [UInt8](try await fetch(segment.resource))
+        var bytes = [UInt8](try await fetch(segment.resource).data)
         if let segmentKey = segment.key {
             let keyBytes = try await keyBytes(for: segmentKey.url)
             bytes = try HLSSegment.decryptAES128(bytes, key: keyBytes, iv: segmentKey.iv)
@@ -41,14 +41,14 @@ struct HLSSegmentReader {
 
     private mutating func keyBytes(for url: URL) async throws -> [UInt8] {
         if let key, key.url == url { return key.bytes }
-        let bytes = [UInt8](try await fetch(HLSResource(url: url)))
+        let bytes = [UInt8](try await fetch(HLSResource(url: url)).data)
         key = Key(url: url, bytes: bytes)
         return bytes
     }
 
     private mutating func audioTrack(for map: HLSResource) async throws -> HLSFragmentedMP4.AudioTrack {
         if let initSection, initSection.resource == map { return initSection.track }
-        let track = try HLSFragmentedMP4.audioTrack(inInit: [UInt8](try await fetch(map)))
+        let track = try HLSFragmentedMP4.audioTrack(inInit: [UInt8](try await fetch(map).data))
         initSection = InitSection(resource: map, track: track)
         return track
     }

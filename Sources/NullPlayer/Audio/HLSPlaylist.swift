@@ -38,9 +38,10 @@ struct HLSPlaylist {
         var lastRange: (url: URL, end: Int)?  // a BYTERANGE with no offset continues the last one
         for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
             if let value = line.value(after: "#EXT-X-TARGETDURATION:") {
-                targetDuration = Double(value) ?? targetDuration
+                // A reload waits half of it: `inf` or a huge value would trap turning into a Duration.
+                if let seconds = Double(value), seconds.isFinite { targetDuration = min(max(seconds, 0), 60) }
             } else if let value = line.value(after: "#EXT-X-MEDIA-SEQUENCE:") {
-                sequence = Int(value) ?? 0
+                sequence = max(0, Int(value) ?? 0)  // negative would overflow the segment numbering below
             } else if line.hasPrefix("#EXT-X-ENDLIST") || line == "#EXT-X-PLAYLIST-TYPE:VOD" {
                 ended = true
             } else if let value = line.value(after: "#EXTINF:") {
@@ -78,7 +79,8 @@ struct HLSPlaylist {
                     return start..<start + length
                 }
                 if let range { lastRange = (url, range.upperBound) }
-                let number = sequence + segments.count
+                let (number, overflow) = sequence.addingReportingOverflow(segments.count)
+                guard !overflow else { throw URLError(.cannotParseResponse) }
                 segments.append(Segment(resource: HLSResource(url: url, range: range), sequence: number,
                                         metadata: metadata, key: key.map { ($0.url, $0.iv ?? Self.ivBytes(number)) },
                                         map: map))
@@ -86,6 +88,8 @@ struct HLSPlaylist {
                 byteRange = nil
             }
         }
+        // The range the source plays is `sequence..<sequence + count`; a tag after the segments can raise it too.
+        guard !sequence.addingReportingOverflow(segments.count).overflow else { throw URLError(.cannotParseResponse) }
     }
 
     /// `<length>[@<offset>]`.

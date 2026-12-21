@@ -141,16 +141,20 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
 
 - **Playlists:** a master playlist is followed to its highest `BANDWIDTH` variant (not
   `AVERAGE-BANDWIDTH`, which ends in the same text). The media playlist is reloaded every half
-  target duration; playback starts three segments from the live edge and rejoins there after falling
+  target duration (the playlist's URL is its final one after redirects, so relative entries resolve
+  against it); playback starts three segments from the live edge and rejoins there after falling
   out of the window (a long pause) or a renumbering; the reload interval is at least 1 s, so a
-  `TARGETDURATION:0` playlist does not reload in a hot loop. A finished playlist (`#EXT-X-ENDLIST` or
+  `TARGETDURATION:0` playlist does not reload in a hot loop, and at most 30 s (a non-finite or huge
+  target duration is capped at 60 s rather than trapping in `Duration`). A `MEDIA-SEQUENCE` whose
+  numbering overflows `Int` is refused at parse, not trapped; a negative one is read as 0. A finished playlist (`#EXT-X-ENDLIST` or
   `PLAYLIST-TYPE:VOD`) plays from its first segment and ends the entry with EOF.
 - **Byte ranges:** `#EXT-X-BYTERANGE` (and `BYTERANGE=` on `#EXT-X-MAP`) are fetched with a `Range`
   header; a range with no offset continues the last range of the same file. A server that answers
   200 with the whole file is cut locally.
 - **Segments:** packed audio (`.aac`, `.mp3`) loses its leading ID3 tags; MPEG-TS is demuxed to the
   payload of the first audio PES stream (stream ids `0xC0–0xDF`, ADTS AAC or MPEG audio), found by
-  PES header so a segment without PAT/PMT still plays. The file type hint is sniffed from the first
+  PES header so a segment without PAT/PMT still plays. A PES header that stuffing splits across
+  TS packets is skipped in the packets after its start (its length byte may sit in the next one). The file type hint is sniffed from the first
   frame header before AudioStreaming opens its file stream.
 - **fMP4 (CMAF):** AudioFileStream cannot read fragmented MP4, so `HLSFragmentedMP4` re-frames it:
   the `#EXT-X-MAP` init section gives the `soun` track's id and its AudioSpecificConfig (`esds`), and
@@ -171,6 +175,17 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   its `#EXTINF` title (`title="…",artist="…"` attributes, else the text as `StreamTitle`), is sent
   through `metadataReceived` when it changes. It is sent as the segment enters the decode buffer, so
   it can lead the audio by up to the buffer's length.
+- **Destinations:** the variants, segments, keys and init sections of a public station's playlist
+  must not resolve to a private address (`RadioManager.isPrivateIPRedirect`, checked before the request
+  and on the final URL after a redirect); the refusal is `HLSPlaylist.Unsupported`, so it ends the
+  stream at once rather than retrying. A LAN station's playlist is trusted as before.
+- **Delivery:** audio reaches AudioStreaming in 4 KB pieces, each handed over only after the last
+  was taken (`deliver` awaits it). AudioStreaming parses on its source queue and blocks that queue
+  while its buffer is full, and `AudioPlayer.stop()` queues its clean-up there. With whole segments
+  queued (all of them, for a VOD playlist) a station switch's `stop()` clean-up ran after the next
+  station was queued and cancelled it: measured in a muted harness switching like the app (stop, then
+  play 20 ms later), VOD → live failed 2 of 16 before and 0 of 16 after. The app-side race itself
+  (a radio switch calls `stop()` before `play(url:)`) is M147.
 - **Errors:** a failed reload or segment is retried; the third in a row reports the error, which
   reaches `RadioManager`'s reconnect. Pause suspends fetching (`suspend()`), it does not close;
   while paused the loop polls every 250 ms (cheap, no network), and a resume continues from the
@@ -181,11 +196,14 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
 `NowPlayingManager` observes `streamMetadataDidChangeNotification` and reloads the art of the
 playing radio track (`isRadioOrigin`) through `refreshRadioArtwork` → `startArtworkTask`, which
 cancels the load in flight (`cancelArtworkLoad`) and keeps the old art up until the new one arrives.
+A notification with no `streamTitle` (the title was cleared, so it has no user info) still reloads:
+the station logo replaces the old song's cover.
 For a radio track `radioArtwork` first tries `LibraryArtwork.song(streamTitle:)` — an iTunes Search
 **song** search, for a title containing `" - "` (checked there, the caller parses the title; an album
 search misses most singles); a title without one is a station ident and is not looked up — then the
 station logo. `--ui-testing` makes no artwork request (`AppDelegate.networkAllowed()`). Every surface
 that follows `NowPlayingManager` (the Art window, `.wal` `<AlbumArt>`, macOS Now Playing) shows it;
+the Original skins' main-window marquee follows it too (`ModernMainWindowView`, radio tracks only);
 the Library Browser's playing-track background still shows the station logo.
 
 ### Auto-Reconnect

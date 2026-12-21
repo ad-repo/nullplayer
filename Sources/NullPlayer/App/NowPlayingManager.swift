@@ -81,12 +81,12 @@ class NowPlayingManager {
         updateNowPlayingInfo(for: track)
     }
     
-    /// The new song's cover, or the station's logo when the lookup finds none.
+    /// The new song's cover, or the station's logo when the lookup finds none or the title is gone.
     @objc private func handleStreamTitleChanged(_ notification: Notification) {
-        guard let streamTitle = notification.userInfo?["streamTitle"] as? String,
-              let track = WindowManager.shared.audioEngine.currentTrack,
+        guard let track = WindowManager.shared.audioEngine.currentTrack,
               track.isRadioOrigin, track.id == currentTrackId else { return }
-        refreshRadioArtwork(for: track, streamTitle: streamTitle)
+        // A cleared title posts no streamTitle; the old song's cover must still go.
+        refreshRadioArtwork(for: track, streamTitle: notification.userInfo?["streamTitle"] as? String)
     }
 
     @objc private func handlePlaybackStateChanged(_ notification: Notification) {
@@ -325,7 +325,7 @@ class NowPlayingManager {
 
     /// A radio station's song changed: fetch the new song's cover, keeping the art shown until
     /// it arrives. The station's logo is the fallback.
-    private func refreshRadioArtwork(for track: Track, streamTitle: String) {
+    private func refreshRadioArtwork(for track: Track, streamTitle: String?) {
         cancelArtworkLoad()
         startArtworkTask(for: track) { await self.radioArtwork(for: track, streamTitle: streamTitle) }
     }

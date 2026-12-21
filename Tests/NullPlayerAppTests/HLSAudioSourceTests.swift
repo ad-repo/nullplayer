@@ -165,6 +165,27 @@ final class HLSAudioSourceTests: XCTestCase {
         XCTAssertEqual(HLSSegment.unpack(Data(segment)).metadata, ["title": "Clarity"])
     }
 
+    func testAPESHeaderSplitAcrossPacketsIsSkipped() {
+        // Stuffing leaves the first packet with 5 payload bytes: the PES header's length byte is in the next one.
+        let audio1 = [UInt8](repeating: 0xA1, count: 20), audio2 = [UInt8](repeating: 0xA2, count: 30)
+        let header = pes(streamID: 0xC0)
+        let segment = tsPacket(pid: 0x100, start: true, payload: Array(header[0..<5]))
+            + tsPacket(pid: 0x100, start: false, payload: Array(header[5...]) + audio1)
+            + tsPacket(pid: 0x100, start: false, payload: audio2)
+        XCTAssertEqual(HLSSegment.demuxTS(segment).audio, audio1 + audio2, "no header bytes in the audio")
+    }
+
+    func testASequenceThatOverflowsIsRefusedNotTrapped() throws {
+        let head = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n"
+        XCTAssertThrowsError(try HLSPlaylist(media: head + "#EXT-X-MEDIA-SEQUENCE:9223372036854775807\n#EXTINF:4,\na.aac", base: base))
+        XCTAssertThrowsError(try HLSPlaylist(media: head + "#EXTINF:4,\na.aac\n#EXT-X-MEDIA-SEQUENCE:9223372036854775807", base: base))
+        XCTAssertEqual(try HLSPlaylist(media: head + "#EXT-X-MEDIA-SEQUENCE:-9223372036854775808\n#EXTINF:4,\na.aac", base: base).sequence, 0)
+        for duration in ["inf", "nan", "1e300"] {
+            let playlist = try HLSPlaylist(media: "#EXTM3U\n#EXT-X-TARGETDURATION:\(duration)\n#EXTINF:4,\na.aac", base: base)
+            XCTAssertTrue(playlist.targetDuration.isFinite && playlist.targetDuration <= 60, duration)
+        }
+    }
+
     func testOnlyRemoteM3U8URLsPlayAsHLS() {
         XCTAssertTrue(HLSAudioSource.handles(base))
         XCTAssertFalse(HLSAudioSource.handles(URL(string: "https://radio.example/stream.mp3")!))
@@ -205,6 +226,14 @@ final class HLSAudioSourceTests: XCTestCase {
         func metadataReceived(data: [String: String]) {}
     }
 
+    /// The URLs a fake network was asked for, from any thread.
+    private final class URLLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [URL] = []
+        var urls: [URL] { lock.withLock { stored } }
+        func append(_ url: URL) { lock.withLock { stored.append(url) } }
+    }
+
     private struct NetworkDown: Error {}
 
     func testThreeFailedReloadsEndTheStreamWithTheLastError() async {
@@ -218,6 +247,43 @@ final class HLSAudioSourceTests: XCTestCase {
         await fulfillment(of: [failed], timeout: 10)
         source.close()
         XCTAssertTrue(delegate.errors.first is NetworkDown)
+    }
+
+    func testAPlaylistRedirectResolvesItsEntriesAgainstTheFinalURL() async {
+        let media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4,\nseg.aac\n"
+        let final = URL(string: "https://cdn.radio.example/live/media.m3u8")!
+        let fetched = URLLog()
+        let segmentFetched = expectation(description: "segment fetched")
+        let source = HLSAudioSource(playlistURL: base, queue: DispatchQueue(label: "hls-test"), fetch: { resource in
+            fetched.append(resource.url)
+            if resource.url.lastPathComponent == "seg.aac" {
+                segmentFetched.fulfill()
+                return (Data([0xAA]), resource.url)
+            }
+            return (Data(media.utf8), final)  // the playlist redirected
+        })
+        source.delegate = FailureDelegate(failed: XCTestExpectation(description: "not expected to fail"))
+        source.seek(at: 0)
+        await fulfillment(of: [segmentFetched], timeout: 10)
+        source.close()
+        XCTAssertTrue(fetched.urls.contains(URL(string: "https://cdn.radio.example/live/seg.aac")!))
+    }
+
+    func testAPublicStationReachesNoPrivateAddress() async {
+        let media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nhttp://192.168.1.20/private.aac\n"
+        let fetched = URLLog()
+        let refused = expectation(description: "stream refused")
+        let source = HLSAudioSource(playlistURL: base, queue: DispatchQueue(label: "hls-test"), fetch: { resource in
+            fetched.append(resource.url)
+            return (Data(media.utf8), resource.url)
+        })
+        let delegate = FailureDelegate(failed: refused)
+        source.delegate = delegate
+        source.seek(at: 0)
+        await fulfillment(of: [refused], timeout: 10)
+        source.close()
+        XCTAssertTrue(delegate.errors.first is HLSPlaylist.Unsupported)
+        XCTAssertEqual(fetched.urls, [base], "only the public playlist was requested")
     }
 
     private func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {

@@ -60,7 +60,7 @@
   streams cannot. A `.m3u` station address that starts with
   `#EXTM3U` now plays its first stream instead of failing (#1126).
 - **New: the playing song's cover for radio.** When a station names its song ("Artist - Title"),
-  the Art window, a skin's album art and macOS Now Playing show that song's cover, looked up on the
+  the Art window, the Original skins' marquee, a skin's album art and macOS Now Playing show that song's cover, looked up on the
   iTunes Store, and the station's logo between songs (#1126).
 
 ### MCP Server/Library Query Optimizations

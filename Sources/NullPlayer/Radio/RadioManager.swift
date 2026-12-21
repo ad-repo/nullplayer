@@ -1477,7 +1477,7 @@ class RadioManager {
                 // Parse the playlist content
                 let streamURL = Self.parsePlaylistForStreamURL(content, sourceURL: url)
                 // Block SSRF: don't follow playlist redirects from public URLs to private IPs
-                if let resolved = streamURL, self.isPrivateIPRedirect(from: url, to: resolved) {
+                if let resolved = streamURL, Self.isPrivateIPRedirect(from: url, to: resolved) {
                     NSLog("RadioManager: Blocked playlist redirect to private IP: %@", resolved.redacted)
                     completion(nil)
                     return
@@ -1556,14 +1556,15 @@ class RadioManager {
         return URL(string: trimmed, relativeTo: base)?.absoluteURL
     }
     
-    private func isPrivateIPRedirect(from sourceURL: URL, to resolvedURL: URL) -> Bool {
+    /// Whether a station at `sourceURL` reaches a private address at `resolvedURL`. A LAN source may (user-configured).
+    static func isPrivateIPRedirect(from sourceURL: URL, to resolvedURL: URL) -> Bool {
         // Allow if source is already a local/private host (user-configured LAN radio)
         guard let sourceHost = sourceURL.host, !isPrivateHost(sourceHost) else { return false }
         guard let resolvedHost = resolvedURL.host else { return false }
         return isPrivateHost(resolvedHost)
     }
 
-    private func isPrivateHost(_ host: String) -> Bool {
+    private static func isPrivateHost(_ host: String) -> Bool {
         // Strip IPv6 bracket notation: [::1] → ::1
         let h = host.hasPrefix("[") ? String(host.dropFirst().dropLast()) : host
 
