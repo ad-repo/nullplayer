@@ -38,7 +38,7 @@ Lyrics to File**.
      gets a `MediaContainer.Lyrics` object instead, which reads as one line of JSON. The lyrics are
      LyricFind's (Plex Pass, the library's **Find Lyrics**), gathered when the server refreshes an
      album's metadata, so an album not refreshed since has none; Plex does not read lyrics embedded
-     in a file. A timed track lists its `lrc` stream before its `txt` twin. After
+     in a file. A timed track has an `lrc` stream and a `txt` twin; the `lrc` one is taken. After
      about eight stream fetches in three minutes (2026-12-20), every stream answered Plex's own 404
      page for a while, never-fetched ones included, while the metadata still listed them: likely
      the server's on-demand LyricFind fetch being throttled, unconfirmed without the server's log.

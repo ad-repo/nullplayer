@@ -24,11 +24,12 @@
 
 - **New: a Lyrics window.** **Windows ▸ Lyrics** shows the playing track's lyrics in every skin
   family, docked with the other windows. It finds them on the track's server (Jellyfin,
-  Navidrome/Subsonic, Emby, and Plex's LyricFind lyrics with Plex Pass), in a `.lrc` beside the file, or in the file's
-  tags. Timed lyrics follow the music, the sung line bright and centred, word by word where the file
-  has word timings. Right-click for **Search Online (LRCLIB)**, off until turned on, and **Save
-  Lyrics to File**, which never replaces an existing `.lrc`. Big Bento Modern's lyrics buttons
-  and an AIMP skin's lyrics key open it, and an AIMP skin's own lyrics displays show the lyrics too (#1084, #1088).
+  Navidrome/Subsonic, Emby, and Plex's LyricFind lyrics with Plex Pass), in a `.lrc` beside the
+  file, or in the file's tags. Timed lyrics follow the music, the sung line bright and centred, word
+  by word where the file has word timings. Right-click for **Search Online (LRCLIB)**, off until
+  turned on, and **Save Lyrics to File**, which never replaces an existing `.lrc`. Big Bento
+  Modern's lyrics buttons and an AIMP skin's lyrics key open it, and an AIMP skin's own lyrics
+  displays show the lyrics too (#1084, #1088).
 
 ### Visualizations
 
