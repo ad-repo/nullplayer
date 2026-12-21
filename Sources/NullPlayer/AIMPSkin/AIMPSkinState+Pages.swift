@@ -45,6 +45,15 @@ extension AIMPSkinDataflow {
             && pageLink(tab.group) == nil && pageIsOn(tab.group, page: tab.index)
     }
 
+    /// Whether `group`'s page is kept across launches (`AIMPSkinStore.Skin.pages`): a group nothing
+    /// but a key or a script turns, as Analogue's `Switches` groups. A group turned by its
+    /// `ActivePage` binding (`pageLink`), or shown by its pages' own `Visibility` bindings, follows
+    /// them as the skin loads, as AIMP 5.40 shows a bound group whatever page it saved for it
+    /// (Analogue's `mnDisplayVar`, #1130).
+    func keepsPage(_ group: String) -> Bool {
+        skin.index.groups[group] != nil && pageLink(group) == nil && skin.index.pageGates[group] == nil
+    }
+
     /// The pages of `group` whose own `Visibility` bindings are all on, as bits (page n, bit n; a
     /// page with none is never on); nil for a group no page of which has any (`AIMPSkinIndex.pageGates`).
     func pagesShownByBindings(_ group: String, depth: Int = 0) -> Int? {

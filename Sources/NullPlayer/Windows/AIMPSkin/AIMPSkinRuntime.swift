@@ -175,7 +175,7 @@ final class AIMPSkinRuntime {
         }
         // The page each group was left on, by its name, also before the load scripts run: a page
         // the skin no longer has is dropped.
-        for (group, page) in records?.pages ?? [:] where keepsPage(group) {
+        for (group, page) in records?.pages ?? [:] where flow.keepsPage(group) {
             if let index = skin.index.groups[group]?.firstIndex(of: page) { state.script[group].activePage = index }
         }
     }
@@ -211,24 +211,17 @@ final class AIMPSkinRuntime {
         })
     }
 
-    /// A group whose page is kept across launches: one nothing but a key or a script turns, as
-    /// Analogue's `Switches` groups. A group turned by its `ActivePage` binding, or shown by its
-    /// pages' own `Visibility` bindings, follows them as the skin loads, as AIMP 5.40 shows a bound
-    /// group whatever page it saved for it (Analogue's `mnDisplayVar`, #1130).
-    private func keepsPage(_ group: String) -> Bool {
-        let index = skin.index
-        return index.groups[group] != nil && index.pageLinks[group] == nil && index.pageGates[group] == nil
-    }
-
     /// Keeps the page each group was left on (`AIMPSkinStore.Skin.pages`): those off the page the
-    /// skin opens it on, as counters are kept off their default.
+    /// skin opens it on, as counters are kept off their default. The page the group shows
+    /// (`AIMPSkinDataflow.activePage`): a script's turn past its ends shows, and is kept as, the end.
     private func keepPages() {
         guard let records else { return }
+        let flow = self.flow
         records.setPages(skin.index.groups.reduce(into: [:]) { kept, entry in
             let (group, pages) = entry
-            guard keepsPage(group), let page = state.script[group].activePage, pages.indices.contains(page),
-                  page != (skin.index.initialPages[group] ?? 0) else { return }
-            kept[group] = pages[page]
+            guard flow.keepsPage(group), !pages.isEmpty else { return }
+            let page = flow.activePage(group)
+            if page != (skin.index.initialPages[group] ?? 0) { kept[group] = pages[page] }
         })
     }
 

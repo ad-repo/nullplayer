@@ -4,9 +4,9 @@ import AppKit
 /// (never the name a skin embeds, which may be empty or shared by two skins): where each form window
 /// was left (`SkinWindowStore`, as `.wmz` keeps its views'), whether each form other than the playlist
 /// and library was last shown, the size the user gave a sizable form, the visualization screen's
-/// mode, what its scripts keep with `ConfigSet`, where its counters were left, and the page each of its
-/// layout groups was left on. Restored on the
-/// rule `.wal` follows: what the user last decided wins over what the skin declares.
+/// mode, what its scripts keep with `ConfigSet`, where its counters were left, and the page each of
+/// its layout groups was left on. Restored on the rule `.wal` follows: what the user last decided
+/// wins over what the skin declares.
 struct AIMPSkinStore {
     let defaults: UserDefaults
 
@@ -76,8 +76,8 @@ struct AIMPSkinStore {
 
         /// The page each of the skin's layout groups was left on, by group, as the page's name, as
         /// AIMP 5.40 keeps a group's `ActivePage` from one session to the next: Analogue's About,
-        /// closed with its ✕, stays closed (#1130). Which are kept is the runtime's
-        /// (`AIMPSkinRuntime.keepsPage`).
+        /// closed with its ✕, stays closed (#1130). Which are kept is the dataflow's
+        /// (`AIMPSkinDataflow.keepsPage`).
         var pages: [String: String] { record(Keys.pages, SkinWindowStore.skinKey(name)) ?? [:] }
 
         func setPages(_ pages: [String: String]) { setRecord(pages, Keys.pages, SkinWindowStore.skinKey(name)) }

@@ -279,6 +279,10 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   480 or 630; RealPlayer 11, 12 and 15 go to 686x114, 664x93 and 700x102. A form with nothing to
   take its height as it starts is not held (unseen in AIMP). The size kept for the next load is
   the user's height, not the held one.
+  What `AutoHide` hid, and what its bindings hide with it, still takes the height: it hides for
+  want of room, and held to what is left the window would keep it hidden. AIMP 5.40 relaunches Arc
+  and G.O.A.T. on a kept equalizer page at full height (790x480, 630x496), and Windows Media Player
+  10 and 11 on their kept compact pages held (704x76, 686x135; #1130).
 
 ## Providers and skin state
 
