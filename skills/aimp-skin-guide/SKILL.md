@@ -81,7 +81,12 @@ measuring budget applies unchanged: § *Do not over-measure*.
     restored before the load scripts run, wrapped by the skin's `Module`; saved as the skin goes, at a
     skin switch and at quit, never as they move: Denon Classic Style's progress bar and running line;
     a bound counter, which takes its binding's value as the skin loads, and a name the skin no longer
-    declares a counter are neither), and whether the skin has been shown: its first show
+    declares a counter are neither), the page each layout group nothing but a key or script turns
+    was left on (by the page's name, those off the page the group opens on, restored and saved as
+    the counters are; AIMP 5.40 restores every group's `ActivePage`, so Analogue's About, closed
+    with its ✕, stays closed, #1130; a group its `ActivePage` binding or its pages' own bindings
+    turn follows them, as AIMP's does, and a page the skin no longer has is dropped), and whether
+    the skin has been shown: its first show
     opens the deck centred on its screen, as AIMP opens a skin, before the load scripts read where
     it is (inferred from Flo 4K's script, not yet measured against AIMP under Wine); after that
     the deck stays where it was left. When the deck grows in place,

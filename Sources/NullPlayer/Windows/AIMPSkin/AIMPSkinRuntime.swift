@@ -173,6 +173,19 @@ final class AIMPSkinRuntime {
         for (name, position) in records?.counters ?? [:] where keepsCounter(name) {
             state.script[name].counter = flow.wrapped(position, counter: name)
         }
+        // The page each group was left on, by its name, also before the load scripts run: a page
+        // the skin no longer has is dropped.
+        for (group, page) in records?.pages ?? [:] where keepsPage(group) {
+            if let index = skin.index.groups[group]?.firstIndex(of: page) { state.script[group].activePage = index }
+        }
+    }
+
+    /// What AIMP writes of the skin as it closes (a skin switch, the app quitting), not as it
+    /// changes: where its counters were left (`keepCounters`) and the page each group was left on
+    /// (`keepPages`).
+    func keepRecords() {
+        keepCounters()
+        keepPages()
     }
 
     /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
@@ -189,12 +202,33 @@ final class AIMPSkinRuntime {
     /// is written at 0; at 9 it is not). Called as the skin goes (a skin switch, the app quitting), not
     /// as they move, as AIMP writes them only as it closes: an animation's counter moves every frame
     /// (Denon Classic Style's `Frame_L_Counter`).
-    func keepCounters() {
+    private func keepCounters() {
         guard let records else { return }
         let flow = self.flow
         records.setCounters(state.script.objects.values(\.counter).filter { name, position in
             guard keepsCounter(name), let provider = skin.index.providers[name] else { return false }
             return position != flow.wrapped(provider.positionDefault, counter: name)
+        })
+    }
+
+    /// A group whose page is kept across launches: one nothing but a key or a script turns, as
+    /// Analogue's `Switches` groups. A group turned by its `ActivePage` binding, or shown by its
+    /// pages' own `Visibility` bindings, follows them as the skin loads, as AIMP 5.40 shows a bound
+    /// group whatever page it saved for it (Analogue's `mnDisplayVar`, #1130).
+    private func keepsPage(_ group: String) -> Bool {
+        let index = skin.index
+        return index.groups[group] != nil && index.pageLinks[group] == nil && index.pageGates[group] == nil
+    }
+
+    /// Keeps the page each group was left on (`AIMPSkinStore.Skin.pages`): those off the page the
+    /// skin opens it on, as counters are kept off their default.
+    private func keepPages() {
+        guard let records else { return }
+        records.setPages(skin.index.groups.reduce(into: [:]) { kept, entry in
+            let (group, pages) = entry
+            guard keepsPage(group), let page = state.script[group].activePage, pages.indices.contains(page),
+                  page != (skin.index.initialPages[group] ?? 0) else { return }
+            kept[group] = pages[page]
         })
     }
 

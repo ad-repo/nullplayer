@@ -4,7 +4,8 @@ import AppKit
 /// (never the name a skin embeds, which may be empty or shared by two skins): where each form window
 /// was left (`SkinWindowStore`, as `.wmz` keeps its views'), whether each form other than the playlist
 /// and library was last shown, the size the user gave a sizable form, the visualization screen's
-/// mode, what its scripts keep with `ConfigSet`, and where its counters were left. Restored on the
+/// mode, what its scripts keep with `ConfigSet`, where its counters were left, and the page each of its
+/// layout groups was left on. Restored on the
 /// rule `.wal` follows: what the user last decided wins over what the skin declares.
 struct AIMPSkinStore {
     let defaults: UserDefaults
@@ -73,6 +74,14 @@ struct AIMPSkinStore {
 
         func setCounters(_ counters: [String: Int]) { setRecord(counters, Keys.counters, SkinWindowStore.skinKey(name)) }
 
+        /// The page each of the skin's layout groups was left on, by group, as the page's name, as
+        /// AIMP 5.40 keeps a group's `ActivePage` from one session to the next: Analogue's About,
+        /// closed with its ✕, stays closed (#1130). Which are kept is the runtime's
+        /// (`AIMPSkinRuntime.keepsPage`).
+        var pages: [String: String] { record(Keys.pages, SkinWindowStore.skinKey(name)) ?? [:] }
+
+        func setPages(_ pages: [String: String]) { setRecord(pages, Keys.pages, SkinWindowStore.skinKey(name)) }
+
         /// True the first time the skin is shown, and from then on false: AIMP opens a skin's main form
         /// centred on its screen then, which Flo 4K's load script works the screen's width out from.
         func takeFirstShow() -> Bool {
@@ -99,6 +108,7 @@ struct AIMPSkinStore {
         static let visualModes = "aimpVisualModes"
         static let config = "aimpScriptConfig"
         static let counters = "aimpCounters"
+        static let pages = "aimpLayoutPages"
         static let shown = "aimpSkinsShown"
         static let miniPlayerPinned = "aimpMiniPlayerPinsChildren"
     }

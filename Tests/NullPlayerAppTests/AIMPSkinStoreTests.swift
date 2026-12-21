@@ -74,6 +74,61 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertEqual(store.skin("Denon").counters, [:])
     }
 
+    /// The page each of a skin's groups was left on is kept per skin, as given: which are kept is the runtime's.
+    func testPagesArePerSkin() {
+        let store = AIMPSkinStore(defaults: scopedDefaults())
+        XCTAssertEqual(store.skin("Analogue").pages, [:])
+        store.skin("Analogue").setPages(["SW_AboutView": "SW_About_Hide"])
+        XCTAssertEqual(store.skin("Analogue").pages, ["SW_AboutView": "SW_About_Hide"])
+        XCTAssertEqual(store.skin("Alchemy").pages, [:])
+        store.skin("Analogue").setPages([:])
+        XCTAssertEqual(store.skin("Analogue").pages, [:])
+    }
+
+    /// A runtime puts back the page each group nothing but a key or script turns was left on, by
+    /// its name, before its load scripts run, as AIMP 5.40 keeps Analogue's About closed (#1130); a
+    /// page the skin no longer has, or a group it no longer has, is dropped. A group its `ActivePage`
+    /// binding or its pages' own bindings turn follows them, as AIMP's does, so is neither restored
+    /// nor kept. Kept when asked, not as they turn: those off the page the skin opens the group on.
+    @MainActor func testARuntimeRestoresAndKeepsItsSkinsPages() throws {
+        func group(_ name: String, _ pages: [String], bindings: String = "", pageBindings: String = "",
+                   firstHidden: Bool = false) -> String {
+            let items = pages.enumerated().map { index, page in
+                let hidden = firstHidden && index == 0 ? #"<property name="Visible" value="False"/>"# : ""
+                let bound = index == 0 ? pageBindings : ""
+                return #"<item class="LayoutContainer" name="\#(page)"><properties>\#(hidden)\#(bound)</properties></item>"#
+            }.joined()
+            return #"<item class="LayoutTabbedGroup" name="\#(name)"><properties>\#(bindings)</properties><items>\#(items)</items></item>"#
+        }
+        let form = "<layout><items>"
+            + group("Switch", ["Show", "Hide"])
+            + group("Theme", ["Dark", "Light", "Blue"])
+            + group("Opened", ["Off", "On"], firstHidden: true)
+            + group("Bound", ["B0", "B1"],
+                    bindings: #"<property name="Bindings"><link Source="Page" SourcePin="Position" TargetPin="ActivePage"/></property>"#)
+            + group("Follows", ["F0", "F1"],
+                    pageBindings: #"<property name="Bindings"><link Source="Page" SourcePin="Position" TargetPin="Visibility"/></property>"#)
+            + "</items></layout>"
+        let page = #"<provider name="Page" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>"#
+        let skin = try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(page)</providers>")
+        let records = AIMPSkinStore(defaults: scopedDefaults()).skin("Analogue")
+        let saved = ["Switch": "Hide", "Theme": "Purple", "Opened": "Off", "Bound": "B1", "Follows": "F1", "Gone": "X"]
+        records.setPages(saved)
+        let runtime = AIMPSkinRuntime(skin: skin, player: AIMPSkinPlayerSnapshot(), records: records)
+        XCTAssertEqual(runtime.state.script.objects.values(\.activePage), ["Switch": 1, "Opened": 0],
+                       "a page the skin no longer has is dropped; a bound group is not restored")
+        XCTAssertEqual(runtime.flow.activePage("Switch"), 1)
+        XCTAssertEqual(runtime.flow.activePage("Opened"), 0)
+        runtime.state.script["Switch"].activePage = 0
+        runtime.state.script["Theme"].activePage = 2
+        runtime.state.script["Bound"].activePage = 1
+        runtime.state.script["Follows"].activePage = 1
+        XCTAssertEqual(records.pages, saved, "kept only when asked, not as they turn")
+        runtime.keepRecords()
+        XCTAssertEqual(records.pages, ["Theme": "Blue", "Opened": "Off"],
+                       "each off the page the skin opens it on: Opened opens on On, its first page saved hidden")
+    }
+
     /// A runtime puts back the counters its skin still declares, bound to nothing, before its load
     /// scripts run, wrapped by their `Module`; it keeps, when asked and not as they move, those away
     /// from their `PositionDefault`, as AIMP 5.40 writes them: 0 kept where the default is 9, the
@@ -101,7 +156,7 @@ final class AIMPSkinStoreTests: XCTestCase {
         runtime.state.script["Rested"].counter = 9
         runtime.state.script["Bound"].counter = 1
         XCTAssertEqual(records.counters, saved, "kept only when asked, not as they move")
-        runtime.keepCounters()
+        runtime.keepRecords()
         XCTAssertEqual(records.counters, ["Scripted": 5, "Shrunk": 1, "Zeroed": 0])
     }
 }
