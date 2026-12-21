@@ -122,6 +122,9 @@ extension AIMPSkinScript {
         ///
         /// The first settle runs on a budget of its own: what it leaves unrun runs on a later tick,
         /// while the form scripts and `OnLoaded` run only here, on the job's budget.
+        ///
+        /// The load job runs it with no form active (`AIMPSkinScript.perform`), as AIMP makes the forms
+        /// before it shows one.
         func loaded() {
             settingUp = true
             defer { settingUp = false }
@@ -133,6 +136,13 @@ extension AIMPSkinScript {
                 handle(onLoaded, sender: AIMPFormRole.mainForm)
             }
             settle()
+        }
+
+        /// The settle as AIMP opens the main window active, right after the load (`AIMPSkinScript.load`):
+        /// still part of the load, so what its scripts ask of the player is dropped, as the load's is;
+        /// what they lay out is kept (Analogue's playlist back in the main window, #1121).
+        func opened() {
+            droppingRequests { settle() }
         }
 
         /// One frame, as the window runs it: due timers fire, visualization handlers run and

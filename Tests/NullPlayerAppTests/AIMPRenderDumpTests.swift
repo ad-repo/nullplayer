@@ -325,9 +325,9 @@ enum AIMPSkinProbe {
                 body(engine)
                 return engine
             }
-            // The scripts the skin runs as it is shown (`AIMPSkinScript.Engine.loaded`), then one timer
-            // tick, as the window's first frame runs, then the scripts it moved.
-            let shown = scripts(host, state) { $0.loaded() }.state
+            // The scripts the skin runs as it is shown (the window's load job, `AIMPSkinScript.perform`),
+            // then one timer tick, as the window's first frame runs, then the scripts it moved.
+            let shown = AIMPSkinScript.perform([.load], skin: skin, host: host, state: state).state
             var ticked = scripts(host, shown) { $0.fireTimers() }.state
             // `AIMP_RENDER_VISUALIZE=n`: n frames of a pulsing spectrum, a thirtieth of a second apart,
             // each run as the window runs one: timers, visualization, then the scripts that moved.

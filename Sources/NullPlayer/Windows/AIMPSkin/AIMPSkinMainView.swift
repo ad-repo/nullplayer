@@ -251,8 +251,8 @@ final class AIMPSkinMainView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    /// The window's coming to the front or leaving it: its playlist's selected rows change their
-    /// look (`AIMPSkinPainter.listFocus`), as `WMPWidgetViews` redraws its selection.
+    /// The window's coming to the front or leaving it: its form's `Active` moves (`AIMPSkinRuntime.keyWindowChanged`),
+    /// and its playlist's selected rows change their look (`AIMPSkinPainter.listFocus`), as `WMPWidgetViews` redraws its selection.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         let center = NotificationCenter.default
@@ -264,10 +264,8 @@ final class AIMPSkinMainView: NSView {
         }
     }
 
-    /// Only a view that draws the playlist draws again.
     @objc private func keyStateDidChange() {
-        guard shownPlaylistRows != nil else { return }
-        requestRender()
+        runtime?.keyWindowChanged()
     }
 
     override func viewDidMoveToWindow() {

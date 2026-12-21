@@ -45,13 +45,35 @@ extension AIMPSkinScript {
         let budget = Budget()
         var state = state, host = host
         let outcomes = jobs.map { job in
-            let engine = Engine(skin: skin, host: host, state: state, budget: budget)
-            engine.perform(job)
-            defer { state = engine.state; host.player = engine.host.player }
-            return Outcome(changes: AIMPSkinState.Changes(from: state, to: engine.state), commands: engine.actions,
+            let engines = job == .load ? load(skin: skin, host: host, state: state, budget: budget) : {
+                let engine = Engine(skin: skin, host: host, state: state, budget: budget)
+                engine.perform(job)
+                return [engine]
+            }()
+            let last = engines[engines.count - 1]
+            defer { state = last.state; host.player = last.host.player }
+            return Outcome(changes: AIMPSkinState.Changes(from: state, to: last.state), commands: engines.flatMap(\.actions),
                            spentBudget: budget.isSpent)
         }
         return (outcomes, state, host.player)
+    }
+
+    /// The load job: AIMP makes the forms before it shows one, so no window is active as the skin
+    /// loads and every form's `Active` reads 0 (`Engine.loaded`); then it opens with its main window
+    /// active, whatever is in front, and the scripts bound to the main form's `Active` run again
+    /// in this job. Analogue's two playlist placement scripts both run as it loads, the
+    /// tray's last, and the main form's then takes the list back to the main window (#1121); a frame
+    /// after reads which window is really the key one (NullPlayer behind another app or window, none).
+    private static func load(skin: AIMPSkin, host: AIMPSkinHostState, state: AIMPSkinState, budget: Budget) -> [Engine] {
+        var loading = host
+        loading.keyForm = nil
+        let load = Engine(skin: skin, host: loading, state: state, budget: budget)
+        load.loaded()
+        var opening = load.host
+        opening.keyForm = AIMPFormRole.mainForm
+        let opened = Engine(skin: skin, host: opening, state: load.state, budget: budget)
+        opened.opened()
+        return [load, opened]
     }
 }
 
