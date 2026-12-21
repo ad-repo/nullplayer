@@ -155,7 +155,7 @@ class EditVideoTagsPanel: NSWindow {
             movie.title = fields["title"]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? movie.title
             movie.year = intValue("year", fallback: movie.year)
             edit = .init(loaded: original, edited: movie,
-                         find: MediaLibrary.shared.findMovie(byURL:), store: MediaLibrary.shared.updateMovie)
+                         find: MediaLibrary.shared.findMovie(byURL:), update: MediaLibrary.shared.updateMovie(atURL:merge:))
 
         case .episode(let original):
             var episode = original
@@ -164,7 +164,7 @@ class EditVideoTagsPanel: NSWindow {
             if let season = intValue("season", fallback: episode.seasonNumber) { episode.seasonNumber = season }
             episode.episodeNumber = intValue("episode", fallback: episode.episodeNumber)
             edit = .init(loaded: original, edited: episode,
-                         find: MediaLibrary.shared.findEpisode(byURL:), store: MediaLibrary.shared.updateEpisode)
+                         find: MediaLibrary.shared.findEpisode(byURL:), update: MediaLibrary.shared.updateEpisode(atURL:merge:))
         }
         WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
             onSave?()

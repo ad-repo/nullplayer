@@ -18,16 +18,19 @@ enum WriteTagsToFile {
         let url: URL
         /// The row as the library holds it now, and with this edit applied.
         let rebased: () -> (now: [String: String], edited: [String: String])
-        /// Stores the edit on the library's row as it is now; false when the library did not take it.
+        /// Stores the edit on the library's row as it is when `update` runs; false when the library did not take it.
         let commit: () -> Bool
 
-        /// `find` and `store` run off the main thread, so they must be thread-safe (`MediaLibrary`'s are).
-        init<Row: TagEditable>(loaded: Row, edited: Row, find: @escaping (URL) -> Row?, store: @escaping (Row) -> Bool) {
+        /// `find` and `update` run off the main thread, so they must be thread-safe (`MediaLibrary`'s are).
+        /// `update` hands the library's current row to the rebase and stores the result in the same step, so a
+        /// change to that row made in between (a rating, say) is never written back over.
+        init<Row: TagEditable>(loaded: Row, edited: Row, find: @escaping (URL) -> Row?,
+                               update: @escaping (URL, (Row) -> Row) -> Bool) {
             url = edited.url
-            // A row removed since the panel opened rebases onto what the panel loaded; `store` then refuses it.
+            // A row removed since the panel opened rebases onto what the panel loaded; `update` then refuses it.
             func rebase(_ now: Row) -> Row { now.withTagFields(of: edited, changedFrom: loaded) }
             rebased = { let now = find(edited.url) ?? loaded; return (now.fileTags, rebase(now).fileTags) }
-            commit = { store(rebase(find(edited.url) ?? loaded)) }
+            commit = { update(edited.url, rebase) }
         }
     }
 

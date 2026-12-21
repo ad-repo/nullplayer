@@ -792,8 +792,8 @@ class MediaLibrary {
             tracks.removeAll { $0.id == track.id }
             tracksByPath.removeValue(forKey: track.url.path)
             scanSignaturesByPath.removeValue(forKey: track.url.path)
+            store.deleteTrackByPath(track.url.path)
         }
-        store.deleteTrackByPath(track.url.path)
         notifyChange()
     }
 
@@ -808,8 +808,8 @@ class MediaLibrary {
                 tracksByPath.removeValue(forKey: path)
                 scanSignaturesByPath.removeValue(forKey: path)
             }
+            for path in pathsToRemove { store.deleteTrackByPath(path) }
         }
-        for path in pathsToRemove { store.deleteTrackByPath(path) }
         notifyChange()
     }
     
@@ -829,12 +829,12 @@ class MediaLibrary {
             playlists.removeAll()
             playlistsByPath.removeAll()
             scanSignaturesByPath.removeAll()
+            store.deleteAllMedia()
         }
         ratingsQueue.sync {
             albumRatings.removeAll()
             artistRatings.removeAll()
         }
-        store.deleteAllMedia()
         notifyChange()
     }
 
@@ -850,12 +850,12 @@ class MediaLibrary {
             scanSignaturesByPath = scanSignaturesByPath.filter { path, _ in
                 moviesByPath[path] != nil || episodesByPath[path] != nil
             }
+            store.deleteAllTracks()
         }
         ratingsQueue.sync {
             albumRatings.removeAll()
             artistRatings.removeAll()
         }
-        store.deleteAllTracks()
         notifyChange()
     }
 
@@ -957,58 +957,60 @@ class MediaLibrary {
         }
     }
 
-    /// Update a track's metadata in the library (in-app only, no file write-back). False when the
-    /// track is no longer in the library (removed while its editor was open): nothing is saved; and
-    /// false when the database did not store it, in which case the in-memory row is left as it was.
-    /// The store write runs under `dataQueue`, so library edits are serialised with the in-memory rows.
+    /// Stores a tag edit on the track at `url`. `merge` gets the track as the library holds it now and returns
+    /// the row to store, all in one `dataQueue` step, so no other change to the row (a rating, say) lands
+    /// between the read and the write. False when the track is not in the library (removed while its editor
+    /// was open), and false when the database did not store it, in which case the in-memory row is left as it was.
     @discardableResult
-    func updateTrack(_ track: LibraryTrack) -> Bool {
-        var normalizedTrack = track
-        normalizedTrack.rebuildArtistRoles()
-        let path = normalizedTrack.url.path
+    func updateTrack(atURL url: URL, merge: (LibraryTrack) -> LibraryTrack) -> Bool {
+        let path = url.path
         return dataQueue.sync {
-            let index = tracks.firstIndex(where: { $0.id == normalizedTrack.id })
-                ?? tracks.firstIndex(where: { $0.url.path == path })
             // In-memory miss: browser edit panels can be opened before the cache loads a track.
-            // Only append and persist if the row still exists in the DB — this prevents an editor
-            // saving a stale snapshot from recreating a row that was deleted since the panel opened.
-            guard index != nil || store.track(forURL: normalizedTrack.url) != nil else { return false }
-            let sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
-            guard store.upsertTrack(normalizedTrack, sig: sig) else { return false }
-            if let index { tracks[index] = normalizedTrack } else { tracks.append(normalizedTrack) }
-            tracksByPath[path] = normalizedTrack
+            // Only persist if the row still exists in the DB, so a stale editor cannot recreate a removed row.
+            guard let current = tracksByPath[path] ?? store.track(forURL: url) else { return false }
+            var track = merge(current)
+            track.rebuildArtistRoles()
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: track.fileSize)
+            guard store.upsertTrack(track, sig: sig) else { return false }
+            if let index = tracks.firstIndex(where: { $0.url.path == path }) { tracks[index] = track } else { tracks.append(track) }
+            tracksByPath[path] = track
             if let s = sig { scanSignaturesByPath[path] = s }
             notifyChange()
             return true
         }
     }
 
-    /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone
-    /// or the database did not store it, in which case the in-memory row is left as it was.
+    /// Stores a tag edit on the movie at `url`, read and merged in one `dataQueue` step (see `updateTrack(atURL:merge:)`).
+    /// False when the movie is gone or the database did not store it.
     @discardableResult
-    func updateMovie(_ movie: LocalVideo) -> Bool {
-        dataQueue.sync {
-            guard let index = movies.firstIndex(where: { $0.id == movie.id }) else { return false }
-            let sig = signatureFromFileSystem(url: movie.url, fallbackFileSize: movie.fileSize)
+    func updateMovie(atURL url: URL, merge: (LocalVideo) -> LocalVideo) -> Bool {
+        let path = url.path
+        return dataQueue.sync {
+            guard let index = movies.firstIndex(where: { $0.url.path == path }) else { return false }
+            let movie = merge(movies[index])
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: movie.fileSize)
             guard store.upsertMovie(movie, sig: sig) else { return false }
-            movies[index] = movie; moviesByPath[movie.url.path] = movie
-            if let s = sig { scanSignaturesByPath[movie.url.path] = s }
+            movies[index] = movie
+            moviesByPath[path] = movie
+            if let s = sig { scanSignaturesByPath[path] = s }
             notifyChange()
             return true
         }
     }
 
-    /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone
-    /// or the database did not store it, in which case the in-memory row is left as it was.
+    /// Stores a tag edit on the episode at `url`, read and merged in one `dataQueue` step (see `updateTrack(atURL:merge:)`).
+    /// False when the episode is gone or the database did not store it.
     @discardableResult
-    func updateEpisode(_ episode: LocalEpisode) -> Bool {
-        dataQueue.sync {
-            guard let index = episodes.firstIndex(where: { $0.id == episode.id }) else { return false }
-            let sig = signatureFromFileSystem(url: episode.url, fallbackFileSize: episode.fileSize)
+    func updateEpisode(atURL url: URL, merge: (LocalEpisode) -> LocalEpisode) -> Bool {
+        let path = url.path
+        return dataQueue.sync {
+            guard let index = episodes.firstIndex(where: { $0.url.path == path }) else { return false }
+            let episode = merge(episodes[index])
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: episode.fileSize)
             guard store.upsertEpisode(episode, sig: sig) else { return false }
-            episodesByPath.removeValue(forKey: episodes[index].url.path)
-            episodes[index] = episode; episodesByPath[episode.url.path] = episode
-            if let s = sig { scanSignaturesByPath[episode.url.path] = s }
+            episodes[index] = episode
+            episodesByPath[path] = episode
+            if let s = sig { scanSignaturesByPath[path] = s }
             notifyChange()
             return true
         }
@@ -1246,6 +1248,10 @@ class MediaLibrary {
                 scanSignaturesByPath.removeValue(forKey: playlist.url.path)
                 return true
             }
+            store.deleteTracks(byURLs: Array(plan.trackURLs))
+            store.deleteMovies(byURLs: Array(plan.movieURLs))
+            store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
+            store.deletePlaylistsByPath(plan.playlistURLs.map(\.path))
         }
 
         if let changedPlan { return changedPlan }
@@ -1256,10 +1262,6 @@ class MediaLibrary {
               plan.playlistURLs.count)
         store.deleteWatchFolder(removedFolderPath)
         folderMonitor.watch(watchFoldersSnapshot)
-        store.deleteTracks(byURLs: Array(plan.trackURLs))
-        store.deleteMovies(byURLs: Array(plan.movieURLs))
-        store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
-        store.deletePlaylistsByPath(plan.playlistURLs.map(\.path))
 
         if removeEntries, plan.itemCount > 0 {
             notifyChange()
@@ -1329,6 +1331,10 @@ class MediaLibrary {
                 counts.playlists += 1
                 return true
             }
+            store.deleteTracks(byURLs: removedTrackURLs)
+            store.deleteMovies(byURLs: removedMovieURLs)
+            store.deleteEpisodes(byURLs: removedEpisodeURLs)
+            store.deletePlaylistsByPath(removedPlaylistPaths)
         }
 
         let removedAny = !removedTrackURLs.isEmpty || !removedMovieURLs.isEmpty
@@ -1337,10 +1343,6 @@ class MediaLibrary {
 
         NSLog("MediaLibrary: Removed orphaned entries not under any watch folder: %d tracks, %d movies, %d episodes, %d playlists",
               counts.tracks, counts.movies, counts.episodes, counts.playlists)
-        store.deleteTracks(byURLs: removedTrackURLs)
-        store.deleteMovies(byURLs: removedMovieURLs)
-        store.deleteEpisodes(byURLs: removedEpisodeURLs)
-        store.deletePlaylistsByPath(removedPlaylistPaths)
         notifyChange()
         return counts
     }
@@ -2839,11 +2841,12 @@ class MediaLibrary {
                 removedEpisodePaths.append(episode.url.path)
                 return true
             }
+            // Under the lock, so a tag save cannot read a row the store still has after memory dropped it and
+            // put it back; batched, one transaction, so the lock is held for one delete, not one per row.
+            store.deleteTracks(byURLs: removedTrackPaths.map(URL.init(fileURLWithPath:)))
+            store.deleteMovies(byURLs: removedMoviePaths.map(URL.init(fileURLWithPath:)))
+            store.deleteEpisodes(byURLs: removedEpisodePaths.map(URL.init(fileURLWithPath:)))
         }
-
-        for path in removedTrackPaths { store.deleteTrackByPath(path) }
-        for path in removedMoviePaths { store.deleteMovieByPath(path) }
-        for path in removedEpisodePaths { store.deleteEpisodeByPath(path) }
         if !removedTrackPaths.isEmpty || !removedMoviePaths.isEmpty || !removedEpisodePaths.isEmpty {
             notifyChange()
         }

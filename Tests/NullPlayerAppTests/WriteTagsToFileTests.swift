@@ -22,7 +22,8 @@ final class WriteTagsToFileTests: XCTestCase {
         let store = MediaLibraryStore.makeForTesting()
         store.open(at: folder.appendingPathComponent("library.sqlite"))
         defer { store.close() }
-        for table in ["library_tracks", "library_movies", "library_episodes"] { try store.testDB?.execute("DROP TABLE \(table)") }
+        let db = try XCTUnwrap(store.testDB)
+        for table in ["library_tracks", "library_movies", "library_episodes"] { try db.execute("DROP TABLE \(table)") }
         let url = URL(fileURLWithPath: "/a.mp3")
         XCTAssertFalse(store.upsertMovie(LocalVideo(url: url), sig: nil))
         XCTAssertFalse(store.upsertEpisode(LocalEpisode(url: url, showTitle: "S"), sig: nil))
@@ -30,7 +31,7 @@ final class WriteTagsToFileTests: XCTestCase {
         let loaded = LibraryTrack(url: url)
         var edited = loaded; edited.title = "New"
         let edit = WriteTagsToFile.Edit(loaded: loaded, edited: edited, find: { _ in loaded },
-                                        store: { store.upsertTrack($0, sig: nil) })
+                                        update: { _, merge in store.upsertTrack(merge(loaded), sig: nil) })
         var saved = true
         let done = expectation(description: "save done")
         WriteTagsToFile.run([edit], writeToFile: false) { result, _ in saved = result; done.fulfill() }

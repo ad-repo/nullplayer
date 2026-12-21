@@ -55,7 +55,7 @@ class EditAlbumTagsPanel: NSWindow {
     private let artworkImageView = NSImageView()
     private let artworkPlaceholderLabel = NSTextField(labelWithString: "No Artwork")
     var trackFinder: (URL) -> LibraryTrack? = { MediaLibrary.shared.findTrack(byURL: $0) }
-    var trackUpdater: (LibraryTrack) -> Bool = { MediaLibrary.shared.updateTrack($0) }
+    var trackUpdater: (URL, (LibraryTrack) -> LibraryTrack) -> Bool = { MediaLibrary.shared.updateTrack(atURL: $0, merge: $1) }
     private let writeToFileBox = WriteTagsToFile.checkbox()
 
     convenience init(album: Album) {
@@ -227,7 +227,7 @@ class EditAlbumTagsPanel: NSWindow {
 
     @objc private func saveClicked(_ sender: NSButton) {
         let finder = trackFinder, updater = trackUpdater
-        let edits = editsFromForm().map { WriteTagsToFile.Edit(loaded: $0.old, edited: $0.new, find: finder, store: updater) }
+        let edits = editsFromForm().map { WriteTagsToFile.Edit(loaded: $0.old, edited: $0.new, find: finder, update: updater) }
         WriteTagsToFile.save(edits, checkbox: writeToFileBox, saveButton: sender) { [self] in
             onSave?()
             close()

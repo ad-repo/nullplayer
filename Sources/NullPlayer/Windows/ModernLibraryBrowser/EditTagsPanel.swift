@@ -247,7 +247,7 @@ class EditTagsPanel: NSWindow {
             return
         }
         let edit = WriteTagsToFile.Edit(loaded: track, edited: trackFromForm(),
-                                        find: MediaLibrary.shared.findTrack(byURL:), store: MediaLibrary.shared.updateTrack)
+                                        find: MediaLibrary.shared.findTrack(byURL:), update: MediaLibrary.shared.updateTrack(atURL:merge:))
         WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
             onSave?()
             close()

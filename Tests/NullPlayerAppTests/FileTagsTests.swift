@@ -103,6 +103,20 @@ final class FileTagsTests: XCTestCase {
         XCTAssertEqual(fields.map { library.find(file)?[keyPath: $0] }, ["v0", "v1", "v2", "v3", "v4"])
     }
 
+    /// A rating the library changed after the save read the row is kept: the save merges its tag fields onto
+    /// the row as the library holds it when it stores, not onto the copy it read first.
+    func testASaveDoesNotWriteBackARowReadBeforeAnotherChange() throws {
+        let file = try fixture("silence.flac")
+        let library = TestLibrary<LibraryTrack>()
+        var loaded = LibraryTrack(url: file); loaded.title = "Old"; loaded.rating = 0
+        _ = library.store({ var r = loaded; r.rating = 10; return r }())
+        var edited = loaded; edited.title = "New"
+        let stale = WriteTagsToFile.Edit(loaded: loaded, edited: edited, find: { _ in loaded }, update: library.update)
+        XCTAssertTrue(save([stale], writeToFile: false).saved)
+        XCTAssertEqual(library.find(file)?.title, "New")
+        XCTAssertEqual(library.find(file)?.rating, 10)
+    }
+
     /// M135: two video saves made from panels opened on the same row both land, whichever commits first:
     /// each applies only the fields it changed onto the library's row as it is then.
     func testTwoVideoSavesFromTheSameLoadKeepBothEdits() {
@@ -118,7 +132,7 @@ final class FileTagsTests: XCTestCase {
     }
 
     private func edit<Row: TagEditable>(_ loaded: Row, _ edited: Row, in library: TestLibrary<Row>) -> WriteTagsToFile.Edit {
-        WriteTagsToFile.Edit(loaded: loaded, edited: edited, find: library.find, store: library.store)
+        WriteTagsToFile.Edit(loaded: loaded, edited: edited, find: library.find, update: library.update)
     }
 
     private func save(_ edits: [WriteTagsToFile.Edit], writeToFile: Bool = true) -> (saved: Bool, failures: [String]) {
@@ -250,4 +264,12 @@ private final class TestLibrary<Row: TagEditable>: @unchecked Sendable {
 
     func find(_ url: URL) -> Row? { lock.withLock { rows[url] } }
     func store(_ row: Row) -> Bool { lock.withLock { rows[row.url] = row }; return true }
+    /// Merges the row as it is now, in one locked step, as `MediaLibrary.updateTrack(atURL:merge:)` does; false when absent.
+    func update(_ url: URL, _ merge: (Row) -> Row) -> Bool {
+        lock.withLock {
+            guard let row = rows[url] else { return false }
+            rows[url] = merge(row)
+            return true
+        }
+    }
 }
