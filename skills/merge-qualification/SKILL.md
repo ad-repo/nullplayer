@@ -229,10 +229,13 @@ Read the result back with `winhelper windows` and `menu.applescript windowitems`
 These take every core, so they run once § 3 is done. **Ask before any whole-corpus run.**
 
 - **Family render sweeps** (only for a touched engine). The "before" side comes from a worktree
-  at `origin/main`; capture it there, then run the "after" side in the branch:
+  at the base; capture it there, then run the "after" side in the branch. The base is `origin/main`,
+  or for a release candidate the last release tag (§ 1 step 3): a candidate *is* `origin/main`, so
+  against it `wal_fix_check.sh` finds no changed `Sources/` files and skips every `.wal` sweep.
 
   ```bash
-  B=<a sibling dir>; scripts/baseline_worktree.sh "$B" origin/main      # ~1 min, links Frameworks
+  BASE=origin/main    # release candidate: the last release tag instead
+  B=<a sibling dir>; scripts/baseline_worktree.sh "$B" "$BASE"      # ~1 min, links Frameworks
   # before, in the worktree (each prints a "stored as" key; --allow-dirty is for the framework links)
   (cd "$B" && scripts/wal_render_sweep.sh capture <o>/wal-render --allow-dirty --shards 10)       # ~2 min
   (cd "$B" && scripts/wal_interaction_sweep.sh <o>/wal-interaction --allow-dirty --shards 30)    # ~17 min
@@ -240,7 +243,7 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   (cd "$B" && scripts/wmp_render_sweep.sh capture <o>/wmp-base --allow-dirty)
   (cd "$B" && scripts/audion_render_sweep.sh capture <o>/audion-base --allow-dirty)
   # after, in the branch
-  scripts/wal_fix_check.sh origin/main <o>/wal-check      # serves the stored base, runs the branch
+  scripts/wal_fix_check.sh "$BASE" <o>/wal-check      # serves the stored base, runs the branch
   scripts/wmp_render_sweep.sh capture <o>/wmp-head --allow-dirty && scripts/wmp_render_sweep.sh compare <o>/wmp-base <o>/wmp-head --summary
   scripts/audion_render_sweep.sh capture <o>/audion-head --allow-dirty && scripts/audion_render_sweep.sh compare <o>/audion-base <o>/audion-head
   ```
@@ -332,9 +335,12 @@ anything, go through these steps in order:
    reproduces there, it was already there before the branch. To replay a `ui-flow.sh` step there,
    run the branch's copy of `ui-flow.sh` with `QUAL_APP_TREE=<the worktree>` set, so it launches the
    base build while keeping this branch's driver, `lib/mcp.sh` and winhelper. Don't use the worktree's own scripts:
-   `origin/main` may not have them. `ui-flow.sh` drives transport and the family switch through
-   the MCP server, so it can't replay on a base without one (an old enough base, such as
-   0.36.0): classify those steps another way, or leave the finding unclassified and say why.
+   `origin/main` may not have them. `ui-flow.sh` drives most of its steps through the MCP server:
+   every step that calls `mcp`, `mcp_current`, `mcp_windows_off` or `show` (2a–2f, 5, 6, 6a, 6b,
+   7a, 7b, 9a, 9b, 10, 10c, 11, and 12 under `--restore`). Do not replay those steps on a base
+   without a server (an old enough base, such as 0.36.0). Classify each one another way, or leave
+   the finding unclassified and say why. Never read an `mcp:` error line as PASS: `mcp eq` and
+   `mcp play` print one to stderr and return 2 when no server listens, and `show` hides its errors.
 6. **Give it one class:**
 
 | Class | Meaning | Action | Blocks the merge? |
