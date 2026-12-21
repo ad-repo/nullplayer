@@ -664,8 +664,8 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     /// `view`'s library lists moved, in its points (nil: it shows none), in the skin's colours:
     /// NullPlayer's library browser goes over them (`AIMPSkinLibraryHost`).
     func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?)
-    /// Items for the top of the context menu (the skin's companion windows).
-    func companionMenuItems() -> [NSMenuItem]
+    /// Items for the top of the context menu: the skin's companion windows, then its credits.
+    func skinMenuItems() -> [NSMenuItem]
     /// NullPlayer's menu like the one a key's `PopupMenu` names (`AIMPSkinMainWindowController.popupMenu`);
     /// nil where it has none. `clickedRow` is the playlist row a right-click was over; `point` where it
     /// was, in `view`, which opens the menu (its window, and the effects menu of the display under it).

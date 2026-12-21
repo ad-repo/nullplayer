@@ -89,7 +89,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | action | `acPlayableFileShowFileInfo` | 39 (76) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
 | action | `acVisualFullScreen` | 37 (83) | Visualizations window full screen (`WindowManager.showProjectMFullscreen`) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | action | `acPlayableFileCopyInfoToClipboard` | 34 (58) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
-| action | `acMainAbout` | 32 (242) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
+| action | `acMainAbout` | 32 (242) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified | About nullPlayer, as AIMP's opens AIMP's; the skin's own credits (author, description, preview: AIMP's skin picker shows them) are the context menu's About This Skin… (`AIMPSkinAbout`), where it credits anyone |
 | action | `acSendToAudioConverter` | 31 (73) | Show in Finder (selected) | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | action | `acPlayerStopAtEnd` | 29 (242) | `SleepTimerManager.startEndOfTrack(action: .stop)` | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`); a second press cancels |
 | action | `acPlayerVolumeUp` | 29 (56) | `AIMPSkinAudioEngineHost.perform` | mapped | unverified |  |
