@@ -469,8 +469,10 @@ extension AIMPSkinLayout {
         // on the mask's drawn pixels (Sharp GF-777's function switch, Pioneer CT-F1000's TAPE,
         // Akai CS-F33's levers and REV SELECTOR knob, #944). The wheel still steps it a notch.
         // Its last frame is a mask grey by angle or along the lever, not one more picture of it
-        // (`AIMPSkinPixels.Strip.lastFrameGrey`).
-        let masked = namedMask || image.map { $0.lastFrameGrey && !$0.lastFrameFlat } ?? false
+        // (`AIMPSkinPixels.Strip.lastFrameGrey`). A named mask one flat colour is only never drawn: K-2's
+        // glass-lid sliders, a black mask over two pages, step the lid (read for its grey, black
+        // picked the page the lid was already on, and the lid never opened).
+        let masked = image.map { $0.lastFrameGrey && !$0.lastFrameFlat } ?? false
         // Read untinted: a skin colour (`AllowColoration`) would shift the grey a selector reads.
         let mask = masked ? AIMPAlphaMask.shared(image?.untintedFrame(frames - 1)).map { $0.flipped(x: control.flipX, y: control.flipY) } : nil
         // The pictures before its mask, for `positions`: a strip of one per position has no mask

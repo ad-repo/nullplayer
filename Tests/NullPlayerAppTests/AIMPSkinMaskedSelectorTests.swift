@@ -83,6 +83,19 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         guard case .page = try XCTUnwrap(Self.lever(view)).kind else { return XCTFail("picks") }
     }
 
+    /// A named mask one flat colour is never drawn but read for no grey: it steps. K-2's glass-lid
+    /// sliders name a solid black mask; read for its grey, a press picked the page the lid was on,
+    /// and the lid never opened.
+    func testANamedFlatMaskSteps() throws {
+        let (view, runtime) = try Self.open(Self.groupSkin(mask: true, frames: 3, hitTestMask: 2, blackMask: true))
+        defer { runtime.stop() }
+        let lever = try XCTUnwrap(Self.lever(view))
+        guard case .page = lever.kind else { return XCTFail("\(lever.kind)") }
+        view.activate(lever, at: .zero)
+        runtime.tick()
+        XCTAssertEqual(runtime.flow.activePage("Function"), 1)
+    }
+
     /// One whose skin names its last frame its `HitTestMask` has that mask, though it has a frame a
     /// page: it is set where it is pressed, and its pages spread over the pictures before the mask,
     /// which is never drawn. AIMP 5.40 draws K-2's record-size switch (three sizes, two pictures and
@@ -196,7 +209,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     /// `frames`, the strip's frames, its last the grey one (4: a picture per page and a mask).
     /// `hitTestMask`, the `HitTestMask` its `Skin` names; `resourceHitTestMask`, the one its resource does.
     private static func groupSkin(mask: Bool, track: ClosedRange<Int> = 3...6, frames: Int = 4, hitTestMask: Int? = nil,
-                                  resourceHitTestMask: Int? = nil) throws -> AIMPSkin {
+                                  resourceHitTestMask: Int? = nil, blackMask: Bool = false) throws -> AIMPSkin {
         let named = hitTestMask.map { #" HitTestMask="\#($0)""# } ?? ""
         let resource = resourceHitTestMask.map {
             #"<properties><resources><item><property name="ID" value="Lever.Skin"/><property name="Resource" HitTestMask="\#($0)"/></item></resources></properties>"#
@@ -212,7 +225,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
               <property name="PlaceInfo" margins="0,0,0,0" Size="10,16"/><property name="Skin" value="Lever.Skin"\(named)/></properties></control>
           </controls>
         </item></items></layout>
-        """, files: [("Lever.Skin.img", strip(positions: frames - 1, horizontal: false, coloured: !mask, track: track))], schema: resource)
+        """, files: [("Lever.Skin.img", strip(positions: frames - 1, horizontal: false, coloured: !mask, black: blackMask, track: track))], schema: resource)
     }
 
     /// A 2-position counter `Operation` with a 16 × 10 horizontal lever over it.
@@ -232,7 +245,8 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     /// A lever strip: `positions` flat pictures, then its mask, `rows` greys from row 2 (column 2
     /// from the right, for a horizontal one), drawn across `track` and clear elsewhere.
     /// `coloured`, the last frame is a red picture instead.
-    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false, track: ClosedRange<Int> = 3...6) -> Data {
+    /// `black`, a last frame solid black (K-2's glass-lid sliders' mask).
+    private static func strip(positions: Int, horizontal: Bool, coloured: Bool = false, black: Bool = false, track: ClosedRange<Int> = 3...6) -> Data {
         let (width, height) = horizontal ? (16, 10) : (10, 16)
         let frames = positions + 1
         var pixels = Data(count: width * height * frames * 4)
@@ -244,7 +258,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
                     if frame == positions {
                         let (along, across) = horizontal ? (width - 1 - x, y) : (y, x)
                         let row = along - 2
-                        rgba = coloured ? [255, 0, 0, 255]
+                        rgba = black ? [0, 0, 0, 255] : coloured ? [255, 0, 0, 255]
                             : track.contains(across) && rows.indices.contains(row) ? [rows[row], rows[row], rows[row], 255] : [0, 0, 0, 0]
                     }
                     pixels.replaceSubrange(pixels.startIndex + at ..< pixels.startIndex + at + 4, with: rgba)
