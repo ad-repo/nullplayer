@@ -37,7 +37,7 @@ struct AIMPSkinIndex: Sendable {
     /// The loops' items each one's `Visibility` bindings read directly.
     var loopGraph: [String: Set<String>] = [:]
     /// The companions' names.
-    var companions: Set<String> = []
+    var companions: Set<String> { names.companions }
     /// The companion windows a counter shows and hides as it turns, by counter: `Schema.xml`'s entry
     /// for the form binds its `Visibility` to the counter's `Position` (TASCAM CD-RW750's EQUALIZER
     /// and PLST keys step `EQ_Counter` and `PL_Counter`). AIMP applies it as the counter moves, not
@@ -108,7 +108,7 @@ struct AIMPSkinIndex: Sendable {
         var items: Set<String> = []
         /// The companion forms' names (the main form is `AIMPFormRole.mainForm`): their `Active` is
         /// whether their window is the key one (`AIMPSkinSource.formActive`).
-        var forms: Set<String> = []
+        var companions: Set<String> = []
         var providers: [String: AIMPProviderClass] = [:]
     }
     /// `Schema.xml`'s `<variables>`: names every script of the skin reads and writes (the GX-77
@@ -271,8 +271,7 @@ struct AIMPSkinIndex: Sendable {
         hiddenItems = hidden
         for companion in companions {
             self.names.items.insert(companion.name)
-            self.names.forms.insert(companion.name)
-            self.companions.insert(companion.name)
+            self.names.companions.insert(companion.name)
             if !companion.initiallyVisible { hiddenItems.insert(companion.name) }
         }
     }

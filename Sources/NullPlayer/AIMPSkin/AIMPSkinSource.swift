@@ -213,8 +213,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         // A form's `Active` is whether its window is the key one, as Delphi's `TForm.Active`: AIMP
         // 5.40 opens Analogue with the main window active and its playlist in it, where read as 0
         // (and the tray playlist's as its visibility, 1) the tray's placement script ran last and
-        // took the list to its hidden window (ad-repo/nullplayer#1121).
-        if pin.lowercased() == "active", source == AIMPFormRole.mainForm || names.forms.contains(source) {
+        // took the list to its hidden window (ad-repo/nullplayer#1121). The Mini Player's is the
+        // exception, read above: 1 while it shows, as Red House draws it lit; not yet measured in AIMP
+        // with its window behind another.
+        if pin.lowercased() == "active", source == AIMPFormRole.mainForm || names.companions.contains(source) {
             return .formActive(source)
         }
         if names.items.contains(source), !listTotal {

@@ -643,8 +643,9 @@ no sort key for the all-in-one playlist it is not showing. A form's `Active` (th
 or a companion's) is whether its window is the key one (`AIMPSkinHostState.keyForm`): AIMP 5.40
 draws GrooveM2's caption orange while its main window is active and FLAT DARK's blue frame only
 round the active window. With no window to go by (the probe, the render sweep) the main form is
-the active one, as AIMP opens; as the skin loads none is yet, so a script bound to it runs again
-as the main window comes forward (Analogue's playlist placement, ad-repo/nullplayer#1121).
+the active one. As the skin loads none is yet; then AIMP opens with its main window active,
+whatever is in front, so a script bound to it runs again before the first frame (Analogue's
+playlist placement, ad-repo/nullplayer#1121).
 
 ## Not yet
 

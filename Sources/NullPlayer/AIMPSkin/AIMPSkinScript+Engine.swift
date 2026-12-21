@@ -14,10 +14,7 @@ extension AIMPSkinScript {
     /// thread (`AIMPSkinScriptScheduler`); the main actor gets back what it changed and asked for.
     final class Engine {
         let skin: AIMPSkin
-        /// What the job was given; as the skin loads, with no window active (`loaded`).
-        private(set) var host: AIMPSkinHostState {
-            didSet { cachedFlow = nil }
-        }
+        let host: AIMPSkinHostState
         /// Set by the scripts as they run (`AIMPSkinScript.Run` and its host bridge).
         var state: AIMPSkinState {
             didSet {
@@ -118,18 +115,12 @@ extension AIMPSkinScript {
         ///
         /// The first settle runs on a budget of its own: what it leaves unrun runs on a later tick,
         /// while the form scripts and `OnLoaded` run only here, on the job's budget.
+        ///
+        /// The load job runs it with no form active (`AIMPSkinScript.perform`), as AIMP makes the forms
+        /// before it shows one.
         func loaded() {
             settingUp = true
-            // AIMP makes the forms before it shows one, so no window is active as the skin loads: a
-            // form's `Active` reads 0 here, and the main form's goes to 1 on the frame after, as its
-            // window comes forward. Analogue's two playlist placement scripts both run here, and the
-            // main form's runs again then, taking the list back to the main window (#1121).
-            let keyForm = host.keyForm
-            host.keyForm = nil
-            defer {
-                settingUp = false
-                host.keyForm = keyForm
-            }
+            defer { settingUp = false }
             onOwnBudget { settle() }
             for form in [AIMPFormRole.mainForm] + skin.companions.map(\.name) where program(form) != nil {
                 handle(form, sender: form)

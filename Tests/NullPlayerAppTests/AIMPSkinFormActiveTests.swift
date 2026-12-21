@@ -29,25 +29,39 @@ final class AIMPSkinFormActiveTests: XCTestCase {
     }
 
     /// Analogue's placement scripts, bound to the main form's and the tray form's `Active`: as the
-    /// skin loads neither form is active, so both run, the tray's last; on the next frame the main
-    /// form is, and its script runs again, taking the list back. A companion coming to the front
-    /// runs its own.
-    func testAsTheSkinLoadsNoFormIsActiveAndTheMainFormIsOnTheFrameAfter() throws {
+    /// skin loads neither form is active, so both run, the tray's last; then the main window opens
+    /// active and its script runs again, taking the list back, before any frame. A companion coming
+    /// to the front runs its own.
+    func testAsTheSkinLoadsNoFormIsActiveThenTheMainFormIs() throws {
         let skin = try Self.skin()
-        let load = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        var loading = AIMPSkinHostState(player: .probe)
+        loading.keyForm = nil
+        let load = AIMPSkinScript.Engine(skin: skin, host: loading, state: AIMPSkinState())
         load.loaded()
         XCTAssertEqual(load.state.script.variables["where"], "tray", "both ran as the skin loaded, the tray's last")
-        XCTAssertEqual(load.host.keyForm, AIMPFormRole.mainForm, "the job's host as it was given, after the load")
 
-        let frame = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: load.state)
-        frame.settle()
-        XCTAssertEqual(frame.state.script.variables["where"], "main", "the main form active on the next frame")
+        let host = AIMPSkinHostState(player: .probe)
+        let loaded = AIMPSkinScript.perform([.load], skin: skin, host: host, state: AIMPSkinState()).state
+        XCTAssertEqual(loaded.script.variables["where"], "main", "the main window opened active")
+        let frame = AIMPSkinScript.perform([.frame], skin: skin, host: host, state: loaded).state
+        XCTAssertEqual(frame.script.variables["where"], "main")
 
-        var trayHost = AIMPSkinHostState(player: .probe)
+        var trayHost = host
         trayHost.keyForm = "TrayForm"
-        let tray = AIMPSkinScript.Engine(skin: skin, host: trayHost, state: frame.state)
-        tray.settle()
-        XCTAssertEqual(tray.state.script.variables["where"], "tray", "the tray window brought to the front")
+        let tray = AIMPSkinScript.perform([.frame], skin: skin, host: trayHost, state: frame).state
+        XCTAssertEqual(tray.script.variables["where"], "tray", "the tray window brought to the front")
+    }
+
+    /// Loaded with no skin window the key one (the skin switched from the menu bar over another
+    /// window, NullPlayer launched behind another app), the main window still opens active, as AIMP's
+    /// does: Analogue's list is in it, and stays there as the frame after reads no window active.
+    func testLoadedWithNoSkinWindowKeyTheMainFormStillOpensActive() throws {
+        let skin = try Self.skin()
+        var host = AIMPSkinHostState(player: .probe)
+        host.keyForm = nil
+        let loaded = AIMPSkinScript.perform([.load], skin: skin, host: host, state: AIMPSkinState()).state
+        let frame = AIMPSkinScript.perform([.frame], skin: skin, host: host, state: loaded).state
+        XCTAssertEqual(frame.script.variables["where"], "main")
     }
 
     /// A main form with an item `Panel`, a companion `TrayForm`, and two scripted counters each
