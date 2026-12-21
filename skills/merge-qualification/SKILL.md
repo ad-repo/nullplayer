@@ -68,11 +68,10 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    **A release candidate** (smoke testing `main` before a release) has no branch. Test
    `origin/main` in a fresh `scripts/baseline_worktree.sh <dir> origin/main`; the main checkout is
    often stale or holds a dead agent's edits. The scope is `git diff --name-only <last release
-   tag> origin/main`, and the base for § 6 step 5 is that tag. That worktree's `Frameworks/`
-   entries are links into another checkout: replace them with real copies (`cp -R` of each link's
-   target) before the Finder open matrix or `build_dmg.sh`, whose codesign rejects a link out of
-   the bundle (`invalid destination for symbolic link in bundle`). Don't `git worktree move` it
-   after a build: SwiftPM's `.build` keeps the old absolute path.
+   tag> origin/main`, and the base for § 6 step 5 is that tag. Its `Frameworks/` links must become
+   real copies before the Finder open matrix or `build_dmg.sh` (codesign rejects links out of the
+   bundle). Don't `git worktree move` it after a build: SwiftPM's `.build` keeps the old absolute
+   path.
 4. Pick one **representative skin per touched family**. Use the defaults unless the branch names
    other skins:
 
@@ -136,9 +135,9 @@ $Q --restore $O/restore                               # once: ⌘Q with Save Sta
 Run it under bash, not zsh, from the repo root: `lib/mcp.sh` finds itself through `BASH_SOURCE`.
 `--switch-to` takes the name the Skins menu shows, so Metal is `"Original › Brushed Steel"`, not
 the `metal:` form `launch.sh` takes. A name the menu doesn't hold fails step 6 instead of passing
-6a and 6b on the old skin. A short name can land on another family: `Bento` picked Classic's
-`Bento_Classified`, not the `.wal` skin. Give the full path the step's `Done:` line prints, such
-as `Media Player › C › corona` or `AIMP › S › Soot`.
+6a and 6b on the old skin. A short name can land on the wrong family (for example, `Bento` once
+picked Classic's `Bento_Classified`). Prefer the full path the step's `Done:` line prints, e.g.
+`Media Player › C › corona` or `AIMP › S › Soot`.
 
 Each run takes about 1.5 minutes. It plays music aloud and posts real clicks: a library tab click,
 a library row double-click, and a drag of the main window. Each step prints one row,
@@ -334,8 +333,8 @@ anything, go through these steps in order:
    run the branch's copy of `ui-flow.sh` with `QUAL_APP_TREE=<the worktree>` set, so it launches the
    base build while keeping this branch's driver, `lib/mcp.sh` and winhelper. Don't use the worktree's own scripts:
    `origin/main` may not have them. `ui-flow.sh` drives transport and the family switch through
-   the MCP server, so it can't replay on a base without one (0.36.0 and older): classify those
-   steps another way, or leave the finding unclassified and say why.
+   the MCP server, so it can't replay on a base without one (an old enough base, such as
+   0.36.0): classify those steps another way, or leave the finding unclassified and say why.
 6. **Give it one class:**
 
 | Class | Meaning | Action | Blocks the merge? |

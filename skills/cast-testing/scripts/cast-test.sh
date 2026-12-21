@@ -6,7 +6,7 @@
 #   skills/cast-testing/scripts/cast-test.sh [--chromecast <name>] [--dlna <name>] [--sonos <room>]
 #
 # Defaults to the first Chromecast and the first DLNA TV discovered. Sonos runs only when a room is
-# named: it plays a 5 s tone in that room. Uses the already-built debug
+# named: it plays a 60 s tone in that room. Uses the already-built debug
 # binary (build it first: `swift build --build-system native`); never builds, never kills the app.
 # Puts video on both TVs: a corrupt file the Chromecast rejects, a 10 s clip on each, and the clip
 # twice more on the Chromecast with SRT and VTT subtitles.
@@ -44,8 +44,7 @@ if lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
 fi
 mkdir -p "$OUT"
 VIDEO=$(scripts/testdata.sh path video-short)
-# 60 s, not audio-short: the CLI plays locally while it discovers the room (4.1 s on 2026-12-21)
-# and hands off at that position, so a 5 s clip ends before the first 5 s Sonos poll.
+# 60 s, not audio-short: the CLI plays locally during room discovery (~4 s), so a 5 s clip ends before the first Sonos poll.
 AUDIO=$(scripts/testdata.sh path audio-tagged)
 [ -f "$VIDEO" ] && [ -f "$AUDIO" ] && scripts/testdata.sh path video-srt >/dev/null 2>&1 \
   && scripts/testdata.sh path video-vtt >/dev/null 2>&1 || { echo "FAIL  preflight: scripts/testdata.sh ensure"; exit 1; }
