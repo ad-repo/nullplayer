@@ -25,9 +25,9 @@ enum WriteTagsToFile {
         init<Row: TagEditable>(loaded: Row, edited: Row, find: @escaping (URL) -> Row?, store: @escaping (Row) -> Bool) {
             url = edited.url
             // A row removed since the panel opened rebases onto what the panel loaded; `store` then refuses it.
-            let rebase = { (find(edited.url) ?? loaded).withTagFields(of: edited, changedFrom: loaded) }
-            rebased = { let now = find(edited.url) ?? loaded; return (now.fileTags, rebase().fileTags) }
-            commit = { store(rebase()) }
+            func rebase(_ now: Row) -> Row { now.withTagFields(of: edited, changedFrom: loaded) }
+            rebased = { let now = find(edited.url) ?? loaded; return (now.fileTags, rebase(now).fileTags) }
+            commit = { store(rebase(find(edited.url) ?? loaded)) }
         }
     }
 

@@ -959,81 +959,59 @@ class MediaLibrary {
 
     /// Update a track's metadata in the library (in-app only, no file write-back). False when the
     /// track is no longer in the library (removed while its editor was open): nothing is saved; and
-    /// false when the database did not store it, though the in-memory row then holds it until quit.
+    /// false when the database did not store it, in which case the in-memory row is left as it was.
+    /// The store write runs under `dataQueue`, so library edits are serialised with the in-memory rows.
     @discardableResult
     func updateTrack(_ track: LibraryTrack) -> Bool {
         var normalizedTrack = track
         normalizedTrack.rebuildArtistRoles()
-        var sig: FileScanSignature?
-        var foundInMemory = false
-        dataQueue.sync {
-            if let index = tracks.firstIndex(where: { $0.id == normalizedTrack.id }) {
-                tracks[index] = normalizedTrack
-                foundInMemory = true
-            } else if let index = tracks.firstIndex(where: { $0.url.path == normalizedTrack.url.path }) {
-                tracks[index] = normalizedTrack
-                foundInMemory = true
-            }
-            if foundInMemory {
-                tracksByPath[normalizedTrack.url.path] = normalizedTrack
-                sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
-                if let s = sig { scanSignaturesByPath[normalizedTrack.url.path] = s }
-            }
-        }
-        if !foundInMemory {
+        let path = normalizedTrack.url.path
+        return dataQueue.sync {
+            let index = tracks.firstIndex(where: { $0.id == normalizedTrack.id })
+                ?? tracks.firstIndex(where: { $0.url.path == path })
             // In-memory miss: browser edit panels can be opened before the cache loads a track.
             // Only append and persist if the row still exists in the DB — this prevents an editor
             // saving a stale snapshot from recreating a row that was deleted since the panel opened.
-            guard store.track(forURL: normalizedTrack.url) != nil else { return false }
-            dataQueue.sync {
-                tracks.append(normalizedTrack)
-                tracksByPath[normalizedTrack.url.path] = normalizedTrack
-                sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
-                if let s = sig { scanSignaturesByPath[normalizedTrack.url.path] = s }
-            }
+            guard index != nil || store.track(forURL: normalizedTrack.url) != nil else { return false }
+            let sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
+            guard store.upsertTrack(normalizedTrack, sig: sig) else { return false }
+            if let index { tracks[index] = normalizedTrack } else { tracks.append(normalizedTrack) }
+            tracksByPath[path] = normalizedTrack
+            if let s = sig { scanSignaturesByPath[path] = s }
+            notifyChange()
+            return true
         }
-        let stored = store.upsertTrack(normalizedTrack, sig: sig)
-        notifyChange()
-        return stored
     }
 
     /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone
-    /// or the database did not store it.
+    /// or the database did not store it, in which case the in-memory row is left as it was.
     @discardableResult
     func updateMovie(_ movie: LocalVideo) -> Bool {
-        var sig: FileScanSignature?
-        var didUpdate = false
         dataQueue.sync {
-            guard let index = movies.firstIndex(where: { $0.id == movie.id }) else { return }
+            guard let index = movies.firstIndex(where: { $0.id == movie.id }) else { return false }
+            let sig = signatureFromFileSystem(url: movie.url, fallbackFileSize: movie.fileSize)
+            guard store.upsertMovie(movie, sig: sig) else { return false }
             movies[index] = movie; moviesByPath[movie.url.path] = movie
-            sig = signatureFromFileSystem(url: movie.url, fallbackFileSize: movie.fileSize)
             if let s = sig { scanSignaturesByPath[movie.url.path] = s }
-            didUpdate = true
+            notifyChange()
+            return true
         }
-        guard didUpdate else { return false }
-        let stored = store.upsertMovie(movie, sig: sig)
-        notifyChange()
-        return stored
     }
 
     /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone
-    /// or the database did not store it.
+    /// or the database did not store it, in which case the in-memory row is left as it was.
     @discardableResult
     func updateEpisode(_ episode: LocalEpisode) -> Bool {
-        var sig: FileScanSignature?
-        var didUpdate = false
         dataQueue.sync {
-            guard let index = episodes.firstIndex(where: { $0.id == episode.id }) else { return }
+            guard let index = episodes.firstIndex(where: { $0.id == episode.id }) else { return false }
+            let sig = signatureFromFileSystem(url: episode.url, fallbackFileSize: episode.fileSize)
+            guard store.upsertEpisode(episode, sig: sig) else { return false }
             episodesByPath.removeValue(forKey: episodes[index].url.path)
             episodes[index] = episode; episodesByPath[episode.url.path] = episode
-            sig = signatureFromFileSystem(url: episode.url, fallbackFileSize: episode.fileSize)
             if let s = sig { scanSignaturesByPath[episode.url.path] = s }
-            didUpdate = true
+            notifyChange()
+            return true
         }
-        guard didUpdate else { return false }
-        let stored = store.upsertEpisode(episode, sig: sig)
-        notifyChange()
-        return stored
     }
 
     /// Remove a movie from the library (file is not deleted)
