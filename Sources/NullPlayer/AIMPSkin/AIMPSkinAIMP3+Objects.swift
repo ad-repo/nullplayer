@@ -183,7 +183,9 @@ extension AIMPSkinAIMP3.Shape {
             bind("prvEqualizer", "Preset", "DisplayValue")
             bind("prvEqualizer", "Preset", "Action")
         } else if key == "infobar" {
+            // A click on the running line opens File Info, as AIMP does.
             spec.type = .runningLine
+            bind("acPlayableFileShowFileInfoAtCursor", "Action", "Action")
         } else if key == "countlabel" || key == "lengthlabel" {
             spec.type = .textDisplay
             bind("Playlist", key == "countlabel" ? "Count" : "Duration", "DisplayValue")
