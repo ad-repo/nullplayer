@@ -2631,7 +2631,9 @@ class CastManager {
     
     /// Detect audio content type from URL path extension
     static func detectAudioContentType(for url: URL) -> String {
-        detectAudioContentType(forExtension: url.pathExtension)
+        // A radio HLS playlist is not audio: the receiver needs the playlist type to fetch its variants.
+        if HLSAudioSource.handles(url), RadioManager.shared.isActive { return "application/x-mpegURL" }
+        return detectAudioContentType(forExtension: url.pathExtension)
     }
 
     private static func isAudioContentType(_ contentType: String?) -> Bool {
@@ -2761,8 +2763,10 @@ class CastManager {
     /// Convert HTTP radio stream URL to Sonos x-rincon-mp3radio:// scheme for better buffering
     private func sonosRadioURL(for url: URL, device: CastDevice) -> URL {
         // Only for Sonos devices, only for http:// streams, only for radio
+        // An HLS playlist is not an MP3 stream: the rewrite would hand Sonos the manifest as one.
         guard device.type == .sonos,
               url.scheme == "http" || url.scheme == "https",
+              !HLSAudioSource.handles(url),
               RadioManager.shared.isActive else {
             return url
         }

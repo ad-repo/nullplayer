@@ -1476,8 +1476,10 @@ class RadioManager {
                 
                 // Parse the playlist content
                 let streamURL = Self.parsePlaylistForStreamURL(content, sourceURL: url)
-                // Block SSRF: don't follow playlist redirects from public URLs to private IPs
-                if let resolved = streamURL, Self.isPrivateIPRedirect(from: url, to: resolved) {
+                // Block SSRF: don't follow playlist redirects from public URLs to private IPs. An HLS master
+                // is checked at the variant HLSAudioSource plays, since the stream URL is the master itself.
+                if let resolved = streamURL,
+                   Self.isPrivateIPRedirect(from: url, to: HLSPlaylist.bestVariant(in: content, base: url) ?? resolved) {
                     NSLog("RadioManager: Blocked playlist redirect to private IP: %@", resolved.redacted)
                     completion(nil)
                     return

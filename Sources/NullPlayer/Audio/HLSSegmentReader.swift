@@ -42,6 +42,8 @@ struct HLSSegmentReader {
     private mutating func keyBytes(for url: URL) async throws -> [UInt8] {
         if let key, key.url == url { return key.bytes }
         let bytes = [UInt8](try await fetch(HLSResource(url: url)).data)
+        // Not cached unless it is an AES-128 key: a bad response is fetched again on the next try.
+        guard bytes.count == 16 else { throw URLError(.cannotDecodeContentData) }
         key = Key(url: url, bytes: bytes)
         return bytes
     }

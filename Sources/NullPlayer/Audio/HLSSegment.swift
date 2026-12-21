@@ -60,7 +60,8 @@ enum HLSSegment {
             var startsPES = false
             if unitStart, payload + 3 <= end, bytes[payload] == 0, bytes[payload + 1] == 0, bytes[payload + 2] == 1 {
                 startsPES = true
-                if audioPID == nil, (0xC0...0xDF).contains(bytes[payload + 3]) { audioPID = pid }
+                // ponytail: a stream id that falls in the next packet is not read, so the audio PID waits for the next PES start.
+                if audioPID == nil, payload + 4 <= end, (0xC0...0xDF).contains(bytes[payload + 3]) { audioPID = pid }
                 pesHeaders[pid] = PESHeader()
             }
             // Stuffing can leave a PES header split across packets, so its bytes are skipped wherever they end.

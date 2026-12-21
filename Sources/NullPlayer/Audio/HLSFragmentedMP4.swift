@@ -11,6 +11,7 @@ enum HLSFragmentedMP4 {
         let profile: Int          // ADTS profile: AAC object type - 1
         let frequencyIndex: Int
         let channelConfiguration: Int
+        let defaultSampleSize: Int    // moov/mvex/trex default_sample_size; 0 when absent
     }
 
     static func audioTrack(inInit bytes: [UInt8]) throws -> AudioTrack {
@@ -24,16 +25,30 @@ enum HLSFragmentedMP4 {
                   type(bytes, at: hdlr.payload.lowerBound + 8) == "soun",
                   let tkhd = child("tkhd", of: trak, bytes), tkhd.payload.count >= 24 else { continue }
             let trackID = UInt32(integer(bytes, at: tkhd.payload.lowerBound + (bytes[tkhd.payload.lowerBound] == 1 ? 20 : 12), size: 4))
-            guard let stsd = path(["minf", "stbl", "stsd"], from: mdia, bytes),
+            // Each payload is checked against the length its ranges need before those ranges are formed.
+            guard let stsd = path(["minf", "stbl", "stsd"], from: mdia, bytes), stsd.payload.count >= 8,
                   let entry = boxes(bytes, in: stsd.payload.lowerBound + 8..<stsd.payload.upperBound).first,
                   entry.type == "mp4a",  // `enca` is CENC-encrypted; `ec-3`, `Opus`, `fLaC` are not AAC
+                  entry.payload.count >= 28,
                   let esds = boxes(bytes, in: entry.payload.lowerBound + 28..<entry.payload.upperBound)
                       .first(where: { $0.type == "esds" }),
+                  esds.payload.count >= 4,
                   let config = audioSpecificConfig(inESDS: Array(bytes[esds.payload.lowerBound + 4..<esds.payload.upperBound])),
-                  let track = adtsTrack(trackID: trackID, audioSpecificConfig: config) else { throw unsupported }
+                  let track = adtsTrack(trackID: trackID, defaultSampleSize: trexDefaultSize(bytes, moov: moov, trackID: trackID),
+                                        audioSpecificConfig: config) else { throw unsupported }
             return track
         }
         throw unsupported
+    }
+
+    /// The `trex` default sample size of `trackID`, which a `tfhd` without one inherits (0 when absent).
+    private static func trexDefaultSize(_ bytes: [UInt8], moov: Box, trackID: UInt32) -> Int {
+        guard let mvex = child("mvex", of: moov, bytes),
+              let trex = boxes(bytes, in: mvex.payload).first(where: {
+                  $0.type == "trex" && $0.payload.count >= 20
+                      && UInt32(integer(bytes, at: $0.payload.lowerBound + 4, size: 4)) == trackID
+              }) else { return 0 }
+        return integer(bytes, at: trex.payload.lowerBound + 16, size: 4)
     }
 
     /// Every sample of `track` in a media segment's `moof`/`mdat` pairs, each as one ADTS frame.
@@ -55,13 +70,14 @@ enum HLSFragmentedMP4 {
                 if tfhdFlags & 0x01 != 0 { base = integer(bytes, at: p, size: 8); p += 8; cursor = base }
                 if tfhdFlags & 0x02 != 0 { p += 4 }
                 if tfhdFlags & 0x08 != 0 { p += 4 }
-                let defaultSize = tfhdFlags & 0x10 != 0 ? integer(bytes, at: p, size: 4) : 0
+                let defaultSize = tfhdFlags & 0x10 != 0 ? integer(bytes, at: p, size: 4) : track.defaultSampleSize
                 for trun in boxes(bytes, in: traf.payload) where trun.type == "trun" {
                     var q = trun.payload.lowerBound
                     let flags = integer(bytes, at: q, size: 4) & 0xFFFFFF
                     let count = integer(bytes, at: q + 4, size: 4)
                     q += 8
-                    if flags & 0x001 != 0 { cursor = base + Int(Int32(truncatingIfNeeded: integer(bytes, at: q, size: 4))); q += 4 }
+                    // A hostile base or offset can wrap; a wrapped cursor is negative or past the end, and the guard refuses it.
+                    if flags & 0x001 != 0 { cursor = base &+ Int(Int32(truncatingIfNeeded: integer(bytes, at: q, size: 4))); q += 4 }
                     if flags & 0x004 != 0 { q += 4 }
                     for _ in 0..<count {
                         if flags & 0x100 != 0 { q += 4 }
@@ -69,7 +85,7 @@ enum HLSFragmentedMP4 {
                         if flags & 0x200 != 0 { q += 4 }
                         if flags & 0x400 != 0 { q += 4 }
                         if flags & 0x800 != 0 { q += 4 }
-                        guard size > 0, cursor + size <= bytes.count, q <= trun.payload.upperBound else { break }
+                        guard size > 0, cursor >= 0, size <= bytes.count - cursor, q <= trun.payload.upperBound else { break }
                         frames += adtsHeader(track, payloadSize: size) + bytes[cursor..<cursor + size]
                         cursor += size
                     }
@@ -114,7 +130,7 @@ enum HLSFragmentedMP4 {
 
     /// The ADTS fields of an AudioSpecificConfig. HE-AAC (object types 5 and 29) plays as its AAC
     /// core at the core rate; the decoder finds the SBR layer itself.
-    static func adtsTrack(trackID: UInt32, audioSpecificConfig config: [UInt8]) -> AudioTrack? {
+    static func adtsTrack(trackID: UInt32, defaultSampleSize: Int, audioSpecificConfig config: [UInt8]) -> AudioTrack? {
         var bit = 0
         func read(_ count: Int) -> Int? {
             var value = 0
@@ -135,7 +151,7 @@ enum HLSFragmentedMP4 {
         }
         guard (1...4).contains(objectType) else { return nil }  // what ADTS's two profile bits hold
         return AudioTrack(trackID: trackID, profile: objectType - 1, frequencyIndex: frequencyIndex,
-                          channelConfiguration: channels)
+                          channelConfiguration: channels, defaultSampleSize: defaultSampleSize)
     }
 
     static func adtsHeader(_ track: AudioTrack, payloadSize: Int) -> [UInt8] {
@@ -171,7 +187,7 @@ enum HLSFragmentedMP4 {
             } else if size == 0 {
                 size = range.upperBound - p
             }
-            guard size >= header, p + size <= range.upperBound else { break }
+            guard size >= header, size <= range.upperBound - p else { break }  // not `p + size`: that can overflow
             result.append(Box(type: type(bytes, at: p + 4), start: p, payload: p + header..<p + size))
             p += size
         }

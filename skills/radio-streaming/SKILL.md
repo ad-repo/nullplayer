@@ -146,11 +146,12 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   out of the window (a long pause) or a renumbering; the reload interval is at least 1 s, so a
   `TARGETDURATION:0` playlist does not reload in a hot loop, and at most 30 s (a non-finite or huge
   target duration is capped at 60 s rather than trapping in `Duration`). A `MEDIA-SEQUENCE` whose
-  numbering overflows `Int` is refused at parse, not trapped; a negative one is read as 0. A finished playlist (`#EXT-X-ENDLIST` or
+  numbering overflows `Int` is refused at parse, not trapped; a `MEDIA-SEQUENCE` after the first segment is refused (RFC 8216 puts it first), and a negative one is read as 0. A finished playlist (`#EXT-X-ENDLIST` or
   `PLAYLIST-TYPE:VOD`) plays from its first segment and ends the entry with EOF.
 - **Byte ranges:** `#EXT-X-BYTERANGE` (and `BYTERANGE=` on `#EXT-X-MAP`) are fetched with a `Range`
   header; a range with no offset continues the last range of the same file. A server that answers
-  200 with the whole file is cut locally.
+  200 with the whole file is cut locally. A range with a negative offset, a length that is not
+  positive, or an end that overflows `Int` is refused at parse.
 - **Segments:** packed audio (`.aac`, `.mp3`) loses its leading ID3 tags; MPEG-TS is demuxed to the
   payload of the first audio PES stream (stream ids `0xC0–0xDF`, ADTS AAC or MPEG audio), found by
   PES header so a segment without PAT/PMT still plays. A PES header that stuffing splits across
@@ -163,11 +164,14 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   is written as its AAC-LC core at the core rate; Core Audio's decoder finds the SBR layer and
   decodes at the full rate (measured: an `aac_at` HE-AAC 48 kHz stream decodes to 48 kHz). Other
   codecs (`ec-3`, `Opus`, `fLaC`) and CENC-encrypted tracks (`enca`) fail as
-  `HLSPlaylist.Unsupported`. ID3 in `emsg` boxes is not read; `#EXTINF` titles still are.
+  `HLSPlaylist.Unsupported`. A `tfhd` without a default sample size inherits the `trex` one, and a
+  box whose payload is shorter than the fields read from it is refused, never read past its end.
+  ID3 in `emsg` boxes is not read; `#EXTINF` titles still are.
 - **AES-128:** each `#EXT-X-KEY` applies to the segments after it (`METHOD=NONE` clears it). The key
   is fetched once per key URL, the IV is the tag's or the segment's media sequence number, and the
   whole segment is decrypted (CBC, PKCS7) before unpacking. A malformed `IV=` is an error, not the
-  sequence-number IV (that would decrypt to garbage silently). `SAMPLE-AES` (FairPlay DRM; only Apple's
+  sequence-number IV (that would decrypt to garbage silently); an IV longer than 16 bytes is refused too.
+  A key response that is not 16 bytes is not cached, so the next try fetches it again. `SAMPLE-AES` (FairPlay DRM; only Apple's
   players get its keys) fails as `HLSPlaylist.Unsupported`. An encrypted init section is not handled.
 - **Title attributes:** `title="…"` is matched as a whole attribute (at the start or after `,`/space),
   so a `subtitle="…"` does not stand for the title.
@@ -176,9 +180,12 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
   through `metadataReceived` when it changes. It is sent as the segment enters the decode buffer, so
   it can lead the audio by up to the buffer's length.
 - **Destinations:** the variants, segments, keys and init sections of a public station's playlist
-  must not resolve to a private address (`RadioManager.isPrivateIPRedirect`, checked before the request
-  and on the final URL after a redirect); the refusal is `HLSPlaylist.Unsupported`, so it ends the
-  stream at once rather than retrying. A LAN station's playlist is trusted as before.
+  must not name a private host (`RadioManager.isPrivateIPRedirect`, which compares the URL's host
+  string). Its limits: the host name is not resolved, so a name that resolves to a private address
+  passes; a redirect is checked only on the final URL, after the request has reached it. The refusal
+  is `HLSPlaylist.Unsupported`, so it ends the stream at once rather than retrying. A LAN station's
+  playlist is trusted as before. Enforcing the guarantee is tracked in M148. The station resolver
+  (`resolvePlaylistURL`) checks an HLS master's best variant, which is what casting hands on.
 - **Delivery:** audio reaches AudioStreaming in 4 KB pieces, each handed over only after the last
   was taken (`deliver` awaits it). AudioStreaming parses on its source queue and blocks that queue
   while its buffer is full, and `AudioPlayer.stop()` queues its clean-up there. With whole segments
@@ -201,7 +208,9 @@ the station logo replaces the old song's cover.
 For a radio track `radioArtwork` first tries `LibraryArtwork.song(streamTitle:)` — an iTunes Search
 **song** search, for a title containing `" - "` (checked there, the caller parses the title; an album
 search misses most singles); a title without one is a station ident and is not looked up — then the
-station logo. `--ui-testing` makes no artwork request (`AppDelegate.networkAllowed()`). Every surface
+station logo. `--ui-testing` makes no artwork request (`AppDelegate.networkAllowed()`). The song search
+sends the stream title to Apple's iTunes Search with no setting of its own, as a local track without
+art already does; the owner decided that on 2026-12-21 (PR #1131), so a privacy toggle is not a gap. Every surface
 that follows `NowPlayingManager` (the Art window, `.wal` `<AlbumArt>`, macOS Now Playing) shows it;
 the Original skins' main-window marquee follows it too (`ModernMainWindowView`, radio tracks only);
 the Library Browser's playing-track background still shows the station logo.
@@ -239,6 +248,9 @@ UI should consume only `streamMetadataDidChangeNotification` and not assume ICY 
 - Sonos receives the stream URL directly (no proxy)
 - Time resets to 0:00 (live stream)
 - For MP3 streams use `x-rincon-mp3radio://` URI scheme (Sonos internal buffering)
+- An HLS (`.m3u8`) station is never rewritten to `x-rincon-mp3radio://` and casts with the
+  `application/x-mpegURL` type (`CastManager.detectAudioContentType(for:)`, radio only); a
+  receiver gets the playlist, not audio/mpeg.
 
 ### Station Persistence
 

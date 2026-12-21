@@ -99,7 +99,7 @@ final class HLSAudioSourceTests: XCTestCase {
     func testAnFMP4FragmentBecomesADTSFrames() throws {
         // AAC-LC, 44.1 kHz (index 4), stereo: AudioSpecificConfig 0x12 0x10.
         let track = try HLSFragmentedMP4.audioTrack(inInit: initSection(trackID: 2, audioSpecificConfig: [0x12, 0x10]))
-        XCTAssertEqual(track, .init(trackID: 2, profile: 1, frequencyIndex: 4, channelConfiguration: 2))
+        XCTAssertEqual(track, .init(trackID: 2, profile: 1, frequencyIndex: 4, channelConfiguration: 2, defaultSampleSize: 0))
 
         let samples: [[UInt8]] = [[0xA1, 0xA2, 0xA3], [0xB1, 0xB2]]
         let frames = HLSFragmentedMP4.adtsFrames(inFragment: fragment(trackID: 2, samples: samples), track: track)
@@ -130,12 +130,100 @@ final class HLSAudioSourceTests: XCTestCase {
         XCTAssertThrowsError(try HLSPlaylist(media: media, base: base))
     }
 
+    func testMalformedInitBoxesAreRefusedNotTrapped() {
+        let tkhd = box("tkhd", [UInt8](repeating: 0, count: 84))
+        let hdlr = box("hdlr", [0, 0, 0, 0, 0, 0, 0, 0] + Array("soun".utf8) + [UInt8](repeating: 0, count: 13))
+        func moov(stsd: [UInt8]) -> [UInt8] {
+            box("moov", box("trak", tkhd + box("mdia", hdlr + box("minf", box("stbl", stsd)))))
+        }
+        let emptyStsd = box("stsd", [])
+        let shortEntry = box("stsd", [0, 0, 0, 0] + be(1, 4) + box("mp4a", [UInt8](repeating: 0, count: 10)))
+        let shortESDS = box("stsd", [0, 0, 0, 0] + be(1, 4) + box("mp4a", [UInt8](repeating: 0, count: 28) + box("esds", [0, 0])))
+        for stsd in [emptyStsd, shortEntry, shortESDS] {
+            XCTAssertThrowsError(try HLSFragmentedMP4.audioTrack(inInit: moov(stsd: stsd)))
+        }
+    }
+
+    func testHostileBoxAndSampleOffsetsAreSkippedNotTrapped() throws {
+        let track = try HLSFragmentedMP4.audioTrack(inInit: initSection(trackID: 2, audioSpecificConfig: [0x12, 0x10]))
+        // An extended size of Int.max after an 8-byte box: `p + size` would overflow.
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: box("free", []) + be(1, 4) + Array("mdat".utf8) + be(Int.max, 8),
+                                                   track: track), [])
+        func fragment(tfhdFlags: [UInt8], base: Int, dataOffset: Int) -> [UInt8] {
+            let tfhd = box("tfhd", tfhdFlags + be(2, 4) + (tfhdFlags[3] & 1 == 1 ? be(base, 8) : []))
+            let trun = box("trun", [0, 0, 0x02, 0x01] + be(1, 4) + be(dataOffset, 4) + be(1, 4))
+            return box("moof", box("mfhd", [0, 0, 0, 0, 0, 0, 0, 1]) + box("traf", tfhd + trun)) + box("mdat", [0xA1])
+        }
+        // A data offset of -1 from the moof's start, and a base offset of Int.max plus Int32.max, which wraps.
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: fragment(tfhdFlags: [0, 0x02, 0, 0], base: 0, dataOffset: -1),
+                                                   track: track), [])
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: fragment(tfhdFlags: [0, 0x02, 0, 0x01], base: Int.max,
+                                                                         dataOffset: Int(Int32.max)), track: track), [])
+    }
+
+    func testATfhdWithoutADefaultSizeInheritsTheTrexDefault() throws {
+        // trex: track 2, default_sample_size 3.
+        let trex = box("trex", [0, 0, 0, 0] + be(2, 4) + be(1, 4) + be(0, 4) + be(3, 4) + be(0, 4))
+        let track = try HLSFragmentedMP4.audioTrack(inInit: initSection(trackID: 2, audioSpecificConfig: [0x12, 0x10],
+                                                                        extra: box("mvex", trex)))
+        XCTAssertEqual(track.defaultSampleSize, 3)
+        let samples: [[UInt8]] = [[0xA1, 0xA2, 0xA3], [0xB1, 0xB2, 0xB3]]
+        let tfhd = box("tfhd", [0, 0x02, 0, 0] + be(2, 4))  // no default size: the trun gives none either
+        func moof(dataOffset: Int) -> [UInt8] {
+            box("moof", box("mfhd", [0, 0, 0, 0, 0, 0, 0, 1])
+                + box("traf", tfhd + box("trun", [0, 0, 0, 0x01] + be(2, 4) + be(dataOffset, 4))))
+        }
+        let fragment = moof(dataOffset: moof(dataOffset: 0).count + 8) + box("mdat", samples.flatMap { $0 })
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: fragment, track: track),
+                       samples.flatMap { HLSFragmentedMP4.adtsHeader(track, payloadSize: 3) + $0 })
+    }
+
+    func testMalformedByteRangesAreRefusedNotTrapped() {
+        let head = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n"
+        for tags in ["#EXT-X-BYTERANGE:-1\n#EXTINF:4,\na.aac",
+                     "#EXT-X-BYTERANGE:1@-5\n#EXTINF:4,\na.aac",
+                     "#EXT-X-BYTERANGE:1@9223372036854775807\n#EXTINF:4,\na.aac",
+                     "#EXT-X-MAP:URI=\"i.mp4\",BYTERANGE=\"-1\"\n#EXTINF:4,\na.m4s"] {
+            XCTAssertThrowsError(try HLSPlaylist(media: head + tags, base: base), tags)
+        }
+    }
+
+    func testAnIVLongerThan16BytesIsAnErrorNotATrap() {
+        let media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0x"
+            + String(repeating: "1", count: 33) + "\n#EXTINF:4,\na.aac"
+        XCTAssertThrowsError(try HLSPlaylist(media: media, base: base))
+    }
+
+    func testAPESStreamIDInTheLastByteOfAPacketIsNotRead() {
+        // The PES start code fills the packet's last three bytes, so its stream id is in the next packet.
+        XCTAssertEqual(HLSSegment.demuxTS(tsPacket(pid: 0x100, start: true, payload: [0, 0, 1])).audio, [])
+    }
+
+    func testAShortAES128KeyIsNotCached() async {
+        let keyURL = URL(string: "https://radio.example/key.bin")!
+        let fetched = URLLog()
+        let segment = HLSPlaylist.Segment(resource: HLSResource(url: URL(string: "https://radio.example/seg.aac")!),
+                                          sequence: 0, metadata: nil,
+                                          key: (keyURL, [UInt8](repeating: 0, count: 16)), map: nil)
+        var reader = HLSSegmentReader(fetch: { resource in
+            fetched.append(resource.url)
+            return (Data([1, 2]), resource.url)  // a two-byte "key"
+        })
+        for _ in 0..<2 {
+            do {
+                _ = try await reader.audio(for: segment)
+                XCTFail("a two-byte key was accepted")
+            } catch {}
+        }
+        XCTAssertEqual(fetched.urls.filter { $0 == keyURL }.count, 2, "the bad key was cached")
+    }
+
     func testHEAACPlaysAsItsCoreAndOtherCodecsAreRefused() throws {
         // HE-AAC (object type 5), core 24 kHz (index 6), stereo, SBR at 48 kHz (index 3), core LC.
         let heAAC: [UInt8] = [0x2B, 0x11, 0x88, 0x00]
-        XCTAssertEqual(HLSFragmentedMP4.adtsTrack(trackID: 1, audioSpecificConfig: heAAC),
-                       .init(trackID: 1, profile: 1, frequencyIndex: 6, channelConfiguration: 2))
-        XCTAssertNil(HLSFragmentedMP4.adtsTrack(trackID: 1, audioSpecificConfig: [0xF8, 0x00]), "object type 31 escapes")
+        XCTAssertEqual(HLSFragmentedMP4.adtsTrack(trackID: 1, defaultSampleSize: 0, audioSpecificConfig: heAAC),
+                       .init(trackID: 1, profile: 1, frequencyIndex: 6, channelConfiguration: 2, defaultSampleSize: 0))
+        XCTAssertNil(HLSFragmentedMP4.adtsTrack(trackID: 1, defaultSampleSize: 0, audioSpecificConfig: [0xF8, 0x00]), "object type 31 escapes")
         var ec3 = initSection(trackID: 1, audioSpecificConfig: [0x12, 0x10])
         let mp4a = ec3.indices.first { ec3[$0..<$0 + 4].elementsEqual("mp4a".utf8) }!
         ec3.replaceSubrange(mp4a..<mp4a + 4, with: Array("ec-3".utf8))
@@ -295,7 +383,7 @@ final class HLSAudioSourceTests: XCTestCase {
     }
 
     /// moov › trak (tkhd, mdia › hdlr `soun`, minf › stbl › stsd › mp4a › esds).
-    private func initSection(trackID: Int, audioSpecificConfig: [UInt8]) -> [UInt8] {
+    private func initSection(trackID: Int, audioSpecificConfig: [UInt8], extra: [UInt8] = []) -> [UInt8] {
         let decoderSpecific = [UInt8(5), UInt8(audioSpecificConfig.count)] + audioSpecificConfig
         let decoderConfig = [UInt8(4), UInt8(13 + decoderSpecific.count), 0x40, 0x15] + [UInt8](repeating: 0, count: 11) + decoderSpecific
         let esDescriptor = [UInt8(3), UInt8(3 + decoderConfig.count), 0, 1, 0] + decoderConfig
@@ -306,7 +394,7 @@ final class HLSAudioSourceTests: XCTestCase {
         let hdlr = box("hdlr", [0, 0, 0, 0, 0, 0, 0, 0] + Array("soun".utf8) + [UInt8](repeating: 0, count: 13))
         let mdia = box("mdia", hdlr + box("minf", box("stbl", stsd)))
         let tkhd = box("tkhd", [0, 0, 0, 0] + [UInt8](repeating: 0, count: 8) + be(trackID, 4) + [UInt8](repeating: 0, count: 68))
-        return box("ftyp", Array("iso6".utf8) + [0, 0, 0, 0]) + box("moov", box("trak", tkhd + mdia))
+        return box("ftyp", Array("iso6".utf8) + [0, 0, 0, 0]) + box("moov", box("trak", tkhd + mdia) + extra)
     }
 
     /// moof › traf (tfhd default-base-is-moof, trun with data offset and sizes), then mdat.

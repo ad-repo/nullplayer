@@ -406,7 +406,7 @@ class NowPlayingManager {
     /// A radio station's logo (`RadioStation.toTrack`), or any stream that names its cover by
     /// URL. The Art window shows it as the station's art.
     private func stationLogo(for track: Track) async -> NSImage? {
-        guard let thumb = track.artworkThumb, let url = URL(string: thumb),
+        guard AppDelegate.networkAllowed(), let thumb = track.artworkThumb, let url = URL(string: thumb),
               ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
         guard let (data, response) = try? await URLSession.shared.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }

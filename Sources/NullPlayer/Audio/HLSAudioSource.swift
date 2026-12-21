@@ -36,7 +36,8 @@ final class HLSAudioSource: CoreAudioStreamSource {
 
     /// `fetch` gets each playlist, segment, key and init section; a test can stand in for the network.
     /// A public station's playlist may not lead to this machine or LAN, so its variants, segments and keys
-    /// are refused (and a redirect to one too) before anything is requested; a LAN station is trusted.
+    /// are refused by host name, before the request and on the final URL after a redirect. Host names are
+    /// not resolved, so a name that resolves to a private address passes (radio-streaming skill). A LAN station is trusted.
     init(playlistURL: URL, queue: DispatchQueue,
          fetch: @escaping (HLSResource) async throws -> (data: Data, url: URL) = HLSAudioSource.download) {
         self.playlistURL = playlistURL

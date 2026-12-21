@@ -41,6 +41,8 @@ struct HLSPlaylist {
                 // A reload waits half of it: `inf` or a huge value would trap turning into a Duration.
                 if let seconds = Double(value), seconds.isFinite { targetDuration = min(max(seconds, 0), 60) }
             } else if let value = line.value(after: "#EXT-X-MEDIA-SEQUENCE:") {
+                // RFC 8216: the tag comes before the first segment. Later it would renumber segments already recorded.
+                guard segments.isEmpty else { throw URLError(.cannotParseResponse) }
                 sequence = max(0, Int(value) ?? 0)  // negative would overflow the segment numbering below
             } else if line.hasPrefix("#EXT-X-ENDLIST") || line == "#EXT-X-PLAYLIST-TYPE:VOD" {
                 ended = true
@@ -69,14 +71,16 @@ struct HLSPlaylist {
                 guard let uri = attributes["URI"], let url = URL(string: uri, relativeTo: base)?.absoluteURL else {
                     throw URLError(.cannotParseResponse)
                 }
-                let range = attributes["BYTERANGE"].flatMap(Self.byteRange)
-                map = HLSResource(url: url, range: range.map { ($0.offset ?? 0)..<($0.offset ?? 0) + $0.length })
+                let range = try attributes["BYTERANGE"].flatMap(Self.byteRange).map {
+                    try Self.byteSpan(start: $0.offset ?? 0, length: $0.length)
+                }
+                map = HLSResource(url: url, range: range)
             } else if let value = line.value(after: "#EXT-X-BYTERANGE:") {
                 byteRange = Self.byteRange(value)
             } else if !line.isEmpty, !line.hasPrefix("#"), let url = URL(string: line, relativeTo: base)?.absoluteURL {
-                let range = byteRange.map { length, offset -> Range<Int> in
+                let range = try byteRange.map { length, offset -> Range<Int> in
                     let start = offset ?? lastRange.flatMap { $0.url == url ? $0.end : nil } ?? 0
-                    return start..<start + length
+                    return try Self.byteSpan(start: start, length: length)
                 }
                 if let range { lastRange = (url, range.upperBound) }
                 let (number, overflow) = sequence.addingReportingOverflow(segments.count)
@@ -99,6 +103,14 @@ struct HLSPlaylist {
         return (length, parts.count > 1 ? Int(parts[1]) : nil)
     }
 
+    /// `start..<start + length`, refused unless the start is not negative, the length is positive,
+    /// and the end fits an Int (a remote playlist can declare any of these).
+    private static func byteSpan(start: Int, length: Int) throws -> Range<Int> {
+        let (end, overflow) = start.addingReportingOverflow(length)
+        guard start >= 0, length > 0, !overflow else { throw URLError(.cannotParseResponse) }
+        return start..<end
+    }
+
     /// The default AES-128 IV: the media sequence number, big-endian in 16 bytes.
     static func ivBytes(_ sequence: Int) -> [UInt8] {
         [UInt8](repeating: 0, count: 8) + (0..<8).reversed().map { UInt8(truncatingIfNeeded: UInt64(sequence) >> ($0 * 8)) }
@@ -108,7 +120,8 @@ struct HLSPlaylist {
         var hex = value.lowercased()
         guard hex.hasPrefix("0x") else { return nil }
         hex.removeFirst(2)
-        hex = String(repeating: "0", count: max(0, 32 - hex.count)) + hex
+        guard hex.count <= 32 else { return nil }  // more than 16 bytes: the pair loop would step past the end
+        hex = String(repeating: "0", count: 32 - hex.count) + hex
         var bytes: [UInt8] = []
         var index = hex.startIndex
         while index < hex.endIndex {
