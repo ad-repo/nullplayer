@@ -79,6 +79,9 @@
 
 ### Fixes
 
+- **A closed Stream Ripper no longer checks its files at each skin change.** Left on History, it
+  looked for every rip on disk whenever a `.wmz`, `.wal` or AIMP skin changed its colours, though
+  nothing showed it; it now checks them when it opens (#1113).
 - **A Sonique skin's shuttle seeks.** The dial in the middle of mid mode (stek3000 labels it
   Shuttle) did nothing. Turn it as you turn the volume knob to move through the track; it seeks
   when you let go (#1059).

@@ -279,7 +279,8 @@ final class RipWindowView: AuxiliarySurfaceView, NSTextFieldDelegate {
 
         let models = showsHistory ? center.history.entries.map(model(for:)) : center.jobs.map(model(for:))
         drawnHistoryRevision = showsHistory ? center.history.revision : -1
-        if showsHistory { checkHistoryFiles() }
+        // A hidden window still takes palette changes; its files are checked when it shows (`resume`).
+        if showsHistory, observing { checkHistoryFiles() }
         while rows.count < models.count {
             let row = RipJobRowView()
             rows.append(row)

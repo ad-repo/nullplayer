@@ -72,7 +72,9 @@ job's `RipFollowUp` (empty for video and YouTube jobs).
 Every `.progress` update posts `.ripJobsDidChange`. The History tab redraws only when
 `RipHistoryStore.revision` changed, and job rows show the stored `sizeBytes`, so progress ticks
 never touch the disk. History rows' files are checked off the main thread (`checkHistoryFiles`; a
-NAS folder can stall): a row shows *file moved or deleted* once the check finds it missing.
+NAS folder can stall): a row shows *file moved or deleted* once the check finds it missing. Only a
+showing window checks (`observing`): a hidden one still redraws for a skin palette change, and checks
+when `resume` shows it again.
 
 - **Encodes run one at a time, in arrival order**: `RipEncodeQueue` keeps the FIFO of waiting job
   ids behind an `NSCondition` (a plain semaphore wakes waiters in any order). It is the only record
