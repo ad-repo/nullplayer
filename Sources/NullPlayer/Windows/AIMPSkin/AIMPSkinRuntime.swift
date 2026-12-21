@@ -135,8 +135,9 @@ final class AIMPSkinRuntime {
     var refreshPlayer: (() -> Void)?
 
     /// Where the skin's scripts run: off the main thread, each job from the state the last left.
-    private(set) lazy var scripts = AIMPSkinScriptScheduler(skin: skin, state: { [weak self] in self?.state ?? AIMPSkinState() },
-                                                            player: { [weak self] in self?.player ?? AIMPSkinPlayerSnapshot() })
+    private(set) lazy var scripts = AIMPSkinScriptScheduler(skin: skin) { [weak self] in
+        (self?.state ?? AIMPSkinState(), self?.player ?? AIMPSkinPlayerSnapshot())
+    }
 
     /// What is kept of this skin across launches (`AIMPSkinStore`), by its installed name; nil keeps
     /// nothing (the probe's and tests' runtimes).
