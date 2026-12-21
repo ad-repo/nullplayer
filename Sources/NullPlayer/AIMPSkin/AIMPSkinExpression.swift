@@ -217,15 +217,15 @@ struct AIMPSkinExpression: Sendable, Equatable {
 
         mutating func and() -> Node? { chain([.and]) { $0.negation() } }
 
-        /// `not` and what follows it up to the next `and`, `or` or `xor`: AIMP 5.40 reads a
-        /// binding's `not` below the comparisons and arithmetic, not as Pascal's tightest unary
-        /// (Antares' play key, `NOT Value = 1`, shows while paused, state 2; `NOT Value - 1` hides
-        /// then, `NOT Value DIV 8 MOD 2` shows, `NOT Value AND 0` never does). A `not` after an
-        /// arithmetic or comparison operator (`value * not value2`) falls to `unary` and binds
-        /// tightest; no corpus skin writes one unbracketed, so how AIMP reads it is not measured.
-        /// A `not` after its operand negates it too: AIMP 5.40 reads Lux & Nox's `Value NOT` as
-        /// `not value` (its tab keys, #1118). The corpus writes only that bare form, so a longer
-        /// operand before the `not` (`value = 1 not`) is read the same way, unmeasured.
+        /// A `not`, by where it stands:
+        /// - Leading: negates up to the next `and`, `or` or `xor`, as AIMP 5.40 reads it, not as
+        ///   Pascal's tightest unary (Antares' play key: `NOT Value = 1` shows while paused, state 2;
+        ///   `NOT Value - 1` hides then, `NOT Value DIV 8 MOD 2` shows, `NOT Value AND 0` never does).
+        /// - After an arithmetic or comparison operator (`value * not value2`): `unary`, binding
+        ///   tightest; unmeasured, as no corpus skin writes one unbracketed.
+        /// - Trailing: negates its operand, as AIMP 5.40 reads Lux & Nox's `Value NOT` (tab keys,
+        ///   #1118); a longer operand (`value = 1 not`) or a leading `not` too (`not value not`,
+        ///   both negate) is unmeasured, as the corpus writes only the bare form.
         mutating func negation() -> Node? {
             if next(["not"]) != nil { return deeper { $0.negation().map { .not($0) } } }
             guard let operand = comparison() else { return nil }

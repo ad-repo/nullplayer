@@ -82,6 +82,7 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("value = 1 not", value: 1), 0, "not (value = 1), unmeasured")
         XCTAssertEqual(AIMPSkinExpression.evaluate("value not and 1", value: 0), 1, "(not value) and 1, unmeasured")
         XCTAssertEqual(AIMPSkinExpression.evaluate("If(Value NOT,2,3)", value: 0), 2, "an argument reads it so too")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("not value not", value: 3), 1, "not (not value), unmeasured")
         XCTAssertNil(AIMPSkinExpression("value not not"))
         XCTAssertNil(AIMPSkinExpression("value not 1"))
         var names = AIMPSkinIndex.Names()

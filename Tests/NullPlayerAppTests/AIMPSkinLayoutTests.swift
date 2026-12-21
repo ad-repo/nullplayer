@@ -358,8 +358,14 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// `Value NOT`, the other at the page itself. In AIMP 5.40 the strip opens on the first page,
     /// its key shown and disabled, the other page's key enabled, and a turn swaps them.
     @MainActor func testTabKeysGatedByATrailingNotFollowTheGroupsPage() throws {
-        func key(_ name: String, page: String, shownAt pageGate: String? = nil) -> String {
-            let gate = pageGate.map { #"<link Source="Pages" SourcePin="ActivePage" TargetPin="Visibility"\#($0)/>"# } ?? ""
+        /// When a key shows: always, or bound to the group's `ActivePage` as the mirrored pair is.
+        enum Shown { case always, onFirstPage, offFirstPage }
+        func key(_ name: String, page: String, shown: Shown = .always) -> String {
+            let gate = switch shown {
+            case .always: ""
+            case .onFirstPage: #"<link Source="Pages" SourcePin="ActivePage" TargetPin="Visibility" Expression="Value NOT "/>"#
+            case .offFirstPage: #"<link Source="Pages" SourcePin="ActivePage" TargetPin="Visibility"/>"#
+            }
             return """
             <control class="Button" name="\(name)"><properties><property name="Bindings">
               <link Source="\(page)" SourcePin="Visibility" TargetPin="Accessibility" Expression="Value NOT "/>
@@ -372,7 +378,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <items><item class="LayoutContainer" name="Tabs"><properties><property name="SizeMinimal" value="100,10"/>
               <property name="Alignment" value="laTop"/></properties>
-            <controls>\(key("TabL", page: "Playlist", shownAt: #" Expression="Value NOT ""#))\(key("TabR", page: "Playlist", shownAt: ""))\(key("TabPlayer", page: "Player"))</controls></item>
+            <controls>\(key("TabL", page: "Playlist", shown: .onFirstPage))\(key("TabR", page: "Playlist", shown: .offFirstPage))\(key("TabPlayer", page: "Player"))</controls></item>
             <item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
               <items><item class="LayoutContainer" name="Playlist"/><item class="LayoutContainer" name="Player"/></items></item></items>
         </item></items></layout>
@@ -385,19 +391,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         /// Each shown key, by name, and whether it is disabled.
         func keys() throws -> [String: Bool] {
             let tree = try XCTUnwrap(AIMPSkinLayout(flow: runtime.flow).tree(size: CGSize(width: 100, height: 50)))
-            var found: [String: Bool] = [:]
-            func walk(_ item: AIMPSkinLayout.Item) {
-                func inControls(_ controls: [AIMPSkinLayout.Control]) {
-                    for control in controls {
-                        if let name = control.control.name { found[name] = control.disabled }
-                        inControls(control.controls)
-                    }
-                }
-                inControls(item.controls)
-                item.items.forEach(walk)
-            }
-            walk(tree.root)
-            return found
+            return Dictionary(uniqueKeysWithValues: tree.root.allControls.compactMap { c in c.control.name.map { ($0, c.disabled) } })
         }
         XCTAssertEqual(try keys(), ["TabL": true, "TabPlayer": false], "first page: its key disabled, the player's enabled")
         runtime.turnPage("Pages", by: AIMPSkinStep("1"))
@@ -476,5 +470,15 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try colons(on: false, seconds: 0), true, "no timer: 00:00:00, steady")
         XCTAssertEqual(try colons(on: false, seconds: 0, of: "Clock", clock: 10.2), true, "the first half of a second")
         XCTAssertEqual(try colons(on: false, seconds: 0, of: "Clock", clock: 10.7), false, "the second half")
+    }
+}
+
+private extension AIMPSkinLayout.Item {
+    /// Every control under this item, in its own and its items' controls and theirs, in tree order.
+    var allControls: [AIMPSkinLayout.Control] {
+        func flattened(_ controls: [AIMPSkinLayout.Control]) -> [AIMPSkinLayout.Control] {
+            controls.flatMap { [$0] + flattened($0.controls) }
+        }
+        return flattened(controls) + items.flatMap(\.allControls)
     }
 }
