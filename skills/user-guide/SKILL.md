@@ -255,8 +255,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 - Casting support via proxy (stream URLs have no file extension)
 
 ### Internet Radio
-- Shoutcast/Icecast streaming
-- Live song metadata (ICY + SomaFM fallback when ICY is missing)
+- Shoutcast/Icecast streaming, and HLS (`.m3u8`) stations: MPEG-TS or packed AAC/MP3 segments, best-bandwidth variant (not fMP4 or encrypted streams)
+- Live song metadata (ICY, HLS ID3 tags and `#EXTINF` titles, SomaFM fallback when ICY is missing)
+- The playing song's cover (iTunes Store lookup of the "Artist - Title" stream title) in the Art window, skin album art and macOS Now Playing; the station logo otherwise
 - Auto-reconnect on disconnect
 - Large bundled global station catalog (including full SomaFM channel set)
 - Curated regional additions (African, Caribbean, South American, European, Indian, Thai) plus expanded jazz streams

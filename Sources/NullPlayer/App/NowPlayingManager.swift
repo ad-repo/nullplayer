@@ -64,6 +64,14 @@ class NowPlayingManager {
             name: .audioPlaybackStateChanged,
             object: nil
         )
+
+        // A radio song change keeps the station's track, so it has to reload the art itself.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleStreamTitleChanged(_:)),
+            name: RadioManager.streamMetadataDidChangeNotification,
+            object: nil
+        )
     }
     
     // MARK: - Notification Handlers
@@ -73,6 +81,13 @@ class NowPlayingManager {
         updateNowPlayingInfo(for: track)
     }
     
+    /// The new song's cover, or the station's logo when the lookup finds none.
+    @objc private func handleStreamTitleChanged(_ notification: Notification) {
+        guard let track = WindowManager.shared.audioEngine.currentTrack,
+              track.isRadioOrigin, track.id == currentTrackId else { return }
+        loadArtwork(for: track, reload: true)
+    }
+
     @objc private func handlePlaybackStateChanged(_ notification: Notification) {
         guard let state = notification.userInfo?["state"] as? PlaybackState else { return }
         updatePlaybackState(state)
@@ -283,7 +298,9 @@ class NowPlayingManager {
     
     // MARK: - Artwork Loading
     
-    private func loadArtwork(for track: Track) {
+    /// `reload` fetches again for the same track: a radio station whose song changed. The art
+    /// shown stays until the new one arrives.
+    private func loadArtwork(for track: Track, reload: Bool = false) {
         // A real track change must invalidate both the previous request and its failure
         // suppression. Do this before any early return so an older request cannot finish
         // and apply its artwork to the newly displayed track.
@@ -293,10 +310,14 @@ class NowPlayingManager {
             currentArtwork = nil
             currentTrackId = track.id
             artworkFailedTrackId = nil
+        } else if reload {
+            artworkLoadTask?.cancel()
+            artworkLoadTask = nil
+            artworkFailedTrackId = nil
         }
 
         // Skip if artwork is already loaded or a request is already in flight.
-        if currentArtwork != nil || artworkLoadTask != nil {
+        if !reload, currentArtwork != nil || artworkLoadTask != nil {
             return
         }
 
@@ -314,7 +335,12 @@ class NowPlayingManager {
             var image: NSImage?
             
             // Load based on track source
-            if track.url.isFileURL {
+            if track.isRadioOrigin, !CommandLine.arguments.contains("--ui-testing"),
+               let streamTitle = RadioManager.shared.currentMetadataTitle,
+               let songArtwork = await LibraryArtwork.song(streamTitle: streamTitle) {
+                // The radio song's own cover; without one, the station's logo below.
+                image = songArtwork
+            } else if track.url.isFileURL {
                 image = await LocalArtwork.imageOrWeb(for: track)
             } else if track.plexRatingKey != nil {
                 // Plex track - load from server
@@ -348,8 +374,9 @@ class NowPlayingManager {
             
             // Update Now Playing with artwork on main thread
             await MainActor.run {
-                // Guard against a track change that occurred while artwork was loading
-                guard self.currentTrackId == expectedTrackId else { return }
+                // Guard against a track change, or a radio song change's reload, that occurred
+                // while artwork was loading
+                guard self.currentTrackId == expectedTrackId, !Task.isCancelled else { return }
                 self.currentArtwork = loadedImage
                 // Remember failures so we don't re-fetch this track's artwork on every
                 // Now Playing update; a real track change resets this before loading.

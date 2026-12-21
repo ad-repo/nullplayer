@@ -161,7 +161,7 @@ can never drop a field added later.
 ### StreamingAudioPlayer (`Audio/StreamingAudioPlayer.swift`)
 
 Wrapper around [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) library:
-- HTTP audio streaming with buffering
+- HTTP audio streaming with buffering; a remote `.m3u8` plays through `HLSAudioSource` instead (`radio-streaming` § *HLS Stations*)
 - Its own AVAudioUnitEQ (stays synchronized)
 - Spectrum analysis via frame filtering
 - Optional 576-sample waveform chunk generation for live waveform consumers

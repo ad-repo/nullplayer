@@ -1492,32 +1492,12 @@ class RadioManager {
         let lines = content.components(separatedBy: .newlines)
         let ext = sourceURL.pathExtension.lowercased()
 
-        // HLS manifests:
-        // - Master playlist: return first variant URL (can be relative path)
-        // - Media playlist: keep original manifest URL (stream client follows segments)
-        if ext == "m3u8" || content.contains("#EXTM3U") {
-            if content.uppercased().contains("#EXT-X-STREAM-INF") {
-                for (index, line) in lines.enumerated() {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    guard trimmed.uppercased().hasPrefix("#EXT-X-STREAM-INF") else { continue }
-
-                    var nextIndex = index + 1
-                    while nextIndex < lines.count {
-                        let candidate = lines[nextIndex].trimmingCharacters(in: .whitespaces)
-                        if candidate.isEmpty {
-                            nextIndex += 1
-                            continue
-                        }
-                        if candidate.hasPrefix("#") {
-                            break
-                        }
-                        return resolvedPlaylistEntryURL(candidate, sourceURL: sourceURL)
-                    }
-                }
-            }
+        // HLS (a master or media playlist) plays as it is: `HLSAudioSource` follows it. An
+        // extended M3U without HLS tags is a station list, read below.
+        if content.contains("#EXT-X-") {
             return sourceURL
         }
-        
+
         // PLS format
         if ext == "pls" || content.lowercased().contains("[playlist]") {
             for line in lines {

@@ -366,7 +366,12 @@ class StreamingAudioPlayer {
         bpmDetector.reset()         // Reset BPM for new track
         pausedSeekTime = nil
         routeOutput()
-        player.play(url: url)
+        if HLSAudioSource.handles(url) {
+            player.play(source: HLSAudioSource(playlistURL: url, queue: player.sourceQueue),
+                        entryId: url.absoluteString, format: HLSAudioSource.outputFormat)
+        } else {
+            player.play(url: url)
+        }
         playStartedAt = Date()
         armConnectWatchdog(for: url)
     }

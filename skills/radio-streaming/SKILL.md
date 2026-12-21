@@ -1,13 +1,13 @@
 ---
 name: radio-streaming
-description: Internet radio (Shoutcast/Icecast), metadata fallback, auto-reconnect, ratings/folder organization, and casting. Also covers Library Browser radio mode for Subsonic, Jellyfin, Emby, Plex, and local library (smart playlist generation, history filtering, history pages). Use when working on radio station playback, streaming metadata, auto-reconnect logic, radio organization UI, radio casting, or library-source radio.
+description: Internet radio (Shoutcast/Icecast and HLS), metadata fallback, per-song artwork, auto-reconnect, ratings/folder organization, and casting. Also covers Library Browser radio mode for Subsonic, Jellyfin, Emby, Plex, and local library (smart playlist generation, history filtering, history pages). Use when working on radio station playback, streaming metadata, auto-reconnect logic, radio organization UI, radio casting, or library-source radio.
 ---
 
 # Radio in NullPlayer
 
 NullPlayer has two distinct radio systems:
 
-1. **Internet Radio** — Shoutcast/Icecast stream playback (via `RadioManager`)
+1. **Internet Radio** — Shoutcast/Icecast and HLS stream playback (via `RadioManager`)
 2. **Library Radio** — Smart playlist generation from Subsonic, Jellyfin, Emby, Plex, and local files, with play-history filtering
 
 ---
@@ -120,6 +120,48 @@ if isRadioContent { stopLocalOnly() } else { stop() }
 ### Playlist URL Resolution
 
 Radio stations often use `.pls`/`.m3u`/`.m3u8` playlist URLs. Always check `CastManager.shared.isCasting` **fresh inside the async callback** — resolution can take up to 10 seconds.
+
+A playlist with any `#EXT-X-` tag is HLS and resolves to itself (master or media playlist alike);
+anything else, an `#EXTM3U` station list included, resolves to its first stream. Deciding by tags
+rather than by `#EXTM3U` or the extension matters: a `.m3u` station list with an `#EXTM3U` header
+used to resolve to itself and fail.
+
+### HLS Stations (`Audio/HLSAudioSource.swift`)
+
+AudioStreaming has no HLS of its own, so `StreamingAudioPlayer.play(url:)` hands any remote `.m3u8`
+URL (`HLSAudioSource.handles`) to `AudioPlayer.play(source:entryId:format:)` with an
+`HLSAudioSource` — the same player, so EQ, visualizations, output routing, the connect watchdog and
+reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarted` expects.
+
+- **Playlists:** a master playlist is followed to its highest `BANDWIDTH` variant (not
+  `AVERAGE-BANDWIDTH`, which ends in the same text). The media playlist is reloaded every half
+  target duration; playback starts three segments from the live edge and rejoins there after falling
+  out of the window (a long pause) or a renumbering. `#EXT-X-ENDLIST` ends the entry with EOF.
+- **Segments:** packed audio (`.aac`, `.mp3`) loses its leading ID3 tags; MPEG-TS is demuxed to the
+  payload of the first audio PES stream (stream ids `0xC0–0xDF`, ADTS AAC or MPEG audio), found by
+  PES header so a segment without PAT/PMT still plays. The file type hint is sniffed from the first
+  frame header before AudioStreaming opens its file stream. fMP4 (`#EXT-X-MAP`) and encrypted
+  (`#EXT-X-KEY` other than `NONE`) playlists fail at once as `HLSPlaylist.Unsupported`.
+- **Metadata:** a segment's ID3 `TIT2`/`TPE1` (packed audio, or a TS PES opening with `ID3`), else
+  its `#EXTINF` title (`title="…",artist="…"` attributes, else the text as `StreamTitle`), is sent
+  through `metadataReceived` when it changes. It is sent as the segment enters the decode buffer, so
+  it can lead the audio by up to the buffer's length.
+- **Errors:** a failed reload or segment is retried; the third in a row reports the error, which
+  reaches `RadioManager`'s reconnect. Pause suspends fetching (`suspend()`), it does not close.
+- **Unreproduced (2026-12-21):** once, after StreamOn → FIP → a 40 s pause, the NeonWave main
+  window's spectrum stayed flat after resume while the clock and BPM kept updating, and stayed flat
+  for an Icecast station played next. Three repeats on a fresh launch (FIP and Groove Salad, with and
+  without the Art window) drew the spectrum after resume every time.
+
+### Per-Song Artwork
+
+`NowPlayingManager` observes `streamMetadataDidChangeNotification` and reloads the art of the
+playing radio track (`isRadioOrigin`) with `loadArtwork(for:reload:)`, keeping the old art up until
+the new one arrives. For a radio track it first tries `LibraryArtwork.song(streamTitle:)` — an
+iTunes Search **song** search for a title containing `" - "` (an album search misses most singles);
+a title without one is a station ident and is not looked up — then the station logo. Every surface
+that follows `NowPlayingManager` (the Art window, `.wal` `<AlbumArt>`, macOS Now Playing) shows it;
+the Library Browser's playing-track background still shows the station logo.
 
 ### Auto-Reconnect
 
@@ -497,6 +539,8 @@ Priority order:
 - [ ] Add station with direct stream URL and with .pls/.m3u URL
 - [ ] Add a cleartext `http://` station (e.g. Icecast on a custom port) → it actually plays, not just buffers forever (ATS regression guard, #255 / #310 — no CFNetwork `-1022`; clock advances past `0:00`)
 - [ ] Metadata displays in marquee (ICY when present, Soma fallback when ICY absent)
+- [ ] HLS: a TS station (FIP, `https://stream.radiofrance.fr/fip/fip.m3u8?id=radiofrance`) and an ID3 packed-AAC one (`https://ais-sa1.streamon.fm/7000_48k.aac/playlist.m3u8`) play, the second showing its song titles; pause 40 s and resume keeps playing
+- [ ] Per-song art: a station naming "Artist - Title" shows the song's cover in the Art window, and it changes with the song
 - [ ] Stop → no auto-reconnect; disconnect network → auto-reconnect attempts
 - [ ] Cast to Sonos, time resets to 0:00
 - [ ] Folder tree renders in both Modern and Plex browsers

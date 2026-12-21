@@ -118,14 +118,15 @@ enum LibraryArtwork {
         return image
     }
 
-    /// The iTunes Search request for one album term. The term is a query item, so `&` and `+` in
-    /// an artist or album name stay in the term instead of splitting the query.
-    static func itunesSearchURL(term: String) -> URL? {
+    /// The iTunes Search request for one term, matched against `entity` (album or song). The term
+    /// is a query item, so `&` and `+` in an artist or album name stay in the term instead of
+    /// splitting the query.
+    static func itunesSearchURL(term: String, entity: String = "album") -> URL? {
         var components = URLComponents(string: "https://itunes.apple.com/search")
         components?.queryItems = [
             URLQueryItem(name: "term", value: term),
             URLQueryItem(name: "media", value: "music"),
-            URLQueryItem(name: "entity", value: "album"),
+            URLQueryItem(name: "entity", value: entity),
             URLQueryItem(name: "limit", value: "1"),
         ]
         return components?.url
@@ -143,10 +144,22 @@ enum LibraryArtwork {
         } else {
             return nil
         }
+        return await itunesArtwork(term: searchTerm, entity: "album")
+    }
 
-        let cacheKey = NSString(string: "web:\(searchTerm)")
+    /// The cover of the song a radio stream names ("Artist - Title", either way round). A song
+    /// search, since a single's title rarely names its album.
+    static func song(streamTitle: String) async -> NSImage? {
+        // A title with no separator is a station ident or a show, not a song.
+        guard streamTitle.contains(" - ") else { return nil }
+        return await itunesArtwork(term: streamTitle.replacingOccurrences(of: " - ", with: " "), entity: "song")
+    }
+
+    /// The first iTunes Search result's cover, at 600x600, cached by term.
+    private static func itunesArtwork(term searchTerm: String, entity: String) async -> NSImage? {
+        let cacheKey = NSString(string: "web:\(entity):\(searchTerm)")
         if let cached = cache.object(forKey: cacheKey) { return cached }
-        guard let url = itunesSearchURL(term: searchTerm) else { return nil }
+        guard let url = itunesSearchURL(term: searchTerm, entity: entity) else { return nil }
 
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
