@@ -34,23 +34,24 @@ extension AIMPSkinScript {
         var didSomething: Bool { !changes.isEmpty || !commands.isEmpty }
     }
 
-    /// Runs `jobs` in order on one budget, each on a fresh engine over the state the one before it
-    /// left; returns what each did and the state they leave. Pure: it reads only what it is given,
+    /// Runs `jobs` in order on one budget, each on a fresh engine over the state and the player the
+    /// one before it left (a player value a script set reads back at once: `readBack`); returns what
+    /// each did and the state and player they leave. Pure: it reads only what it is given,
     /// so it runs on any thread with a deep stack (`AIMPSkinWorker.hasDeepStack`; the window runs
     /// it on the AIMP queue, `AIMPSkinScriptScheduler`).
     static func perform(_ jobs: [Job], skin: AIMPSkin, host: AIMPSkinHostState,
-                        state: AIMPSkinState) -> (outcomes: [Outcome], state: AIMPSkinState) {
+                        state: AIMPSkinState) -> (outcomes: [Outcome], state: AIMPSkinState, player: AIMPSkinPlayerSnapshot) {
         assert(AIMPSkinWorker.hasDeepStack, "AIMP skin scripts need a deep stack (AIMPSkinWorker)")
         let budget = Budget()
-        var state = state
+        var state = state, host = host
         let outcomes = jobs.map { job in
             let engine = Engine(skin: skin, host: host, state: state, budget: budget)
             engine.perform(job)
-            defer { state = engine.state }
+            defer { state = engine.state; host.player = engine.host.player }
             return Outcome(changes: AIMPSkinState.Changes(from: state, to: engine.state), commands: engine.actions,
                            spentBudget: budget.isSpent)
         }
-        return (outcomes, state)
+        return (outcomes, state, host.player)
     }
 }
 

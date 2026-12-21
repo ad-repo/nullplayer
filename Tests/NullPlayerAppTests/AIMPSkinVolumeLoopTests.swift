@@ -50,9 +50,10 @@ final class AIMPSkinVolumeLoopTests: XCTestCase {
         case .background:
             // The window controller's `refreshHostState` reads the player back as each command lands.
             runtime.scripts.timing = .background
-            runtime.onAction = { command in
+            // Weak: `runtime` owns `onAction`, so a strong capture would be a cycle that outlives the test.
+            runtime.onAction = { [weak runtime] command in
                 apply(command)
-                runtime.update(player: player)
+                runtime?.update(player: player)
             }
         }
         runtime.start()
@@ -90,6 +91,10 @@ final class AIMPSkinVolumeLoopTests: XCTestCase {
             let now = "\(l)/\(r) v\(String(format: "%.4f", player.volume)) b\(String(format: "%.4f", player.balance))"
             if seen.last != now { seen.append(now) }
         }
+        // The drag reached the player: `SetSettings` sets the volume to the louder slider. Nothing
+        // landing would leave the frames unchanged too, and pass for settled.
+        XCTAssertEqual(player.volume, Double(Float(Double(max(left, right)) / 100)), accuracy: 1e-6,
+                       "\(left)/\(right) \(timing): the drag never reached the player; frames \(seen.prefix(4))")
         runtime.stop()
         return seen
     }

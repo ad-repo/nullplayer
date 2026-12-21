@@ -9,7 +9,9 @@ import AppKit
 /// asked meanwhile wait, in order, and go out together when it lands (a tick waiting gives way to a
 /// later tick, as only the latest is drawn). A request reads the state and the player as they stand
 /// when it goes out, not when it is asked: a player read before the last outcome's change would
-/// feed that change back against a state that has already seen it. The probe runs each request as
+/// feed that change back against a state that has already seen it. Within a batch each request
+/// reads the player the one before it left: what its scripts set of it reads back at once
+/// (`AIMPSkinPlayerSnapshot.readBack`). The probe runs each request as
 /// it asks, so what it clicks and counts is that request's.
 @MainActor
 final class AIMPSkinScriptScheduler {
@@ -68,26 +70,26 @@ final class AIMPSkinScriptScheduler {
 
     /// The host with `player` as the one a request's scripts read: the single point where a request
     /// takes the player.
-    private static func host(_ host: AIMPSkinHostState, player: AIMPSkinPlayerSnapshot) -> AIMPSkinHostState {
+    nonisolated private static func host(_ host: AIMPSkinHostState, player: AIMPSkinPlayerSnapshot) -> AIMPSkinHostState {
         var host = host
         host.player = player
         return host
     }
 
-    /// Sends what is waiting as one hop to the AIMP queue, each request from the state the one
-    /// before it left there, over the state and player as they stand now.
+    /// Sends what is waiting as one hop to the AIMP queue, each request from the state and player
+    /// the one before it left there, the first from them as they stand now.
     private func send() {
         guard !waiting.isEmpty else { return }
         let requests = waiting
         waiting = []
         running = true
         let skin = skin, start = snapshot(), sent = generation
-        let asked = requests.map { (jobs: $0.jobs, host: Self.host($0.host, player: start.player)) }
+        let asked = requests.map { (jobs: $0.jobs, host: $0.host) }
         AIMPSkinFrameScheduler.queue.async { [weak self] in
-            var state = start.state
+            var (state, player) = start
             let outcomes = asked.map { request in
-                let performed = AIMPSkinScript.perform(request.jobs, skin: skin, host: request.host, state: state)
-                state = performed.state
+                let performed = AIMPSkinScript.perform(request.jobs, skin: skin, host: Self.host(request.host, player: player), state: state)
+                (state, player) = (performed.state, performed.player)
                 return performed.outcomes
             }
             DispatchQueue.main.async {
