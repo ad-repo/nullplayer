@@ -257,10 +257,12 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   (`AIMPSkinExpression`: `not value`, `value=1`, `value<>50`, `div`, `mod`). From loosest:
   `or`/`xor`, `and`, `not`, comparisons, `+ -`, `* / div mod shl shr`, as AIMP 5.40 reads them:
   `NOT Value = 1` is `not (value = 1)`, `not` is logical (#894). A `not` right after an
-  operator (`2 * not value`) binds to its operand alone; not measured in AIMP. Its operators on
-  numbers are the scripts' too (`AIMPSkinExpression.Operator.apply`): `and`, `or`, `xor` bitwise
-  on whole numbers, as Pascal's on integers (so logical on 1 and 0); a zero divisor nil, the
-  unshaped value kept, where a script raises an error its `except` catches.
+  operator (`2 * not value`) binds to its operand alone; not measured in AIMP. A `not` after its
+  operand negates it: `Value NOT` is `not value`, as AIMP 5.40 reads Lux & Nox's tab keys (#1118);
+  the corpus writes only that bare form (19 links, 4 skins), so `value = 1 not` is unmeasured.
+  Its operators on numbers are the scripts' too (`AIMPSkinExpression.Operator.apply`): `and`, `or`,
+  `xor` bitwise on whole numbers, as Pascal's on integers (so logical on 1 and 0); a zero divisor
+  nil, the unshaped value kept, where a script raises an error its `except` catches.
 - Host values (`AIMPSkinSource.PlayerPin`, read by `AIMPSkinHostState.value`): player state, volume, balance 50, elapsed seconds, time of
   day, `AIMPMainForm.NightMode` (the Mac's dark appearance; the probe's sample player,
   `AIMPSkinPlayerSnapshot.probe` in the test target, is dark: 15 corpus skins

@@ -84,15 +84,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
-178. **Clicking 50daysS v2.11's scrolling title does not open File Info** (maintainer report,
-    2026-12-19). In other AIMP skins a click on the track-info area opens NullPlayer's File Info sheet
-    (A36). On 50daysS v2.11 (`.acs`) it opens nothing. Its `main.ini` places the scrolling line as
-    `Infobar` and a separate `FileInfo` key (`FileInfo.bmp`), both on `MAIN`. The AIMP 2/3.0 reader
-    gives `fileinfo` the File Info action (`AIMPSkinAIMP3+Objects.swift`, `actions`) and `infobar` none.
-    Not measured: what AIMP 5.40 does on a click on 50daysS's `Infobar`, and which element the other
-    skins' clicks hit. **Done when** AIMP 5.40 under Wine is clicked on 50daysS v2.11's scrolling line
-    and its `FileInfo` key, and NullPlayer does the same for each, checked on screen.
-
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
@@ -555,7 +546,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
 
-178. **Delete leaves no row selected; AIMP 5.40 selects the row in its place** (review of #1062,
+185. **Delete leaves no row selected; AIMP 5.40 selects the row in its place** (review of #1062,
     2026-12-19). After Delete (or Remove Selected) AIMP 5.40 selects and focuses the row that moved
     into the removed one's place (4X All-in-One); NullPlayer's rebuild of the playlist chooses no
     row (`AIMPSkinRuntime.update`), and the menu's removals clear the selection first. **Done when**

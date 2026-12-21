@@ -1301,8 +1301,10 @@ final class MediaLibraryStore {
 
     // MARK: - Single-row mutations
 
-    func upsertTrack(_ track: LibraryTrack, sig: FileScanSignature?) {
-        guard let db = db else { return }
+    /// False when the row was not stored (no database, or the write failed).
+    @discardableResult
+    func upsertTrack(_ track: LibraryTrack, sig: FileScanSignature?) -> Bool {
+        guard let db = db else { return false }
         do {
             try db.transaction {
                 try self.upsertTrackInternal(track, sig: sig, connection: db)
@@ -1313,8 +1315,10 @@ final class MediaLibraryStore {
                   track.artist ?? "nil",
                   track.album ?? "nil",
                   track.albumArtist ?? "nil")
+            return true
         } catch {
             NSLog("MediaLibraryStore: upsertTrack failed: %@", error.localizedDescription)
+            return false
         }
     }
 
@@ -1368,21 +1372,29 @@ final class MediaLibraryStore {
         return result
     }
 
-    func upsertMovie(_ movie: LocalVideo, sig: FileScanSignature?) {
-        guard let db = db else { return }
+    /// False when the row was not stored (no database, or the write failed).
+    @discardableResult
+    func upsertMovie(_ movie: LocalVideo, sig: FileScanSignature?) -> Bool {
+        guard let db = db else { return false }
         do {
             try upsertMovieInternal(movie, sig: sig, connection: db)
+            return true
         } catch {
             NSLog("MediaLibraryStore: upsertMovie failed: %@", error.localizedDescription)
+            return false
         }
     }
 
-    func upsertEpisode(_ episode: LocalEpisode, sig: FileScanSignature?) {
-        guard let db = db else { return }
+    /// False when the row was not stored (no database, or the write failed).
+    @discardableResult
+    func upsertEpisode(_ episode: LocalEpisode, sig: FileScanSignature?) -> Bool {
+        guard let db = db else { return false }
         do {
             try upsertEpisodeInternal(episode, sig: sig, connection: db)
+            return true
         } catch {
             NSLog("MediaLibraryStore: upsertEpisode failed: %@", error.localizedDescription)
+            return false
         }
     }
 

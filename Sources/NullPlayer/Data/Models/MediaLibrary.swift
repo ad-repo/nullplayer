@@ -792,8 +792,8 @@ class MediaLibrary {
             tracks.removeAll { $0.id == track.id }
             tracksByPath.removeValue(forKey: track.url.path)
             scanSignaturesByPath.removeValue(forKey: track.url.path)
+            store.deleteTrackByPath(track.url.path)
         }
-        store.deleteTrackByPath(track.url.path)
         notifyChange()
     }
 
@@ -808,8 +808,8 @@ class MediaLibrary {
                 tracksByPath.removeValue(forKey: path)
                 scanSignaturesByPath.removeValue(forKey: path)
             }
+            for path in pathsToRemove { store.deleteTrackByPath(path) }
         }
-        for path in pathsToRemove { store.deleteTrackByPath(path) }
         notifyChange()
     }
     
@@ -829,12 +829,12 @@ class MediaLibrary {
             playlists.removeAll()
             playlistsByPath.removeAll()
             scanSignaturesByPath.removeAll()
+            store.deleteAllMedia()
         }
         ratingsQueue.sync {
             albumRatings.removeAll()
             artistRatings.removeAll()
         }
-        store.deleteAllMedia()
         notifyChange()
     }
 
@@ -850,12 +850,12 @@ class MediaLibrary {
             scanSignaturesByPath = scanSignaturesByPath.filter { path, _ in
                 moviesByPath[path] != nil || episodesByPath[path] != nil
             }
+            store.deleteAllTracks()
         }
         ratingsQueue.sync {
             albumRatings.removeAll()
             artistRatings.removeAll()
         }
-        store.deleteAllTracks()
         notifyChange()
     }
 
@@ -957,76 +957,63 @@ class MediaLibrary {
         }
     }
 
-    /// Update a track's metadata in the library (in-app only, no file write-back). False when the
-    /// track is no longer in the library (removed while its editor was open): nothing is saved.
+    /// Stores a tag edit on the track at `url`. `merge` gets the track as the library holds it now and returns
+    /// the row to store, all in one `dataQueue` step, so no other change to the row (a rating, say) lands
+    /// between the read and the write. False when the track is not in the library (removed while its editor
+    /// was open), and false when the database did not store it, in which case the in-memory row is left as it was.
     @discardableResult
-    func updateTrack(_ track: LibraryTrack) -> Bool {
-        var normalizedTrack = track
-        normalizedTrack.rebuildArtistRoles()
-        var sig: FileScanSignature?
-        var foundInMemory = false
-        dataQueue.sync {
-            if let index = tracks.firstIndex(where: { $0.id == normalizedTrack.id }) {
-                tracks[index] = normalizedTrack
-                foundInMemory = true
-            } else if let index = tracks.firstIndex(where: { $0.url.path == normalizedTrack.url.path }) {
-                tracks[index] = normalizedTrack
-                foundInMemory = true
-            }
-            if foundInMemory {
-                tracksByPath[normalizedTrack.url.path] = normalizedTrack
-                sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
-                if let s = sig { scanSignaturesByPath[normalizedTrack.url.path] = s }
-            }
-        }
-        if !foundInMemory {
+    func updateTrack(atURL url: URL, merge: (LibraryTrack) -> LibraryTrack) -> Bool {
+        let path = url.path
+        return dataQueue.sync {
             // In-memory miss: browser edit panels can be opened before the cache loads a track.
-            // Only append and persist if the row still exists in the DB — this prevents an editor
-            // saving a stale snapshot from recreating a row that was deleted since the panel opened.
-            guard store.track(forURL: normalizedTrack.url) != nil else { return false }
-            dataQueue.sync {
-                tracks.append(normalizedTrack)
-                tracksByPath[normalizedTrack.url.path] = normalizedTrack
-                sig = signatureFromFileSystem(url: normalizedTrack.url, fallbackFileSize: normalizedTrack.fileSize)
-                if let s = sig { scanSignaturesByPath[normalizedTrack.url.path] = s }
-            }
+            // Only persist if the row still exists in the DB, so a stale editor cannot recreate a removed row.
+            guard let current = tracksByPath[path] ?? store.track(forURL: url) else { return false }
+            var track = merge(current)
+            track.rebuildArtistRoles()
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: track.fileSize)
+            guard store.upsertTrack(track, sig: sig) else { return false }
+            if let index = tracks.firstIndex(where: { $0.url.path == path }) { tracks[index] = track } else { tracks.append(track) }
+            tracksByPath[path] = track
+            if let s = sig { scanSignaturesByPath[path] = s }
+            notifyChange()
+            return true
         }
-        store.upsertTrack(normalizedTrack, sig: sig)
-        notifyChange()
-        return true
     }
 
-    /// Update a movie's metadata in the library (in-app only, no file write-back). False when the movie is gone.
+    /// Stores a tag edit on the movie at `url`, read and merged in one `dataQueue` step (see `updateTrack(atURL:merge:)`).
+    /// False when the movie is gone or the database did not store it.
     @discardableResult
-    func updateMovie(_ movie: LocalVideo) -> Bool {
-        var sig: FileScanSignature?
-        var didUpdate = false
-        dataQueue.sync {
-            guard let index = movies.firstIndex(where: { $0.id == movie.id }) else { return }
-            movies[index] = movie; moviesByPath[movie.url.path] = movie
-            sig = signatureFromFileSystem(url: movie.url, fallbackFileSize: movie.fileSize)
-            if let s = sig { scanSignaturesByPath[movie.url.path] = s }
-            didUpdate = true
+    func updateMovie(atURL url: URL, merge: (LocalVideo) -> LocalVideo) -> Bool {
+        let path = url.path
+        return dataQueue.sync {
+            guard let index = movies.firstIndex(where: { $0.url.path == path }) else { return false }
+            let movie = merge(movies[index])
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: movie.fileSize)
+            guard store.upsertMovie(movie, sig: sig) else { return false }
+            movies[index] = movie
+            moviesByPath[path] = movie
+            if let s = sig { scanSignaturesByPath[path] = s }
+            notifyChange()
+            return true
         }
-        if didUpdate { store.upsertMovie(movie, sig: sig); notifyChange() }
-        return didUpdate
     }
 
-    /// Update an episode's metadata in the library (in-app only, no file write-back). False when the episode is gone.
+    /// Stores a tag edit on the episode at `url`, read and merged in one `dataQueue` step (see `updateTrack(atURL:merge:)`).
+    /// False when the episode is gone or the database did not store it.
     @discardableResult
-    func updateEpisode(_ episode: LocalEpisode) -> Bool {
-        var sig: FileScanSignature?
-        var didUpdate = false
-        dataQueue.sync {
-            guard let index = episodes.firstIndex(where: { $0.id == episode.id }) else { return }
-            episodesByPath.removeValue(forKey: episodes[index].url.path)
-            episodes[index] = episode; episodesByPath[episode.url.path] = episode
-            sig = signatureFromFileSystem(url: episode.url, fallbackFileSize: episode.fileSize)
-            if let s = sig { scanSignaturesByPath[episode.url.path] = s }
-            didUpdate = true
+    func updateEpisode(atURL url: URL, merge: (LocalEpisode) -> LocalEpisode) -> Bool {
+        let path = url.path
+        return dataQueue.sync {
+            guard let index = episodes.firstIndex(where: { $0.url.path == path }) else { return false }
+            let episode = merge(episodes[index])
+            let sig = signatureFromFileSystem(url: url, fallbackFileSize: episode.fileSize)
+            guard store.upsertEpisode(episode, sig: sig) else { return false }
+            episodes[index] = episode
+            episodesByPath[path] = episode
+            if let s = sig { scanSignaturesByPath[path] = s }
+            notifyChange()
+            return true
         }
-        if didUpdate { store.upsertEpisode(episode, sig: sig); notifyChange() }
-        return didUpdate
     }
 
     /// Remove a movie from the library (file is not deleted)
@@ -1045,8 +1032,8 @@ class MediaLibrary {
                 moviesByPath.removeValue(forKey: path)
                 scanSignaturesByPath.removeValue(forKey: path)
             }
+            store.deleteMovies(byURLs: pathsToRemove.map(URL.init(fileURLWithPath:)))
         }
-        for path in pathsToRemove { store.deleteMovieByPath(path) }
         notifyChange()
     }
 
@@ -1068,23 +1055,29 @@ class MediaLibrary {
     }
 
     private func removeEpisodes(matching shouldRemove: (LocalEpisode) -> Bool) {
-        var pathsToRemove: [String] = []
         dataQueue.sync {
             let toRemove = episodes.filter(shouldRemove)
             toRemove.forEach {
                 episodesByPath.removeValue(forKey: $0.url.path)
                 scanSignaturesByPath.removeValue(forKey: $0.url.path)
-                pathsToRemove.append($0.url.path)
             }
             episodes.removeAll(where: shouldRemove)
+            store.deleteEpisodes(byURLs: toRemove.map(\.url))
         }
-        for path in pathsToRemove { store.deleteEpisodeByPath(path) }
         notifyChange()
     }
 
     /// Find a library track by its file URL
     func findTrack(byURL url: URL) -> LibraryTrack? {
         dataQueue.sync { tracksByPath[url.path] }
+    }
+
+    func findMovie(byURL url: URL) -> LocalVideo? {
+        dataQueue.sync { moviesByPath[url.path] }
+    }
+
+    func findEpisode(byURL url: URL) -> LocalEpisode? {
+        dataQueue.sync { episodesByPath[url.path] }
     }
     
     // MARK: - Folder Scanning
@@ -1253,6 +1246,10 @@ class MediaLibrary {
                 scanSignaturesByPath.removeValue(forKey: playlist.url.path)
                 return true
             }
+            store.deleteTracks(byURLs: Array(plan.trackURLs))
+            store.deleteMovies(byURLs: Array(plan.movieURLs))
+            store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
+            store.deletePlaylistsByPath(plan.playlistURLs.map(\.path))
         }
 
         if let changedPlan { return changedPlan }
@@ -1263,10 +1260,6 @@ class MediaLibrary {
               plan.playlistURLs.count)
         store.deleteWatchFolder(removedFolderPath)
         folderMonitor.watch(watchFoldersSnapshot)
-        store.deleteTracks(byURLs: Array(plan.trackURLs))
-        store.deleteMovies(byURLs: Array(plan.movieURLs))
-        store.deleteEpisodes(byURLs: Array(plan.episodeURLs))
-        store.deletePlaylistsByPath(plan.playlistURLs.map(\.path))
 
         if removeEntries, plan.itemCount > 0 {
             notifyChange()
@@ -1336,6 +1329,10 @@ class MediaLibrary {
                 counts.playlists += 1
                 return true
             }
+            store.deleteTracks(byURLs: removedTrackURLs)
+            store.deleteMovies(byURLs: removedMovieURLs)
+            store.deleteEpisodes(byURLs: removedEpisodeURLs)
+            store.deletePlaylistsByPath(removedPlaylistPaths)
         }
 
         let removedAny = !removedTrackURLs.isEmpty || !removedMovieURLs.isEmpty
@@ -1344,10 +1341,6 @@ class MediaLibrary {
 
         NSLog("MediaLibrary: Removed orphaned entries not under any watch folder: %d tracks, %d movies, %d episodes, %d playlists",
               counts.tracks, counts.movies, counts.episodes, counts.playlists)
-        store.deleteTracks(byURLs: removedTrackURLs)
-        store.deleteMovies(byURLs: removedMovieURLs)
-        store.deleteEpisodes(byURLs: removedEpisodeURLs)
-        store.deletePlaylistsByPath(removedPlaylistPaths)
         notifyChange()
         return counts
     }
@@ -1501,11 +1494,12 @@ class MediaLibrary {
                             audioMetadataTasks.append(file)
                         }
                     }
+                    // Stored with the publish, so a tag save in between cannot be overwritten by this batch.
+                    self.store.upsertTracks(batchAdded)
                 }
 
                 if !batchAdded.isEmpty {
                     quickAddedTracks.append(contentsOf: batchAdded)
-                    self.store.upsertTracks(batchAdded)
                     didQuickMutate = true
                     self.notifyChangeCoalesced()
                 }
@@ -1530,14 +1524,18 @@ class MediaLibrary {
                 // Remove backing files from the library now that splits exist
                 // (they were added during the discovery streaming callback).
                 self.dataQueue.sync {
+                    var backingPaths: [String] = []
                     self.tracks.removeAll { track in
                         guard backingFilesWithSplitTracks.contains(track.url.path) else { return false }
                         self.tracksByPath.removeValue(forKey: track.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: track.url.path)
-                        cleanedTrackPaths.append(track.url.path)
+                        backingPaths.append(track.url.path)
                         didQuickMutate = true
                         return true
                     }
+                    // Under the lock, so a tag save cannot read the row back from the store after memory dropped it.
+                    self.store.deleteTracks(byURLs: backingPaths.map(URL.init(fileURLWithPath:)))
+                    cleanedTrackPaths += backingPaths
                 }
 
                 // Critical: the backing files were ALSO queued for metadata enrichment during
@@ -1574,10 +1572,10 @@ class MediaLibrary {
                             audioMetadataTasks.append(file)
                             splitAdded.append((track: track, sig: nil))
                         }
+                        self.store.upsertTracks(splitAdded)
                     }
                     if !splitAdded.isEmpty {
                         quickAddedTracks.append(contentsOf: splitAdded)
-                        self.store.upsertTracks(splitAdded)
                         didQuickMutate = true
                         self.notifyChangeCoalesced()
                     }
@@ -1611,13 +1609,16 @@ class MediaLibrary {
             // so discoveredPaths is complete). New tracks already visible from streaming above.
             let watchedAtCommit = self.watchFolderPaths()
             self.dataQueue.sync {
+                // The rows dropped here, deleted from the store before the lock is released (see `cleanedTrackPaths`).
+                var droppedTrackPaths: [String] = [], droppedMoviePaths: [String] = []
+                var droppedEpisodePaths: [String] = [], droppedPlaylistPaths: [String] = []
                 if !cleanFolderPaths.isEmpty && !discovery.unreadable {
                     self.tracks.removeAll { track in
                         guard Self.isCleanableRow(track.url.path, cleanFolders: cleanFolderPaths, protectedRoots: protectedRoots),
                               !discoveredPaths.contains(track.url.path) else { return false }
                         self.tracksByPath.removeValue(forKey: track.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: track.url.path)
-                        cleanedTrackPaths.append(track.url.path)
+                        droppedTrackPaths.append(track.url.path)
                         didQuickMutate = true
                         return true
                     }
@@ -1626,7 +1627,7 @@ class MediaLibrary {
                               !discoveredPaths.contains(movie.url.path) else { return false }
                         self.moviesByPath.removeValue(forKey: movie.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: movie.url.path)
-                        cleanedMoviePaths.append(movie.url.path)
+                        droppedMoviePaths.append(movie.url.path)
                         didQuickMutate = true
                         return true
                     }
@@ -1635,7 +1636,7 @@ class MediaLibrary {
                               !discoveredPaths.contains(episode.url.path) else { return false }
                         self.episodesByPath.removeValue(forKey: episode.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: episode.url.path)
-                        cleanedEpisodePaths.append(episode.url.path)
+                        droppedEpisodePaths.append(episode.url.path)
                         didQuickMutate = true
                         return true
                     }
@@ -1644,7 +1645,7 @@ class MediaLibrary {
                               !discoveredPaths.contains(playlist.url.path) else { return false }
                         self.playlistsByPath.removeValue(forKey: playlist.url.path)
                         self.scanSignaturesByPath.removeValue(forKey: playlist.url.path)
-                        cleanedPlaylistPaths.append(playlist.url.path)
+                        droppedPlaylistPaths.append(playlist.url.path)
                         didQuickMutate = true
                         return true
                     }
@@ -1663,14 +1664,23 @@ class MediaLibrary {
                         self.moviesByPath.removeValue(forKey: file.path)
                         self.episodes.removeAll { $0.url.path == file.path }
                         self.episodesByPath.removeValue(forKey: file.path)
-                        cleanedMoviePaths.append(file.path)
-                        cleanedEpisodePaths.append(file.path)
+                        droppedMoviePaths.append(file.path)
+                        droppedEpisodePaths.append(file.path)
                         didQuickMutate = true
                     }
 
                     self.scanSignaturesByPath[file.path] = signature
                     videoRescanTasks.append(file)
                 }
+
+                self.store.deleteTracks(byURLs: droppedTrackPaths.map(URL.init(fileURLWithPath:)))
+                self.store.deleteMovies(byURLs: droppedMoviePaths.map(URL.init(fileURLWithPath:)))
+                self.store.deleteEpisodes(byURLs: droppedEpisodePaths.map(URL.init(fileURLWithPath:)))
+                self.store.deletePlaylistsByPath(droppedPlaylistPaths)
+                cleanedTrackPaths += droppedTrackPaths
+                cleanedMoviePaths += droppedMoviePaths
+                cleanedEpisodePaths += droppedEpisodePaths
+                cleanedPlaylistPaths += droppedPlaylistPaths
 
                 // Checked under dataQueue, so a clear that began after this import is seen here:
                 // clear bumps scanGeneration before its own dataQueue block and store deletion.
@@ -1720,12 +1730,8 @@ class MediaLibrary {
                 }
             }
 
-            // Persist cleanup removals to DB and notify
+            // Removals were deleted from the store under dataQueue above; notify only.
             if !cleanedTrackPaths.isEmpty || !cleanedMoviePaths.isEmpty || !cleanedEpisodePaths.isEmpty || !cleanedPlaylistPaths.isEmpty {
-                for path in cleanedTrackPaths { self.store.deleteTrackByPath(path) }
-                for path in cleanedMoviePaths { self.store.deleteMovieByPath(path) }
-                for path in cleanedEpisodePaths { self.store.deleteEpisodeByPath(path) }
-                if !cleanedPlaylistPaths.isEmpty { self.store.deletePlaylistsByPath(cleanedPlaylistPaths) }
                 self.notifyChangeCoalesced()
             }
 
@@ -1787,10 +1793,9 @@ class MediaLibrary {
                         self.scanSignaturesByPath[path] = result.signature
                         committed.append(result)
                     }
+                    self.store.upsertTracks(committed.map { (track: $0.track, sig: Optional($0.signature)) })
                 }
                 guard !committed.isEmpty else { return }
-                let dbBatch = committed.map { (track: $0.track, sig: Optional($0.signature)) }
-                self.store.upsertTracks(dbBatch)
                 NSLog("MediaLibrary: Flushed %d enriched tracks to DB", batch.count)
                 self.notifyChangeCoalesced()
             }
@@ -2110,36 +2115,30 @@ class MediaLibrary {
             episode.title = titleFromMetadata ?? filename
             episode.duration = duration
             episode.fileSize = fileSize
-            var resolvedSig: FileScanSignature?
-            var didAdd = false
+            // The store write sits under dataQueue with the publish, so a tag save's read-merge-store step cannot
+            // interleave with it and a delayed upsert cannot overwrite that save's stored edit.
             dataQueue.sync {
                 guard episodesByPath[path] == nil else { return }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
-                resolvedSig = sig
                 episodes.append(episode)
                 episodesByPath[path] = episode
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
-                didAdd = true
+                store.upsertEpisode(episode, sig: sig)
             }
-            if didAdd { store.upsertEpisode(episode, sig: resolvedSig) }
         } else {
             var movie = LocalVideo(url: url)
             movie.title = titleFromMetadata ?? filename
             movie.year = yearFromMetadata
             movie.duration = duration
             movie.fileSize = fileSize
-            var resolvedSig: FileScanSignature?
-            var didAdd = false
             dataQueue.sync {
                 guard moviesByPath[path] == nil else { return }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
-                resolvedSig = sig
                 movies.append(movie)
                 moviesByPath[path] = movie
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
-                didAdd = true
+                store.upsertMovie(movie, sig: sig)
             }
-            if didAdd { store.upsertMovie(movie, sig: resolvedSig) }
         }
     }
 
@@ -2846,11 +2845,12 @@ class MediaLibrary {
                 removedEpisodePaths.append(episode.url.path)
                 return true
             }
+            // Under the lock, so a tag save cannot read a row the store still has after memory dropped it and
+            // put it back; batched, one transaction, so the lock is held for one delete, not one per row.
+            store.deleteTracks(byURLs: removedTrackPaths.map(URL.init(fileURLWithPath:)))
+            store.deleteMovies(byURLs: removedMoviePaths.map(URL.init(fileURLWithPath:)))
+            store.deleteEpisodes(byURLs: removedEpisodePaths.map(URL.init(fileURLWithPath:)))
         }
-
-        for path in removedTrackPaths { store.deleteTrackByPath(path) }
-        for path in removedMoviePaths { store.deleteMovieByPath(path) }
-        for path in removedEpisodePaths { store.deleteEpisodeByPath(path) }
         if !removedTrackPaths.isEmpty || !removedMoviePaths.isEmpty || !removedEpisodePaths.isEmpty {
             notifyChange()
         }

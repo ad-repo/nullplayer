@@ -236,7 +236,7 @@ class EditTagsPanel: NSWindow {
 
     @objc private func saveClicked(_ sender: NSButton) {
         commitPendingEdits()
-        guard let saved = MediaLibrary.shared.findTrack(byURL: track.url) else {
+        guard MediaLibrary.shared.findTrack(byURL: track.url) != nil else {
             let alert = NSAlert()
             alert.messageText = "Track No Longer in Library"
             alert.informativeText = "This track was removed from the library while the edit panel was open. Changes were not saved."
@@ -246,19 +246,11 @@ class EditTagsPanel: NSWindow {
             close()
             return
         }
-        let loaded = track
-        let edited = trackFromForm()
-        // The file gets the same baseline as the library merge below: the fields this edit changed, applied to the
-        // row as the library holds it now. A field another panel saved since the load is not sent back to the file.
-        let current = saved.withTagFields(of: edited, changedFrom: loaded)
-        WriteTagsToFile.save([(edited.url, saved.fileTags, current.fileTags)], checkbox: writeToFileBox, saveButton: sender) { [self] in
-            // The row as the library holds it now, with only the fields this edit changed from what the panel
-            // loaded, so a rating or another panel's edit made while the file was written survives.
-            track = (MediaLibrary.shared.findTrack(byURL: edited.url) ?? edited).withTagFields(of: edited, changedFrom: loaded)
-            let committed = MediaLibrary.shared.updateTrack(track)
+        let edit = WriteTagsToFile.Edit(loaded: track, edited: trackFromForm(),
+                                        find: MediaLibrary.shared.findTrack(byURL:), update: MediaLibrary.shared.updateTrack(atURL:merge:))
+        WriteTagsToFile.save([edit], checkbox: writeToFileBox, saveButton: sender) { [self] in
             onSave?()
             close()
-            return committed
         }
     }
 

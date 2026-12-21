@@ -616,7 +616,8 @@ extension AIMPSkinLayout {
         // per state (4 by default: normal, hot, pressed, disabled), plus one. Pioneer CT-F1000's
         // REW and FF share one rect, each opaque only on its half of the mask.
         let perState = declaredPerState ?? 4
-        var mask: Int? = count > perState && (count - 1) % perState == 0 ? count - 1 : nil
+        // Not a running line's: its frames are pictures under and over its text, never a mask.
+        var mask: Int? = key.role != .runningLine && count > perState && (count - 1) % perState == 0 ? count - 1 : nil
         // Four frames are a key's whole set: the last is its disabled glyph, not a mask (W10's
         // toolbar keys hit only on their 54-px glyphs). So are whole runs of them, off then on: Bliss
         // Compact Dark's eight-frame Stop, Play and Pause hit only on their glyphs.
