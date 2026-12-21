@@ -112,7 +112,7 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
     /// only the latest runs. A cancelled scheduler lands nothing.
     func testWaitingTicksGiveWayToTheLatestAndEventsKeepTheirOrder() throws {
         var state = AIMPSkinState()
-        let scheduler = AIMPSkinScriptScheduler(skin: try Self.skin()) { state }
+        let scheduler = AIMPSkinScriptScheduler(skin: try Self.skin(), state: { state }, player: { .probe })
         let host = AIMPSkinHostState(player: .probe)
         var landed: [String] = []
 
@@ -153,7 +153,7 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
     /// from the state the first left.
     func testACancelInsideACompletionDropsTheRestOfItsBatch() throws {
         var state = AIMPSkinState()
-        let scheduler = AIMPSkinScriptScheduler(skin: try Self.skin()) { state }
+        let scheduler = AIMPSkinScriptScheduler(skin: try Self.skin(), state: { state }, player: { .probe })
         let host = AIMPSkinHostState(player: .probe)
         let bump = AIMPSkinScript.Job.handle("Bump", sender: "Key", arguments: [:])
         var landed: [String] = []
