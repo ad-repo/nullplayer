@@ -71,6 +71,24 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("2 * not value", value: 0), 2, "2 * (not value), unmeasured")
     }
 
+    /// A `not` after its operand negates it, as AIMP 5.40 reads Lux & Nox's `Value NOT ` (#1118):
+    /// the corpus's only postfix form, trailing space and all. It binds as the leading `not` does,
+    /// below the comparisons and above `and` (unmeasured past the bare form); a second postfix
+    /// `not`, or an operand right after it, still does not compile.
+    func testNotAfterItsOperandNegatesIt() {
+        XCTAssertEqual(AIMPSkinExpression.evaluate("Value NOT ", value: 0), 1)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("Value NOT ", value: 1), 0)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value not", value: 3), 0, "logical, any case")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 1 not", value: 1), 0, "not (value = 1), unmeasured")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value not and 1", value: 0), 1, "(not value) and 1, unmeasured")
+        XCTAssertEqual(AIMPSkinExpression.evaluate("If(Value NOT,2,3)", value: 0), 2, "an argument reads it so too")
+        XCTAssertNil(AIMPSkinExpression("value not not"))
+        XCTAssertNil(AIMPSkinExpression("value not 1"))
+        var names = AIMPSkinIndex.Names()
+        names.compile("Value NOT ")
+        XCTAssertFalse(names.rejectedExpressions.contains("Value NOT "), "a skin's own compiles as it loads")
+    }
+
     /// Nesting is held to `nestingLimit`, counting the operand's own level: a chain of `not`s or of
     /// brackets one short of it compiles, the limit does not. A bracket costs one level, a `not`
     /// one, whichever rule reads it.

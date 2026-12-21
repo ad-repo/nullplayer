@@ -352,6 +352,63 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(accessibility: "0"), 3, "off: the disabled frame, over the fixed one")
     }
 
+    /// Lux & Nox's tab strip (#1118), its bindings as the skin writes them, a trailing `NOT`
+    /// included. A tab key is enabled while its page is hidden (`Accessibility` = page
+    /// `Visibility` `Value NOT`). A mirrored pair shows one key: one at the group's page
+    /// `Value NOT`, the other at the page itself. In AIMP 5.40 the strip opens on the first page,
+    /// its key shown and disabled, the other page's key enabled, and a turn swaps them.
+    @MainActor func testTabKeysGatedByATrailingNotFollowTheGroupsPage() throws {
+        func key(_ name: String, page: String, shownAt pageGate: String? = nil) -> String {
+            let gate = pageGate.map { #"<link Source="Pages" SourcePin="ActivePage" TargetPin="Visibility"\#($0)/>"# } ?? ""
+            return """
+            <control class="Button" name="\(name)"><properties><property name="Bindings">
+              <link Source="\(page)" SourcePin="Visibility" TargetPin="Accessibility" Expression="Value NOT "/>
+              <link Source="\(page)" SourcePin="Visibility" TargetPin="Action"/>\(gate)</property>
+              <property name="Skin" value="Key"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control>
+            """
+        }
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,50"/></properties>
+          <items><item class="LayoutContainer" name="Tabs"><properties><property name="SizeMinimal" value="100,10"/>
+              <property name="Alignment" value="laTop"/></properties>
+            <controls>\(key("TabL", page: "Playlist", shownAt: #" Expression="Value NOT ""#))\(key("TabR", page: "Playlist", shownAt: ""))\(key("TabPlayer", page: "Player"))</controls></item>
+            <item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+              <items><item class="LayoutContainer" name="Playlist"/><item class="LayoutContainer" name="Player"/></items></item></items>
+        </item></items></layout>
+        """, files: [("Key.img", AIMPTestProject.picture(20, 40, frames: 4))])
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        runtime.start()
+        defer { runtime.stop() }
+        runtime.tick()
+        /// Each shown key, by name, and whether it is disabled.
+        func keys() throws -> [String: Bool] {
+            let tree = try XCTUnwrap(AIMPSkinLayout(flow: runtime.flow).tree(size: CGSize(width: 100, height: 50)))
+            var found: [String: Bool] = [:]
+            func walk(_ item: AIMPSkinLayout.Item) {
+                func inControls(_ controls: [AIMPSkinLayout.Control]) {
+                    for control in controls {
+                        if let name = control.control.name { found[name] = control.disabled }
+                        inControls(control.controls)
+                    }
+                }
+                inControls(item.controls)
+                item.items.forEach(walk)
+            }
+            walk(tree.root)
+            return found
+        }
+        XCTAssertEqual(try keys(), ["TabL": true, "TabPlayer": false], "first page: its key disabled, the player's enabled")
+        runtime.turnPage("Pages", by: AIMPSkinStep("1"))
+        runtime.tick()
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1)
+        XCTAssertEqual(try keys(), ["TabR": false, "TabPlayer": true], "player page: the mirror key, enabled; the player's disabled")
+        runtime.turnPage("Pages", by: AIMPSkinStep("0"))
+        runtime.tick()
+        XCTAssertEqual(try keys(), ["TabL": true, "TabPlayer": false], "and back")
+    }
+
     /// A one-digit display bound to the equalizer switch is its key (Sony TC-RX80's EQUALIZER: out,
     /// latched, held): it shows frame 0 with the EQ off and 1 with it on, and a click on it switches it.
     @MainActor func testAnEqualizerKeyDrawnAsADigitFollowsTheSwitch() throws {
