@@ -19,6 +19,7 @@ extension AIMPSkinAIMP3 {
             // The windows' names first, as an AIMP 4 index reads them: their keys show and hide them.
             for (companion, _) in companions {
                 names.items.insert(companion.name)
+                names.forms.insert(companion.name)
                 if !companion.initiallyVisible { hidden.insert(companion.name) }
             }
             func gather(_ item: Shaped) {

@@ -106,6 +106,9 @@ struct AIMPSkinIndex: Sendable {
         /// Every form's items, and the companions: a companion's switches read and set the main
         /// form's, and the reverse.
         var items: Set<String> = []
+        /// The companion forms' names (the main form is `AIMPFormRole.mainForm`): their `Active` is
+        /// whether their window is the key one (`AIMPSkinSource.formActive`).
+        var forms: Set<String> = []
         var providers: [String: AIMPProviderClass] = [:]
     }
     /// `Schema.xml`'s `<variables>`: names every script of the skin reads and writes (the GX-77
@@ -268,6 +271,7 @@ struct AIMPSkinIndex: Sendable {
         hiddenItems = hidden
         for companion in companions {
             self.names.items.insert(companion.name)
+            self.names.forms.insert(companion.name)
             self.companions.insert(companion.name)
             if !companion.initiallyVisible { hiddenItems.insert(companion.name) }
         }

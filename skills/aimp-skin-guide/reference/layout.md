@@ -639,7 +639,12 @@ black search box light grey in the light scheme, and M5's search boxes light gre
 three were black). `FindResource` of AIMP's own `AlbumArt.…` colours (AIMP 6) is nil, as in AIMP
 5.40: Soot's colour bar stays plain. `IsActive` of an item the window's last frame did not draw
 reads 0 (where the window has no pointer, the probe's, its visibility): Soot's compact deck shows
-no sort key for the all-in-one playlist it is not showing.
+no sort key for the all-in-one playlist it is not showing. A form's `Active` (the main form's
+or a companion's) is whether its window is the key one (`AIMPSkinHostState.keyForm`): AIMP 5.40
+draws GrooveM2's caption orange while its main window is active and FLAT DARK's blue frame only
+round the active window. With no window to go by (the probe, the render sweep) the main form is
+the active one, as AIMP opens; as the skin loads none is yet, so a script bound to it runs again
+as the main window comes forward (Analogue's playlist placement, ad-repo/nullplayer#1121).
 
 ## Not yet
 

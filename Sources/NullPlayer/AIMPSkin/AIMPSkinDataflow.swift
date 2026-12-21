@@ -304,6 +304,7 @@ struct AIMPSkinDataflow {
             }
         case .animatorFrame(let name, let otherwise):
             return state.animation[name].frame.map(Double.init) ?? value(otherwise, depth: depth)
+        case .formActive(let form): return host.keyForm == form ? 1 : 0
         case .item(let name):
             return itemValue(name, depth: depth)
         case .value(let constant): return constant

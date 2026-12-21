@@ -35,9 +35,23 @@ final class AIMPSkinRuntime {
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
         AIMPSkinHostState(player: player, feedback: feedback, playlistMatches: playlistMatches, places: places,
-                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)),
+                          maximized: Set(views.filter(\.sizing.isMaximized).map(\.scriptName)), keyForm: keyForm,
                           monitors: Dictionary(views.compactMap { view in view.scriptMonitor.map { (view.scriptName, $0) } },
                                                uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// The form whose window is the key one; with no window at all (the probe), the main form's.
+    private var keyForm: String? {
+        let windowed = views.filter { $0.window != nil }
+        guard !windowed.isEmpty else { return AIMPFormRole.mainForm }
+        return windowed.first { $0.window?.isKeyWindow == true }?.scriptName
+    }
+
+    /// A window of the skin came to the front or left it: a form's `Active` moved, which scripts
+    /// and bindings read (#1121), so every window measures and draws again.
+    func keyWindowChanged() {
+        views.forEach { $0.invalidateContent() }
+        scheduleTick()
     }
 
     /// Where each form's window is, by form name, as the scripts read it.

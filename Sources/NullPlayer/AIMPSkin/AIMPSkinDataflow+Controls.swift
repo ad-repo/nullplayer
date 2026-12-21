@@ -191,7 +191,7 @@ extension AIMPSkinDataflow {
         case .player(.playlistSize), .table(.size): return AIMPSkinFormat.size(value)
         case .text(let text): return text
         case .searchBox: return nil
-        case .page, .pointerOver, .animatorFrame, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName, .lyrics,
+        case .page, .pointerOver, .animatorFrame, .formActive, .item, .docked, .value, .player, .playlistScrolls, .table(.count), .playlistName, .lyrics,
              .libraryScanning, .visualizationOn, .commutator, .concatenator, .counter, .equalizerBand:
             return nil
         }
