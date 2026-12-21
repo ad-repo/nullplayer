@@ -28,6 +28,14 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(try archive.entry("PLAYBTN_skin.bmp").map { try archive.payload($0) }, Data([7]))
     }
 
+    func testBlankHeaderNameKeepsMainINICredits() throws {
+        let archive = try AIMPSkinArchive.read(Self.package(version: 2, name: "   ", author: "Jane",
+                                                            entries: [("main.ini", Self.ini("[FILE]\nSkinName=Red\nAuthor=Tarik\n"))]))
+
+        XCTAssertEqual(archive.name, "Red")
+        XCTAssertEqual(archive.author, "Tarik")
+    }
+
     func testOtherVersionsAndShortBodiesAreRefused() throws {
         var unknown = Self.package(version: 3, entries: [])
         unknown[4] = 0x20

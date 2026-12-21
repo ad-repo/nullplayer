@@ -12,8 +12,9 @@ enum AIMPSkinAbout {
         return ClosureMenuItem(title: "About This Skin…") { show(archive) }
     }
 
-    /// The previews measured are a few hundred pixels wide; a wider one is scaled down to this.
+    /// The previews measured are a few hundred pixels wide; a larger one is scaled down to fit this box.
     private static let previewWidth: CGFloat = 360
+    private static let previewHeight: CGFloat = 360
 
     /// The alert's body: who made it, then what they wrote about it.
     private static func text(_ archive: AIMPSkinArchive) -> String {
@@ -26,13 +27,20 @@ enum AIMPSkinAbout {
         let alert = NSAlert()
         alert.messageText = archive.name.isEmpty ? "About This Skin" : archive.name
         alert.informativeText = text(archive)
-        if let data = archive.preview, let image = NSImage(data: data), image.size.width > 0 {
-            let scale = min(1, previewWidth / image.size.width)
-            let view = NSImageView(frame: NSRect(x: 0, y: 0, width: image.size.width * scale, height: image.size.height * scale))
-            view.image = image
-            view.imageScaling = .scaleProportionallyDown
-            alert.accessoryView = view
-        }
+        if let view = previewView(archive.preview) { alert.accessoryView = view }
         alert.runModal()
+    }
+
+    /// The preview as a view, or nil when it is not a bitmap within the skin's pixel budget
+    /// (`AIMPSkinPolicy.decodedPixels`, checked on the header before any pixel is decoded).
+    @MainActor private static func previewView(_ data: Data?) -> NSView? {
+        guard let data, let header = try? AIMPSkinBitmap.header(data, name: "preview.bmp"),
+              header.width * header.height <= AIMPSkinPolicy.decodedPixels,
+              let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        let scale = min(1, previewWidth / image.size.width, previewHeight / image.size.height)
+        let view = NSImageView(frame: NSRect(x: 0, y: 0, width: image.size.width * scale, height: image.size.height * scale))
+        view.image = image
+        view.imageScaling = .scaleProportionallyDown
+        return view
     }
 }

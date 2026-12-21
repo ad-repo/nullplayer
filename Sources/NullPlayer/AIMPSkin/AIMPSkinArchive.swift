@@ -116,7 +116,8 @@ struct AIMPSkinArchive: Sendable {
         var table: [String: Entry] = [:]
         for entry in entries { Self.file(Entry(name: entry.name, location: .plain(entry.range)), in: &table) }
         try self.init(format: .acsp, meta: nil, entries: table, storage: storage, key: [], opened: storage.count)
-        if !header.name.isEmpty { (name, author) = (Self.credit(header.name), Self.credit(header.author)) }
+        let headerName = Self.credit(header.name)
+        if !headerName.isEmpty { (name, author) = (headerName, Self.credit(header.author)) }
     }
 
     /// Files `entry` by its lowercased name. A name met twice keeps its first entry, whichever
