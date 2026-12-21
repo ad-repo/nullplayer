@@ -1,4 +1,5 @@
 import AudioToolbox
+import CommonCrypto
 import XCTest
 @testable import NullPlayer
 
@@ -37,7 +38,7 @@ final class HLSAudioSourceTests: XCTestCase {
         XCTAssertEqual(playlist.targetDuration, 4)
         XCTAssertEqual(playlist.sequence, 1213280)
         XCTAssertFalse(playlist.ended)
-        XCTAssertEqual(playlist.segments.map(\.url.absoluteString), [
+        XCTAssertEqual(playlist.segments.map(\.resource.url.absoluteString), [
             "https://radio.example/accs3/fip_1213280.ts?id=radiofrance",
             "https://cdn.example/1213281.aac",
             "https://radio.example/live/seg-1213282.aac",
@@ -47,11 +48,77 @@ final class HLSAudioSourceTests: XCTestCase {
         XCTAssertEqual(playlist.segments[2].metadata, ["StreamTitle": "The Meters - Darling, Darling, Darling"])
     }
 
-    func testFMP4AndEncryptedPlaylistsAreRefused() {
-        let fmp4 = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\na.m4s"
-        let encrypted = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:4,\na.ts"
-        XCTAssertThrowsError(try HLSPlaylist(media: fmp4, base: base)) { XCTAssertTrue($0 is HLSPlaylist.Unsupported) }
-        XCTAssertThrowsError(try HLSPlaylist(media: encrypted, base: base)) { XCTAssertTrue($0 is HLSPlaylist.Unsupported) }
+    func testAES128KeysAndFMP4InitSectionsApplyToTheSegmentsAfterThem() throws {
+        let media = """
+        #EXTM3U
+        #EXT-X-TARGETDURATION:4
+        #EXT-X-MEDIA-SEQUENCE:258
+        #EXT-X-MAP:URI="init.mp4",BYTERANGE="616@0"
+        #EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k?a=1,b=2"
+        #EXTINF:4,
+        #EXT-X-BYTERANGE:1000@616
+        main.mp4
+        #EXT-X-KEY:METHOD=AES-128,URI="k2",IV=0x0102
+        #EXTINF:4,
+        #EXT-X-BYTERANGE:500
+        main.mp4
+        #EXT-X-KEY:METHOD=NONE
+        #EXTINF:4,
+        clear.m4s
+        #EXT-X-ENDLIST
+        """
+        let playlist = try HLSPlaylist(media: media, base: base)
+        XCTAssertTrue(playlist.ended)
+        XCTAssertEqual(playlist.segments.map(\.sequence), [258, 259, 260])
+        XCTAssertEqual(playlist.segments.map(\.resource.range), [616..<1616, 1616..<2116, nil],
+                       "a BYTERANGE without an offset continues the last range of that file")
+        XCTAssertEqual(playlist.segments[0].map, HLSResource(url: URL(string: "https://radio.example/live/init.mp4")!, range: 0..<616))
+        XCTAssertEqual(playlist.segments[0].key?.url.absoluteString, "https://keys.example/k?a=1,b=2", "a quoted URI keeps its commas")
+        XCTAssertEqual(playlist.segments[0].key?.iv, [UInt8](repeating: 0, count: 14) + [0x01, 0x02], "no IV: the sequence number (258)")
+        XCTAssertEqual(playlist.segments[1].key?.iv, [UInt8](repeating: 0, count: 14) + [0x01, 0x02])
+        XCTAssertEqual(playlist.segments[1].key?.url.absoluteString, "https://radio.example/live/k2")
+        XCTAssertNil(playlist.segments[2].key)
+    }
+
+    func testSampleAESIsRefused() {
+        let fairPlay = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\"\n#EXTINF:4,\na.ts"
+        XCTAssertThrowsError(try HLSPlaylist(media: fairPlay, base: base)) { XCTAssertTrue($0 is HLSPlaylist.Unsupported) }
+    }
+
+    func testAnAES128SegmentDecrypts() throws {
+        let key = [UInt8](0..<16), iv = HLSPlaylist.ivBytes(7), clear = [UInt8]((0..<100).map { UInt8($0) })
+        var sealed = [UInt8](repeating: 0, count: 128)
+        var written = 0
+        XCTAssertEqual(CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+                               key, 16, iv, clear, clear.count, &sealed, sealed.count, &written), Int32(kCCSuccess))
+        XCTAssertEqual(try HLSSegment.decryptAES128(Array(sealed.prefix(written)), key: key, iv: iv), clear)
+        XCTAssertThrowsError(try HLSSegment.decryptAES128(Array(sealed.prefix(written)), key: [1, 2], iv: iv))
+    }
+
+    func testAnFMP4FragmentBecomesADTSFrames() throws {
+        // AAC-LC, 44.1 kHz (index 4), stereo: AudioSpecificConfig 0x12 0x10.
+        let track = try HLSFragmentedMP4.audioTrack(inInit: initSection(trackID: 2, audioSpecificConfig: [0x12, 0x10]))
+        XCTAssertEqual(track, .init(trackID: 2, profile: 1, frequencyIndex: 4, channelConfiguration: 2))
+
+        let samples: [[UInt8]] = [[0xA1, 0xA2, 0xA3], [0xB1, 0xB2]]
+        let frames = HLSFragmentedMP4.adtsFrames(inFragment: fragment(trackID: 2, samples: samples), track: track)
+        let header0 = HLSFragmentedMP4.adtsHeader(track, payloadSize: 3)
+        XCTAssertEqual(frames, header0 + samples[0] + HLSFragmentedMP4.adtsHeader(track, payloadSize: 2) + samples[1])
+        XCTAssertEqual(header0, [0xFF, 0xF1, 0x50, 0x80, 0x01, 0x5F, 0xFC], "LC, 44.1 kHz, 2 ch, 10 bytes")
+        XCTAssertEqual(HLSFragmentedMP4.adtsFrames(inFragment: fragment(trackID: 9, samples: samples), track: track), [],
+                       "another track's samples are left out")
+    }
+
+    func testHEAACPlaysAsItsCoreAndOtherCodecsAreRefused() throws {
+        // HE-AAC (object type 5), core 24 kHz (index 6), stereo, SBR at 48 kHz (index 3), core LC.
+        let heAAC: [UInt8] = [0x2B, 0x11, 0x88, 0x00]
+        XCTAssertEqual(HLSFragmentedMP4.adtsTrack(trackID: 1, audioSpecificConfig: heAAC),
+                       .init(trackID: 1, profile: 1, frequencyIndex: 6, channelConfiguration: 2))
+        XCTAssertNil(HLSFragmentedMP4.adtsTrack(trackID: 1, audioSpecificConfig: [0xF8, 0x00]), "object type 31 escapes")
+        var ec3 = initSection(trackID: 1, audioSpecificConfig: [0x12, 0x10])
+        let mp4a = ec3.indices.first { ec3[$0..<$0 + 4].elementsEqual("mp4a".utf8) }!
+        ec3.replaceSubrange(mp4a..<mp4a + 4, with: Array("ec-3".utf8))
+        XCTAssertThrowsError(try HLSFragmentedMP4.audioTrack(inInit: ec3)) { XCTAssertTrue($0 is HLSPlaylist.Unsupported) }
     }
 
     func testPackedAudioLosesItsID3TagAndKeepsItsTitle() {
@@ -100,6 +167,41 @@ final class HLSAudioSourceTests: XCTestCase {
     }
 
     // MARK: - Builders
+
+    private func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+        be(payload.count + 8, 4) + Array(type.utf8) + payload
+    }
+
+    private func be(_ value: Int, _ size: Int) -> [UInt8] {
+        (0..<size).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+    }
+
+    /// moov › trak (tkhd, mdia › hdlr `soun`, minf › stbl › stsd › mp4a › esds).
+    private func initSection(trackID: Int, audioSpecificConfig: [UInt8]) -> [UInt8] {
+        let decoderSpecific = [UInt8(5), UInt8(audioSpecificConfig.count)] + audioSpecificConfig
+        let decoderConfig = [UInt8(4), UInt8(13 + decoderSpecific.count), 0x40, 0x15] + [UInt8](repeating: 0, count: 11) + decoderSpecific
+        let esDescriptor = [UInt8(3), UInt8(3 + decoderConfig.count), 0, 1, 0] + decoderConfig
+        let esds = box("esds", [0, 0, 0, 0] + esDescriptor)
+        let mp4a = box("mp4a", [UInt8](repeating: 0, count: 6) + [0, 1] + [UInt8](repeating: 0, count: 8)
+                       + [0, 2, 0, 16, 0, 0, 0, 0] + be(44100 << 16, 4) + esds)
+        let stsd = box("stsd", [0, 0, 0, 0] + be(1, 4) + mp4a)
+        let hdlr = box("hdlr", [0, 0, 0, 0, 0, 0, 0, 0] + Array("soun".utf8) + [UInt8](repeating: 0, count: 13))
+        let mdia = box("mdia", hdlr + box("minf", box("stbl", stsd)))
+        let tkhd = box("tkhd", [0, 0, 0, 0] + [UInt8](repeating: 0, count: 8) + be(trackID, 4) + [UInt8](repeating: 0, count: 68))
+        return box("ftyp", Array("iso6".utf8) + [0, 0, 0, 0]) + box("moov", box("trak", tkhd + mdia))
+    }
+
+    /// moof › traf (tfhd default-base-is-moof, trun with data offset and sizes), then mdat.
+    private func fragment(trackID: Int, samples: [[UInt8]]) -> [UInt8] {
+        let tfhd = box("tfhd", [0, 0x02, 0, 0] + be(trackID, 4))
+        func moof(dataOffset: Int) -> [UInt8] {
+            let trun = box("trun", [0, 0, 0x02, 0x01] + be(samples.count, 4) + be(dataOffset, 4)
+                           + samples.flatMap { be($0.count, 4) })
+            return box("moof", box("mfhd", [0, 0, 0, 0, 0, 0, 0, 1]) + box("traf", tfhd + trun))
+        }
+        let size = moof(dataOffset: 0).count
+        return moof(dataOffset: size + 8) + box("mdat", samples.flatMap { $0 })
+    }
 
     /// An ID3v2.4 tag of UTF-8 text frames.
     private func id3(_ frames: [(String, String)]) -> [UInt8] {

@@ -128,7 +128,7 @@ resolves to its first stream. Playback then picks `HLSAudioSource` by the `.m3u8
 URL lacks `.m3u8` resolves to itself and plays as plain HTTP, which fails: a known gap, as on main.
 (Deciding resolution by extension instead would send a `.m3u8` station list to the HLS player.)
 
-### HLS Stations (`Audio/HLSAudioSource.swift`, `HLSPlaylist.swift`, `HLSSegment.swift`)
+### HLS Stations (`Audio/HLSAudioSource.swift`, `HLSPlaylist.swift`, `HLSSegment.swift`, `HLSFragmentedMP4.swift`)
 
 AudioStreaming has no HLS of its own, so `StreamingAudioPlayer.play(url:)` hands any remote `.m3u8`
 URL (`HLSAudioSource.handles`) to `AudioPlayer.play(source:entryId:format:)` with an
@@ -138,12 +138,26 @@ reconnect all apply unchanged. The entry id is the URL string, as `runWhenStarte
 - **Playlists:** a master playlist is followed to its highest `BANDWIDTH` variant (not
   `AVERAGE-BANDWIDTH`, which ends in the same text). The media playlist is reloaded every half
   target duration; playback starts three segments from the live edge and rejoins there after falling
-  out of the window (a long pause) or a renumbering. `#EXT-X-ENDLIST` ends the entry with EOF.
+  out of the window (a long pause) or a renumbering. A finished playlist (`#EXT-X-ENDLIST` or
+  `PLAYLIST-TYPE:VOD`) plays from its first segment and ends the entry with EOF.
+- **Byte ranges:** `#EXT-X-BYTERANGE` (and `BYTERANGE=` on `#EXT-X-MAP`) are fetched with a `Range`
+  header; a range with no offset continues the last range of the same file. A server that answers
+  200 with the whole file is cut locally.
 - **Segments:** packed audio (`.aac`, `.mp3`) loses its leading ID3 tags; MPEG-TS is demuxed to the
   payload of the first audio PES stream (stream ids `0xC0–0xDF`, ADTS AAC or MPEG audio), found by
   PES header so a segment without PAT/PMT still plays. The file type hint is sniffed from the first
-  frame header before AudioStreaming opens its file stream. fMP4 (`#EXT-X-MAP`) and encrypted
-  (`#EXT-X-KEY` other than `NONE`) playlists fail at once as `HLSPlaylist.Unsupported`.
+  frame header before AudioStreaming opens its file stream.
+- **fMP4 (CMAF):** AudioFileStream cannot read fragmented MP4, so `HLSFragmentedMP4` re-frames it:
+  the `#EXT-X-MAP` init section gives the `soun` track's id and its AudioSpecificConfig (`esds`), and
+  each `moof`/`mdat` sample of that track gets a 7-byte ADTS header. HE-AAC (object types 5 and 29)
+  is written as its AAC-LC core at the core rate; Core Audio's decoder finds the SBR layer and
+  decodes at the full rate (measured: an `aac_at` HE-AAC 48 kHz stream decodes to 48 kHz). Other
+  codecs (`ec-3`, `Opus`, `fLaC`) and CENC-encrypted tracks (`enca`) fail as
+  `HLSPlaylist.Unsupported`. ID3 in `emsg` boxes is not read; `#EXTINF` titles still are.
+- **AES-128:** each `#EXT-X-KEY` applies to the segments after it (`METHOD=NONE` clears it). The key
+  is fetched once per key URL, the IV is the tag's or the segment's media sequence number, and the
+  whole segment is decrypted (CBC, PKCS7) before unpacking. `SAMPLE-AES` (FairPlay DRM; only Apple's
+  players get its keys) fails as `HLSPlaylist.Unsupported`. An encrypted init section is not handled.
 - **Title attributes:** `title="…"` is matched as a whole attribute (at the start or after `,`/space),
   so a `subtitle="…"` does not stand for the title.
 - **Metadata:** a segment's ID3 `TIT2`/`TPE1` (packed audio, or a TS PES opening with `ID3`), else
@@ -540,6 +554,7 @@ Priority order:
 - [ ] Add a cleartext `http://` station (e.g. Icecast on a custom port) → it actually plays, not just buffers forever (ATS regression guard, #255 / #310 — no CFNetwork `-1022`; clock advances past `0:00`)
 - [ ] Metadata displays in marquee (ICY when present, Soma fallback when ICY absent)
 - [ ] HLS: a TS station (FIP, `https://stream.radiofrance.fr/fip/fip.m3u8?id=radiofrance`) and an ID3 packed-AAC one (`https://ais-sa1.streamon.fm/7000_48k.aac/playlist.m3u8`) play, the second showing its song titles; pause 40 s and resume keeps playing
+- [ ] HLS fMP4 and AES-128: Apple's fMP4 sample (`https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/a1/prog_index.m3u8`, byte ranges, VOD) plays from its start; for encrypted live streams, serve local ones — `ffmpeg -re -f lavfi -i sine=… -c:a aac -f hls -hls_enc 1 -hls_enc_key <hex> -hls_enc_key_url key.bin live.m3u8` gives TS + AES-128 (ffmpeg cannot encrypt fMP4: encrypt its `.m4s` with `openssl enc -aes-128-cbc` and add an `#EXT-X-KEY` after the `#EXT-X-MAP`), and `-c:a aac_at -profile:a 4 -hls_segment_type fmp4` gives HE-AAC fMP4
 - [ ] Per-song art: a station naming "Artist - Title" shows the song's cover in the Art window, and it changes with the song
 - [ ] Stop → no auto-reconnect; disconnect network → auto-reconnect attempts
 - [ ] Cast to Sonos, time resets to 0:00

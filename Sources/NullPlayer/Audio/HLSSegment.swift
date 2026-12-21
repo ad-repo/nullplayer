@@ -1,4 +1,5 @@
 import AudioToolbox
+import CommonCrypto
 import Foundation
 
 /// One downloaded segment's audio and metadata.
@@ -17,6 +18,17 @@ enum HLSSegment {
             start += size
         }
         return (Data(bytes[min(start, bytes.count)...]), metadata)
+    }
+
+    /// An AES-128 segment (CBC, PKCS7 padding) in the clear.
+    static func decryptAES128(_ data: [UInt8], key: [UInt8], iv: [UInt8]) throws -> [UInt8] {
+        guard key.count == kCCKeySizeAES128, iv.count == kCCBlockSizeAES128 else { throw URLError(.cannotDecodeContentData) }
+        var output = [UInt8](repeating: 0, count: data.count + kCCBlockSizeAES128)
+        var written = 0
+        let status = CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+                             key, key.count, iv, data, data.count, &output, output.count, &written)
+        guard status == kCCSuccess else { throw URLError(.cannotDecodeContentData) }
+        return Array(output.prefix(written))
     }
 
     /// AAC in ADTS frames unless the first frame header says MPEG audio (layer bits set).

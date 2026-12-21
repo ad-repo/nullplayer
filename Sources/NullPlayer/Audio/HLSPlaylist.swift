@@ -1,39 +1,141 @@
 import Foundation
 
+/// Where a segment, init section or key lives: a URL and, for a `BYTERANGE`, the bytes of it.
+struct HLSResource: Equatable {
+    let url: URL
+    var range: Range<Int>?
+}
+
 /// An HLS media playlist: its segments in order, and what a reload needs.
 struct HLSPlaylist {
     struct Unsupported: LocalizedError {
         let errorDescription: String?
     }
 
+    struct Segment {
+        let resource: HLSResource
+        let sequence: Int
+        let metadata: [String: String]?
+        /// AES-128: the key's URL and the IV (the playlist's, else the sequence number).
+        let key: (url: URL, iv: [UInt8])?
+        /// fMP4: the init section the segment's fragments need.
+        let map: HLSResource?
+    }
+
     var targetDuration: Double = 10
     var sequence = 0
     var ended = false
-    var segments: [(url: URL, metadata: [String: String]?)] = []
+    var segments: [Segment] = []
 
     init(media text: String, base: URL) throws {
         guard text.contains("#EXT-X-TARGETDURATION") else {
             throw URLError(.cannotParseResponse)
         }
-        if text.contains("#EXT-X-MAP") { throw Unsupported(errorDescription: "HLS fMP4 segments are not supported") }
-        if text.contains("#EXT-X-KEY"), !text.contains("METHOD=NONE") {
-            throw Unsupported(errorDescription: "Encrypted HLS streams are not supported")
-        }
         var metadata: [String: String]?
+        var key: (url: URL, iv: [UInt8]?)?
+        var map: HLSResource?
+        var byteRange: (length: Int, offset: Int?)?
+        var lastRange: (url: URL, end: Int)?  // a BYTERANGE with no offset continues the last one
         for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
             if let value = line.value(after: "#EXT-X-TARGETDURATION:") {
                 targetDuration = Double(value) ?? targetDuration
             } else if let value = line.value(after: "#EXT-X-MEDIA-SEQUENCE:") {
                 sequence = Int(value) ?? 0
-            } else if line.hasPrefix("#EXT-X-ENDLIST") {
+            } else if line.hasPrefix("#EXT-X-ENDLIST") || line == "#EXT-X-PLAYLIST-TYPE:VOD" {
                 ended = true
             } else if let value = line.value(after: "#EXTINF:") {
                 metadata = Self.metadata(inTitle: value)
+            } else if let value = line.value(after: "#EXT-X-KEY:") {
+                let attributes = Self.attributes(value)
+                switch attributes["METHOD"] {
+                case "NONE": key = nil
+                case "AES-128":
+                    guard let uri = attributes["URI"], let url = URL(string: uri, relativeTo: base)?.absoluteURL else {
+                        throw URLError(.cannotParseResponse)
+                    }
+                    key = (url, attributes["IV"].flatMap(Self.hexBytes))
+                default:
+                    // SAMPLE-AES is Apple's FairPlay DRM: only Apple's own players get its keys.
+                    throw Unsupported(errorDescription: "HLS \(attributes["METHOD"] ?? "") encryption is not supported")
+                }
+            } else if let value = line.value(after: "#EXT-X-MAP:") {
+                let attributes = Self.attributes(value)
+                guard let uri = attributes["URI"], let url = URL(string: uri, relativeTo: base)?.absoluteURL else {
+                    throw URLError(.cannotParseResponse)
+                }
+                let range = attributes["BYTERANGE"].flatMap(Self.byteRange)
+                map = HLSResource(url: url, range: range.map { ($0.offset ?? 0)..<($0.offset ?? 0) + $0.length })
+            } else if let value = line.value(after: "#EXT-X-BYTERANGE:") {
+                byteRange = Self.byteRange(value)
             } else if !line.isEmpty, !line.hasPrefix("#"), let url = URL(string: line, relativeTo: base)?.absoluteURL {
-                segments.append((url, metadata))
+                let range = byteRange.map { length, offset -> Range<Int> in
+                    let start = offset ?? lastRange.flatMap { $0.url == url ? $0.end : nil } ?? 0
+                    return start..<start + length
+                }
+                if let range { lastRange = (url, range.upperBound) }
+                let number = sequence + segments.count
+                segments.append(Segment(resource: HLSResource(url: url, range: range), sequence: number,
+                                        metadata: metadata, key: key.map { ($0.url, $0.iv ?? Self.ivBytes(number)) },
+                                        map: map))
                 metadata = nil
+                byteRange = nil
             }
         }
+    }
+
+    /// `<length>[@<offset>]`.
+    private static func byteRange(_ value: String) -> (length: Int, offset: Int?)? {
+        let parts = value.split(separator: "@")
+        guard let length = parts.first.flatMap({ Int($0) }) else { return nil }
+        return (length, parts.count > 1 ? Int(parts[1]) : nil)
+    }
+
+    /// The default AES-128 IV: the media sequence number, big-endian in 16 bytes.
+    static func ivBytes(_ sequence: Int) -> [UInt8] {
+        [UInt8](repeating: 0, count: 8) + (0..<8).reversed().map { UInt8(truncatingIfNeeded: UInt64(sequence) >> ($0 * 8)) }
+    }
+
+    private static func hexBytes(_ value: String) -> [UInt8]? {
+        var hex = value.lowercased()
+        guard hex.hasPrefix("0x") else { return nil }
+        hex.removeFirst(2)
+        hex = String(repeating: "0", count: max(0, 32 - hex.count)) + hex
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            bytes.append(byte)
+            index = next
+        }
+        return bytes.count == 16 ? bytes : nil
+    }
+
+    /// A tag's `NAME=value` list. Quoted values keep their commas and lose their quotes.
+    static func attributes(_ text: String) -> [String: String] {
+        var result: [String: String] = [:]
+        var name = "", value = "", inValue = false, quoted = false
+        func flush() {
+            if !name.isEmpty { result[name.trimmingCharacters(in: .whitespaces)] = value }
+            name = ""; value = ""; inValue = false
+        }
+        for character in text {
+            if quoted {
+                if character == "\"" { quoted = false } else { value.append(character) }
+            } else if character == "\"", inValue {
+                quoted = true
+            } else if character == "," {
+                flush()
+            } else if character == "=", !inValue {
+                inValue = true
+            } else if inValue {
+                value.append(character)
+            } else {
+                name.append(character)
+            }
+        }
+        flush()
+        return result
     }
 
     /// A master playlist's highest-bandwidth variant, or nil for a media playlist.
@@ -41,10 +143,8 @@ struct HLSPlaylist {
         var best: (bandwidth: Int, url: URL)?
         var pending: Int?
         for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) {
-            if let attributes = line.value(after: "#EXT-X-STREAM-INF:") {
-                // `AVERAGE-BANDWIDTH=` ends in `BANDWIDTH=` too, so match the whole attribute.
-                let bandwidth = attributes.split(separator: ",").first { $0.hasPrefix("BANDWIDTH=") }
-                pending = bandwidth.flatMap { Int($0.dropFirst("BANDWIDTH=".count)) } ?? 0
+            if let value = line.value(after: "#EXT-X-STREAM-INF:") {
+                pending = Self.attributes(value)["BANDWIDTH"].flatMap { Int($0) } ?? 0
             } else if let bandwidth = pending, !line.isEmpty, !line.hasPrefix("#") {
                 pending = nil
                 if let url = URL(string: line, relativeTo: base)?.absoluteURL, bandwidth > best?.bandwidth ?? -1 {
