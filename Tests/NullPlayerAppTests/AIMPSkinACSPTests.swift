@@ -235,19 +235,25 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertNil(clear)
     }
 
-    func testVersion2ListBodyIsSwitchSBKAndBKFallsBackToSwitchBK() throws {
+    func testVersion2ListBodyIsSwitchBKUnlessItIsASystemColour() throws {
         func playlist(_ widths: String) throws -> [String: String] {
             let text = "[SKIN_OBJS]\nPLAYBTN=0,0,10,10\n[SKIN_WIDTHS]\n" + widths
             let archive = try AIMPSkinArchive.read(Self.package(version: 2, entries: [("main.ini", Self.ini(text))]))
             return AIMPSkinAIMP2(documents: AIMPSkinDocuments(archive), ini: INIFile(text), images: [:]).settings().playlist
         }
         let withBody = try playlist("switch_Nrm=1\nswitch_SBK=2\nswitch_BK=-1\n")
-        XCTAssertEqual(withBody["BK"], "2", "the list's body is Switch_SBK")
+        XCTAssertEqual(withBody["BK"], "2", "a system-colour Switch_BK gives the body to Switch_SBK")
         XCTAssertEqual(withBody["SBK"], "2")
         XCTAssertEqual(withBody["Nrm"], "1")
         XCTAssertNil(withBody["Act"])
 
         XCTAssertEqual(try playlist("switch_BK=-1\n")["BK"], "-1", "no Switch_SBK: Switch_BK as before")
+
+        // Azenis 2 (#1170): a real `Switch_BK` is the body, `Switch_SBK` only the selected row.
+        let azenis = try playlist("switch_BK=2959912\nswitch_SBK=15694080\n")
+        XCTAssertEqual(azenis["BK"], "2959912", "the list's body is Switch_BK")
+        XCTAssertEqual(azenis["SBK"], "15694080")
+        XCTAssertEqual(try playlist("switch_BK=0\nswitch_SBK=4037118\n")["BK"], "0", "black is a colour")
     }
 
     func testVersion2ReadsItsOwnSectionsAndSpelling() throws {
@@ -285,6 +291,86 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertNotNil(skin.images["aimpslider1.img"], "the bands share the ninth's picture")
         XCTAssertEqual(skin.companions.map(\.name), ["EquaForm"], "version 2's equalizer is `Client`")
         XCTAssertNotNil(Self.controls(skin).values.first { if case .playlist = $0.kind { true } else { false } }, "the playlist docks under the player")
+    }
+
+    /// The tray control is the Mini Player (`TrayCtrl`, `[TC_PARENTS]` empty) and the strip over it
+    /// (`TrayInfo`, `INFO`), bound as AIMP 5.40's conversion of Azenis 2 binds them (#1170).
+    func testVersion2TrayControlIsTheMiniPlayer() throws {
+        let ini = Self.ini("""
+        [SKIN_OBJS]
+        PLAYBTN=0,0,10,10
+        trayplay=0,0,10,10
+        trayroll=10,0,20,10
+        trayvol=20,0,40,5
+        traytime=0,10,20,15
+        traysot=0,0,10,10
+        traykbps=10,0,25,5
+        trayseek=0,10,40,15
+        [PARENTS]
+        PLAYBTN=Main
+        [TC_PARENTS]
+        trayplay=
+        trayroll=
+        trayvol=
+        traytime=
+        traysot=INFO
+        traykbps=INFO
+        trayseek=INFO
+        """)
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 2, name: "V2", author: "", entries: [
+            ("main.ini", ini), ("MainClient_skin.bmp", Self.solid(width: 40, height: 20)),
+            ("PLAYBTN_skin.bmp", Self.solid(width: 30, height: 10)),
+            ("TrayCtrl_skin.bmp", Self.solid(width: 40, height: 20)), ("TrayInfo_skin.bmp", Self.solid(width: 40, height: 16)),
+            ("trayplay_skin.bmp", Self.solid(width: 40, height: 10)), ("trayroll_skin.bmp", Self.solid(width: 40, height: 10)),
+            ("traysot_skin.bmp", Self.solid(width: 30, height: 10)),
+        ]))
+
+        let mini = try XCTUnwrap(skin.miniPlayer, "the tray control is the Mini Player")
+        XCTAssertNil(mini.master)
+        XCTAssertFalse(mini.initiallyVisible)
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm), "the strip shows with it")
+        let info = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP2.miniPlayerInfoForm })
+        XCTAssertTrue(info.initiallyVisible, "shown with the Mini Player, not held back as a hidden form")
+        XCTAssertEqual(info.declaredPlacement?.side, .above)
+        XCTAssertEqual(info.declaredPlacement?.offset, -2, "2 px over the Mini Player")
+
+        let controls = Self.controls(skin)
+        XCTAssertEqual(controls["trayplay"]?.bindings["Action"]?.source, "acPlayerPlay")
+        XCTAssertEqual(controls["trayroll"]?.bindings["Action"]?.source, AIMPFormRole.miniPlayerForm)
+        XCTAssertEqual(controls["trayroll"]?.bindings["Action"]?.pin, "RestoreFromTray")
+        XCTAssertEqual(controls["trayvol"]?.bindings["Action"]?.source, "prvVolume")
+        XCTAssertEqual(controls["traytime"]?.bindings["DisplayValue"]?.pin, "TrackPosition")
+        XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop")
+        XCTAssertEqual(controls["traykbps"]?.bindings["DisplayValue"]?.pin, "Bitrate")
+        XCTAssertEqual(controls["trayseek"]?.className, "SeekBar")
+    }
+
+    /// Version 3's `[Parents]` `TCCTRL` and `TCINFO` are the Mini Player and its strip too, as AIMP 5.40's
+    /// conversions of EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
+    func testVersion3TrayPanelsAreTheMiniPlayer() throws {
+        let ini = Self.ini("""
+        [Parents]
+        PlayBtn=MAIN
+        trayplay=TCCTRL
+        traysot=TCINFO
+        [PlayBtn]
+        Bounds=0,0,10,10
+        [trayplay]
+        Bounds=0,0,10,10
+        [traysot]
+        Bounds=0,10,10,20
+        """)
+        let layout = Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 20)),
+            ("PlayBtn.bmp", Self.solid(width: 30, height: 10)), ("TrayCtrl.bmp", Self.solid(width: 40, height: 20)),
+            ("TrayInfo.bmp", Self.solid(width: 40, height: 16)),
+        ]))
+        XCTAssertNotNil(skin.miniPlayer)
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm))
+        let controls = Self.controls(skin)
+        XCTAssertEqual(controls["trayplay"]?.bindings["Action"]?.source, "acPlayerPlay", "a TCCTRL object is the Mini Player's")
+        XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop", "a TCINFO object is the strip's")
     }
 
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.

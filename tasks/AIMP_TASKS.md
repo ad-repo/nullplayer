@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **192**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **193**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,11 +13,20 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 192. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
+
+192. **An AIMP 2 deck cannot be sized: does AIMP 5.40 size it?** (ad-repo/nullplayer#1170, Azenis 2:
+    "Playlist doesn't appear to have any resize arrows"). NullPlayer sizes an AIMP 2 window only for a
+    version 3 `[File] FormDisableResizing=0` (20 of 124 version 3 skins; 98 leave it out, 6 set 1); the 41
+    version 2 skins never size (`AIMPSkinAIMP2.settings`). AIMP 5.40's own conversion of Azenis 2
+    (`AIMPOracle/prefix/.../Skins/Azenis 2 v1.3.acs5`) declares no `SizingHitTestAreaWidth` and locks only the
+    player panel's width (`Main` `AllowResizeByWidth=0`), so the files do not settle it. **Done when** AIMP
+    5.40 under Wine is seen sizing (or not) Azenis 2's window from its bottom edge, and NullPlayer does the
+    same. On the Wine shot list.
 
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
