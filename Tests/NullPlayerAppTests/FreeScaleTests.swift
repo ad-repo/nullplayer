@@ -74,6 +74,26 @@ final class FreeScaleTests: XCTestCase {
         XCTAssertEqual(manager.freeUIScale, 3)
     }
 
+    /// Nudging the grip at 100% snaps to 100%: nothing resizes, so nothing may be laid out again (that
+    /// would dock detached windows). A drag released on the level it snapped to is the same.
+    func testAFreeScaleEqualToTheLevelResizesNothing() {
+        useMode(.classic)
+        var resizes = 0
+        let observer = NotificationCenter.default.addObserver(forName: .doubleSizeDidChange, object: nil,
+                                                              queue: nil) { _ in resizes += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        manager.setFreeUIScale(1)
+        manager.uiScaleLevel = .p100
+        XCTAssertEqual(resizes, 0)
+        manager.setFreeUIScale(2)
+        XCTAssertEqual(resizes, 1)
+        manager.uiScaleLevel = .p200
+        XCTAssertEqual(resizes, 1)
+        XCTAssertNil(manager.freeUIScale)
+        manager.uiScaleLevel = .p100
+        XCTAssertEqual(resizes, 2)
+    }
+
     func testOnlyAPixelArtFamilyScalesFreely() {
         useMode(.wmp)
         manager.setFreeUIScale(1.37)

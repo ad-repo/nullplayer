@@ -62,6 +62,8 @@ struct AudionFaceScene {
     /// Smooth Pixel Art: the face's artwork is drawn from xBR-magnified copies, smoothly.
     /// Off for every render but the face window's, so the sweep harness measures the plain face.
     let smooth: Bool
+    /// `AudionFace.artworkPixels`.
+    let artworkPixels: Int
 
     /// `frame` is FaceKit's 60 Hz tick count; it drives the animation and the album marquee.
     init(face: AudionFace, host: AudionFaceHostState, interaction: AudionFaceInteractionState = .init(),
@@ -70,6 +72,7 @@ struct AudionFaceScene {
         height = face.base.height
         self.scale = scale
         self.smooth = smooth
+        artworkPixels = face.artworkPixels
         ops = Self.baseOps(face, host, frame: frame) + Self.buttonOps(face, host, interaction)
             + Self.digitOps(face, host) + Self.indicatorOps(face, host)
             + Self.maskOps(face, host) + Self.labelOps(face, host, frame: frame, scale: scale)

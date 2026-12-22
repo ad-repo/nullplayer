@@ -117,13 +117,78 @@ final class PixelArtUpscalerTests: XCTestCase {
     func testASpriteIsCutMagnifiedAndCached() throws {
         let sheet = image(10, 6) { x, _ in x < 5 ? (255, 0, 0) : (0, 0, 255) }
         let rect = CGRect(x: 5, y: 0, width: 5, height: 3)
-        let sprite = try XCTUnwrap(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 3))
+        let sprite = try XCTUnwrap(PixelArtSmoothing.magnifiedNow(sheet, rect: rect, devicePixelsPerPixel: 3))
         XCTAssertEqual(sprite.width, 20)
         XCTAssertEqual(sprite.height, 12)
         XCTAssertEqual(Set(pixels(sprite)).count, 1, "only the cut sprite's pixels, no neighbour bleed")
-        XCTAssertTrue(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 3) === sprite)
-        XCTAssertFalse(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 6) === sprite,
+        XCTAssertTrue(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 3) === sprite,
+                      "a draw finds it")
+        XCTAssertFalse(PixelArtSmoothing.magnifiedNow(sheet, rect: rect, devicePixelsPerPixel: 6) === sprite,
                        "another pass count is another entry")
+    }
+
+    /// Runs `ask`, which must ask for a copy not cached yet, and waits until every copy has landed.
+    private func landing(_ ask: () throws -> Void) rethrows {
+        let landed = expectation(forNotification: PixelArtSmoothing.didMagnifyNotification, object: nil)
+        try ask()
+        wait(for: [landed], timeout: 10)
+    }
+
+    /// A draw never waits for xBR: it gets nothing (and draws as authored), and is told when to draw again.
+    func testADrawIsAnsweredBeforeTheCopyIsMade() throws {
+        let sheet = image(40, 40) { x, y in x > y ? (255, 0, 0) : (0, 0, 255) }
+        landing {
+            XCTAssertNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
+            XCTAssertNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2), "asked for once more")
+        }
+        let small = try XCTUnwrap(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
+        XCTAssertEqual(small.width, 80)
+        XCTAssertEqual(pixels(small), pixels(try XCTUnwrap(PixelArtUpscaler.upscale(sheet, passes: 1))))
+
+        landing {
+            XCTAssertTrue(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 6) === small,
+                          "a resize into the next pass count keeps the copy it has meanwhile")
+        }
+        XCTAssertEqual(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 6)?.width, 320)
+    }
+
+    /// A view that drew without its copy draws again once the copy is there; no other does.
+    func testOnlyTheViewThatDrewWithoutACopyDrawsAgain() throws {
+        final class View: NSView {
+            var sheet: CGImage?
+            var drawn = 0
+            override func draw(_ dirtyRect: NSRect) {
+                drawn += 1
+                if let sheet { _ = PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2) }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 20, height: 10), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let asking = View(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+        let other = View(frame: NSRect(x: 10, y: 0, width: 10, height: 10))
+        asking.sheet = image(30, 30) { x, y in x > y ? (0, 255, 0) : (0, 0, 0) }
+        [asking, other].forEach { window.contentView?.addSubview($0) }
+        landing { [asking, other].forEach { $0.display() } }
+        window.displayIfNeeded()
+        XCTAssertEqual([asking.drawn, other.drawn], [2, 1])
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        window.displayIfNeeded()
+        XCTAssertEqual([asking.drawn, other.drawn], [2, 1], "it found the copy, and asked for nothing more")
+    }
+
+    /// What is drawn together fits the cache at every pass count at once; otherwise each redraw would
+    /// evict, and so magnify again, what the last one drew. The face with the most artwork in Panic's
+    /// archive (Escher∆) has about 5.2 million pixels, 1.3 GB at 8x.
+    func testArtworkDrawnTogetherFitsTheCache() {
+        for setPixels in [250_000, 700_000, 2_000_000, 5_200_000, 40_000_000] {
+            let used = Set([2, 4, 6].map {
+                PixelArtSmoothing.passes(for: $0, width: 345, height: 423, setPixels: setPixels)
+            }).subtracting([0])
+            XCTAssertLessThanOrEqual(used.reduce(0) { $0 + (setPixels * 4) << (2 * $1) }, 256 << 20, "\(setPixels)")
+        }
+        XCTAssertEqual(PixelArtSmoothing.passes(for: 6, width: 345, height: 423, setPixels: 700_000), 3)
+        XCTAssertEqual(PixelArtSmoothing.passes(for: 6, width: 345, height: 423, setPixels: 5_200_000), 1)
     }
 
     /// `SkinRenderer` keys a sheet's sprites by the bitmap its `NSImage` hands back, so that must be
@@ -175,9 +240,9 @@ final class PixelArtUpscalerTests: XCTestCase {
                 NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
                 context.scaleBy(x: 3, y: 3)
                 if white {
-                    renderer.drawSkinTextWhite("AAA", at: .zero, in: context)
+                    renderer.drawSkinTextWhite("A", at: .zero, in: context)
                 } else {
-                    renderer.drawSkinText("AAA", at: .zero, in: context)
+                    renderer.drawSkinText("A", at: .zero, in: context)
                 }
             }
             return out
@@ -185,6 +250,9 @@ final class PixelArtUpscalerTests: XCTestCase {
         func changed(white: Bool) throws -> Int {
             let plain = try drawn(white: white, smooth: false)
             XCTAssertTrue(plain.contains { $0 != 0 }, "the text drew")
+            try landing { XCTAssertEqual(try drawn(white: white, smooth: true), plain, "as authored until it is ready") }
+            // One glyph, so that none lands before the next is drawn. Another renderer, as a view that makes one per draw has: it must find the same copies, or
+            // every redraw would ask for new ones and be told to redraw again.
             return zip(plain, try drawn(white: white, smooth: true)).filter { $0 != $1 }.count
         }
         XCTAssertGreaterThan(try changed(white: false), 0, "green text is smoothed")

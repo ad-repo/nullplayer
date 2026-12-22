@@ -50,6 +50,50 @@ final class AudionFacePhase6Tests: XCTestCase {
         try step("a new scale", frame: 204, scale: 3, rects: [whole])
     }
 
+    /// Smooth Pixel Art: the face draws at once, as authored, and again once its copies are ready,
+    /// though the scene has not changed.
+    func testASmoothFaceDrawsAgainWhenItsArtworkIsReady() async throws {
+        let face = try await AudionFaceFuzzTests.everyElementFixture().load()
+        let canvas = AudionFaceCanvas()
+        let scene = AudionFaceScene(face: face, host: .init(), scale: 3, smooth: true)
+        let landed = expectation(forNotification: PixelArtSmoothing.didMagnifyNotification, object: nil)
+        XCTAssertEqual(canvas.draw(scene).rects.count, 1)
+        let plain = try XCTUnwrap(AudionFaceRenderer.render(AudionFaceScene(face: face, host: .init(), scale: 3)))
+        XCTAssertEqual(Self.bytes(try XCTUnwrap(canvas.image)), Self.bytes(plain), "as authored, not blurred")
+        await fulfillment(of: [landed], timeout: 10)
+        XCTAssertEqual(canvas.draw(scene).rects, [], "the ops are the same")
+        canvas.invalidate()
+        XCTAssertEqual(canvas.draw(scene).rects.count, 1)
+        XCTAssertEqual(Self.bytes(try XCTUnwrap(canvas.image)),
+                       Self.bytes(try XCTUnwrap(AudionFaceRenderer.render(scene))))
+    }
+
+    /// ⌥-drag scales the face, but an ⌥-press on a button is the button's.
+    @MainActor func testAnOptionPressOnAButtonPressesIt() async throws {
+        let face = try await AudionFaceFuzzTests.everyElementFixture().load()
+        let size = NSSize(width: face.base.width, height: face.base.height)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let view = AudionFaceMainView(frame: NSRect(origin: .zero, size: size))
+        window.contentView = view
+        view.face = face
+        var commands: [AudionFaceCommand] = []
+        view.onCommand = { commands.append($0) }
+        let rect = try XCTUnwrap(face.buttons[.play]?.rect)
+        // The fixture's buttons overlap: the topmost there takes the press.
+        let role = try XCTUnwrap(AudionFaceScene.button(atX: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
+                                                        face: face, host: view.host))
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: rect.x + rect.width / 2, y: face.base.height - rect.y - rect.height / 2),
+                modifierFlags: .option, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1))
+            if type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
+        }
+        XCTAssertEqual(commands, [.button(role)])
+    }
+
     func testALineIsRasterizedOnce() async throws {
         let face = try await AudionFaceFuzzTests.everyElementFixture().load()
         let line = try XCTUnwrap(face.album)

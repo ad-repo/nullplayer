@@ -21,8 +21,9 @@ class SkinRenderer {
     /// Scale factor for Retina displays (renders at 1x then scales)
     var scaleFactor: CGFloat = 2.0
 
-    /// Smooth Pixel Art: the skin's sprites are drawn from xBR-magnified copies (`PixelArtSmoothing`).
-    /// The owning view sets it from `PixelArtSmoothing.isActive`; off for any other render.
+    /// Smooth Pixel Art: the skin's sprites are drawn from xBR-magnified copies (`PixelArtSmoothing`),
+    /// or as authored until those are ready. Every view that draws classic chrome sets it from
+    /// `PixelArtSmoothing.isActive`, and so does `current`; off for a renderer that does not ask.
     var smoothPixelArt: Bool
 
     /// The skin's sprite sheets, and the white text sheet once cached (`whiteTextImage`): the only
@@ -38,11 +39,16 @@ class SkinRenderer {
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
     
-    /// Lazily creates and caches a white-tinted version of the skin's text image. Cached, it is one
-    /// of the sheets `smoothPixelArt` magnifies, as the text sheet it tints is.
+    private static var whiteTextImageKey: UInt8 = 0
+
+    /// Lazily creates and caches a white-tinted version of the skin's text image. Kept with the text
+    /// image, so every renderer of the skin shares one: a view that makes a renderer per draw would
+    /// otherwise hand `smoothPixelArt`, which magnifies this sheet too, a new one to magnify each draw.
     private var whiteTextImage: NSImage? {
-        if _whiteTextImage == nil {
-            _whiteTextImage = createWhiteTextImage()
+        if _whiteTextImage == nil, let text = skin.text {
+            _whiteTextImage = objc_getAssociatedObject(text, &Self.whiteTextImageKey) as? NSImage
+                ?? createWhiteTextImage()
+            objc_setAssociatedObject(text, &Self.whiteTextImageKey, _whiteTextImage, .OBJC_ASSOCIATION_RETAIN)
             _whiteTextImage.map { spriteSheets.insert(ObjectIdentifier($0)) }
         }
         return _whiteTextImage

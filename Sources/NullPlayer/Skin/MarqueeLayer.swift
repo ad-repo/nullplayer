@@ -329,7 +329,7 @@ class MarqueeLayer: CALayer {
             // Smooth Pixel Art: the glyph xBR-magnified on its own, drawn smoothly; else the glyph
             // straight from the sheet.
             let smoothGlyph = smooth
-                ? PixelArtSmoothing.magnified(skinCGImage, rect: charRect, devicePixelsPerPixel: scale) : nil
+                ? PixelArtSmoothing.magnifiedNow(skinCGImage, rect: charRect, devicePixelsPerPixel: scale) : nil
             let (image, source, interpolation): (NSImage, NSRect, NSImageInterpolation) = smoothGlyph.map {
                 (NSImage(cgImage: $0, size: charRect.size), .zero, .high)
             } ?? (skinImage, sourceRect, .none)

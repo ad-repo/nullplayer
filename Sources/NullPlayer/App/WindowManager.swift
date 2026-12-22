@@ -292,10 +292,12 @@ class WindowManager {
         uiScaleLevel = override.user
     }
 
-    /// The scale the windows are drawn at: `classicScaleMultiplier` once a change has been applied.
-    private var appliedUIScale: CGFloat = 1
+    private var appliedUIScaleLevel: UIScaleLevel = .p100
+    /// The free scale the windows are drawn at, over `appliedUIScaleLevel`; nil while they are drawn
+    /// at that level, as they always are in a family that does not `drawsPixelArt`.
+    private var appliedFreeUIScale: CGFloat?
     private var isApplyingUIScaleLevel = false
-    private var hasPendingUIScaleChange = false
+    private var pendingUIScaleLevel: UIScaleLevel?
     /// A `.wal` UI Size change the player was hidden for (B244/B245): on its next show it re-fits, these
     /// windows take its width and the scene is re-tiled. Nil when nothing is owed.
     private var windowsAwaitingPlayerShow: [NSWindow]?
@@ -5147,18 +5149,18 @@ class WindowManager {
     
     // MARK: - UI Size
 
-    /// Applies `classicScaleMultiplier` to the windows when they are drawn at another scale.
+    /// Applies the UI Size level, or the free scale over it, to the windows when they are drawn at another.
     /// `settle` pulls them back on screen afterwards; a live free-scale drag leaves that to its end.
     private func applyUIScaleLevelChangeIfNeeded(settle: Bool = true) {
         guard !isApplyingUIScaleLevel else {
-            hasPendingUIScaleChange = true
+            pendingUIScaleLevel = uiScaleLevel
             return
         }
 
         isApplyingUIScaleLevel = true
         defer {
             isApplyingUIScaleLevel = false
-            hasPendingUIScaleChange = false
+            pendingUIScaleLevel = nil
         }
 
         // Under Match Main Window Width NullPlayer's own windows open as wide as a `.wal` player
@@ -5180,15 +5182,26 @@ class WindowManager {
 
         var resizedWindows = false
         repeat {
-            hasPendingUIScaleChange = false
-            let targetScale = classicScaleMultiplier
-            guard targetScale != appliedUIScale else { continue }
+            pendingUIScaleLevel = nil
+            let targetLevel = uiScaleLevel
+            // Only a family that `drawsPixelArt` has a free scale: for every other one these are nil,
+            // and the levels alone decide.
+            let targetFreeScale = freeUIScale
+            guard targetLevel != appliedUIScaleLevel || targetFreeScale != appliedFreeUIScale else { continue }
 
-            applyDoubleSize(previousScale: appliedUIScale, targetScale: targetScale)
-            appliedUIScale = targetScale
+            let previousScale = appliedFreeUIScale ?? appliedUIScaleLevel.scaleFactor
+            let targetScale = targetFreeScale ?? targetLevel.scaleFactor
+            // A free scale taking over from the level it equals, or giving way to it (a drag snapped to
+            // that level), resizes nothing; `applyDoubleSize` would still re-dock detached windows.
+            let resizes = previousScale != targetScale || (appliedFreeUIScale == nil && targetFreeScale == nil)
+            if resizes { applyDoubleSize(previousScale: previousScale, targetScale: targetScale) }
+            appliedUIScaleLevel = targetLevel
+            appliedFreeUIScale = targetFreeScale
+            guard resizes else { continue }
             resizedWindows = true
             NotificationCenter.default.post(name: .doubleSizeDidChange, object: nil)
-        } while hasPendingUIScaleChange && classicScaleMultiplier != appliedUIScale
+        } while pendingUIScaleLevel != nil
+            && (uiScaleLevel != appliedUIScaleLevel || freeUIScale != appliedFreeUIScale)
 
         // Winamp Modern has no centre stack, and every window just changed size, so the tiling the
         // launch sweep produced no longer holds; lay it out again around the player (B56a). Gated
@@ -7772,15 +7785,16 @@ class WindowManager {
         // Compact Window also leaves the regular main hidden, so rebuild-time docking must not use
         // that inactive window as an anchor. Compact Mode hides every regular window, so derive its
         // frames from `regularWindowSnapshot`, which recorded detached state at entry.
-        // The windows are drawn at `classicScaleMultiplier` (the level, or a free scale), which is what
-        // gets collapsed; the target mode gets the user's level, not one a `.wal` skin asked for (B238),
-        // and never a free scale.
+        // The windows are drawn at `uiScaleLevel` (or, in a family that `drawsPixelArt`, a free scale),
+        // which is what gets collapsed; the target mode gets the user's level, not one a `.wal` skin
+        // asked for (B238), and never a free scale.
+        let drawnScaleLevel = uiScaleLevel
         let drawnScale = classicScaleMultiplier
         let restoreScaleLevel = userUIScaleLevel
         let preservedDetachedFrames = compactModeEnabled
             ? detachedWindowFrames(from: regularWindowSnapshot)
             : captureDetachedWindowFrames()
-        if drawnScale != 1 || freeUIScale != nil { uiScaleLevel = .p100 }
+        if drawnScaleLevel != .p100 || freeUIScale != nil { uiScaleLevel = .p100 }
 
         // Compact Mode hides the underlying regular window layout and restores it *asynchronously*
         // on exit. When in Compact Mode, derive the layout to rebuild from the pre-compact capture

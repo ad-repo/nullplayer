@@ -47,6 +47,9 @@ struct AudionFace {
     let faceInfo: [String]
     /// `about.png`, the author's credit art, any size. FaceKit ignores it; the info button shows it.
     let about: CGImage?
+    /// The pixels of every distinct image the face draws in some state (not `about` or `clickPlate`):
+    /// what Smooth Pixel Art would magnify in all.
+    let artworkPixels: Int
     /// Warnings only; a fatal finding is thrown instead of producing a face.
     let findings: [AudionFaceFinding]
 

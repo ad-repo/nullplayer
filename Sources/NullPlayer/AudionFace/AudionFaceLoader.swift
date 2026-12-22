@@ -72,7 +72,9 @@ enum AudionFaceLoader {
         }
         // Planned again over what decoded: a header that decodes to nothing is a missing file, as
         // FaceKit's `loadImage` treats it.
-        return Plan(document: document) { images[$0] }.face(document: document, base: base)
+        let artwork = images.filter { $0.key != "about.png" && $0.key != "window.png" }.values
+        return Plan(document: document) { images[$0] }
+            .face(document: document, base: base, artworkPixels: artwork.reduce(0) { $0 + $1.width * $1.height })
     }
 
     // MARK: - Walk
@@ -266,7 +268,7 @@ extension Plan where Asset == CGImage {
         return plate.makeImage()
     }
 
-    func face(document: AudionFaceDocument, base: CGImage) -> AudionFace {
+    func face(document: AudionFaceDocument, base: CGImage, artworkPixels: Int) -> AudionFace {
         var findings = document.findings + self.findings
         for (name, mask) in [("base-alpha.png", mask), ("inactive-alpha.png", inactiveMask)] {
             guard let mask, mask.width != base.width || mask.height != base.height else { continue }
@@ -292,6 +294,7 @@ extension Plan where Asset == CGImage {
             },
             faceInfo: document.faceInfo,
             about: about,
+            artworkPixels: artworkPixels,
             findings: findings)
     }
 }

@@ -23,6 +23,10 @@ final class AudionFaceCanvas {
     private enum Corner { case unknown, known((x: Int, y: Int)?) }
     private var corner = Corner.unknown
 
+    /// Makes the next `draw` render everything: the same ops now draw differently (their
+    /// magnified copies are ready).
+    func invalidate() { scene = nil }
+
     func draw(_ scene: AudionFaceScene) -> Change {
         let whole = AudionFaceRect(x: 0, y: 0, width: scene.width, height: scene.height)
         var rects = [whole]

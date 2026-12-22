@@ -21,7 +21,7 @@ final class AudionFaceMainView: NSView {
     /// bake into their alpha and drew a hard rim along its outer edge (#527).
     private let windowShadow = SkinWindowShadow()
     private var drag = SkinnedWindowDrag()
-    /// A free-scale drag in progress: ⌥-drag anywhere, or the grip at `solidCorner`.
+    /// A free-scale drag in progress: ⌥-drag where no control is, or the grip at `solidCorner`.
     private var scaleDrag: FreeScaleDrag?
     /// The resize cursor is showing: the pointer is over the grip, or a scale drag is on.
     private var cursorOnGrip = false
@@ -57,9 +57,17 @@ final class AudionFaceMainView: NSView {
         positionSlider.onClose = { [weak self] in self?.endScrub() }
         NotificationCenter.default.addObserver(self, selector: #selector(smoothPixelArtDidChange),
                                                name: PixelArtSmoothing.didChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(artworkDidMagnify),
+                                               name: PixelArtSmoothing.didMagnifyNotification, object: nil)
     }
 
     @objc private func smoothPixelArtDidChange() { redraw() }
+
+    @objc private func artworkDidMagnify() {
+        guard PixelArtSmoothing.isActive else { return }
+        canvas.invalidate()
+        redraw()
+    }
 
     required init?(coder: NSCoder) { nil }
 
@@ -254,9 +262,13 @@ final class AudionFaceMainView: NSView {
     private func isOnGrip(_ event: NSEvent) -> Bool {
         guard let corner = canvas.solidCorner(), let point = facePoint(event) else { return false }
         let size = Int(FreeScaleDrag.gripSize)
-        guard point.x > corner.x - size, point.x <= corner.x, point.y > corner.y - size, point.y <= corner.y
-        else { return false }
-        return button(at: event) == nil && timeDigit(at: event) == nil
+        return point.x > corner.x - size && point.x <= corner.x && point.y > corner.y - size && point.y <= corner.y
+            && !isOnControl(event)
+    }
+
+    /// Whether a press there is a button's or a time digit's, which a scale drag leaves to it.
+    private func isOnControl(_ event: NSEvent) -> Bool {
+        button(at: event) != nil || timeDigit(at: event) != nil
     }
 
     /// Shows the resize cursor while `onGrip`, and the arrow once it no longer is.
@@ -265,9 +277,9 @@ final class AudionFaceMainView: NSView {
         cursorOnGrip = onGrip
     }
 
-    /// Starts a free-scale drag for ⌥-drag anywhere on the face, or a press on the grip.
+    /// Starts a free-scale drag for an ⌥-press on the face where no control is, or a press on the grip.
     private func beginScaleDrag(_ event: NSEvent) -> Bool {
-        guard let window, event.modifierFlags.contains(.option) || isOnGrip(event) else { return false }
+        guard let window, (event.modifierFlags.contains(.option) && !isOnControl(event)) || isOnGrip(event) else { return false }
         scaleDrag = FreeScaleDrag(window: window)
         updateGripCursor(onGrip: true)
         return true

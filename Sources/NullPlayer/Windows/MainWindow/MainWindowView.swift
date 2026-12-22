@@ -965,16 +965,16 @@ class MainWindowView: NSView {
     }
     
     /// Get the original window size for hit testing (base skin dimensions)
+    private var originalWindowSize: NSSize {
+        return Skin.baseMainSize
+    }
+
     /// Whether `windowPoint` (window coordinates) is on the free-scale grip where no control is:
     /// `ResizableWindow` leaves a press there to this view (`excludesResize`), so the grip scales the
     /// UI instead of stretching the window.
     func isOnResizeGrip(windowPoint: NSPoint) -> Bool {
         let point = convertToOriginalCoordinates(convert(windowPoint, from: nil))
         return regionManager.hitTest(point: point, in: .main, windowSize: originalWindowSize) == .resizeGrip
-    }
-
-    private var originalWindowSize: NSSize {
-        return Skin.baseMainSize
     }
 
     /// Convert a skin-coordinate rect (top-left origin) to view coordinates (bottom-left origin),
