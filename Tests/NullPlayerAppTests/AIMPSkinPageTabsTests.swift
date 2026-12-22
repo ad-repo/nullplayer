@@ -6,7 +6,8 @@ import XCTest
 /// language strings), each its caption's width plus `TextOffsetsActive` either side, at its picture's
 /// height, the shown page's lit; a click on a tab shows its page.
 final class AIMPSkinPageTabsTests: XCTestCase {
-    @MainActor func testATabPerPageCaptionedByItsDisplayNameTheShownOneLitAndEachClickable() throws {
+    /// The skin: a `TabControl` over `Views`' three pages, `flip` the control's extra properties.
+    @MainActor private func tabSkin(flip: String = "") throws -> AIMPSkin {
         let page = { (name: String, caption: String) in
             #"<item class="LayoutContainer" name="\#(name)"><properties><property name="DisplayName" value="\#(caption)"/></properties></item>"#
         }
@@ -18,11 +19,16 @@ final class AIMPSkinPageTabsTests: XCTestCase {
             <items>\(page("Main", "@Lng:5;"))\(page("List", "Playlist"))\(page("Lib", "Music Library"))</items></item></items>
           <controls><control class="TabControl" name="Tabs"><properties><property name="Bindings">
             <link Source="Views" SourcePin="Pages" TargetPin="Action"/></property>
-            <property name="PlaceInfo" margins="10,0,0,0" Size="390,35"/>
+            <property name="PlaceInfo" margins="10,0,0,0" Size="390,35"/>\(flip)
             <property name="TabsOptions"><property name="Skin" value="Tab"/><property name="AutoSizeMaxWidth" value="200"/>
               <property name="TextOffsetsActive" value="16,16,16,16"/></property></properties></control></controls>
         </item></items></layout>
         """, entries: [], files: [("Tab.img", AIMPTestProject.picture(10, 70, frames: 2)), ("English.lng", lng)])
+        return skin
+    }
+
+    @MainActor func testATabPerPageCaptionedByItsDisplayNameTheShownOneLitAndEachClickable() throws {
+        let skin = try tabSkin()
         guard case .control(let control)? = skin.index.byName["Tabs"] else { return XCTFail("no tab control") }
         guard case .pageTabs(_, let group) = control.kind else { return XCTFail("not page tabs") }
         XCTAssertEqual(group, "Views")
@@ -48,5 +54,20 @@ final class AIMPSkinPageTabsTests: XCTestCase {
         let targets = frame.targets.filter { $0.name == "Tabs" }
         XCTAssertEqual(targets.map(\.kind), (0..<3).map { .page(group: "Views", step: AIMPSkinStep(String($0))) })
         XCTAssertEqual(targets.map(\.rect.width), widths)
+    }
+
+    /// A flipped control draws its tabs mirrored about its rect (`AIMPSkinPainter.mirrored`), so each
+    /// tab's click lies where it is drawn: page 0, drawn at the control's right end, clicks there.
+    @MainActor func testAFlippedControlsTabsClickWhereTheyAreDrawn() throws {
+        let skin = try tabSkin(flip: #"<property name="FlipHorizontally" value="True"/>"#)
+        var state = AIMPSkinState()
+        state.script["Views"].activePage = 1
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 400, height: 100), form: nil,
+                                                         host: AIMPSkinHostState(), state: state))
+        let targets = frame.targets.filter { $0.name == "Tabs" }
+        let first = try XCTUnwrap(targets.first { $0.kind == .page(group: "Views", step: AIMPSkinStep("0")) })
+        let last = try XCTUnwrap(targets.first { $0.kind == .page(group: "Views", step: AIMPSkinStep("2")) })
+        XCTAssertEqual(first.rect.maxX, 400, "page 0 is drawn at the control's right end")
+        XCTAssertLessThan(last.rect.maxX, first.rect.minX, "the last page is drawn left of the first")
     }
 }

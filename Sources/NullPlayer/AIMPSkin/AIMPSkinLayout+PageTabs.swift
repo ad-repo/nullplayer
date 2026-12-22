@@ -23,14 +23,19 @@ extension AIMPSkinLayout {
             } else {
                 let text = AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + (tabs.offsets.map { CGFloat($0.left + $0.right) } ?? 12)
                 let width = min(tabs.maxWidth ?? .greatestFiniteMagnitude, max(size.width, text.rounded(.up)))
-                box = CGRect(x: x, y: row.minY, width: width, height: min(size.height, row.height))
+                box = CGRect(x: x, y: row.minY, width: width, height: size.height)
                 x += width
             }
             pageTabs.append(AIMPSkinPageTab(rect: box, caption: caption, font: font, lit: i == shown))
         }
-        let cells = pageTabs.enumerated().flatMap { i, tab in
-            [AIMPSkinTarget(control: control.id, name: control.name ?? "", kind: .page(group: group, step: AIMPSkinStep(String(i))),
-                            rect: tab.rect.intersection(row))]
+        let cells = pageTabs.enumerated().compactMap { i, tab -> AIMPSkinTarget? in
+            // Only what the painter shows: clipped to the row and to the control (`inTabRow`).
+            var hit = tab.rect.intersection(row).intersection(rect)
+            guard !hit.isEmpty else { return nil }
+            // The painter mirrors the control about its rect (`mirrored`), so a tab lies where its reflection does.
+            if control.flipX { hit.origin.x = rect.minX + rect.maxX - hit.maxX }
+            if control.flipY { hit.origin.y = rect.minY + rect.maxY - hit.maxY }
+            return AIMPSkinTarget(control: control.id, name: control.name ?? "", kind: .page(group: group, step: AIMPSkinStep(String(i))), rect: hit)
         }
         return (.pageTabs(tabs, pageTabs), cells)
     }

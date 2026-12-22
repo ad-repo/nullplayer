@@ -201,6 +201,7 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(try color("FF006464"), 0xFF00_6464)
         XCTAssertEqual(try color("$FF7FFF06"), 0xFF7F_FF06)
         XCTAssertEqual(try color("AFA78D"), 0xFFAF_A78D, "six digits: RRGGBB, opaque")
+        XCTAssertEqual(try color("+12345"), 12345, "a leading sign is decimal, not hex")
         XCTAssertEqual(try color("255"), 255, "decimal, not 0x255")
         XCTAssertEqual(try color("1234567"), 1_234_567, "decimal")
         XCTAssertEqual(try color("nonsense"), 0)

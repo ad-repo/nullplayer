@@ -199,8 +199,9 @@ extension AIMPSkinScript {
                 // shows its swatches in them); anything else is decimal, as `255` is 255.
                 let s = text(0)
                 if s.hasPrefix("$") { return value(.number(Double(UInt32(s.dropFirst(), radix: 16) ?? 0))) }
-                if s.count == 8, let hex = UInt32(s, radix: 16) { return value(.number(Double(hex))) }
-                if s.count == 6, let hex = UInt32(s, radix: 16) { return value(.number(Double(0xFF00_0000 | hex))) }
+                // `UInt32(_:radix:)` takes a leading `+`, so the digits are checked first.
+                if s.count == 8, s.allSatisfy(\.isHexDigit), let hex = UInt32(s, radix: 16) { return value(.number(Double(hex))) }
+                if s.count == 6, s.allSatisfy(\.isHexDigit), let hex = UInt32(s, radix: 16) { return value(.number(Double(0xFF00_0000 | hex))) }
                 return value(.number(Double(s) ?? 0))
             // `ARGBToColor(A, R, G, B)`: the colour of those four bytes (FLAT DARK's track-info
             // opacity scripts rebuild a font's colour so, at the alpha their counter holds).
