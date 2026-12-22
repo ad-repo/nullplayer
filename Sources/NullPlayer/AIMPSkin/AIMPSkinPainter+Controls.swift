@@ -37,21 +37,25 @@ extension AIMPSkinPainter {
         let y = grown(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
+    /// Where a key's picture is drawn within `rect`: its centred glyph at the left when `glyphFirst`,
+    /// else its own size (`ownSizeRect`), else `rect`. A key's cover is drawn here too, so it lands
+    /// where its picture does.
+    static func keyPictureRect(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?,
+                               glyphFirst: Bool, in rect: CGRect) -> CGRect {
+        if glyphFirst, let image {
+            let size = image.frameSize
+            return CGRect(x: rect.minX, y: rect.midY - (size.height / 2).rounded(), width: size.width, height: size.height)
+        }
+        return ownSizeRect(control, key, image: image, in: rect) ?? rect
+    }
+
     /// A key, or a control drawn as one: its picture at `frame`, a panel's fill, its caption.
     func drawKey(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, frame: Int, caption: String,
                  glyphFirst: Bool, in rect: CGRect) {
         // A panel's `Color` fills it under its picture (Unsquareable's light theme: a #DDDDDD panel
         // over the whole customize window).
         if key.fill != nil { canvas.fill(rect, argb: argb(key.fill)) }
-        // `glyphFirst`: its centred glyph at its left (`AIMPSkinLayout.Look.key`).
-        if glyphFirst, let image {
-            let size = image.frameSize
-            paint(image, in: CGRect(x: rect.minX, y: rect.midY - (size.height / 2).rounded(), width: size.width, height: size.height), frame: frame)
-        } else if let own = Self.ownSizeRect(control, key, image: image, in: rect) {
-            paint(image, in: own, frame: frame)
-        } else {
-            paint(image, in: rect, frame: frame)
-        }
+        paint(image, in: Self.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect), frame: frame)
         guard key.showsText, !caption.isEmpty else { return }
         let text = control.text, font = self.font(text.font)
         // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays).

@@ -42,6 +42,10 @@ struct AIMPSkinDialect: Sendable, Equatable {
     /// Protoss's spectrum `16695823` is light blue in AIMP 5.40, not orange); ARGB in `.acs5`.
     /// `delphiColors` is the stricter one: it leaves `.acs4` out.
     var delphiFlatColors: Bool
+    /// A cover display naming neither its cover nor its mask frame takes AIMP 3's: cover 2, mask 3
+    /// shaping the artwork only, as AIMP 5.40's `.acs5` conversion of an `.acs3` skin writes them
+    /// (`AIMPSkinPainter.drawCoverArt`).
+    var aimp3CoverFrames: Bool
 
     /// `.acs4` and `.acs5`, and a project folder.
     static let modern = Self(delphiColors: false)
@@ -52,12 +56,12 @@ struct AIMPSkinDialect: Sendable, Equatable {
 
     init(delphiColors: Bool, sizesBySkinState: Bool = true, listKeepsRoom: Bool = true, playlistMinimum: CGFloat? = nil,
          controlsOutliveItems: Bool = false, windowWidthFixed: Bool = false, aimp5Equalizer: Bool = false,
-         placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false) {
+         placedFormsTakeDeckHeight: Bool = true, delphiFlatColors: Bool = false, aimp3CoverFrames: Bool = false) {
         (self.delphiColors, self.sizesBySkinState) = (delphiColors, sizesBySkinState)
         (self.listKeepsRoom, self.playlistMinimum) = (listKeepsRoom, playlistMinimum)
         (self.controlsOutliveItems, self.windowWidthFixed) = (controlsOutliveItems, windowWidthFixed)
         (self.aimp5Equalizer, self.placedFormsTakeDeckHeight) = (aimp5Equalizer, placedFormsTakeDeckHeight)
-        self.delphiFlatColors = delphiFlatColors
+        (self.delphiFlatColors, self.aimp3CoverFrames) = (delphiFlatColors, aimp3CoverFrames)
     }
 
     init(_ archive: AIMPSkinArchive) {
@@ -69,6 +73,6 @@ struct AIMPSkinDialect: Sendable, Equatable {
                   listKeepsRoom: !isAIMP3 && !isAIMP2, playlistMinimum: isAIMP2 ? Self.aimp2PlaylistMinimum : nil,
                   controlsOutliveItems: fromINI, windowWidthFixed: isAIMP2,
                   aimp5Equalizer: format == .acs5, placedFormsTakeDeckHeight: !isAIMP3,
-                  delphiFlatColors: isDelphiFlat)
+                  delphiFlatColors: isDelphiFlat, aimp3CoverFrames: format == .acs3)
     }
 }

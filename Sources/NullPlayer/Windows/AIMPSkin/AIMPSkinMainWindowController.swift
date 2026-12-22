@@ -555,10 +555,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The player now, with the playing track's artwork.
     private func currentPlayer() -> AIMPSkinPlayerSnapshot {
         engineHost.refreshPlaylist()
-        var player = engineHost.snapshot()
+        var player = engineHost.snapshot(coverArt: coverArt, waveform: waveform)
         player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
-        player.coverArt = coverArt
-        player.waveform = waveform
         if let lyrics {
             let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
             player.lyrics = lyrics.text

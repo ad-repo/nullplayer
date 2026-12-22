@@ -77,8 +77,12 @@ extension AIMPSkinDataflow {
         case .caption(let caption): return caption
         case .template(let template): return AIMPSkinTemplate.format(template, host: host)
         case .file(let template):
+            let link = control.bindings.links.first { $0.pin == "FileInfo" && $0.target == "DisplayValue" }
+            // Stopped, there is no playing file to describe: AIMP draws A4 Negative's
+            // `%IF(%E,%E,URL) · %H · …` line not at all, not "URL · · ·".
+            if link?.source == "prvPlayingFileInfo", host.player.playState == .stopped { return "" }
             let text = AIMPSkinTemplate.format(template, host: host)
-            guard let link = control.bindings.links.first(where: { $0.pin == "FileInfo" && $0.target == "DisplayValue" }) else { return text }
+            guard let link else { return text }
             return Self.shapedFileText(text, through: link)
         case .concatenation(let inputs, let template):
             if let source = control.bindings["DisplayValue"]?.source, state.script[source].expression != nil {

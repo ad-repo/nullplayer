@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### AIMP skins
+
+- **AIMP skins draw closer to AIMP 5.40.** A stopped deck shows no track, file details, cover art,
+  waveform or seek thumb, and Golden Lady's cover art and visualization show while a track plays;
+  AIMPshield's material plates, the gloss and frames of AIMP 3 skins' cover art, running lines that
+  fade at their ends and search hints in a skin's theme colour are drawn; DEFIX Hi-End's colour
+  picker picks the colour under the pointer (#1144).
+
 ## 1.0.0
 
 ### AIMP skins

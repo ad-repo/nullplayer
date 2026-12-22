@@ -95,9 +95,12 @@ extension AIMPSkinAIMP3.Shape {
             if peaks?.frame(0) == nil { bars.color = colour.map(AIMPSkinColor.argb(delphi:)) }
             return backed(bars)
         case .coverArt:
+            // Its own picture, not a backing: frame 0 with no artwork, and AIMP 3's cover frame over
+            // either (`Cover.aimp3Defaults`): Comfortable New AIO's triangle in its vignette box.
             var cover = Spec(name: name, placement: spec.placement)
             cover.type = .coverArt
-            return backed(cover)
+            cover.picture = spec.picture
+            return [cover]
         case .rating(let indent):
             // Bound as AIMP's conversion binds it: the playing file's mark, shown while the file can carry one.
             spec.type = .rating

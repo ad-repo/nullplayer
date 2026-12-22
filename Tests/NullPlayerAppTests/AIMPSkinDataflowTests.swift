@@ -65,6 +65,17 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
     }
 
+    /// `prvPlayerState.Action` as a value is on while a track plays or is paused, as AIMP 5.40 shows
+    /// Golden Lady's cover art and visualization displays bound to it (row 96).
+    func testPlayerStateActionIsOnWhileATrackIsLoaded() {
+        var host = AIMPSkinHostState()
+        XCTAssertEqual(host.pin("prvPlayerState", "Action"), 0, "stopped")
+        host.player.playState = .playing
+        XCTAssertEqual(host.pin("prvPlayerState", "Action"), 1, "playing")
+        host.player.playState = .paused
+        XCTAssertEqual(host.pin("prvPlayerState", "action"), 1, "paused, the pin in either case")
+    }
+
     /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.
     /// One reading another reads its text, and triggers on its inputs.
     func testConcatenatorTriggersOnItsInputs() throws {

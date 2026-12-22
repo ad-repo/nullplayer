@@ -33,7 +33,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         guard case .search("Quick search", _, _, let hint?)? = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#) else {
             return XCTFail("no hint in an empty SearchEdit")
         }
-        XCTAssertEqual(hint.color, 0xFF75_7167)
+        XCTAssertEqual(hint.color, .argb(0xFF75_7167))
         XCTAssertEqual(hint.alignment, .center)
     }
 
@@ -41,6 +41,17 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         guard case .search(nil, _, _, nil)? = try look(hintColour: #"<property name="HintTextColor" value="0"/>"#) else {
             return XCTFail("a hint drawn where the skin makes it transparent")
         }
+    }
+
+    /// A `HintTextColor` that is a resource is the resource's colour: AIMP 5.40 draws Bliss_AIO's
+    /// "Quick search" in `Skin.pfeSearch.HintTextColor`'s Light value (row 177).
+    func testAResourceHintColourIsTheResourcesColour() throws {
+        let skin = try AIMPCorpusSkin.load("Bliss_AIO.acs4")
+        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?) = box.kind else {
+            return XCTFail("no pfeSearch box with a hint")
+        }
+        XCTAssertEqual(declared.color, .resource("Skin.pfeSearch.HintTextColor"))
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()).visibleColor(declared.color), 0xFF7B_7B7B)
     }
 
     /// A skin's hint over its box is a commutator of the box's `Focused` and `Text` pins (Soot's

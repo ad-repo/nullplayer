@@ -191,13 +191,25 @@ enum AIMPControlClass: Sendable {
     }
 
     struct Cover: Sendable {
-        let coverFrame: Int?
+        var coverFrame: Int?
         let blur: Double?
         /// `MaskMode` 1 (`tmmApplyToContent`): the mask frame only shapes the artwork, and frame 0
         /// (the "no cover" picture) is not drawn over it: Web Player's CD case and GOM Audio's
         /// placeholder are gone once a cover shows in AIMP 5.40. 0 (`tmmApplyToAll`, the default)
         /// draws frame 0 over it (SL-1200's label ring).
         var maskOnly = false
+
+        /// A cover naming neither its cover nor its mask frame, read as AIMP 5.40's own `.acs5`
+        /// conversion of an `.acs3` skin writes it (`CoverFrame` 2, `MaskFrame` 3, `MaskMode` 1), for
+        /// the frames the picture has: a frame past its last would draw that last one.
+        func aimp3Defaults(frames: Int, mask: Int?) -> (cover: Self, mask: Int?) {
+            guard coverFrame == nil, mask == nil else { return (self, mask) }
+            var cover = self
+            if frames > 2 { cover.coverFrame = 2 }
+            guard frames > 3 else { return (cover, nil) }
+            cover.maskOnly = true
+            return (cover, 3)
+        }
     }
 
     /// A key, or a control drawn as one.

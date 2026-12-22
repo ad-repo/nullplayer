@@ -21,6 +21,14 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(try read("Mystery").key?.role, .picture)
         XCTAssertEqual(try read(nil).key?.role, .picture)
         XCTAssertEqual(try read("Panel", #"<property name="Color" value="-1"/>"#).key?.fill, .argb(0xFFFF_FFFF))
+        // A text display's, running line's and button's `CoverFrame` lies over it, as a panel's does
+        // (row 143); 0 is none, its cover being a frame past the one it rests on.
+        let covered = #"<property name="Skin" value="Line" CoverFrame="1"/>"#
+        for name in ["TextDisplay", "RunningLine", "Button", "Panel"] {
+            XCTAssertEqual(try read(name, covered).key?.coverFrame, 1, name)
+        }
+        XCTAssertNil(try read("RunningLine", #"<property name="Skin" value="Line" CoverFrame="0"/>"#).key?.coverFrame)
+        XCTAssertNil(try read("Switch", covered).key?.coverFrame, "a switch's frames are its states")
         guard case .slider(let vertical) = try read("SliderVertical"), vertical.isVertical, !vertical.isSeek else { return XCTFail() }
         guard case .slider(let seek) = try read("SeekBar"), seek.isSeek, !seek.isVertical else { return XCTFail() }
         guard case .selector = try read("SliderMasked") else { return XCTFail("the filmstrip is not a plain slider") }
