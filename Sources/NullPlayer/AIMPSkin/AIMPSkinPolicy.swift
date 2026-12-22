@@ -128,6 +128,10 @@ enum AIMPSkinDiagnosticCode: String, Sendable {
     case zipRejected = "AM0012"
     /// The documents and scripts a load reads hold more than `loadXMLNodes` together.
     case tooManyNodes = "AM0013"
+    /// AIMP 5's own conversion of an older skin, the copy AIMP writes into its profile when it opens
+    /// one (its main form an `<item class="Item">`, a schema no published skin uses): the original
+    /// skin is the one to import.
+    case aimpConversion = "AM0014"
 }
 
 /// One finding. A fatal one is thrown; warnings ride on the loaded skin.

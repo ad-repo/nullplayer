@@ -277,19 +277,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
-124. **AIMP's own `.acs5` conversions of older skins use a form schema NullPlayer does not read**
-    (seen 2026-12-13; captured 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/124`). AIMP 5.40 opens
-    EuphoriaLux v1.0.acs5 at 370x310 and Millenium v1.0.acs5 at 328x353, each with its playlist docked
-    under the deck; Nesu Mulih's at 1008x568; MMD3_Rainbow.acs5 at 381x216 with a 383x338 playlist and a
-    215x194 VisualizationFrame. NullPlayer opens them at 370x177, 328x140 (each deck alone, a 24- and
-    33-px playlist window beside it), 1008x1504, and MMD3's with no VisualizationFrame and a 381-px
-    playlist. The cause is the files' schema, not a sizing rule: AIMP's converter writes
-    `class="Item"`, `"Container"`, `"DockSite"` (with `AllowedForms`), `"Texture"`, `"Slider"`, `name`
-    and `bindings` as lower-case properties and lower-case alignments (`laclient`), which none of the
-    793 corpus skins uses (0 matches, 2026-12-22). These files exist only where AIMP itself converted
-    a skin. **Done when** the maintainer decides whether NullPlayer reads AIMP's converted files, and,
-    if so, they open as AIMP 5.40 opens them.
-
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a

@@ -332,7 +332,13 @@ enum AIMPSkinLoader {
         if let ini = archive.mainINI {
             generation = archive.format == .acsp ? .aimp2(ini) : .aimp3(ini)
         } else {
-            generation = .markup(try documents.throwing(AIMPFormRole.mainForm + ".xml", missing: "The skin has no AIMPMainForm.", documents.node))
+            let main = try documents.throwing(AIMPFormRole.mainForm + ".xml", missing: "The skin has no AIMPMainForm.", documents.node)
+            // AIMP's converted copy of an older skin: no published skin is written so, and NullPlayer
+            // reads the original instead (backlog row 124).
+            if main.tag == "item", main["class"] == "Item" {
+                throw AIMPSkinFinding(.aimpConversion, "This is AIMP's own converted copy of an older skin, from AIMP's profile folder. Import the original skin file instead.")
+            }
+            generation = .markup(main)
         }
 
         let strings = AIMPSkinLanguage.strings(in: documents, preferred: languages)

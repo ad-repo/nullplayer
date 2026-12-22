@@ -27,6 +27,7 @@ header checked), every `.lng` through `INIFile` (`INIFile+AIMP`).
 | `AM0011` | yes | a container this engine does not read: an `ACSP` version other than 2 or 3 (Dark Lagoon's scrambled `0x20`), or an unknown header kind |
 | `AM0012` | yes (import) | a `.zip` import past `SkinZipLimits.aimpSkins` (`SkinZipExtraction`; entries, total bytes, a ratio past 200:1 above 1 MiB), or a skin in it failing its CRC or size. A skin over the file limit in a zip is `AM0002`. A zip whose skins need more room than the skins folder's volume has free is refused before any is copied in (`AIMPSkinImportError.noRoom`, not a code) |
 | `AM0013` | yes | the documents and compiled scripts a load reads hold more than `loadXMLNodes` (4,000,000) XML nodes together, each within `xmlNodes` (Soot, the largest measured, reads about 65,000) |
+| `AM0014` | yes | the main form is an `<item class="Item">`: AIMP 5's own converted copy of an older skin, the one it writes into its profile folder (`Profile/Skins/<skin>.acs5`, the original kept as `.bak`). No published skin is written so (all 433 corpus main forms are a `<layout>`); the maintainer chose not to read these (2026-12-22, row 124): the message names the original as the file to import |
 
 ## Limits past loading
 
