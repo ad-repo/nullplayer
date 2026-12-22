@@ -97,7 +97,10 @@ class AuxiliarySurfaceView: NSView, WinampModernHostedSurface {
     private var dragStart: NSPoint?
     private var closePressed = false
 
-    var controlScale: CGFloat { WindowManager.shared.classicScaleMultiplier }
+    /// Hosted in a skin's window, the skin's scale; in its own, NullPlayer's.
+    var controlScale: CGFloat {
+        hostedContext == nil ? WindowManager.shared.classicScaleMultiplier : WindowManager.shared.playerScale
+    }
     var chrome: AuxiliaryWindowChrome { AuxiliaryWindowChrome(window: window, title: chromeTitle) }
     var textColor: NSColor { hostedStyle?.text ?? chrome.textColor }
     /// Where the controls go: inside the chrome, or the whole view when a skin hosts it.

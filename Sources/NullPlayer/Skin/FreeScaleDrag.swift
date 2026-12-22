@@ -44,7 +44,7 @@ struct FreeScaleDrag {
 
     init(window: NSWindow) {
         let wm = WindowManager.shared
-        self.init(scale: wm.classicScaleMultiplier, mouse: NSEvent.mouseLocation, frame: window.frame,
+        self.init(scale: wm.playerScale, mouse: NSEvent.mouseLocation, frame: window.frame,
                   family: wm.uiMode.controllerFamily)
     }
 

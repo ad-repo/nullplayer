@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### UI Size
+
+- **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,
+  Sonique or AIMP skin, sizes below 100% shrink the player and the skin's own windows, and NullPlayer's
+  playlist, library and visualization windows stay at 100%. Above 100% everything scales, as before.
+  Classic, Original and the cube scale everything at every size.
+
 ### AIMP skins
 
 - **New: AIMP skins.** NullPlayer opens AIMP 3, 4 and 5 skins (`.acs5`, `.acs4`, `.acs3`) and AIMP
