@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: none now. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -111,8 +111,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
         white (AIMP: black; its `T_white` page 0 is saved hidden at level 1, `T_black` level 0).
     (d) start on the lowest `AlignmentLevel` page (fits Unsquareable and Eclipse): 156 catalogue and
         11 gate renders change (Mayak, Pioneer, TASCAM, Aiwa decks); untriaged.
-    Next: measure how AIMP lays out two laClient siblings of different levels (LX-tix), then (a);
-    and settle the start-page rule on more skins with a saved-hidden page 0.
+    Their order is settled (#1168, 2026-12-22): clients go by level in a container (Soot's
+    transport row and title bar) and as written in a `LayoutSplitView` (AndroEvolution's panes), and
+    one showing no control takes no room (M5's fallback title). Next: measure why AIMP gives LX-tix's
+    level-1 `LayoutContainer10` no room beside the cover, then (a); and settle the start-page rule on
+    more skins with a saved-hidden page 0.
 9. **A form's own `Visibility` binding** (`Schema.xml`, 41 forms): bound to a counter it is read
    (A39); on a tab page (Romantik 304's playlist) or a commutator (Denon Classic Style's units) it is
    not: those windows follow their `Visible` keys only. AIMP's evidence (RealPlayer's EQ key
@@ -253,6 +256,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+190. **AndroEvolution's Mini Player restore key is titled "Main menu"** (ad-repo/nullplayer#1168,
+    2026-12-22). Its `cmpButtonRestore` runs `TrayControl.MinimizedToTray` (the deck comes back) and has
+    a `PopupMenu` of `pmMainMenu`, so its tooltip falls through to the menu's (`menuHints`, AIMP's
+    `pmMainMenu.h`). AIMP 5.40's `english.lng` has no hint string for a `TrayControl` restore pin (it
+    has `TCFixFloat` for `PinChildren` and `Form.*` for the main form's pins), so AIMP likely shows
+    "Main menu" too; not hovered under Wine (the screen was in use). **Done when** the key is hovered
+    in AIMP 5.40's Mini Player and NullPlayer's tooltip matches what it shows.
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a

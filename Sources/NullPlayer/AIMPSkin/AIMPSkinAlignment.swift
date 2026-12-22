@@ -147,11 +147,11 @@ enum AIMPSkinAlignment {
         return items.indices.sorted { key($0) < key($1) }
     }
 
-    /// Several `laClient` items share `rect`, side by side (one above another when `vertical`), in
-    /// `AlignmentLevel` order. Each takes its `Size`, else the larger of its `SizeMinimal` and
-    /// `minimums` (what it holds needs) along the axis, with its `AlignmentMargins`; those whose
-    /// `SizeMaximal` lets them grow split what is left evenly, a capped one's surplus going to the
-    /// rest (Office 2016's ribbon groups, Play Music AIO's header areas). The slots, in `items` order.
+    /// Several `laClient` items share `rect`, side by side (one above another when `vertical`), laid out
+    /// in the order given. Each takes its `Size`, else the larger of its `SizeMinimal` and `minimums`
+    /// (what it holds needs) along the axis, with its `AlignmentMargins`; those whose `SizeMaximal` lets
+    /// them grow split what is left evenly, a capped one's surplus going to the rest (Office 2016's
+    /// ribbon groups, Play Music AIO's header areas). The slots, in `items` order.
     static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, minimums: [CGFloat]? = nil,
                       gap: CGFloat) -> [CGRect] {
         let gaps = gap * CGFloat(max(0, items.count - 1))
@@ -176,11 +176,9 @@ enum AIMPSkinAlignment {
             }
             growing = growing.filter(grows)
         }
-        let levels = items.map(\.level)
-        let order = items.indices.sorted { (levels[$0], $0) < (levels[$1], $1) }
         var slots = [CGRect](repeating: .zero, count: items.count)
         var start = vertical ? rect.minY : rect.minX
-        for i in order {
+        for i in items.indices {
             slots[i] = vertical ? CGRect(x: rect.minX, y: start, width: rect.width, height: lengths[i])
                 : CGRect(x: start, y: rect.minY, width: lengths[i], height: rect.height)
             start += lengths[i] + gap
