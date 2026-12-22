@@ -508,7 +508,7 @@ extension WinampModernScriptRuntime {
             // The scale the layout is drawn at, which here is UI Size. Skins that fill the screen
             // size the layout to `viewport / getScale()` — Nitrous Audio's monitor mode, 1010's
             // party mode, ClassicPro's maximize — and answered 1 at 135% they opened 1.35× the screen.
-            return .float(Double(runtime.hooks.uiScaleQuery?() ?? 1))
+            return .float(Double(runtime.hooks.uiScaleQuery?(runtime.enclosingWindowID(of: call.object)) ?? 1))
         }
         table.add("setredraw", 1) { runtime, call in
             // A redraw hint (`widgetsManager` throttles its list while populating). The renderer

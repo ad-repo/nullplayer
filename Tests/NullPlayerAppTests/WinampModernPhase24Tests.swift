@@ -659,7 +659,7 @@ final class WinampModernPhase24Tests: XCTestCase {
         // writes use — its origin plus the client offset at UI Size. ClassicPro writes this straight
         // into its search-results window's `x`/`y`.
         runtime.containerOriginQuery = { _ in CGPoint(x: 1000, y: 200) }
-        runtime.hooks.uiScaleQuery = { 2 }
+        runtime.hooks.uiScaleQuery = { _ in 2 }
         XCTAssertEqual(try call("clienttoscreenx", on: child, 5), 1070)
         XCTAssertEqual(try call("clienttoscreeny", on: child, 5), 290)
         XCTAssertEqual(try call("screentoclientx", on: child, 1070), 5, "and it still round-trips")
