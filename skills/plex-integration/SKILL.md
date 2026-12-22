@@ -38,13 +38,19 @@ any server on the account, a friend's shared one (`owned` false) included. It tr
 remote, then relay connections and changes no state, and `connect(to:)` is built on it.
 `client(for:)` is the one to call: the connected client for the current server, else a
 `workingClient(for:)`. The Model Analysis Index (`../mcp-server/reference/model-analysis-index.md`)
-and a restored queue (`StreamingTrackResolver.resolveQueue`) reach every server through it.
+and a restored queue (`StreamingTrackResolver.resolveQueue`, and `resolve` for a track of another
+server being played) reach every server through it.
+
+At launch `PlexManager.serverListTask` finishes once `servers` is set, and `serverRefreshTask` only
+after the selected server has connected or failed to, 5 seconds or more for each address that does
+not answer. Await the first to reach a server by ID, the second to use `serverClient`.
 
 ### Many tracks by rating key
 
 `GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404
 when it has none of them (measured). `fetchTrackDetails(trackIDs:)` returns what is there, `[]` for
-that 404. `PlexServerClient.fetchTracksInBatches(ids:)` asks for a long list 100 at a time.
+that 404. `PlexServerClient.fetchTracksInBatches(ids:)` asks for a long list 100 at a time, and for a
+failed batch's tracks singly; one that times out is skipped, and two in a row end the pass.
 
 ### Music Library Rule For Radio
 

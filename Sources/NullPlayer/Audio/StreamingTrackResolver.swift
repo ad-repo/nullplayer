@@ -207,9 +207,9 @@ enum StreamingTrackResolver {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let serverId,
-               let server = PlexManager.shared.servers.first(where: { $0.id == serverId }),
-               let client = PlexServerClient(server: server, authToken: account.authToken) {
-                return client
+               let server = PlexManager.shared.servers.first(where: { $0.id == serverId }) {
+                // On whichever of its addresses answers, as `resolveQueue` reaches it.
+                return try? await PlexManager.shared.client(for: server)
             }
 
             if serverId == nil,

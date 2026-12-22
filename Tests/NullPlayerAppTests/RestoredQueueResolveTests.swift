@@ -31,15 +31,25 @@ final class RestoredQueueResolveTests: XCTestCase {
         }
     }
 
+    /// A track the server never answers for times out alone, and its neighbours are still asked for.
+    func testATrackThatTimesOutCostsOnlyItself() async {
+        let keys = (0..<150).map(String.init), silent: Set = ["3", "5", "99"]
+        let found = await PlexServerClient.fetchTracksInBatches(ids: keys) {
+            if !silent.isDisjoint(with: $0) { throw URLError(.timedOut) }
+            return $0.map(Self.plexTrack)
+        }
+        XCTAssertEqual(Set(found.keys), Set(keys).subtracting(silent))
+    }
+
     func testAnUnreachableServerEndsThePassAndKeepsWhatWasFound() async {
-        for error in [URLError(.cannotConnectToHost), URLError(.timedOut)] {
+        for (error, singles) in [(URLError(.cannotConnectToHost), 1), (URLError(.timedOut), 2)] {
             var requests = 0
             let found = await PlexServerClient.fetchTracksInBatches(ids: (0..<500).map(String.init)) {
                 requests += 1
                 if requests >= 2 { throw error }
                 return $0.map(Self.plexTrack)
             }
-            XCTAssertEqual(requests, 3, "the failed batch, then one of its tracks")
+            XCTAssertEqual(requests, 2 + singles, "\(error.code): the failed batch, then its first tracks")
             XCTAssertEqual(found.count, 100)
         }
     }

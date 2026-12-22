@@ -43,8 +43,9 @@ extension StreamingTrackResolver {
     /// The tracks behind `ratingKeys` on one Plex server (nil: the current one), by rating key.
     private static func fetchPlexTracks(_ ratingKeys: [String], serverId: String?) async -> [String: Track] {
         let manager = PlexManager.shared
-        // At launch the account's servers are listed, and one connected, in the background.
-        await manager.serverRefreshTask?.value
+        // At launch the account's servers are listed, and then the selected one connected, in the
+        // background. Only rows that name no server need that one.
+        await (serverId == nil ? manager.serverRefreshTask : manager.serverListTask)?.value
         guard let server = serverId == nil ? manager.currentServer : manager.servers.first(where: { $0.id == serverId }) else {
             NSLog("StreamingTrackResolver: the account has no Plex server for %d queued tracks", ratingKeys.count)
             return [:]

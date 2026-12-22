@@ -13,8 +13,8 @@ extension PlexServerClient {
 
     /// A batch that fails is asked for one track at a time, so a bad track, or a batch too heavy to
     /// answer in time, costs only itself. The pass ends when a single track finds the server out of
-    /// reach or the sign-in rejected, or when none of the batch's tracks gets an answer: each further
-    /// request would only fail the same way.
+    /// reach or the sign-in rejected, when two in a row time out, or when none of the batch's tracks
+    /// gets an answer: each further request would only fail the same way.
     static func fetchTracksInBatches(
         ids: [String],
         fetch: ([String]) async throws -> [PlexTrack]
@@ -35,11 +35,17 @@ extension PlexServerClient {
                     NSLog("PlexServerClient: %d tracks at once failed, asking one at a time: %@",
                           batch.count, error.localizedDescription.redactingSensitiveURLQueryItems)
                     var answered = false
+                    var lastTimedOut = false
                     for id in batch {
                         do {
                             try await add([id])
                             answered = true
-                        } catch where !failsEveryRequest(error) {}
+                            lastTimedOut = false
+                        } catch URLError.timedOut where !lastTimedOut {
+                            lastTimedOut = true  // one alone may be the track
+                        } catch where !failsEveryRequest(error) {
+                            lastTimedOut = false
+                        }
                     }
                     if !answered { throw error }
                 }
