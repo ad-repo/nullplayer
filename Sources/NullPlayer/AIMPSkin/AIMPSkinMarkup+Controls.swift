@@ -247,7 +247,7 @@ extension AIMPControlClass {
                                 peakLimits: props["PeakLimits"]?.reference,
                                 source: .init(props["Source"]?.reference))
         switch node["link"] {
-        case "PlaylistSearch"?: self = .search(.playlist); return
+        case "PlaylistSearch"?: self = .search(.playlist, textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference)); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return
         case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props, dialect: dialect)); return
         case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props, dialect: dialect)); return

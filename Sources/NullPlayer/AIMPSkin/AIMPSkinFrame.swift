@@ -1,15 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// A quick search box's look for the field typed into over it: its font, and how far in from its left
-/// edge its text starts (`AIMPSkinLayout.Look.search`).
-struct AIMPSkinSearchStyle: Sendable {
-    /// The indent of a box whose text is not pushed past its picture's margin, and the field's own inset.
-    static let minIndent: CGFloat = 4
-    let font: AIMPSkinFont
-    let indent: CGFloat
-}
-
 /// One drawn frame and what can be clicked on it.
 struct AIMPSkinFrame: Sendable {
     let image: CGImage
@@ -43,8 +34,8 @@ struct AIMPSkinFrame: Sendable {
     var mouseHandlers: [MouseHandlers] = []
     /// Each gauge's value this frame and how it eases toward it.
     var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
-    /// The quick search box's look, for the field the window types into over it.
-    var searchStyle: AIMPSkinSearchStyle?
+    /// The quick search box's font, for the field the window types into over it.
+    var searchFont: AIMPSkinFont?
     /// The items this layout hid (`AIMPSkinState.Script.autoHidden`), for the next frame's bindings.
     var autoHidden: Set<String> = []
     /// The visualization displays' rects, where an effects surface goes (`AIMPVisualMode.effects`).

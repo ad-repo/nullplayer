@@ -4,17 +4,20 @@ import XCTest
 /// An empty `SearchEdit` shows AIMP's "Quick search" hint in its `HintTextColor`, aligned as its
 /// `TextAlign` says (Urania, centred), and shows none where that colour is transparent (Soot, Liada).
 final class AIMPSkinSearchHintTests: XCTestCase {
-    private func look(hintColour: String, align: String = "taCenter", picture: Data? = nil, typed: String = "") throws -> AIMPSkinLayout.Look? {
+    /// `align` nil writes no `TextAlign`; `linked` writes the `.acs3` `<control link="PlaylistSearch">` instead of a `SearchEdit`.
+    private func look(hintColour: String, align: String? = "taCenter", picture: Data? = nil, typed: String = "", linked: Bool = false) throws -> AIMPSkinLayout.Look? {
+        let open = linked ? #"<control link="PlaylistSearch" name="Find">"# : #"<control class="SearchEdit" name="Find">"#
+        let alignXML = align.map { #"<property name="TextAlign" value="\#($0)"/>"# } ?? ""
         let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
             ("AIMPMainForm.xml", Data("""
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="300,300"/></properties>
               <controls>
-                <control class="SearchEdit" name="Find"><properties>
+                \(open)<properties>
                   <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
                   <property name="Font" value="Segoe UI,15395562,17,0"/>
                   \(hintColour)
-                  <property name="TextAlign" value="\(align)"/>
+                  \(alignXML)
                   <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
                   \(picture == nil ? "" : #"<property name="Skin" value="Box"/>"#)
                 </properties></control>
@@ -40,13 +43,17 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         XCTAssertEqual(hint.alignment, .center)
     }
 
-    /// The indent of a search box whose picture has `contentLeft` as its left content margin.
-    private func searchIndent(contentLeft: Int, align: String, typed: String = "") throws -> CGFloat? {
-        // A `layt` chunk: stacked, one frame, no margins, then the content margins (left first).
+    /// A `layt` chunk: stacked, one frame, no margins, then the content margins (left first).
+    private func boxPicture(contentLeft: Int) -> Data {
         var layt = Data([1]) + AIMPTestProject.u32(1) + Data(count: 16)
         layt += [contentLeft, 0, 0, 0].reduce(Data()) { $0 + AIMPTestProject.u32($1) }
-        let picture = AIMPTestProject.picture(60, 20) + Data("layt".utf8) + AIMPTestProject.u32(layt.count) + layt
-        let look = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#, align: align, picture: picture, typed: typed)
+        return AIMPTestProject.picture(60, 20) + Data("layt".utf8) + AIMPTestProject.u32(layt.count) + layt
+    }
+
+    /// The indent of a search box whose picture has `contentLeft` as its left content margin.
+    private func searchIndent(contentLeft: Int, align: String?, typed: String = "", linked: Bool = false) throws -> CGFloat? {
+        // A `layt` chunk: stacked, one frame, no margins, then the content margins (left first).
+        let look = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#, align: align, picture: boxPicture(contentLeft: contentLeft), typed: typed, linked: linked)
         guard case .search(_, _, _, _, let indent)? = look else { return nil }
         return indent
     }
@@ -65,6 +72,71 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taCenter", typed: "abc"), 4)
         XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taRightJustify", typed: "abc"), 4)
         XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taCenter"), 4)
+    }
+
+    /// A box with no `TextAlign` reads from the left: its text starts past the picture's margin.
+    func testAnAbsentTextAlignReadsFromTheLeft() throws {
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: nil), 26)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: nil, typed: "abc"), 26)
+    }
+
+    /// A linked `PlaylistSearch` control aligns as its `TextAlign` says, as a `SearchEdit` does.
+    func testALinkedPlaylistSearchKeepsItsTextAlign() throws {
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taLeftJustify", linked: true), 26)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: nil, linked: true), 26)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taCenter", linked: true), 4)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taRightJustify", linked: true), 4)
+    }
+
+    /// Two playlist boxes in one frame keep their own indents: each target carries its own, so
+    /// activating either types in at its own text's start, whichever box was read last.
+    func testEachSearchTargetCarriesItsOwnIndent() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", Data("""
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="300,300"/></properties>
+              <controls>
+                <control class="SearchEdit" name="Centred"><properties>
+                  <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                  <property name="TextAlign" value="taCenter"/>
+                  <property name="Skin" value="Box"/>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+                <control class="SearchEdit" name="Left"><properties>
+                  <property name="Bindings"><link Source="Playlist" SourcePin="QuickSearch" TargetPin="Action"/></property>
+                  <property name="TextAlign" value="taLeftJustify"/>
+                  <property name="Skin" value="Box"/>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="200,20"/>
+                </properties></control>
+              </controls>
+            </item></items></layout>
+            """.utf8)),
+            ("Box.img", boxPicture(contentLeft: 26)),
+        ]))
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 300, height: 300)))
+        let boxes = tree.offers.targets.compactMap { target -> (name: String, indent: CGFloat)? in
+            guard case .search(_, let indent) = target.kind else { return nil }
+            return (target.name, indent)
+        }
+        XCTAssertEqual(boxes.map(\.name), ["Centred", "Left"])
+        XCTAssertEqual(boxes.map(\.indent), [4, 26])
+    }
+
+    /// The editor starts 22 px further in (at scale 1) for a box indented 26 than for one indented 4.
+    @MainActor
+    func testTheEditorStartsAtTheActivatedBoxsIndent() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 20)
+        func editorMinX(indent: CGFloat) -> CGFloat? {
+            view.search.begin(.playlist, in: rect, indent: indent)
+            defer { view.search.end() }
+            return view.subviews.compactMap { $0 as? NSTextField }.first?.frame.minX
+        }
+        let at4 = try XCTUnwrap(editorMinX(indent: 4)), at26 = try XCTUnwrap(editorMinX(indent: 26))
+        let scale = view.bounds.width / max(1, view.shownRect.width)
+        XCTAssertEqual(at26 - at4, 22 * scale, accuracy: 0.01)
     }
 
     func testATransparentHintColourShowsNoHint() throws {

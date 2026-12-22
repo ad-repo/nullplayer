@@ -411,7 +411,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
         XCTAssertFalse(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
-        view.search.begin(.playlist, in: CGRect(x: 0, y: 0, width: 100, height: 20))
+        view.search.begin(.playlist, in: CGRect(x: 0, y: 0, width: 100, height: 20), indent: AIMPSkinLayout.searchMinIndent)
         XCTAssertEqual(view.skinState.lists.searchEditing, .playlist)
         XCTAssertTrue(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
         view.skinState.lists.setSearch(.playlist, "abc", shown: [])

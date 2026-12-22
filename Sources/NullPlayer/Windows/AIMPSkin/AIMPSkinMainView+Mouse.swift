@@ -100,7 +100,7 @@ extension AIMPSkinMainView {
             if event.clickCount >= 2 { runtime?.perform(.playRow(index)) }
         case .playlistScroll: scrollPlaylist(target, to: canvasPoint(event))
         case .viewScroll: scrollView(target, to: canvasPoint(event))
-        case .search(let list): search.begin(list, in: target.rect)
+        case .search(let list, let indent): search.begin(list, in: target.rect, indent: indent)
         default: break
         }
     }
@@ -528,10 +528,10 @@ extension AIMPSkinMainView {
     /// Begins the quick search on this window's search box, the playlist's or a library's (`list`
     /// nil: any). False with none.
     func beginSearch(of list: AIMPSkinList? = nil) -> Bool {
-        guard let box = inputFrame?.targets.lazy.compactMap({ target -> (list: AIMPSkinList, rect: CGRect)? in
-            if case .search(let found) = target.kind, list == nil || found == list { (found, target.rect) } else { nil }
+        guard let box = inputFrame?.targets.lazy.compactMap({ target -> (list: AIMPSkinList, indent: CGFloat, rect: CGRect)? in
+            if case .search(let found, let indent) = target.kind, list == nil || found == list { (found, indent, target.rect) } else { nil }
         }).first else { return false }
-        search.begin(box.list, in: box.rect)
+        search.begin(box.list, in: box.rect, indent: box.indent)
         return true
     }
 
