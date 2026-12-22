@@ -14,7 +14,7 @@
   edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
   (#1146). Importing one of AIMP's own converted copies of an older skin says to import the original
   skin instead. Tab rows over a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
-  Playlist and Music Library tabs).
+  Playlist and Music Library tabs), and DEFIX Hi-End's colour swatches show their colours.
 
 ### Local Library
 

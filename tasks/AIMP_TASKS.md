@@ -93,13 +93,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     for granny's opaque (corpus sweeps against the 2026-12-11 pairing). What decides whether AIMP fills
     a box is not found. **Done when** a rule is found that fills Equinox's and Koyna's boxes and leaves
     the others' texture, checked against their AIMP 5.40 captures.
-188. **DEFIX Hi-End's colour swatches are black at rest** (found closing row 144 as A159,
-    2026-12-21). In its Skin settings ▸ Manual setting ▸ Elements color, AIMP 5.40 shows the five
-    swatches (`Panel37`, `Panel41`, `Panel43`, `Panel44`, `Panel45`) in their `Color` (teal,
-    `0xFF006464` and others, written as a nested `Value`); NullPlayer draws them black until a
-    click on the picker sets one (`Set('Color')`, which shows). Not traced. **Done when** the
-    swatches show their colours on opening, as AIMP 5.40's do.
-
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn

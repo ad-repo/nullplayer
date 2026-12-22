@@ -190,13 +190,17 @@ extension AIMPSkinScript {
                 if d > 0 { h = high == r ? 60 * ((g - b) / d).truncatingRemainder(dividingBy: 6) : high == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4) }
                 if h < 0 { h += 360 }
                 return (.none, [1: .number(h.rounded()), 2: .number(high > 0 ? d / high : 0), 3: .number(high)])
-            case .colorToString: return value(.string(String(format: "$%08X", UInt32(truncatingIfNeeded: integer(0)))))
+            // Eight bare hex digits, `AARRGGBB`: DEFIX Hi-End and Soot keep `Copy(ColorToString(c), 3, 6)`,
+            // the `RRGGBB`, and Kantaris shows `'#' + ColorToString(c)`.
+            case .colorToString: return value(.string(String(format: "%08X", UInt32(truncatingIfNeeded: integer(0)))))
             case .stringToColor:
-                // `$` then hex, or eight bare hex digits (DEFIX Hi-End's swatches, `'FF006464'`, teal);
-                // anything else is decimal, as `255` is 255.
+                // `$` then hex; eight bare hex digits, `AARRGGBB` (DEFIX Hi-End's `'FF006464'`, teal); six,
+                // `RRGGBB`, opaque (its `'AFA78D'`, and the six `ColorToString` leaves after `Copy`: AIMP 5.40
+                // shows its swatches in them); anything else is decimal, as `255` is 255.
                 let s = text(0)
                 if s.hasPrefix("$") { return value(.number(Double(UInt32(s.dropFirst(), radix: 16) ?? 0))) }
                 if s.count == 8, let hex = UInt32(s, radix: 16) { return value(.number(Double(hex))) }
+                if s.count == 6, let hex = UInt32(s, radix: 16) { return value(.number(Double(0xFF00_0000 | hex))) }
                 return value(.number(Double(s) ?? 0))
             // `ARGBToColor(A, R, G, B)`: the colour of those four bytes (FLAT DARK's track-info
             // opacity scripts rebuild a font's colour so, at the alpha their counter holds).
