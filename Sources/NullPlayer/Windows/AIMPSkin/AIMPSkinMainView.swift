@@ -463,6 +463,9 @@ final class AIMPSkinMainView: NSView {
         }
         let firstMeasure = !hasMeasured
         hasMeasured = true
+        // The deck's first measure ran with the main form active (`AIMPSkinRuntime.keyForm`); the key
+        // form may now differ, and no window notification says so. Measure again with it.
+        if firstMeasure, formName == nil { runtime?.keyWindowChanged() }
         if hasContent != (output.drawnBounds != nil) || firstMeasure {
             hasContent = output.drawnBounds != nil
             // A form's window opened on this change is placed by its visible edges (`dockingInsets`).

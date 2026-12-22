@@ -255,7 +255,8 @@ extension AIMPSkinIndex {
             guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
             var items = [root]
             if AIMPSkinItem.Layout(root, parentIsRow: true).isTabbedGroup {
-                let pages = root.child("items")?.children("item") ?? []
+                // Only named pages are tabs, as the tab index counts them (`initialPages`).
+                let pages = (root.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
                 items += [pages.first { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? pages.first].compactMap { $0 }
             }
             return sized(name, lockItems: items, maximum: AIMPNode.size(root.properties["SizeMaximal"]?.reference))
