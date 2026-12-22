@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 132. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 132. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -277,19 +277,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
-124. **AIMP's own `.acs5` conversions of older skins use a form schema NullPlayer does not read**
-    (seen 2026-12-13; captured 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/124`). AIMP 5.40 opens
-    EuphoriaLux v1.0.acs5 at 370x310 and Millenium v1.0.acs5 at 328x353, each with its playlist docked
-    under the deck; Nesu Mulih's at 1008x568; MMD3_Rainbow.acs5 at 381x216 with a 383x338 playlist and a
-    215x194 VisualizationFrame. NullPlayer opens them at 370x177, 328x140 (each deck alone, a 24- and
-    33-px playlist window beside it), 1008x1504, and MMD3's with no VisualizationFrame and a 381-px
-    playlist. The cause is the files' schema, not a sizing rule: AIMP's converter writes
-    `class="Item"`, `"Container"`, `"DockSite"` (with `AllowedForms`), `"Texture"`, `"Slider"`, `name`
-    and `bindings` as lower-case properties and lower-case alignments (`laclient`), which none of the
-    793 corpus skins uses (0 matches, 2026-12-22). These files exist only where AIMP itself converted
-    a skin. **Done when** the maintainer decides whether NullPlayer reads AIMP's converted files, and,
-    if so, they open as AIMP 5.40 opens them.
-
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
@@ -305,13 +292,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
     `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 
-27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
-    legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
-    (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
-    sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
-    turns Qodux purple where AIMP draws it green, so some skin relies on case today). Checked 2026-12-22:
-    K9 reaches no corpus skin (the widest `SizingHitTestAreaWidth` is 30 px, every form wider), and K40 is
-    settled (case-sensitive pins keep Qodux green, as AIMP draws it); the rest are open.
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
     panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
