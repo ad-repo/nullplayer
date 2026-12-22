@@ -1717,6 +1717,9 @@ class MainWindowView: NSView {
         if let drag = resizeGripDrag {
             drag.finish()
             resizeGripDrag = nil
+            // Ending on the level the drag snapped to leaves the size as it was, so nothing redraws
+            // the clutterbar's D, which is lit only while a level (not a free scale) is in force.
+            needsDisplay = true
             cursorUpdate(with: event)
             return
         }

@@ -71,6 +71,43 @@ final class PixelArtUpscalerTests: XCTestCase {
         XCTAssertGreaterThan(Set(white).count, 2, "the staircase is blended, not only repeated")
     }
 
+    /// The output matches FFmpeg's `xbr=2` (the reference below, generated with
+    /// `ffmpeg -i in.png -vf xbr=2 out.png`) in every channel, on a staircase whose colours sit near
+    /// xBR's "same colour" threshold: with red and blue, or green and blue, swapped in the colour
+    /// distance, the blends at the bottom come out different.
+    func testAStaircaseMatchesFFmpegXBR() throws {
+        let black: (UInt8, UInt8, UInt8) = (0, 0, 0), blue: (UInt8, UInt8, UInt8) = (0, 0, 190)
+        let green: (UInt8, UInt8, UInt8) = (0, 120, 0)
+        let source = image(8, 8) { x, y in x > y / 2 ? blue : (x + y > 9 ? green : black) }
+        let palette: [Character: (UInt8, UInt8, UInt8)] = [
+            ".": black, "B": blue, "b": (0, 0, 142), "d": (0, 0, 47), "g": (0, 60, 0), "G": green,
+        ]
+        let reference = [
+            "..BBBBBBBBBBBBBB",
+            "..BBBBBBBBBBBBBB",
+            "..bBBBBBBBBBBBBB",
+            "..dBBBBBBBBBBBBB",
+            "...bBBBBBBBBBBBB",
+            "...dBBBBBBBBBBBB",
+            "....bBBBBBBBBBBB",
+            "....dBBBBBBBBBBB",
+            ".....bBBBBBBBBBB",
+            ".....dBBBBBBBBBB",
+            "......bBBBBBBBBB",
+            "......dBBBBBBBBB",
+            ".......bBBBBBBBB",
+            ".......dBBBBBBBB",
+            "......ggBBBBBBBB",
+            "......GGBBBBBBBB",
+        ]
+        // `pixels` reads 0xRRGGBBAA.
+        let expected = reference.joined().map { key -> UInt32 in
+            let (r, g, b) = palette[key]!
+            return UInt32(r) << 24 | UInt32(g) << 16 | UInt32(b) << 8 | 0xFF
+        }
+        XCTAssertEqual(pixels(try XCTUnwrap(PixelArtUpscaler.upscale(source, passes: 1))), expected)
+    }
+
     // MARK: - PixelArtSmoothing
 
     func testPassesAreTheLeastThatCoverTheDrawnSize() {
