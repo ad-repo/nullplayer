@@ -119,6 +119,9 @@ struct AIMPSkinIndex: Sendable {
     /// each sizable form's sizing by name ("" the main form), the items and controls bindings read
     /// `IsActive` of (the window redraws as the pointer crosses them).
     var sizing: [String: Sizing] = [:]
+    /// The size each form's window opens at before any is saved (`InitialSize`), by name as `sizing`,
+    /// whether or not the user sizes it.
+    var initialSizes: [String: CGSize] = [:]
     /// The main form's sizing (its key in `sizing` is "").
     var mainFormSizing: Sizing? { sizing[""] }
     var hoverSources: Set<String> = []
@@ -127,12 +130,10 @@ struct AIMPSkinIndex: Sendable {
     var resizeHandlers: [String: String] = [:]
 
     /// How the user sizes a form: how near its right and bottom edges a drag does
-    /// (`SizingHitTestAreaWidth`), the size it opens at before any is saved (`InitialSize`), the
-    /// largest the skin lets it grow (its root item's `SizeMaximal`; a side 0, or none given, four
+    /// (`SizingHitTestAreaWidth`), the largest the skin lets it grow (its root item's `SizeMaximal`; a side 0, or none given, four
     /// times the natural one), and the sides its root item locks (`AllowResizeByWidth`/`Height` False).
     struct Sizing: Sendable, Equatable {
         let edge: CGFloat
-        let initialSize: CGSize?
         var maximum: CGSize?
         var locksWidth = false
         var locksHeight = false

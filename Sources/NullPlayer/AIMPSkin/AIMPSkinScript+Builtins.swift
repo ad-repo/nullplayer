@@ -164,10 +164,15 @@ extension AIMPSkinScript {
             case .validInt: return value(.number(Int(text(0)) != nil ? 1 : 0))
             case .validFloat: return value(.number(Double(text(0)) != nil ? 1 : 0))
             case .formatFloat:
-                // `0.00`, `#,##0.0`: as many decimals as the pattern has after its point, held to
-                // `formatWidthLimit` as `Format`'s precision is.
-                let decimals = text(0).split(separator: ".").dropFirst().first.map { $0.filter { $0 == "0" || $0 == "#" }.count } ?? 0
-                return value(.string(String(format: "%.\(Swift.min(decimals, AIMPSkinScript.formatWidthLimit))f", number(1))))
+                // `0.00`, `#,##0.0`: as many decimals as the pattern has after its point, and at least
+                // as many digits before it as it has zeros there (Dark's `00.0` seconds), each held
+                // to `formatWidthLimit` as `Format`'s precision is.
+                let parts = text(0).split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+                let limit = AIMPSkinScript.formatWidthLimit
+                let whole = Swift.min(parts[0].filter { $0 == "0" }.count, limit)
+                let decimals = parts.count > 1 ? Swift.min(parts[1].filter { $0 == "0" || $0 == "#" }.count, limit) : 0
+                let width = whole + (decimals > 0 ? decimals + 1 : 0) + (number(1) < 0 ? 1 : 0)
+                return value(.string(String(format: "%0*.*f", width, decimals, number(1))))
             case .null: return value(.none)
             case .hsvToColor: return value(.number(Self.argb(hue: number(0), saturation: number(1), value: number(2))))
             case .hsvToColorAlpha:

@@ -58,9 +58,17 @@ extension AIMPSkinPainter {
         paint(image, in: Self.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect), frame: frame)
         guard key.showsText, !caption.isEmpty else { return }
         let text = control.text, font = self.font(text.font)
-        // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays).
+        // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays), or sits
+        // about its middle where it says so, within its picture's content margins (AIMP 5.40 draws
+        // Soot's "Restore hidden elements" so, 13 px in).
         if key.role == .textDisplay, text.wraps {
-            canvas.draw(canvas.lines(caption, font: font, width: rect.width), font: font, in: rect, alignment: text.alignment)
+            var box = image.map { $0.contentMargins.inset(rect) } ?? rect
+            let lines = canvas.lines(caption, font: font, width: box.width)
+            if text.centresLines {
+                let height = CGFloat(lines.count) * AIMPSkinText.lineHeight(font, shelf: canvas.fonts)
+                box = box.offsetBy(dx: 0, dy: max(0, ((box.height - height) / 2).rounded()))
+            }
+            canvas.draw(lines, font: font, in: box, alignment: text.alignment)
             return
         }
         // A display sized to its text sets it past its picture's left content margin too (FLAT

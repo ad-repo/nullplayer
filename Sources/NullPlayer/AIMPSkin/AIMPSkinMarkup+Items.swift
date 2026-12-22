@@ -4,13 +4,15 @@ import Foundation
 // The items and bindings of a skin's XML forms, read into the model (`AIMPSkinItem`, `AIMPSkinBindings`).
 
 extension AIMPSkinItem {
-    convenience init(_ node: AIMPNode, compile: (AIMPNode) -> AIMPSkinControl, names: AIMPSkinIndex.Names) {
+    /// `parentIsRow`: the direction of the item it sits in (a form's root sits in none: across).
+    convenience init(_ node: AIMPNode, parentIsRow: Bool = true, compile: (AIMPNode) -> AIMPSkinControl, names: AIMPSkinIndex.Names) {
         let props = node.properties
+        let layout = Layout(node, parentIsRow: parentIsRow)
         let order = node.children.map(\.tag)
-        self.init(name: node["name"], className: node["class"], isItem: node.tag == "item", layout: Layout(node),
+        self.init(name: node["name"], className: node["class"], isItem: node.tag == "item", layout: layout,
                   bindings: AIMPSkinBindings(node, names: names), texture: props["Texture"]?.reference,
                   color: AIMPSkinColor(props["Color"]), declaresColor: !(props["Color"]?.reference ?? "").isEmpty,
-                  items: (node.child("items")?.children("item") ?? []).map { AIMPSkinItem($0, compile: compile, names: names) },
+                  items: (node.child("items")?.children("item") ?? []).map { AIMPSkinItem($0, parentIsRow: layout.isRow, compile: compile, names: names) },
                   controls: (node.child("controls")?.children("control") ?? []).map(compile),
                   itemsFirst: (order.firstIndex(of: "items") ?? .max) < (order.firstIndex(of: "controls") ?? .max),
                   tag: props["Tag"]?["value"], writtenMargins: AIMPNode.writtenNumbers(props["PlaceInfo"]?["margins"]),
@@ -40,7 +42,8 @@ extension AIMPSkinItem.Layout {
         return isScripted(lower) || lower == "alignment" || lower == "autohideparentsizethreshold"
     }
 
-    init(_ node: AIMPNode) {
+    /// `parentIsRow`: its parent's direction, which a `laClient` item with no `LayoutDirection` takes.
+    init(_ node: AIMPNode, parentIsRow: Bool = true) {
         let props = node.properties
         isTabbedGroup = node["class"] == "LayoutTabbedGroup"
         dock = props["Alignment"].map { AIMPSkinDock($0.reference) }
@@ -52,7 +55,17 @@ extension AIMPSkinItem.Layout {
         autoHide = props["AutoHide"]?.reference == "True"
         autoHideThreshold = Double(props["AutoHideParentSizeThreshold"]?.reference ?? "").flatMap { $0 > 0 ? $0 : nil }
         autoSize = props["AutoSize"]?.reference != "False"
-        isRow = props["LayoutDirection"]?.reference != "ldVertical"
+        // With none written, by how it docks: a left or right panel stacks its clients down, a top or
+        // bottom bar or an item with no `Alignment` sets them across, and a client goes its parent's
+        // way, whatever its shape (AIMP 5.40, black-box: Soot's side pane, `reference/layout.md` § Items).
+        // As written: a script that docks an item elsewhere (`scripted`) leaves its direction.
+        switch (props["LayoutDirection"]?.reference, dock) {
+        case ("ldVertical"?, _): isRow = false
+        case ("ldHorizontal"?, _): isRow = true
+        case (_, .left?), (_, .right?): isRow = false
+        case (_, .client?): isRow = parentIsRow
+        default: isRow = true
+        }
         fixedWidth = props["AllowResizeByWidth"]?.reference == "False"
         fixedHeight = props["AllowResizeByHeight"]?.reference == "False"
         splitter = node["class"] == "LayoutSplitView" ? props["TextureSplitter"]?.reference : nil

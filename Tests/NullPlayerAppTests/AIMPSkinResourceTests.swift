@@ -87,6 +87,28 @@ final class AIMPSkinResourceTests: XCTestCase {
         XCTAssertEqual(drawn.name, "Tahoma", "left to the resource")
     }
 
+    /// A texture linked to one that allows coloration is drawn in the colour it names itself: the rule
+    /// in Soot's settings (`texSeparatorImportPreview`, `texSeparatorHorz` in `clrBackgroundTop`) is
+    /// light grey in AIMP 5.40, its picture black. With coloration allowed nowhere it keeps its own.
+    func testATextureTakesItsColourWhereTheOneItLinksAllowsIt() throws {
+        func tint(_ allows: String) throws -> UInt32? {
+            let schema = """
+            <schema><forms><form name="AIMPMainForm"/></forms><properties><resources>
+              <item><property name="ID" value="Grey"/><property name="ResourceClassName" value="TACLResourceColor"/>
+                <property name="Resource"><property name="Value" value="4293651435"/></property></item>
+              <item><property name="ID" value="Line"/><property name="ResourceClassName" value="TASETexture"/>
+                <property \(allows) name="Resource" value="LineResource"/></item>
+              <item><property name="ID" value="Rule"/><property name="ResourceClassName" value="TASETexture"/>
+                <property ColorID="Grey" ColorMode="0" link="Line" name="Resource"/></item></resources></properties></schema>
+            """
+            let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)),
+                                                 ("Schema.xml", Data(schema.utf8)), ("LineResource.img", AIMPTestProject.picture(4, 1))])
+            return try XCTUnwrap(skin.image("Rule")).tint
+        }
+        XCTAssertEqual(try tint(#"AllowColoration="1""#), 0xFFEB_EBEB)
+        XCTAssertNil(try tint(""))
+    }
+
     /// A repointed font resource brings its height's kind (letters' or line's) with its height, and
     /// its `ColorID` in place of the one the old resource gave; a `ColorID` the control declared stays.
     func testARepointedFontResourceBringsItsEmHeightAndColorID() throws {

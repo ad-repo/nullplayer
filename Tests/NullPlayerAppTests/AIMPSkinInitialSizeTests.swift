@@ -1,0 +1,95 @@
+import XCTest
+@testable import NullPlayer
+
+/// The size a window opens at, and the way an item's clients share it, as AIMP 5.40 was measured on
+/// synthetic forms under Wine (`AIMPOracle/pairs/2026-12-22-shot-list/132`): what Soot's settings
+/// window is made of.
+final class AIMPSkinInitialSizeTests: XCTestCase {
+    private func item(_ name: String, _ properties: [String: String] = [:], class kind: String = "LayoutContainer", _ items: String = "") -> String {
+        let written = properties.map { #"<property name="\#($0.key)" value="\#($0.value)"/>"# }.joined()
+        return #"<item class="\#(kind)" name="\#(name)"><properties>\#(written)</properties><items>\#(items)</items></item>"#
+    }
+
+    private func skin(_ content: String, initial: String? = nil) throws -> AIMPSkin {
+        func form(_ content: String) -> String { "<layout><items>\(item("Root", ["Alignment": "laClient"], content))</items></layout>" }
+        let size = initial.map { #"<property name="InitialSize" value="\#($0)"/>"# } ?? ""
+        let schema = """
+        <schema><forms><form name="AIMPMainForm"/><form name="Window" master="AIMPMainForm"><properties>
+          <property name="SizingHitTestAreaWidth" value="5"/>\(size)</properties></form></forms></schema>
+        """
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", form(item("Deck", ["SizeMinimal": "330,170"]))), ("Schema.xml", schema), ("Window.xml", form(content)),
+        ]))
+    }
+
+    private func opened(_ content: String, initial: String? = nil) throws -> CGSize {
+        var sizing = AIMPSkinSizing()
+        sizing.load(try skin(content, initial: initial), form: "Window")
+        return sizing.canvas
+    }
+
+    /// A 300-px caption bar 45 tall, over `rest`.
+    private func captioned(_ rest: String) -> String { item("Caption", ["SizeMinimal": "300,45"]) + rest }
+    private var rows: String { (0..<4).map { item("Row\($0)", ["SizeMinimal": "0,100", "AlignmentLevel": "\($0)"]) }.joined() }
+    private func scrolled(_ minimal: String? = nil) -> String {
+        var properties = ["Alignment": "laClient"]
+        properties["SizeMinimal"] = minimal
+        return captioned(item("Scroll", properties, class: "LayoutScrollView", rows))
+    }
+
+    func testAScrollViewAsksForItsMinimumAndTakesNoMoreThanItScrolls() throws {
+        XCTAssertEqual(try opened(scrolled("0,60")).height, 105, "no InitialSize: its own minimum, not its 400 px of rows")
+        XCTAssertEqual(try opened(scrolled(), initial: "0,250"), CGSize(width: 300, height: 250))
+        XCTAssertEqual(try opened(scrolled(), initial: "0,710"), CGSize(width: 300, height: 445), "all it scrolls")
+        XCTAssertEqual(try opened(scrolled("0,60"), initial: "0,710").height, 445)
+        XCTAssertEqual(try opened(scrolled("0,500"), initial: "0,710").height, 545, "a minimum taller than its rows")
+    }
+
+    func testAnInitialSizeIsHeldToWhatTheWindowCanFill() throws {
+        XCTAssertEqual(try opened(captioned(rows), initial: "0,710").height, 445, "bars alone")
+        XCTAssertEqual(try opened(captioned(item("Fill", ["Alignment": "laClient"])), initial: "500,300"), CGSize(width: 500, height: 300))
+        XCTAssertEqual(try opened(captioned(item("Fill", ["Alignment": "laClient", "SizeMaximal": "0,130"])), initial: "0,710").height, 175)
+    }
+
+    /// Which way an item with no `LayoutDirection` sets its clients: down in a left or right panel,
+    /// across in any other, and in a client its parent's way, whatever shape it has.
+    func testClientsShareAnItemByHowItDocks() throws {
+        let clients = item("A", ["Alignment": "laClient"]) + item("B", ["Alignment": "laClient", "AlignmentLevel": "1"])
+        func stacked(_ content: String) throws -> Bool {
+            let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(content), size: CGSize(width: 400, height: 400), form: "Window",
+                                                             host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+            let (a, b) = (try XCTUnwrap(rects["A"]), try XCTUnwrap(rects["B"]))
+            XCTAssertNotEqual(a, b)
+            return a.minX == b.minX
+        }
+        let client = item("Inner", ["Alignment": "laClient"], clients)
+        XCTAssertTrue(try stacked(item("Pane", ["Alignment": "laLeft", "SizeMinimal": "300,0"], clients)), "a left panel, wide as it is")
+        XCTAssertTrue(try stacked(item("Pane", ["Alignment": "laRight", "SizeMinimal": "300,0"], clients)))
+        XCTAssertTrue(try stacked(item("Pane", ["Alignment": "laLeft", "SizeMinimal": "300,0"], client)), "a client in one")
+        XCTAssertTrue(try stacked(item("Pane", ["LayoutDirection": "ldVertical", "SizeMinimal": "0,100"], client)), "a client in one that says so")
+        XCTAssertFalse(try stacked(item("Pane", ["Alignment": "laLeft", "SizeMinimal": "300,0", "LayoutDirection": "ldHorizontal"], clients)))
+        for dock in ["laTop", "laBottom"] {
+            XCTAssertFalse(try stacked(item("Pane", ["Alignment": dock, "SizeMinimal": "0,390"], clients)), dock)
+        }
+        XCTAssertFalse(try stacked(item("Pane", ["SizeMinimal": "0,390"], client)), "none, tall as it is")
+        XCTAssertFalse(try stacked(clients), "a form's root")
+    }
+
+    /// Soot's side pane: an empty client over its version and credits, each held to a size of its own,
+    /// takes the room they leave, so they sit at its foot; beside one that can grow it takes none.
+    func testAnEmptyClientTakesWhatSizedOnesLeave() throws {
+        func top(of name: String, _ last: [String: String]) throws -> CGFloat {
+            let label = #"<controls><control class="TextDisplay" name="Text"><properties><property name="Caption" value="x"/></properties></control></controls>"#
+            let filled = { (item: String) in item.replacingOccurrences(of: "<items></items></item>", with: "<items></items>\(label)</item>") }
+            let pane = item("Pane", ["Alignment": "laLeft", "SizeMinimal": "200,0"], item("Filler", ["Alignment": "laClient"])
+                + filled(item("Version", ["Alignment": "laClient", "AlignmentLevel": "1", "SizeMinimal": "0,19", "SizeMaximal": "0,19"]))
+                + filled(item("About", ["Alignment": "laClient", "AlignmentLevel": "2"].merging(last) { $1 })))
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin(pane), size: CGSize(width: 400, height: 400), form: "Window",
+                                                             host: AIMPSkinHostState(), state: AIMPSkinState()))
+            return try XCTUnwrap(frame.namedRects[name]).minY
+        }
+        XCTAssertEqual(try top(of: "Version", ["SizeMaximal": "0,130"]), 251)
+        XCTAssertEqual(try top(of: "About", ["SizeMaximal": "0,130"]), 270)
+        XCTAssertEqual(try top(of: "Version", [:]), 0, "the last one can grow")
+    }
+}

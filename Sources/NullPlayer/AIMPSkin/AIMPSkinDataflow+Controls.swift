@@ -94,7 +94,7 @@ extension AIMPSkinDataflow {
             if let template {
                 // A lyrics display's `%v` is the whole text: it is not cut to a display's text limit.
                 let lyrics: Bool = if case .lyrics = link.read { true } else { false }
-                return AIMPSkinTemplate.format(template, host: host, variables: valueVariables(of: link), value: value,
+                return AIMPSkinTemplate.format(template, host: host, variables: valueVariables(of: link, value: value), value: value,
                                                limit: lyrics ? .max : AIMPSkinTemplate.textLimit)
             }
             return hostText(of: value, read: link.read)
@@ -102,9 +102,10 @@ extension AIMPSkinDataflow {
     }
 
     /// The template variables a number display's `%v` reads: a lyrics display's `%v` is the lyrics
-    /// (Chroma's `[B][color=5856D6]%v[/color][/B]`); any other read's is empty.
-    func valueVariables(of link: AIMPSkinLink) -> [String: String] {
-        guard case .lyrics(let pin) = link.read else { return [:] }
+    /// (Chroma's `[B][color=5856D6]%v[/color][/B]`); any other's is its `value` as text (Soot's
+    /// settings write a tint of 20 as `%v%`: AIMP 5.40 starts its label "2", cut short by its 22 px).
+    func valueVariables(of link: AIMPSkinLink, value: Double) -> [String: String] {
+        guard case .lyrics(let pin) = link.read else { return ["v": hostText(of: value, read: link.read)] }
         return ["v": host.player.lyricsText(for: pin)]
     }
 

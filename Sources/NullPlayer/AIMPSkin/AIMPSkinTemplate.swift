@@ -117,6 +117,8 @@ enum AIMPSkinTemplate {
         mutating func field() -> String {
             at += 1  // %
             let name = AIMPSkinTemplate.name(in: chars, at: &at)
+            // One that names no field is itself: AIMP 5.40 writes Moocie's volume, `%v%`, "80%".
+            guard !name.isEmpty else { return "%" }
             guard at < chars.count, chars[at] == "(" else { return value(of: name) ?? "" }
             // Calls nested past 64 are no skin's, and each one is a frame of the stack: the rest of
             // the template reads empty.
@@ -154,7 +156,8 @@ enum AIMPSkinTemplate {
             case "F": return fileName
             case "D": return player.fileDirectory
             // The display's own value as text: a lyrics display's passes its lyrics as a variable
-            // (`AIMPSkinDataflow.displayText`, A4, AndroEvolution, Chroma); any other reads empty.
+            // (`AIMPSkinDataflow.displayText`, A4, AndroEvolution, Chroma), a number's its number; one
+            // in no display reads empty.
             case "v": return ""
             case "TC": return clock
             case "DC": return host.player.today.map { Self.day.string(from: $0) } ?? ""
