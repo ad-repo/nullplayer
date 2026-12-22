@@ -1,4 +1,5 @@
 import Foundation
+import NullPlayerCore
 
 /// Resolves service-backed streaming tracks to fresh stream URLs using persisted IDs.
 enum StreamingTrackResolver {
@@ -38,34 +39,8 @@ enum StreamingTrackResolver {
         }
 
         do {
-            guard let plexTrack = try await client.fetchTrackDetails(trackID: ratingKey),
-                  let streamURL = client.streamURL(for: plexTrack) else {
-                return nil
-            }
-
-            let media = plexTrack.media.first
-            var artist = plexTrack.grandparentTitle
-            let title = plexTrack.title
-            if let artistName = artist,
-               title.lowercased().hasPrefix(artistName.lowercased() + " - ") {
-                artist = nil
-            }
-
-            return Track(
-                url: streamURL,
-                title: title,
-                artist: artist,
-                album: plexTrack.parentTitle,
-                duration: plexTrack.durationInSeconds,
-                bitrate: media?.bitrate,
-                sampleRate: media?.audioSampleRate,
-                channels: media?.audioChannels,
-                plexRatingKey: plexTrack.id,
-                plexServerId: serverId ?? PlexManager.shared.currentServer?.id,
-                artworkThumb: plexTrack.thumb,
-                genre: plexTrack.genre,
-                contentType: PlexManager.inferAudioContentType(from: media)
-            )
+            return try await client.fetchTrackDetails(trackID: ratingKey)
+                .flatMap { PlexManager.track(from: $0, client: client) }
         } catch {
             NSLog("StreamingTrackResolver: failed Plex track refresh %@: %@", ratingKey, error.localizedDescription.redactingSensitiveURLQueryItems)
             return nil
@@ -232,9 +207,9 @@ enum StreamingTrackResolver {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let serverId,
-               let server = PlexManager.shared.servers.first(where: { $0.id == serverId }),
-               let client = PlexServerClient(server: server, authToken: account.authToken) {
-                return client
+               let server = PlexManager.shared.servers.first(where: { $0.id == serverId }) {
+                // On whichever of its addresses answers, as `resolveQueue` reaches it.
+                return try? await PlexManager.shared.client(for: server)
             }
 
             if serverId == nil,

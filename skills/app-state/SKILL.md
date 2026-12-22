@@ -35,7 +35,7 @@ dictionary) is still written because older builds decode it as required; a state
 `eqBandsByLayout` is upgraded on decode from `eqBands`. The layouts a session can hold are
 `EQConfiguration.persistedLayouts`.
 
-Restore state in two phases: settings first with `restoreSettingsState`, then the playlist with `restorePlaylistState`. Load streaming tracks as placeholder `Track` objects, then replace them asynchronously through `engine.replaceTrack(at:with:)`.
+Restore state in two phases: settings first with `restoreSettingsState`, then the playlist with `restorePlaylistState`. Load streaming tracks as placeholder `Track` objects, then fill them in with `StreamingTrackResolver.resolveQueue` (every Plex server, in batches of 100, beside the other services) and `engine.fillPlaceholders`. A filled row keeps its placeholder's ID and repaints: a reload drops every playlist's selection and scroll position.
 
 A local row is restored from its saved metadata, never by re-reading the file on main. That
 metadata includes the format (`bitrate`, `sampleRate`, `channels`) as well as the duration, because

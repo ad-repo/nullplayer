@@ -35,8 +35,23 @@ Returns all libraries. Music libraries have `type: "artist"`.
 
 `PlexManager` keeps one current server. `PlexManager.workingClient(for:)` returns a client for
 any server on the account, a friend's shared one (`owned` false) included. It tries local, then
-remote, then relay connections and changes no state, and `connect(to:)` is built on it. The
-Model Analysis Index syncs every server through it (`../mcp-server/reference/model-analysis-index.md`).
+remote, then relay connections and changes no state, and `connect(to:)` is built on it.
+`client(for:)` is the one to call: the connected client for the current server, else a
+`workingClient(for:)`. The Model Analysis Index (`../mcp-server/reference/model-analysis-index.md`)
+and a restored queue (`StreamingTrackResolver.resolveQueue`, and `resolve` for a track of another
+server being played) reach every server through it.
+
+At launch `PlexManager.serverListTask` finishes once `servers` is set, and `serverRefreshTask` only
+after the selected server has connected or failed to, 5 seconds or more for each address that does
+not answer. Await the first to reach a server by ID, the second to use `serverClient`.
+
+### Many tracks by rating key
+
+`GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404
+when it has none of them (measured). `fetchTrackDetails(trackIDs:)` returns what is there, `[]` for
+that 404. `PlexServerClient.fetchTracksInBatches(ids:fetch:)` asks for a long list 100 at a time, and
+for a failed batch's tracks singly; one that times out is skipped, and two in a row end the pass. A
+restored queue's pass also ends when the account is unlinked.
 
 ### Music Library Rule For Radio
 
@@ -324,7 +339,7 @@ Plex stream URLs can be extensionless or otherwise not reliable for format detec
 Important cases:
 - `flac` -> `audio/flac`; extensionless 24/96 or 24/192 FLAC must be identified as FLAC so `CastManager.isSonosCompatible` applies the 48 kHz Sonos limit.
 - `alac` -> `audio/mp4`, matching the shared cast content-type mapping used for Apple Lossless in MP4 containers.
-- Restored Plex tracks from `StreamingTrackResolver` must populate `contentType` the same way as `PlexManager.convertToTrack`.
+- `PlexManager.track(from:client:)` is the one conversion: `convertToTrack` and `StreamingTrackResolver` both call it.
 
 For lossless Plex tracks with nil `sampleRate`, `castCurrentTrack` and `castNewTrack` fetch the sample rate from Plex by rating key before making the final strict Sonos compatibility decision. That fetch must be triggered from URL extension or `Track.contentType`, because Plex stream URLs may not have `.flac` or `.wav` extensions.
 

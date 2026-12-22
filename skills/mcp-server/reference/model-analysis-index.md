@@ -112,7 +112,7 @@ run is queued and starts when the run ends, so a ticked library is never silentl
 | Source | Libraries | Fetch |
 |---|---|---|
 | Local | `This Mac · Music`, `This Mac · Video` | `MediaLibraryStore.allTracks/allMovies/allEpisodes`. Episodes are folded into one row per show |
-| Plex | Every server on the account (`PlexManager.servers`), each with all its sections | The current server reuses `serverClient`. Any other server gets a client from `PlexManager.workingClient(for:)`, which tries local, then remote, then relay connections and changes no state; `connect(to:)` uses the same helper. Tracks come from paged `fetchTracks` (type 10), movies and shows from `fetchAllMovies` and `fetchAllShows` |
+| Plex | Every server on the account (`PlexManager.servers`), each with all its sections | `PlexManager.client(for:)`: the current server reuses `serverClient`; any other gets one from `workingClient(for:)`, which tries local, then remote, then relay connections and changes no state; `connect(to:)` uses the same helper. Tracks come from paged `fetchTracks` (type 10), movies and shows from `fetchAllMovies` and `fetchAllShows` |
 | Subsonic | Each music folder, or one "Music" library when the server has no folders | `fetchSongsPage`: `search3` with an empty query, `songOffset` and `musicFolderId` |
 | Jellyfin, Emby | `musicLibraries` filtered to `CollectionType` music (or untyped), plus `videoLibraries` | `fetchSongsPage`: `/Users/{id}/Items` with Audio type, `EnableUserData` on (for play counts), and `Fields=Genres,DateCreated` (no MediaSources or Path). Videos come from `fetchMovies` and `fetchShows` |
 

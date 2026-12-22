@@ -52,6 +52,15 @@
 - **A movie poster lookup keeps a title with "&" whole** (#1147).
 - A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
 
+### Playlist
+
+- **A large Plex queue is ready sooner after launch.** The restored tracks are looked up 100 at a
+  time instead of one by one (7,641 tracks: about 9 seconds, was 34), and the playlist no longer
+  loses its selection or jumps back to the top when the lookup finishes, for every server. A server
+  that does not answer no longer holds up the others' tracks (#1158).
+- **Playing a restored track from a Plex server other than the selected one** works when that
+  server's preferred address does not answer but another, such as its remote one, does (#1158).
+
 ### Audion faces
 
 - **A face's text in the font its author shipped sits where Audion put it.** Display's two text

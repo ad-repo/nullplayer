@@ -86,7 +86,7 @@ notification handlers; each other concern is an extension in its own file (M106)
 | `AudioEngine+SpectrumTap.swift` | the local tap: FFT, PCM, stereo and waveform publishing |
 | `AudioEngine+PlaybackControl.swift` | play, pause, stop, previous/next, seek |
 | `AudioEngine+TimeUpdates.swift` | the time-update timer, cue boundaries, cast transport, radio sessions |
-| `AudioEngine+QueueLoading.swift` | load/append/insert, Play Now, placeholder resolution, `replaceTrack(id:with:)` |
+| `AudioEngine+QueueLoading.swift` | load/append/insert, Play Now, placeholder resolution, `replaceTrack(id:with:)`, `fillPlaceholders(_:)` |
 | `AudioEngine+TrackLoading.swift` | `loadTrack(at:)` and the local and streaming loads, load failures |
 | `AudioEngine+TrackEnd.swift` | `trackDidFinish`, the natural-end advance, gapless scheduling |
 | `AudioEngine+Crossfade.swift` | Sweet Fades |
@@ -295,9 +295,13 @@ queue expects (the next row at a gapless handoff or a Sweet Fade's completion, t
 Play held for graph recovery) while it still holds that ID; only a copy that was also dragged can
 resolve to its twin. The local gapless handoff restarts `playbackStartDate` with `_currentTime`:
 `currentTime` is `_currentTime` plus the time since that date, and a re-seek reads it. Resolved
-tracks go in through `replaceTrack(id:with:)`, which returns the row the ID holds now or nil: the
-restore pass, a played placeholder (`placeholderResolutionTasks` is keyed by ID) and the stale-URL
-retry all use it. No queue edit has to remap any of these. Measured 2026-12-06 in the debug build: a
+tracks go in one of two ways. A track resolved to play — a played placeholder
+(`placeholderResolutionTasks` is keyed by ID) or the stale-URL retry — gets a fresh ID and reloads
+the playlists: `replaceTrack(id:with:)`, which returns the row the ID holds now or nil. A restored
+queue's bulk fill keeps each placeholder's ID and only repaints: `fillPlaceholders(_:)`, which leaves
+the current row and any row being resolved to play to that resolve. So an ID alone does not say
+whether a row is still a placeholder; ask `isStreamingPlaceholder`. No queue edit has to remap any
+of these. Measured 2026-12-06 in the debug build: a
 Reverse with a Plex successor queued, mid-fade on Plex and on local files, and during a 10,000-row
 restore pass each left the playing track marked.
 
@@ -382,8 +386,8 @@ under the error message.
   with no track and is not a failure. A skip chain that fails further on still reports the track
   that was asked for.
 - **A restored placeholder becomes current; `play()` resolves it.** A restored server track is an
-  `about:blank` placeholder until `AppStateManager`'s sequential pass replaces it, which takes
-  minutes for a large playlist. `loadTrack(at:)` stops the outgoing track and makes the placeholder
+  `about:blank` placeholder until `StreamingTrackResolver.resolveQueue` fills it in: seconds for a
+  large Plex queue, minutes for the services asked one track at a time. `loadTrack(at:)` stops the outgoing track and makes the placeholder
   current, so the caller's `play()` resolves just that one and starts it — `playTrack(at:)` uses
   the same branch. Skipping it instead left the outgoing track current, and Next resumed it while
   the highlight moved on (#583). The streaming-failure advance goes through
@@ -867,7 +871,7 @@ For detailed information, see:
 | Spectrum | `Audio/AudioEngine+SpectrumTap.swift` (FFT processing) |
 | BPM | `Audio/BPMDetector.swift` |
 | Output devices | `Audio/AudioOutputManager.swift` |
-| Track URL resolution | `Audio/StreamingTrackResolver.swift` |
+| Track URL resolution | `Audio/StreamingTrackResolver.swift`, `Audio/StreamingTrackResolver+Queue.swift` (a restored queue) |
 | File validation | `Audio/AudioFileValidator.swift` |
 | ProjectM | `Visualization/ProjectMWrapper.swift`, `Windows/ProjectM/` |
 | Reporters | `Plex/PlexPlaybackReporter.swift`, `Plex/PlexVideoPlaybackReporter.swift`, `Subsonic/SubsonicPlaybackReporter.swift`, `Jellyfin/JellyfinPlaybackReporter.swift`, `Jellyfin/JellyfinVideoPlaybackReporter.swift`, `Emby/EmbyPlaybackReporter.swift`, `Emby/EmbyVideoPlaybackReporter.swift` |

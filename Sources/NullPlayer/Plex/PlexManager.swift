@@ -80,6 +80,10 @@ class PlexManager {
 
     /// Task for the initial background server refresh — awaitable by CLI mode
     private(set) var serverRefreshTask: Task<Void, Never>?
+
+    /// The first part of `serverRefreshTask`: finishes once the account's servers are listed, or cannot
+    /// be. The rest connects the selected server, which takes a while when it does not answer.
+    private(set) var serverListTask: Task<Void, Never>?
     
     // MARK: - Cached Library Content
     
@@ -148,8 +152,11 @@ class PlexManager {
         self.account = savedAccount
         
         // Restore servers and selection in background
+        let (listing, listed) = AsyncStream.makeStream(of: Void.self)
+        serverListTask = Task { for await _ in listing {} }
         serverRefreshTask = Task {
-            await refreshServersInBackground()
+            await refreshServersInBackground(onServersListed: { listed.finish() })
+            listed.finish()  // also when they could not be listed
         }
     }
     
@@ -244,8 +251,9 @@ class PlexManager {
     
     // MARK: - Server Management
     
-    /// Refresh the list of available servers
-    func refreshServers() async throws {
+    /// Refresh the list of available servers, then connect to the selected one.
+    /// `onServersListed` is called between the two, once `servers` is set.
+    func refreshServers(onServersListed: () -> Void = {}) async throws {
         guard let token = account?.authToken else {
             throw PlexAuthError.unauthorized
         }
@@ -267,6 +275,7 @@ class PlexManager {
             await MainActor.run {
                 self.servers = fetchedServers
             }
+            onServersListed()
             
             // Determine which server to connect to
             var serverToConnect: PlexServer? = nil
@@ -297,9 +306,9 @@ class PlexManager {
     }
     
     /// Refresh servers without throwing (for background refresh)
-    private func refreshServersInBackground() async {
+    private func refreshServersInBackground(onServersListed: () -> Void) async {
         do {
-            try await refreshServers()
+            try await refreshServers(onServersListed: onServersListed)
 
             // Preload library content in the background without blocking the refresh
             // task itself. Callers that await serverRefreshTask (e.g. the CLI) only need
@@ -428,6 +437,15 @@ class PlexManager {
         NSLog("PlexManager: Connected to server '%@'", server.name)
     }
     
+    /// The connected client when `server` is the current one, else a `workingClient(for:)`.
+    func client(for server: PlexServer) async throws -> PlexServerClient {
+        // On main, where `connect(to:)` sets the two together: a launch may still be connecting.
+        if let connected = await MainActor.run(body: { server.id == currentServer?.id ? serverClient : nil }) {
+            return connected
+        }
+        return try await workingClient(for: server)
+    }
+
     /// A client on the first of `server`'s connections that answers: local, then remote, then
     /// relay. Changes no state, so the Model Analysis Index can reach servers other than the
     /// current one (a friend's shared server) with it.
@@ -813,42 +831,41 @@ class PlexManager {
     
     // MARK: - Track Conversion
     
-    /// Convert a Plex track to an AudioEngine-compatible Track
+    /// Convert one of the current server's tracks to an AudioEngine-compatible Track
     func convertToTrack(_ plexTrack: PlexTrack) -> Track? {
-        guard let streamURL = streamURL(for: plexTrack) else {
+        guard let client = serverClient, let track = Self.track(from: plexTrack, client: client) else {
             NSLog("PlexManager: Cannot convert track '%@' - no stream URL (missing partKey)", plexTrack.title)
             return nil
         }
-        
-        // Extract audio info from media
+        return track
+    }
+
+    /// The playable track for `plexTrack`, which `client`'s server holds; nil when it has no file to stream.
+    static func track(from plexTrack: PlexTrack, client: PlexServerClient) -> Track? {
+        guard let streamURL = client.streamURL(for: plexTrack) else { return nil }
+
         let media = plexTrack.media.first
-        let bitrate = media?.bitrate
-        let channels = media?.audioChannels
-        let sampleRate = media?.audioSampleRate
-        
-        // Use grandparentTitle as artist, but avoid duplication if title already contains artist
+        // No artist when the title already starts with it (avoid "Artist - Artist - Song")
         var artist = plexTrack.grandparentTitle
         let title = plexTrack.title
-        
-        // Check if title already starts with artist name (avoid "Artist - Artist - Song")
         if let artistName = artist, title.lowercased().hasPrefix(artistName.lowercased() + " - ") {
-            artist = nil  // Don't set artist if title already includes it
+            artist = nil
         }
-        
+
         return Track(
             url: streamURL,
             title: title,
             artist: artist,
             album: plexTrack.parentTitle,
             duration: plexTrack.durationInSeconds,
-            bitrate: bitrate,
-            sampleRate: sampleRate,
-            channels: channels,
+            bitrate: media?.bitrate,
+            sampleRate: media?.audioSampleRate,
+            channels: media?.audioChannels,
             plexRatingKey: plexTrack.id,  // Store rating key for play tracking
-            plexServerId: currentServer?.id,
+            plexServerId: client.server.id,
             artworkThumb: plexTrack.thumb,
             genre: plexTrack.genre,
-            contentType: Self.inferAudioContentType(from: media)
+            contentType: inferAudioContentType(from: media)
         )
     }
 
