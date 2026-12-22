@@ -23,10 +23,8 @@ final class AudionFaceMainView: NSView {
     private var drag = SkinnedWindowDrag()
     /// A free-scale drag in progress: ⌥-drag anywhere, or the grip at `solidCorner`.
     private var scaleDrag: FreeScaleDrag?
-    /// The pointer is over the grip, so the resize cursor is showing.
+    /// The resize cursor is showing: the pointer is over the grip, or a scale drag is on.
     private var cursorOnGrip = false
-    /// The grip's size in face pixels, as the classic main window's.
-    private static let gripSize = 10
     /// FaceKit's 60 Hz tick count. The clock runs only while `AudionFaceScene.isAnimated` and the
     /// window is on screen.
     private var tick = 0 { didSet { redraw() } }
@@ -85,9 +83,8 @@ final class AudionFaceMainView: NSView {
         guard let face else { canvas = AudionFaceCanvas(); needsDisplay = true; return }
         let backing = window?.backingScaleFactor ?? 2
         let scale = max(1, Int((uiScale * backing).rounded(.up)))
-        var scene = AudionFaceScene(face: face, host: host, interaction: interaction, frame: tick, scale: scale)
-        scene.smooth = PixelArtSmoothing.isActive
-        let change = canvas.draw(scene)
+        let change = canvas.draw(AudionFaceScene(face: face, host: host, interaction: interaction, frame: tick,
+                                                 scale: scale, smooth: PixelArtSmoothing.isActive))
         for rect in change.rects { setNeedsDisplay(localRect(rect)) }
         if change.outlineChanged { windowShadow.invalidateShape("outline") }
     }
@@ -242,40 +239,37 @@ final class AudionFaceMainView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         interaction.hovered = button(at: event)
-        updateGripCursor(event)
+        updateGripCursor(onGrip: isOnGrip(event))
     }
 
     override func mouseExited(with event: NSEvent) {
         interaction.hovered = nil
-        if cursorOnGrip { cursorOnGrip = false; NSCursor.arrow.set() }
+        updateGripCursor(onGrip: false)
     }
 
     // MARK: - Free scale
 
     /// Whether the event is on the grip: the face's bottom-right-most solid pixel and the
-    /// `gripSize` square up and left of it, where no button or time digit is.
+    /// `FreeScaleDrag.gripSize` square up and left of it, where no button or time digit is.
     private func isOnGrip(_ event: NSEvent) -> Bool {
-        guard WindowManager.shared.allowsFreeScale, let corner = canvas.solidCorner(),
-              let point = facePoint(event) else { return false }
-        let size = Self.gripSize
+        guard let corner = canvas.solidCorner(), let point = facePoint(event) else { return false }
+        let size = Int(FreeScaleDrag.gripSize)
         guard point.x > corner.x - size, point.x <= corner.x, point.y > corner.y - size, point.y <= corner.y
         else { return false }
         return button(at: event) == nil && timeDigit(at: event) == nil
     }
 
-    private func updateGripCursor(_ event: NSEvent) {
-        guard scaleDrag == nil else { return }
-        let onGrip = isOnGrip(event)
+    /// Shows the resize cursor while `onGrip`, and the arrow once it no longer is.
+    private func updateGripCursor(onGrip: Bool) {
         if onGrip { FreeScaleDrag.cursor.set() } else if cursorOnGrip { NSCursor.arrow.set() }
         cursorOnGrip = onGrip
     }
 
     /// Starts a free-scale drag for ⌥-drag anywhere on the face, or a press on the grip.
     private func beginScaleDrag(_ event: NSEvent) -> Bool {
-        guard WindowManager.shared.allowsFreeScale, let window,
-              event.modifierFlags.contains(.option) || isOnGrip(event) else { return false }
+        guard let window, event.modifierFlags.contains(.option) || isOnGrip(event) else { return false }
         scaleDrag = FreeScaleDrag(window: window)
-        FreeScaleDrag.cursor.set()
+        updateGripCursor(onGrip: true)
         return true
     }
 
@@ -299,9 +293,7 @@ final class AudionFaceMainView: NSView {
         if let scaleDrag {
             scaleDrag.finish()
             self.scaleDrag = nil
-            cursorOnGrip = false
-            updateGripCursor(event)
-            if !cursorOnGrip { NSCursor.arrow.set() }
+            updateGripCursor(onGrip: isOnGrip(event))
             return
         }
         drag.end(event)

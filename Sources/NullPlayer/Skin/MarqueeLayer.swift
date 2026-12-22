@@ -270,7 +270,7 @@ class MarqueeLayer: CALayer {
     /// The skinCGImage is converted to NSImage for drawing to ensure correct orientation
     private static func renderBitmapFontToImageSync(_ string: String, width: CGFloat, skinCGImage: CGImage,
                                                     scale: CGFloat, boundsHeight: CGFloat,
-                                                    smooth: Bool = false) -> CGImage? {
+                                                    smooth: Bool) -> CGImage? {
         let charWidth = SkinElements.TextFont.charWidth, charHeight = SkinElements.TextFont.charHeight
         // Render at full bounds height so text is vertically centered without stretching
         let height = boundsHeight
@@ -326,24 +326,19 @@ class MarqueeLayer: CALayer {
             
             let destRect = NSRect(x: xPos, y: yOffset, width: charWidth, height: charHeight)
 
-            // Smooth Pixel Art: the glyph xBR-magnified on its own, drawn smoothly.
-            if smooth,
-               let glyph = PixelArtSmoothing.glyph(from: skinCGImage, rect: charRect,
-                                                          devicePixelsPerSkinPixel: scale) {
-                NSImage(cgImage: glyph, size: charRect.size)
-                    .draw(in: destRect, from: .zero, operation: .sourceOver, fraction: 1.0,
-                          respectFlipped: false,
-                          hints: [.interpolation: NSNumber(value: NSImageInterpolation.high.rawValue)])
-                xPos += charWidth
-                continue
-            }
-
-            skinImage.draw(in: destRect,
-                          from: sourceRect,
+            // Smooth Pixel Art: the glyph xBR-magnified on its own, drawn smoothly; else the glyph
+            // straight from the sheet.
+            let smoothGlyph = smooth
+                ? PixelArtSmoothing.magnified(skinCGImage, rect: charRect, devicePixelsPerPixel: scale) : nil
+            let (image, source, interpolation): (NSImage, NSRect, NSImageInterpolation) = smoothGlyph.map {
+                (NSImage(cgImage: $0, size: charRect.size), .zero, .high)
+            } ?? (skinImage, sourceRect, .none)
+            image.draw(in: destRect,
+                          from: source,
                           operation: .sourceOver,
                           fraction: 1.0,
                           respectFlipped: false,
-                          hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
+                          hints: [.interpolation: NSNumber(value: interpolation.rawValue)])
             
             xPos += charWidth
         }
@@ -473,11 +468,11 @@ class MarqueeLayer: CALayer {
         scheduleRenderText()
     }
     
-    /// Update the contents scale (call when moving between displays)
     @objc private func smoothPixelArtDidChange() {
         scheduleRenderText()
     }
 
+    /// Update the contents scale (call when moving between displays)
     func updateContentsScale(_ scale: CGFloat) {
         guard contentsScale != scale else { return }
         contentsScale = scale

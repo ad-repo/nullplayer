@@ -395,6 +395,7 @@ final class EqualizerStudioView: NSView {
         let skin = wm.currentSkin ?? SkinLoader.shared.loadDefault()
         let path = wm.currentSkinPath ?? "default"
         if tabRenderer?.path != path { tabRenderer = (path, SkinRenderer(skin: skin)) }
+        tabRenderer!.renderer.smoothPixelArt = PixelArtSmoothing.isActive
         let style = wm.hostedSurfaceStyle
         return .classic(renderer: tabRenderer!.renderer, style: style, colors: style?.playlistColors ?? skin.playlistColors)
     }

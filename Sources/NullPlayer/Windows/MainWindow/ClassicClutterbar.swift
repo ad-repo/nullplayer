@@ -12,7 +12,7 @@ final class ClassicClutterbar {
         let wm = WindowManager.shared
         var buttons = [pressed].compactMap { $0 }
         if wm.isAlwaysOnTop { buttons.append(.alwaysOnTop) }
-        if wm.uiScaleLevel == .p200 { buttons.append(.doubleSize) }
+        if wm.selectedUIScaleLevel == .p200 { buttons.append(.doubleSize) }
         return buttons
     }
 
@@ -39,7 +39,7 @@ final class ClassicClutterbar {
         switch button {
         case .alwaysOnTop: wm.isAlwaysOnTop.toggle()
         case .fileInfo: MenuActions.shared.showAboutPlaying()
-        case .doubleSize: wm.uiScaleLevel = wm.uiScaleLevel == .p200 ? .p100 : .p200
+        case .doubleSize: wm.uiScaleLevel = wm.selectedUIScaleLevel == .p200 ? .p100 : .p200
         case .options, .visualization: break  // menus finish on press
         }
         return true

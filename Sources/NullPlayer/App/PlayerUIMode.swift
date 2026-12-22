@@ -46,6 +46,8 @@ enum PlayerUIControllerFamily: CaseIterable {
         var hasDockingInsets: Bool = false
         /// UI Size offers the steps below 50% and between 50% and 90% (`UIScaleLevel.levels(for:)`).
         var offersSmallUISizes: Bool = false
+        /// The player is small pixel art, scaled freely and optionally smoothed (`drawsPixelArt`).
+        var drawsPixelArt: Bool = false
     }
 
     private static let walPlaceTrace = PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
@@ -59,7 +61,7 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .classic:
             return Traits(hostsForeignSkin: false, bringsOwnRuntime: false, isSingleCanvas: false,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace)
+                          sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace, drawsPixelArt: true)
         case .nullPlayerModern:
             return Traits(hostsForeignSkin: false, bringsOwnRuntime: false, isSingleCanvas: false,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
@@ -75,7 +77,7 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .audion:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: Self.audionPlaceTrace)
+                          sizesOwnMainWindow: false, placeTrace: Self.audionPlaceTrace, drawsPixelArt: true)
         case .sonique:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
@@ -144,6 +146,10 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// UI Size goes down to 25% in steps of 10%. Only AIMP's: an AIMP deck can be larger than the
     /// screen (Denon-DR-F2-4K is 2682pt). Every other family keeps 50% and 90% as its only sizes below 100%.
     var offersSmallUISizes: Bool { traits.offersSmallUISizes }
+
+    /// The player is small pixel art (classic skins, Audion faces): it scales freely between the UI
+    /// Size levels (`WindowManager.setFreeUIScale`) and offers Smooth Pixel Art (`PixelArtSmoothing`).
+    var drawsPixelArt: Bool { traits.drawsPixelArt }
 
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's

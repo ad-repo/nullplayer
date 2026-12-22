@@ -20,9 +20,10 @@ enum AudionFaceRenderer {
             return context
         }
         guard let canvas = buffer() else { return nil }
-        /// An op's artwork as drawn: xBR-magnified for Smooth Pixel Art, else as authored.
+        /// An op's artwork as drawn: xBR-magnified for Smooth Pixel Art when it is drawn magnified,
+        /// else as authored.
         func art(_ op: AudionFaceDrawOp) -> CGImage {
-            guard scene.smooth else { return op.image }
+            guard scene.smooth, scale > 1 else { return op.image }
             return PixelArtSmoothing.magnified(op.image, devicePixelsPerPixel: CGFloat(scale)) ?? op.image
         }
 

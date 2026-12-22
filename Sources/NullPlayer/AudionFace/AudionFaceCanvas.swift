@@ -19,8 +19,9 @@ final class AudionFaceCanvas {
     /// The canvas's alpha, top row first, kept beside it: reading the image back would copy all of it.
     /// It decides `Change.outlineChanged`.
     private var alpha = Data()
-    /// `solidCorner`'s answer for the current outline, nil until asked.
-    private var corner: (x: Int, y: Int)??
+    /// `solidCorner`'s answer for the current outline, once asked; reset whenever the outline may move.
+    private enum Corner { case unknown, known((x: Int, y: Int)?) }
+    private var corner = Corner.unknown
 
     func draw(_ scene: AudionFaceScene) -> Change {
         let whole = AudionFaceRect(x: 0, y: 0, width: scene.width, height: scene.height)
@@ -32,8 +33,8 @@ final class AudionFaceCanvas {
         } else {
             context = CGContext.audionFaceBitmap(width: scene.width * scene.scale, height: scene.height * scene.scale)
             alpha = Data(count: scene.width * scene.scale * scene.height * scene.scale)
+            corner = .unknown
         }
-        if rects.count == 1, rects[0] == whole { corner = nil }
         self.scene = scene
         guard let context, !rects.isEmpty else { return Change(rects: [], outlineChanged: false) }
 
@@ -53,15 +54,15 @@ final class AudionFaceCanvas {
             }
         }
         image = context.makeImage()
-        if outlineChanged { corner = nil }
+        if outlineChanged { corner = .unknown }
         return Change(rects: rects, outlineChanged: outlineChanged)
     }
 
     /// The face's solid pixel furthest toward its bottom-right (greatest x + y), in face pixels:
-    /// where Smooth Pixel Art's free-resize grip sits. Many faces are not rectangles, so
+    /// where the free-scale grip (`FreeScaleDrag`) sits. Many faces are not rectangles, so
     /// the window's own corner is often clear. Nil while nothing is drawn.
     func solidCorner() -> (x: Int, y: Int)? {
-        if let corner { return corner }
+        if case .known(let found) = corner { return found }
         guard let scene, let context, scene.scale > 0 else { return nil }
         let width = context.width, height = context.height
         var best: (x: Int, y: Int, sum: Int)?
@@ -76,7 +77,7 @@ final class AudionFaceCanvas {
             }
         }
         let found = best.map { (x: $0.x / scene.scale, y: $0.y / scene.scale) }
-        corner = .some(found)
+        corner = .known(found)
         return found
     }
 

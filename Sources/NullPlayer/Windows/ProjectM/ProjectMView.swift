@@ -228,7 +228,7 @@ class ProjectMView: NSView, VisualizationMenuTarget {
         
         // Use current skin
         let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-        let renderer = SkinRenderer(skin: skin)
+        let renderer = SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive)
         let isActive = window?.isKeyWindow ?? true
         
         // Flip coordinate system to match skin's top-down coordinates

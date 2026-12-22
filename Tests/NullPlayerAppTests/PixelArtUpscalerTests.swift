@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import AppKit
 @testable import NullPlayer
 
 final class PixelArtUpscalerTests: XCTestCase {
@@ -52,5 +53,38 @@ final class PixelArtUpscalerTests: XCTestCase {
         let source = image(8, 8) { x, y in x > y ? (255, 255, 255) : (0, 0, 0) }
         let out = try XCTUnwrap(PixelArtUpscaler.upscale(source, passes: 1))
         XCTAssertGreaterThan(Set(pixels(out)).count, 2)
+    }
+
+    // MARK: - PixelArtSmoothing
+
+    func testPassesAreTheLeastThatCoverTheDrawnSize() {
+        XCTAssertEqual([1, 2, 2.5, 4, 5, 10].map { PixelArtSmoothing.passes(for: $0) }, [1, 1, 2, 2, 3, 3])
+    }
+
+    func testASpriteIsCutMagnifiedAndCached() throws {
+        let sheet = image(10, 6) { x, _ in x < 5 ? (255, 0, 0) : (0, 0, 255) }
+        let rect = CGRect(x: 5, y: 0, width: 5, height: 3)
+        let sprite = try XCTUnwrap(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 3))
+        XCTAssertEqual(sprite.width, 20)
+        XCTAssertEqual(sprite.height, 12)
+        XCTAssertEqual(Set(pixels(sprite)).count, 1, "only the cut sprite's pixels, no neighbour bleed")
+        XCTAssertTrue(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 3) === sprite)
+        XCTAssertFalse(PixelArtSmoothing.magnified(sheet, rect: rect, devicePixelsPerPixel: 6) === sprite,
+                       "another pass count is another entry")
+    }
+
+    /// `SkinRenderer` keys a sheet's sprites by the bitmap its `NSImage` hands back, so that must be
+    /// the same instance every draw: a loaded sheet is an `NSImage(cgImage:)` (`BMPParser`).
+    func testASheetHandsBackTheSameBitmapEveryTime() {
+        let bitmap = image(4, 4) { _, _ in (0, 0, 0) }
+        let sheet = NSImage(cgImage: bitmap, size: NSSize(width: 4, height: 4))
+        XCTAssertTrue(sheet.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                      === sheet.cgImage(forProposedRect: nil, context: nil, hints: nil))
+    }
+
+    func testARectPastTheImageIsNotMagnified() {
+        let sheet = image(4, 4) { _, _ in (0, 0, 0) }
+        XCTAssertNil(PixelArtSmoothing.magnified(sheet, rect: CGRect(x: 2, y: 2, width: 4, height: 4),
+                                                 devicePixelsPerPixel: 2))
     }
 }

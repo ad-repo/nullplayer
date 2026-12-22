@@ -3,18 +3,23 @@ import AppKit
 /// A drag that scales the player freely: the classic main window's resize grip, an Audion
 /// face's grip, or ⌥-dragging a face. The window's top-left stays put and its bottom-right follows
 /// the mouse, keeping the player's aspect; every change goes through
-/// `WindowManager.setFreeUIScale`, as a UI Size change would.
+/// `WindowManager.setFreeUIScale`, and a drag ending on a UI Size level sets that level.
 struct FreeScaleDrag {
-    /// The scale, mouse location (screen) and window frame the drag started from.
-    let scale: CGFloat
-    let mouse: NSPoint
-    let frame: NSRect
+    /// Where the drag puts the player: a UI Size level it snapped to, or a scale between them.
+    enum Target: Equatable {
+        case level(UIScaleLevel)
+        case free(CGFloat)
 
-    init(window: NSWindow) {
-        scale = WindowManager.shared.classicScaleMultiplier
-        mouse = NSEvent.mouseLocation
-        frame = window.frame
+        var scale: CGFloat {
+            switch self {
+            case .level(let level): return level.scaleFactor
+            case .free(let scale): return scale
+            }
+        }
     }
+
+    /// The grip's side, in skin (or face) pixels, at the player's bottom-right.
+    static let gripSize: CGFloat = 10
 
     static var cursor: NSCursor {
         if #available(macOS 15.0, *) {
@@ -23,33 +28,50 @@ struct FreeScaleDrag {
         return .crosshair
     }
 
-    /// The scale for the mouse at `location` (screen); snaps to a UI Size level within 2% of it.
-    func scale(at location: NSPoint) -> CGFloat {
-        guard frame.width > 0, frame.height > 0 else { return scale }
+    /// The scale, mouse location (screen) and window frame the drag started from, and the family
+    /// whose UI Size levels it snaps to.
+    let scale: CGFloat
+    let mouse: NSPoint
+    let frame: NSRect
+    let family: PlayerUIControllerFamily
+
+    init(scale: CGFloat, mouse: NSPoint, frame: NSRect, family: PlayerUIControllerFamily) {
+        self.scale = scale
+        self.mouse = mouse
+        self.frame = frame
+        self.family = family
+    }
+
+    init(window: NSWindow) {
+        let wm = WindowManager.shared
+        self.init(scale: wm.classicScaleMultiplier, mouse: NSEvent.mouseLocation, frame: window.frame,
+                  family: wm.uiMode.controllerFamily)
+    }
+
+    /// Where the mouse at `location` (screen) puts the player, within the family's UI Size range;
+    /// within 2% of a level the family offers, that level.
+    func target(at location: NSPoint) -> Target {
+        guard frame.width > 0, frame.height > 0 else { return .free(scale) }
         let width = frame.width + (location.x - mouse.x)
         let height = frame.height + (mouse.y - location.y)
-        let target = scale * max(width / frame.width, height / frame.height)
-        if let level = UIScaleLevel.allCases.first(where: { abs($0.scaleFactor - target) <= $0.scaleFactor * 0.02 }) {
-            return level.scaleFactor
-        }
-        return target
+        let range = UIScaleLevel.scaleRange(for: family)
+        let factor = min(max(scale * max(width / frame.width, height / frame.height), range.lowerBound),
+                         range.upperBound)
+        return UIScaleLevel.snapped(factor, in: family).map(Target.level) ?? .free(factor)
     }
 
     /// Follows the mouse during the drag.
     func update() {
-        WindowManager.shared.setFreeUIScale(scale(at: NSEvent.mouseLocation))
+        WindowManager.shared.setFreeUIScale(target(at: NSEvent.mouseLocation).scale)
         Self.cursor.set()
     }
 
-    /// Ends the drag: one ending on a UI Size level (it snaps there) becomes that level.
+    /// Ends the drag: on a level it becomes that level, else the free scale settles on screen.
     func finish() {
-        let target = scale(at: NSEvent.mouseLocation)
         let wm = WindowManager.shared
-        if let level = UIScaleLevel.allCases.first(where: { $0.scaleFactor == target }) {
-            wm.setFreeUIScale(target)
-            wm.selectUIScaleLevel(level)
-        } else {
-            wm.setFreeUIScale(target, settle: true)
+        switch target(at: NSEvent.mouseLocation) {
+        case .level(let level): wm.uiScaleLevel = level
+        case .free(let scale): wm.setFreeUIScale(scale, settle: true)
         }
     }
 }

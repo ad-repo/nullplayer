@@ -98,7 +98,9 @@ enum PixelArtUpscaler {
                     return sy * width + sx
                 }
                 let pe = src[y * width + x]
-                var block = [pe, pe, pe, pe]  // top-left, top-right, bottom-left, bottom-right
+                // Top-left, top-right, bottom-left, bottom-right: a SIMD value, not an array, so no
+                // pixel allocates.
+                var block = SIMD4<UInt32>(repeating: pe)
 
                 for ((rx, ry), (dx, dy)) in frames {
                     // Neighbour at r·R + d·D in this frame.

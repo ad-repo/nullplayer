@@ -1,0 +1,97 @@
+import XCTest
+@testable import NullPlayer
+
+/// The free scale of the pixel-art families (classic skins, Audion faces): `FreeScaleDrag`'s
+/// target, `WindowManager`'s one applied scale, and the grip's main-window region.
+final class FreeScaleTests: XCTestCase {
+
+    // MARK: - FreeScaleDrag
+
+    /// A drag from a 100×50 window at 100%, the mouse starting at its bottom-right.
+    private func drag(_ family: PlayerUIControllerFamily) -> FreeScaleDrag {
+        FreeScaleDrag(scale: 1, mouse: .zero, frame: NSRect(x: 0, y: 0, width: 100, height: 50), family: family)
+    }
+
+    func testADragSnapsOnlyToLevelsTheFamilyOffers() {
+        // 70% is an AIMP-only step: classic stays free there.
+        let seventy = NSPoint(x: -30, y: 15)
+        XCTAssertEqual(drag(.aimp).target(at: seventy), .level(.p70))
+        guard case .free(let scale) = drag(.classic).target(at: seventy) else {
+            return XCTFail("classic must not snap to 70%")
+        }
+        XCTAssertEqual(scale, 0.7, accuracy: 0.0001)
+    }
+
+    func testADragSnapsWithinTwoPercentOfALevel() {
+        XCTAssertEqual(drag(.classic).target(at: NSPoint(x: 101, y: -50)), .level(.p200))
+        guard case .free(let scale) = drag(.classic).target(at: NSPoint(x: 90, y: -45)) else {
+            return XCTFail("1.9 is not within 2% of a level")
+        }
+        XCTAssertEqual(scale, 1.9, accuracy: 0.0001)
+    }
+
+    func testADragStopsAtTheFamilysSmallestAndLargestLevels() {
+        XCTAssertEqual(drag(.classic).target(at: NSPoint(x: -90, y: 45)), .level(.p50))
+        XCTAssertEqual(drag(.audion).target(at: NSPoint(x: 1000, y: -500)), .level(.p300))
+    }
+
+    func testTheRangeIsTheFamilysMenu() {
+        XCTAssertEqual(UIScaleLevel.scaleRange(for: .classic), 0.5...3.0)
+        XCTAssertEqual(UIScaleLevel.scaleRange(for: .aimp), 0.25...3.0)
+    }
+
+    // MARK: - WindowManager
+
+    private var manager: WindowManager { WindowManager.shared }
+
+    private func useMode(_ mode: PlayerUIMode) {
+        let originalMode = manager.uiMode
+        manager.uiMode = mode
+        manager.uiScaleLevel = .p100
+        addTeardownBlock { [manager] in
+            manager.uiScaleLevel = .p100
+            manager.uiMode = originalMode
+        }
+    }
+
+    func testAFreeScaleReplacesTheLevelUntilALevelIsSet() {
+        useMode(.classic)
+        manager.setFreeUIScale(1.37)
+        XCTAssertEqual(manager.freeUIScale, 1.37)
+        XCTAssertEqual(manager.classicScaleMultiplier, 1.37)
+        XCTAssertNil(manager.selectedUIScaleLevel, "no level is in force, so none is checked or latched")
+
+        // The level already selected still replaces the free scale.
+        manager.uiScaleLevel = .p100
+        XCTAssertNil(manager.freeUIScale)
+        XCTAssertEqual(manager.classicScaleMultiplier, 1)
+        XCTAssertEqual(manager.selectedUIScaleLevel, .p100)
+    }
+
+    func testAFreeScaleIsClampedToTheFamilysRange() {
+        useMode(.classic)
+        manager.setFreeUIScale(9)
+        XCTAssertEqual(manager.freeUIScale, 3)
+    }
+
+    func testOnlyAPixelArtFamilyScalesFreely() {
+        useMode(.wmp)
+        manager.setFreeUIScale(1.37)
+        XCTAssertNil(manager.freeUIScale)
+        XCTAssertEqual(manager.classicScaleMultiplier, 1)
+    }
+
+    // MARK: - The classic grip
+
+    /// Points are in macOS coordinates over the 275×116 main window, as `hitTest` takes them.
+    func testTheGripIsTheMainWindowsBottomRightCornerWhereNoControlIs() {
+        let regions = RegionManager.shared, size = Skin.baseMainSize
+        func hit(_ x: CGFloat, _ skinY: CGFloat) -> PlayerAction? {
+            regions.hitTest(point: NSPoint(x: x, y: size.height - skinY), in: .main, windowSize: size)
+        }
+        XCTAssertEqual(hit(272, 113), .resizeGrip)
+        XCTAssertEqual(hit(266, 108), .openPlexBrowser, "the logo keeps the corner it overlaps")
+        XCTAssertEqual(regions.hitRect(for: .resizeGrip),
+                       NSRect(x: 265, y: 106, width: FreeScaleDrag.gripSize, height: FreeScaleDrag.gripSize))
+    }
+}

@@ -155,7 +155,7 @@ class WaveformView: BaseWaveformView {
             )
         } else {
             let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-            SkinRenderer(skin: skin).drawSpectrumAnalyzerWindow(
+            SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive).drawSpectrumAnalyzerWindow(
                 in: context,
                 bounds: bounds,
                 isActive: isActive,

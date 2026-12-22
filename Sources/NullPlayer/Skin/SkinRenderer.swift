@@ -21,6 +21,14 @@ class SkinRenderer {
     /// Scale factor for Retina displays (renders at 1x then scales)
     var scaleFactor: CGFloat = 2.0
 
+    /// Smooth Pixel Art: the skin's sprites are drawn from xBR-magnified copies (`PixelArtSmoothing`).
+    /// The owning view sets it from `PixelArtSmoothing.isActive`; off for any other render.
+    var smoothPixelArt: Bool
+
+    /// The skin's sprite sheets, the only images `smoothPixelArt` magnifies: an image built during a
+    /// draw would be magnified anew every frame.
+    private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
+
     private let plexTitleText = "NULLPLAYER LIBRARY"
     
     /// Cached white-tinted version of the text font image
@@ -182,8 +190,9 @@ class SkinRenderer {
     
     // MARK: - Initialization
     
-    init(skin: Skin) {
+    init(skin: Skin, smoothPixelArt: Bool = false) {
         self.skin = skin
+        self.smoothPixelArt = smoothPixelArt
     }
     
     // MARK: - Pixel Alignment Helpers
@@ -194,7 +203,7 @@ class SkinRenderer {
     func drawMainWindowBackground(in context: CGContext, bounds: NSRect, isActive: Bool) {
         if let mainImage = skin.main {
             // Draw main background from skin
-            if PixelArtSmoothing.isActive {
+            if smoothPixelArt {
                 drawSprite(from: mainImage, sourceRect: NSRect(origin: .zero, size: mainImage.size),
                            to: bounds, in: context)
             } else {
@@ -3625,14 +3634,19 @@ class SkinRenderer {
     ///   - destRect: Destination rectangle (already in transformed context coordinates)
     ///   - context: The graphics context to draw into
     func drawSprite(from image: NSImage, sourceRect: NSRect, to destRect: NSRect, in context: CGContext) {
-        // Smooth Pixel Art (classic only): an xBR-magnified copy of the sprite, drawn smoothly. Only
-        // the skin's own sheets qualify, since images built during a draw would be magnified anew
-        // every frame.
-        if PixelArtSmoothing.isActive, isSkinSheet(image),
-           let smooth = PixelArtSmoothing.sprite(from: image, sourceRect: sourceRect,
-                                                        destRect: destRect, in: context) {
-            drawImage(smooth, in: destRect, context: context, interpolation: .high)
-            return
+        // Smooth Pixel Art: an xBR-magnified copy of the sprite, drawn smoothly, magnified enough
+        // for the device pixels each sprite pixel covers.
+        if smoothPixelArt, spriteSheets.contains(ObjectIdentifier(image)),
+           let pixels = spritePixels(of: image, sourceRect: sourceRect) {
+            let device = context.userSpaceToDeviceSpaceTransform
+            let devicePixelsPerPixel = max(abs(device.a), abs(device.d), 1)
+                * max(destRect.width / sourceRect.width, destRect.height / sourceRect.height)
+            if let smooth = PixelArtSmoothing.magnified(pixels.sheet, rect: pixels.rect,
+                                                        devicePixelsPerPixel: devicePixelsPerPixel) {
+                drawImage(NSImage(cgImage: smooth, size: sourceRect.size), in: destRect, context: context,
+                          interpolation: .high)
+                return
+            }
         }
 
         // Crop to the sprite first: NSImage.draw(in:from:) samples just outside `sourceRect` when a
@@ -3685,21 +3699,20 @@ class SkinRenderer {
     /// The sprite at `sourceRect` (skin coordinates, origin top-left) as its own image, or nil when it
     /// reaches past the sheet's bitmap.
     private func croppedSprite(from image: NSImage, sourceRect: NSRect) -> NSImage? {
+        guard let pixels = spritePixels(of: image, sourceRect: sourceRect),
+              let cropped = pixels.sheet.cropping(to: pixels.rect) else { return nil }
+        return NSImage(cgImage: cropped, size: sourceRect.size)
+    }
+
+    /// `image`'s bitmap and the sprite at `sourceRect` (skin coordinates, origin top-left) in its
+    /// pixels, or nil when the sprite reaches past the bitmap.
+    private func spritePixels(of image: NSImage, sourceRect: NSRect) -> (sheet: CGImage, rect: CGRect)? {
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let pixelScale = CGFloat(cgImage.width) / image.size.width
         let pixelRect = CGRect(x: sourceRect.minX * pixelScale, y: sourceRect.minY * pixelScale,
                                width: sourceRect.width * pixelScale, height: sourceRect.height * pixelScale).integral
-        guard CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height).contains(pixelRect),
-              let cropped = cgImage.cropping(to: pixelRect) else { return nil }
-        return NSImage(cgImage: cropped, size: sourceRect.size)
-    }
-
-    /// Whether `image` is one of the loaded skin's sprite sheets.
-    private func isSkinSheet(_ image: NSImage) -> Bool {
-        let sheets: [NSImage?] = [skin.main, skin.cbuttons, skin.monoster, skin.numbers, skin.numsEx,
-                                  skin.playpaus, skin.posbar, skin.shufrep, skin.text, skin.titlebar,
-                                  skin.volume, skin.balance, skin.eqmain, skin.eqEx, skin.pledit, skin.gen]
-        return sheets.contains { $0 === image }
+        guard CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height).contains(pixelRect) else { return nil }
+        return (cgImage, pixelRect)
     }
 
     /// Draw a full image to a rect
@@ -3960,6 +3973,6 @@ extension SkinRenderer {
     /// Create a renderer with the current skin from WindowManager
     static var current: SkinRenderer {
         let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-        return SkinRenderer(skin: skin)
+        return SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive)
     }
 }

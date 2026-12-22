@@ -739,6 +739,7 @@ class ClassicLibraryBrowserView: NSView {
             cachedRendererSkinPath = skinPath
         }
         let renderer = cachedRenderer!
+        renderer.smoothPixelArt = PixelArtSmoothing.isActive
         let isActive = window?.isKeyWindow ?? true
         
         // Flip coordinate system to match skin's top-down coordinates

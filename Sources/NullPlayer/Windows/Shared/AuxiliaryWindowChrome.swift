@@ -91,7 +91,7 @@ struct AuxiliaryWindowChrome {
                 isActive: window?.isKeyWindow ?? false, isClosePressed: closePressed,
                 controlScale: classicScale, title: title, fillBackground: false)
         } else {
-            SkinRenderer(skin: skin).drawSpectrumAnalyzerWindowChromeOverlay(
+            SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive).drawSpectrumAnalyzerWindowChromeOverlay(
                 in: context, bounds: bounds, isActive: window?.isKeyWindow ?? false,
                 pressedButton: closePressed ? .close : nil, controlScale: classicScale, title: title)
         }

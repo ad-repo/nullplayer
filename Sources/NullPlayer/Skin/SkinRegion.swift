@@ -56,6 +56,9 @@ enum PlayerAction: Equatable {
     
     // Spectrum
     case toggleSpectrum
+
+    // The free-scale grip (`FreeScaleDrag`)
+    case resizeGrip
 }
 
 // MARK: - Clickable Region
@@ -79,6 +82,7 @@ enum CursorType {
     case pointer    // Hand cursor for buttons
     case hResize    // Horizontal resize for sliders
     case move       // Move cursor for window dragging
+    case diagonalResize  // The free-scale grip (`FreeScaleDrag.cursor`)
 }
 
 // MARK: - Region Manager
@@ -209,7 +213,16 @@ class RegionManager {
             action: .openPlexBrowser,
             cursor: .pointer
         ))
-        
+
+        // The free-scale grip, last so that every control above it wins where they overlap.
+        let grip = FreeScaleDrag.gripSize
+        regions.append(ClickableRegion(
+            rect: NSRect(x: Skin.baseMainSize.width - grip, y: Skin.baseMainSize.height - grip,
+                         width: grip, height: grip),
+            action: .resizeGrip,
+            cursor: .diagonalResize
+        ))
+
         return regions
     }()
     
@@ -312,6 +325,8 @@ class RegionManager {
                     return .resizeLeftRight
                 case .move:
                     return .openHand
+                case .diagonalResize:
+                    return FreeScaleDrag.cursor
                 }
             }
         }
@@ -370,7 +385,8 @@ class RegionManager {
              (.shuffle, .shuffle),
              (.repeat, .repeat),
              (.toggleEQ, .toggleEQ),
-             (.togglePlaylist, .togglePlaylist):
+             (.togglePlaylist, .togglePlaylist),
+             (.resizeGrip, .resizeGrip):
             return true
         case (.seekPosition, .seekPosition),
              (.setVolume, .setVolume),

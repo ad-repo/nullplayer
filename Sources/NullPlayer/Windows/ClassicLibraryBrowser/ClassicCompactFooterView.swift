@@ -81,7 +81,7 @@ final class ClassicCompactFooterView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let skin = currentSkin()
-        let renderer = SkinRenderer(skin: skin)
+        let renderer = SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive)
         let colors = skin.playlistColors
         let scale = nativeScale
 

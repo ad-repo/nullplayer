@@ -505,7 +505,7 @@ class EQView: NSView {
         }
 
         let skin = WindowManager.shared.currentSkin
-        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault())
+        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault(), smoothPixelArt: PixelArtSmoothing.isActive)
 
         let isActive = window?.isKeyWindow ?? true
 

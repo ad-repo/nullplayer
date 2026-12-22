@@ -581,7 +581,7 @@ class PlaylistView: NSView {
         let effectiveSize = effectiveWindowSize
 
         let skin = WindowManager.shared.currentSkin
-        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault())
+        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault(), smoothPixelArt: PixelArtSmoothing.isActive)
         let isActive = window?.isKeyWindow ?? true
 
         // Flip coordinate system to match skin's top-down coordinates
