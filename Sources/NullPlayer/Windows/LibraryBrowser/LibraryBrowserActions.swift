@@ -121,7 +121,6 @@ final class LibraryBrowserActions: NSObject {
         case .header:
             break
         case .radioStation(let station):
-            TrackVerb.supersedePendingPlays()
             RadioManager.shared.play(station: station)
         case .youtubeChannel(let channel):
             // A search result not yet subscribed: double-click / Enter subscribes it.

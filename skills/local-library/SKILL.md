@@ -24,7 +24,8 @@ The `MediaLibrary+*.swift` files are extensions of one class, so its state is in
 private. The media collections and path indexes (`tracks`, `movies`, `episodes`, `playlists`, their
 `…ByPath` maps, scan signatures) are read and written only on `dataQueue`. `albumRatings` and
 `artistRatings` are guarded by `ratingsQueue`, so a main-thread draw never waits on a scan. The scan
-progress fields (`isScanning`, `scanProgress`, `scanGeneration`) are main-thread only. Only the files
+progress fields (`isScanning`, `scanProgress`) are main-thread only. `scanGeneration` is written on main by
+the clear methods but read in the scan's background closures too, unsynchronized (M152). Only the files
 that own the state touch it.
 
 The History tab is intentionally a recent, display-filtered view: its query has a `LIMIT 200`, while

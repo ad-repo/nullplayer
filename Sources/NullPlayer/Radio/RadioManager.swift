@@ -1389,8 +1389,11 @@ class RadioManager {
     
     // MARK: - Playback
     
-    /// Play a radio station
+    /// Play a radio station. Every station start (browser, menu, CLI, MCP) supersedes a track verb's
+    /// play still resolving, so a late local radio generation cannot replace this station.
+    @MainActor
     func play(station: RadioStation) {
+        TrackVerb.supersedePendingPlays()
         manualStopRequested = false
         currentStation = station
         connectionState = .connecting

@@ -558,7 +558,7 @@ Standard radio: `maxPerArtist = 2`. Instant Mix / Similar: `maxPerArtist = 1` (m
 ### Race Condition Guards (Library Browser)
 
 - **`LibraryBrowserModel.radioLoadTask`**: cancelled when source/mode changes before a new genre fetch begins. Result is discarded if source or browseMode changed while awaiting.
-- **`LibraryBrowserActions.radioPlayTask`**: cancelled if user double-clicks another station before the previous radio generation completes. A generation also takes a `TrackVerb` play epoch (`supersedePendingPlays()`); its result loads only while `isCurrentPlay(_:)` still holds, so a track verb or a station started meanwhile wins. A direct station activation bumps the epoch too.
+- **`LibraryBrowserActions.radioPlayTask`**: cancelled if user double-clicks another station before the previous radio generation completes. A generation also takes a `TrackVerb` play epoch (`supersedePendingPlays()`); its result loads only while `isCurrentPlay(_:)` still holds, so a track verb or a station started meanwhile wins. Every station start bumps it too: `RadioManager.play(station:)` is the one seam the browser, its menu, the CLI and MCP all call, and it calls `TrackVerb.supersedePendingPlays()`.
 
 ---
 
