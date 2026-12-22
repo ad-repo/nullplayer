@@ -339,7 +339,12 @@ extension AIMPSkinFont {
         }
         if let whole = AIMPSkinFont(flat: property?.reference) { font = whole }
         self = property.map { AIMPSkinFont(declared: Declaration($0), over: font, clearIsDelphi: true) } ?? font
-        if let property, resource != nil { resource?.declared = Declaration(property).declaredSettings }
+        // A state that keeps its base's resource keeps the settings the base declared over it; one naming
+        // another resource declares only its own.
+        if let property, resource != nil {
+            let inheritsDeclared = resource?.id == fallback.resource?.id ? fallback.resource?.declared ?? [] : []
+            resource?.declared = Declaration(property).declaredSettings.union(inheritsDeclared)
+        }
         // A face named empty (`.acs3`'s `,0,12,0`) is AIMP's default.
         if name.isEmpty { name = Self.standard.name }
     }
