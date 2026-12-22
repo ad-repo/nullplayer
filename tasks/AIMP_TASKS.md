@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 132. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 132. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -292,13 +292,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
     `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 
-27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
-    legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
-    (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
-    sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
-    turns Qodux purple where AIMP draws it green, so some skin relies on case today). Checked 2026-12-22:
-    K9 reaches no corpus skin (the widest `SizingHitTestAreaWidth` is 30 px, every form wider), and K40 is
-    settled (case-sensitive pins keep Qodux green, as AIMP draws it); the rest are open.
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
     panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's

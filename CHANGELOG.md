@@ -11,7 +11,8 @@
   picker picks the colour under the pointer (#1144). Euphoria Lux Compact opens at its full width
   with its running line and time; windows snapped beside a deck that widens or narrows follow its
   edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
-  (#1146).
+  (#1146). Importing one of AIMP's own converted copies of an older skin says to import the original
+  skin instead.
 
 ## 1.0.0
 
