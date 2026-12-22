@@ -1,3 +1,4 @@
+import struct NullPlayerCore.PlexTrack
 import XCTest
 @testable import NullPlayer
 
@@ -6,43 +7,48 @@ final class RestoredQueueResolveTests: XCTestCase {
     func testPlexTracksAreAskedForInBatchesAndOnceEach() async {
         let keys = (0..<250).map(String.init)
         var requests: [[String]] = []
-        let found = await StreamingTrackResolver.fetchInBatches(ratingKeys: keys + ["7", "7"]) {
+        let found = await PlexServerClient.fetchTracksInBatches(ids: keys + ["7", "7"]) {
             requests.append($0)
-            return $0.map(Self.resolved)
+            return $0.map(Self.plexTrack)
         }
         XCTAssertEqual(requests.map(\.count), [100, 100, 50])
         XCTAssertEqual(Set(found.keys), Set(keys))
     }
 
-    /// One unreadable track fails its whole batch, so that batch is asked for singly.
-    func testARefusedBatchCostsOnlyTheBadTrack() async {
+    /// One unreadable track, or a batch too heavy to answer in time, is asked for singly.
+    func testAFailedBatchCostsOnlyTheBadTrack() async {
         let keys = (0..<150).map(String.init)
-        var requests = 0
-        let found = await StreamingTrackResolver.fetchInBatches(ratingKeys: keys) {
-            requests += 1
-            if $0.contains("3") { throw PlexServerError.httpError(statusCode: 500) }
-            return $0.map(Self.resolved)
+        for error in [PlexServerError.httpError(statusCode: 500), URLError(.timedOut)] as [Error] {
+            var requests = 0
+            let found = await PlexServerClient.fetchTracksInBatches(ids: keys) {
+                requests += 1
+                if $0.count == 100 { throw error }
+                if $0 == ["3"] { throw PlexServerError.httpError(statusCode: 500) }
+                return $0.map(Self.plexTrack)
+            }
+            XCTAssertEqual(Set(found.keys), Set(keys).subtracting(["3"]), "\(error)")
+            XCTAssertEqual(requests, 1 + 100 + 1, "\(error)")
         }
-        XCTAssertEqual(Set(found.keys), Set(keys).subtracting(["3"]))
-        XCTAssertEqual(requests, 1 + 100 + 1)
     }
 
     func testAnUnreachableServerEndsThePassAndKeepsWhatWasFound() async {
-        var requests = 0
-        let found = await StreamingTrackResolver.fetchInBatches(ratingKeys: (0..<500).map(String.init)) {
-            requests += 1
-            if requests == 2 { throw URLError(.cannotConnectToHost) }
-            return $0.map(Self.resolved)
+        for error in [URLError(.cannotConnectToHost), URLError(.timedOut)] {
+            var requests = 0
+            let found = await PlexServerClient.fetchTracksInBatches(ids: (0..<500).map(String.init)) {
+                requests += 1
+                if requests >= 2 { throw error }
+                return $0.map(Self.plexTrack)
+            }
+            XCTAssertEqual(requests, 3, "the failed batch, then one of its tracks")
+            XCTAssertEqual(found.count, 100)
         }
-        XCTAssertEqual(requests, 2)
-        XCTAssertEqual(found.count, 100)
     }
 
     /// A rejected sign-in, or a server failing whatever it is asked, is not asked for every track.
     func testAServerThatFailsEverythingIsNotAskedForEachTrack() async {
-        for (error, expected) in [(PlexServerError.unauthorized, 1), (.httpError(statusCode: 503), 101)] {
+        for (error, expected) in [(PlexServerError.unauthorized, 2), (.httpError(statusCode: 503), 101)] {
             var requests = 0
-            let found = await StreamingTrackResolver.fetchInBatches(ratingKeys: (0..<500).map(String.init)) { _ in
+            let found = await PlexServerClient.fetchTracksInBatches(ids: (0..<500).map(String.init)) { _ in
                 requests += 1
                 throw error
             }
@@ -51,30 +57,62 @@ final class RestoredQueueResolveTests: XCTestCase {
         }
     }
 
-    /// Tracks deleted from the server cost themselves, not the rest of the queue.
-    func testABatchOfDeletedTracksDoesNotEndThePass() async {
-        let keys = (0..<200).map(String.init), deleted = Set(keys.prefix(100))
-        let found = await StreamingTrackResolver.fetchInBatches(ratingKeys: keys) {
-            if !deleted.isDisjoint(with: $0) { throw PlexServerError.httpError(statusCode: 404) }
-            return $0.map(Self.resolved)
+    /// Tracks deleted from the server cost themselves, not the rest of the queue: not in a batch of
+    /// nothing else (the server's 404, an empty answer), nor alone in a batch asked for singly.
+    func testDeletedTracksDoNotEndThePass() async {
+        let keys = (0..<300).map(String.init), deleted = Set(keys.prefix(200))
+        var requests = 0
+        let found = await PlexServerClient.fetchTracksInBatches(ids: keys) {
+            requests += 1
+            if $0.count == 100, $0.contains("100") { throw PlexServerError.httpError(statusCode: 500) }
+            return $0.filter { !deleted.contains($0) }.map(Self.plexTrack)
         }
         XCTAssertEqual(Set(found.keys), Set(keys).subtracting(deleted))
+        XCTAssertEqual(requests, 3 + 100)
     }
 
-    /// Each server is asked for its own tracks, a failing one costs only its own, and every row of a
-    /// track queued twice is resolved under its own ID.
+    /// Each server is asked for its own tracks, and every row of a track queued twice is resolved
+    /// under its own ID.
+    @MainActor
     func testAQueueFromTwoServersKeepsEachRowsID() async {
-        func row(_ key: String, _ server: String) -> Track {
-            Track(url: URL(string: "about:blank")!, title: key, plexRatingKey: key, plexServerId: server)
-        }
-        let queue = [row("1", "up"), row("1", "down"), row("2", "up"), row("1", "up")]
-        let resolved = await StreamingTrackResolver.resolvePlexQueue(queue) { keys, server in
-            if server == "down" { throw URLError(.timedOut) }
-            XCTAssertEqual(keys, ["1", "2"])
-            return keys.map(Self.resolved)
-        }
+        let queue = [Self.row("1", "up"), Self.row("1", "down"), Self.row("2", "up"), Self.row("1", "up")]
+        var deliveries: [[Track]] = []
+        await StreamingTrackResolver.resolveQueue(queue, plexTracks: { keys, server in
+            if server == "down" { return [:] }
+            return Dictionary(keys.map { ($0, Self.resolved($0)) }, uniquingKeysWith: { first, _ in first })
+        }, deliver: { deliveries.append($0) })
+        let resolved = deliveries.flatMap { $0 }
         XCTAssertEqual(resolved.map(\.id), [queue[0].id, queue[2].id, queue[3].id])
         XCTAssertEqual(resolved.map(\.title), ["1", "2", "1"])
+    }
+
+    /// A server that does not answer holds back neither another Plex server's rows nor the other
+    /// services'. "down" answers only once both have been delivered.
+    @MainActor
+    func testASilentServerHoldsBackOnlyItsOwnRows() async {
+        let subsonic = Track(url: URL(string: "about:blank")!, title: "s", subsonicId: "s")
+        let queue = [Self.row("1", "down"), Self.row("2", "up"), subsonic]
+        let others = expectation(description: "the other rows are delivered while one server is silent")
+        others.expectedFulfillmentCount = 2
+        let (answer, answerNow) = AsyncStream.makeStream(of: Void.self)
+        var delivered: [UUID] = []
+
+        let pass = Task {
+            await StreamingTrackResolver.resolveQueue(queue, plexTracks: { keys, server in
+                if server == "down" { for await _ in answer {} }
+                return Dictionary(uniqueKeysWithValues: keys.map { ($0, Self.resolved($0)) })
+            }, otherTrack: { _ in Self.resolved("s") }, deliver: { tracks in
+                delivered += tracks.map(\.id)
+                if tracks.first?.id != queue[0].id { others.fulfill() }
+            })
+        }
+        await fulfillment(of: [others], timeout: 5)
+        XCTAssertEqual(Set(delivered), [queue[1].id, queue[2].id])
+
+        answerNow.finish()
+        await pass.value
+        XCTAssertEqual(delivered.last, queue[0].id)
+        XCTAssertEqual(delivered.count, 3)
     }
 
     /// Filling the rows in is a repaint: a reload dropped the selection and scrolled to the top.
@@ -90,15 +128,15 @@ final class RestoredQueueResolveTests: XCTestCase {
         engine.reversePlaylist()
         recorder.reloads = 0
 
-        XCTAssertEqual(engine.fillPlaceholders(resolved), 2)
+        engine.fillPlaceholders(resolved)
 
         XCTAssertEqual(engine.playlist.map(\.id), [ids[3], ids[2], ids[0]])
         XCTAssertEqual(engine.playlist.map(\.isStreamingPlaceholder), [true, false, false])
         XCTAssertEqual(engine.playlist.map(\.title), ["3", "2", "0"])
         XCTAssertEqual([recorder.reloads, recorder.repaints], [0, 1])
 
-        XCTAssertEqual(engine.fillPlaceholders(resolved), 0, "a filled row is not filled again")
-        XCTAssertEqual([recorder.reloads, recorder.repaints], [0, 1])
+        engine.fillPlaceholders(resolved)
+        XCTAssertEqual([recorder.reloads, recorder.repaints], [0, 1], "a filled row is not filled again")
     }
 
     /// Playing a placeholder starts its own resolve, which loads the track when it lands; filling its
@@ -110,7 +148,7 @@ final class RestoredQueueResolveTests: XCTestCase {
         engine.placeholderResolutionTasks[ids[0]] = Task {}
         defer { engine.placeholderResolutionTasks = [:] }
 
-        XCTAssertEqual(engine.fillPlaceholders(ids.map { Self.resolved("real").identified(as: $0) }), 1)
+        engine.fillPlaceholders(ids.map { Self.resolved("real").identified(as: $0) })
         XCTAssertEqual(engine.playlist.map(\.isStreamingPlaceholder), [true, false])
     }
 
@@ -123,7 +161,7 @@ final class RestoredQueueResolveTests: XCTestCase {
         engine.currentIndex = 0
         engine.currentTrack = engine.playlist[0]
 
-        XCTAssertEqual(engine.fillPlaceholders(ids.map { Self.resolved("real").identified(as: $0) }), 1)
+        engine.fillPlaceholders(ids.map { Self.resolved("real").identified(as: $0) })
         XCTAssertEqual(engine.playlist.map(\.isStreamingPlaceholder), [true, false])
     }
 
@@ -131,6 +169,17 @@ final class RestoredQueueResolveTests: XCTestCase {
 
     private static func placeholder(_ index: Int) -> Track {
         Track(url: URL(string: "about:blank")!, title: String(index), plexRatingKey: String(index))
+    }
+
+    private static func row(_ key: String, _ server: String) -> Track {
+        Track(url: URL(string: "about:blank")!, title: key, plexRatingKey: key, plexServerId: server)
+    }
+
+    private static func plexTrack(_ id: String) -> PlexTrack {
+        PlexTrack(id: id, key: "", title: id, parentTitle: nil, grandparentTitle: nil, parentKey: nil,
+                  grandparentKey: nil, summary: nil, duration: 0, index: nil, parentIndex: nil, thumb: nil,
+                  media: [], addedAt: nil, updatedAt: nil, genre: nil, parentYear: nil, ratingCount: nil,
+                  userRating: nil)
     }
 
     private static func resolved(_ title: String) -> Track {

@@ -78,10 +78,17 @@ final class EQProfileResolver {
 
     let store: EQProfileStore
 
-    /// `appliesProfile(to:)` per track id, for the store revision it was built at. Queue views ask
+    /// `appliesProfile(to:)` per queue row, for the store revision it was built at. Queue views ask
     /// for every row they build, and a `.wal` playlist snapshot builds them all.
-    private var appliesCache: [UUID: Bool] = [:]
+    private var appliesCache: [MarkerKey: Bool] = [:]
     private var cacheRevision = -1
+
+    /// A placeholder and the track that fills it share an id (`AudioEngine.fillPlaceholders`), but
+    /// not always the names their scopes are made of.
+    private struct MarkerKey: Hashable {
+        let id: UUID
+        let isPlaceholder: Bool
+    }
 
     init(store: EQProfileStore) {
         self.store = store
@@ -130,9 +137,10 @@ final class EQProfileResolver {
             appliesCache.removeAll()
             cacheRevision = store.revision
         }
-        if let cached = appliesCache[track.id] { return cached }
+        let key = MarkerKey(id: track.id, isPlaceholder: track.isStreamingPlaceholder)
+        if let cached = appliesCache[key] { return cached }
         let applies = track.mediaType == .audio && activeProfile(for: track) != nil
-        appliesCache[track.id] = applies
+        appliesCache[key] = applies
         return applies
     }
 

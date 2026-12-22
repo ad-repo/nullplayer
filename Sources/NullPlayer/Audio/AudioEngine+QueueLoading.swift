@@ -295,24 +295,22 @@ extension AudioEngine {
     }
 
     /// Puts each resolved track in the row of the placeholder whose ID it carries, wherever queue
-    /// edits have moved that row, and returns how many it filled. The queue is the same entries in the
-    /// same order, so the playlists repaint and keep their scroll position and selection. A
-    /// placeholder being resolved to play is left to that resolve, which loads it when it lands, and
-    /// so is the current one: playing it gives it a fresh ID, which is what has its artwork loaded.
-    @discardableResult
-    func fillPlaceholders(_ resolved: [Track]) -> Int {
+    /// edits have moved that row. The queue is the same entries in the same order, so the playlists
+    /// repaint and keep their scroll position and selection. A placeholder being resolved to play is
+    /// left to that resolve, which loads it when it lands, and so is the current one: playing it gives
+    /// it a fresh ID, which is what has its artwork loaded.
+    func fillPlaceholders(_ resolved: [Track]) {
         let byID = Dictionary(resolved.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        var filled = 0
+        var changed = false
         for (row, track) in playlist.enumerated() where track.isStreamingPlaceholder {
             guard track.id != currentTrack?.id, placeholderResolutionTasks[track.id] == nil,
                   let real = byID[track.id] else { continue }
             playlist[row] = real
-            filled += 1
+            changed = true
         }
-        guard filled > 0 else { return 0 }
+        guard changed else { return }
         clearCrossfadeDeclineLatch()
         playlistDidChange(rowsOnly: true)
-        return filled
     }
 
     /// Append tracks to the playlist without starting playback
@@ -355,8 +353,9 @@ extension AudioEngine {
 
     /// Replace the track with `id` by `track`, at whatever row it holds now, without affecting
     /// playback. Returns that row, or nil when the track has left the queue. By ID, never by row:
-    /// a resolve takes seconds (minutes for a restored queue's pass), and a drag, Sort or Play Next
-    /// meanwhile moves the row, so a row-keyed replace overwrote whatever track had moved in (M75).
+    /// a resolve takes seconds, and a drag, Sort or Play Next meanwhile moves the row, so a row-keyed
+    /// replace overwrote whatever track had moved in (M75). A restored queue's rows are filled in
+    /// bulk by `fillPlaceholders` instead.
     @discardableResult
     func replaceTrack(id: UUID, with track: Track) -> Int? {
         guard let index = playlistRow(of: id) else { return nil }
@@ -406,8 +405,8 @@ extension AudioEngine {
 
             await MainActor.run {
                 self.placeholderResolutionTasks[placeholder.id] = nil
-                // Still a placeholder in the queue: a resolve gets a fresh track ID, so a row still
-                // holding this ID is the placeholder. Edits since may have moved its row; `replaceTrack` finds it.
+                // Still a placeholder in the queue: the restore's bulk fill keeps the ID, so the ID
+                // alone does not say so. Edits since may have moved its row; `replaceTrack` finds it.
                 guard self.playlist.first(where: { $0.id == placeholder.id })?.isStreamingPlaceholder == true else { return }
 
                 guard let resolvedTrack else {

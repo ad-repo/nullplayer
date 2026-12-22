@@ -40,40 +40,11 @@ enum StreamingTrackResolver {
 
         do {
             return try await client.fetchTrackDetails(trackID: ratingKey)
-                .flatMap { track(from: $0, client: client, serverId: serverId) }
+                .flatMap { PlexManager.track(from: $0, client: client) }
         } catch {
             NSLog("StreamingTrackResolver: failed Plex track refresh %@: %@", ratingKey, error.localizedDescription.redactingSensitiveURLQueryItems)
             return nil
         }
-    }
-
-    /// The playable track for a Plex server's `plexTrack`; nil when it has no file to stream.
-    static func track(from plexTrack: PlexTrack, client: PlexServerClient, serverId: String?) -> Track? {
-        guard let streamURL = client.streamURL(for: plexTrack) else { return nil }
-
-        let media = plexTrack.media.first
-        var artist = plexTrack.grandparentTitle
-        let title = plexTrack.title
-        if let artistName = artist,
-           title.lowercased().hasPrefix(artistName.lowercased() + " - ") {
-            artist = nil
-        }
-
-        return Track(
-            url: streamURL,
-            title: title,
-            artist: artist,
-            album: plexTrack.parentTitle,
-            duration: plexTrack.durationInSeconds,
-            bitrate: media?.bitrate,
-            sampleRate: media?.audioSampleRate,
-            channels: media?.audioChannels,
-            plexRatingKey: plexTrack.id,
-            plexServerId: serverId ?? PlexManager.shared.currentServer?.id,
-            artworkThumb: plexTrack.thumb,
-            genre: plexTrack.genre,
-            contentType: PlexManager.inferAudioContentType(from: media)
-        )
     }
 
     private static func resolveSubsonicTrack(songId: String, serverId: String?) async -> Track? {
@@ -217,7 +188,7 @@ enum StreamingTrackResolver {
         }
     }
 
-    static func plexClient(for serverId: String?, timeout: TimeInterval = 15) async -> PlexServerClient? {
+    private static func plexClient(for serverId: String?, timeout: TimeInterval = 15) async -> PlexServerClient? {
         if let serverId,
            let currentServer = PlexManager.shared.currentServer,
            currentServer.id == serverId,

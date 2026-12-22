@@ -66,7 +66,8 @@ so the file on disk is never replaced. `init(path: nil)` is an in-memory databas
 
 `EQProfileResolver` (`Audio/EQProfileResolver.swift`, `.shared` over `EQProfileStore.shared`) is
 everything above storage: the `Track` scope keys, `resolve`, `assign(level:tracks:)`, the queue
-marker (`appliesProfile(to:)`, cached per track id until the store's `revision` moves) and the
+marker (`appliesProfile(to:)`, cached per track id, a placeholder apart from the track that fills it,
+until the store's `revision` moves) and the
 strings — `setting`, `fileInfoLine`, and `queueTitle`, the one place the `∿` marker is put before a
 queue row's title. Classic and Modern call `queueTitle(for:)`; the `.wal` and `.wmz` rows carry
 `hasEQProfile` (`WinampModernPlaylistRow`, `WMPPlaylistItemSnapshot`) and call

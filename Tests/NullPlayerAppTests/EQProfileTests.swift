@@ -98,6 +98,20 @@ final class EQProfileTests: XCTestCase {
         XCTAssertEqual(profiles.queueTitle(for: track), "∿ \(PlaylistRowFields.current.text(for: track))")
     }
 
+    /// A restored row keeps its ID when it is filled in, and its album may have been retagged since.
+    func testAFilledPlaceholdersMarkerFollowsItsNewAlbum() {
+        let profiles = makeResolver()
+        let a = profiles.store.add(name: "A", curve: curve(3))!
+        func plex(_ url: String, album: String) -> Track {
+            Track(url: URL(string: url)!, title: "t", artist: "X", album: album, plexRatingKey: "1", plexServerId: "srv")
+        }
+        let placeholder = plex("about:blank", album: "Old")
+        let filled = plex("http://server/t", album: "New").identified(as: placeholder.id)
+        profiles.assign(.profile(a.id), level: .album, tracks: [filled])
+        XCTAssertFalse(profiles.appliesProfile(to: placeholder))
+        XCTAssertTrue(profiles.appliesProfile(to: filled))
+    }
+
     func testSameAlbumTitleUnderTwoArtistsStaysSeparate() {
         let profiles = makeResolver()
         let a = profiles.store.add(name: "A", curve: curve(3))!

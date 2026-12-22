@@ -43,7 +43,8 @@
 
 - **A large Plex queue is ready sooner after launch.** The restored tracks are looked up 100 at a
   time instead of one by one (7,641 tracks: about 9 seconds, was 34), and the playlist no longer
-  loses its selection or jumps back to the top when the lookup finishes, for every server.
+  loses its selection or jumps back to the top when the lookup finishes, for every server. A server
+  that does not answer no longer holds up the others' tracks (#1158).
 
 ## 1.0.0
 

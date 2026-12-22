@@ -547,14 +547,19 @@ class PlexServerClient {
         try await fetchTrackDetails(trackIDs: [trackID]).first
     }
 
-    /// The same for several tracks in one request. A track the server no longer has is left out.
+    /// The same for several tracks in one request. A track the server no longer has is left out; when
+    /// it has none of them it answers 404.
     func fetchTrackDetails(trackIDs: [String]) async throws -> [PlexTrack] {
         guard let request = buildRequest(path: "/library/metadata/\(trackIDs.joined(separator: ","))") else {
             throw PlexServerError.invalidURL
         }
 
-        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
-        return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        do {
+            let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+            return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        } catch PlexServerError.httpError(statusCode: 404) {
+            return []
+        }
     }
     
     // MARK: - Search

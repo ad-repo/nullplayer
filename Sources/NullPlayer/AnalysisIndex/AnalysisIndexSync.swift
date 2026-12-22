@@ -176,11 +176,7 @@ enum AnalysisIndexSync {
             let client: PlexServerClient
             let sections: [PlexLibrary]
             do {
-                if server.id == manager.currentServer?.id, let current = manager.serverClient {
-                    client = current
-                } else {
-                    client = try await manager.workingClient(for: server)
-                }
+                client = try await manager.client(for: server)
                 // A fresh listing each sync: libraries added or removed since connecting show up.
                 sections = try await client.fetchLibraries()
             } catch {
