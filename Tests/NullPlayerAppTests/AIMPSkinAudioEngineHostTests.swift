@@ -87,12 +87,19 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         engine.currentTrack = engine.playlist[0]
         host.playlistChanged()
         host.refreshPlaylist()
+        var details = AIMPSkinAudioEngineHost.Details()
+        details.inLibrary = true
+        details.year = 1999
+        details.rating = 4
+        host.details = details
         let stopped = host.snapshot()
         XCTAssertEqual(stopped.playState, .stopped)
         XCTAssertEqual(stopped.title, "")
         XCTAssertEqual(stopped.fileType, "", "not MP3")
         XCTAssertEqual(stopped.fileName, "")
         XCTAssertNotNil(stopped.playingEntry, "the playing row is still marked")
+        XCTAssertEqual(stopped.year, 0, "the playing file's library details go with it")
+        XCTAssertEqual(stopped.mark, .unavailable, "and so does the mark")
     }
 
     /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a

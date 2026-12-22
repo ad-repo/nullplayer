@@ -360,6 +360,8 @@ final class AIMPSkinLayoutTests: XCTestCase {
                   <property name="PlaceInfo" margins="0,0,0,0" Size="60,10"/></properties></control>
                 <control class="SliderHorizontal" name="Volume"><properties><property name="Bindings"><link Source="prvVolume" SourcePin="Action" TargetPin="Action"/></property>
                   <property name="Skin" value="Track"/><property name="SkinThumb" value="Thumb"/><property name="PlaceInfo" margins="0,20,0,0" Size="60,10"/></properties></control>
+                <control class="SliderHorizontal" name="Position"><properties><property name="Bindings"><link Source="prvPlayerState" SourcePin="Action" TargetPin="Action"/></property>
+                  <property name="Skin" value="Track"/><property name="SkinThumb" value="Thumb"/><property name="PlaceInfo" margins="0,40,0,0" Size="60,10"/></properties></control>
               </controls>
             </item></items></layout>
             """, files: [("Track.img", AIMPTestProject.picture(60, 10)), ("Thumb.img", AIMPTestProject.picture(6, 10))])
@@ -376,6 +378,8 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try thumb("Seek", .playing), true)
         XCTAssertEqual(try thumb("Seek", .paused), true)
         XCTAssertEqual(try thumb("Volume", .stopped), true)
+        XCTAssertEqual(try thumb("Position", .stopped), false, "a slider moving the position is a seek bar too")
+        XCTAssertEqual(try thumb("Position", .playing), true)
     }
 
     /// A key with a fixed `Frame` and no click shows that frame, and its disabled frame once its

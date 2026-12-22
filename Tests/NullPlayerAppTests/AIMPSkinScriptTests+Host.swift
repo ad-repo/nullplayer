@@ -191,14 +191,16 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(try hsl(0.7, 0, 0.5), 0xFF80_8080, "no saturation, grey")
     }
 
-    /// `StringToColor` reads hex with or without its `$`: DEFIX Hi-End's swatches start from
-    /// `'FF006464'`, teal in AIMP 5.40 (row 144); read as a decimal, they were black.
-    func testStringToColorReadsHex() throws {
+    /// `StringToColor` reads `$` hex, or eight bare hex digits (DEFIX Hi-End's swatches start from
+    /// `'FF006464'`, teal in AIMP 5.40); any other text is decimal, so `255` stays 255.
+    func testStringToColorReadsHexAndDecimal() throws {
         func color(_ text: String) throws -> UInt32 {
             UInt32(try AIMPSkinScript.Builtin.stringToColor.call([.string(text)]).value.number)
         }
         XCTAssertEqual(try color("FF006464"), 0xFF00_6464)
         XCTAssertEqual(try color("$FF7FFF06"), 0xFF7F_FF06)
+        XCTAssertEqual(try color("255"), 255, "decimal, not 0x255")
+        XCTAssertEqual(try color("1234567"), 1_234_567, "decimal")
         XCTAssertEqual(try color("nonsense"), 0)
     }
 

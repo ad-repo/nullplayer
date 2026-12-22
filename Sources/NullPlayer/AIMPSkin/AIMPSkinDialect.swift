@@ -44,7 +44,7 @@ struct AIMPSkinDialect: Sendable, Equatable {
     var delphiFlatColors: Bool
     /// A cover display naming neither its cover nor its mask frame takes AIMP 3's: cover 2, mask 3
     /// shaping the artwork only, as AIMP 5.40's `.acs5` conversion of an `.acs3` skin writes them
-    /// (27 of 28 three-frame covers, 2026-12-21; `AIMPSkinPainter.drawCoverArt`).
+    /// (`AIMPSkinPainter.drawCoverArt`).
     var aimp3CoverFrames: Bool
 
     /// `.acs4` and `.acs5`, and a project folder.

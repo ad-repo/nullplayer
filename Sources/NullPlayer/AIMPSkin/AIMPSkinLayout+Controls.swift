@@ -260,7 +260,7 @@ extension AIMPSkinLayout {
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
         case .search(let list, let fill, let declared):
             // None where the colour is transparent (Soot's, Liada's): AIMP draws none there.
-            let hint = declared.flatMap { hint in flow.visibleColor(hint.color).map { AIMPSkinSearchHint(color: $0, alignment: hint.alignment) } }
+            let hint = declared.flatMap { flow.visibleColor($0.color) == nil ? nil : $0 }
             // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
             let font = control.text.font.resolved(in: skin.resources, links: state.script.resourceLinks)
             guard list == .playlist else { return (.search(nil, font: font, fill: fill), []) }
@@ -349,9 +349,10 @@ extension AIMPSkinLayout {
                 : control.input.source.flatMap { p in skin.index.counterModule(p).map { flow.value(p, "Position") / Double($0 - 1) } }
                 ?? host.player.value(for: flow.provider(control))
             let kind: AIMPSkinTarget.Kind = slider.isSeek ? .seek : .slider(provider: flow.provider(control), vertical: slider.isVertical)
-            // Stopped, a seek bar has nothing to seek and AIMP 5.40 draws no thumb on it: Golden
-            // Lady, AIMP Bento and Himera 1.1 (2026-12-21).
-            let thumb = slider.isSeek && host.player.playState == .stopped ? nil : flow.image(slider.thumb)
+            // Stopped, a seek bar has nothing to seek and AIMP draws no thumb on it, a `SeekBar` or a
+            // slider moving the position (Golden Lady's and Bliss_AIO's `prvPlayerState` sliders).
+            let seeks = slider.isSeek || flow.provider(control) == .position
+            let thumb = seeks && host.player.playState == .stopped ? nil : flow.image(slider.thumb)
             return (.slider(slider, fraction: fraction, thumb: thumb), target(name, kind))
         }
     }
@@ -533,6 +534,15 @@ extension AIMPSkinLayout {
         return Int((Double(position) / Double(max(1, count - 1)) * Double(pictures - 1)).rounded())
     }
 
+    /// The frames each state of a counter-driven button takes, four: a picture of exactly `4 * module`
+    /// frames over a counter of `module` positions gives each position its run, the whole picture
+    /// (AIMPshield's material overlays: `colormain`'s 28 frames over a 7-position counter, the white
+    /// shield at its default 3). Nil for no counter, one of a single position, or any other count.
+    static func counterRunLength(count: Int, module: Int?) -> Int? {
+        guard let module, module > 1, count == 4 * module else { return nil }
+        return 4
+    }
+
     /// A key's or picture's frame and caption, and the click target a key offers.
     private func key(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, name: String,
                      in rect: CGRect) -> (Look, [AIMPSkinTarget]) {
@@ -589,12 +599,9 @@ extension AIMPSkinLayout {
         // Six: three (normal, hot, pressed) off, then on (Bento's shuffle and repeat, their glyphs
         // lit blue).
         if perStateFrames == 0, isButton, state != nil, image?.frameCount == 6 { perStateFrames = 3 }
-        // Four a position of the counter its `State` reads, the whole picture so (AIMPshield's
-        // material overlays: `colormain`'s 28 frames over a 7-position counter): AIMP 5.40 shows
-        // the run of the counter's position, the white shield at its default 3 (2026-12-21).
-        if perStateFrames == 0, isButton, let source = control.bindings["State"]?.source,
-           let module = skin.index.counterModule(source), module > 1, count == 4 * module {
-            perStateFrames = 4
+        if perStateFrames == 0, isButton,
+           let run = Self.counterRunLength(count: count, module: control.bindings["State"]?.source.flatMap(skin.index.counterModule)) {
+            perStateFrames = run
         }
         if state == nil, case .action(let action)? = press { state = flow.host.pin(action.name, "State") }
         // A script's `State` may be any number: held to a million, so the run it names cannot overflow.

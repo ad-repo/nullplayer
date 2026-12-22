@@ -219,8 +219,8 @@ final class AIMPSkinPainter {
             var anchor = CGPoint(x: rect.minX + 4, y: rect.midY)
             var centredIn: CGRect?
             var rightAligned = false
-            if let hint {
-                drawFont = drawFont.withColor(hint.color)
+            if let hint, let hintColour = flow.visibleColor(hint.color) {
+                drawFont = drawFont.withColor(hintColour)
                 switch hint.alignment {
                 case .left: break
                 case .center: anchor.x = rect.midX; centredIn = rect

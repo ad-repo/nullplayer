@@ -174,9 +174,8 @@ extension AIMPSkinScript {
                 let alpha = args.count > 3 ? Int(Swift.max(0, Swift.min(255, number(3)))) : 255
                 return value(.number(Self.argb(hue: number(0), saturation: number(1), value: number(2), alpha: alpha)))
             case .hslToColor:
-                // `HSLToColor(H, S, L)`: hue, saturation and lightness each 0–1, as AIMP 5.40 reads
-                // them: DEFIX Hi-End's picker, `HSLToColor(X / (ActualWidth - 1), 1, 1 - Y / …)`,
-                // saved a click there as 7FFF06, hue 0.252 at lightness 0.512 (row 144, 2026-12-21).
+                // `HSLToColor(H, S, L)`: hue, saturation and lightness each 0–1, as AIMP reads them:
+                // DEFIX Hi-End's picker, `HSLToColor(X / (ActualWidth - 1), 1, 1 - Y / …)`.
                 let l = Swift.min(1, Swift.max(0, number(2))), s = Swift.min(1, Swift.max(0, number(1)))
                 let v = l + s * Swift.min(l, 1 - l)
                 return value(.number(Self.argb(hue: number(0) * 360, saturation: v > 0 ? 2 * (1 - l / v) : 0, value: v)))
@@ -193,10 +192,12 @@ extension AIMPSkinScript {
                 return (.none, [1: .number(h.rounded()), 2: .number(high > 0 ? d / high : 0), 3: .number(high)])
             case .colorToString: return value(.string(String(format: "$%08X", UInt32(truncatingIfNeeded: integer(0)))))
             case .stringToColor:
-                // Hex, with or without its `$`: DEFIX Hi-End, the one corpus skin that calls it, reads
-                // its swatches' `'FF006464'`, which AIMP 5.40 takes as teal (it saves `006464` back).
-                let s = text(0), digits = s.hasPrefix("$") ? Substring(s.dropFirst()) : Substring(s)
-                return value(.number(UInt32(digits, radix: 16).map(Double.init) ?? Double(s) ?? 0))
+                // `$` then hex, or eight bare hex digits (DEFIX Hi-End's swatches, `'FF006464'`, teal);
+                // anything else is decimal, as `255` is 255.
+                let s = text(0)
+                if s.hasPrefix("$") { return value(.number(Double(UInt32(s.dropFirst(), radix: 16) ?? 0))) }
+                if s.count == 8, let hex = UInt32(s, radix: 16) { return value(.number(Double(hex))) }
+                return value(.number(Double(s) ?? 0))
             // `ARGBToColor(A, R, G, B)`: the colour of those four bytes (FLAT DARK's track-info
             // opacity scripts rebuild a font's colour so, at the alpha their counter holds).
             case .argbToColor where args.count >= 4:

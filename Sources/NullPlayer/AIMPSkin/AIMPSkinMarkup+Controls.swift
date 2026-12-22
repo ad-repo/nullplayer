@@ -194,10 +194,9 @@ extension AIMPSkinControl.Tabs {
     }
 }
 
-extension AIMPSkinSearchHint.Declared {
+extension AIMPSkinSearchHint {
     /// Nil where the skin declares no `HintTextColor`. A resource is resolved as it is drawn: AIMP
-    /// 5.40 draws Bliss_AIO's "Quick search" in its `Skin.pfeSearch.HintTextColor` (Light,
-    /// 123,123,123; row 177, 2026-12-21).
+    /// 5.40 draws Bliss_AIO's "Quick search" in its `Skin.pfeSearch.HintTextColor`.
     init?(_ props: [String: AIMPNode]) {
         guard let color = AIMPSkinColor(props["HintTextColor"]) else { return nil }
         self.init(color: color, alignment: AIMPSkinTextAlign(props["TextAlign"]?.reference) ?? .left)
@@ -225,8 +224,7 @@ extension AIMPControlClass {
                 fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"),
                 // A panel's 0 is none too: its cover is a frame past the one it rests on. A text
                 // display's, running line's and button's lie over their text as a panel's does:
-                // AIMP 5.40 fades Golden Lady's, Matto's and Protos's running lines at their ends
-                // (row 143, 2026-12-21).
+                // AIMP fades Golden Lady's, Matto's and Protos's running lines at their ends.
                 coverFrame: Self.coveredClasses.contains(name) ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
@@ -260,7 +258,7 @@ extension AIMPControlClass {
         case "Switch": self = key(.switch)
         case "SearchEdit":
             let list = bindings.links.first { $0.pin == "QuickSearch" }?.source.flatMap(AIMPSkinList.init(rawValue:))
-            self = list.map { .search($0, hint: AIMPSkinSearchHint.Declared(props)) } ?? key(.picture)
+            self = list.map { .search($0, hint: AIMPSkinSearchHint(props)) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
             self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? key(.picture)

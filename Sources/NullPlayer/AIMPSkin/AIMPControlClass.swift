@@ -54,7 +54,7 @@ enum AIMPControlClass: Sendable {
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
     /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
     /// AIMP 3.0's `[QuickSearch]` `Color`.
-    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint.Declared? = nil)
+    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
@@ -200,9 +200,8 @@ enum AIMPControlClass: Sendable {
         var maskOnly = false
 
         /// A cover naming neither its cover nor its mask frame, read as AIMP 5.40's own `.acs5`
-        /// conversion of an `.acs3` skin writes it (`CoverFrame` 2, `MaskFrame` 3, `MaskMode` 1:
-        /// 27 of 28 three-frame covers, 2026-12-21), for the frames the picture has: a frame past
-        /// its last would draw that last one (Ayon Player Black's gloss is frame 2 of 3, row 114).
+        /// conversion of an `.acs3` skin writes it (`CoverFrame` 2, `MaskFrame` 3, `MaskMode` 1), for
+        /// the frames the picture has: a frame past its last would draw that last one.
         func aimp3Defaults(frames: Int, mask: Int?) -> (cover: Self, mask: Int?) {
             guard coverFrame == nil, mask == nil else { return (self, mask) }
             var cover = self
