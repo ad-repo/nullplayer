@@ -621,7 +621,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         renderer.attach(scripts: scripts)
         let view = WinampModernMainView(renderer: renderer, scripts: scripts, host: host,
                                         componentHost: componentBridge, drivesScripts: false)
-        view.skinScale = skinScale
+        view.skinScale = auxiliaryScale(of: info.object)
         view.drawsHostChrome = info.object.attributes[WinampModernContainerTopology.hostChromeAttribute] == "1"
         let auxWindow = WinampModernSkinWindow(contentRect: NSRect(origin: .zero, size: view.scaledCanvasSize),
                                  styleMask: [.borderless, .resizable, .miniaturizable],
@@ -2192,7 +2192,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         scripts.hooks.uiScaleQuery = { [weak self] id in
             guard let self else { return 1 }
             // By id, not by window: a hosted window's scripts ask while it is still being built.
-            return id.flatMap(Self.matchingHostedWindowID) == nil ? skinScale : hostedWindowScale
+            guard let id else { return skinScale }
+            if Self.matchingHostedWindowID(id) != nil { return hostedWindowScale }
+            return Self.matchingContainerID(id, in: auxiliaryContainers.map(\.containerID))
+                .flatMap { self.auxiliaryContainer(id: $0) }?.view.skinScale ?? skinScale
         }
         // `System.getMonitorWidth/Height()` describe the display the skin is actually occupying,
         // including during startup before its borderless window becomes the application's main
@@ -2411,6 +2414,13 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     private var hostedWindowScale: CGFloat {
         WindowManager.shared.uiMode.controllerFamily.nativeWindowScale(playerScale: skinScale)
     }
+    /// The scale of a container's window: the player's, except one NullPlayer made (a library for a
+    /// skin with none) and the copy of the skin's frame such a window wears, which has to fit it.
+    private func auxiliaryScale(of container: WasabiObject) -> CGFloat {
+        let isNullPlayers = container.attributes[WinampModernContainerTopology.synthesizedAttribute] == "1"
+            || container.attributes[WasabiSkinRuntime.hostedFrameAttribute] != nil
+        return isNullPlayers ? hostedWindowScale : skinScale
+    }
 
     /// True between the start and the end of `loadSkin`, so a script's `setScale` is deferred rather
     /// than pushed at a window layer that does not exist yet.
@@ -2468,12 +2478,12 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// The main layout's own resize limits at the current UI Size. Each `.wal` container has its own
     /// pair — an auxiliary playlist window is not bounded by the player's minimum — so these are read
     /// per renderer rather than shared.
-    var mainLayoutMinimumSize: NSSize? { scaled(skinView?.renderer.userResizeLimits.minimum) }
-    var mainLayoutMaximumSize: NSSize? { scaled(skinView?.renderer.userResizeLimits.maximum) }
+    var mainLayoutMinimumSize: NSSize? { scaled(skinView?.renderer.userResizeLimits.minimum, by: skinScale) }
+    var mainLayoutMaximumSize: NSSize? { scaled(skinView?.renderer.userResizeLimits.maximum, by: skinScale) }
 
-    private func scaled(_ size: CGSize?) -> NSSize? {
+    private func scaled(_ size: CGSize?, by scale: CGFloat) -> NSSize? {
         guard let size else { return nil }
-        return NSSize(width: (size.width * skinScale).rounded(), height: (size.height * skinScale).rounded())
+        return NSSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     }
 
     /// A frame from saved state is honoured for its position but never for a size the active layout
@@ -2500,7 +2510,9 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         }
         for container in auxiliaryContainers {
             let limits = container.view.renderer.userResizeLimits
-            guard let minimum = scaled(limits.minimum), let maximum = scaled(limits.maximum) else { continue }
+            let scale = container.view.skinScale
+            guard let minimum = scaled(limits.minimum, by: scale),
+                  let maximum = scaled(limits.maximum, by: scale) else { continue }
             container.window.contentMinSize = minimum
             container.window.contentMaxSize = maximum
             // AppKit applies `contentMinSize` to the *next* user resize, never retroactively, so a
@@ -2523,7 +2535,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         skinView?.skinScale = skinScale
         if let size = skinView?.scaledCanvasSize { resizeWindow(to: size, reason: "uiScale=\(skinScale)") }
         for container in auxiliaryContainers {
-            container.view.skinScale = skinScale
+            container.view.skinScale = auxiliaryScale(of: container.info.object)
             let size = container.view.scaledCanvasSize
             container.window.setContentSize(size)
             container.view.setFrameSize(size)
@@ -2743,7 +2755,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // without a drag — `AppStateManager` restores saved frames, and a stale one is how T800 came
         // back stretched. Clamp here as well as in `contentMinSize`/`contentMaxSize`.
         let limits = view.renderer.userResizeLimits
-        let proposed = CGSize(width: content.width / skinScale, height: content.height / skinScale)
+        let proposed = CGSize(width: content.width / view.skinScale, height: content.height / view.skinScale)
         let clamped = CGSize(
             width: min(max(proposed.width, limits.minimum.width), limits.maximum.width),
             height: min(max(proposed.height, limits.minimum.height), limits.maximum.height))

@@ -567,6 +567,9 @@ final class WasabiSkinRuntime {
     /// `synthesizedAttribute`: a window that exists because a script asked for it is not part of the
     /// skin's own arrangement, so it is not tiled, not a snap target, not persisted and not in a menu.
     static let dynamicInstanceAttribute = "nullplayer_dynamic_instance"
+    /// Marks a copy made as the frame of one of NullPlayer's hosted windows: it is drawn at that
+    /// window's scale, not the player's.
+    static let hostedFrameAttribute = "nullplayer_hosted_frame"
 
     func isTrustedHostedHolder(_ object: WasabiObject) -> Bool {
         var node: WasabiObject? = object

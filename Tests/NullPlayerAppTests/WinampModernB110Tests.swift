@@ -91,6 +91,8 @@ final class WinampModernB110Tests: XCTestCase {
         let copy = try XCTUnwrap(runtime.loadedSkin.runtime.graph.object(withID: copyID))
         XCTAssertEqual(copy.xmlID, "frame#2")
         XCTAssertEqual(copy.attributes[WasabiSkinRuntime.dynamicInstanceAttribute], "frame")
+        XCTAssertNil(copy.attributes[WasabiSkinRuntime.hostedFrameAttribute],
+                     "the skin's own frame scales with the player; only a NullPlayer window's copy does not")
         XCTAssertTrue(runtime.loadedSkin.runtime.graph.roots.contains { $0 === copy },
                       "the copy is a real root, not a detached subtree")
     }
