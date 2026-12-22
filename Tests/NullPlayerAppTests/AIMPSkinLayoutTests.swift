@@ -319,6 +319,36 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
     }
 
+    /// Stopped, a seek bar draws no thumb, as AIMP 5.40's Golden Lady, AIMP Bento and Himera 1.1
+    /// show none; playing or paused it does, and a volume slider has one either way.
+    @MainActor func testAStoppedSeekBarDrawsNoThumb() throws {
+        func thumb(_ name: String, _ state: AIMPSkinPlayerSnapshot.PlayState) throws -> Bool? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls>
+                <control class="SeekBar" name="Seek"><properties><property name="Skin" value="Track"/><property name="SkinThumb" value="Thumb"/>
+                  <property name="PlaceInfo" margins="0,0,0,0" Size="60,10"/></properties></control>
+                <control class="SliderHorizontal" name="Volume"><properties><property name="Bindings"><link Source="prvVolume" SourcePin="Action" TargetPin="Action"/></property>
+                  <property name="Skin" value="Track"/><property name="SkinThumb" value="Thumb"/><property name="PlaceInfo" margins="0,20,0,0" Size="60,10"/></properties></control>
+              </controls>
+            </item></items></layout>
+            """, files: [("Track.img", AIMPTestProject.picture(60, 10)), ("Thumb.img", AIMPTestProject.picture(6, 10))])
+            var host = AIMPSkinHostState()
+            host.player.playState = state
+            let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init())).tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == name } ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .slider(_, _, let thumb)? = find(tree.root)?.look else { return nil }
+            return thumb != nil
+        }
+        XCTAssertEqual(try thumb("Seek", .stopped), false)
+        XCTAssertEqual(try thumb("Seek", .playing), true)
+        XCTAssertEqual(try thumb("Seek", .paused), true)
+        XCTAssertEqual(try thumb("Volume", .stopped), true)
+    }
+
     /// A key with a fixed `Frame` and no click shows that frame, and its disabled frame once its
     /// `Accessibility` turns it off (`turnedOff` is checked before the fixed frame).
     @MainActor func testAFixedFrameKeyShowsItsDisabledFrameWhenTurnedOff() throws {

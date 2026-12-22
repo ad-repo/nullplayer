@@ -5,7 +5,7 @@ import XCTest
 /// link has an `Expression` (AIMP 5.40 shows Sony Media Tower's `%IN` through `Value MOD 10000` as 1,
 /// where `%IN` alone reads "01").
 final class AIMPSkinFileInfoTextTests: XCTestCase {
-    private func text(expression: String?) throws -> String {
+    private func text(expression: String?, playState: AIMPSkinPlayerSnapshot.PlayState = .playing) throws -> String {
         let shaped = expression.map { #" Expression="\#($0)""# } ?? ""
         let main = """
         <layout><items><item name="Body"><properties><property name="Size" value="120,60"/>
@@ -19,12 +19,20 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
         guard case .control(let control)? = skin.index.byName["Count"] else { XCTFail("no control"); return "" }
         var host = AIMPSkinHostState()
         host.player.playlistIndex = 0
+        host.player.playState = playState
         return AIMPSkinDataflow(skin: skin, host: host, state: AIMPSkinState()).displayText(control)
     }
 
     func testAnExpressionReadsTheTextAsANumber() throws {
         XCTAssertEqual(try text(expression: nil), "01")
         XCTAssertEqual(try text(expression: "Value MOD 10000"), "1")
+    }
+
+    /// Stopped, there is no playing file: AIMP 5.40 draws A4 Negative's file line not at all, and
+    /// Golden Lady's bit rate and sample rate blank (2026-12-21).
+    func testAStoppedPlayerDescribesNoFile() throws {
+        XCTAssertEqual(try text(expression: nil, playState: .stopped), "")
+        XCTAssertEqual(try text(expression: nil, playState: .paused), "01")
     }
 
     /// Analogue's track counter under its cover (`INF_TrackIndex`): the playing row's `%Index` over the

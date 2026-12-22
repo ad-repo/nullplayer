@@ -75,6 +75,26 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNotEqual(snapshot().playingEntry, before.playingEntry, "another playlist's entry")
     }
 
+    /// Stopped, the player has no playing file, as AIMP 5.40 shows none (A4 Negative's title and
+    /// artist lines, Golden Lady's bit rate): the playing row is still known.
+    func testAStoppedPlayerShowsNoPlayingFile() {
+        _ = NSApplication.shared
+        let engine = AudioEngine()
+        let host = AIMPSkinAudioEngineHost(engine: engine) {}
+        defer { host.stop() }
+        engine.appendTracks([Track(url: URL(fileURLWithPath: "/nonexistent/a.mp3"), title: "Funkorama")])
+        engine.currentIndex = 0
+        engine.currentTrack = engine.playlist[0]
+        host.playlistChanged()
+        host.refreshPlaylist()
+        let stopped = host.snapshot()
+        XCTAssertEqual(stopped.playState, .stopped)
+        XCTAssertEqual(stopped.title, "")
+        XCTAssertEqual(stopped.fileType, "", "not MP3")
+        XCTAssertEqual(stopped.fileName, "")
+        XCTAssertNotNil(stopped.playingEntry, "the playing row is still marked")
+    }
+
     /// A script's seek: a non-finite one goes nowhere (a cast session would take it unclamped); a
     /// track of unknown length, as a cast of one is, still seeks; a known one is held a second short.
     func testASeekDropsNonFiniteTimesAndSeeksATrackOfUnknownLength() {

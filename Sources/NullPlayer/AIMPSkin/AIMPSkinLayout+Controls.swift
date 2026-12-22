@@ -347,7 +347,10 @@ extension AIMPSkinLayout {
                 : control.input.source.flatMap { p in skin.index.counterModule(p).map { flow.value(p, "Position") / Double($0 - 1) } }
                 ?? host.player.value(for: flow.provider(control))
             let kind: AIMPSkinTarget.Kind = slider.isSeek ? .seek : .slider(provider: flow.provider(control), vertical: slider.isVertical)
-            return (.slider(slider, fraction: fraction, thumb: flow.image(slider.thumb)), target(name, kind))
+            // Stopped, a seek bar has nothing to seek and AIMP 5.40 draws no thumb on it: Golden
+            // Lady, AIMP Bento and Himera 1.1 (2026-12-21).
+            let thumb = slider.isSeek && host.player.playState == .stopped ? nil : flow.image(slider.thumb)
+            return (.slider(slider, fraction: fraction, thumb: thumb), target(name, kind))
         }
     }
 

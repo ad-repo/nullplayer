@@ -557,8 +557,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         engineHost.refreshPlaylist()
         var player = engineHost.snapshot()
         player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
-        player.coverArt = coverArt
-        player.waveform = waveform
+        // The playing file's, which a stopped player has none of (`AIMPSkinAudioEngineHost.snapshot`).
+        if player.playState != .stopped {
+            player.coverArt = coverArt
+            player.waveform = waveform
+        }
         if let lyrics {
             let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
             player.lyrics = lyrics.text

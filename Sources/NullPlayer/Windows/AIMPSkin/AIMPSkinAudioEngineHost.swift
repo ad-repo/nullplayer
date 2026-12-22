@@ -148,8 +148,11 @@ final class AIMPSkinAudioEngineHost {
         case .playing: player.playState = .playing
         case .paused: player.playState = .paused
         }
-        let track = engine.currentTrack
-        player.playingEntry = track.map(identity)
+        player.playingEntry = engine.currentTrack.map(identity)
+        // Stopped, AIMP 5.40 shows no playing file, a track loaded or not: A4 Negative's title,
+        // artist and album lines go blank, Golden Lady's bit rate and sample rate (2026-12-21).
+        let track = engine.state == .stopped ? nil : engine.currentTrack
+        let details = track == nil ? nil : self.details
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""
