@@ -301,10 +301,73 @@ class WindowManager {
         uiScaleLevel != .p100
     }
 
-    /// Classic UI size multiplier driven by the UI Size menu.
-    /// Stays discrete so free window stretching does not alter skin scale.
+    /// Classic UI size multiplier driven by the UI Size menu, or by dragging the classic main
+    /// window's resize grip (`freeUIScale`).
     var classicScaleMultiplier: CGFloat {
-        uiScaleLevel.scaleFactor
+        if allowsFreeScale, let free = freeUIScale { return free }
+        return uiScaleLevel.scaleFactor
+    }
+
+    // MARK: - Free UI scale (classic and Audion)
+
+    /// A scale between the UI Size levels, set by dragging the classic main window's resize grip or
+    /// an Audion face's (or ⌥-dragging the face). Nil while a UI Size level is in force. Classic and
+    /// Audion modes only (`allowsFreeScale`); it is dropped on a mode switch.
+    /// The range matches the UI Size menu's: 50% (its smallest level) to 400%.
+    private(set) var freeUIScale: CGFloat?
+    private static let freeUIScaleKey = "freeUIScale"
+    static let freeUIScaleRange: ClosedRange<CGFloat> = 0.5...4.0
+
+    /// The modes whose player is scaled freely: classic, and Audion faces.
+    var allowsFreeScale: Bool {
+        switch uiMode.controllerFamily {
+        case .classic, .audion: return true
+        default: return false
+        }
+    }
+
+    /// Scales every classic window to `scale` (clamped to `freeUIScaleRange`), anchored at the
+    /// main window's top-left, as a UI Size change does. `settle` also pulls windows back on screen,
+    /// which a live drag leaves until the drag ends.
+    func setFreeUIScale(_ scale: CGFloat, settle: Bool = false) {
+        guard allowsFreeScale, !isApplyingUIScaleLevel else { return }
+        let target = min(max(scale, Self.freeUIScaleRange.lowerBound), Self.freeUIScaleRange.upperBound)
+        let previous = classicScaleMultiplier
+        if abs(target - previous) > 0.0005 {
+            freeUIScale = target
+            UserDefaults.standard.set(Double(target), forKey: Self.freeUIScaleKey)
+            isApplyingUIScaleLevel = true
+            applyDoubleSize(previousScale: previous, targetScale: target)
+            isApplyingUIScaleLevel = false
+            NotificationCenter.default.post(name: .doubleSizeDidChange, object: nil)
+        }
+        if settle { ensureAllWindowsOnScreen() }
+    }
+
+    /// The free scale saved last session, applied once the UI Size level is restored at launch.
+    func restoreFreeUIScale() {
+        let saved = UserDefaults.standard.double(forKey: Self.freeUIScaleKey)
+        guard allowsFreeScale, saved > 0, freeUIScale == nil else { return }
+        setFreeUIScale(CGFloat(saved), settle: true)
+    }
+
+    /// A UI Size menu choice. With a free scale in force the windows are drawn at that scale, not
+    /// at `appliedUIScaleLevel`, so the level is applied from the free scale here, even when it is
+    /// the level already selected.
+    func selectUIScaleLevel(_ level: UIScaleLevel) {
+        guard let free = freeUIScale, !isApplyingUIScaleLevel else {
+            uiScaleLevel = level
+            return
+        }
+        freeUIScale = nil
+        UserDefaults.standard.removeObject(forKey: Self.freeUIScaleKey)
+        appliedUIScaleLevel = level   // so setting the level below applies nothing itself
+        uiScaleLevel = level
+        isApplyingUIScaleLevel = true
+        applyDoubleSize(previousScale: free, targetLevel: level)
+        isApplyingUIScaleLevel = false
+        NotificationCenter.default.post(name: .doubleSizeDidChange, object: nil)
+        ensureAllWindowsOnScreen()
     }
 
     /// Scale factor for playlist-style title-bar controls on NullPlayer's own secondary windows,
@@ -4425,7 +4488,7 @@ class WindowManager {
         guard let controller = self[keyPath: slot], let window = controller.window else { return nil }
         markModeDependentWindow(window)
         if !isRunningModernUI {
-            let scale = uiScaleLevel.scaleFactor
+            let scale = classicScaleMultiplier
             window.minSize = NSSize(width: classicMinSize.width * scale, height: classicMinSize.height * scale)
         }
         applyCenterStackSizingConstraints(window, kind: kind)
@@ -5170,9 +5233,10 @@ class WindowManager {
     }
 
     /// Apply UI scaling to all windows.
-    private func applyDoubleSize(previousScale: CGFloat = 1.0, targetLevel: UIScaleLevel? = nil) {
+    private func applyDoubleSize(previousScale: CGFloat = 1.0, targetLevel: UIScaleLevel? = nil,
+                                 targetScale freeScale: CGFloat? = nil) {
         let runningModernMode = isRunningModernUI
-        let targetScale = (targetLevel ?? uiScaleLevel).scaleFactor
+        let targetScale = freeScale ?? (targetLevel ?? uiScaleLevel).scaleFactor
         let ratio = targetScale / previousScale
 
         // For modern UI, set the sizeMultiplier so all ModernSkinElements computed
@@ -5873,7 +5937,7 @@ class WindowManager {
         guard !isTighteningClassicCenterStack else { return false }
         guard let mainWindow = mainWindowController?.window else { return false }
 
-        let scale = uiScaleLevel.scaleFactor
+        let scale = classicScaleMultiplier
         let windows = visibleCenterStackColumn(routingFeatureWindows: false)
         let repaired = AppStateManager.repairClassicCenterStackFrames(
             mainFrame: mainWindow.frame,
@@ -7742,6 +7806,8 @@ class WindowManager {
         let preservedDetachedFrames = compactModeEnabled
             ? detachedWindowFrames(from: regularWindowSnapshot)
             : captureDetachedWindowFrames()
+        // A free classic scale collapses too; it does not follow the mode switch.
+        if freeUIScale != nil { selectUIScaleLevel(.p100) }
         if drawnScaleLevel != .p100 { uiScaleLevel = .p100 }
 
         // Compact Mode hides the underlying regular window layout and restores it *asynchronously*

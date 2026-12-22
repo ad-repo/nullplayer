@@ -59,6 +59,9 @@ struct AudionFaceScene {
     /// Integer scale. Ops stay in face pixels; text is rasterized at this scale.
     let scale: Int
     let ops: [AudionFaceDrawOp]
+    /// Smooth Pixel Art: the face's artwork is drawn from xBR-magnified copies, smoothly.
+    /// Off for every render but the face window's, so the sweep harness measures the plain face.
+    var smooth = false
 
     /// `frame` is FaceKit's 60 Hz tick count; it drives the animation and the album marquee.
     init(face: AudionFace, host: AudionFaceHostState, interaction: AudionFaceInteractionState = .init(),

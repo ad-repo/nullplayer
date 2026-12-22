@@ -1487,6 +1487,24 @@ class MainWindowView: NSView {
     /// Track if we're dragging the window
     private var isDraggingWindow = false
     private var isHighlighted = false
+
+    // MARK: Free resize grip
+
+    /// The bottom-right corner, in skin pixels, that scales the classic UI freely when dragged.
+    private static let resizeGripSize: CGFloat = 10
+    /// The grip drag in progress.
+    private var resizeGripDrag: FreeScaleDrag?
+    private var resizeGripTrackingArea: NSTrackingArea?
+
+    private var allowsResizeGrip: Bool { WindowManager.shared.uiMode == .classic }
+
+    /// Whether `skinPoint` (skin coordinates, origin top-left) is on the resize grip.
+    private func isOnResizeGrip(_ skinPoint: NSPoint) -> Bool {
+        allowsResizeGrip
+            && skinPoint.x >= Skin.baseMainSize.width - Self.resizeGripSize
+            && skinPoint.y >= Skin.baseMainSize.height - Self.resizeGripSize
+    }
+
     private var windowDragStartPoint: NSPoint = .zero
     
     /// Allow clicking even when window is not active
@@ -1506,11 +1524,29 @@ class MainWindowView: NSView {
             userInfo: nil
         )
         addTrackingArea(trackingArea!)
+
+        if let grip = resizeGripTrackingArea { removeTrackingArea(grip) }
+        resizeGripTrackingArea = nil
+        if allowsResizeGrip {
+            let size = Self.resizeGripSize
+            let skinRect = NSRect(x: Skin.baseMainSize.width - size, y: Skin.baseMainSize.height - size,
+                                  width: size, height: size)
+            let area = NSTrackingArea(rect: exactViewRect(forSkinRect: skinRect),
+                                      options: [.activeAlways, .cursorUpdate],
+                                      owner: self, userInfo: nil)
+            addTrackingArea(area)
+            resizeGripTrackingArea = area
+        }
     }
     
     override func cursorUpdate(with event: NSEvent) {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
+        if resizeGripDrag != nil
+            || isOnResizeGrip(NSPoint(x: point.x, y: originalWindowSize.height - point.y)) {
+            FreeScaleDrag.cursor.set()
+            return
+        }
         let cursor = regionManager.cursor(for: point, in: .main, windowSize: originalWindowSize)
         cursor.set()
     }
@@ -1545,13 +1581,21 @@ class MainWindowView: NSView {
         }
 
         // Hit test for actions
-        if let action = regionManager.hitTest(point: point, in: .main, windowSize: hitTestSize) {
+        let hitAction = regionManager.hitTest(point: point, in: .main, windowSize: hitTestSize)
+        if let action = hitAction {
             // Skip window control actions when title bars are hidden
             let isWindowControl = (action == .close || action == .minimize || action == .openMainMenu)
             if !(WindowManager.shared.hideTitleBars && isWindowControl) {
                 handleMouseDown(action: action, at: point)
                 return
             }
+        }
+
+        // The resize grip, where no control is: scale the whole classic UI freely.
+        if hitAction == nil, isOnResizeGrip(skinPoint), let window {
+            resizeGripDrag = FreeScaleDrag(window: window)
+            FreeScaleDrag.cursor.set()
+            return
         }
         
         // No action hit - start window drag
@@ -1635,6 +1679,11 @@ class MainWindowView: NSView {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
         
+        if let resizeGripDrag {
+            resizeGripDrag.update()
+            return
+        }
+
         // Handle window dragging (moves docked windows too)
         if isDraggingWindow, let window = window {
             let currentPoint = event.locationInWindow
@@ -1685,6 +1734,14 @@ class MainWindowView: NSView {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
         
+        if let drag = resizeGripDrag {
+            drag.finish()
+            resizeGripDrag = nil
+            window?.invalidateCursorRects(for: self)
+            updateTrackingAreas()
+            return
+        }
+
         // End window dragging
         if isDraggingWindow {
             isDraggingWindow = false

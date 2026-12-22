@@ -194,7 +194,12 @@ class SkinRenderer {
     func drawMainWindowBackground(in context: CGContext, bounds: NSRect, isActive: Bool) {
         if let mainImage = skin.main {
             // Draw main background from skin
-            drawImage(mainImage, in: bounds, context: context)
+            if PixelArtSmoothing.isActive {
+                drawSprite(from: mainImage, sourceRect: NSRect(origin: .zero, size: mainImage.size),
+                           to: bounds, in: context)
+            } else {
+                drawImage(mainImage, in: bounds, context: context)
+            }
             
         } else {
             // Draw fallback background
@@ -3620,6 +3625,16 @@ class SkinRenderer {
     ///   - destRect: Destination rectangle (already in transformed context coordinates)
     ///   - context: The graphics context to draw into
     func drawSprite(from image: NSImage, sourceRect: NSRect, to destRect: NSRect, in context: CGContext) {
+        // Smooth Pixel Art (classic only): an xBR-magnified copy of the sprite, drawn smoothly. Only
+        // the skin's own sheets qualify, since images built during a draw would be magnified anew
+        // every frame.
+        if PixelArtSmoothing.isActive, isSkinSheet(image),
+           let smooth = PixelArtSmoothing.sprite(from: image, sourceRect: sourceRect,
+                                                        destRect: destRect, in: context) {
+            drawImage(smooth, in: destRect, context: context, interpolation: .high)
+            return
+        }
+
         // Crop to the sprite first: NSImage.draw(in:from:) samples just outside `sourceRect` when a
         // fractional window scale puts the sprite edge on a fractional device pixel, pulling in the
         // neighbouring sprite row (#612). The cropped sprite still draws through NSImage, which the
@@ -3679,8 +3694,17 @@ class SkinRenderer {
         return NSImage(cgImage: cropped, size: sourceRect.size)
     }
 
+    /// Whether `image` is one of the loaded skin's sprite sheets.
+    private func isSkinSheet(_ image: NSImage) -> Bool {
+        let sheets: [NSImage?] = [skin.main, skin.cbuttons, skin.monoster, skin.numbers, skin.numsEx,
+                                  skin.playpaus, skin.posbar, skin.shufrep, skin.text, skin.titlebar,
+                                  skin.volume, skin.balance, skin.eqmain, skin.eqEx, skin.pledit, skin.gen]
+        return sheets.contains { $0 === image }
+    }
+
     /// Draw a full image to a rect
-    func drawImage(_ image: NSImage, in rect: NSRect, context: CGContext) {
+    func drawImage(_ image: NSImage, in rect: NSRect, context: CGContext,
+                   interpolation: NSImageInterpolation = .none) {
         context.saveGState()
         
         let centerY = rect.midY
@@ -3693,7 +3717,7 @@ class SkinRenderer {
                    operation: .sourceOver,
                    fraction: 1.0,
                    respectFlipped: false,
-                   hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
+                   hints: [.interpolation: NSNumber(value: interpolation.rawValue)])
         
         context.restoreGState()
     }

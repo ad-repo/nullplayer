@@ -19,17 +19,21 @@ final class AudionFaceCanvas {
     /// The canvas's alpha, top row first, kept beside it: reading the image back would copy all of it.
     /// It decides `Change.outlineChanged`.
     private var alpha = Data()
+    /// `solidCorner`'s answer for the current outline, nil until asked.
+    private var corner: (x: Int, y: Int)??
 
     func draw(_ scene: AudionFaceScene) -> Change {
         let whole = AudionFaceRect(x: 0, y: 0, width: scene.width, height: scene.height)
         var rects = [whole]
         if let previous = self.scene, context != nil,
-           (previous.width, previous.height, previous.scale) == (scene.width, scene.height, scene.scale) {
+           (previous.width, previous.height, previous.scale, previous.smooth)
+               == (scene.width, scene.height, scene.scale, scene.smooth) {
             rects = Self.changedRects(from: previous.ops, to: scene.ops, whole: whole)
         } else {
             context = CGContext.audionFaceBitmap(width: scene.width * scene.scale, height: scene.height * scene.scale)
             alpha = Data(count: scene.width * scene.scale * scene.height * scene.scale)
         }
+        if rects.count == 1, rects[0] == whole { corner = nil }
         self.scene = scene
         guard let context, !rects.isEmpty else { return Change(rects: [], outlineChanged: false) }
 
@@ -49,7 +53,31 @@ final class AudionFaceCanvas {
             }
         }
         image = context.makeImage()
+        if outlineChanged { corner = nil }
         return Change(rects: rects, outlineChanged: outlineChanged)
+    }
+
+    /// The face's solid pixel furthest toward its bottom-right (greatest x + y), in face pixels:
+    /// where Smooth Pixel Art's free-resize grip sits. Many faces are not rectangles, so
+    /// the window's own corner is often clear. Nil while nothing is drawn.
+    func solidCorner() -> (x: Int, y: Int)? {
+        if let corner { return corner }
+        guard let scene, let context, scene.scale > 0 else { return nil }
+        let width = context.width, height = context.height
+        var best: (x: Int, y: Int, sum: Int)?
+        alpha.withUnsafeBytes { bytes in
+            for y in stride(from: height - 1, through: 0, by: -1) {
+                if let best, y + width - 1 <= best.sum { break }
+                let row = y * width
+                for x in stride(from: width - 1, through: 0, by: -1) where bytes[row + x] >= 128 {
+                    if x + y > best?.sum ?? -1 { best = (x, y, x + y) }
+                    break
+                }
+            }
+        }
+        let found = best.map { (x: $0.x / scene.scale, y: $0.y / scene.scale) }
+        corner = .some(found)
+        return found
     }
 
     /// The rects of the ops one scene has and the other lacks, clipped to the face. An op is the same

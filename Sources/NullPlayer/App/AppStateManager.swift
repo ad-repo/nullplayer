@@ -985,6 +985,9 @@ class AppStateManager {
                 wm.uiScaleLevel = scaleLevel
                 NSLog("AppStateManager: Restored UI scale level: %@", scaleLevel.rawValue)
             }
+            // A classic free scale (resize-grip drag) goes on top of the level, before the
+            // sub-windows show, for the same reason.
+            wm.restoreFreeUIScale()
             
             if state.isEqualizerVisible {
                 wm.showEqualizer(at: equalizerFrame)

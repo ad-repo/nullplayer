@@ -778,8 +778,25 @@ class ContextMenuBuilder {
             let item = NSMenuItem(title: level.menuTitle, action: #selector(MenuActions.setUIScaleLevel(_:)), keyEquivalent: "")
             item.target = MenuActions.shared
             item.representedObject = level.rawValue
-            item.state = wm.uiScaleLevel == level ? .on : .off
+            item.state = wm.uiScaleLevel == level && wm.freeUIScale == nil ? .on : .off
             submenu.addItem(item)
+        }
+        // A size dragged with the classic resize grip, between the levels.
+        if wm.allowsFreeScale, let free = wm.freeUIScale {
+            let custom = NSMenuItem(title: "Custom (\(Int((free * 100).rounded()))%)", action: nil, keyEquivalent: "")
+            custom.state = .on
+            custom.isEnabled = false
+            submenu.addItem(custom)
+        }
+
+        // Smooth Pixel Art serves the pixel-art families only: classic skins and Audion faces.
+        if PixelArtSmoothing.appliesToCurrentMode {
+            submenu.addItem(NSMenuItem.separator())
+            let smooth = NSMenuItem(title: "Smooth Pixel Art", action: #selector(MenuActions.toggleSmoothPixelArt),
+                                    keyEquivalent: "")
+            smooth.target = MenuActions.shared
+            smooth.state = PixelArtSmoothing.isEnabled ? .on : .off
+            submenu.addItem(smooth)
         }
 
         parent.submenu = submenu
@@ -5006,7 +5023,11 @@ class MenuActions: NSObject {
     @objc func setUIScaleLevel(_ sender: NSMenuItem) {
         guard let rawValue = sender.representedObject as? String,
               let level = UIScaleLevel(storedRawValue: rawValue) else { return }
-        WindowManager.shared.uiScaleLevel = level
+        WindowManager.shared.selectUIScaleLevel(level)
+    }
+
+    @objc func toggleSmoothPixelArt() {
+        PixelArtSmoothing.isEnabled.toggle()
     }
 
     @objc func toggleWindowLayoutLock() {

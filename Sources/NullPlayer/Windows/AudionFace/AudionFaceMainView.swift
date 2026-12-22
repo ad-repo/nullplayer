@@ -21,6 +21,12 @@ final class AudionFaceMainView: NSView {
     /// bake into their alpha and drew a hard rim along its outer edge (#527).
     private let windowShadow = SkinWindowShadow()
     private var drag = SkinnedWindowDrag()
+    /// A free-scale drag in progress: ⌥-drag anywhere, or the grip at `solidCorner`.
+    private var scaleDrag: FreeScaleDrag?
+    /// The pointer is over the grip, so the resize cursor is showing.
+    private var cursorOnGrip = false
+    /// The grip's size in face pixels, as the classic main window's.
+    private static let gripSize = 10
     /// FaceKit's 60 Hz tick count. The clock runs only while `AudionFaceScene.isAnimated` and the
     /// window is on screen.
     private var tick = 0 { didSet { redraw() } }
@@ -51,7 +57,11 @@ final class AudionFaceMainView: NSView {
         volumeSlider.onClose = { [weak self] in self?.interaction.disabled.remove(.volume) }
         positionSlider.onChange = { [weak self] value, finished in self?.scrub(to: value, finished: finished) }
         positionSlider.onClose = { [weak self] in self?.endScrub() }
+        NotificationCenter.default.addObserver(self, selector: #selector(smoothPixelArtDidChange),
+                                               name: PixelArtSmoothing.didChangeNotification, object: nil)
     }
+
+    @objc private func smoothPixelArtDidChange() { redraw() }
 
     required init?(coder: NSCoder) { nil }
 
@@ -75,7 +85,9 @@ final class AudionFaceMainView: NSView {
         guard let face else { canvas = AudionFaceCanvas(); needsDisplay = true; return }
         let backing = window?.backingScaleFactor ?? 2
         let scale = max(1, Int((uiScale * backing).rounded(.up)))
-        let change = canvas.draw(AudionFaceScene(face: face, host: host, interaction: interaction, frame: tick, scale: scale))
+        var scene = AudionFaceScene(face: face, host: host, interaction: interaction, frame: tick, scale: scale)
+        scene.smooth = PixelArtSmoothing.isActive
+        let change = canvas.draw(scene)
         for rect in change.rects { setNeedsDisplay(localRect(rect)) }
         if change.outlineChanged { windowShadow.invalidateShape("outline") }
     }
@@ -228,10 +240,47 @@ final class AudionFaceMainView: NSView {
                                        owner: self))
     }
 
-    override func mouseMoved(with event: NSEvent) { interaction.hovered = button(at: event) }
-    override func mouseExited(with event: NSEvent) { interaction.hovered = nil }
+    override func mouseMoved(with event: NSEvent) {
+        interaction.hovered = button(at: event)
+        updateGripCursor(event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        interaction.hovered = nil
+        if cursorOnGrip { cursorOnGrip = false; NSCursor.arrow.set() }
+    }
+
+    // MARK: - Free scale
+
+    /// Whether the event is on the grip: the face's bottom-right-most solid pixel and the
+    /// `gripSize` square up and left of it, where no button or time digit is.
+    private func isOnGrip(_ event: NSEvent) -> Bool {
+        guard WindowManager.shared.allowsFreeScale, let corner = canvas.solidCorner(),
+              let point = facePoint(event) else { return false }
+        let size = Self.gripSize
+        guard point.x > corner.x - size, point.x <= corner.x, point.y > corner.y - size, point.y <= corner.y
+        else { return false }
+        return button(at: event) == nil && timeDigit(at: event) == nil
+    }
+
+    private func updateGripCursor(_ event: NSEvent) {
+        guard scaleDrag == nil else { return }
+        let onGrip = isOnGrip(event)
+        if onGrip { FreeScaleDrag.cursor.set() } else if cursorOnGrip { NSCursor.arrow.set() }
+        cursorOnGrip = onGrip
+    }
+
+    /// Starts a free-scale drag for ⌥-drag anywhere on the face, or a press on the grip.
+    private func beginScaleDrag(_ event: NSEvent) -> Bool {
+        guard WindowManager.shared.allowsFreeScale, let window,
+              event.modifierFlags.contains(.option) || isOnGrip(event) else { return false }
+        scaleDrag = FreeScaleDrag(window: window)
+        FreeScaleDrag.cursor.set()
+        return true
+    }
 
     override func mouseDown(with event: NSEvent) {
+        if beginScaleDrag(event) { return }
         if let role = button(at: event) {
             interaction.pressed = role
         } else if let digit = timeDigit(at: event) {
@@ -241,9 +290,20 @@ final class AudionFaceMainView: NSView {
         }
     }
 
-    override func mouseDragged(with event: NSEvent) { drag.move(event) }
+    override func mouseDragged(with event: NSEvent) {
+        if let scaleDrag { return scaleDrag.update() }
+        drag.move(event)
+    }
 
     override func mouseUp(with event: NSEvent) {
+        if let scaleDrag {
+            scaleDrag.finish()
+            self.scaleDrag = nil
+            cursorOnGrip = false
+            updateGripCursor(event)
+            if !cursorOnGrip { NSCursor.arrow.set() }
+            return
+        }
         drag.end(event)
         guard let pressed = interaction.pressed else { return }
         interaction.pressed = nil
