@@ -87,6 +87,25 @@ final class AIMPSkinResourceTests: XCTestCase {
         XCTAssertEqual(drawn.name, "Tahoma", "left to the resource")
     }
 
+    /// A state font that inherits the normal one's resource keeps the settings the normal font declared
+    /// over it, when it declares none of its own; one naming a resource of its own declares only its own.
+    func testAStateFontInheritsTheDeclaredSettingsOfTheResourceItKeeps() throws {
+        func resource(_ xml: String) throws -> AIMPSkinResource { AIMPSkinResource(["Resource": try AIMPTestProject.node(xml)]) }
+        let resources = [
+            "Font.Big": try resource(#"<property name="Resource"><property name="Name" value="Arial"/><property name="Height" value="20"/></property>"#),
+            "Font.Small": try resource(#"<property name="Resource"><property name="Name" value="Tahoma"/><property name="Height" value="9"/></property>"#),
+        ]
+        let normal = AIMPSkinFont(try AIMPTestProject.node(#"<property name="Font"><property name="ID" value="Font.Big"/><property name="Height" value="20"/></property>"#),
+                                  resources: resources)
+        let links = ["Font.Big": "Font.Small"]
+        let hot = AIMPSkinFont(try AIMPTestProject.node(#"<property name="Hot"/>"#), resources: resources, fallback: normal)
+        XCTAssertEqual(hot.resolved(in: resources, links: links).height, 20, "the normal font's declared height, kept")
+        XCTAssertEqual(hot.resolved(in: resources, links: links).name, "Tahoma", "left to the resource")
+        let own = AIMPSkinFont(try AIMPTestProject.node(#"<property name="Hot"><property name="ID" value="Font.Small"/></property>"#),
+                               resources: resources, fallback: normal)
+        XCTAssertEqual(own.resolved(in: resources, links: links).height, 9, "its own resource declares nothing of the normal font's")
+    }
+
     /// A texture linked to one that allows coloration is drawn in the colour it names itself: the rule
     /// in Soot's settings (`texSeparatorImportPreview`, `texSeparatorHorz` in `clrBackgroundTop`) is
     /// light grey in AIMP 5.40, its picture black. With coloration allowed nowhere it keeps its own.

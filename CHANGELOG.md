@@ -39,6 +39,11 @@
   and search boxes with no picture of their own are filled with their colour. AimpModern's Mini
   Player opens at its own size, no longer stretched, and every Mini Player opens where the player
   stood (#1157, #1163).
+- **Fixed: AndroEvolution's side panes, lit keys and seek bar.** Its playlist and file-info panes
+  sit on the sides their sidebar keys are on, the key of the pane showing lights blue, and its seek
+  bar's fill meets the thumb with no gap. Every AIMP skin's key now draws its caption in the skin's
+  font for that state (hovered, pressed, turned off: 7themes' open tab is cyan), and M5's top row
+  leaves no empty space between its title and volume (#1168).
 
 ### Local Library
 
