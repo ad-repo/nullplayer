@@ -118,8 +118,10 @@ extension AIMPSkinScript {
             case "preampvalue": self = .preamp
             case "expression": self = .expression
             case "windowstate": self = .windowState
-            case "actualwidth": self = .actual(vertical: false)
-            case "actualheight": self = .actual(vertical: true)
+            // Under `PlaceInfo.` too, as DEFIX Hi-End's colour picker reads its own size
+            // (`Get('PlaceInfo.ActualWidth')`); read as nothing, its colours came out white.
+            case "actualwidth", "placeinfo.actualwidth": self = .actual(vertical: false)
+            case "actualheight", "placeinfo.actualheight": self = .actual(vertical: true)
             case "monitor.width": self = .monitor(vertical: false)
             case "monitor.height": self = .monitor(vertical: true)
             case "placeinfo.size.width": self = .size(vertical: false)
