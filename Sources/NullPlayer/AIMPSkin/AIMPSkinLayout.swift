@@ -57,9 +57,15 @@ final class AIMPSkinLayout {
     /// How a control looks this frame, all the painter needs to draw it: its class's settings and
     /// what the frame's state makes of them. The painter switches on it once.
     enum Look {
-        /// A key, or a control drawn as one: this frame of its picture, a panel's fill, its caption
-        /// (`glyphFirst`: its centred glyph at its left, before the spaces the caption opens with).
-        case key(AIMPControlClass.Key, frame: Int, caption: String, glyphFirst: Bool)
+        /// A key, or a control drawn as one: this frame of its picture, a panel's fill, and its caption.
+        case key(AIMPControlClass.Key, frame: Int, caption: KeyCaption)
+        /// A key's caption: its text, `glyphFirst` (its centred glyph at its left, before the spaces the
+        /// text opens with) and the font of its state (`AIMPSkinControl.Text.captionFont(_:)`).
+        struct KeyCaption {
+            let text: String
+            let glyphFirst: Bool
+            let font: AIMPSkinFont
+        }
         /// Its picture, as it is (a library list with no library to list).
         case picture
         /// One frame of its filmstrip: a gauge's needle, an animator's step, a selector's position,
@@ -195,7 +201,8 @@ final class AIMPSkinLayout {
     /// its size; a row's clients for what they hold and whether they are hollow). Frame sizes are
     /// kept by depth too, as the measure stops at a depth (`size`).
     private var sizes: [Measured: CGSize] = [:]
-    private var hollow: [ObjectIdentifier: Bool] = [:]
+    private var hollow: [Hollow: Bool] = [:]
+    private struct Hollow: Hashable { let item: ObjectIdentifier, horizontal: Bool }
     /// The items and controls being laid out now, from the form down: none is laid out again inside
     /// itself. A skin can make one hold itself, by an item in a docked form named like the site that
     /// holds that form, or by a script moving something (`Parent :=`) onto a same-named item inside
@@ -441,14 +448,18 @@ final class AIMPSkinLayout {
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop), unless each of
         // those stops at a size of its own: it then takes what they leave. Soot's side pane keeps its
         // version and credits (`SizeMaximal` 19 and 130 tall) at its foot by an empty client over them.
-        if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) && isUnbounded(items[$0], horizontal: horizontal) }) {
-            for i in clients where isHollow(items[i]) {
+        if clients.count > 1, clients.contains(where: { !isHollow(items[$0], horizontal: horizontal) && isUnbounded(items[$0], horizontal: horizontal) }) {
+            for i in clients where isHollow(items[i], horizontal: horizontal) {
                 shared[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
                     : CGRect(x: free.minX, y: free.minY, width: free.width, height: 0)
             }
             clients.removeAll { shared[$0] != nil }
         }
         if clients.count > 1 {
+            // Laid out in `AlignmentLevel` order, level 0 first (Soot's Prev, PlayPause and Next, written the
+            // other way round), or as written where they are a split view's panes: AIMP 5.40 sets
+            // AndroEvolution's playlist pane (level 1) left of its file-info pane (level 0).
+            if !item.isSplitView { clients.sort { (layout(of: items[$0]).level, $0) < (layout(of: items[$1]).level, $1) } }
             // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel). In a
             // form the user cannot size, where the room holds every one at the size its pictures give
             // it, each starts there: AIMP 5.40 draws Himera's 885-px deck whole beside its 354-px
@@ -764,23 +775,31 @@ final class AIMPSkinLayout {
         }
     }
 
-    /// Whether an item shows nothing: no size, picture or colour of its own, no controls, and only
-    /// items like it inside.
-    func isHollow(_ item: AIMPSkinItem) -> Bool {
-        if let known = hollow[ObjectIdentifier(item)] { return known }
+    /// Whether an item shows nothing in a row (a column when not `horizontal`): no size along it,
+    /// picture or colour of its own, no control shown, and only items like it inside. M5's fallback
+    /// title panel (`LayoutContainer13`: 100 px tall at least, its one panel shown only while the full
+    /// title is not) takes no room beside the full title in AIMP 5.40.
+    func isHollow(_ item: AIMPSkinItem, horizontal: Bool) -> Bool {
+        let key = Hollow(item: ObjectIdentifier(item), horizontal: horizontal)
+        if let known = hollow[key] { return known }
         // Taken as hollow while it is asked, so an item that holds itself (`laying`) is asked once.
-        hollow[ObjectIdentifier(item)] = true
-        let isHollow = !hasOwnSize(item) && !item.declaresColor && heldControls(item, own: item.controls).isEmpty
-            && heldItems(item).allSatisfy(self.isHollow)
-        hollow[ObjectIdentifier(item)] = isHollow
+        hollow[key] = true
+        let isHollow = !hasOwnSize(item, along: horizontal) && !item.declaresColor
+            && !heldControls(item, own: item.controls).contains(where: flow.isShown)
+            && heldItems(item).allSatisfy { self.isHollow($0, horizontal: horizontal) }
+        hollow[key] = isHollow
         return isHollow
     }
 
     /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.
-    func hasOwnSize(_ item: AIMPSkinItem) -> Bool {
+    func hasOwnSize(_ item: AIMPSkinItem) -> Bool { hasOwnSize(item, along: true) || hasOwnSize(item, along: false) }
+
+    /// Whether an item declares a size across a row (down a column when not `horizontal`), or a
+    /// script gave it a minimum there, or it shows a picture with one.
+    func hasOwnSize(_ item: AIMPSkinItem, along horizontal: Bool) -> Bool {
         let layout = self.layout(of: item)
         let declared = [layout.size, layout.sizeMinimal].compactMap { $0 }
-        return declared.contains { $0.width > 0 || $0.height > 0 } || flow.image(item.texture)?.hasPixels == true
+        return declared.contains { horizontal ? $0.width > 0 : $0.height > 0 } || flow.image(item.texture)?.hasPixels == true
     }
 
     /// `item`'s layout as a script set its `SizeMinimal`, `SizeMaximal` and `AlignmentMargins`

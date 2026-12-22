@@ -90,12 +90,18 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    synthetic skins, 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/132`), an item docked `laLeft`
    or `laRight` stacks them down, one docked `laTop`, `laBottom` or nowhere sets them across, a
    `laClient` one goes the way its parent does, and a form's root is across
-   (`AIMPSkinItem.Layout.init(_:parentIsRow:)`). They go in `AlignmentLevel` order: each takes its `Size`, else the larger of its `SizeMinimal`
+   (`AIMPSkinItem.Layout.init(_:parentIsRow:)`). They go in `AlignmentLevel` order (AIMP 5.40: Soot's
+   Prev, PlayPause and Next, written Next first, and its title bar's menu key, level 0 written last),
+   but a `LayoutSplitView`'s panes go as written (AIMP 5.40 sets AndroEvolution's playlist pane, level
+   1, left of its file-info pane, level 0; ad-repo/nullplayer#1168): each takes its `Size`, else the larger of its `SizeMinimal`
    and what it holds needs (LX-tix's cover beside its info panel), and those whose `SizeMaximal`
    allows split the rest evenly (`AIMPSkinAlignment.share`: Office 2016's ribbon groups, Red Bias's
    library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys). An
    empty client (Soot's filler over its version and credits) gets no room beside one that can grow,
-   and what is left over where each of the others is held to a size.
+   and what is left over where each of the others is held to a size. Empty means no size along the
+   row, no picture or colour, no control shown and only empty items inside (`AIMPSkinLayout.isHollow`):
+   M5's fallback title panel, 100 px tall at least and its one panel shown only while the full title
+   is not, takes none of its top row in AIMP 5.40.
    In a form the user cannot size (none in `sizing`, the dock site's item holding one included:
    `AIMPSkinIndex.fixedItems`), where the room holds every client at its frame size (its picture's,
    `AIMPSkinLayout.size`), each starts there and the rest is shared as above: AIMP 5.40 draws
@@ -184,7 +190,7 @@ speaker cones). A control with no size is not grown.
 | `Button`, `Panel`… | `Skin` frame 0 (1 hovered, 2 pressed, 3 disabled); a frame left over after whole runs of `FramesPerState` (default 4) is the hit mask, so buttons can share a rect; of four frames, the first blank and the last drawn, the last is where it is hit (Akai CS-F33's RESET), unless the key is on an AIMP action and draws nothing even pressed: then the fourth is the action's disabled look and the key is hit by its blank resting pixels, so clicks reach the keys under it (RealPlayer 10–15's and the WMP 11/12 skins' A-B keys over their transport rows, which AIMP 5.40 lets through); a caption from `Caption` (`@Lng:N;` → the user's language, else `English.lng`: `AIMPSkinLanguage`) inside the skin's content margins, centred unless `Alignment` says otherwise. A `Panel`'s `CoverFrame` goes over the panel and the controls it holds, mirrored with the panel (`FlipHorizontally`/`FlipVertically`); 0, -1 and the frame already shown change nothing (AIMP 5.40: the Onkyo M-504's VU dials over their backlight panels; Denon Classic Style's meters are one panel each, the dial over a colour fill) |
 | `Switch` | as a button, plus `FramesPerState` frames on while its action's `State` is 1 (shuffle, repeat, stay on top, mute) |
 | `TextDisplay` | text from a `FileInfo` binding's `TextFormat` (`%Title`, `%Artist`, `%Album`), read as a number through the link's `Expression` when it has one (Sony Media Tower's `%IN` through `Value MOD 10000` shows 1, not "01"); bound to nothing, its own `Template` (window titles, labels, RealPlayer 11's skin-info lines: 4,874 displays in 279 corpus skins); `WordWrap` True or a `MultiLine` `Layout` breaks it into lines down from the top; `AutoSize` `csHeight` makes it as tall as its lines |
-| `Slider*`, `SeekBar` | track frame 0, progress frame 1 over the whole track clipped to the value, `SkinThumb` |
+| `Slider*`, `SeekBar` | track frame 0, progress frame 1 over the whole track clipped to the value, or to the middle of a `SkinThumb` riding the track (`AIMPSkinPainter.filledRect`: AIMP 5.40 runs AndroEvolution's seek fill unbroken into its end-cap thumb), `SkinThumb` |
 | `SliderMasked` | a filmstrip of positions (knob rotation, tape reel): the value picks the frame; a last frame named its `HitTestMask` (on its `Skin`, else on the resource) is never drawn, the positions spread over the frames before it (K-2's record-size switch: three sizes, two pictures, `HitTestMask="2"`); read for its grey only if grey, a flat one leaves a press stepping (K-2's glass-lid sliders, solid black) |
 | `RunningLine` | the playing track (`%R - %T`) unless a `DisplayValue` binding says otherwise; scrolling not yet |
 | `Gauge` | a filmstrip of needle positions; `DisplayValue` 0–100 picks the frame (VU meters read `prvVisual.LevelL/R`, about 0–145) |
@@ -626,6 +632,11 @@ from a day `d:hh:mm:ss` (`AIMPSkinFormat.days`, `length`).
 key's words ("Quick search" for Soot's `Actions\QuickSearch`). A template a script sets
 (`Set('Template', '@Lng:48;')`, Telos's options form) is expanded as the markup's is, trailing spaces
 trimmed with it.
+
+A key's caption is drawn in its `Fonts`' font for the state it is in: `Hot` under the pointer,
+`Pressed` held, `Disabled` while its `Accessibility` turns it off, each read over `Normal` (an empty one
+is `Normal`; `AIMPSkinControl.Text.captionFont(_:)`). AIMP 5.40 lights AndroEvolution's sidebar glyphs and
+7themes' open tab ("Inf", cyan) in their `Disabled` fonts while their page shows.
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
 default, which macOS ships), whose narrow letters the skins are measured against. A height is drawn

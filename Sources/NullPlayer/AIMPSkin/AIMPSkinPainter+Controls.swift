@@ -51,13 +51,13 @@ extension AIMPSkinPainter {
 
     /// A key, or a control drawn as one: its picture at `frame`, a panel's fill, its caption.
     func drawKey(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, frame: Int, caption: String,
-                 glyphFirst: Bool, in rect: CGRect) {
+                 captionFont: AIMPSkinFont, glyphFirst: Bool, in rect: CGRect) {
         // A panel's `Color` fills it under its picture (Unsquareable's light theme: a #DDDDDD panel
         // over the whole customize window).
         if key.fill != nil { canvas.fill(rect, argb: argb(key.fill)) }
         paint(image, in: Self.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect), frame: frame)
         guard key.showsText, !caption.isEmpty else { return }
-        let text = control.text, font = self.font(text.font)
+        let text = control.text, font = self.font(captionFont)
         // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays), or sits
         // about its middle where it says so, within its picture's content margins (AIMP 5.40 draws
         // Soot's "Restore hidden elements" so, 13 px in).
@@ -206,9 +206,8 @@ extension AIMPSkinPainter {
         // A vertical slider fills from the bottom; its thumb, either way, rides inside the track, as
         // a Windows trackbar's (Technics SL-1200's volume; Soot's 200-px seek-bar tail, whose bright
         // end meets the playhead only so; AIMP Modern's volume thumb stays off its mute key at 0).
-        let filled = vertical
-            ? CGRect(x: rect.minX, y: rect.maxY - (rect.height * fraction).rounded(), width: rect.width, height: (rect.height * fraction).rounded())
-            : CGRect(x: rect.minX, y: rect.minY, width: (rect.width * fraction).rounded(), height: rect.height)
+        let thumbRect = thumb.map { AIMPSkinPainter.thumbRect(in: rect, thumb: $0.frameSize, fraction: fraction, vertical: vertical) }
+        let filled = AIMPSkinPainter.filledRect(in: rect, thumb: thumbRect, fraction: fraction, vertical: vertical)
         // The progress frame is the track's lit twin: revealed up to the value, never squeezed.
         if let image, image.frameCount > 1, filled.width > 0, filled.height > 0 {
             context.saveGState()
@@ -217,7 +216,24 @@ extension AIMPSkinPainter {
             paint(image, in: lane, frame: 1)
             context.restoreGState()
         }
-        if let thumb { paint(thumb, in: AIMPSkinPainter.thumbRect(in: rect, thumb: thumb.frameSize, fraction: fraction, vertical: vertical)) }
+        if let thumb, let thumbRect { paint(thumb, in: thumbRect) }
+    }
+
+    /// The part of a slider's track its lit frame shows at `fraction`, from the start (the bottom when
+    /// upright): to the middle of a thumb riding the track, so a thumb that is the fill's end cap meets
+    /// it (AIMP 5.40 draws AndroEvolution's seek fill unbroken into its 18-px thumb's cap, columns
+    /// 7–14, where a fill to the value stopped 6 px short of it near the start); else to the value,
+    /// a thumb longer than its track being held still (`thumbRect`).
+    static func filledRect(in rect: CGRect, thumb: CGRect?, fraction: Double, vertical: Bool) -> CGRect {
+        let reach: CGFloat
+        if let thumb, vertical ? thumb.height <= rect.height : thumb.width <= rect.width {
+            reach = vertical ? rect.maxY - thumb.midY : thumb.midX - rect.minX
+        } else {
+            reach = ((vertical ? rect.height : rect.width) * fraction).rounded()
+        }
+        return vertical
+            ? CGRect(x: rect.minX, y: rect.maxY - reach, width: rect.width, height: reach)
+            : CGRect(x: rect.minX, y: rect.minY, width: reach, height: rect.height)
     }
 
     /// Where a slider's thumb of size `s` sits in its track at `fraction`: across it centred, along

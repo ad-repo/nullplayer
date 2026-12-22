@@ -39,6 +39,9 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
     /// A `LayoutScrollView`: what it holds is laid out at full height and scrolled through it (M5's
     /// skin settings, a 1,200-px page of options).
     let isScrollView: Bool
+    /// A `LayoutSplitView`: its panes share it as written, whatever their `AlignmentLevel`
+    /// (`AIMPSkinAlignment.share`).
+    let isSplitView: Bool
     /// `ClipChildren` is not False: its controls draw and take clicks only within it, and one wholly
     /// outside it does not show (`AIMPSkinLayout.controls(of:in:)`). AIMP's default: AIMP 5.40's own
     /// conversions of older skins write True on all but 54 of 8,129 items that leave it unsaid. It draws Unity 2016's title
@@ -77,6 +80,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         isTabbedGroup = layout.isTabbedGroup
         isDockSite = className == "LayoutDockSite"
         isScrollView = className == "LayoutScrollView"
+        isSplitView = className == "LayoutSplitView"
         self.texture = texture
         self.color = color
         self.declaresColor = declaresColor

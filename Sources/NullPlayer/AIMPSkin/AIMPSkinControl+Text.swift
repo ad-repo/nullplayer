@@ -5,6 +5,9 @@ extension AIMPSkinControl {
     struct Text: Sendable {
         /// Its `Font`, else its `Fonts`' `Normal`.
         let font: AIMPSkinFont
+        /// Its `Fonts`' `Hot`, `Pressed` and `Disabled`, each read over `font`: a key's caption is drawn
+        /// in the font of the state it is in (`captionFont(_:)`).
+        var stateFonts: [KeyState: AIMPSkinFont] = [:]
         let display: Display
         /// A `RunningLine` with nothing bound to it scrolls the playing track, by its `Template`;
         /// nil when a `DisplayValue` binding says what it shows.
@@ -23,6 +26,13 @@ extension AIMPSkinControl {
         let sizesHeight: Bool
         var sizesWidth = false
         let declaresAutoSize: Bool
+
+        /// Which of a key's looks shows: at rest, under the pointer, held, or turned off by its
+        /// `Accessibility`.
+        enum KeyState: Sendable { case normal, hot, pressed, disabled }
+
+        /// The font a key's caption is drawn in, in `state`.
+        func captionFont(_ state: KeyState) -> AIMPSkinFont { stateFonts[state] ?? font }
 
         /// Where a display's text comes from.
         enum Display: Sendable {

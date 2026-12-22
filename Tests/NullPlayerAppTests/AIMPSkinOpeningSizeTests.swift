@@ -107,6 +107,24 @@ final class AIMPSkinOpeningSizeTests: XCTestCase {
         XCTAssertEqual(try size(items, pictures: bars), CGSize(width: 300, height: 200))
     }
 
+    /// A slider's lit frame runs to its thumb's middle, so AndroEvolution's 18-px end-cap thumb meets
+    /// the fill at any position (its 680-px seek bar 6 % in: to 40 + 9, not 41); with no thumb, or one
+    /// held still, to the value.
+    func testAFillRunsToTheThumbsMiddle() {
+        let track = CGRect(x: 60, y: 0, width: 680, height: 20)
+        let thumb = AIMPSkinPainter.thumbRect(in: track, thumb: CGSize(width: 18, height: 20), fraction: 0.06, vertical: false)
+        XCTAssertEqual(AIMPSkinPainter.filledRect(in: track, thumb: thumb, fraction: 0.06, vertical: false).maxX, thumb.midX)
+        XCTAssertEqual(AIMPSkinPainter.filledRect(in: track, thumb: nil, fraction: 0.06, vertical: false).width, 41)
+        let upright = CGRect(x: 0, y: 100, width: 7, height: 104)
+        let knob = AIMPSkinPainter.thumbRect(in: upright, thumb: CGSize(width: 7, height: 30), fraction: 0.25, vertical: true)
+        let filled = AIMPSkinPainter.filledRect(in: upright, thumb: knob, fraction: 0.25, vertical: true)
+        XCTAssertEqual(filled.minY, knob.midY, "upright, from the bottom to the knob's middle")
+        XCTAssertEqual(filled.maxY, upright.maxY)
+        let short = CGRect(x: 50, y: 0, width: 20, height: 7)
+        let held = AIMPSkinPainter.thumbRect(in: short, thumb: CGSize(width: 30, height: 7), fraction: 1, vertical: false)
+        XCTAssertEqual(AIMPSkinPainter.filledRect(in: short, thumb: held, fraction: 1, vertical: false).width, 20, "a thumb held still: to the value")
+    }
+
     /// A horizontal slider shorter than its thumb holds it still too.
     func testAThumbWiderThanItsTrackStaysPut() {
         let track = CGRect(x: 50, y: 0, width: 20, height: 7), thumb = CGSize(width: 30, height: 7)
