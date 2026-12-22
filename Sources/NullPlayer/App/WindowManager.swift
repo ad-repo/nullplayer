@@ -5312,12 +5312,12 @@ class WindowManager {
         }
         
         // A window's size at the new scale, never below `minimum`. A family that scales freely takes many
-        // steps in one drag, so it scales from the unrounded size of the step before.
+        // steps in one drag, so it scales from the size the window had before the first of them.
         let scalesFreely = uiMode.controllerFamily.drawsPixelArt
         func scaledSize(of window: NSWindow, minimum: NSSize = .zero) -> NSSize {
-            let size = scalesFreely ? unroundedWindowSizes.size(of: window) : window.frame.size
-            return NSSize(width: max(minimum.width, size.width * ratio),
-                          height: max(minimum.height, size.height * ratio))
+            let size = scalesFreely ? unroundedWindowSizes.size(of: window, from: previousScale, to: scale)
+                : NSSize(width: window.frame.width * ratio, height: window.frame.height * ratio)
+            return NSSize(width: max(minimum.width, size.width), height: max(minimum.height, size.height))
         }
         // Resizes a window of the column, below the previous one when it is visible.
         func placeInColumn(_ window: NSWindow, size: NSSize) {
@@ -5328,7 +5328,7 @@ class WindowManager {
             } else {
                 window.setContentSize(size)
             }
-            if scalesFreely { unroundedWindowSizes.record(size, for: window) }
+            if scalesFreely { unroundedWindowSizes.didResize(window) }
         }
 
         // Playlist - position below EQ (or main if no EQ)
@@ -5415,7 +5415,7 @@ class WindowManager {
                 height: stackHeight
             )
             plexWindow.setFrame(plexFrame, display: true, animate: false)
-            if scalesFreely { unroundedWindowSizes.record(plexFrame.size, for: plexWindow) }
+            if scalesFreely { unroundedWindowSizes.didResize(plexWindow) }
         }
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
@@ -5427,7 +5427,7 @@ class WindowManager {
                 height: stackHeight
             )
             projectMWindow.setFrame(projectMFrame, display: true, animate: false)
-            if scalesFreely { unroundedWindowSizes.record(projectMFrame.size, for: projectMWindow) }
+            if scalesFreely { unroundedWindowSizes.didResize(projectMWindow) }
         }
 
         isSnappingWindow = false

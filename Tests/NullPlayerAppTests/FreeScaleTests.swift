@@ -103,18 +103,15 @@ final class FreeScaleTests: XCTestCase {
         let sizes = UnroundedWindowSizes()
         var scale: CGFloat = 1
         func step(to target: CGFloat) {
-            let from = sizes.size(of: window), ratio = target / scale
-            let size = NSSize(width: from.width * ratio, height: from.height * ratio)
-            window.setFrame(NSRect(origin: .zero, size: size), display: false)
-            sizes.record(size, for: window)
+            window.setFrame(NSRect(origin: .zero, size: sizes.size(of: window, from: scale, to: target)), display: false)
+            sizes.didResize(window)
             scale = target
         }
         for _ in 0..<3 {
             for tick in 1...200 { step(to: 1 + CGFloat(tick) / 100) }
             for tick in 1...200 { step(to: 3 - CGFloat(tick) / 100) }
         }
-        XCTAssertEqual(window.frame.width, 613, accuracy: 1)
-        XCTAssertEqual(window.frame.height, 407, accuracy: 1)
+        XCTAssertEqual(window.frame.size, NSSize(width: 613, height: 407))
     }
 
     func testAWindowResizedSinceScalesFromItsNewSize() {
@@ -122,10 +119,11 @@ final class FreeScaleTests: XCTestCase {
                               backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         let sizes = UnroundedWindowSizes()
-        sizes.record(NSSize(width: 299.6, height: 199.7), for: window)
-        XCTAssertEqual(sizes.size(of: window), NSSize(width: 299.6, height: 199.7))
-        window.setFrame(NSRect(x: 0, y: 0, width: 350, height: 200), display: false)
-        XCTAssertEqual(sizes.size(of: window), NSSize(width: 350, height: 200))
+        window.setFrame(NSRect(origin: .zero, size: sizes.size(of: window, from: 1, to: 2)), display: false)
+        sizes.didResize(window)
+        XCTAssertEqual(window.frame.size, NSSize(width: 600, height: 400))
+        window.setFrame(NSRect(x: 0, y: 0, width: 700, height: 400), display: false)
+        XCTAssertEqual(sizes.size(of: window, from: 2, to: 1), NSSize(width: 350, height: 200))
     }
 
     /// The library and Visualizations beside a face open at the dragged scale, not the last level's.
