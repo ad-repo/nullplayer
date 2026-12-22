@@ -345,8 +345,6 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(controls["trayseek"]?.className, "SeekBar")
     }
 
-    /// Version 3 has no tray control: `[Parents]` `TCCTRL` and `TCINFO` place nothing, and a `TrayCtrl`
-    /// picture makes no Mini Player (the renames and the companion are version 2's).
     /// Version 3's `[Parents]` `TCCTRL` and `TCINFO` are the Mini Player and its strip too, as AIMP 5.40's
     /// conversions of EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
     func testVersion3TrayPanelsAreTheMiniPlayer() throws {
