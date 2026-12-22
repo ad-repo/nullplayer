@@ -52,8 +52,12 @@ extension StreamingTrackResolver {
         }
         do {
             let client = try await manager.client(for: server)
-            return await client.fetchTracksInBatches(ids: ratingKeys)
-                .compactMapValues { PlexManager.track(from: $0, client: client) }
+            let found = await PlexServerClient.fetchTracksInBatches(ids: ratingKeys) {
+                // The client outlives an unlink, which ends the pass as a rejected sign-in does.
+                guard manager.isLinked else { throw PlexServerError.unauthorized }
+                return try await client.fetchTrackDetails(trackIDs: $0)
+            }
+            return found.compactMapValues { PlexManager.track(from: $0, client: client) }
         } catch {
             NSLog("StreamingTrackResolver: no connection to Plex server '%@': %@",
                   server.name, error.localizedDescription.redactingSensitiveURLQueryItems)

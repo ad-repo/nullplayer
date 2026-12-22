@@ -6,15 +6,14 @@ extension PlexServerClient {
     /// How many tracks one request asks for; the IDs go in its URL, which a longer list outgrows.
     static let trackBatchSize = 100
 
-    /// The tracks behind `ids`, by ID. One the server no longer has, or cannot answer for, is left out.
-    func fetchTracksInBatches(ids: [String]) async -> [String: PlexTrack] {
-        await Self.fetchTracksInBatches(ids: ids, fetch: fetchTrackDetails(trackIDs:))
-    }
-
+    /// The tracks behind `ids`, by ID, each batch asked for with `fetch`. One the server no longer has,
+    /// or cannot answer for, is left out.
+    ///
     /// A batch that fails is asked for one track at a time, so a bad track, or a batch too heavy to
     /// answer in time, costs only itself. The pass ends when a single track finds the server out of
-    /// reach or the sign-in rejected, when two in a row time out, or when none of the batch's tracks
-    /// gets an answer: each further request would only fail the same way.
+    /// reach or the sign-in rejected, when two in a row time out (the end of one failed batch and the
+    /// start of the next included), or when none of the batch's tracks gets an answer: each further
+    /// request would only fail the same way.
     static func fetchTracksInBatches(
         ids: [String],
         fetch: ([String]) async throws -> [PlexTrack]
@@ -22,8 +21,10 @@ extension PlexServerClient {
         var seen = Set<String>()
         let ids = ids.filter { seen.insert($0).inserted }
         var found: [String: PlexTrack] = [:]
+        var lastTimedOut = false  // the last single track asked for, with no answer from the server since
         func add(_ batch: [String]) async throws {
             for track in try await fetch(batch) { found[track.id] = track }
+            lastTimedOut = false
         }
 
         do {
@@ -34,13 +35,12 @@ extension PlexServerClient {
                 } catch {
                     NSLog("PlexServerClient: %d tracks at once failed, asking one at a time: %@",
                           batch.count, error.localizedDescription.redactingSensitiveURLQueryItems)
+                    if (error as? URLError)?.code != .timedOut { lastTimedOut = false }
                     var answered = false
-                    var lastTimedOut = false
                     for id in batch {
                         do {
                             try await add([id])
                             answered = true
-                            lastTimedOut = false
                         } catch URLError.timedOut where !lastTimedOut {
                             lastTimedOut = true  // one alone may be the track
                         } catch where !failsEveryRequest(error) {

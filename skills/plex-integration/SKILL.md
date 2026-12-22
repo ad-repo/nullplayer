@@ -49,8 +49,9 @@ not answer. Await the first to reach a server by ID, the second to use `serverCl
 
 `GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404
 when it has none of them (measured). `fetchTrackDetails(trackIDs:)` returns what is there, `[]` for
-that 404. `PlexServerClient.fetchTracksInBatches(ids:)` asks for a long list 100 at a time, and for a
-failed batch's tracks singly; one that times out is skipped, and two in a row end the pass.
+that 404. `PlexServerClient.fetchTracksInBatches(ids:fetch:)` asks for a long list 100 at a time, and
+for a failed batch's tracks singly; one that times out is skipped, and two in a row end the pass. A
+restored queue's pass also ends when the account is unlinked.
 
 ### Music Library Rule For Radio
 

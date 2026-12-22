@@ -41,6 +41,44 @@ final class RestoredQueueResolveTests: XCTestCase {
         XCTAssertEqual(Set(found.keys), Set(keys).subtracting(silent))
     }
 
+    /// Two singles in a row that time out end the pass across a batch boundary too, unless the server
+    /// answered in between: with a batch, or with an error for one.
+    func testTimeoutsInARowCountAcrossFailedBatches() async {
+        let keys = (0..<300).map(String.init)
+        func requests(secondBatch: Error?, silent: Set<String>) async -> [[String]] {
+            var requests: [[String]] = []
+            _ = await PlexServerClient.fetchTracksInBatches(ids: keys) {
+                requests.append($0)
+                if $0.count == 100, $0[0] == "100" {
+                    if let secondBatch { throw secondBatch }
+                } else if !silent.isDisjoint(with: $0) {
+                    throw URLError(.timedOut)
+                }
+                return $0.map(Self.plexTrack)
+            }
+            return requests
+        }
+
+        let ended = await requests(secondBatch: URLError(.timedOut), silent: ["99", "100"])
+        XCTAssertEqual(ended.last, ["100"])
+        let answeredWithAnError = await requests(secondBatch: PlexServerError.httpError(statusCode: 500), silent: ["99", "100"])
+        XCTAssertEqual(answeredWithAnError.last?.count, 100)
+        let answered = await requests(secondBatch: nil, silent: ["99", "200"])
+        XCTAssertEqual(answered.last, ["299"])
+    }
+
+    /// Unlinking the account mid-pass fails every request from then on as a rejected sign-in.
+    func testARejectedSignInMidPassEndsItAndKeepsWhatWasFound() async {
+        var requests = 0
+        let found = await PlexServerClient.fetchTracksInBatches(ids: (0..<500).map(String.init)) {
+            requests += 1
+            if requests > 1 { throw PlexServerError.unauthorized }
+            return $0.map(Self.plexTrack)
+        }
+        XCTAssertEqual(requests, 3)
+        XCTAssertEqual(found.count, 100)
+    }
+
     func testAnUnreachableServerEndsThePassAndKeepsWhatWasFound() async {
         for (error, singles) in [(URLError(.cannotConnectToHost), 1), (URLError(.timedOut), 2)] {
             var requests = 0
