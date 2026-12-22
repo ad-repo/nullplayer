@@ -87,6 +87,15 @@ bold/italic/condense/extend traits substituted (extend is requested under the *c
 FaceKit does), underline, a 4 px shadow, outline as a clear fill with a stroke, then one CoreText
 line in an image as wide as the whole string, baseline at `(ascent − descent) / 2`.
 
+**A line in the outline its author shipped** (`TextLine.shippedOutline`: the name resolved through
+`AudionFaceOriginalFonts`, not a lookalike) is QuickDraw's instead (#1155, a departure): the
+baseline one rounded ascent below the box top, and no smoothing up to 12 pt. Only that font carries
+the metrics Audion drew with. Panic's screenshot of Display puts its Display Dots 12 pt glyphs on
+box rows 4–11 as separate dots, where FaceKit's centring drew them 2–3 px higher and smoothed them
+solid; Been Hexxed? SE's 35 pt Architxt lines sit 18 and 66 px below the frame top in Panic's
+screenshot and in this placement (10 and 58 under FaceKit's), smoothed. 23 corpus faces draw such
+a line (2026-12-22); the other 21 move by a few pixels and, at 12 pt or less, lose their smoothing.
+
 | Line | Text | Truncation | Marquee |
 |---|---|---|---|
 | artist | the artist; nothing for an empty one | only under Reduce Motion, cut from the middle with `…` | when wider than its box, unless Reduce Motion |

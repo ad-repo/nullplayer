@@ -39,6 +39,13 @@
 - **A movie poster lookup keeps a title with "&" whole** (#1147).
 - A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
 
+### Audion faces
+
+- **A face's text in the font its author shipped sits where Audion put it.** Display's two text
+  lines were 2–3 pixels too high and drawn solid; they now line up with the readout above them as
+  separate dots, as in Audion. Lines in the other 22 faces that ship a font move a few pixels to
+  match too (#1155).
+
 ## 1.0.0
 
 ### AIMP skins
