@@ -319,6 +319,13 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
     }
 
+    func testCounterRunLengthDoesNotOverflowOnAHugeModule() {
+        XCTAssertEqual(AIMPSkinLayout.counterRunLength(count: 12, module: 3), 4)
+        XCTAssertNil(AIMPSkinLayout.counterRunLength(count: 12, module: 2305843009213693952))
+        XCTAssertNil(AIMPSkinLayout.counterRunLength(count: 12, module: 1))
+        XCTAssertNil(AIMPSkinLayout.counterRunLength(count: 13, module: 3))
+    }
+
     /// A key whose `State` is a counter's position, its picture four frames a position, shows that
     /// position's run: AIMP 5.40 draws AIMPshield's `colormain` (28 frames, a 7-position counter at
     /// 3) at frame 12, the white shield, not frame 0 (row 114).

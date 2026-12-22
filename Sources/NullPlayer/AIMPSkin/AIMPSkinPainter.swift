@@ -128,7 +128,14 @@ final class AIMPSkinPainter {
         }
         placed.controls.forEach(drawClipped)
         // Its cover over it and what it holds, mirrored as its picture is (`Control.cover`).
-        if let cover = placed.cover { mirrored(control, in: placed.rect) { paint(placed.image, in: placed.rect, frame: cover) } }
+        if let cover = placed.cover { mirrored(control, in: placed.rect) { paint(placed.image, in: coverRect(placed), frame: cover) } }
+    }
+
+    /// Where a control's cover is drawn: a key's picture placement (a button's own size, its glyph
+    /// first), else the control's rect.
+    private func coverRect(_ placed: AIMPSkinLayout.Control) -> CGRect {
+        guard case .key(let key, _, _, let glyphFirst) = placed.look, key.isKey else { return placed.rect }
+        return Self.keyPictureRect(placed.control, key, image: placed.image, glyphFirst: glyphFirst, in: placed.rect)
     }
 
     /// `placed`, within its `cut` where it has one (the item or control holding it).

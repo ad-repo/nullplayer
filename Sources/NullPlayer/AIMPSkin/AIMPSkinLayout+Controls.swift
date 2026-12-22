@@ -117,9 +117,8 @@ extension AIMPSkinLayout {
         made.unavailable = Self.unavailable(control, index: skin.index)
         if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
         // A panel's or running line's cover, unless it is the frame shown or its picture has no such
-        // frame: a one-frame `Infobar` (CMD) would otherwise draw its last frame over its text. Only
-        // keys place their picture other than at `rect` (`drawKey`'s own size and glyph-first), and
-        // neither is a key, so the cover lands where its picture does.
+        // frame: a one-frame `Infobar` (CMD) would otherwise draw its last frame over its text. A key's
+        // cover lands where its picture does (`AIMPSkinPainter.keyPictureRect`: a button's own size).
         if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame,
            cover < image?.frameCount ?? 0 { made.cover = cover }
         return made
@@ -539,7 +538,8 @@ extension AIMPSkinLayout {
     /// (AIMPshield's material overlays: `colormain`'s 28 frames over a 7-position counter, the white
     /// shield at its default 3). Nil for no counter, one of a single position, or any other count.
     static func counterRunLength(count: Int, module: Int?) -> Int? {
-        guard let module, module > 1, count == 4 * module else { return nil }
+        // Divided, not multiplied: a skin's `Module` may be any Int, and `4 * module` traps past Int.max.
+        guard let module, module > 1, count % 4 == 0, count / 4 == module else { return nil }
         return 4
     }
 
