@@ -119,11 +119,13 @@ extension AIMPSkinAIMP3.Shape {
             screen.type = .visualDisplay
             // Its right click opens the visualization menu, as an AIMP 4 skin's `VisualDisplay`
             // names `pmDisplay` (AIMP 5.40 on 4CarPC, ad-repo/nullplayer#1041).
-            screen.popupMenu = "pmDisplay"
+            screen.popupMenu = Self.visualizationMenu
             return backed(screen)
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }
-            if ["infobar", "trayrs", "countlabel", "lengthlabel", "quicksearch", "dspbox"].contains(key) { spec.font = object.font }
+            if ["infobar", "countlabel", "lengthlabel", "quicksearch", "dspbox"].contains(key) || Self.miniPlayer[key] == .runningLine {
+                spec.font = object.font
+            }
             // A quick search box with no picture of its own AIMP fills with its `Color` (Windows 7:
             // flat (235, 243, 250) over the "Поиск…" in the window's picture; Metro Evolution, Skumfuk
             // v1.3). One with a picture AIMP shows as it is (Aero Style, WMP Series, hm pure blue), and
@@ -162,24 +164,26 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .toggle
             spec.framesPerState = 3
             bind(action, "Action", "Action")
-        } else if let pin = Self.miniPlayerSwitches[key] {
-            // The Mini Player's own switches, lit by what they turn.
-            spec.type = .toggle
-            spec.framesPerState = 3
-            bind(AIMPFormRole.miniPlayerForm, pin, "Action")
-            bind(AIMPFormRole.miniPlayerForm, pin, "State")
-        } else if key == "trayroll" {
-            // The Mini Player's key back to the deck.
-            bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
-        } else if let pin = Self.miniPlayerLevels[key] {
-            // The Mini Player's level meters, the visualization menu on a right click.
-            spec.type = .gauge
-            spec.popupMenu = "pmDisplay"
-            bind("prvVisual", pin, "DisplayValue")
-        } else if key == "trayrs" {
-            // The Mini Player's running line: the playing file's line, as the player's `Infobar`
-            // shows, with no action of its own.
-            spec.type = .runningLine
+        } else if let part = Self.miniPlayer[key] {
+            switch part {
+            case .toggle(let pin):
+                // The Mini Player's own switch, lit by what it turns.
+                spec.type = .toggle
+                spec.framesPerState = 3
+                bind(AIMPFormRole.miniPlayerForm, pin, "Action")
+                bind(AIMPFormRole.miniPlayerForm, pin, "State")
+            case .restore:
+                // The Mini Player's key back to the deck.
+                bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
+            case .level(let pin):
+                // A level meter, the visualization menu on a right click.
+                spec.type = .gauge
+                spec.popupMenu = Self.visualizationMenu
+                bind("prvVisual", pin, "DisplayValue")
+            case .runningLine:
+                // The playing file's line, as the player's `Infobar` shows, with no action of its own.
+                spec.type = .runningLine
+            }
         } else if let menu = Self.menus[key] {
             spec.popupMenu = menu
         } else if let provider = Self.sliders[key] ?? (key == "preamp" || key.hasPrefix("aimpslider") ? "prvEqualizer" : nil) {
@@ -237,9 +241,17 @@ extension AIMPSkinAIMP3.Shape {
     private static let switches = ["shuffle": "acPlayerShuffle", "repeat_": "acPlayerRepeat", "stayontop": "acMainStayOnTop",
                                    "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch",
                                    "trayrep": "acPlayerRepeat", "trayrnd": "acPlayerShuffle"]
-    /// The Mini Player's switches of itself: on top, and its strip pinned open.
-    private static let miniPlayerSwitches = ["traysot": "StayOnTop", "traydhfi": "PinChildren"]
-    private static let miniPlayerLevels = ["traylc": "LevelL", "trayrc": "LevelR"]
+    /// The Mini Player's own objects (AIMP 2's tray control), by key: its switches of itself (on top,
+    /// its strip pinned open), its key back to the deck, its level meters and its running line.
+    private enum MiniPlayerPart: Equatable {
+        case toggle(pin: String), restore, level(pin: String), runningLine
+    }
+    private static let miniPlayer: [String: MiniPlayerPart] = [
+        "traysot": .toggle(pin: "StayOnTop"), "traydhfi": .toggle(pin: "PinChildren"), "trayroll": .restore,
+        "traylc": .level(pin: "LevelL"), "trayrc": .level(pin: "LevelR"), "trayrs": .runningLine,
+    ]
+    /// The visualization menu, a visualization's right click opens it.
+    private static let visualizationMenu = "pmDisplay"
     private static let sliders = ["volumebar": "prvVolume", "balanceslider": "prvBalance", "speedslider": "prvSpeed",
                                   "temposlider": "prvTempo", "pitchslider": "prvPitch", "trayvol": "prvVolume"]
     /// AIMP's sound-effect sliders: NullPlayer's effects (`AIMPSkinProvider.soundEffect`).

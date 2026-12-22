@@ -328,8 +328,8 @@ final class AIMPSkinACSPTests: XCTestCase {
         let mini = try XCTUnwrap(skin.miniPlayer, "the tray control is the Mini Player")
         XCTAssertNil(mini.master)
         XCTAssertFalse(mini.initiallyVisible)
-        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfo), "the strip shows with it")
-        let info = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP2.miniPlayerInfo })
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm), "the strip shows with it")
+        let info = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP2.miniPlayerInfoForm })
         XCTAssertTrue(info.initiallyVisible, "shown with the Mini Player, not held back as a hidden form")
         XCTAssertEqual(info.declaredPlacement?.side, .above)
         XCTAssertEqual(info.declaredPlacement?.offset, -2, "2 px over the Mini Player")
@@ -343,6 +343,36 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop")
         XCTAssertEqual(controls["traykbps"]?.bindings["DisplayValue"]?.pin, "Bitrate")
         XCTAssertEqual(controls["trayseek"]?.className, "SeekBar")
+    }
+
+    /// Version 3 has no tray control: `[Parents]` `TCCTRL` and `TCINFO` place nothing, and a `TrayCtrl`
+    /// picture makes no Mini Player (the renames and the companion are version 2's).
+    /// Version 3's `[Parents]` `TCCTRL` and `TCINFO` are the Mini Player and its strip too, as AIMP 5.40's
+    /// conversions of EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
+    func testVersion3TrayPanelsAreTheMiniPlayer() throws {
+        let ini = Self.ini("""
+        [Parents]
+        PlayBtn=MAIN
+        trayplay=TCCTRL
+        traysot=TCINFO
+        [PlayBtn]
+        Bounds=0,0,10,10
+        [trayplay]
+        Bounds=0,0,10,10
+        [traysot]
+        Bounds=0,10,10,20
+        """)
+        let layout = Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 20)),
+            ("PlayBtn.bmp", Self.solid(width: 30, height: 10)), ("TrayCtrl.bmp", Self.solid(width: 40, height: 20)),
+            ("TrayInfo.bmp", Self.solid(width: 40, height: 16)),
+        ]))
+        XCTAssertNotNil(skin.miniPlayer)
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm))
+        let controls = Self.controls(skin)
+        XCTAssertEqual(controls["trayplay"]?.bindings["Action"]?.source, "acPlayerPlay", "a TCCTRL object is the Mini Player's")
+        XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop", "a TCINFO object is the strip's")
     }
 
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.

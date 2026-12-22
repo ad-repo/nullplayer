@@ -53,9 +53,7 @@ struct AIMPSkinAIMP2 {
             var stem = String(file.dropLast(4))
             if isVersion2, stem.hasSuffix("_skin") { stem = String(stem.dropLast(5)) }
             if isVersion2, stem == "client" { stem = "mainequaframe" }
-            // The tray control's pictures, by its panels' names (`[Parents]` `TCCTRL`, `TCINFO`).
-            if stem == "trayctrl" { stem = "tcctrl" }
-            if stem == "trayinfo" { stem = "tcinfo" }
+            if let panel = Self.trayPictures[stem] { stem = panel }
             return stem
         }
         var renamed: [String: AIMPSkinImage] = [:]
@@ -101,10 +99,15 @@ struct AIMPSkinAIMP2 {
     /// say and AIMP 2's own band is not known; 4 px is assumed.
     static let sizingEdge = "4"
     static let equalizerWindow = "EquaForm"
-    /// The tray control's panels, items of the Mini Player's two forms.
-    static let miniPlayerPanel = "TCCTRL", miniPlayerInfoPanel = "TCINFO"
-    /// The strip over the Mini Player, as AIMP 5.40's conversion of Azenis 2 places it: 2 px over it.
-    static let miniPlayerInfo = "TrayControlFlow"
+    /// The tray control's panels (version 3's `[Parents]` names them; version 2's `[TC_PARENTS]` gives none
+    /// for the Mini Player, `INFO` for the strip).
+    static let miniPlayerPanel = "TCCTRL"
+    static let miniPlayerInfoPanel = "TCINFO"
+    /// The strip's form, over the Mini Player as AIMP 5.40's conversion of Azenis 2 places it, by `miniPlayerInfoGap` px.
+    static let miniPlayerInfoForm = "TrayControlFlow"
+    static let miniPlayerInfoGap = 2
+    /// The tray control's pictures (`TrayCtrl`, `TrayInfo`, in both versions), by the panel names above.
+    private static let trayPictures = ["trayctrl": miniPlayerPanel.lowercased(), "trayinfo": miniPlayerInfoPanel.lowercased()]
 
     /// The main form's index, the equalizer window beside it when the layout leaves it out, and the
     /// pictures as the forms lay them out.
@@ -130,18 +133,18 @@ struct AIMPSkinAIMP2 {
         }
         // The tray control is AIMP 5.40's Mini Player (`TrayControl`, with no master, hidden until the
         // deck is minimized) and the strip shown over it (`TrayControlFlow`), as its conversion of
-        // Azenis 2 writes them.
+        // Azenis 2 (version 2) and of EuphoriaLux v1.0 and Millenium v1.0 (version 3) write them.
         if images[Self.miniPlayerPanel.lowercased() + ".img"] != nil {
-            var mini = AIMPSkin.Companion(name: AIMPFormRole.miniPlayerForm, title: AIMPFormRole.title(ofForm: AIMPFormRole.miniPlayerForm, role: .other),
-                                          initiallyVisible: false, role: .other)
-            mini.master = nil
+            let mini = AIMPSkin.Companion(name: AIMPFormRole.miniPlayerForm, title: AIMPFormRole.title(ofForm: AIMPFormRole.miniPlayerForm, role: .other),
+                                          initiallyVisible: false, role: .other, master: nil)
             companions.append((mini, shape.form([Layout(name: Self.miniPlayerPanel)], sizingEdge: nil).root))
             if images[Self.miniPlayerInfoPanel.lowercased() + ".img"] != nil {
                 // Visible as a form, as an `.acs5` skin's children are: it shows while the Mini Player
                 // does and the pointer is over them or `PinChildren` pins it.
-                var info = AIMPSkin.Companion(name: Self.miniPlayerInfo, title: Self.miniPlayerInfo, initiallyVisible: true, role: .other)
-                info.master = AIMPFormRole.miniPlayerForm
-                info.declaredPlacement = .init(side: .above, margins: .init(left: 0, top: -2, right: 0, bottom: -2))
+                let gap = Self.miniPlayerInfoGap
+                let info = AIMPSkin.Companion(name: Self.miniPlayerInfoForm, title: Self.miniPlayerInfoForm, initiallyVisible: true, role: .other,
+                                              master: AIMPFormRole.miniPlayerForm,
+                                              declaredPlacement: .init(side: .above, margins: .init(left: 0, top: -gap, right: 0, bottom: -gap)))
                 companions.append((info, shape.form([Layout(name: Self.miniPlayerInfoPanel)], sizingEdge: nil).root))
             }
         }

@@ -144,7 +144,7 @@ extension AIMPSkinAIMP2 {
         case "eq": return "MainEquaFrame"
         case "top": return "TopPanel"
         case "btm": return "BottomPanel"
-        // The Mini Player (`TrayControl`) and the strip over it (`TrayControlFlow`).
+        // Version 3's tray control: the Mini Player (`TrayControl`) and the strip over it.
         case "tcctrl": return AIMPSkinAIMP2.miniPlayerPanel
         case "tcinfo": return AIMPSkinAIMP2.miniPlayerInfoPanel
         case let container where container.hasPrefix("container"): return panel
@@ -167,15 +167,23 @@ extension AIMPSkinAIMP2 {
     }
 
     /// Version 2: bounds in `[SKIN_OBJS]`, the rest in sections of their own. A tray object's panel
-    /// is in `[TC_PARENTS]`: `INFO` the strip over the Mini Player, none the Mini Player itself.
+    /// is its `[TC_PARENTS]` value: empty the Mini Player, `INFO` the strip over it; any other value
+    /// is none of AIMP 2's and the object is left out.
     func version2Objects() -> [Placed] {
         let tray = Dictionary((ini["TC_PARENTS"]?.lines ?? []).map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+        func itemName(of key: String) -> String? {
+            guard let trayValue = tray[key] else { return Self.item(ofPanel: ini["PARENTS", key] ?? "EQ") }
+            switch trayValue.trimmingCharacters(in: .whitespaces).uppercased() {
+            case "": return Self.miniPlayerPanel
+            case "INFO": return Self.miniPlayerInfoPanel
+            default: return nil
+            }
+        }
         return (ini["SKIN_OBJS"]?.lines ?? []).compactMap { name, value in
             let key = name.lowercased()
             let bounds = AIMPNode.numbers(value)
-            let panel = tray[key].map { $0.caseInsensitiveCompare("INFO") == .orderedSame ? "TCINFO" : "TCCTRL" } ?? ini["PARENTS", key] ?? "EQ"
             guard bounds.count == 4, !Self.playlistParts.contains(key), !key.hasPrefix("qfi"),
-                  let item = Self.item(ofPanel: panel) else { return nil }
+                  let item = itemName(of: key) else { return nil }
             var settings: [String: String] = [:]
             settings["font"] = ini["SKIN_FONTS", key]
             settings["textalign"] = ini["SKIN_TEXTALIGNS", key]
@@ -274,8 +282,8 @@ extension AIMPSkinAIMP2 {
         // The list's body is `Switch_BK`, and `Switch_SBK` the selected row (AIMP 5.40 on Azenis 2:
         // 0x282A2D under a blue selection). A `Switch_BK` of -1, a system colour AIMP 5.40 does not
         // paint, gives the body to `Switch_SBK` (Yellow v1.1's 0x282828, Dark night v1.0.1's 0x696969).
-        let paintsBK: Bool = switchOf("BK").flatMap { Int64($0) }.map { $0 >= 0 } ?? false
-        let body: String? = paintsBK ? switchOf("BK") : (switchOf("SBK") ?? switchOf("BK"))
+        let bk = switchOf("BK")
+        let body = (bk.flatMap { Int64($0) } ?? -1) >= 0 ? bk : (switchOf("SBK") ?? bk)
         var playlist: [String: String] = [:]
         for (key, value) in [("Nrm", switchOf("Nrm")), ("Act", switchOf("Act")), ("Sel", switchOf("Sel")),
                              ("BK", body), ("ABK", switchOf("ABK")), ("SBK", switchOf("SBK"))] {
