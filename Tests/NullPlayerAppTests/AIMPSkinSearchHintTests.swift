@@ -149,7 +149,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
     /// "Quick search" in `Skin.pfeSearch.HintTextColor`'s Light value (row 177).
     func testAResourceHintColourIsTheResourcesColour() throws {
         let skin = try AIMPCorpusSkin.load("Bliss_AIO.acs4")
-        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?, _) = box.kind else {
+        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?, _, _) = box.kind else {
             return XCTFail("no pfeSearch box with a hint")
         }
         XCTAssertEqual(declared.color, .resource("Skin.pfeSearch.HintTextColor"))
@@ -223,5 +223,21 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         let names = skin.index.names
         XCTAssertEqual(AIMPSkinSource("Twice", "Text", names: names), .value(0), "the unbound first declaration")
         XCTAssertEqual(AIMPSkinSource("Outer", "Text", names: names), .value(0), "a nested box's binding is not the outer box's")
+    }
+
+    /// A `SearchEdit`'s `Color` fills it only where it has no picture of its own, as AIMP 5.40 fills
+    /// Equinox's and Koyna RN's and leaves Tristania_AIO's and UrbanStyle's textures as they are; read
+    /// as ARGB, so `0` is clear (Arc's), and `-1` is no colour (for granny V22's), as an AIMP 3 box's.
+    func testASearchBoxsColorFillsItOnlyWithoutAPicture() throws {
+        func fill(_ value: String, picture: Data? = nil) throws -> UInt32? {
+            guard case .search(_, _, let fill, _, _)? = try look(hintColour: #"<property name="Color" value="\#(value)"/>"#, picture: picture) else {
+                XCTFail("no search box"); return nil
+            }
+            return fill
+        }
+        XCTAssertEqual(try fill("-16777088"), 0xFF00_0080, "no picture: filled")
+        XCTAssertNil(try fill("-16777088", picture: boxPicture(contentLeft: 0)), "its own picture shows instead")
+        XCTAssertNil(try fill("0"), "clear")
+        XCTAssertNil(try fill("-1"), "no colour")
     }
 }

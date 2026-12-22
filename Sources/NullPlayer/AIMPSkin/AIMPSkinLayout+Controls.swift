@@ -257,9 +257,14 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill, let declared, let textAlign):
+        case .search(let list, let declaredFill, let declared, let textAlign, let color):
             // None where the colour is transparent (Soot's, Liada's): AIMP draws none there.
             let hint = declared.flatMap { flow.visibleColor($0.color) == nil ? nil : $0 }
+            // A `SearchEdit`'s `Color` fills it only where its picture is empty, as an AIMP 3 box's
+            // (`AIMPSkinAIMP3.aimpObject`): AIMP 5.40 fills Equinox's and Koyna RN's (no picture) and not
+            // Tristania_AIO's or UrbanStyle's, whose texture shows instead.
+            let pictured = image.map { $0.frameSize.width > 0 && $0.frameSize.height > 0 } ?? false
+            let fill = declaredFill ?? (pictured ? nil : flow.visibleColor(color))
             // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
             let font = control.text.font.resolved(in: skin.resources, links: state.script.resourceLinks)
             guard list == .playlist else { return (.search(nil, font: font, fill: fill), []) }

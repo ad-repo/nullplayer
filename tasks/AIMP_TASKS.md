@@ -84,15 +84,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
-187. **A search box's `Color` is not drawn** (found closing row 177 as A157, 2026-12-21). No
-    `SearchEdit` fills with its `Color` (753 boxes declare one: 541 resources, 133 opaque numbers, 79
-    clear). AIMP 5.40 fills Equinox's navy (`Blue_100_30`) and Koyna RN's; it does not fill Arc's,
-    GOM Audio 7.10's or Luminescence AIO's (`Color` `0`) or Tristania_AIO's, UrbanStyle's and for granny
-    V22's, whose texture shows through. Filling every box with it was tried in two readings: as a
-    Delphi colour it blackened the `0` boxes, as ARGB it still filled Tristania's, UrbanStyle's and
-    for granny's opaque (corpus sweeps against the 2026-12-11 pairing). What decides whether AIMP fills
-    a box is not found. **Done when** a rule is found that fills Equinox's and Koyna's boxes and leaves
-    the others' texture, checked against their AIMP 5.40 captures.
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn

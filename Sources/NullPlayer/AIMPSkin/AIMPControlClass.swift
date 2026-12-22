@@ -55,7 +55,9 @@ enum AIMPControlClass: Sendable {
     /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
     /// AIMP 3.0's `[QuickSearch]` `Color`.
     /// `textAlign` is the box's `TextAlign` (nil reads from the left): only a left-aligned box moves its text past its margin.
-    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, textAlign: AIMPSkinTextAlign? = nil)
+    /// `color` is a `SearchEdit`'s `Color`, filled only where its picture is empty (Equinox's, Koyna RN's).
+    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, textAlign: AIMPSkinTextAlign? = nil,
+                color: AIMPSkinColor? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
