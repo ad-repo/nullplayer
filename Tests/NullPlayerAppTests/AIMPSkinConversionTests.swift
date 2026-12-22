@@ -9,6 +9,7 @@ final class AIMPSkinConversionTests: XCTestCase {
         let converted = #"<item class="Item"><items><item class="DockSite"/></items></item>"#
         XCTAssertThrowsError(try AIMPTestProject.skin([("AIMPMainForm.xml", Data(converted.utf8))])) {
             XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .aimpConversion)
+            XCTAssertTrue(($0 as? AIMPSkinFinding)?.message.contains("Import the original skin file") == true)
         }
     }
 

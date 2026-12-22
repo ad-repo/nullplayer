@@ -1769,6 +1769,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   - **K33** (captions read across `.lng` sections): no reach. No key in the corpus's 834 `.lng` files takes different values in two sections.
   - **K40**: settled before; case-sensitive pins keep Qodux green, as AIMP draws it.
 
+  The verbatim row's "the rest are open" is its wording before this entry checked the K items; each one above is now settled, and none changed the code.
+
   Verbatim:
 
   27. **To check against AIMP 5.40 under Wine** (CodeRabbit #6 round 6): AIMP 3 title colours (K10),
@@ -1779,7 +1781,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       K9 reaches no corpus skin (the widest `SizingHitTestAreaWidth` is 30 px, every form wider), and K40 is
       settled (case-sensitive pins keep Qodux green, as AIMP draws it); the rest are open.
 
-- **A165. Row 124, AIMP's converted copies are refused, naming the original** (2026-12-22, the maintainer's decision). The maintainer chose not to support AIMP's own converted files: NullPlayer reads the original skins, and these copies exist only where AIMP itself opened a skin on Windows. A main form that is an `<item class="Item">` (the converter's schema; all 433 corpus main forms are a `<layout>`, 195 of AIMP's 357 conversions are `<item>`s) fails to load with `AM0014`: "This is AIMP's own converted copy of an older skin, from AIMP's profile folder. Import the original skin file instead." Conversions that keep the classic `<layout>` (MMD3_Rainbow's among them) load as before. Seen live: importing EuphoriaLux v1.0.acs5 from Skins ▸ AIMP shows that message. Tests: `AIMPSkinConversionTests`. Verbatim:
+- **A165. Row 124, AIMP's converted copies are refused, naming the original** (2026-12-22, the maintainer's decision). The maintainer chose not to support AIMP's own converted files: NullPlayer reads the original skins, and these copies exist only where AIMP itself opened a skin on Windows. A main form that is an `<item class="Item">` (the converter's schema; all 433 corpus main forms are a `<layout>`, 195 of AIMP's 357 conversions are `<item>`s) fails to load with `AM0014`: "This is AIMP's own converted copy of an older skin. Import the original skin file instead." Conversions that keep the classic `<layout>` (MMD3_Rainbow's among them) load as before. Seen live: importing EuphoriaLux v1.0.acs5 from Skins ▸ AIMP shows that message. Tests: `AIMPSkinConversionTests`. Verbatim:
 
   124. **AIMP's own `.acs5` conversions of older skins use a form schema NullPlayer does not read**
       (seen 2026-12-13; captured 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/124`). AIMP 5.40 opens
