@@ -8,7 +8,8 @@
 # Defaults to the first Chromecast and the first DLNA TV discovered, on `modern:NeonWave` (any
 # `launch.sh` skin works; run a Classic one too, the two Visualizations windows are separate hosts).
 # It (re)launches the debug build through `launch.sh` (which kills a running one), plays its default
-# music, opens Visualizations and drives the right-click menu. About 6 minutes; puts the
+# music, opens Visualizations and drives the right-click menu. It compiles winhelper first (only
+# the "built" line is hidden; a compile error still shows and stops the run). About 6 minutes; puts the
 # visualization on both TVs. The cast settings are saved first and put back at the end.
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
@@ -35,6 +36,7 @@ done
 mkdir -p "$OUT"; rm -f "$OUT"/*
 LOG="$OUT/app.log"
 WH=skills/app-control/scripts/winhelper
+skills/app-control/scripts/build.sh >/dev/null || { echo "FAIL  preflight: winhelper did not build"; exit 1; }
 D=NullPlayer   # the debug build's defaults domain
 URL=http://127.0.0.1:8765/viscast
 

@@ -64,6 +64,14 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    `git fetch origin && git diff --name-only origin/main...HEAD`.
 3. Use the table below to map each touched path to the checks it needs. Anything under `App/`,
    `Audio/` or `Data/` touches every family.
+
+   **A release candidate** (smoke testing `main` before a release) has no branch. Test
+   `origin/main` in a fresh `scripts/baseline_worktree.sh <dir> origin/main`; the main checkout is
+   often stale or holds a dead agent's edits. The scope is `git diff --name-only <last release
+   tag> origin/main`, and the base for § 6 step 5 is that tag. Its `Frameworks/` links must become
+   real copies before the Finder open matrix or `build_dmg.sh` (codesign rejects links out of the
+   bundle). Don't `git worktree move` it after a build: SwiftPM's `.build` keeps the old absolute
+   path.
 4. Pick one **representative skin per touched family**. Use the defaults unless the branch names
    other skins:
 
@@ -127,7 +135,9 @@ $Q --restore $O/restore                               # once: ⌘Q with Save Sta
 Run it under bash, not zsh, from the repo root: `lib/mcp.sh` finds itself through `BASH_SOURCE`.
 `--switch-to` takes the name the Skins menu shows, so Metal is `"Original › Brushed Steel"`, not
 the `metal:` form `launch.sh` takes. A name the menu doesn't hold fails step 6 instead of passing
-6a and 6b on the old skin.
+6a and 6b on the old skin. A short name can land on the wrong family (for example, `Bento` once
+picked Classic's `Bento_Classified`). Prefer the full path the step's `Done:` line prints, e.g.
+`Media Player › C › corona` or `AIMP › S › Soot`.
 
 Each run takes about 1.5 minutes. It plays music aloud and posts real clicks: a library tab click,
 a library row double-click, and a drag of the main window. Each step prints one row,
@@ -203,11 +213,14 @@ How to read the rows (`app-control` § *Window open / stretch / close matrix*):
 - A stretch result of `resize`, `move` or `none` is recorded, not judged.
 - A `transparent` edge was not dragged, because that edge is a shadow margin.
 - `NO-WINDOW` is expected where a family shows that window as a tab of its main window: the `.wal`
-  Playlist, the AIMP Playlist and the Sonique Equalizer. It reads `NOT COVERED (a tab)`, and is
-  not a failure.
+  Playlist and Equalizer, the AIMP Playlist and the Sonique Equalizer. It reads `NOT COVERED (a
+  tab)`, and is not a failure. In `.wmz` (corona) the Playlist and Equalizer are drawn inside the
+  skin, so `WINDOWS="Playlist Editor,Equalizer"` gives no rows at all: `NOT COVERED (skin-drawn)`.
 
 For a regression, compare against the same run on `origin/main`, through the worktree A/B that
-section describes.
+section describes. For a release candidate, `origin/main` is the candidate itself, so the baseline
+is the last release tag (§ 1 step 3), as § 4's sweeps use. Against `origin/main` it would miss a
+regression introduced since the last release.
 
 If the user declines the matrix, check one window by hand. Use `winhelper drag` on an opaque edge
 point, then one `winhelper click` on the close button, at a point taken from a probe or a capture.
@@ -218,10 +231,13 @@ Read the result back with `winhelper windows` and `menu.applescript windowitems`
 These take every core, so they run once § 3 is done. **Ask before any whole-corpus run.**
 
 - **Family render sweeps** (only for a touched engine). The "before" side comes from a worktree
-  at `origin/main`; capture it there, then run the "after" side in the branch:
+  at the base; capture it there, then run the "after" side in the branch. The base is `origin/main`,
+  or for a release candidate the last release tag (§ 1 step 3): a candidate *is* `origin/main`, so
+  against it `wal_fix_check.sh` finds no changed `Sources/` files and skips every `.wal` sweep.
 
   ```bash
-  B=<a sibling dir>; scripts/baseline_worktree.sh "$B" origin/main      # ~1 min, links Frameworks
+  BASE=origin/main    # release candidate: the last release tag instead
+  B=<a sibling dir>; scripts/baseline_worktree.sh "$B" "$BASE"      # ~1 min, links Frameworks
   # before, in the worktree (each prints a "stored as" key; --allow-dirty is for the framework links)
   (cd "$B" && scripts/wal_render_sweep.sh capture <o>/wal-render --allow-dirty --shards 10)       # ~2 min
   (cd "$B" && scripts/wal_interaction_sweep.sh <o>/wal-interaction --allow-dirty --shards 30)    # ~17 min
@@ -229,7 +245,7 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   (cd "$B" && scripts/wmp_render_sweep.sh capture <o>/wmp-base --allow-dirty)
   (cd "$B" && scripts/audion_render_sweep.sh capture <o>/audion-base --allow-dirty)
   # after, in the branch
-  scripts/wal_fix_check.sh origin/main <o>/wal-check      # serves the stored base, runs the branch
+  scripts/wal_fix_check.sh "$BASE" <o>/wal-check      # serves the stored base, runs the branch
   scripts/wmp_render_sweep.sh capture <o>/wmp-head --allow-dirty && scripts/wmp_render_sweep.sh compare <o>/wmp-base <o>/wmp-head --summary
   scripts/audion_render_sweep.sh capture <o>/audion-head --allow-dirty && scripts/audion_render_sweep.sh compare <o>/audion-base <o>/audion-head
   ```
@@ -321,7 +337,12 @@ anything, go through these steps in order:
    reproduces there, it was already there before the branch. To replay a `ui-flow.sh` step there,
    run the branch's copy of `ui-flow.sh` with `QUAL_APP_TREE=<the worktree>` set, so it launches the
    base build while keeping this branch's driver, `lib/mcp.sh` and winhelper. Don't use the worktree's own scripts:
-   `origin/main` may not have them.
+   `origin/main` may not have them. `ui-flow.sh` drives most of its steps through the MCP server:
+   every step that calls `mcp`, `mcp_current`, `mcp_windows_off` or `show` (2a–2f, 5, 6, 6a, 6b,
+   7a, 7b, 9a, 9b, 10, 10c, 11, and 12 under `--restore`). Do not replay those steps on a base
+   without a server (an old enough base, such as 0.36.0). Classify each one another way, or leave
+   the finding unclassified and say why. Never read an `mcp:` error line as PASS: `mcp eq` and
+   `mcp play` print one to stderr and return 2 when no server listens, and `show` hides its errors.
 6. **Give it one class:**
 
 | Class | Meaning | Action | Blocks the merge? |

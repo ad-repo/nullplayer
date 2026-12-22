@@ -15,14 +15,14 @@ build; see `skills/visualization-cast` § *Testing*).
 
 One `PASS`/`FAIL` line per check, then a summary; exit 0 only if every check passed. Logs (raw
 and `\r`→newline `.txt`) land in `tmp/cast-test/`. About 3 minutes. It puts video on both TVs;
-`--sonos <room>` adds a 5 s tone in that room and is the only way the Sonos check runs.
+`--sonos <room>` adds a 60 s tone in that room and is the only way the Sonos check runs.
 How the CLI ends *local* playback (exit codes, skipping bad files, repeat-all) is
 `skills/cli/scripts/cli-end-test.sh`, which needs no devices.
 
 **Needs:** the TVs on and discoverable (`--list-devices` sees them), and port 8765 free — the CLI's
 `LocalMediaServer` serves the local files there, so a GUI NullPlayer that is casting blocks it
 (the preflight says so; it never kills the app). Fixtures come from `scripts/testdata.sh`
-(`video-short`, `video-srt`, `video-vtt`, `audio-short`) plus two written into `tmp/cast-test/`.
+(`video-short`, `video-srt`, `video-vtt`, `audio-tagged`) plus two written into `tmp/cast-test/`.
 
 ## What each check proves
 
