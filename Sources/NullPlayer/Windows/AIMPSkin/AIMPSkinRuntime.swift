@@ -40,8 +40,12 @@ final class AIMPSkinRuntime {
                                                uniquingKeysWith: { first, _ in first }))
     }
 
-    /// The form whose window is the key one; with no window at all (the probe), the main form's.
+    /// The form whose window is the key one; with no window at all (the probe), the main form's. So it is
+    /// until the deck has measured the skin: a skin opens as it looks in use, at the corner its window was
+    /// saved at then. Opened with the shadow of a window not key (Analogue's, 16 px less), the deck stood
+    /// that much further left at each launch.
     private var keyForm: String? {
+        if let deck = views.first(where: { $0.formName == nil }), !deck.hasMeasured { return AIMPFormRole.mainForm }
         let windowed = views.filter { $0.window != nil }
         guard !windowed.isEmpty else { return AIMPFormRole.mainForm }
         return windowed.first { $0.window?.isKeyWindow == true }?.scriptName

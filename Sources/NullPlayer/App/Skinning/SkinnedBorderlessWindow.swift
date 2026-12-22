@@ -27,6 +27,12 @@ struct SkinnedWindowDrag {
         window.setFrameOrigin(WindowManager.shared.windowWillMove(window, to: origin))
     }
 
+    /// The window's origin moved by `delta` under a drag for a reason of its own (a refit): the
+    /// pointer keeps the spot of the skin it holds.
+    mutating func windowOriginMoved(by delta: NSPoint) {
+        start = start.map { NSPoint(x: $0.x - delta.x, y: $0.y - delta.y) }
+    }
+
     mutating func end(_ event: NSEvent) {
         guard start != nil, let window = event.window else { return }
         start = nil

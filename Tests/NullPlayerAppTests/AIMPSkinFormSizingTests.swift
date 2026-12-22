@@ -61,6 +61,36 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1))
     }
 
+    /// The Mini Player is sized by its band alone, less the side its start page locks (Analogue's and
+    /// AimpModern's, across only in AIMP 5.40; #1161); one locking both sides is fixed.
+    func testTheMiniPlayerSizesByItsBandAlongTheSidesItsStartPageLeavesFree() throws {
+        let page = { (locks: String) in
+            #"<items><item class="LayoutContainer" name="Page"><properties><property name="Alignment" value="laClient"/>\#(locks)</properties></item></items>"#
+        }
+        func tray(_ locks: String) throws -> AIMPSkinSizing {
+            let form = #"<layout><items><item class="LayoutTabbedGroup" name="Views"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties>\#(page(locks))</item></items></layout>"#
+            let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+            return loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+                ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        }
+        let height = #"<property name="AllowResizeByHeight" value="False"/>"#, width = #"<property name="AllowResizeByWidth" value="False"/>"#
+        let across = try tray(height)
+        XCTAssertEqual(across.edge, 5)
+        XCTAssertFalse(across.sizesHeight)
+        XCTAssertEqual(across.clamped(CGSize(width: 300, height: 300)), CGSize(width: 300, height: across.minimum.height))
+        XCTAssertNil(try tray(width + height).edge)
+    }
+
+    /// A form font's `Color` of 0 is clear, as AIMP 5.40 draws it (Analogue's About links); another
+    /// with no alpha is a Delphi colour, opaque.
+    func testAFormFontsZeroColourIsClear() {
+        func colour(_ value: String) -> UInt32 {
+            AIMPSkinFont(declared: .init(values: ["Color": value], colorID: nil), over: .standard, clearIsDelphi: true).color
+        }
+        XCTAssertEqual(colour("0"), 0)
+        XCTAssertEqual(colour("66051") >> 24, 0xFF)
+    }
+
     /// A script sizes a fixed form (Flo 4K's bar, widened to the screen): at least its natural size,
     /// at most the screen with no `SizeMaximal`; a refit grows from that size, never below it, and the
     /// next load starts at the size kept.

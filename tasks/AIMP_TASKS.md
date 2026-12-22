@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **190**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **191**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -242,6 +242,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `PlaylistWallpaper.bmp`'s own pixel, where AIMP 5.40 paints `#696969` over the same wallpaper; not
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
+
+190. **The Mini Player sizes from its right edge only, and by its start page's locks** (left by
+    ad-repo/nullplayer#1161, 2026-12-22). AIMP 5.40 drags Analogue's and AimpModern's by the left edge
+    (239 to 539, 596 to 746 wide); NullPlayer's forms size from the right and bottom edges
+    (`AIMPSkinSizing.edges`). Its sides are locked as its start page says, whatever page shows:
+    Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
+    width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
+    locks, and both limits are measured in AIMP 5.40.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
