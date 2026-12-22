@@ -8,7 +8,7 @@
   Sonique or AIMP skin, sizes below 100% shrink the player and the skin's own windows, and NullPlayer's
   playlist, library and visualization windows stay at 100%, unless the skin shows them in a window of
   its own, as many `.wal` skins do. Above 100% everything scales, as before.
-  Classic, Original and the cube scale everything at every size.
+  Classic, Original and the cube scale everything at every size (#1153).
 
 ### AIMP skins
 
