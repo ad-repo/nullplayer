@@ -91,6 +91,8 @@ final class AIMPSkinLayout {
         /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
         case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
+        /// A `TabControl`'s tabs over a tabbed group's pages (`AIMPControlClass.pageTabs`).
+        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
         case coverArt(AIMPControlClass.Cover)

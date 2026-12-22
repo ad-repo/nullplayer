@@ -257,7 +257,7 @@ enum AIMPSkinColor: Sendable, Equatable {
     }
 
     /// The number a property holds: its `value`, else a nested `Value`'s.
-    private static func number(_ property: AIMPNode) -> Int64? {
+    static func number(_ property: AIMPNode) -> Int64? {
         (property["value"] ?? property.named["Value"]?["value"]).flatMap { Int64($0) }
     }
 }

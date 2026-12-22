@@ -19,13 +19,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-82. **M5 opens in its light scheme in AIMP, dark in NullPlayer** (A89). AIMP 5.40 opens it light
-    ("Use app settings"), NullPlayer dark. Soot, first logged here, opens light in both now (its
-    `WhiteThemeState` falls to `NOT AIMPMainForm.NightMode`; seen live 2026-12-20); the probe, which
-    has no night mode, still draws it dark. Bliss_AIO too (2026-12-21): AIMP 5.40 opens it light
-    with its tab row (Now Playing, Visualizations, Playlist, Music Library, Skin Settings); NullPlayer
-    opens it dark, its tab row blank, live and in the probe. **Done when** M5 opens light on the live
-    app, as AIMP 5.40's.
 132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
     A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648, 714x648 on 2026-12-20 (opened from the
     deck's menu, `AIMPOracle/pairs/2026-12-20-soot/Soot_settings_714x648.png`); what sets 648 is not measured. NullPlayer
@@ -90,22 +83,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     pairing, and a shipped Semibold file draws as before.
 
 ## P2 — users see it: a few skins, or a less common action
-
-187. **A search box's `Color` is not drawn** (found closing row 177 as A157, 2026-12-21). No
-    `SearchEdit` fills with its `Color` (753 boxes declare one: 541 resources, 133 opaque numbers, 79
-    clear). AIMP 5.40 fills Equinox's navy (`Blue_100_30`) and Koyna RN's; it does not fill Arc's,
-    GOM Audio 7.10's or Luminescence AIO's (`Color` `0`) or Tristania_AIO's, UrbanStyle's and for granny
-    V22's, whose texture shows through. Filling every box with it was tried in two readings: as a
-    Delphi colour it blackened the `0` boxes, as ARGB it still filled Tristania's, UrbanStyle's and
-    for granny's opaque (corpus sweeps against the 2026-12-11 pairing). What decides whether AIMP fills
-    a box is not found. **Done when** a rule is found that fills Equinox's and Koyna's boxes and leaves
-    the others' texture, checked against their AIMP 5.40 captures.
-188. **DEFIX Hi-End's colour swatches are black at rest** (found closing row 144 as A159,
-    2026-12-21). In its Skin settings ▸ Manual setting ▸ Elements color, AIMP 5.40 shows the five
-    swatches (`Panel37`, `Panel41`, `Panel43`, `Panel44`, `Panel45`) in their `Color` (teal,
-    `0xFF006464` and others, written as a nested `Value`); NullPlayer draws them black until a
-    click on the picker sets one (`Set('Color')`, which shows). Not traced. **Done when** the
-    swatches show their colours on opening, as AIMP 5.40's do.
 
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
