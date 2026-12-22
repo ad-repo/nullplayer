@@ -205,6 +205,9 @@ extension AIMPSkinSearchHint.Declared {
 }
 
 extension AIMPControlClass {
+    /// The key classes whose `CoverFrame` is drawn over them (`AIMPSkinLayout.Control.cover`).
+    static let coveredClasses: Set<String> = ["Panel", "TextDisplay", "RunningLine", "Button"]
+
     /// A control's class, by its `link` to one of NullPlayer's lists, else by its `class`, a scroll
     /// bar or search box bound to a list being that list's.
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, resources: [String: AIMPSkinResource], dialect: AIMPSkinDialect) {
@@ -220,8 +223,11 @@ extension AIMPControlClass {
             // info, a clear black box behind each line as AIMP 5.40 draws it.
             Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
                 fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"),
-                // A panel's 0 is none too: its cover is a frame past the one it rests on.
-                coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
+                // A panel's 0 is none too: its cover is a frame past the one it rests on. A text
+                // display's, running line's and button's lie over their text as a panel's does:
+                // AIMP 5.40 fades Golden Lady's, Matto's and Protos's running lines at their ends
+                // (row 143, 2026-12-21).
+                coverFrame: Self.coveredClasses.contains(name) ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
         func slider(seek: Bool) -> AIMPControlClass {
