@@ -59,6 +59,9 @@ enum AIMPControlClass: Sendable {
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
+    /// A `TabControl` whose `Action` is a tabbed group's `Pages`: a tab per page, captioned by its
+    /// `DisplayName`, the shown one lit; a click on a tab shows its page (Bliss_AIO's main tabs).
+    case pageTabs(AIMPSkinControl.Tabs, group: String)
     case playlistTabs(AIMPSkinControl.Tabs)
     /// `PlaylistBox`, the playlist chooser: `.acs3`'s one-value `Font`, and `TextAlign` centred.
     case playlistBox(font: AIMPSkinFont?, centred: Bool)

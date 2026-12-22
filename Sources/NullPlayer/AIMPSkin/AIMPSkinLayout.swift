@@ -91,6 +91,8 @@ final class AIMPSkinLayout {
         /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
         case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
+        /// A `TabControl`'s tabs over a tabbed group's pages (`AIMPControlClass.pageTabs`).
+        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
         case coverArt(AIMPControlClass.Cover)
@@ -923,3 +925,12 @@ protocol AIMPSkinClippedArea {
 
 extension AIMPSkinTarget: AIMPSkinClippedArea {}
 extension AIMPSkinFrame.MouseHandlers: AIMPSkinClippedArea {}
+
+/// One tab of a `TabControl` over a tabbed group's pages: where it lies, its page's caption in the
+/// font it is drawn in, and whether its page is the one shown.
+struct AIMPSkinPageTab: Sendable {
+    let rect: CGRect
+    let caption: String
+    let font: AIMPSkinFont
+    let lit: Bool
+}

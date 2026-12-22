@@ -251,6 +251,21 @@ extension AIMPSkinPainter {
                     clippedTo: box.intersection(clip), rightAligned: tabs.alignment == .right, alignedIn: inner)
     }
 
+    /// A tab control's tabs over a tabbed group's pages: each its picture's first frame, the shown
+    /// page's its second (Bliss_AIO's lit tab), its caption `TextOffsetsActive` in, as `drawTab`.
+    func drawPageTabs(_ tabs: AIMPSkinControl.Tabs, _ pageTabs: [AIMPSkinPageTab], image: AIMPSkinImage?, in control: CGRect) {
+        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { _, clip in
+            let picture = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
+            for tab in pageTabs {
+                paint(picture, in: tab.rect, frame: tab.lit && (picture?.frameCount ?? 1) > 1 ? 1 : 0)
+                let inner = tabs.offsets?.inset(tab.rect) ?? tab.rect.insetBy(dx: 6, dy: 0)
+                canvas.draw(tab.caption, font: self.font(tab.font), at: CGPoint(x: inner.minX, y: inner.midY),
+                            centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: tab.rect.intersection(clip ?? control),
+                            rightAligned: tabs.alignment == .right, alignedIn: inner)
+            }
+        }
+    }
+
     /// The playlist tabs: NullPlayer has the one playlist, its tab lit (the active frame, the
     /// second), at the start of the row or the top of the column.
     func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {

@@ -19,13 +19,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-82. **M5 opens in its light scheme in AIMP, dark in NullPlayer** (A89). AIMP 5.40 opens it light
-    ("Use app settings"), NullPlayer dark. Soot, first logged here, opens light in both now (its
-    `WhiteThemeState` falls to `NOT AIMPMainForm.NightMode`; seen live 2026-12-20); the probe, which
-    has no night mode, still draws it dark. Bliss_AIO too (2026-12-21): AIMP 5.40 opens it light
-    with its tab row (Now Playing, Visualizations, Playlist, Music Library, Skin Settings); NullPlayer
-    opens it dark, its tab row blank, live and in the probe. **Done when** M5 opens light on the live
-    app, as AIMP 5.40's.
 132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
     A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648, 714x648 on 2026-12-20 (opened from the
     deck's menu, `AIMPOracle/pairs/2026-12-20-soot/Soot_settings_714x648.png`); what sets 648 is not measured. NullPlayer

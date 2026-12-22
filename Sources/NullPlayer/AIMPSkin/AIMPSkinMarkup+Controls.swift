@@ -191,6 +191,8 @@ extension AIMPSkinControl.Tabs {
         alignment = options["TextAlignment"]?.reference.map { AIMPSkinTextAlign($0) ?? .left } ?? .center
         rowOffsets = AIMPSkinImage.Margins(props["TabsOffset"]?.reference)
         listsSources = bindings.links.contains { $0.source == "prvMusicLibraryManager" && $0.pin == "DataSources" }
+        idleFont = options["Font"].map { AIMPSkinFont($0, resources: resources) }
+        maxWidth = options["AutoSizeMaxWidth"]?.reference.flatMap(Double.init).map { CGFloat($0) }
     }
 }
 
@@ -261,7 +263,8 @@ extension AIMPControlClass {
             self = list.map { .search($0, hint: AIMPSkinSearchHint(props), textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference)) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
-            self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? key(.picture)
+            let group = bindings.links.first { $0.target == "Action" && $0.pin == "Pages" }?.source
+            self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? group.map { .pageTabs(tabs, group: $0) } ?? key(.picture)
         case "PlaylistTabs": self = .playlistTabs(AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources))
         case "PlaylistBox":
             self = .playlistBox(font: AIMPSkinFont(flat: props["Font"]?.reference),

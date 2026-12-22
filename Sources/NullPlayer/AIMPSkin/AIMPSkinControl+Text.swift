@@ -282,6 +282,10 @@ extension AIMPSkinControl {
         /// Bound to the library's `DataSources`: its tabs are the sources, NullPlayer's library its
         /// local files (AIMP 5.40 names Soot's first tab "Local files").
         var listsSources = false
+        /// `TabsOptions`' `Font`: an idle tab's caption, beside the lit one's `activeFont`.
+        var idleFont: AIMPSkinFont?
+        /// `TabsOptions`' `AutoSizeMaxWidth`: the widest a tab grows for its caption.
+        var maxWidth: CGFloat?
 
         /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it
         /// (`2,-3,2,0`; the tabs are drawn within the control); nil when they leave no room.

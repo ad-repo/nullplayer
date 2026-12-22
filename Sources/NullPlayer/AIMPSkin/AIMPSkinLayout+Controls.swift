@@ -290,6 +290,37 @@ extension AIMPSkinLayout {
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
         case .playlistTabs(let tabs):
             return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
+        // As AIMP 5.40 draws Bliss_AIO's: a tab per page from the row's start, each its caption's width
+        // plus `TextOffsetsActive` either side (at least its picture's, at most `AutoSizeMaxWidth`), at its
+        // picture's height, the shown page's lit; a click on one shows its page.
+        case .pageTabs(let tabs, let group):
+            let pages = flow.skin.index.groups[group] ?? []
+            guard let row = tabs.row(in: rect), !pages.isEmpty else { return (.pageTabs(tabs, []), []) }
+            let picture = flow.image(tabs.picture) ?? flow.image(tabs.optionsPicture)
+            let size = picture?.frameSize ?? CGSize(width: 0, height: row.height)
+            let shown = flow.activePage(group)
+            let links = flow.state.script.resourceLinks
+            var x = row.minX, y = row.minY
+            var pageTabs: [AIMPSkinPageTab] = []
+            for (i, page) in pages.enumerated() {
+                let caption = skin.index.pageCaptions[page] ?? page
+                let font = ((i == shown ? tabs.activeFont : tabs.idleFont) ?? tabs.activeFont).resolved(in: skin.resources, links: links)
+                let box: CGRect
+                if tabs.isVertical {
+                    box = CGRect(x: row.minX, y: y, width: row.width, height: size.height)
+                    y += size.height
+                } else {
+                    let text = AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + (tabs.offsets.map { CGFloat($0.left + $0.right) } ?? 12)
+                    let width = min(tabs.maxWidth ?? .greatestFiniteMagnitude, max(size.width, text.rounded(.up)))
+                    box = CGRect(x: x, y: row.minY, width: width, height: min(size.height, row.height))
+                    x += width
+                }
+                pageTabs.append(AIMPSkinPageTab(rect: box, caption: caption, font: font, lit: i == shown))
+            }
+            let cells = pageTabs.enumerated().flatMap { i, tab in
+                target(name, .page(group: group, step: AIMPSkinStep(String(i))), rect: tab.rect.intersection(row))
+            }
+            return (.pageTabs(tabs, pageTabs), cells)
         case .playlistBox(let font, let centred):
             return (.playlistBox(font: font, centred: centred), [])
         // A filmstrip of needle positions; `DisplayValue` runs 0–100. Where the skin gives it
