@@ -577,8 +577,7 @@ extension AIMPSkinLayout {
         // then on (Unsquareable's customize radios; Kantaris-Teyp's settings check boxes, switches,
         // which as three a state showed their disabled box checked and their checked one hovered).
         // More, in whole runs of four and not of three, over a tabbed group's page, are a run per
-        // page: Kantaris-Teyp's numbered keys, 01 to 29 (116 frames). Over a counter a frame each
-        // is a state (AIMPshield's material overlays, a texture a position).
+        // page: Kantaris-Teyp's numbered keys, 01 to 29 (116 frames).
         let count = image?.frameCount ?? 0
         let onPage = control.bindings["State"]?.pin == "ActivePage"
         // Nine are the same two runs and the hit mask (MediaTower's window lamps, lit green in AIMP
@@ -588,6 +587,13 @@ extension AIMPSkinLayout {
         // Six: three (normal, hot, pressed) off, then on (Bento's shuffle and repeat, their glyphs
         // lit blue).
         if perStateFrames == 0, isButton, state != nil, image?.frameCount == 6 { perStateFrames = 3 }
+        // Four a position of the counter its `State` reads, the whole picture so (AIMPshield's
+        // material overlays: `colormain`'s 28 frames over a 7-position counter): AIMP 5.40 shows
+        // the run of the counter's position, the white shield at its default 3 (2026-12-21).
+        if perStateFrames == 0, isButton, let source = control.bindings["State"]?.source,
+           let module = skin.index.counterModule(source), module > 1, count == 4 * module {
+            perStateFrames = 4
+        }
         if state == nil, case .action(let action)? = press { state = flow.host.pin(action.name, "State") }
         // A script's `State` may be any number: held to a million, so the run it names cannot overflow.
         let stateIndex = min(max(0, AIMPSkinFormat.integer(state ?? 0)), 1_000_000)

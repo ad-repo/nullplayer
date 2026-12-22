@@ -319,6 +319,35 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try frame(state: 1), 7, "on: the lit run's disabled frame")
     }
 
+    /// A key whose `State` is a counter's position, its picture four frames a position, shows that
+    /// position's run: AIMP 5.40 draws AIMPshield's `colormain` (28 frames, a 7-position counter at
+    /// 3) at frame 12, the white shield, not frame 0 (row 114).
+    @MainActor func testAKeyWithFourFramesAPositionShowsItsCountersRun() throws {
+        func frame(frames: Int, module: Int = 3) throws -> Int? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls><control class="Button" name="Key"><properties><property name="Bindings">
+                <link Source="Look" SourcePin="Position" TargetPin="Action" Expression="Value+ScrollDelta"/>
+                <link Source="Look" SourcePin="Position" TargetPin="State"/></property>
+                <property name="Skin" value="Key"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("Key.img", AIMPTestProject.picture(20, 10 * frames, frames: frames))], schema: """
+            <providers><provider name="Look" class="LogicalOperatorCounter"><properties>
+              <property name="Module" value="\(module)"/><property name="PositionDefault" value="2"/></properties></provider></providers>
+            """)
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            return frame
+        }
+        XCTAssertEqual(try frame(frames: 12), 8, "position 2's run of four")
+        XCTAssertEqual(try frame(frames: 5), 0, "five frames over three positions are no runs of four")
+    }
+
     /// Stopped, a seek bar draws no thumb, as AIMP 5.40's Golden Lady, AIMP Bento and Himera 1.1
     /// show none; playing or paused it does, and a volume slider has one either way.
     @MainActor func testAStoppedSeekBarDrawsNoThumb() throws {
