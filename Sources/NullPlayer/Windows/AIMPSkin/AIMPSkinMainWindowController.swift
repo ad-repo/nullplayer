@@ -538,8 +538,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         guard let window else { return }
         let old = oldDocking ?? WindowManager.shared.dockingFrame(of: window)
         AIMPSkinFormWindowMaterializer.fit(window, to: skinView)
-        WindowManager.shared.carryWindowsDockedBelow(window, fromDockingFrame: old)
-        WindowManager.shared.carryWindowsDockedRight(window, fromDockingFrame: old)
+        WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: old)
     }
 
     /// The skin's form windows made so far, which `WindowManager` docks, raises and re-places

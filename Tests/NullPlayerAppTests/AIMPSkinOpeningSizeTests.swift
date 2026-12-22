@@ -129,6 +129,7 @@ final class AIMPSkinOpeningSizeTests: XCTestCase {
         XCTAssertLessThan(AIMPSkinPainter.thumbRect(in: room, thumb: thumb, fraction: 1, vertical: true).minY,
                           AIMPSkinPainter.thumbRect(in: room, thumb: thumb, fraction: 0, vertical: true).minY)
     }
+
     /// A frame texture that is no picture (Euphoria Lux Compact's 206-px nine-slice shadow) is only a
     /// floor around what it holds, and a main form the user sizes with no picture, too thin for its
     /// least to decide it, opens at what its parts add up to: AIMP 5.40 opens Euphoria Lux Compact

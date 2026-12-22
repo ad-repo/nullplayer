@@ -342,10 +342,11 @@ struct AIMPSkinImage: Sendable {
             // 5.40 tiles a picture both name tiled whole, its columns and margins unused (a synthetic
             // skin's, row 115); J.R Black on Black's scroll bar, tiled here and centred in `draw`,
             // keeps its columns.
-            let tilesWhole = try layt.end >= 38 && layt.u8(at: 37) == Fill.tile.rawValue && layout.fill == .tile
+            let laytFill: UInt8? = try layt.end >= 38 ? layt.u8(at: 37) : nil
+            let tilesWhole = laytFill == Fill.tile.rawValue && layout.fill == .tile
             if layt.end >= 54, !tilesWhole { layout.columns = try columns(layt, at: 38) }
             if tilesWhole { layout.margins = .init() }
-            layout.tilesSpans = try layt.end >= 38 && layt.u8(at: 37) == Fill.stretch.rawValue && layout.fill == .tile
+            layout.tilesSpans = laytFill == Fill.stretch.rawValue && layout.fill == .tile
         }
         // Bit 1 of `draw`'s first word (2 or 3, in some `.acs4` skins) turns the columns off, and the
         // picture fills by its margins and fill alone: AIMP 5.40 frames Terran's windows with a

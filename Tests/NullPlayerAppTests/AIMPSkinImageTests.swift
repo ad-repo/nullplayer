@@ -498,9 +498,6 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(try pixels(actual), try pixels(expected), "scale 2 blurs by twice the skin sigma")
     }
 
-    /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
-    /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
-    /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.
     /// `layt`'s fill byte and `draw`'s mean different things (row 115, AIMP 5.40 on a synthetic skin):
     /// both tiling, the picture tiles whole, its columns and margins unused; `layt` stretching and
     /// `draw` tiling, its columns stand and repeat their pixels (GPbasic's `MainClient.Texture`);
@@ -530,6 +527,9 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertFalse(acl(layt: 0, draw: 0).tilesSpans, "a stretched picture stretches its columns")
     }
 
+    /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
+    /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
+    /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.
     func testAStretchedCentredPictureIsDrawnOverTheWholeRect() throws {
         func acl(width: Int, height: Int, frames: Int, columns: [Int]?, flags: Int = 1) -> AIMPSkinImage {
             let u32 = AIMPTestProject.u32

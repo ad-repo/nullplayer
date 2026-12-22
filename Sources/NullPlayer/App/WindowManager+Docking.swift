@@ -10,68 +10,47 @@ extension WindowManager {
         shiftWindowsDocked(below: closingFrame, among: centerStackSubWindows, by: closingFrame.height)
     }
 
-    /// Keeps what hangs under `window` attached after it changed size in place: every snap target
-    /// docked below `oldDockingFrame` (`dockingFrame(of:)` before the change, taken with the insets
-    /// then in effect) moves by however far the window's docking bottom edge moved. For a skin window
-    /// that grows or shrinks itself with its top-left held (a panel opening in an AIMP skin, a UI
-    /// scale change, which scales its insets too). A child window (`updateDockedChildWindows`) is left
-    /// out only where AppKit already carried it, its top now nearer the new bottom edge than the old:
-    /// a resize that holds the top-left corner does not move it (an AIMP skin replacing the 96-pt
-    /// placeholder deck left the window docked under it over the skin's deck, row 140).
-    func carryWindowsDockedBelow(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
-        let newBottom = dockingFrame(of: window).minY
-        let deltaY = newBottom - oldDockingFrame.minY
-        guard deltaY != 0 else { return }
+    /// Keeps what hangs under and beside `window` attached after it changed size in place: every snap
+    /// target docked below `oldDockingFrame` (`dockingFrame(of:)` before the change, taken with the insets
+    /// then in effect) moves by however far the window's docking bottom edge moved, and every one docked to
+    /// its right by however far its docking right edge moved. For a skin window that grows, shrinks, widens
+    /// or narrows itself with its top-left held (a panel opening in an AIMP skin, a UI scale change, which
+    /// scales its insets too; Himera's deck, 1261 ↔ 907 as its playlist key docks and undocks its playlist,
+    /// with the Library Browser or the Art window snapped beside it). A child window (`updateDockedChildWindows`)
+    /// is left out of the below set only where AppKit already carried it, its top now nearer the new bottom
+    /// edge than the old: a resize that holds the top-left corner does not move it (an AIMP skin replacing the
+    /// 96-pt placeholder deck left the window docked under it over the skin's deck, row 140).
+    func carryWindowsDocked(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
+        let newFrame = dockingFrame(of: window)
+        let deltaX = newFrame.maxX - oldDockingFrame.maxX
+        let deltaY = newFrame.minY - oldDockingFrame.minY
         let children = window.childWindows ?? []
         let carried = { (child: NSWindow) in
-            Self.isCarried(top: self.dockingFrame(of: child).maxY, from: oldDockingFrame.minY, to: newBottom)
+            Self.isCarried(top: self.dockingFrame(of: child).maxY, from: oldDockingFrame.minY, to: newFrame.minY)
         }
-        shiftWindowsDocked(below: oldDockingFrame,
-                           among: snapTargetWindows().filter { $0 !== window && !(children.contains($0) && carried($0)) },
-                           by: deltaY)
-    }
-
-    /// Keeps what is docked to the right of `window` attached after its width changed in place: every
-    /// snap target docked to the right of `oldDockingFrame` (directly or through one another) moves by
-    /// however far the window's docking right edge moved. For a skin window that widens and narrows
-    /// itself with its top-left held: Himera's deck, 1261 ↔ 907 as its playlist key docks and undocks
-    /// its playlist, with the Library Browser or the Art window snapped beside it.
-    func carryWindowsDockedRight(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
-        let deltaX = dockingFrame(of: window).maxX - oldDockingFrame.maxX
-        guard deltaX != 0 else { return }
-        let toMove = Self.windowsDocked(rightOf: oldDockingFrame, among: snapTargetWindows().filter { $0 !== window },
-                                        threshold: dockThreshold, dockingFrame: dockingFrame(of:))
-        guard !toMove.isEmpty else { return }
-        isSnappingWindow = true
-        defer { isSnappingWindow = false }
-        for win in toMove {
-            var moved = win.frame
-            moved.origin.x += deltaX
-            win.setFrame(moved, display: true, animate: false)
+        let candidates = snapTargetWindows().filter { $0 !== window }
+        // Both sets are worked out from the frames before either moves, so a window the one carry moves
+        // is not tested again by the other.
+        let below = deltaY == 0 ? [] : Self.windowsDocked(below: oldDockingFrame,
+                                                          among: candidates.filter { !(children.contains($0) && carried($0)) },
+                                                          threshold: dockThreshold, dockingFrame: dockingFrame(of:))
+        let right = deltaX == 0 ? [] : Self.windowsDocked(rightOf: oldDockingFrame, among: candidates,
+                                                          threshold: dockThreshold, dockingFrame: dockingFrame(of:))
+        var moves = below.map { (window: $0, dx: CGFloat(0), dy: deltaY) }
+        for win in right {
+            if let i = moves.firstIndex(where: { $0.window === win }) { moves[i].dx = deltaX } else { moves.append((win, deltaX, 0)) }
         }
-        postLayoutChangeNotification()
+        moveSnapTargets(moves)
     }
 
     /// The visible windows among `windows` docked to the right of `frame`, directly or through one
     /// another: a window's left edge within `threshold` of the frame's right edge, the two overlapping
-    /// vertically (`windowsDocked(below:)`'s walk, turned on its side).
+    /// vertically.
     static func windowsDocked(rightOf frame: NSRect, among windows: [NSWindow], threshold: CGFloat,
                               dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
-        var docked: [NSWindow] = []
-        var frontier: [NSRect] = [frame]
-        while !frontier.isEmpty {
-            let reference = frontier.removeFirst()
-            for win in windows where win.isVisible && !docked.contains(win) {
-                let winFrame = dockingFrame(win)
-                let gap = abs(winFrame.minX - reference.maxX)
-                let vertOverlap = winFrame.minY < reference.maxY && winFrame.maxY > reference.minY
-                if gap <= threshold && vertOverlap {
-                    docked.append(win)
-                    frontier.append(winFrame)
-                }
-            }
+        walkDocked(from: frame, among: windows, dockingFrame: dockingFrame) { reference, candidate in
+            abs(candidate.minX - reference.maxX) <= threshold && candidate.minY < reference.maxY && candidate.maxY > reference.minY
         }
-        return docked
     }
 
     /// Whether a window whose top edge is at `top` already follows a bottom edge that moved from
@@ -85,17 +64,21 @@ extension WindowManager {
     /// never starts a group drag.
     func shiftWindowsDocked(below frame: NSRect, among candidates: [NSWindow], by deltaY: CGFloat) {
         let toMove = Self.windowsDocked(below: frame, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
-        guard !toMove.isEmpty else { return }
+        moveSnapTargets(toMove.map { (window: $0, dx: CGFloat(0), dy: deltaY) })
+    }
 
+    /// Moves each window by its offset as a programmatic move: under `isSnappingWindow`, so it never starts
+    /// a group drag, then one layout notification.
+    private func moveSnapTargets(_ moves: [(window: NSWindow, dx: CGFloat, dy: CGFloat)]) {
+        guard !moves.isEmpty else { return }
         isSnappingWindow = true
         defer { isSnappingWindow = false }
-
-        for win in toMove {
-            var moved = win.frame
-            moved.origin.y += deltaY
-            win.setFrame(moved, display: true, animate: false)
+        for move in moves {
+            var moved = move.window.frame
+            moved.origin.x += move.dx
+            moved.origin.y += move.dy
+            move.window.setFrame(moved, display: true, animate: false)
         }
-
         postLayoutChangeNotification()
     }
 
@@ -105,24 +88,27 @@ extension WindowManager {
     /// window's edges are `dockingFrame`'s (`dockingFrame(of:)` at run time).
     static func windowsDocked(below frame: NSRect, among windows: [NSWindow], threshold: CGFloat,
                               dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
+        walkDocked(from: frame, among: windows, dockingFrame: dockingFrame) { reference, candidate in
+            abs(candidate.maxY - reference.minY) <= threshold && candidate.minX < reference.maxX && candidate.maxX > reference.minX
+        }
+    }
+
+    /// The breadth-first walk both `windowsDocked` share: from `frame`, each visible window in `windows` that
+    /// `isAdjacent` to a frame already reached joins, and its frame is reached in turn.
+    private static func walkDocked(from frame: NSRect, among windows: [NSWindow], dockingFrame: (NSWindow) -> NSRect,
+                                   isAdjacent: (_ reference: NSRect, _ candidate: NSRect) -> Bool) -> [NSWindow] {
         var docked: [NSWindow] = []
         var frontier: [NSRect] = [frame]
-
         while !frontier.isEmpty {
-            let referenceFrame = frontier.removeFirst()
-            for win in windows {
-                guard win.isVisible, !docked.contains(win) else { continue }
-                // win's top (maxY) should be near referenceFrame's bottom (minY)
+            let reference = frontier.removeFirst()
+            for win in windows where win.isVisible && !docked.contains(win) {
                 let winFrame = dockingFrame(win)
-                let vertGap = abs(winFrame.maxY - referenceFrame.minY)
-                let horizOverlap = winFrame.minX < referenceFrame.maxX && winFrame.maxX > referenceFrame.minX
-                if vertGap <= threshold && horizOverlap {
+                if isAdjacent(reference, winFrame) {
                     docked.append(win)
                     frontier.append(winFrame)
                 }
             }
         }
-
         return docked
     }
 

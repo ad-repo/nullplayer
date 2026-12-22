@@ -24,7 +24,7 @@ struct AIMPSkinCanvas {
         let m = image.margins
         let sw = source.width, sh = source.height
         if let stretch = image.drawnStretch {
-            paint(source, stretching: stretch.spans, down: stretch.down, tiles: image.tilesSpans && !stretch.down, in: rect)
+            paint(source, stretching: stretch.spans, down: stretch.down, tiles: image.tilesSpans, in: rect)
             return
         }
         let centred = image.fill == .center && rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh)
@@ -84,6 +84,7 @@ struct AIMPSkinCanvas {
             let whole = ((v * scale + offset).rounded() - offset) / scale
             return whole > start + room ? v : whole
         }
+        let stretchedPieces = [1, 3]
         var at = start, end = start
         for i in 0..<5 where sizes[i] > 0 {
             end += sizes[i]
@@ -92,9 +93,10 @@ struct AIMPSkinCanvas {
                 let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
                     : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
                 if let piece = source.cropping(to: cut) {
-                    let room = down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
+                    let slot = down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
                                     : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height)
-                    if tiles, i == 1 || i == 3 { repeatAcross(piece, in: room) } else { drawUpright(piece, in: room) }
+                    // Only the stretched spans (pieces 1 and 3) repeat, and only across the columns: down the rows they stretch.
+                    if tiles, !down, stretchedPieces.contains(i) { repeatAcross(piece, in: slot) } else { drawUpright(piece, in: slot) }
                 }
             }
             at = next

@@ -183,8 +183,9 @@ extension AIMPSkinControl {
                 // The Mini Player's key back to the player: it hides, and the deck shows in its place.
                 // `MinimizedToTray` is the state the Mini Player stands for, which a press turns back:
                 // AIMP 5.40 brings 7themes' deck back on its Mini Player's `TCButtonRestore`.
-                case (AIMPFormRole.miniPlayerForm, "restorefromtray"), (AIMPFormRole.miniPlayerForm, "minimizedtotray")
-                    where index.companions.contains(source): return .toggle(item: source)
+                // (One `where` per pattern: a `where` binds only to the last pattern of a case.)
+                case (AIMPFormRole.miniPlayerForm, "restorefromtray") where index.companions.contains(source): return .toggle(item: source)
+                case (AIMPFormRole.miniPlayerForm, "minimizedtotray") where index.companions.contains(source): return .toggle(item: source)
                 case (AIMPFormRole.miniPlayerForm, "pinchildren"): return .action(.miniPlayerPinChildren)
                 // A window's own maximize key: the window fills the screen and back (the WMP skins'
                 // main form, the playlist's or library's window).

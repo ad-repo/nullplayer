@@ -223,4 +223,16 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(AIMPSkinSource("TrayControl", "stayontop", names: names), .player(.stayOnTop))
         XCTAssertEqual(AIMPSkinSource("TrayControl", "active", names: names), .value(1))
     }
+
+    /// Only a companion's key toggles it: a Mini Player source the skin does not list as a companion
+    /// must not turn on either restore key (the `where` guards each pattern of the case).
+    func testTheMiniPlayersRestoreKeysToggleOnlyACompanion() throws {
+        for pin in ["restorefromtray", "minimizedtotray"] {
+            let node = try AIMPTestProject.node(#"<control><properties><property name="Bindings"><link Source="TrayControl" SourcePin="\#(pin)" TargetPin="Action"/></property></properties></control>"#)
+            let bindings = AIMPSkinBindings(node, names: .init())
+            if case .toggle? = AIMPSkinControl.Input.press(bindings, handlers: .init(), index: AIMPSkinIndex(names: .init())) {
+                XCTFail("\(pin) toggles a source that is no companion")
+            }
+        }
+    }
 }

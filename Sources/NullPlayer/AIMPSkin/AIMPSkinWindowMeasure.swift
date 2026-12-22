@@ -32,7 +32,7 @@ extension AIMPSkinRenderer {
         // A main form the user sizes with no picture to go by (its parts flat fills) opens at the
         // least its docked parts allow: Unsquareable's six cover sizes side by side are not its
         // width. One with a picture keeps it (Pulsar's 1040-px arm).
-        if rootName == nil, formName == nil, !search.pictured, skin.index.sizing[""] != nil {
+        if rootName == nil, formName == nil, !search.pictured, skin.index.mainFormSizing != nil {
             // By the pages it shows; where those measure too little before its scripts run
             // (IpplePlay's), by every page, as all its pages could show.
             let everyPage = AIMPSkinLayout(flow: docking.flow, leastByEveryPage: true)
@@ -60,7 +60,7 @@ extension AIMPSkinRenderer {
         // A main form the user sizes with no picture, too thin for its least to decide it above, opens
         // at what its parts add up to as docked: AIMP 5.40 opens Euphoria Lux Compact's 47-px bar 1096
         // wide, its running line at the width its controls take.
-        if formName == nil, !search.pictured, skin.index.sizing[""] != nil {
+        if formName == nil, !search.pictured, skin.index.mainFormSizing != nil {
             let opening = docking.openingSize(root)
             size = CGSize(width: max(size.width, opening.width), height: max(size.height, opening.height))
         }
