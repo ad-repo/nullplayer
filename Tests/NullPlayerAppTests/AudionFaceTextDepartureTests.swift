@@ -65,6 +65,26 @@ final class AudionFaceTextDepartureTests: XCTestCase {
         }
     }
 
+    /// A shipped outline is placed and smoothed as QuickDraw did (`rendering.md` § *Text*, #1155).
+    func testAShippedOutlineSitsOnItsAscentAndIsUnsmoothedUpTo12() throws {
+        func alphas(_ name: String, _ size: Int, scale: Int = 1)
+            throws -> (line: AudionFace.TextLine, rows: [Int], values: Set<UInt8>) {
+            let line = try album(["albumDisplayFontName": name, "albumFontSize": size, "albumDisplayTextFaceColorFromFace":
+                                    ["red": 255, "green": 255, "blue": 255]])
+            let image = try XCTUnwrap(AudionFaceText.image("H", line: line, scale: scale, reduceMotion: false))
+            let pixels = (0..<image.height).map { y in (0..<image.width).map { AudionFaceSceneTests.pixel(image, $0, y)[3] } }
+            return (line, pixels.indices.filter { pixels[$0].contains { $0 > 0 } }, Set(pixels.joined()))
+        }
+        let display = try alphas("Display", 0)
+        XCTAssertEqual(display.line.fontSource, .shipped)
+        XCTAssertEqual(display.rows.last, 11)
+        XCTAssertEqual(display.values, [0, 255], "unsmoothed")
+        XCTAssertEqual(try alphas("Display", 0, scale: 2).values, [0, 255], "unsmoothed at 2x: the limit is in points")
+        XCTAssertFalse(try alphas("Architxt", 35).values.isSubset(of: [0, 255]), "smoothed above 12 pt")
+        let lookalike = try album(["albumDisplayFontName": "Chicago", "albumFontSize": 12])
+        XCTAssertEqual(lookalike.fontSource, .other, "a lookalike")
+    }
+
     func testTheBitmapPathTakesOnlyAStrikeSize() throws {
         XCTAssertNotNil(AudionFaceBitmapFont.strike(of: NSFont(name: "Geneva", size: 9)!))
         XCTAssertNotNil(AudionFaceBitmapFont.strike(of: NSFont(name: "Monaco", size: 12)!))

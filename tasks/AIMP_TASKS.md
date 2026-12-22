@@ -19,13 +19,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
-82. **M5 opens in its light scheme in AIMP, dark in NullPlayer** (A89). AIMP 5.40 opens it light
-    ("Use app settings"), NullPlayer dark. Soot, first logged here, opens light in both now (its
-    `WhiteThemeState` falls to `NOT AIMPMainForm.NightMode`; seen live 2026-12-20); the probe, which
-    has no night mode, still draws it dark. Bliss_AIO too (2026-12-21): AIMP 5.40 opens it light
-    with its tab row (Now Playing, Visualizations, Playlist, Music Library, Skin Settings); NullPlayer
-    opens it dark, its tab row blank, live and in the probe. **Done when** M5 opens light on the live
-    app, as AIMP 5.40's.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
@@ -76,28 +69,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
-189. **Windows Media Player 12's three skins open at other heights than in AIMP** (left by A167,
+189. **Windows Media Player 12's three skins open at other heights than in AIMP** (left by A170,
     2026-12-22). AIMP 5.40 opens WMP12BS 515 tall, WMP12BetaX 517 and WMP12Basit 533 (652 wide);
-    NullPlayer 535, 537 and 475 (658 wide), nearer than before A167 (714, 716, 690) but by a rule not
+    NullPlayer 535, 537 and 475 (658 wide), nearer than before A170 (714, 716, 690) but by a rule not
     found: Basit's scroll view declares no `SizeMinimal`, and its playlist item's 242 decides its
     height. **Done when** what sets each height is measured in AIMP 5.40 and NullPlayer opens the
     three as tall as AIMP.
-187. **A search box's `Color` is not drawn** (found closing row 177 as A157, 2026-12-21). No
-    `SearchEdit` fills with its `Color` (753 boxes declare one: 541 resources, 133 opaque numbers, 79
-    clear). AIMP 5.40 fills Equinox's navy (`Blue_100_30`) and Koyna RN's; it does not fill Arc's,
-    GOM Audio 7.10's or Luminescence AIO's (`Color` `0`) or Tristania_AIO's, UrbanStyle's and for granny
-    V22's, whose texture shows through. Filling every box with it was tried in two readings: as a
-    Delphi colour it blackened the `0` boxes, as ARGB it still filled Tristania's, UrbanStyle's and
-    for granny's opaque (corpus sweeps against the 2026-12-11 pairing). What decides whether AIMP fills
-    a box is not found. **Done when** a rule is found that fills Equinox's and Koyna's boxes and leaves
-    the others' texture, checked against their AIMP 5.40 captures.
-188. **DEFIX Hi-End's colour swatches are black at rest** (found closing row 144 as A159,
-    2026-12-21). In its Skin settings ▸ Manual setting ▸ Elements color, AIMP 5.40 shows the five
-    swatches (`Panel37`, `Panel41`, `Panel43`, `Panel44`, `Panel45`) in their `Color` (teal,
-    `0xFF006464` and others, written as a nested `Value`); NullPlayer draws them black until a
-    click on the picker sets one (`Set('Color')`, which shows). Not traced. **Done when** the
-    swatches show their colours on opening, as AIMP 5.40's do.
-
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn

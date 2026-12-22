@@ -10,6 +10,17 @@
   playlist, library or equalizer window that comes with the skin is the skin's, and shrinks.
   Above 100% everything scales, as before. Classic, Original and the cube scale everything at every size (#1153).
 
+### Classic skins and Audion faces
+
+- **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
+  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
+  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
+  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
+- **New: Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
+  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
+  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
+  text labels are unchanged (#1141).
+
 ### AIMP skins
 
 - **AIMP skins draw closer to AIMP 5.40.** A stopped deck shows no track, file details, cover art,
@@ -22,8 +33,10 @@
   edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
   (#1146). Soot's settings window opens at its full height with every section showing, windows open
   at the size AIMP gives them, and volume and tone readouts show their value (#1146). Importing one of
-  AIMP's own converted copies of an older skin says to import the original
-  skin instead.
+  AIMP's own converted copies of an older skin says to import the original skin instead. Tab rows over
+  a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
+  Playlist and Music Library tabs), DEFIX Hi-End's colour swatches show their colours,
+  and search boxes with no picture of their own are filled with their colour.
 
 ### Local Library
 
@@ -40,6 +53,13 @@
   built off the main thread (#1147).
 - **A movie poster lookup keeps a title with "&" whole** (#1147).
 - A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
+
+### Audion faces
+
+- **A face's text in the font its author shipped sits where Audion put it.** Display's two text
+  lines were 2–3 pixels too high and drawn solid; they now line up with the readout above them as
+  separate dots, as in Audion. Lines in the other 22 faces that ship a font move a few pixels to
+  match too (#1155).
 
 ## 1.0.0
 
@@ -132,17 +152,6 @@
   file the library does not have opens that file's own tags, instead of a read-only info sheet (#361).
   A cue album backed by a raw `.aac` file now splits to FLAC: raw AAC holds no tags, so its split
   tracks came out untagged.
-
-### Classic skins and Audion faces
-
-- **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
-  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
-  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
-  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
-- **New: Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
-  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
-  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
-  text labels are unchanged (#1141).
 
 ### Fixes
 

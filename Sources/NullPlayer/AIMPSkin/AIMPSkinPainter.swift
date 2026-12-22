@@ -237,6 +237,7 @@ final class AIMPSkinPainter {
             canvas.draw(text, font: drawFont, at: anchor, centeredIn: centredIn, clippedTo: rect, rightAligned: rightAligned)
         case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
+        case .pageTabs(let tabs, let pageTabs): drawPageTabs(tabs, pageTabs, image: image, in: rect)
         case .playlistBox(let font, let centred):
             // The playlist chooser: NullPlayer has the one playlist.
             paint(image, in: rect)

@@ -65,6 +65,10 @@ extension AIMPSkinIndex {
             let tabs = pages.compactMap { $0["name"] }
             groups[name] = tabs
             for (i, tab) in tabs.enumerated() where tabOf[tab] == nil { tabOf[tab] = (name, i) }
+            for page in pages {
+                guard let tab = page["name"], tabOf[tab]?.group == name, pageCaptions[tab] == nil, let caption = page.properties["DisplayName"]?["value"] else { continue }
+                pageCaptions[tab] = AIMPSkinLanguage.expanded(caption, strings: strings)
+            }
             initialPages[name] = pages.firstIndex { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? 0
         }
         // A page shows while it is its group's active one, whatever it was saved as.

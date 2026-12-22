@@ -52,13 +52,16 @@ enum AIMPControlClass: Sendable {
     /// A scroll bar bound to a scroll view's `ScrollBarVert` (M5's skin settings).
     case viewScrollBar(view: String, thumb: String?)
     /// A list's quick search box (a `SearchEdit` bound to a list's `QuickSearch`; `.acs3`'s
-    /// `<control link="PlaylistSearch">`), filled with `fill` (ARGB) where the skin colours it:
-    /// AIMP 3.0's `[QuickSearch]` `Color`.
+    /// `<control link="PlaylistSearch">`, and AIMP 3.0's `[QuickSearch]` box).
     /// `textAlign` is the box's `TextAlign` (nil reads from the left): only a left-aligned box moves its text past its margin.
-    case search(AIMPSkinList, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, textAlign: AIMPSkinTextAlign? = nil)
+    /// `color` is its `Color`, filled only where its picture is empty (Equinox's, Koyna RN's, and an AIMP 3 box's).
+    case search(AIMPSkinList, hint: AIMPSkinSearchHint? = nil, textAlign: AIMPSkinTextAlign? = nil, color: AIMPSkinColor? = nil)
     /// AIMP 4's `TabControl` over a playlist or library manager (over anything else it is a key),
     /// and `PlaylistTabs`.
     case tabControl(AIMPSkinControl.Tabs, manager: String)
+    /// A `TabControl` whose `Action` is a tabbed group's `Pages`: a tab per page, captioned by its
+    /// `DisplayName`, the shown one lit; a click on a tab shows its page (Bliss_AIO's main tabs).
+    case pageTabs(AIMPSkinControl.Tabs, group: String)
     case playlistTabs(AIMPSkinControl.Tabs)
     /// `PlaylistBox`, the playlist chooser: `.acs3`'s one-value `Font`, and `TextAlign` centred.
     case playlistBox(font: AIMPSkinFont?, centred: Bool)

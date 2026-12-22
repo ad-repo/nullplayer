@@ -8,6 +8,9 @@ struct AIMPSkinIndex: Sendable {
     /// Each tabbed group's tabs, in order, and each tab's group and index.
     var groups: [String: [String]] = [:]
     var tabOf: [String: (group: String, index: Int)] = [:]
+    /// Each page's `DisplayName`, through the language strings: the caption of its tab in a
+    /// `TabControl` bound to the group's `Pages` (Bliss_AIO's "Now Playing", "Visualizations"…).
+    var pageCaptions: [String: String] = [:]
     /// The page each tabbed group starts on: its first not saved hidden, else its first. A group
     /// always shows one page; its pages' `Visible`/`InitialVisible` only say which (Unsquareable
     /// starts on its playlist view, its second page; RealPlayer 11's equalizer window holds one

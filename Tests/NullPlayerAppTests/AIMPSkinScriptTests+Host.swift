@@ -197,17 +197,31 @@ extension AIMPSkinScriptTests {
         XCTAssertEqual(try hsl(0.7, 0, 0.5), 0xFF80_8080, "no saturation, grey")
     }
 
-    /// `StringToColor` reads `$` hex, or eight bare hex digits (DEFIX Hi-End's swatches start from
-    /// `'FF006464'`, teal in AIMP 5.40); any other text is decimal, so `255` stays 255.
+    /// `StringToColor` reads `$` hex, eight bare hex digits (DEFIX Hi-End's swatches start from
+    /// `'FF006464'`, teal in AIMP 5.40), or six, opaque (its default `'AFA78D'`); any other text is
+    /// decimal, so `255` stays 255.
     func testStringToColorReadsHexAndDecimal() throws {
         func color(_ text: String) throws -> UInt32 {
             UInt32(try AIMPSkinScript.Builtin.stringToColor.call([.string(text)]).value.number)
         }
         XCTAssertEqual(try color("FF006464"), 0xFF00_6464)
         XCTAssertEqual(try color("$FF7FFF06"), 0xFF7F_FF06)
+        XCTAssertEqual(try color("AFA78D"), 0xFFAF_A78D, "six digits: RRGGBB, opaque")
+        XCTAssertEqual(try color("+12345"), 12345, "a leading sign is decimal, not hex")
         XCTAssertEqual(try color("255"), 255, "decimal, not 0x255")
         XCTAssertEqual(try color("1234567"), 1_234_567, "decimal")
         XCTAssertEqual(try color("nonsense"), 0)
+    }
+
+    /// `ColorToString` writes `AARRGGBB`, bare: DEFIX Hi-End saves `Copy(ColorToString(c), 3, 6)` and
+    /// reads it back with `StringToColor`, and AIMP 5.40 shows its five swatches in those colours
+    /// (`AIMPOracle/pairs/2026-12-21-shot-list/144/picker.png`; with a `$` they read back black).
+    func testColorToStringRoundTripsThroughDEFIXsCopy() throws {
+        let string = try AIMPSkinScript.Builtin.colorToString.call([.number(Double(0xFF00_C8C8))]).value
+        guard case .string(let text) = string else { return XCTFail("not a string") }
+        XCTAssertEqual(text, "FF00C8C8")
+        let saved = String(text.dropFirst(2).prefix(6))
+        XCTAssertEqual(UInt32(try AIMPSkinScript.Builtin.stringToColor.call([.string(saved)]).value.number), 0xFF00_C8C8)
     }
 
     /// `HSVToColor` takes saturation and value as 0–1, as every corpus call passes them: the Onkyo
