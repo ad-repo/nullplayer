@@ -3,6 +3,9 @@ import AVFoundation
 import AppKit
 import SQLite
 
+/// The movie and episode rows a video scan selected for its file, of either kind; both nil when it adds one.
+typealias VideoRowsSelected = (movie: LocalVideo?, episode: LocalEpisode?)
+
 /// Scanning: importing files and folders into the library, and the video probe.
 extension MediaLibrary {
     // MARK: - Folder Scanning
@@ -11,7 +14,7 @@ extension MediaLibrary {
     func addVideoFiles(urls: [URL]) {
         // An already-indexed file is skipped, not re-probed: a re-add must not replace the row.
         for url in urls where dataQueue.sync(execute: { moviesByPath[url.path] == nil && episodesByPath[url.path] == nil }) {
-            scanVideoFile(at: url, signature: signatureFromFileSystem(url: url))
+            scanVideoFile(at: url, signature: signatureFromFileSystem(url: url), selected: (movie: nil, episode: nil))
         }
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: Self.libraryDidChangeNotification, object: nil)
@@ -103,8 +106,8 @@ extension MediaLibrary {
             if isLibraryScan, self.scanGeneration != generation { return }
 
             var audioMetadataTasks: [LocalDiscoveredMediaFile] = []
-            // A changed video keeps its row until its probe commits the replacement (`replacing`).
-            var videoRescanTasks: [LocalDiscoveredMediaFile] = []
+            // A changed video keeps its row until its probe commits the replacement of the rows it selected.
+            var videoRescanTasks: [(file: LocalDiscoveredMediaFile, selected: VideoRowsSelected)] = []
             var skippedCount = 0
             var didQuickMutate = false
             var cleanedTrackPaths: [String] = []
@@ -320,7 +323,9 @@ extension MediaLibrary {
 
                 for file in discovery.videoFiles where Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: watchedAtCommit) {
                     let signature = self.signature(for: file)
-                    let hasVideoEntry = self.moviesByPath[file.path] != nil || self.episodesByPath[file.path] != nil
+                    // The rows this scan selects, read under dataQueue: the probe's commit replaces exactly these.
+                    let selected: VideoRowsSelected = (movie: self.moviesByPath[file.path], episode: self.episodesByPath[file.path])
+                    let hasVideoEntry = selected.movie != nil || selected.episode != nil
                     if hasVideoEntry && self.scanSignaturesByPath[file.path] == signature {
                         skippedCount += 1
                         continue
@@ -329,7 +334,7 @@ extension MediaLibrary {
                     // A changed video keeps its row, and its old signature, until the probe commits the
                     // replacement: a folder removed meanwhile with its entries kept still has the row.
                     if !hasVideoEntry { self.scanSignaturesByPath[file.path] = signature }
-                    videoRescanTasks.append(file)
+                    videoRescanTasks.append((file: file, selected: selected))
                 }
 
                 self.store.deleteTracks(byURLs: droppedTrackPaths.map(URL.init(fileURLWithPath:)))
@@ -416,15 +421,16 @@ extension MediaLibrary {
             }
 
             var didVideoMutate = false
-            for file in videoRescanTasks {
+            for task in videoRescanTasks {
                 if isLibraryScan, self.scanGeneration != generation { break }
-                // Checked before each video and again at its commit: a watch folder removed while this queue
-                // waited, or while the video was probed, commits nothing. Resolved outside dataQueue, since
-                // watchFolderPaths touches the filesystem.
+                // Checked before each video; its commit checks again under dataQueue (`scanVideoFile`). Resolved
+                // outside dataQueue, since watchFolderPaths touches the filesystem.
+                let file = task.file
                 let mayCommit = {
                     !isLibraryScan || Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: self.watchFolderPaths())
                 }
-                if mayCommit(), self.scanVideoFile(at: file.url, signature: self.signature(for: file), mayCommit: mayCommit) {
+                if mayCommit(), self.scanVideoFile(at: file.url, signature: self.signature(for: file),
+                                                   watchedAtStart: watchedAtStart, selected: task.selected) {
                     didVideoMutate = true
                 }
                 markProcessed(1)
@@ -546,13 +552,14 @@ extension MediaLibrary {
                 value("tves")?.numberValue?.intValue, value("tven")?.stringValue)
     }
 
-    /// `mayCommit` is asked once the file is probed, outside `dataQueue`; false stores nothing.
-    /// The commit replaces the file's movie or episode row, of either kind, in one `dataQueue` step; until
-    /// then, and if `mayCommit` refuses, the old row stays. Callers skip already-indexed files.
+    /// The commit replaces the file's movie or episode row, of either kind, in one `dataQueue` step, and only
+    /// while the library still holds exactly `selected` (the rows the scan chose, both nil for an add). A row
+    /// committed or edited since then (a concurrent probe, a tag save) stays, and so does the old row when the
+    /// store refuses the write. `watchedAtStart` gates the commit as `mayCommit` does (empty: not gated).
     /// Returns whether a row was stored.
     @discardableResult
     private func scanVideoFile(at url: URL, signature: FileScanSignature? = nil,
-                               mayCommit: () -> Bool = { true }) -> Bool {
+                               watchedAtStart: [String] = [], selected: VideoRowsSelected) -> Bool {
         let path = url.path
 
         let asset = AVAsset(url: url)
@@ -628,8 +635,8 @@ extension MediaLibrary {
             }
         }
 
-        // Classify and store
-        guard mayCommit() else { return false }
+        // Classify and store. The store write sits under dataQueue with the publish, so a tag save's read-merge-store
+        // step cannot interleave with it. The store is written first: memory changes only once it has stored the row.
         if let showTitle = tvShowName, !showTitle.isEmpty {
             var episode = LocalEpisode(url: url, showTitle: showTitle,
                                        seasonNumber: tvSeasonNumber ?? 1,
@@ -637,32 +644,32 @@ extension MediaLibrary {
             episode.title = titleFromMetadata ?? filename
             episode.duration = duration
             episode.fileSize = fileSize
-            // The store write sits under dataQueue with the publish, so a tag save's read-merge-store step cannot
-            // interleave with it and a delayed upsert cannot overwrite that save's stored edit.
-            dataQueue.sync {
-                dropVideoRowLocked(url, storingEpisode: true)
+            return commitIfMayCommit(path, watchedAtStart: watchedAtStart) {
+                guard moviesByPath[path] == selected.movie, episodesByPath[path] == selected.episode else { return false }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
+                guard store.upsertEpisode(episode, sig: sig) else { return false }
+                dropVideoRowLocked(url, storingEpisode: true)
                 episodes.append(episode)
                 episodesByPath[path] = episode
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
-                store.upsertEpisode(episode, sig: sig)
+                return true
             }
-            return true
         } else {
             var movie = LocalVideo(url: url)
             movie.title = titleFromMetadata ?? filename
             movie.year = yearFromMetadata
             movie.duration = duration
             movie.fileSize = fileSize
-            dataQueue.sync {
-                dropVideoRowLocked(url, storingEpisode: false)
+            return commitIfMayCommit(path, watchedAtStart: watchedAtStart) {
+                guard moviesByPath[path] == selected.movie, episodesByPath[path] == selected.episode else { return false }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
+                guard store.upsertMovie(movie, sig: sig) else { return false }
+                dropVideoRowLocked(url, storingEpisode: false)
                 movies.append(movie)
                 moviesByPath[path] = movie
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
-                store.upsertMovie(movie, sig: sig)
+                return true
             }
-            return true
         }
     }
 

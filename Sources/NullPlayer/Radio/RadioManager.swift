@@ -1408,6 +1408,8 @@ class RadioManager {
     
     /// Internal playback start (used by play and reconnect)
     private func startPlayback(station: RadioStation) {
+        // Local radio and track plays do not change currentStation, so a later play is seen through the epoch.
+        let epoch = MainActor.assumeIsolated { TrackVerb.currentPlayEpoch }
         // Check if URL is a playlist file that needs resolving
         let ext = station.url.pathExtension.lowercased()
         if ext == "pls" || ext == "m3u" || ext == "m3u8" {
@@ -1416,6 +1418,13 @@ class RadioManager {
                 guard let self = self else { return }
                 guard self.currentStation?.id == station.id else {
                     NSLog("RadioManager: Station changed during resolution, cancelling")
+                    return
+                }
+                // A later play took over while the playlist resolved: drop this station rather than leave it
+                // showing "connecting" with nothing behind it.
+                guard MainActor.assumeIsolated({ TrackVerb.isCurrentPlay(epoch) }) else {
+                    NSLog("RadioManager: Superseded during resolution, stopping")
+                    self.stop()
                     return
                 }
                 

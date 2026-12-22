@@ -518,10 +518,13 @@ use Rescan after restoring a file, or remove the folder.
 **Commits during a scan** (`MediaLibrary.mayCommit`): a library scan of a watch folder that is removed while
 it runs commits nothing for that folder (discovery, the split pass, the metadata commits, and each queued video
 before its scan starts, all check it). A video already being probed when its folder is removed
-is checked again once probed, just before its commit (`scanVideoFile`'s `mayCommit`), and the cue pre-pass checks each cue before
+is checked again under `dataQueue` at its commit (`scanVideoFile` → `commitIfMayCommit`, which holds the same
+watch-folder list the removal changes), and the cue pre-pass checks each cue before
 splitting it. A changed video keeps its row (and its old signature) until its probe commits the replacement, in
 one `dataQueue` step (`scanVideoFile`'s commit, which drops the file's other-kind row and replaces its own), so a folder removed mid-probe with its entries kept still
-has the row. An Add Folder scan is gated too, because
+has the row. The commit stores only while the library still holds the rows the scan selected at decision time
+(`VideoRowsSelected`: both nil for an add, as `addVideoFiles` does); a row another probe committed or a tag save
+edited since then stays, and the store is written before memory changes, so a failed write leaves the old row. An Add Folder scan is gated too, because
 it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
 the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only
 playlists inside a watch root).

@@ -54,6 +54,10 @@ enum TrackVerb: CaseIterable {
     @MainActor
     static func isCurrentPlay(_ epoch: Int) -> Bool { playEpoch == epoch }
 
+    /// The newest play's epoch, for a play that resolves later and checks `isCurrentPlay(_:)` before it starts.
+    @MainActor
+    static var currentPlayEpoch: Int { playEpoch }
+
     /// Resolve the tracks, then perform. A failed resolve is logged and does nothing.
     @MainActor
     func run(_ resolve: @escaping @MainActor () async throws -> [Track]) {

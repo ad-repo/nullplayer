@@ -291,7 +291,7 @@ struct AlbumSummary: Identifiable {
 }
 
 /// Represents a local video file (movie) in the library
-struct LocalVideo: Identifiable, Codable {
+struct LocalVideo: Identifiable, Codable, Equatable {
     let id: UUID
     let url: URL
     var title: String
@@ -361,7 +361,7 @@ struct LocalPlaylist: Identifiable, Codable, Hashable {
 }
 
 /// Represents a local TV episode in the library
-struct LocalEpisode: Identifiable, Codable {
+struct LocalEpisode: Identifiable, Codable, Equatable {
     let id: UUID
     let url: URL
     var title: String

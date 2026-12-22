@@ -169,6 +169,15 @@ extension MediaLibrary {
         watchFoldersSnapshot.flatMap { [$0.path, WatchFolderMonitor.realPath($0.path)] }
     }
 
+    /// Runs `commit` under dataQueue only while a scan that started under `watchedAtStart` may still commit
+    /// `path` (`mayCommit`), judged against the watch folders held by that same lock. False when it refuses.
+    func commitIfMayCommit(_ path: String, watchedAtStart: [String], _ commit: () -> Bool) -> Bool {
+        withWatchFolderForms { folders in
+            guard Self.mayCommit(path, watchedAtStart: watchedAtStart, watchedNow: folders.flatMap { $0.forms }) else { return false }
+            return commit()
+        }
+    }
+
     /// Whether a scan may still commit `path`. A file under a watch folder the scan started with commits
     /// only while a watch folder still holds it, so a folder removed mid-scan gets no rows back. A folder
     /// the library never watched (AIMP's Add files or folders scan) is not gated: `watchedAtStart` does not hold it.

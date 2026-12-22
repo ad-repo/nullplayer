@@ -45,6 +45,15 @@ final class TrackVerbTests: XCTestCase {
         XCTAssertFalse(TrackVerb.isCurrentPlay(radio))
     }
 
+    /// A play that captured the newest epoch before resolving is superseded by a later play, not by its own capture.
+    func testACapturedPlayEpochIsSupersededByALaterPlay() {
+        let captured = TrackVerb.currentPlayEpoch
+        XCTAssertTrue(TrackVerb.isCurrentPlay(captured))
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(TrackVerb.isCurrentPlay(captured))
+    }
+
     /// Each supersede is announced, so a radio generation's loading screen can end as soon as it is superseded (M151).
     func testASupersedeIsAnnounced() {
         let announced = expectation(forNotification: TrackVerb.playsSupersededNotification, object: nil)
@@ -85,7 +94,10 @@ final class TrackVerbTests: XCTestCase {
     func testAddVideoFilesSkipsAnAlreadyIndexedFile() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("trackverb-\(UUID().uuidString).mp4")
         try Data().write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer {
+            MediaLibrary.shared.removeMovies(urls: [url])
+            try? FileManager.default.removeItem(at: url)
+        }
 
         MediaLibrary.shared.addVideoFiles(urls: [url])
         let first = try XCTUnwrap(MediaLibrary.shared.moviesByPath[url.path])
