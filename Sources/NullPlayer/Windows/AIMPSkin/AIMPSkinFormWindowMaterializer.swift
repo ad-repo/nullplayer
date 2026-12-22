@@ -283,12 +283,12 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         guard side == .left || side == .top else { return view.place(side, value) }
         guard let screen = (deck.screen ?? NSScreen.main)?.visibleFrame else { return }
         let placed = windows[name]?.hasBeenPlaced == true
-        if placed { recordPlace(of: name) }
         let deckCanvas = Self.canvasTopLeft(of: deck)
         let deckPlace = AIMPSkinMainView.skinPixels(of: deckCanvas, on: screen, scale: view.uiScale)
-        var offset = records?.offset(window: name) ?? .zero
+        // The axis the script leaves stays where a placed form stands now (read live: the Mini Player keeps no offset).
+        var offset = (placed ? placeOffset(of: name, from: deck) : nil) ?? records?.offset(window: name) ?? .zero
         if side == .left { offset.x = value - deckPlace.x } else { offset.y = deckPlace.y - value }
-        records?.setOffset(offset, window: name)
+        if name != AIMPFormRole.miniPlayerForm { records?.setOffset(offset, window: name) }
         // A form hidden while docked shows where it was docked (`update`), unless a script moved it.
         windows[name]?.dockedOffset = nil
         guard placed, let window = windows[name]?.window else { return }
@@ -300,9 +300,15 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// Keeps where the form's window stands as the user's place: its canvas from the deck's canvas,
     /// in skin pixels, so it reopens there at any UI scale.
     private func recordPlace(of name: String) {
-        guard name != AIMPFormRole.miniPlayerForm, let deck = deckWindow, let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return }
+        guard name != AIMPFormRole.miniPlayerForm, let deck = deckWindow, let offset = placeOffset(of: name, from: deck) else { return }
+        records?.setOffset(offset, window: name)
+    }
+
+    /// Where `name`'s window stands now, in skin pixels from the deck's canvas; nil with no window or scale.
+    private func placeOffset(of name: String, from deck: NSWindow) -> CGPoint? {
+        guard let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return nil }
         let canvas = Self.canvasTopLeft(of: window), deckCanvas = Self.canvasTopLeft(of: deck)
-        records?.setOffset(CGPoint(x: (canvas.x - deckCanvas.x) / scale, y: (canvas.y - deckCanvas.y) / scale), window: name)
+        return CGPoint(x: (canvas.x - deckCanvas.x) / scale, y: (canvas.y - deckCanvas.y) / scale)
     }
 
     /// The deck's canvas moved under the forms, which stood still: the deck refitted holding its

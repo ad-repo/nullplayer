@@ -480,6 +480,26 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertEqual(topLeft(window), topLeft(deck), "where the deck stands now, not where the user left it")
     }
 
+    /// A script placing only the Mini Player's `Left` keeps the `Top` the user moved it to, and the reverse.
+    func testAScriptedMiniPlayerAxisKeepsTheOtherWhereItStands() throws {
+        let mini = AIMPFormRole.miniPlayerForm
+        let (materializer, runtime) = try make(store(), below: [mini])
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script[mini].visible = true
+        deck.orderOut(nil)
+        update(materializer, runtime)
+        let window = try XCTUnwrap(materializer.window(for: mini))
+        window.setFrameOrigin(NSPoint(x: 100, y: 100))
+        let top = window.frame.maxY
+
+        materializer.place(mini, .left, 40, deck: deck)
+        XCTAssertEqual(window.frame.maxY, top, accuracy: 0.5, "a Left-only place keeps the user's Top")
+        let left = window.frame.minX
+        materializer.place(mini, .top, 40, deck: deck)
+        XCTAssertEqual(window.frame.minX, left, accuracy: 0.5, "a Top-only place keeps the Left it stands at")
+    }
+
     // MARK: - Helpers
 
     /// What is kept of the test skin, installed as "Test".
