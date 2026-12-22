@@ -185,6 +185,11 @@ creates the unit through a completion handler that currently runs synchronously 
 upgrade moves the unit; the app then logs `AudioPlayer.player not found` and streams fall back to
 the macOS default.
 
+**Render headroom:** `StreamRenderHeadroom` wraps the same unit's `outputProvider`. When the speed is not
+1×, AudioStreaming (1.4.4 to 1.5.1) writes more input frames than the hardware buffer holds, damaging
+the heap; it gets a larger buffer and only the output is copied back. `StreamRenderHeadroomTests` fails
+if an upgrade moves the callback, or once the library no longer needs this.
+
 #### A seek while paused is held until resume
 
 AudioStreaming acts on a seek only inside its `processSource()`, which returns early while paused and
