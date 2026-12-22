@@ -316,6 +316,13 @@ enum AIMPSkinTextAlign: Sendable {
 struct AIMPSkinSearchHint: Equatable, Sendable {
     let color: UInt32
     let alignment: AIMPSkinTextAlign
+
+    /// The hint as the skin writes it: its colour may be a resource (Bliss_AIO's
+    /// `Skin.pfeSearch.HintTextColor`, its Light or Dark value), resolved as it is drawn.
+    struct Declared: Equatable, Sendable {
+        let color: AIMPSkinColor
+        let alignment: AIMPSkinTextAlign
+    }
 }
 
 extension AIMPSkinControl {

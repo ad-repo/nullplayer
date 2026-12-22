@@ -258,7 +258,9 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill, let hint):
+        case .search(let list, let fill, let declared):
+            // None where the colour is transparent (Soot's, Liada's): AIMP draws none there.
+            let hint = declared.flatMap { hint in flow.visibleColor(hint.color).map { AIMPSkinSearchHint(color: $0, alignment: hint.alignment) } }
             // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
             let font = control.text.font.resolved(in: skin.resources, links: state.script.resourceLinks)
             guard list == .playlist else { return (.search(nil, font: font, fill: fill), []) }

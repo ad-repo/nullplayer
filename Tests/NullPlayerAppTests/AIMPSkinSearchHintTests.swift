@@ -43,6 +43,17 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         }
     }
 
+    /// A `HintTextColor` that is a resource is the resource's colour: AIMP 5.40 draws Bliss_AIO's
+    /// "Quick search" in `Skin.pfeSearch.HintTextColor`'s Light value (row 177).
+    func testAResourceHintColourIsTheResourcesColour() throws {
+        let skin = try AIMPCorpusSkin.load("Bliss_AIO.acs4")
+        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?) = box.kind else {
+            return XCTFail("no pfeSearch box with a hint")
+        }
+        XCTAssertEqual(declared.color, .resource("Skin.pfeSearch.HintTextColor"))
+        XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()).visibleColor(declared.color), 0xFF7B_7B7B)
+    }
+
     /// A skin's hint over its box is a commutator of the box's `Focused` and `Text` pins (Soot's
     /// `SearchStateAIO`, `Focused or Text`): the box reads them from the search it is typing into.
     func testASearchEditsFocusedAndTextPinsReadTheBoxState() throws {
