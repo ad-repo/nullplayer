@@ -65,6 +65,25 @@ final class AudionFaceTextDepartureTests: XCTestCase {
         }
     }
 
+    /// A line in the outline its author shipped is QuickDraw's (#1155): the baseline one ascent
+    /// below the box top, so the bottom of an H is Display Dots' ascent (11.65 → 12) − 1 rows down,
+    /// and unsmoothed up to 12 pt, so its dots stay separate. A lookalike keeps FaceKit's line.
+    func testAShippedOutlineSitsOnItsAscentAndIsUnsmoothedUpTo12() throws {
+        func alphas(_ name: String, _ size: Int) throws -> (line: AudionFace.TextLine, rows: [Int], values: Set<UInt8>) {
+            let line = try album(["albumDisplayFontName": name, "albumFontSize": size, "albumDisplayTextFaceColorFromFace":
+                                    ["red": 255, "green": 255, "blue": 255]])
+            let image = try XCTUnwrap(AudionFaceText.image("H", line: line, scale: 1, reduceMotion: false))
+            let pixels = (0..<image.height).map { y in (0..<image.width).map { AudionFaceSceneTests.pixel(image, $0, y)[3] } }
+            return (line, pixels.indices.filter { pixels[$0].contains { $0 > 0 } }, Set(pixels.joined()))
+        }
+        let display = try alphas("Display", 0)
+        XCTAssertTrue(display.line.shippedOutline)
+        XCTAssertEqual(display.rows.last, 11)
+        XCTAssertEqual(display.values, [0, 255], "unsmoothed")
+        XCTAssertFalse(try alphas("Architxt", 35).values.isSubset(of: [0, 255]), "smoothed above 12 pt")
+        XCTAssertFalse(try album(["albumDisplayFontName": "Chicago", "albumFontSize": 12]).shippedOutline, "a lookalike")
+    }
+
     func testTheBitmapPathTakesOnlyAStrikeSize() throws {
         XCTAssertNotNil(AudionFaceBitmapFont.strike(of: NSFont(name: "Geneva", size: 9)!))
         XCTAssertNotNil(AudionFaceBitmapFont.strike(of: NSFont(name: "Monaco", size: 12)!))

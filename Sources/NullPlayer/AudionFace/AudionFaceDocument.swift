@@ -230,11 +230,11 @@ private struct Reader {
         // Departure: `…Justify` is the face's `Txtr` justification, centre or right, and is drawn so;
         // FaceKit draws every line left.
         let alignment = override?.alignment ?? (style.contains(.justify) ? .center : .left)
-        let (font, bitmap) = AudionFace.font(named: fontName, size: override?.fontSize ?? int(fontRole.fontSizeKey))
+        let (font, bitmap, shippedOutline) = AudionFace.font(named: fontName, size: override?.fontSize ?? int(fontRole.fontSizeKey))
         return AudionFace.TextLine(
             rect: rect, font: font,
             color: override?.color ?? color(role.txtrColorKey) ?? color(role.faceColorKey) ?? AudionFace.color(red: 0, green: 0, blue: 0),
             style: style, alignment: alignment, bitmap: bitmap, xor: mode & 2 != 0,
-            inverse: mode == 4)
+            inverse: mode == 4, shippedOutline: shippedOutline)
     }
 }

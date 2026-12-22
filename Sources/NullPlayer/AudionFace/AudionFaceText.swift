@@ -94,7 +94,15 @@ enum AudionFaceText {
         guard let context = CGContext.audionFaceBitmap(width: Int(size.width), height: Int(size.height)) else {
             return nil
         }
-        context.textMatrix = CGAffineTransform(translationX: 0, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2)
+        if line.shippedOutline {
+            // QuickDraw's TrueType line (#1155): the baseline one ascent below the box top, in whole
+            // pixels; unsmoothed up to 12 pt, as Panic's screenshots draw Display's 12 pt dots and
+            // smooth Been Hexxed? SE's 35 pt line.
+            context.setShouldAntialias(CTFontGetSize(line.font) > 12)
+            context.textMatrix = CGAffineTransform(translationX: 0, y: size.height.rounded(.down) - CTFontGetAscent(font).rounded())
+        } else {
+            context.textMatrix = CGAffineTransform(translationX: 0, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2)
+        }
 
         let boxWidth = CGFloat(line.rect.width * scale)
         guard reduceMotion, size.width > boxWidth else {

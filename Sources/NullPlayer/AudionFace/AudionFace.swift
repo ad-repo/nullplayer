@@ -85,6 +85,10 @@ struct AudionFace {
         /// `…TextMode` 4, QuickDraw's `notSrcCopy`: inverse video (aPop). A departure; FaceKit draws
         /// it plainly.
         let inverse: Bool
+        /// `font` is the outline the face's author shipped (`AudionFaceOriginalFonts`), so its
+        /// metrics are the ones Audion drew with: the line is placed and rasterized as QuickDraw did
+        /// (`AudionFaceText`, #1155). A lookalike keeps FaceKit's placement.
+        let shippedOutline: Bool
     }
 
     struct Button {
@@ -204,22 +208,26 @@ struct AudionFace {
     ///
     /// `bitmap` is the 1-bit font the line draws in when it can: a strike the face's author shipped
     /// for that name and size, else the strike the resolved font carries (Geneva, Monaco), else none.
-    /// An installed font wins here too: it draws its own strike or its outline.
-    static func font(named name: String?, size: Int?) -> (font: CTFont, bitmap: AudionFaceBitmapFont?) {
+    /// An installed font wins here too: it draws its own strike or its outline. `shippedOutline` says
+    /// `font` is the author's own outline, not a lookalike or Helvetica.
+    static func font(named name: String?, size: Int?)
+        -> (font: CTFont, bitmap: AudionFaceBitmapFont?, shippedOutline: Bool) {
         guard let name else {
             let geneva = NSFont(name: "Geneva", size: 10)!
-            return (geneva, AudionFaceBitmapFont.strike(of: geneva))
+            return (geneva, AudionFaceBitmapFont.strike(of: geneva), false)
         }
         guard let size = size == 0 ? 12 : size, AudionFacePolicy.fontSizes.contains(size) else {
-            return (NSFont(name: "Helvetica", size: 12)!, nil)
+            return (NSFont(name: "Helvetica", size: 12)!, nil, false)
         }
         if let installed = NSFont(name: name, size: CGFloat(size)) {
-            return (installed, AudionFaceBitmapFont.strike(of: installed))
+            return (installed, AudionFaceBitmapFont.strike(of: installed), false)
         }
-        let font = AudionFaceOriginalFonts.font(named: name, size: CGFloat(size))
+        let shipped = AudionFaceOriginalFonts.font(named: name, size: CGFloat(size))
+        let font = shipped
             ?? AudionFaceFontSubstitutes.font(for: name, size: CGFloat(size))
             ?? NSFont(name: "Helvetica", size: CGFloat(size))!
-        return (font, AudionFaceOriginalFonts.bitmap(named: name, size: size) ?? AudionFaceBitmapFont.strike(of: font))
+        return (font, AudionFaceOriginalFonts.bitmap(named: name, size: size) ?? AudionFaceBitmapFont.strike(of: font),
+                shipped != nil)
     }
 
     /// FaceKit `decodeColor`'s output: 0–255 components, opaque.
