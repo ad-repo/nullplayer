@@ -52,6 +52,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
   - Echo, Reverb, Flanger and Chorus
   - SRS inspired enhancements: WOW stereo widening and TruBass low-frequency enhancement plus a Headphones profile for TruBass
 - Stream Ripper — a window that rips stream URLs in the background to original Opus/AAC, FLAC, MP3, or MP4 video, with history, cover art, `.cue` sheets from chapters, tag editing, and one-click add to the library (requires `yt-dlp` + `ffmpeg`)
+- Recording — in skins that support recording (such as AIMP skins), the Record key records whatever NullPlayer plays, with the EQ and effects, to MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect; set it up from the player menu's **Recording** submenu (requires macOS 14.2+ and `ffmpeg`)
 - Intelligent radio mix generation for all sources
 - Track Radio for the local library — right-click a track and choose **Start Track Radio** to queue tracks like it, scored from its tags (artist, genre, year, tempo, key, grouping) with no audio analysis
 - Cast to Sonos (multi-room), Chromecast, DLNA, and AirPlay — local files, server streams, and radio
