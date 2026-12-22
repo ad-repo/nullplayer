@@ -25,7 +25,8 @@ private. The media collections and path indexes (`tracks`, `movies`, `episodes`,
 `…ByPath` maps, scan signatures) are read and written only on `dataQueue`. `albumRatings` and
 `artistRatings` are guarded by `ratingsQueue`, so a main-thread draw never waits on a scan. The scan
 progress fields (`isScanning`, `scanProgress`) are main-thread only. `scanGeneration` is written on main by
-the clear methods but read in the scan's background closures too, unsynchronized (M152). Only the files
+the clear methods and read in the scan's background closures, so it sits behind its own
+`OSAllocatedUnfairLock`. Only the files
 that own the state touch it.
 
 The History tab is intentionally a recent, display-filtered view: its query has a `LIMIT 200`, while
@@ -516,9 +517,11 @@ use Rescan after restoring a file, or remove the folder.
 
 **Commits during a scan** (`MediaLibrary.mayCommit`): a library scan of a watch folder that is removed while
 it runs commits nothing for that folder (discovery, the split pass, the metadata commits, and each queued video
-before its scan starts, all check it). The one window left: a video already being probed when its folder is removed
+before its scan starts, all check it). A video already being probed when its folder is removed
 is checked again once probed, just before its commit (`scanVideoFile`'s `mayCommit`), and the cue pre-pass checks each cue before
-splitting it. An Add Folder scan is gated too, because
+splitting it. A changed video keeps its row (and its old signature) until its probe commits the replacement, in
+one `dataQueue` step (`scanVideoFile`'s `replacing`), so a folder removed mid-probe with its entries kept still
+has the row. An Add Folder scan is gated too, because
 it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
 the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only
 playlists inside a watch root).

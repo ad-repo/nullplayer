@@ -102,7 +102,8 @@ extension MediaLibrary {
             if isLibraryScan, self.scanGeneration != generation { return }
 
             var audioMetadataTasks: [LocalDiscoveredMediaFile] = []
-            var videoRescanTasks: [LocalDiscoveredMediaFile] = []
+            // A changed video keeps its row until its probe commits the replacement (`replacing`).
+            var videoRescanTasks: [(file: LocalDiscoveredMediaFile, replacing: Bool)] = []
             var skippedCount = 0
             var didQuickMutate = false
             var cleanedTrackPaths: [String] = []
@@ -324,18 +325,10 @@ extension MediaLibrary {
                         continue
                     }
 
-                    if hasVideoEntry {
-                        self.movies.removeAll { $0.url.path == file.path }
-                        self.moviesByPath.removeValue(forKey: file.path)
-                        self.episodes.removeAll { $0.url.path == file.path }
-                        self.episodesByPath.removeValue(forKey: file.path)
-                        droppedMoviePaths.append(file.path)
-                        droppedEpisodePaths.append(file.path)
-                        didQuickMutate = true
-                    }
-
-                    self.scanSignaturesByPath[file.path] = signature
-                    videoRescanTasks.append(file)
+                    // A changed video keeps its row, and its old signature, until the probe commits the
+                    // replacement: a folder removed meanwhile with its entries kept still has the row.
+                    if !hasVideoEntry { self.scanSignaturesByPath[file.path] = signature }
+                    videoRescanTasks.append((file: file, replacing: hasVideoEntry))
                 }
 
                 self.store.deleteTracks(byURLs: droppedTrackPaths.map(URL.init(fileURLWithPath:)))
@@ -422,7 +415,7 @@ extension MediaLibrary {
             }
 
             var didVideoMutate = false
-            for file in videoRescanTasks {
+            for (file, replacing) in videoRescanTasks {
                 if isLibraryScan, self.scanGeneration != generation { break }
                 // Checked before each video and again at its commit: a watch folder removed while this queue
                 // waited, or while the video was probed, commits nothing. Resolved outside dataQueue, since
@@ -431,7 +424,8 @@ extension MediaLibrary {
                     !isLibraryScan || Self.mayCommit(file.path, watchedAtStart: watchedAtStart, watchedNow: self.watchFolderPaths())
                 }
                 if mayCommit() {
-                    self.scanVideoFile(at: file.url, signature: self.signature(for: file), mayCommit: mayCommit)
+                    self.scanVideoFile(at: file.url, signature: self.signature(for: file), replacing: replacing,
+                                       mayCommit: mayCommit)
                     didVideoMutate = true
                 }
                 markProcessed(1)
@@ -554,11 +548,14 @@ extension MediaLibrary {
     }
 
     /// `mayCommit` is asked once the file is probed, outside `dataQueue`; false stores nothing.
-    private func scanVideoFile(at url: URL, signature: FileScanSignature? = nil, mayCommit: () -> Bool = { true }) {
+    /// With `replacing`, the file's existing movie or episode row is swapped for the new one at the commit,
+    /// in the same `dataQueue` step; until then, and if `mayCommit` refuses, the old row stays.
+    private func scanVideoFile(at url: URL, signature: FileScanSignature? = nil, replacing: Bool = false,
+                               mayCommit: () -> Bool = { true }) {
         let path = url.path
 
-        // Skip already-indexed files
-        guard dataQueue.sync(execute: { moviesByPath[path] == nil && episodesByPath[path] == nil }) else { return }
+        // Skip already-indexed files, unless this probe replaces the row
+        guard replacing || dataQueue.sync(execute: { moviesByPath[path] == nil && episodesByPath[path] == nil }) else { return }
 
         let asset = AVAsset(url: url)
         let duration = CMTimeGetSeconds(asset.duration)
@@ -645,6 +642,7 @@ extension MediaLibrary {
             // The store write sits under dataQueue with the publish, so a tag save's read-merge-store step cannot
             // interleave with it and a delayed upsert cannot overwrite that save's stored edit.
             dataQueue.sync {
+                if replacing { dropVideoRowLocked(url) }
                 guard episodesByPath[path] == nil else { return }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
                 episodes.append(episode)
@@ -659,6 +657,7 @@ extension MediaLibrary {
             movie.duration = duration
             movie.fileSize = fileSize
             dataQueue.sync {
+                if replacing { dropVideoRowLocked(url) }
                 guard moviesByPath[path] == nil else { return }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
                 movies.append(movie)
@@ -667,6 +666,16 @@ extension MediaLibrary {
                 store.upsertMovie(movie, sig: sig)
             }
         }
+    }
+
+    /// Drops `url`'s movie or episode row from memory and the store. Caller must hold dataQueue.
+    private func dropVideoRowLocked(_ url: URL) {
+        movies.removeAll { $0.url.path == url.path }
+        moviesByPath.removeValue(forKey: url.path)
+        episodes.removeAll { $0.url.path == url.path }
+        episodesByPath.removeValue(forKey: url.path)
+        store.deleteMovies(byURLs: [url])
+        store.deleteEpisodes(byURLs: [url])
     }
 
     private func emitScanProgress(generation: Int, processed: Int, total: Int, force: Bool) {

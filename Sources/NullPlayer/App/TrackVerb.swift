@@ -44,8 +44,12 @@ enum TrackVerb: CaseIterable {
     @MainActor @discardableResult
     static func supersedePendingPlays() -> Int {
         playEpoch += 1
+        NotificationCenter.default.post(name: playsSupersededNotification, object: nil)
         return playEpoch
     }
+
+    /// Posted on main each time a play supersedes the ones still resolving.
+    static let playsSupersededNotification = Notification.Name("TrackVerbPlaysSuperseded")
 
     @MainActor
     static func isCurrentPlay(_ epoch: Int) -> Bool { playEpoch == epoch }
@@ -53,8 +57,7 @@ enum TrackVerb: CaseIterable {
     /// Resolve the tracks, then perform. A failed resolve is logged and does nothing.
     @MainActor
     func run(_ resolve: @escaping @MainActor () async throws -> [Track]) {
-        if startsPlayback { Self.playEpoch += 1 }
-        let epoch = Self.playEpoch
+        let epoch = startsPlayback ? Self.supersedePendingPlays() : Self.playEpoch
         Task { @MainActor in
             do {
                 let tracks = try await resolve()

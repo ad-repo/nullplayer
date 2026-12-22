@@ -44,4 +44,11 @@ final class TrackVerbTests: XCTestCase {
         TrackVerb.supersedePendingPlays()
         XCTAssertFalse(TrackVerb.isCurrentPlay(radio))
     }
+
+    /// Each supersede is announced, so a radio generation's loading screen can end as soon as it is superseded (M151).
+    func testASupersedeIsAnnounced() {
+        let announced = expectation(forNotification: TrackVerb.playsSupersededNotification, object: nil)
+        TrackVerb.supersedePendingPlays()
+        wait(for: [announced], timeout: 1)
+    }
 }

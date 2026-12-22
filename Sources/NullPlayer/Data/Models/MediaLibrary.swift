@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import AppKit
 import SQLite
+import os
 
 /// The main media library manager
 class MediaLibrary {
@@ -14,8 +15,8 @@ class MediaLibrary {
     //
     // Internal, not private, so the `MediaLibrary+*.swift` files reach them. The media collections and path
     // indexes are read and written only on `dataQueue`, the ratings maps only on `ratingsQueue`, and `isScanning`
-    // and `scanProgress` only on the main thread (`scanGeneration` is also read by scans, M152); nothing outside
-    // those files touches them.
+    // and `scanProgress` only on the main thread (`scanGeneration`, which scans read too, has its own lock);
+    // nothing outside those files touches them.
     
     /// Serial queue to guard library state (tracks, movies, episodes, signatures)
     let dataQueue = DispatchQueue(label: "NullPlayer.MediaLibrary.data")
@@ -68,8 +69,12 @@ class MediaLibrary {
     var scanProgress: Double = 0
 
     /// Incremented whenever a clear is requested; in-flight scans check this to discard stale results.
-    /// Written on main; read unsynchronized from the scan's background closures too (M152).
-    var scanGeneration: Int = 0
+    /// Written on main and read from the scan's background closures, so it sits behind a lock.
+    var scanGeneration: Int {
+        get { scanGenerationLock.withLock { $0 } }
+        set { scanGenerationLock.withLock { $0 = newValue } }
+    }
+    private let scanGenerationLock = OSAllocatedUnfairLock(initialState: 0)
 
     /// Throttle scan progress notifications to avoid excessive UI churn.
     var lastScanProgressEmitTime: CFAbsoluteTime = 0
