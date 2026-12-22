@@ -12,8 +12,9 @@ class MediaLibrary {
     
     // MARK: - Properties
     //
-    // Internal, not private, so the `MediaLibrary+*.swift` files reach them. The library's arrays and maps
-    // are read and written only on `dataQueue`; nothing outside those files touches them.
+    // Internal, not private, so the `MediaLibrary+*.swift` files reach them. The media collections and path
+    // indexes are read and written only on `dataQueue`, the ratings maps only on `ratingsQueue`, and the scan
+    // progress fields only on the main thread; nothing outside those files touches them.
     
     /// Serial queue to guard library state (tracks, movies, episodes, signatures)
     let dataQueue = DispatchQueue(label: "NullPlayer.MediaLibrary.data")

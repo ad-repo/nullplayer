@@ -121,6 +121,7 @@ final class LibraryBrowserActions: NSObject {
         case .header:
             break
         case .radioStation(let station):
+            TrackVerb.supersedePendingPlays()
             RadioManager.shared.play(station: station)
         case .youtubeChannel(let channel):
             // A search result not yet subscribed: double-click / Enter subscribes it.
@@ -293,11 +294,13 @@ final class LibraryBrowserActions: NSObject {
     /// A server radio station: its tracks load behind the loading screen, then replace the queue.
     private func playRadio(_ tracks: @escaping @MainActor () async -> [Track]) {
         radioPlayTask?.cancel()
+        let epoch = TrackVerb.supersedePendingPlays()
         model.loadState = .loading
         radioPlayTask = Task { @MainActor [weak self] in
             let tracks = await tracks()
             guard let self, !Task.isCancelled else { return }
-            if !tracks.isEmpty { WindowManager.shared.audioEngine.loadTracks(tracks) }
+            // A track verb or a station started while this one generated supersedes it, as it would a verb's play.
+            if !tracks.isEmpty, TrackVerb.isCurrentPlay(epoch) { WindowManager.shared.audioEngine.loadTracks(tracks) }
             self.model.endLoading()
             self.radioPlayTask = nil
         }

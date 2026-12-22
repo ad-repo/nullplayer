@@ -14,14 +14,18 @@ Reference for local media library: scanning, persistence, NAS responsiveness, an
 | Relocation and Find Missing Files | `Data/Models/MediaLibrary+MissingFiles.swift` |
 | Backup and restore | `Data/Models/MediaLibrary+Backup.swift` |
 | Local radio queues | `Data/Models/MediaLibrary+LocalRadio.swift` |
-
-The `MediaLibrary+*.swift` files are extensions of one class, so its state is internal rather than
-private; it is read and written only on `dataQueue`, and only from those files.
 | Track model | `Data/Models/Track.swift` |
 | File discovery | `Utilities/LocalFileDiscovery.swift` |
 | Audio engine (NAS paths) | `Audio/AudioEngine+TrackLoading.swift`, `Audio/AudioEngine+TrackEnd.swift` |
 | Waveform (cue-sheet) | `Waveform/BaseWaveformView.swift` |
 | Play history (Data tab) | `Windows/ModernStats/PlayHistoryStore.swift`, `Windows/ModernStats/PlayHistoryAgent.swift`, `Windows/ModernStats/StatsContentView.swift` |
+
+The `MediaLibrary+*.swift` files are extensions of one class, so its state is internal rather than
+private. The media collections and path indexes (`tracks`, `movies`, `episodes`, `playlists`, their
+`…ByPath` maps, scan signatures) are read and written only on `dataQueue`. `albumRatings` and
+`artistRatings` are guarded by `ratingsQueue`, so a main-thread draw never waits on a scan. The scan
+progress fields (`isScanning`, `scanProgress`, `scanGeneration`) are main-thread only. Only the files
+that own the state touch it.
 
 The History tab is intentionally a recent, display-filtered view: its query has a `LIMIT 200`, while
 the default filter is the last 30 days and excludes skipped events. The **Download Play History**

@@ -58,6 +58,9 @@ final class WatchFolderRemovalPlanTests: XCTestCase {
     /// A watch folder under a `/private` link (`/var` → `/private/var`, `/tmp`) is matched in both
     /// spellings: its normalized form drops `/private`, discovery's rows keep it (M137).
     func testAWatchFolderUnderPrivateHasBothSpellings() throws {
+        // Only the default macOS temporary directory resolves under /private; under another TMPDIR this spelling is not reachable.
+        try XCTSkipUnless(WatchFolderMonitor.realPath(FileManager.default.temporaryDirectory.path).hasPrefix("/private/"),
+                          "the temporary directory does not resolve under /private")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FormsTest-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -65,7 +68,6 @@ final class WatchFolderRemovalPlanTests: XCTestCase {
         let forms = MediaLibrary.watchFolderForms(folder)
         let real = WatchFolderMonitor.realPath(folder.path)
 
-        XCTAssertTrue(real.hasPrefix("/private/"), "the temporary directory is expected under /private")
         XCTAssertEqual(Set(forms), [MediaLibrary.normalizedPath(for: folder), real])
         XCTAssertTrue(MediaLibrary.isPath(real + "/a.mp3", insideAnyFolderPaths: forms))
     }

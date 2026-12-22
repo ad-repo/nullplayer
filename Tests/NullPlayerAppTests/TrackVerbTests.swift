@@ -35,4 +35,13 @@ final class TrackVerbTests: XCTestCase {
         await fulfillment(of: [allResolved], timeout: 2)
         XCTAssertEqual(resolved, TrackVerb.allCases.count)
     }
+
+    /// A play started after a radio generation began supersedes it; the radio's own epoch is still current until then.
+    func testALaterPlaySupersedesAPendingOne() {
+        let radio = TrackVerb.supersedePendingPlays()
+        XCTAssertTrue(TrackVerb.isCurrentPlay(radio))
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(TrackVerb.isCurrentPlay(radio))
+    }
 }
