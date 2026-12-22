@@ -111,8 +111,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
         white (AIMP: black; its `T_white` page 0 is saved hidden at level 1, `T_black` level 0).
     (d) start on the lowest `AlignmentLevel` page (fits Unsquareable and Eclipse): 156 catalogue and
         11 gate renders change (Mayak, Pioneer, TASCAM, Aiwa decks); untriaged.
-    Next: measure how AIMP lays out two laClient siblings of different levels (LX-tix), then (a);
-    and settle the start-page rule on more skins with a saved-hidden page 0.
+    Their order is settled (#1168, 2026-12-22): clients go by level in a container (Soot's
+    transport row and title bar) and as written in a `LayoutSplitView` (AndroEvolution's panes), and
+    one showing no control takes no room (M5's fallback title). Next: measure why AIMP gives LX-tix's
+    level-1 `LayoutContainer10` no room beside the cover, then (a); and settle the start-page rule on
+    more skins with a saved-hidden page 0.
 9. **A form's own `Visibility` binding** (`Schema.xml`, 41 forms): bound to a counter it is read
    (A39); on a tab page (Romantik 304's playlist) or a commutator (Denon Classic Style's units) it is
    not: those windows follow their `Visible` keys only. AIMP's evidence (RealPlayer's EQ key

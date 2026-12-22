@@ -134,7 +134,7 @@ final class AIMPSkinPainter {
     /// Where a control's cover is drawn: a key's picture placement (a button's own size, its glyph
     /// first), else the control's rect.
     private func coverRect(_ placed: AIMPSkinLayout.Control) -> CGRect {
-        guard case .key(let key, _, _, let glyphFirst) = placed.look, key.isKey else { return placed.rect }
+        guard case .key(let key, _, _, let glyphFirst, _) = placed.look, key.isKey else { return placed.rect }
         return Self.keyPictureRect(placed.control, key, image: placed.image, glyphFirst: glyphFirst, in: placed.rect)
     }
 
@@ -179,8 +179,8 @@ final class AIMPSkinPainter {
     private func draw(_ placed: AIMPSkinLayout.Control) {
         let control = placed.control, rect = placed.rect, image = placed.image
         switch placed.look {
-        case .key(let key, let frame, let caption, let glyphFirst):
-            drawKey(control, key, image: image, frame: frame, caption: caption, glyphFirst: glyphFirst, in: rect)
+        case .key(let key, let frame, let caption, let glyphFirst, let font):
+            drawKey(control, key, image: image, frame: frame, caption: caption, font: font, glyphFirst: glyphFirst, in: rect)
         case .picture: paint(image, in: rect)
         case .frame(let frame): paint(image, in: rect, frame: frame)
         case .digits(let value, let digits): drawDigits(image, value: value, digits: digits, in: rect)

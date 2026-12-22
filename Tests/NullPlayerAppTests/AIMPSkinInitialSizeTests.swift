@@ -82,6 +82,38 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertFalse(try stacked(clients), "a form's root")
     }
 
+    /// Clients share a row in `AlignmentLevel` order (Soot's Prev, PlayPause and Next, written Next
+    /// first); a split view's panes go as written (AndroEvolution's playlist pane, level 1, left of its
+    /// file-info pane, level 0).
+    func testASplitViewsPanesGoAsWrittenOthersByLevel() throws {
+        let panes = item("First", ["Alignment": "laClient", "AlignmentLevel": "1"]) + item("Second", ["Alignment": "laClient"])
+        func firstIsLeft(_ kind: String) throws -> Bool {
+            let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(item("Pane", ["Alignment": "laClient"], class: kind, panes)),
+                                                             size: CGSize(width: 400, height: 400), form: "Window",
+                                                             host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+            return try XCTUnwrap(rects["First"]).minX < XCTUnwrap(rects["Second"]).minX
+        }
+        XCTAssertTrue(try firstIsLeft("LayoutSplitView"))
+        XCTAssertFalse(try firstIsLeft("LayoutContainer"))
+    }
+
+    /// M5's top row: beside its full title (`Full`, which grows), a fallback panel 100 px tall at least
+    /// whose one control shows only while the full title does not takes no room, as AIMP 5.40 lays it
+    /// out; shown, it takes its share.
+    func testAClientShowingNoControlTakesNoRoom() throws {
+        func fallbackWidth(shown: Bool) throws -> CGFloat {
+            let control = #"<controls><control class="TextDisplay" name="Text"><properties><property name="Bindings"><link Source="Given" SourcePin="Value" TargetPin="Visibility" Expression="\#(shown ? 1 : 0)"/></property><property name="Caption" value="x"/></properties></control></controls>"#
+            let fallback = item("Fallback", ["Alignment": "laClient", "SizeMinimal": "0,100"])
+                .replacingOccurrences(of: "<items></items></item>", with: "<items></items>\(control)</item>")
+            let row = item("Row", ["Alignment": "laClient"], item("Full", ["Alignment": "laClient", "AlignmentLevel": "1", "SizeMinimal": "100,0"]) + fallback)
+            let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(row), size: CGSize(width: 400, height: 400), form: "Window",
+                                                             host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+            return try XCTUnwrap(rects["Fallback"]).width
+        }
+        XCTAssertEqual(try fallbackWidth(shown: false), 0)
+        XCTAssertGreaterThan(try fallbackWidth(shown: true), 0)
+    }
+
     /// Soot's side pane: an empty client over its version and credits, each held to a size of its own,
     /// takes the room they leave, so they sit at its foot; beside one that can grow it takes none.
     func testAnEmptyClientTakesWhatSizedOnesLeave() throws {

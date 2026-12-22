@@ -283,7 +283,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(count("PlaylistFrame", in: tree.root), 1)
         XCTAssertEqual(count("PlaylistClient", in: tree.root), 1)
         XCTAssertEqual(layout.size(tree.root.item), CGSize(width: 50, height: 50), "measured once too")
-        XCTAssertFalse(layout.isHollow(tree.root.item))
+        XCTAssertFalse(layout.isHollow(tree.root.item, horizontal: true))
     }
 
     /// An eight-frame key (four frames off, four on) its `Accessibility` turns off shows the disabled
@@ -312,7 +312,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
                 }
                 return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
@@ -348,7 +348,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
                 item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(frames: 12), 8, "position 2's run of four")
@@ -414,12 +414,49 @@ final class AIMPSkinLayoutTests: XCTestCase {
                 }
                 return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(accessibility: nil), 2, "on: the fixed frame")
         XCTAssertEqual(try frame(accessibility: "1"), 2, "on, given 1: the fixed frame")
         XCTAssertEqual(try frame(accessibility: "0"), 3, "off: the disabled frame, over the fixed one")
+    }
+
+    /// A key's caption is drawn in its state's font: AndroEvolution's sidebar glyphs light blue in
+    /// their `Disabled` font while their page shows, and are grey in `Normal` otherwise; a state the
+    /// skin leaves empty draws as `Normal`.
+    @MainActor func testAKeysCaptionTakesItsStatesFont() throws {
+        func color(accessibility: String, hot: String = #"<property name="Color" value="4278255360"/>"#,
+                   hovered: Bool = false) throws -> UInt32? {
+            let skin = try AIMPSkinScriptTests.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="100,50"/></properties>
+              <controls><control class="Button" name="Key"><properties><property name="Bindings">
+                <link Source="acPlayerPlay" SourcePin="Action" TargetPin="Action"/>
+                <link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="\(accessibility)"/></property>
+                <property name="Caption" value="x"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/>
+                <property name="Fonts"><property name="Normal"><property name="Color" value="4286611584"/></property>
+                  <property name="Hot">\(hot)</property>
+                  <property name="Disabled"><property name="Color" value="4282488563"/></property></property>
+              </properties></control></controls>
+            </item></items></layout>
+            """)
+            var interaction = AIMPSkinInteraction()
+            if hovered, case .control(let control)? = skin.index.byName["Key"] { interaction.hovered = control.id }
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), interaction: interaction)
+            let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
+                item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
+            }
+            guard case .key(_, _, _, _, let font)? = find(tree.root)?.look else { return nil }
+            return font.color
+        }
+        let normal = try color(accessibility: "1")
+        let disabled = AIMPSkinFont(try AIMPTestProject.node(#"<property><property name="Color" value="4282488563"/></property>"#), resources: [:])
+        XCTAssertEqual(try color(accessibility: "0"), disabled.color, "turned off: Disabled")
+        XCTAssertNotEqual(try color(accessibility: "0"), normal)
+        XCTAssertNotEqual(try color(accessibility: "1", hovered: true), normal, "under the pointer: Hot")
+        XCTAssertEqual(try color(accessibility: "1", hot: "", hovered: true), normal, "an empty Hot: Normal")
     }
 
     /// Lux & Nox's tab strip (#1118), its bindings as the skin writes them, a trailing `NOT`

@@ -148,12 +148,15 @@ enum AIMPSkinAlignment {
     }
 
     /// Several `laClient` items share `rect`, side by side (one above another when `vertical`), in
-    /// `AlignmentLevel` order. Each takes its `Size`, else the larger of its `SizeMinimal` and
-    /// `minimums` (what it holds needs) along the axis, with its `AlignmentMargins`; those whose
-    /// `SizeMaximal` lets them grow split what is left evenly, a capped one's surplus going to the
-    /// rest (Office 2016's ribbon groups, Play Music AIO's header areas). The slots, in `items` order.
+    /// `AlignmentLevel` order (Soot's Prev, PlayPause and Next, written the other way round), or as
+    /// written where they are a split view's panes (`asWritten`): AIMP 5.40 sets AndroEvolution's
+    /// playlist pane (level 1) left of its file-info pane (level 0). Each takes its `Size`, else the
+    /// larger of its `SizeMinimal` and `minimums` (what it holds needs) along the axis, with its
+    /// `AlignmentMargins`; those whose `SizeMaximal` lets them grow split what is left evenly, a capped
+    /// one's surplus going to the rest (Office 2016's ribbon groups, Play Music AIO's header areas).
+    /// The slots, in `items` order.
     static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, minimums: [CGFloat]? = nil,
-                      gap: CGFloat) -> [CGRect] {
+                      gap: CGFloat, asWritten: Bool = false) -> [CGRect] {
         let gaps = gap * CGFloat(max(0, items.count - 1))
         func extent(_ size: CGSize?) -> CGFloat? { AIMPSkinItem.Layout.extent(size, vertical: vertical) }
         func margins(_ item: AIMPSkinItem.Layout) -> CGFloat {
@@ -176,8 +179,7 @@ enum AIMPSkinAlignment {
             }
             growing = growing.filter(grows)
         }
-        let levels = items.map(\.level)
-        let order = items.indices.sorted { (levels[$0], $0) < (levels[$1], $1) }
+        let order = asWritten ? Array(items.indices) : items.indices.sorted { (items[$0].level, $0) < (items[$1].level, $1) }
         var slots = [CGRect](repeating: .zero, count: items.count)
         var start = vertical ? rect.minY : rect.minX
         for i in order {

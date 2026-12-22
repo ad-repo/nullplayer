@@ -58,7 +58,13 @@ extension AIMPSkinControl.Input.Handlers {
 extension AIMPSkinControl.Text {
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, index: AIMPSkinIndex) {
         let props = node.properties
-        font = AIMPSkinFont(props["Font"] ?? props["Fonts"]?.named["Normal"], resources: index.resources)
+        let font = AIMPSkinFont(props["Font"] ?? props["Fonts"]?.named["Normal"], resources: index.resources)
+        self.font = font
+        // What a state's font leaves out is the normal one's (an empty `Disabled` draws as `Normal`).
+        let states: [(KeyState, String)] = [(.hot, "Hot"), (.pressed, "Pressed"), (.disabled, "Disabled")]
+        for (state, name) in states {
+            if let node = props["Fonts"]?.named[name] { stateFonts[state] = AIMPSkinFont(node, resources: index.resources, fallback: font) }
+        }
         let template = props["Template"]?.reference
         display = .resolve(caption: props["Caption"]?.reference, template: template, bindings: bindings, index: index)
         running = Self.running(template: template, bindings: bindings, index: index)

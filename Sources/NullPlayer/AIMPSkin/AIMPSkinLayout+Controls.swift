@@ -115,11 +115,11 @@ extension AIMPSkinLayout {
                                place($0, in: rect, cut: cut.map { $0.intersection(rect) } ?? rect)
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
-        if case .key(let key, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
+        if case .key(let key, _, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
         // A panel's or running line's cover, unless it is the frame shown or its picture has no such
         // frame: a one-frame `Infobar` (CMD) would otherwise draw its last frame over its text. A key's
         // cover lands where its picture does (`AIMPSkinPainter.keyPictureRect`: a button's own size).
-        if case .key(let key, let frame, _, _) = look, let cover = key.coverFrame, cover != frame,
+        if case .key(let key, let frame, _, _, _) = look, let cover = key.coverFrame, cover != frame,
            cover < image?.frameCount ?? 0 { made.cover = cover }
         return made
     }
@@ -571,14 +571,24 @@ extension AIMPSkinLayout {
         // (Unsquareable's radios: a 22-px circle, then "       Light", in a box as wide as its words).
         let glyph = image.map { $0.fill == .center && $0.margins == .init() && $0.drawnStretch == nil } ?? false
         let glyphFirst = key.isKey && glyph && control.text.isLeftJustified && flow.displayText(control).first == " "
-        func look(_ frame: Int) -> Look { .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst) }
-        var frame = key.fixedFrame
-        // Off, in its disabled frame (the fourth of four), and not clicked.
-        if key.isKey, scrollsFittingTabs(control), let count = image?.frameCount, count >= 4 { return (look(3), []) }
+        // A key its `Accessibility` turns off (Kenwood KX-800's PLAY while playing) shows its
+        // disabled frame and does nothing.
+        let turnedOff = key.isKey && flow.boundValue(control, "Accessibility") == 0
         // A key no click works still shows its `State` (below): Web Player's REPEAT, SHUFFLE and
         // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
         // keys turn those on, and take no click.
         let press = input.press
+        // Its caption is in the font of the state its picture shows: AndroEvolution's sidebar glyphs
+        // light in their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
+        let keyState: AIMPSkinControl.Text.KeyState = turnedOff ? .disabled
+            : !key.isKey || press == nil ? .normal
+            : interaction.pressed == control.id ? .pressed : interaction.hovered == control.id ? .hot : .normal
+        func look(_ frame: Int, _ shown: AIMPSkinControl.Text.KeyState? = nil) -> Look {
+            .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst, font: control.text.font(shown ?? keyState))
+        }
+        var frame = key.fixedFrame
+        // Off, in its disabled frame (the fourth of four), and not clicked.
+        if key.isKey, scrollsFittingTabs(control), let count = image?.frameCount, count >= 4 { return (look(3, .disabled), []) }
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under
         // the pointer.
@@ -629,12 +639,10 @@ extension AIMPSkinLayout {
             && ((key.role == .switch && press != nil) || (image?.frameCount ?? 0) >= (stateIndex + 1) * perStateFrames)
             ? stateIndex * perStateFrames : 0
         frame += stateFrame
-        // A key its `Accessibility` turns off (Kenwood KX-800's PLAY while playing) shows its
-        // disabled frame and does nothing. One drawn in runs of three a state (normal, hot, pressed)
+        // A key turned off (`turnedOff`) drawn in runs of three a state (normal, hot, pressed)
         // has no disabled frame: it shows its state's own. M5's radio dots switch themselves off once
         // chosen, and frame 3 is the first lit one: every dot lit. In runs of four or more, the
         // disabled frame is the fourth of its state's run: an on key turned off keeps its lit glyph.
-        let turnedOff = key.isKey && flow.boundValue(control, "Accessibility") == 0
         func disabledFrame() -> Int {
             isButton && count >= 4 ? (perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3) : frame
         }
