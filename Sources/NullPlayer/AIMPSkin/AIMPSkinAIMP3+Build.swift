@@ -33,7 +33,7 @@ extension AIMPSkinAIMP3 {
             companions.forEach { gather($0.root) }
             var sizing: [String: AIMPSkinIndex.Sizing] = [:]
             if let edge = form.sizingEdge.flatMap(Double.init).flatMap(AIMPSkinIndex.sizingEdge) {
-                sizing[""] = .init(edge: CGFloat(edge), initialSize: nil, locksWidth: locks.width, locksHeight: locks.height)
+                sizing[""] = .init(edge: CGFloat(edge), locksWidth: locks.width, locksHeight: locks.height)
             }
             var index = AIMPSkinIndex(names: names, companions: companions.map(\.companion), sizing: sizing, strings: strings,
                                       dialect: dialect, hidden: hidden)

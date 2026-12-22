@@ -19,6 +19,15 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;.;)", host: host, value: 159), "02.39")
     }
 
+    /// A `%` that names no field is itself: AIMP 5.40 writes the volume of Moocie, Platitude and
+    /// Analogue, `%v%`, "80%".
+    func testAPercentSignNamingNoFieldIsItself() {
+        let host = AIMPSkinHostState()
+        XCTAssertEqual(AIMPSkinTemplate.format("%v%", host: host, variables: ["v": "80"]), "80%")
+        XCTAssertEqual(AIMPSkinTemplate.format("%v %", host: host, variables: ["v": "80"]), "80 %")
+        XCTAssertEqual(AIMPSkinTemplate.format("%nosuch.", host: host), ".", "a field it does not know stays empty")
+    }
+
     /// The text limit is bytes, and a cut falls between code points.
     func testTextIsCutToItsByteLimitBetweenCodePoints() {
         let host = AIMPSkinHostState()

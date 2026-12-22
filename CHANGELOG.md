@@ -31,8 +31,10 @@
   with its running line and time; a search box's text starts clear of the icon drawn in it;
   windows snapped beside a deck that widens or narrows follow its
   edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
-  (#1146). Importing one of AIMP's own converted copies of an older skin says to import the original
-  skin instead. Tab rows over a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
+  (#1146). Soot's settings window opens at its full height with every section showing, windows open
+  at the size AIMP gives them, and volume and tone readouts show their value (#1146). Importing one of
+  AIMP's own converted copies of an older skin says to import the original skin instead. Tab rows over
+  a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
   Playlist and Music Library tabs), DEFIX Hi-End's colour swatches show their colours,
   and search boxes with no picture of their own are filled with their colour.
 

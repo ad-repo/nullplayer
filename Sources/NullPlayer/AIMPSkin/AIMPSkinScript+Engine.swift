@@ -390,14 +390,15 @@ extension AIMPSkinScript {
         // MARK: - Running
 
         /// Counter `name`'s script on `position`, guarded against the counter's own moves while it
-        /// runs; its `State` after is the counter's position.
+        /// runs; its `State` after is the counter's position. `Self` is the counter (Soot's tints read
+        /// `Self.Get('Module')`).
         private func runCounter(_ name: String, _ program: Program, at position: Double) throws {
             guard !runningCounters.contains(name) else { return }
             runningCounters.insert(name)
             defer { runningCounters.remove(name) }
             // One call deeper on the budget, its block too: counters whose blocks move each other
             // stop at the depth limit rather than running the stack out.
-            let after = try budget.nested { try atomically { try run(program, statePosition: position) } }
+            let after = try budget.nested { try atomically { try run(program, sender: name, statePosition: position) } }
             state.script[name].counter = AIMPSkinFormat.integer(after)
         }
 

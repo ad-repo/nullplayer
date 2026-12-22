@@ -114,7 +114,7 @@ final class AIMPSkinItem: AIMPSkinElement, Sendable {
         var autoHideThreshold: Double?
         /// `AutoSize` is not False: a docked item's size follows what it holds.
         let autoSize: Bool
-        /// Its clients share it along its row: AIMP's default; `ldVertical` shares it down.
+        /// Its clients share it along its row, else down it: its `LayoutDirection`, or by how it docks.
         let isRow: Bool
         /// Not saved hidden (`Visible` or `InitialVisible` False), or `AutoHide` (`AIMPSkinElement.savedShown`).
         let savedShown: Bool

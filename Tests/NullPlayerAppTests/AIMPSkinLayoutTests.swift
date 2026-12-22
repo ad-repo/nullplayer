@@ -81,13 +81,13 @@ final class AIMPSkinLayoutTests: XCTestCase {
         let fixed = try item("<property name=\"SizeMinimal\" value=\"100,0\"/><property name=\"SizeMaximal\" value=\"100,0\"/>")
         let late = try item("<property name=\"AlignmentLevel\" value=\"2\"/><property name=\"AlignmentMargins\" value=\"10,0,0,0\"/>")
         let grows = try item("<property name=\"AlignmentLevel\" value=\"1\"/>")
-        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, late, grows].map(AIMPSkinItem.Layout.init),
+        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, late, grows].map { AIMPSkinItem.Layout($0, parentIsRow: true) },
                                        vertical: false, gap: 0)
 
         XCTAssertEqual(slots[0], CGRect(x: 0, y: 0, width: 100, height: 50), "a fixed group keeps its width (Office 2016's ribbon)")
         XCTAssertEqual(slots[2], CGRect(x: 100, y: 0, width: 95, height: 50), "the growing ones split the rest, in AlignmentLevel order")
         XCTAssertEqual(slots[1], CGRect(x: 195, y: 0, width: 105, height: 50), "margins included in the slot")
-        let stacked = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 50, height: 200), among: [grows, grows].map(AIMPSkinItem.Layout.init),
+        let stacked = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 50, height: 200), among: [grows, grows].map { AIMPSkinItem.Layout($0, parentIsRow: true) },
                                          vertical: true, gap: 0)
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
@@ -95,7 +95,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     func testClientsHoldWhatTheyNeed() throws {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.
-        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 420, height: 50), among: [free, free].map(AIMPSkinItem.Layout.init), vertical: false,
+        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 420, height: 50), among: [free, free].map { AIMPSkinItem.Layout($0, parentIsRow: true) }, vertical: false,
                                           minimums: [400, 0], gap: 0)
         XCTAssertEqual(slots.map(\.width), [410, 10], "the content minimum, then the rest evenly")
     }

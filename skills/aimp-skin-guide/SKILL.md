@@ -339,6 +339,9 @@ method and `skills/app-control` for the mechanics; this is the AIMP half.
    `AIMP_KEY_TRACE=1` logs which window took it and what answered (`reference/harness.md`).
 3. A loop or flood only the window shows: `AIMP_RENDER_LIVE=1` (`reference/harness.md`).
 4. Launch the debug build on the skin, and check a fix the same way (§ *Do not over-measure*):
+   To open one of the skin's own windows without a click, set its entry in the saved
+   `aimpWindowVisibility` record first (`defaults`), and put it back after. Never pass that record as
+   a launch argument: it hides the saved one, and the app then saves it over every other skin's.
 
 ```bash
 skills/app-control/scripts/launch.sh aimp:28_Kenwood_KX-800 --no-play

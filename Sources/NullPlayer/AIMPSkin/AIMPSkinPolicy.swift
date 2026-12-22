@@ -81,8 +81,6 @@ extension AIMPSkinPolicy {
     /// A playlist or library window leaves its list this tall (TASCAM CD-RW750's playlist under its
     /// cover-art panel); a list a pixel short of it, a rounded share, is left as it is.
     static let listRoom: CGFloat = 160
-    /// A scroll view counts no taller than this when its window is sized: it scrolls the rest.
-    static let scrollViewRoom: CGFloat = 480
     /// The width a text of several lines is broken at when it does not wrap: past any skin's, so only
     /// its own line breaks break it.
     static let unwrapped: CGFloat = 100_000

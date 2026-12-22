@@ -74,6 +74,8 @@ extension AIMPSkinScript {
     /// saved the curve they make (2026-12-11, `[AIMPSoundOut.DSP] FFTEqualizer.Bands`).
     enum Property {
         case activePage, position, state, visible, enabled, interval, template, opacity, frameIndex, parent, name, tag
+        /// A counter's `Module` and `PositionDefault`, as the skin wrote them.
+        case module, positionDefault
         /// A control's text as shown (`DisplayText`).
         case displayText
         /// `PlaceInfo.Margins.Left` … `Bottom`: 0 left, 1 top, 2 right, 3 bottom; nil for another side.
@@ -104,6 +106,8 @@ extension AIMPSkinScript {
             switch name {
             case "activepage": self = .activePage
             case "position": self = .position
+            case "module": self = .module
+            case "positiondefault": self = .positionDefault
             case "state": self = .state
             case "visible": self = .visible
             case "enabled": self = .enabled
@@ -485,6 +489,12 @@ extension AIMPSkinScript.Run {
         case (_, .actual(let vertical)):
             let size = engine.actualSize(of: name) ?? .zero
             return .number(min(Double(vertical ? size.height : size.width), Self.largestWindowSide))
+        // Soot's settings put each tint's label over its slider's thumb by the counter's `Module`, and
+        // its reset key sets each counter to its `PositionDefault`.
+        case (_, .module) where object.provider?.module != nil:
+            return .number(Double(object.provider?.module ?? 0))
+        case (_, .positionDefault) where object.provider != nil:
+            return .number(Double(object.provider?.positionDefault ?? 0))
         case (_, .parent):
             return flow.parent(of: name).map { .object(HostObject($0, in: skin)) } ?? .none
         case (_, .name):

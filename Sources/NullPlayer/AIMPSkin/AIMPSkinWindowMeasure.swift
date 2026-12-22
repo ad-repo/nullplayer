@@ -143,7 +143,7 @@ extension AIMPSkinRenderer {
                       height: side(natural.height, opened: opened.height, least: least.height))
     }
 
-    /// The most a fixed form's window takes on the pages `state` shows (a side `.infinity`: unbounded):
+    /// The most a form's window takes on the pages `state` shows (a side `.infinity`: unbounded):
     /// each shown item's `Size`, else its `SizeMaximal` (as a script set it), a side 0 unbounded, and
     /// no more than what it holds lets it take (`AIMPSkinAlignment.most`), its `AlignmentMargins`
     /// around. AIMP 5.40 turns Flo 4K's 3840-px bar to its Mode 2 page, `Main2` (`SizeMaximal`
@@ -160,12 +160,28 @@ extension AIMPSkinRenderer {
             }
             let own = CGSize(width: side(written.size?.width, written.sizeMaximal?.width),
                              height: side(written.size?.height, written.sizeMaximal?.height))
+            // A scroll view, whatever its content could grow to, as tall as what it scrolls (or its minimum),
+            // empty or not.
+            if item.isScrollView {
+                return CGSize(width: own.width, height: min(own.height, max(layout.scrolledHeight(item), written.sizeMinimal?.height ?? 0)))
+            }
             // Eight levels down the measure stops, as `AIMPSkinLayout`'s does: a script may have moved
             // an item into its own child.
             let children = depth < 8 ? layout.shownItems(of: item) : []
             guard !children.isEmpty else { return own }
             let held = AIMPSkinAlignment.most(children.map { child in
-                (item.isTabbedGroup ? .client : layout.layout(of: child).dock, layout.layout(of: child).slot(most(child, depth: depth + 1)))
+                let laid = layout.layout(of: child)
+                var size = most(child, depth: depth + 1)
+                guard !item.isTabbedGroup else { return (.client, laid.slot(size)) }
+                // A docked bar or panel takes the room it has across its dock and no more; one with
+                // none there is left to fill the item (`AIMPSkinLayout.layout`).
+                let docked = layout.size(child)
+                switch laid.room {
+                case .down where docked.height > 0: size.height = min(size.height, docked.height)
+                case .across where docked.width > 0: size.width = min(size.width, docked.width)
+                default: break
+                }
+                return (laid.dock, laid.slot(size))
             }, row: item.layout.isRow)
             return CGSize(width: min(own.width, held.width), height: min(own.height, held.height))
         }
@@ -486,13 +502,18 @@ extension AIMPSkinRenderer {
         private func strip(_ item: AIMPSkinItem) -> CGSize? { layout.isStrip(item) ? layout.layout(of: item).slot(layout.size(item)) : nil }
     }
 
-    /// The size a window the user sizes opens at before any is saved: its `InitialSize`
-    /// (`AIMPSkinIndex.sizing`), each side no smaller than `natural`. Nil for fixed windows and for
-    /// none given. The window holds it, as any size, within four times the natural one
-    /// (`AIMPSkinSizing.clamped`).
+    /// The size a window opens at before any is saved: its `InitialSize` (`AIMPSkinIndex.initialSizes`),
+    /// each side no larger than what it holds lets it take (`mostSize`) and no smaller than `natural`.
+    /// AIMP 5.40 opens Soot's settings, `InitialSize` 0,710, 648 tall: all its scroll view holds. A
+    /// synthetic window of a 45-px bar over 400 px of scrolled rows opens 445 tall with 710, 250 with
+    /// 250, and 45 with none. Nil for none given. A window the user sizes holds it, as any size,
+    /// within four times the natural one (`AIMPSkinSizing.clamped`).
     static func initialSize(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize) -> CGSize? {
-        skin.index.sizing[formName ?? ""]?.initialSize.map {
-            CGSize(width: max(natural.width, $0.width), height: max(natural.height, $0.height))
-        }
+        guard let initial = skin.index.initialSizes[formName ?? ""] else { return nil }
+        let most = mostSize(skin, form: formName, state: AIMPSkinState())
+        let size = CGSize(width: max(natural.width, min(initial.width, most.width)),
+                          height: max(natural.height, min(initial.height, most.height)))
+        // A size the renderer will not draw (`AIMPSkinPolicy.isDrawable`) is no opening size: the natural one opens instead.
+        return AIMPSkinPolicy.isDrawable(size) ? size : nil
     }
 }

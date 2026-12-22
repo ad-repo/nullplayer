@@ -86,11 +86,16 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    is left as four edges, not a `CGRect`, which reads a negative height flipped: Gilly AIO's
    playlist read 190 px tall in a 94-px window while its size was searched, and bars after an
    overflowing one were placed from the wrong edge); one inset by more margin than its room has
-   none either. Several share it along the parent's `LayoutDirection` (`ldHorizontal` by default: 398 corpus rows of clients constrained in width without one, 54 in
-   height), in `AlignmentLevel` order: each takes its `Size`, else the larger of its `SizeMinimal`
+   none either. Several share it along the parent's `LayoutDirection`. With none written (AIMP 5.40,
+   synthetic skins, 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/132`), an item docked `laLeft`
+   or `laRight` stacks them down, one docked `laTop`, `laBottom` or nowhere sets them across, a
+   `laClient` one goes the way its parent does, and a form's root is across
+   (`AIMPSkinItem.Layout.init(_:parentIsRow:)`). They go in `AlignmentLevel` order: each takes its `Size`, else the larger of its `SizeMinimal`
    and what it holds needs (LX-tix's cover beside its info panel), and those whose `SizeMaximal`
    allows split the rest evenly (`AIMPSkinAlignment.share`: Office 2016's ribbon groups, Red Bias's
-   library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys).
+   library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys). An
+   empty client (Soot's filler over its version and credits) gets no room beside one that can grow,
+   and what is left over where each of the others is held to a size.
    In a form the user cannot size (none in `sizing`, the dock site's item holding one included:
    `AIMPSkinIndex.fixedItems`), where the room holds every client at its frame size (its picture's,
    `AIMPSkinLayout.size`), each starts there and the rest is shared as above: AIMP 5.40 draws
@@ -133,7 +138,12 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    (`LayoutTexture`), Sento Dark Elegance's equalizer panel (its "EQ DISABLED" frame while the
    equalizer is off), FLAT DARK's and Tascam Fireone's window borders (frame 1 while the window is
    active). An `.acs3` colour is a Delphi one, `$00BBGGRR` and opaque (`AIMPSkinDialect.delphiColors`).
-6. A sizable main form opens at its `Schema.xml` `InitialSize` (Pandemic's 920×640); one with no
+6. A form opens at its `Schema.xml` `InitialSize`, held between the least and the most its contents
+   take (`AIMPSkinRenderer.initialSize`; AIMP 5.40, same synthetic skins); a side of 0, or no
+   `InitialSize`, is the least. A scroll view asks for its own `SizeMinimal` height and no more, and
+   takes at most what it scrolls (or that minimum, if larger); a bar takes its own height; a client
+   stops at its `SizeMaximal`. So Soot's settings (0,710) open 648 tall: 575 scrolled + 18 margin +
+   45 caption + 10 shadow. A main form with no
    picture to size it (flat fills only) at the least its docked parts' `SizeMinimal`s allow; a docked item
    whose `AutoSize` is False keeps its own size whatever it holds. A tabbed group whose active page
    is hidden shows its first shown page. A main form opens tall enough to give each form docked in
@@ -602,9 +612,9 @@ short ones AIMP 3 skins use, which AIMP 5.40 still reads though its list no long
 untagged), `%TC` and `%DC` (the clock and today's date as AIMP writes them, `HH:mm:ss` and
 `yyyy.MM.dd`), `%RT`/`%Rating` (`-`: AIMP's automatic rating comes from play statistics NullPlayer
 does not keep), `%F` and `%D` (the file's name without its extension and its folder, as `%FileName`
-and `%FileDir`), `%v` (the display's own value as text: in the corpus a lyrics line, which NullPlayer
-has not, so empty), `%Composer`, `%Comment`, `%BPM` and `%Publisher` (the playing file's tags,
-read once per track by `AIMPSkinAudioEngineHost.tags`). A field AIMP does not know reads empty.
+and `%FileDir`), `%v` (the display's own value as text; empty for a lyrics line, which NullPlayer has not), `%Composer`, `%Comment`, `%BPM` and `%Publisher` (the playing file's tags,
+read once per track by `AIMPSkinAudioEngineHost.tags`). A field AIMP does not know reads empty; a `%`
+that names none is itself (`%v%` is "80%" in Moocie, Platitude and Analogue).
 
 Times, as AIMP 5.40 writes them (measured on a test skin, 2026-12-14): `%time(HMS;:;)` is
 `hh:mm:ss` and `%time(MS;:;)` `mm:ss` (minutes uncapped: `125:00`), every field two digits or more;
@@ -638,7 +648,8 @@ there and its one-line title on `Value = ''`. In a concatenator's template `%Val
 text input is 0 (Soot's channel pill hides for a stereo track's empty channel text).
 
 A texture resource coloured by a colour resource (`AllowColoration`, `ColorID`) is drawn in that
-colour with its own alpha, the first resource of its chain that names one doing it: AIMP 5.40 draws
+colour with its own alpha, the first resource of its chain that names one doing it, whichever of
+them allows it (the rule in Soot's settings names it, the texture it links to allows it): AIMP 5.40 draws
 Soot's black `texSeparatorMainVert` (`texSeparatorVert` in `clrSeparatorMain`) (238, 238, 238) and its
 black search box light grey in the light scheme, and M5's search boxes light grey (multiplied, all
 three were black). `FindResource` of AIMP's own `AlbumArt.…` colours (AIMP 6) is nil, as in AIMP

@@ -171,6 +171,12 @@ extension AIMPSkinScriptTests {
         let formatted = try AIMPSkinScript.Builtin.formatFloat.call([.string(pattern), .number(1)])
         XCTAssertLessThanOrEqual(formatted.value.string.count, 2 + AIMPSkinScript.formatWidthLimit)
         XCTAssertTrue(formatted.value.string.hasPrefix("1.000"))
+        for (pattern, number, text) in [("00.0", 5.25, "05.2"), ("0.0", 12.5, "12.5"), ("#,##0.0", 3, "3.0"), ("000", 7, "007"), ("00.0", -5, "-05.0")] {
+            XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string(pattern), .number(number)]).value.string, text, pattern)
+        }
+        // Only the positive section is the pattern: a negative or zero one's zeros are not its decimals or digits.
+        XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string("00;00.0"), .number(5.25)]).value.string, "05")
+        XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string("0.0;-0.00"), .number(-2.5)]).value.string, "-2.5")
     }
 
     /// `HSLToColor` takes hue, saturation and lightness as 0–1: AIMP 5.40 saved a click on DEFIX
@@ -666,5 +672,33 @@ extension AIMPSkinScriptTests {
             try engine.run(AIMPSkinScript.compile(program))
             XCTAssertEqual(engine.state.script.variables["given"], expected)
         }
+    }
+
+    /// A counter's `Module` and `PositionDefault` read as the skin wrote them: Soot's settings place a
+    /// tint's label by the one and reset every option to the other.
+    func testAScriptReadsACountersModuleAndDefault() throws {
+        let skin = try Self.skin(schema: #"""
+            <providers><provider class="LogicalOperatorCounter" name="Tint"><properties>
+              <property name="Module" value="81"/><property name="PositionDefault" value="20"/></properties></provider></providers>
+            """#)
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        func get(_ property: String) -> String {
+            "<dsgn><node text=\"FindObject\"/><expr><string text=\"'Tint'\"/></expr><node text=\"Get\"/><expr><string text=\"'\(property)'\"/></expr></dsgn>"
+        }
+        let body = Self.assign("Seen", get("Module")) + Self.assign("Given", get("PositionDefault"))
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("<program><compoundstmt>\(body)</compoundstmt></program>")))
+        XCTAssertEqual(engine.state.script.variables["seen"], "81")
+        XCTAssertEqual(engine.state.script.variables["given"], "20")
+
+        // The counter's own script reads them of `Self`.
+        let own = "<dsgn><node text=\"Self\"/><node text=\"Get\"/><expr><string text=\"'Module'\"/></expr></dsgn>"
+        let scripted = try Self.skin(scripts: ["Label": "<program><procedure><name text=\"Execute\"/><compoundstmt>\(Self.assign("Seen", own))</compoundstmt></procedure></program>"],
+                                     schema: #"""
+            <providers><provider class="ScriptableOperatorCounter" name="Tint"><properties><property name="Module" value="81"/>
+              <property name="Script" value="Label"/></properties></provider></providers>
+            """#)
+        let counters = AIMPSkinScript.Engine(skin: scripted, host: AIMPSkinHostState(), state: AIMPSkinState())
+        counters.setCounter("Tint", to: 5)
+        XCTAssertEqual(counters.state.script.variables["seen"], "81")
     }
 }

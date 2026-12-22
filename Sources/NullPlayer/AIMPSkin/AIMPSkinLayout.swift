@@ -272,11 +272,18 @@ final class AIMPSkinLayout {
         return Item(item: item, rect: rect, controls: controls, items: children.map { tree($0.0, in: $0.1) })
     }
 
+    /// The height of all a scroll view holds, as docked: what it scrolls.
+    func scrolledHeight(_ item: AIMPSkinItem) -> CGFloat {
+        AIMPSkinAlignment.content(item, children: shownItems(of: item), gap: flow.splitterGap(item), layoutOf: layout(of:)) {
+            measured($0, .frame(depth: 0))
+        }.height
+    }
+
     /// A scroll view: what it holds laid out at its full height, moved up by how far it is
     /// scrolled; the painter clips it to `rect`, and what it scrolled out of sight takes no clicks.
     private func scrolledTree(_ item: AIMPSkinItem, named name: String, in rect: CGRect) -> Item {
-        let content = AIMPSkinAlignment.content(item, children: shownItems(of: item), gap: flow.splitterGap(item), layoutOf: layout(of:)) { measured($0, .frame(depth: 0)) }
-        let height = max(rect.height, content.height), maxTop = height - rect.height
+        let content = scrolledHeight(item)
+        let height = max(rect.height, content), maxTop = height - rect.height
         let top = min(min(max(0, CGFloat(flow.state.script[name].scrollTop ?? 0)), maxTop).rounded(), maxTop)
         scrolls[name] = Scroll(top: top, maxTop: maxTop, visible: rect.height, content: height)
         let page = CGRect(x: rect.minX, y: rect.minY - top, width: rect.width, height: height)
@@ -351,8 +358,8 @@ final class AIMPSkinLayout {
         if item.isTabbedGroup, items.count == 1, let page = items.first, !hasOwnSize(page) {
             return [(page, layout(of: page).inset(rect))]
         }
-        // Clients share along the row unless the item says `ldVertical`: AIMP's default, so a
-        // caption's icon, title and keys need no direction.
+        // Clients share along the item's direction, which it need not write: a caption bar's icon,
+        // title and keys sit across it, a side pane's parts down it.
         let horizontal = item.layout.isRow
         items = items.filter { item in
             guard autoHides(item, in: rect, row: horizontal) else { return true }
@@ -431,8 +438,10 @@ final class AIMPSkinLayout {
         let free = CGRect(x: left, y: top, width: across(), height: down())
         var clients = items.indices.filter { placed[$0] == nil && layout(of: items[$0]).room == .shares }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
-        // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop).
-        if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) }) {
+        // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop), unless each of
+        // those stops at a size of its own: it then takes what they leave. Soot's side pane keeps its
+        // version and credits (`SizeMaximal` 19 and 130 tall) at its foot by an empty client over them.
+        if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) && isUnbounded(items[$0], horizontal: horizontal) }) {
             for i in clients where isHollow(items[i]) {
                 shared[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
                     : CGRect(x: free.minX, y: free.minY, width: free.width, height: 0)
@@ -462,6 +471,13 @@ final class AIMPSkinLayout {
             let rect = layout(of: item).inset(shared[i] ?? free)
             return (item, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
         }
+    }
+
+    /// Whether `item` stops at no size of its own along the row's direction: neither its `Size` nor its
+    /// `SizeMaximal` bounds it there.
+    private func isUnbounded(_ item: AIMPSkinItem, horizontal: Bool) -> Bool {
+        let laid = layout(of: item)
+        return [laid.size, laid.sizeMaximal].allSatisfy { AIMPSkinItem.Layout.extent($0, vertical: !horizontal) == nil }
     }
 
     /// Whether a panel in `item`'s tree has been turned on: a tabbed group with an empty "off" page,
@@ -538,8 +554,10 @@ final class AIMPSkinLayout {
         let entered = laying.insert(ObjectIdentifier(item)).inserted
         defer { if entered { laying.remove(ObjectIdentifier(item)) } }
         var size = self.measure(item, measure)
-        // A scroll view's window need not hold all it scrolls (`scrolledTree` measures that itself).
-        if item.isScrollView { size.height = min(size.height, AIMPSkinPolicy.scrollViewRoom) }
+        // A scroll view asks for no height but its own `SizeMinimal`: it scrolls what it holds
+        // (`scrolledHeight`). AIMP 5.40 opens a 45-px bar over one holding 400 px at 45, and at 105
+        // with a 60-px minimum; M5's options, their pane's 394-px minimum around one, at 526.
+        if item.isScrollView { size.height = layout(of: item).sizeMinimal?.height ?? 0 }
         sizes[key] = size
         return size
     }

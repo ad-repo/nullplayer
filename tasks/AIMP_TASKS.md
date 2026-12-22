@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **189**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **190**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,27 +13,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 132. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: none now. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
 
-132. **Soot's settings window is shorter than AIMP's, its side pane's foot side by side** (left by
-    A117, 2026-12-14). AIMP 5.40 (CT 107) shows it 727x648, 714x648 on 2026-12-20 (opened from the
-    deck's menu, `AIMPOracle/pairs/2026-12-20-soot/Soot_settings_714x648.png`); what sets 648 is not measured. NullPlayer
-    opens it 731x535, its last two sections (Volume indication, Close button action) cut off, a scroll view counting at most 480 px (`AIMPSkinPolicy.scrollViewRoom`). And AIMP stacks the
-    side pane's version line over its credits at the pane's foot (`liStVersion`, `liStAbout`, both
-    `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
-    wide), the credits cut to "Icons by ico…". Also seen 2026-12-20: its reset key reads "Cancel" where
-    AIMP's reads "Reset settings", its two tint sliders lack AIMP's value labels ("2…", "5…"), and the
-    rule under its side keys is black where AIMP's is light grey. Measured 2026-12-22: with the
-    480-px cap lifted, the window measures 731x648, AIMP's height; but the cap is not the rule, as
-    lifting it moved WMP12BS's main window from 714 to 911 tall (AIMP 515), WMP12BetaX's from 716 to
-    913 (AIMP 517) and M5's `opt` from 612 to 1211 (AIMP 526), and it is kept. The form is sizable
-    (`SizingHitTestAreaWidth` 5) with an `InitialSize` of 0,710, and no Soot script sets its height,
-    so what makes AIMP's 648 is still open. **Done when** both are measured in AIMP 5.40 and
-    NullPlayer draws them the same.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
@@ -84,6 +69,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
+189. **Windows Media Player 12's three skins open at other heights than in AIMP** (left by A170,
+    2026-12-22). AIMP 5.40 opens WMP12BS 515 tall, WMP12BetaX 517 and WMP12Basit 533 (652 wide);
+    NullPlayer 535, 537 and 475 (658 wide), nearer than before A170 (714, 716, 690) but by a rule not
+    found: Basit's scroll view declares no `SizeMinimal`, and its playlist item's 242 decides its
+    height. **Done when** what sets each height is measured in AIMP 5.40 and NullPlayer opens the
+    three as tall as AIMP.
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn

@@ -20,7 +20,7 @@ extension AIMPSkinControl {
         self.init(id: id, name: node["name"], className: node["class"],
                   styleKey: node["name"].flatMap { $0.isEmpty ? nil : $0 } ?? node["link"],
                   kind: AIMPControlClass(node, bindings: bindings, resources: index.resources, dialect: index.dialect),
-                  bindings: bindings, savedShown: AIMPSkinItem.Layout(node).savedShown,
+                  bindings: bindings, savedShown: AIMPSkinItem.Layout(node, parentIsRow: true).savedShown,
                   placement: props["PlaceInfo"].map(AIMPPlacement.Info.init), controls: controls,
                   picture: picture,
                   maskFrame: (props["Skin"]?["MaskFrame"].flatMap { Int($0) }
@@ -68,6 +68,7 @@ extension AIMPSkinControl.Text {
         declaresAlignment = props["Alignment"] != nil || AIMPSkinTextAlign(props["TextAlign"]?.reference).map { $0 != .left } == true
         isLeftJustified = AIMPSkinTextAlign(props["Alignment"]?.reference) == .left
         wraps = props["WordWrap"]?.reference == "True" || props["Layout"]?.reference == "MultiLine"
+        centresLines = props["AlignmentVertical"]?.reference == "taVerticalCenter"
         // `AutoSize` is a set: `csWidth,csHeight` (FLAT DARK's track info) sizes both ways.
         let autoSize = Set((props["AutoSize"]?.reference ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
         sizesHeight = autoSize.contains("csHeight")

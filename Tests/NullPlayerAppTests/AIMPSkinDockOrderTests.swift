@@ -9,7 +9,7 @@ final class AIMPSkinDockOrderTests: XCTestCase {
     private func order(_ xml: String) throws -> [String?] {
         let form = try AIMPTestProject.node("<layout><items>\(xml)</items></layout>")
         let items = form.child("items")?.children("item") ?? []
-        return AIMPSkinAlignment.dockOrder(items.map(AIMPSkinItem.Layout.init)).map { items[$0]["name"] }
+        return AIMPSkinAlignment.dockOrder(items.map { AIMPSkinItem.Layout($0, parentIsRow: true) }).map { items[$0]["name"] }
     }
 
     private func item(_ name: String, _ alignment: String? = nil, level: Int? = nil) -> String {
