@@ -57,6 +57,13 @@ extension AIMPSkinRenderer {
         let docked = docking.leastWindowSize(root)
         let pictured = size.width
         size = CGSize(width: max(size.width, docked.width), height: max(size.height, docked.height))
+        // A main form the user sizes with no picture, too thin for its least to decide it above, opens
+        // at what its parts add up to as docked: AIMP 5.40 opens Euphoria Lux Compact's 47-px bar 1096
+        // wide, its running line at the width its controls take.
+        if formName == nil, !search.pictured, skin.index.sizing[""] != nil {
+            let opening = docking.openingSize(root)
+            size = CGSize(width: max(size.width, opening.width), height: max(size.height, opening.height))
+        }
         // A start page the user cannot size across, as wide as the window's picture, holds the window
         // to that width, whatever its other pages need (Bento's 346-px basic view; its wider advanced
         // views come with their own size). One narrower is a part beside others (Akai GX-F90's deck).

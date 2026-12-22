@@ -13,8 +13,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 57, 104,
-  115, 124, 132, 161. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 57, 115,
+  124, 132, 161. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -189,13 +189,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     playlist with a row selected, ↑ and ↓ move the selection (`AIMPSkinMainView.performKey`). A
     tooltip is made once per frame from the layout (`flow.hint`), which knows nothing of the
     selection. **Done when** those tooltips name the arrows only where they change the volume.
-104. **Euphoria_Lux_Compact's main window: AIMP's bar is 1096 pt wide, NullPlayer's 723** (seen
-    closing A70, 2026-12-12, its first pairing). Both are 47 pt tall. AIMP's bar holds the deck's
-    keys, an AIMP Compact logo and a strip of the playlist (its status line, `1 | 00:00:04:03 |
-    9.24 MB`, and the group `test`); NullPlayer's holds the keys and a display panel (bitrate, time,
-    spectrum) where AIMP's has neither. Unclassified: which of the skin's pages or docked forms AIMP
-    opens in the bar is unread. **Done when** the skin's layout shows which page or form makes AIMP's
-    width, and NullPlayer opens the bar as AIMP 5.40 does.
 120. **Nesu Mulih's playlist under its display** (left by A98, 2026-12-13): AIMP 5.40 draws the
     `PlaylistFrame` over the deck's `Main` item (14,14 980x500); NullPlayer draws `Main` over the
     playlist. **Done when** the order matches the capture (`vcap/372-Nesu_Mulih_v2.69.acs3`).
@@ -206,7 +199,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     captured in AIMP 5.40 and matched.
 108. **W8 Dark's least height is 605 px, AIMP's 650** (left from A77, 2026-12-12). AIMP 5.40 drags
     W8 Dark's deck no smaller than 1010x650 (and opens it there); NullPlayer's least, since A77,
-    is 1010x605 (906 before, which held it far taller than AIMP). Why the 45 px is not found.
+    is 1010x605 (906 before, which held it far taller than AIMP). It opens at 1010x650 since A161
+    (its parts' opening size); its least, which a drag stops at, is still 605. Why the 45 px is not found.
     **Done when** NullPlayer's least size for W8 Dark is 1010x650.
 119. **PipBoy F4 and Gilly AIO heights** (left by A97, 2026-12-13): NullPlayer opens PipBoy F4
     v1.11 569 px tall (AIMP 5.40: 555) and Gilly AIO 632 (588), in the 2026-12-11 pairing. Cause
