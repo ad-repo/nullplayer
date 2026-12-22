@@ -75,7 +75,10 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Mixed playlists — combine tracks or video from any sources (local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies, YouTube) into a single playlist
   - Drag tracks to reorder them (Classic, Original and `.wal` playlists)
   - Right-click ▸ **Show Artist** / **Show Album** chooses what each row shows
-- Internet radio (Shoutcast/Icecast) with live metadata and auto-reconnect
+- Internet radio — Shoutcast/Icecast and HLS (`.m3u8`) stations with live metadata and auto-reconnect
+  - HLS stations play their best-quality stream, AES-128 encrypted ones included (FairPlay-protected streams cannot)
+  - The playing song's cover, looked up on the iTunes Store, shows in the Art window, skin album art and macOS Now Playing, with the station's logo between songs
+  - Rate stations and sort them into folders in the Library Browser
 - YouTube as a library source — search and subscribe to channels, browse uploads, download audio (FLAC/ALAC/MP3/AAC/Opus) or video up to 4K ad-free (requires `yt-dlp` + `ffmpeg`)
 
 ### Skin System Support
@@ -100,18 +103,27 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Video codecs: MKV, MP4, MOV, AVI, WebM, HEVC (VLCKit/libVLC)
 - `.cue` sheet support - virtual split cue/flac into ephemeral playlist items or optionally split to multiple tagged files on import
 
-### Unique Nullplayer Windows
+### Unique NullPlayer Windows
 
-- Visualizations -  ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid, Art window with album art effects, and spectrum analyzer
-  - Viz Cube (**Windows ▸ Viz Cube**): six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
+Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
+
+- Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
+  - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
-- Audio Analysis window — oscilloscope, stereo peak/RMS meters, scrolling Metal spectrogram
-- Cava spectrum analyzer — bar spectrum with mono/stereo modes, gradient presets, and configurable smoothing
+- Lyrics — the playing track's lyrics from its server, a `.lrc` beside the file or the file's tags; timed lyrics follow the music line by line, word by word where the file has word timings, with optional LRCLIB search
+- Art — the playing track's cover (or the radio song's) with 30 audio-reactive effects and fullscreen; click to rate
+- Spectrum Analyzer — dedicated 84-bar analyzer with 9 modes
+- Waveform — the whole track's waveform with cue points; click to seek
+- Audio Analyzer — Friture-style panes: Scope, Levels (peak/RMS), Spectrogram, Octave, Pitch and Delay
+- Cava — bar spectrum with mono/stereo modes, gradient presets, and configurable smoothing
 - PeppyMeter — skinnable analog VU meter with 25 templates and auto-switch mode
-- Flow network monitor — live throughput graph with selectable interface
+- Flow — live network throughput graph with selectable interface
 - Equalizer Studio — editor for EQ profiles: 31 faders and a 4-band parametric strip per channel, a spectrum analyser per channel, live preview ([quick start](#quick-start-eq-profiles))
+- Stream Ripper — background URL rips with history, cover art and tag editing (requires `yt-dlp` + `ffmpeg`)
 - Sonos Rooms — resizable room mixer with a checkbox and independent volume slider per room (usable before and during a cast)
-- Compact Mode — menu-bar-only app with embedded mini player (Classic, Original, and Original-Metal)
+- Play History — listening heatmap, top artists, shows and stations, and interactive charts by genre, source, output device and content type, in the Library Browser's Data tab
+- Video Player — plays local and server movies, TV and YouTube video, and casts them
+- Compact Mode — menu-bar-only app with the Library Browser and an embedded mini player, in every skin family; **Compact Window** opens the same mini player as a floating window
 
 ### Visualization Support
 
