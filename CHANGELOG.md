@@ -10,6 +10,17 @@
   playlist, library or equalizer window that comes with the skin is the skin's, and shrinks.
   Above 100% everything scales, as before. Classic, Original and the cube scale everything at every size (#1153).
 
+### Classic skins and Audion faces
+
+- **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
+  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
+  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
+  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
+- **New: Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
+  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
+  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
+  text labels are unchanged (#1141).
+
 ### AIMP skins
 
 - **AIMP skins draw closer to AIMP 5.40.** A stopped deck shows no track, file details, cover art,
@@ -137,17 +148,6 @@
   file the library does not have opens that file's own tags, instead of a read-only info sheet (#361).
   A cue album backed by a raw `.aac` file now splits to FLAC: raw AAC holds no tags, so its split
   tracks came out untagged.
-
-### Classic skins and Audion faces
-
-- **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
-  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
-  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
-  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
-- **New: Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
-  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
-  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
-  text labels are unchanged (#1141).
 
 ### Fixes
 
