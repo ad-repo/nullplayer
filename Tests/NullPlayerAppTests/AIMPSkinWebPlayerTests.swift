@@ -56,7 +56,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
             let control = try XCTUnwrap(tree.root.items.lazy.compactMap { $0.controls.first { $0.control.name == "Lamp" } }.first
                 ?? tree.root.controls.first { $0.control.name == "Lamp" })
-            guard case .key(_, let frame, _, _, _) = control.look else { return (nil, control.targets.count) }
+            guard case .key(_, let frame, _) = control.look else { return (nil, control.targets.count) }
             return (frame, control.targets.count)
         }
         XCTAssertEqual(try look(shuffle: false).frame, 0, "off: the off run")
@@ -270,7 +270,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
         let control = try XCTUnwrap(tree.root.items.lazy.compactMap { $0.controls.first { $0.control.name == "Lamp" } }.first
             ?? tree.root.controls.first { $0.control.name == "Lamp" })
-        guard case .key(_, let shown, _, _, _) = control.look else { return nil }
+        guard case .key(_, let shown, _) = control.look else { return nil }
         return shown
     }
 

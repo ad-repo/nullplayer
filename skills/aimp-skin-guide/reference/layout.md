@@ -633,9 +633,9 @@ key's words ("Quick search" for Soot's `Actions\QuickSearch`). A template a scri
 (`Set('Template', '@Lng:48;')`, Telos's options form) is expanded as the markup's is, trailing spaces
 trimmed with it.
 
-A key's caption is drawn in its `Fonts`' font for the state its picture shows: `Hot` under the pointer,
+A key's caption is drawn in its `Fonts`' font for the state it is in: `Hot` under the pointer,
 `Pressed` held, `Disabled` while its `Accessibility` turns it off, each read over `Normal` (an empty one
-is `Normal`; `AIMPSkinControl.Text.font(_:)`). AIMP 5.40 lights AndroEvolution's sidebar glyphs and
+is `Normal`; `AIMPSkinControl.Text.captionFont(_:)`). AIMP 5.40 lights AndroEvolution's sidebar glyphs and
 7themes' open tab ("Inf", cyan) in their `Disabled` fonts while their page shows.
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's

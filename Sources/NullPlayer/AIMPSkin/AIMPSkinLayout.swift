@@ -57,10 +57,15 @@ final class AIMPSkinLayout {
     /// How a control looks this frame, all the painter needs to draw it: its class's settings and
     /// what the frame's state makes of them. The painter switches on it once.
     enum Look {
-        /// A key, or a control drawn as one: this frame of its picture, a panel's fill, its caption
-        /// (`glyphFirst`: its centred glyph at its left, before the spaces the caption opens with) in
-        /// `font`, its state's (`AIMPSkinControl.Text.font(_:)`).
-        case key(AIMPControlClass.Key, frame: Int, caption: String, glyphFirst: Bool, font: AIMPSkinFont)
+        /// A key, or a control drawn as one: this frame of its picture, a panel's fill, and its caption.
+        case key(AIMPControlClass.Key, frame: Int, caption: KeyCaption)
+        /// A key's caption: its text, `glyphFirst` (its centred glyph at its left, before the spaces the
+        /// text opens with) and the font of its state (`AIMPSkinControl.Text.captionFont(_:)`).
+        struct KeyCaption {
+            let text: String
+            let glyphFirst: Bool
+            let font: AIMPSkinFont
+        }
         /// Its picture, as it is (a library list with no library to list).
         case picture
         /// One frame of its filmstrip: a gauge's needle, an animator's step, a selector's position,
@@ -451,6 +456,10 @@ final class AIMPSkinLayout {
             clients.removeAll { shared[$0] != nil }
         }
         if clients.count > 1 {
+            // Laid out in `AlignmentLevel` order, level 0 first (Soot's Prev, PlayPause and Next, written the
+            // other way round), or as written where they are a split view's panes: AIMP 5.40 sets
+            // AndroEvolution's playlist pane (level 1) left of its file-info pane (level 0).
+            if !item.isSplitView { clients.sort { (layout(of: items[$0]).level, $0) < (layout(of: items[$1]).level, $1) } }
             // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel). In a
             // form the user cannot size, where the room holds every one at the size its pictures give
             // it, each starts there: AIMP 5.40 draws Himera's 885-px deck whole beside its 354-px
@@ -463,8 +472,7 @@ final class AIMPSkinLayout {
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
             let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
             let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal,
-                                            minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item),
-                                            asWritten: item.isSplitView)
+                                            minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
         return items.enumerated().map { i, item in

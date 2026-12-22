@@ -81,12 +81,12 @@ final class AIMPSkinLayoutTests: XCTestCase {
         let fixed = try item("<property name=\"SizeMinimal\" value=\"100,0\"/><property name=\"SizeMaximal\" value=\"100,0\"/>")
         let late = try item("<property name=\"AlignmentLevel\" value=\"2\"/><property name=\"AlignmentMargins\" value=\"10,0,0,0\"/>")
         let grows = try item("<property name=\"AlignmentLevel\" value=\"1\"/>")
-        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, late, grows].map { AIMPSkinItem.Layout($0, parentIsRow: true) },
+        let slots = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 300, height: 50), among: [fixed, grows, late].map { AIMPSkinItem.Layout($0, parentIsRow: true) },
                                        vertical: false, gap: 0)
 
         XCTAssertEqual(slots[0], CGRect(x: 0, y: 0, width: 100, height: 50), "a fixed group keeps its width (Office 2016's ribbon)")
-        XCTAssertEqual(slots[2], CGRect(x: 100, y: 0, width: 95, height: 50), "the growing ones split the rest, in AlignmentLevel order")
-        XCTAssertEqual(slots[1], CGRect(x: 195, y: 0, width: 105, height: 50), "margins included in the slot")
+        XCTAssertEqual(slots[1], CGRect(x: 100, y: 0, width: 95, height: 50), "the growing ones split the rest, laid out in the order given")
+        XCTAssertEqual(slots[2], CGRect(x: 195, y: 0, width: 105, height: 50), "margins included in the slot")
         let stacked = AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 50, height: 200), among: [grows, grows].map { AIMPSkinItem.Layout($0, parentIsRow: true) },
                                          vertical: true, gap: 0)
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
@@ -312,7 +312,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
                 }
                 return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
@@ -348,7 +348,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
                 item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(frames: 12), 8, "position 2's run of four")
@@ -414,7 +414,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
                 }
                 return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, let frame, _, _, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(accessibility: nil), 2, "on: the fixed frame")
@@ -448,8 +448,8 @@ final class AIMPSkinLayoutTests: XCTestCase {
             func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
                 item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
             }
-            guard case .key(_, _, _, _, let font)? = find(tree.root)?.look else { return nil }
-            return font.color
+            guard case .key(_, _, let caption)? = find(tree.root)?.look else { return nil }
+            return caption.font.color
         }
         let normal = try color(accessibility: "1")
         let disabled = AIMPSkinFont(try AIMPTestProject.node(#"<property><property name="Color" value="4282488563"/></property>"#), resources: [:])

@@ -51,13 +51,13 @@ extension AIMPSkinPainter {
 
     /// A key, or a control drawn as one: its picture at `frame`, a panel's fill, its caption.
     func drawKey(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, frame: Int, caption: String,
-                 font: AIMPSkinFont, glyphFirst: Bool, in rect: CGRect) {
+                 captionFont: AIMPSkinFont, glyphFirst: Bool, in rect: CGRect) {
         // A panel's `Color` fills it under its picture (Unsquareable's light theme: a #DDDDDD panel
         // over the whole customize window).
         if key.fill != nil { canvas.fill(rect, argb: argb(key.fill)) }
         paint(image, in: Self.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect), frame: frame)
         guard key.showsText, !caption.isEmpty else { return }
-        let text = control.text, font = self.font(font)
+        let text = control.text, font = self.font(captionFont)
         // A display that wraps runs down from its top (FLAT DARK's tips; 200 corpus displays), or sits
         // about its middle where it says so, within its picture's content margins (AIMP 5.40 draws
         // Soot's "Restore hidden elements" so, 13 px in).

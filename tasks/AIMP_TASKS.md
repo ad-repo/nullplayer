@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **190**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **191**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: none now. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -248,6 +248,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+190. **AndroEvolution's Mini Player restore key is titled "Main menu"** (ad-repo/nullplayer#1168,
+    2026-12-22). Its `cmpButtonRestore` runs `TrayControl.MinimizedToTray` (the deck comes back) and has
+    a `PopupMenu` of `pmMainMenu`, so its tooltip falls through to the menu's (`menuHints`, AIMP's
+    `pmMainMenu.h`). AIMP 5.40's `english.lng` has no hint string for a `TrayControl` restore pin (it
+    has `TCFixFloat` for `PinChildren` and `Form.*` for the main form's pins), so AIMP likely shows
+    "Main menu" too; not hovered under Wine (the screen was in use). **Done when** the key is hovered
+    in AIMP 5.40's Mini Player and NullPlayer's tooltip matches what it shows.
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a

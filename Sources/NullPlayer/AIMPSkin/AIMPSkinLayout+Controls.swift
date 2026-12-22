@@ -115,11 +115,11 @@ extension AIMPSkinLayout {
                                place($0, in: rect, cut: cut.map { $0.intersection(rect) } ?? rect)
                            })
         made.unavailable = Self.unavailable(control, index: skin.index)
-        if case .key(let key, _, _, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
+        if case .key(let key, _, _) = look, key.isKey, flow.boundValue(control, "Accessibility") == 0 { made.disabled = true }
         // A panel's or running line's cover, unless it is the frame shown or its picture has no such
         // frame: a one-frame `Infobar` (CMD) would otherwise draw its last frame over its text. A key's
         // cover lands where its picture does (`AIMPSkinPainter.keyPictureRect`: a button's own size).
-        if case .key(let key, let frame, _, _, _) = look, let cover = key.coverFrame, cover != frame,
+        if case .key(let key, let frame, _) = look, let cover = key.coverFrame, cover != frame,
            cover < image?.frameCount ?? 0 { made.cover = cover }
         return made
     }
@@ -559,6 +559,14 @@ extension AIMPSkinLayout {
         return 4
     }
 
+    /// The state a key's picture and caption show under the pointer: pressed, hot, else normal. A
+    /// non-key, or one no click works, is always normal.
+    private func pointedState(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, clickable: Bool) -> AIMPSkinControl.Text.KeyState {
+        guard key.isKey, clickable else { return .normal }
+        if interaction.pressed == control.id { return .pressed }
+        return interaction.hovered == control.id ? .hot : .normal
+    }
+
     /// A key's or picture's frame and caption, and the click target a key offers.
     private func key(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, name: String,
                      in rect: CGRect) -> (Look, [AIMPSkinTarget]) {
@@ -578,13 +586,11 @@ extension AIMPSkinLayout {
         // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
         // keys turn those on, and take no click.
         let press = input.press
-        // Its caption is in the font of the state its picture shows: AndroEvolution's sidebar glyphs
-        // light in their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
-        let keyState: AIMPSkinControl.Text.KeyState = turnedOff ? .disabled
-            : !key.isKey || press == nil ? .normal
-            : interaction.pressed == control.id ? .pressed : interaction.hovered == control.id ? .hot : .normal
-        func look(_ frame: Int, _ shown: AIMPSkinControl.Text.KeyState? = nil) -> Look {
-            .key(key, frame: frame, caption: caption, glyphFirst: glyphFirst, font: control.text.font(shown ?? keyState))
+        // Its caption is in the font of the state it is in: AndroEvolution's sidebar glyphs light in
+        // their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
+        let keyState = turnedOff ? AIMPSkinControl.Text.KeyState.disabled : pointedState(control, key, clickable: press != nil)
+        func look(_ frame: Int, _ state: AIMPSkinControl.Text.KeyState) -> Look {
+            .key(key, frame: frame, caption: Look.KeyCaption(text: caption, glyphFirst: glyphFirst, font: control.text.captionFont(state)))
         }
         var frame = key.fixedFrame
         // Off, in its disabled frame (the fourth of four), and not clicked.
@@ -643,16 +649,17 @@ extension AIMPSkinLayout {
         // has no disabled frame: it shows its state's own. M5's radio dots switch themselves off once
         // chosen, and frame 3 is the first lit one: every dot lit. In runs of four or more, the
         // disabled frame is the fourth of its state's run: an on key turned off keeps its lit glyph.
-        func disabledFrame() -> Int {
-            isButton && count >= 4 ? (perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3) : frame
+        // Its caption is in its `Disabled` font whichever frame it shows.
+        func turnedOffLook() -> Look {
+            look(isButton && count >= 4 ? (perStateFrames == 3 ? stateFrame : perStateFrames >= 4 ? stateFrame + 3 : 3) : frame, .disabled)
         }
         // One with a fixed `Frame` keeps it, as it did. One no click works is turned off all the same:
         // Soot's quick-search box (`cafSearchBackground`) shows its empty fourth frame until the box
         // is focused or typed in, as AIMP 5.40 draws it (ad-repo/nullplayer#1040). A key switched off
         // shows its disabled frame over a fixed `Frame` too (`turnedOff` is checked first).
         guard let press else {
-            if turnedOff { return (look(disabledFrame()), []) }
-            return (look(key.fixedFrame != 0 ? key.fixedFrame : frame), [])
+            if turnedOff { return (turnedOffLook(), []) }
+            return (look(key.fixedFrame != 0 ? key.fixedFrame : frame, keyState), [])
         }
         // A frame left over after whole runs of state frames is the hit mask: `FramesPerState`
         // per state (4 by default: normal, hot, pressed, disabled), plus one. Pioneer CT-F1000's
@@ -691,13 +698,13 @@ extension AIMPSkinLayout {
             mask = count - 1
             if count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
         }
-        if turnedOff { return (look(disabledFrame()), []) }
+        if turnedOff { return (turnedOffLook(), []) }
         // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
         // (nothing at rest or pressed), is no key at all: a press where no key is under it
         // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it
         // lies over). Astra-205's switch, drawn the same but run by its script, takes the click; so
         // do keys in runs of states, drawn in a lit run (MMD3's shuffle and repeat lamps).
-        if disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame), []) }
+        if disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame, keyState), []) }
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
         // switches, seven frames, the last blank).
         let blankMask = mask == count - 1 && image?.lastFrameBlank == true
@@ -720,7 +727,7 @@ extension AIMPSkinLayout {
         case .action, .menu, .maximize: target.releaseHandler = input.onMouseUp
         default: break
         }
-        return (look(frame), [target])
+        return (look(frame, keyState), [target])
     }
 
     /// A spectrum's peak lines: each column's gauge rises with its bar at once, holds `peakHold` seconds
