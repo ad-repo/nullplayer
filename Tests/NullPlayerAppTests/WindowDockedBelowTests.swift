@@ -48,6 +48,18 @@ final class WindowDockedBelowTests: XCTestCase {
         XCTAssertFalse(WindowManager.isCarried(top: 100, from: 100, to: 98), "not carried by a 2 pt change")
     }
 
+    /// Row 57: the windows snapped to a deck's right edge, directly or through one another, follow it
+    /// when the deck changes width (Himera's playlist key); one above or below the deck does not.
+    func testTheWalkFollowsWindowsDockedToTheRight() {
+        let deck = NSRect(x: 100, y: 300, width: 907, height: 700)
+        let browser = window(NSRect(x: 1007, y: 500, width: 400, height: 300))  // at the deck's right edge
+        let art = window(NSRect(x: 1409, y: 500, width: 200, height: 200))      // 2pt beyond the browser
+        let below = window(NSRect(x: 1007, y: 100, width: 200, height: 200))    // right edge, under the deck
+        let away = window(NSRect(x: 1100, y: 400, width: 200, height: 200))     // not at the edge
+        let docked = WindowManager.windowsDocked(rightOf: deck, among: [art, below, away, browser], threshold: 3)
+        XCTAssertEqual(docked, [browser, art], "the browser at the edge, then the window snapped to it")
+    }
+
     func testNothingDockedIsEmpty() {
         let away = window(NSRect(x: 0, y: 0, width: 50, height: 50))
         XCTAssertTrue(WindowManager.windowsDocked(below: NSRect(x: 0, y: 400, width: 50, height: 50),

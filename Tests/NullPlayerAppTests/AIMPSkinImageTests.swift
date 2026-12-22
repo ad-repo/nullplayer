@@ -447,6 +447,27 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual((0..<60).filter { bytes[$0 * 6 * 4 + 3 * 4 + 3] != 255 }, [], "every device row is opaque")
     }
 
+    /// A tiled span repeats its copies on whole device pixels too: a 3-px span at 1.5 is 4.5 device px a
+    /// copy, and copies meeting mid-pixel left a 75%-opaque seam across a row of a tiled rect.
+    func testTiledSpanCopiesLeaveNoSeamAtAFractionalScale() throws {
+        // The 3-px span (skin columns 5–7) is 20, 60, 100; the fixed columns around it are 200, so a span
+        // drawn once and stretched shows one 20-to-100 ramp, not three bright-dim cycles.
+        let image = Self.ase(width: 20, height: 4, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
+                             columns: [5, 3, 12, 3], fill: 1) { x, _ in x >= 5 && x < 8 ? UInt8(20 + 40 * (x - 5)) : 200 }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 6, bitsPerComponent: 8, bytesPerRow: 60 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: 6)
+        context.scaleBy(x: 1.5, y: -1.5)
+        AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 40, height: 4))
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let row = (0..<60).map { bytes[3 * 60 * 4 + $0 * 4 + 2] }
+        XCTAssertEqual((0..<60).filter { bytes[3 * 60 * 4 + $0 * 4 + 3] != 255 }, [], "every device column of the tiled span is opaque")
+        // Runs of the span's darkest column (20): one per copy. A stretched span shows the ramp once.
+        let darkRuns = (0..<60).filter { row[$0] <= 25 && ($0 == 0 || row[$0 - 1] > 25) }.count
+        XCTAssertGreaterThanOrEqual(darkRuns, 3, "the span repeats: its darkest column recurs in each copy")
+    }
+
     /// A boundary that would round past the rect's edge stays where it falls: a 10-row picture with
     /// spans at rows 1 and 9 in a rect from 0.625 to 8.75 drew its middle to row 9, past the edge.
     func testARoundedBoundaryStaysInsideTheRect() throws {
@@ -496,6 +517,39 @@ final class AIMPSkinImageTests: XCTestCase {
         let expected = try XCTUnwrap(AIMPSkinCanvas.blurContext.createCGImage(direct, from: source.extent))
         let actual = try XCTUnwrap(AIMPSkinCanvas.blurred(edge, level: 20, scale: 2))
         XCTAssertEqual(try pixels(actual), try pixels(expected), "scale 2 blurs by twice the skin sigma")
+    }
+
+    /// `layt`'s fill byte and `draw`'s mean different things (row 115, AIMP 5.40 on a synthetic skin):
+    /// both tiling, the picture tiles whole, its columns and margins unused; `layt` stretching and
+    /// `draw` tiling, its columns stand and repeat their pixels (GPbasic's `MainClient.Texture`);
+    /// `layt` tiling with `draw` centring keeps its columns (J.R Black on Black's scroll bar).
+    func testLaytAndDrawFillsDecideColumnsAndTheirRepeat() throws {
+        func acl(layt laytFill: UInt8, draw drawFill: UInt8, margins: [Int] = [0, 0, 0, 0], flags: Int = 1) -> AIMPSkinImage {
+            let u32 = AIMPTestProject.u32
+            let pixels = Data(repeating: 0xFF, count: 120 * 20 * 4)
+            var data = Data("ACLIMG32".utf8) + Data(count: 8)
+            data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(120) + u32(20) + pixels
+            var layt = Data([0]) + u32(1) + margins.reduce(Data()) { $0 + u32($1) } + Data(count: 16) + Data([laytFill])
+            layt += [40, 10, 70, 10].reduce(Data()) { $0 + u32($1) }
+            data += Data("layt".utf8) + u32(layt.count) + layt
+            data += Data("draw".utf8) + u32(5) + u32(flags) + Data([drawFill])
+            return try! AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        }
+        // Flags 3: AIMP keeps the margins and tiles only the middle, its columns off.
+        let framed = acl(layt: 1, draw: 1, margins: [20, 0, 20, 0], flags: 3)
+        XCTAssertEqual(framed.margins, .init(left: 20, top: 0, right: 20, bottom: 0))
+        XCTAssertNil(framed.stretchColumns)
+        let whole = acl(layt: 1, draw: 1, margins: [20, 0, 20, 0])
+        XCTAssertNil(whole.stretchColumns, "tiled whole, its columns unused")
+        XCTAssertEqual(whole.margins, .init(), "and its margins")
+        XCTAssertFalse(whole.tilesSpans)
+        let spans = acl(layt: 0, draw: 1)
+        XCTAssertNotNil(spans.stretchColumns)
+        XCTAssertTrue(spans.tilesSpans, "its columns repeat their pixels")
+        let centred = acl(layt: 1, draw: 2)
+        XCTAssertNotNil(centred.stretchColumns, "a tiling `layt` alone keeps the columns")
+        XCTAssertFalse(centred.tilesSpans)
+        XCTAssertFalse(acl(layt: 0, draw: 0).tilesSpans, "a stretched picture stretches its columns")
     }
 
     /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the

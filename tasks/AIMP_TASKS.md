@@ -13,8 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 57, 104,
-  115, 124, 132, 161. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 132. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -35,7 +34,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
     wide), the credits cut to "Icons by ico…". Also seen 2026-12-20: its reset key reads "Cancel" where
     AIMP's reads "Reset settings", its two tint sliders lack AIMP's value labels ("2…", "5…"), and the
-    rule under its side keys is black where AIMP's is light grey. **Done when** both are measured in AIMP 5.40 and
+    rule under its side keys is black where AIMP's is light grey. Measured 2026-12-22: with the
+    480-px cap lifted, the window measures 731x648, AIMP's height; but the cap is not the rule, as
+    lifting it moved WMP12BS's main window from 714 to 911 tall (AIMP 515), WMP12BetaX's from 716 to
+    913 (AIMP 517) and M5's `opt` from 612 to 1211 (AIMP 526), and it is kept. The form is sizable
+    (`SizingHitTestAreaWidth` 5) with an `InitialSize` of 0,710, and no Soot script sets its height,
+    so what makes AIMP's 648 is still open. **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
@@ -153,13 +157,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     that starts hidden is found and NullPlayer opens each at AIMP's height.
 26. **A skin's play state does not follow video playback** (K52). Real, small. **Done when** a
     skin's play/pause state and time follow a video playing in NullPlayer's video window.
-57. **Windows docked to the right of a main form that changes width** (#879 review, 2026-12-03). A
-    fixed main form now narrows and widens with its docked forms (Himera: 1261 ↔ 907 as its playlist
-    key closes and opens the docked playlist), and a sizable one with its pages (Bento's views), but
-    `WindowManager` carries only the windows docked below a form that resizes in place
-    (`carryWindowsDockedBelow`): a window snapped to the right edge keeps its place, leaving a gap
-    or being overlapped. Not yet seen in AIMP 5.40. **Done when** Himera with a window snapped to its
-    right edge is checked in AIMP 5.40 under Wine, and NullPlayer moves that window as AIMP does.
 54. **Translucent frame bands dock overlapped** (#854; a fix tried and dropped, 2026-12-01). A visible
     edge is the first pixel of alpha ≥ 200 (`AIMPSkinFrame.visibleEdgeInsets`), so Crysis 2
     Nanosuite's grey glass band (alpha 65–238 over 8 px) is read as shadow and its equalizer snaps
@@ -189,24 +186,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     playlist with a row selected, ↑ and ↓ move the selection (`AIMPSkinMainView.performKey`). A
     tooltip is made once per frame from the layout (`flow.hint`), which knows nothing of the
     selection. **Done when** those tooltips name the arrows only where they change the volume.
-104. **Euphoria_Lux_Compact's main window: AIMP's bar is 1096 pt wide, NullPlayer's 723** (seen
-    closing A70, 2026-12-12, its first pairing). Both are 47 pt tall. AIMP's bar holds the deck's
-    keys, an AIMP Compact logo and a strip of the playlist (its status line, `1 | 00:00:04:03 |
-    9.24 MB`, and the group `test`); NullPlayer's holds the keys and a display panel (bitrate, time,
-    spectrum) where AIMP's has neither. Unclassified: which of the skin's pages or docked forms AIMP
-    opens in the bar is unread. **Done when** the skin's layout shows which page or form makes AIMP's
-    width, and NullPlayer opens the bar as AIMP 5.40 does.
 120. **Nesu Mulih's playlist under its display** (left by A98, 2026-12-13): AIMP 5.40 draws the
     `PlaylistFrame` over the deck's `Main` item (14,14 980x500); NullPlayer draws `Main` over the
     playlist. **Done when** the order matches the capture (`vcap/372-Nesu_Mulih_v2.69.acs3`).
-124. **AIMP's own `.acs5` conversions of older skins** (seen 2026-12-13): NullPlayer opens
-    EuphoriaLux v1.0.acs5 at 370x177, Millenium v1.0.acs5 at 328x140 and Nesu Mulih's at 1008x1504,
-    far from the originals; MMD3_Rainbow.acs5 shows no VisualizationFrame and a 381-px playlist
-    (AIMP 383). AIMP 5.40's own rendering of the `.acs5` files is not captured. **Done when** each is
-    captured in AIMP 5.40 and matched.
 108. **W8 Dark's least height is 605 px, AIMP's 650** (left from A77, 2026-12-12). AIMP 5.40 drags
     W8 Dark's deck no smaller than 1010x650 (and opens it there); NullPlayer's least, since A77,
-    is 1010x605 (906 before, which held it far taller than AIMP). Why the 45 px is not found.
+    is 1010x605 (906 before, which held it far taller than AIMP). It opens at 1010x650 since A161
+    (its parts' opening size); its least, which a drag stops at, is still 605. Why the 45 px is not found.
     **Done when** NullPlayer's least size for W8 Dark is 1010x650.
 119. **PipBoy F4 and Gilly AIO heights** (left by A97, 2026-12-13): NullPlayer opens PipBoy F4
     v1.11 569 px tall (AIMP 5.40: 555) and Gilly AIO 632 (588), in the 2026-12-11 pairing. Cause
@@ -291,6 +277,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+124. **AIMP's own `.acs5` conversions of older skins use a form schema NullPlayer does not read**
+    (seen 2026-12-13; captured 2026-12-22, `AIMPOracle/pairs/2026-12-22-shot-list/124`). AIMP 5.40 opens
+    EuphoriaLux v1.0.acs5 at 370x310 and Millenium v1.0.acs5 at 328x353, each with its playlist docked
+    under the deck; Nesu Mulih's at 1008x568; MMD3_Rainbow.acs5 at 381x216 with a 383x338 playlist and a
+    215x194 VisualizationFrame. NullPlayer opens them at 370x177, 328x140 (each deck alone, a 24- and
+    33-px playlist window beside it), 1008x1504, and MMD3's with no VisualizationFrame and a 381-px
+    playlist. The cause is the files' schema, not a sizing rule: AIMP's converter writes
+    `class="Item"`, `"Container"`, `"DockSite"` (with `AllowedForms`), `"Texture"`, `"Slider"`, `name`
+    and `bindings` as lower-case properties and lower-case alignments (`laclient`), which none of the
+    793 corpus skins uses (0 matches, 2026-12-22). These files exist only where AIMP itself converted
+    a skin. **Done when** the maintainer decides whether NullPlayer reads AIMP's converted files, and,
+    if so, they open as AIMP 5.40 opens them.
+
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
@@ -298,7 +297,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
     Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
     controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
-161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
     CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
     `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;
@@ -311,14 +309,9 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     legacy layout overflow (K11, K21), selected rows' second-line font (K14), alpha-mask bitmaps
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
     sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
-    turns Qodux purple where AIMP draws it green, so some skin relies on case today).
-115. **Span pictures in shorter rects, and tiled ones** (left by A83, 2026-12-13). On a synthetic skin
-    (`scripts/aimp_test_skin.py`, `draw` flags 0) AIMP 5.40 tiles a tile-filled picture with spans at
-    its own size, spans unused, and draws a span picture in a rect shorter than it at its own size
-    from the near edge, past the far one. NullPlayer matched it after a change, but the corpus sweep
-    went 36 renders farther from AIMP, 2 closer (CLN White, GPjuicysiyah and LUMINESCENCE from exact
-    matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
-    the next step is the same synthetic pictures with flags 1.
+    turns Qodux purple where AIMP draws it green, so some skin relies on case today). Checked 2026-12-22:
+    K9 reaches no corpus skin (the widest `SizingHitTestAreaWidth` is 30 px, every form wider), and K40 is
+    settled (case-sensitive pins keep Qodux green, as AIMP draws it); the rest are open.
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
     panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's

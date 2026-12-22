@@ -129,4 +129,17 @@ final class AIMPSkinOpeningSizeTests: XCTestCase {
         XCTAssertLessThan(AIMPSkinPainter.thumbRect(in: room, thumb: thumb, fraction: 1, vertical: true).minY,
                           AIMPSkinPainter.thumbRect(in: room, thumb: thumb, fraction: 0, vertical: true).minY)
     }
+
+    /// A frame texture that is no picture (Euphoria Lux Compact's 206-px nine-slice shadow) is only a
+    /// floor around what it holds, and a main form the user sizes with no picture, too thin for its
+    /// least to decide it, opens at what its parts add up to: AIMP 5.40 opens Euphoria Lux Compact
+    /// 1096x47, Vkontakte 800x632 and drawn on paper 333x265 (row 104).
+    func testAThinSizableBarOpensAtWhatItsPartsAddUpTo() throws {
+        for (file, expected) in [("Euphoria_Lux_Compact.acs4", CGSize(width: 1096, height: 47)),
+                                 ("Vkontakte.acs4", CGSize(width: 800, height: 632)),
+                                 ("drawn on paper.acs3", CGSize(width: 333, height: 265))] {
+            let skin = try AIMPCorpusSkin.load(file)
+            XCTAssertEqual(AIMPSkinRenderer.naturalSize(skin), expected, file)
+        }
+    }
 }

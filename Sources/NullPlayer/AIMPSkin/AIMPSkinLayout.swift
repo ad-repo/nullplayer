@@ -596,14 +596,19 @@ final class AIMPSkinLayout {
             // 224, and its `MainDock` (8 to 16) shows its 16-px frame, as AIMP 5.40 lays them out.
             // `AutoSize` `False` keeps the minimum as its size (Crysis 2 Nanosuite's `MainClient`).
             var size = layout.autoSize ? (layout.size ?? .zero) : layout.floored(layout.size ?? .zero)
+            // Opening, a texture that is no picture (a nine-slice frame, a tile) around parts is only a
+            // floor: it stretches around them. Euphoria Lux Compact's 206-px shadow frame around its
+            // deck, which AIMP 5.40 opens at what the deck's parts add up to (`stretchesAround`).
+            var stretchesAround = false
             if size.width == 0 || size.height == 0, let picture = flow.image(item.texture), picture.hasPixels {
+                stretchesAround = opening && !AIMPSkinPolicy.isPicture(picture) && !heldItems(item).isEmpty
                 if size.width == 0 { size.width = picture.frameSize.width }
                 if size.height == 0 { size.height = picture.frameSize.height }
             }
             if layout.autoSize { size = layout.floored(size) }
             // `SizeMinimal` is only a minimum: the item grows to hold its children, their margins included
             // (RealPlayer 11's 60-px `Conta` holds a 210-px cover 17 px down, above the equalizer).
-            let grows = layout.size == nil && layout.sizeMinimal != nil
+            let grows = layout.size == nil && (layout.sizeMinimal != nil || stretchesAround)
             // `AutoSize` `False` keeps a size the item has; one with none at all still holds its children
             // (Unsquareable's cover column, 0 px wide, let its 192-px cover lie under the title). Eight
             // levels down the measure stops: a script may have moved an item into its own child.

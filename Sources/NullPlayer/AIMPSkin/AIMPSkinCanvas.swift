@@ -24,7 +24,7 @@ struct AIMPSkinCanvas {
         let m = image.margins
         let sw = source.width, sh = source.height
         if let stretch = image.drawnStretch {
-            paint(source, stretching: stretch.spans, down: stretch.down, in: rect)
+            paint(source, stretching: stretch.spans, down: stretch.down, tiles: image.tilesSpans, in: rect)
             return
         }
         let centred = image.fill == .center && rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh)
@@ -55,7 +55,8 @@ struct AIMPSkinCanvas {
     /// `source` over `rect` by its two stretch spans, across it (columns) or `down` it (rows):
     /// fixed, stretched, fixed, stretched, fixed, each stretched span taking half the change (the
     /// near one the smaller half), or all of it where the other has no width (AIMP 5.40).
-    private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, in rect: CGRect) {
+    /// `tiles`: each span's pixels repeat across its room rather than stretch (`AIMPSkinImage.tilesSpans`).
+    private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, tiles: Bool = false, in rect: CGRect) {
         let (l, r) = (spans.left, spans.right)
         let length = down ? source.height : source.width, room = down ? rect.height : rect.width
         let extra = room - CGFloat(length)
@@ -83,6 +84,7 @@ struct AIMPSkinCanvas {
             let whole = ((v * scale + offset).rounded() - offset) / scale
             return whole > start + room ? v : whole
         }
+        let stretchedPieces = [1, 3]
         var at = start, end = start
         for i in 0..<5 where sizes[i] > 0 {
             end += sizes[i]
@@ -91,12 +93,45 @@ struct AIMPSkinCanvas {
                 let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
                     : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
                 if let piece = source.cropping(to: cut) {
-                    drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
-                                                : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height))
+                    let slot = down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
+                                    : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height)
+                    // Only the stretched spans (pieces 1 and 3) repeat, and only across the columns: down the rows they stretch.
+                    if tiles, !down, stretchedPieces.contains(i) { repeatAcross(piece, in: slot) } else { drawUpright(piece, in: slot) }
                 }
             }
             at = next
         }
+    }
+
+    /// `piece` repeated across `rect` from its left, each copy stretched to the rect's height: a span
+    /// that tiles along its own direction and stretches plainly down (Fantasy-2's 257-px column,
+    /// plain in AIMP 5.40; repeated both ways, its top edge drew a line every 45 px).
+    private func repeatAcross(_ piece: CGImage, in rect: CGRect) {
+        guard rect.width > 0, rect.height > 0, piece.width > 0 else { return }
+        let width = CGFloat(piece.width)
+        // Copies sit on the rect's grid (tile alignment is the rect's, not the clip's). Each copy runs to the
+        // next one's start, both snapped to device pixels, so copies meet on whole pixels at a fractional
+        // scale rather than leaving a seam. Snapping moves a copy's edges by up to a device pixel, so the
+        // copy before the one under the clip's left edge is drawn too (it may cover a gap the snap opens),
+        // and the walk stops at the first copy whose snapped start is past the clip's right edge.
+        let visible = rect.intersection(context.boundingBoxOfClipPath)
+        guard !visible.isNull else { return }
+        let device = context.userSpaceToDeviceSpaceTransform
+        func snapped(_ x: CGFloat) -> CGFloat {
+            guard device.a != 0 else { return x }
+            return ((x * device.a + device.tx).rounded() - device.tx) / device.a
+        }
+        context.saveGState()
+        context.clip(to: rect)
+        var start = rect.minX + ((visible.minX - rect.minX) / width).rounded(.down) * width - width
+        while snapped(start) < visible.maxX {
+            let left = snapped(start), right = snapped(start + width)
+            if right > left {
+                drawUpright(piece, in: CGRect(x: left, y: rect.minY, width: right - left, height: rect.height))
+            }
+            start += width
+        }
+        context.restoreGState()
     }
 
     /// `source` repeated over `rect` from its top-left: one tiled draw (a 1-px tile over a window is
