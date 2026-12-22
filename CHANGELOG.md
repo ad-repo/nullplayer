@@ -7,8 +7,8 @@
 - **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,
   Sonique or AIMP skin, sizes below 100% shrink the player and the skin's own windows, and NullPlayer's
   playlist, library and visualization windows stay at 100%, in the skin's frame or their own. A
-  playlist, library or equalizer window that comes with the skin is the skin's, and shrinks. Above 100% everything scales, as before.
-  Classic, Original and the cube scale everything at every size (#1153).
+  playlist, library or equalizer window that comes with the skin is the skin's, and shrinks.
+  Above 100% everything scales, as before. Classic, Original and the cube scale everything at every size (#1153).
 
 ### AIMP skins
 
