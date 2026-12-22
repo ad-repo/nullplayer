@@ -445,7 +445,7 @@ final class AIMPSkinMainView: NSView {
             refreshVisibleEdges()
             let origin = window?.frame.origin
             delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking, shown: crop)
-            if let origin, let now = window?.frame.origin { drag.windowOriginMoved(by: NSPoint(x: now.x - origin.x, y: now.y - origin.y)) }
+            if let origin, let now = window?.frame.origin { drag.windowOriginMoved(from: origin, to: now) }
             // The pointer, still where it was in the window, is over another skin pixel now.
             repointAfterCropMove(from: crop, bounds: viewBounds)
             // The library browser follows the crop: a crop moved at the same size refits nothing

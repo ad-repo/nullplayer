@@ -542,7 +542,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let old = oldDocking ?? WindowManager.shared.dockingFrame(of: window)
         let insets = WindowManager.shared.dockingInsets(of: window)
         let corner = NSPoint(x: window.frame.minX, y: window.frame.maxY)
-        let onCanvas = skinView.windowTopLeft(forCanvasTopLeft: skinView.canvasTopLeft(forWindowTopLeft: corner, showing: oldShown))
+        // A skin's first measure opens it at the corner its window has.
+        let onCanvas = skinView.windowTopLeft(forCanvasTopLeft: skinView.canvasTopLeft(forWindowTopLeft: corner, showing: skinView.hasMeasured ? oldShown : nil))
         let topLeft = Self.refitTopLeft(corner, onCanvas: onCanvas, visibleFrom: old, insets: insets, scale: skinView.uiScale)
         // AppKit carries child windows with a parent that moves; those docked to it stand by what stood
         // still, and `carryWindowsDocked` moves the ones whose edge did move. Not its shadow, a child
@@ -780,8 +781,7 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     /// The deck's window, or the form's, refits.
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
         if view === skinView {
-            // A skin's first measure opens it at the corner its window has.
-            fitWindow(fromDockingFrame: oldDocking, showing: view.hasMeasured ? oldShown : nil)
+            fitWindow(fromDockingFrame: oldDocking, showing: oldShown)
             forms.recordPlaces()
         } else {
             forms.fitWindow(of: view, showing: oldShown)

@@ -131,6 +131,31 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertFalse(bar.isVisible)
     }
 
+    /// A drag of its right edge widens the Mini Player's window and leaves its height, which its page locks
+    /// (AIMP 5.40 drags Analogue's 239 to 539 wide, 127 tall throughout; #1161).
+    func testADragOfItsEdgeWidensTheMiniPlayer() throws {
+        let form = #"<layout><items><item class="LayoutContainer" name="Bar"><properties><property name="Alignment" value="laClient"/><property name="AllowResizeByHeight" value="False"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties></item></items></layout>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("TrayControl.xml", form),
+            ("Schema.xml", #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#)]))
+        let view = AIMPSkinMainView()
+        view.formName = AIMPFormRole.miniPlayerForm
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let natural = view.sizing.canvas
+        XCTAssertEqual(natural, CGSize(width: 100, height: 50))
+        // The pointer cannot be moved here: the drag starts 150 left and 80 above where it is.
+        let pointer = NSEvent.mouseLocation
+        view.sizing.drag = (NSPoint(x: pointer.x - 150, y: pointer.y + 80), natural, true, true)
+        view.resize()
+        XCTAssertEqual(view.sizing.canvas, CGSize(width: 250, height: 50))
+        XCTAssertEqual(view.displaySize, CGSize(width: 250, height: 50), "what the window shows follows")
+        view.endResize()
+        XCTAssertEqual(view.displaySize, CGSize(width: 250, height: 50), "and holds as the drag ends")
+    }
+
     /// A skin that fails to load while the Mini Player shows leaves none to show: the deck comes back
     /// rather than staying hidden with no window of the player on screen.
     func testADeckHiddenForTheMiniPlayerComesBackWhenTheSkinGoes() throws {

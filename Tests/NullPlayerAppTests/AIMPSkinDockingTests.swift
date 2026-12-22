@@ -72,7 +72,7 @@ final class AIMPSkinDockingTests: XCTestCase {
         var drag = SkinnedWindowDrag()
         drag.begin(try event(.leftMouseDown, 50))
         window.setFrame(NSRect(x: 584, y: 400, width: 116, height: 40), display: false)
-        drag.windowOriginMoved(by: NSPoint(x: -16, y: 0))
+        drag.windowOriginMoved(from: NSPoint(x: 600, y: 400), to: NSPoint(x: 584, y: 400))
         // The pointer has not moved on screen: 50 from 600 is 66 from 584.
         drag.move(try event(.leftMouseDragged, 66))
         XCTAssertEqual(window.frame.minX, 584)
