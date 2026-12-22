@@ -25,8 +25,9 @@ class SkinRenderer {
     /// The owning view sets it from `PixelArtSmoothing.isActive`; off for any other render.
     var smoothPixelArt: Bool
 
-    /// The skin's sprite sheets, the only images `smoothPixelArt` magnifies: an image built during a
-    /// draw would be magnified anew every frame.
+    /// The skin's sprite sheets, and the white text sheet once cached (`whiteTextImage`): the only
+    /// images `smoothPixelArt` magnifies, since an image built during a draw would be magnified anew
+    /// every frame.
     private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
 
     private let plexTitleText = "NULLPLAYER LIBRARY"
@@ -37,10 +38,12 @@ class SkinRenderer {
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
     
-    /// Lazily creates and caches a white-tinted version of the skin's text image
+    /// Lazily creates and caches a white-tinted version of the skin's text image. Cached, it is one
+    /// of the sheets `smoothPixelArt` magnifies, as the text sheet it tints is.
     private var whiteTextImage: NSImage? {
         if _whiteTextImage == nil {
             _whiteTextImage = createWhiteTextImage()
+            _whiteTextImage.map { spriteSheets.insert(ObjectIdentifier($0)) }
         }
         return _whiteTextImage
     }

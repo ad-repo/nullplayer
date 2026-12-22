@@ -24,8 +24,10 @@ enum PixelArtUpscaler {
     // MARK: - Pixel buffers (premultiplied RGBA8, one UInt32 per pixel: R | G<<8 | B<<16 | A<<24)
 
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()
+    /// Bytes R, G, B, A in memory, which a (little-endian) `UInt32` reads as the layout above.
+    /// `byteOrder32Little` would put R in the top byte, where `yuv` reads alpha.
     private static let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
-        | CGBitmapInfo.byteOrder32Little.rawValue
+        | CGBitmapInfo.byteOrder32Big.rawValue
 
     private static func readRGBA(_ image: CGImage) -> [UInt32]? {
         let width = image.width, height = image.height

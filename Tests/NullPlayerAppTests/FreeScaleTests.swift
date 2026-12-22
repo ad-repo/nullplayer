@@ -94,4 +94,50 @@ final class FreeScaleTests: XCTestCase {
         XCTAssertEqual(regions.hitRect(for: .resizeGrip),
                        NSRect(x: 265, y: 106, width: FreeScaleDrag.gripSize, height: FreeScaleDrag.gripSize))
     }
+
+    /// The grip lies in `ResizableWindow`'s bottom-right corner band, which would take a press there
+    /// for an edge resize (stretching the window) before the view saw it; the window leaves the grip,
+    /// and only the grip, to the view.
+    func testTheWindowLeavesTheGripToTheViewAndKeepsItsOtherEdges() throws {
+        useMode(.classic)
+        let controller = WindowManager.makeMainWindowController(for: .classic)
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        let window = try XCTUnwrap(controller.window as? ResizableWindow)
+        let excludes = try XCTUnwrap(window.excludesResize)
+        let scale = window.frame.width / Skin.baseMainSize.width
+        func windowPoint(_ x: CGFloat, _ skinY: CGFloat) -> NSPoint {
+            NSPoint(x: x * scale, y: (Skin.baseMainSize.height - skinY) * scale)
+        }
+        XCTAssertTrue(excludes(windowPoint(272, 113)), "the grip")
+        XCTAssertFalse(excludes(windowPoint(266, 108)), "the logo over the grip keeps its press")
+        XCTAssertFalse(excludes(windowPoint(3, 113)), "the bottom-left corner still resizes")
+        XCTAssertFalse(excludes(windowPoint(272, 80)), "the right edge above the grip still resizes")
+    }
+
+    // MARK: - An Audion face
+
+    /// An Audion face fits its window inside `applyDoubleSize`, before that marks its own moves as
+    /// layout. The fit's move must be layout too: a free-scale drag holds the mouse button, so a move
+    /// seen as the user's would start a window drag and snap the face to its neighbours.
+    @MainActor
+    func testAnAudionFaceFitsItsWindowAsLayoutNotAMove() async throws {
+        let fixture = try AudionFaceFixture()
+        let face = try await fixture.load()
+        let controller = AudionFaceMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        controller.present((face, fixture.folder), error: nil)
+        let window = try XCTUnwrap(controller.window)
+
+        var layoutAtEachMove: [Bool] = []
+        let observer = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification,
+                                                              object: window, queue: nil) { _ in
+            layoutAtEachMove.append(WindowManager.shared.isSnappingWindow)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        controller.applyUIScale(3)
+
+        XCTAssertFalse(layoutAtEachMove.isEmpty, "growing the face moves the window's origin")
+        XCTAssertEqual(Set(layoutAtEachMove), [true])
+        XCTAssertFalse(WindowManager.shared.isSnappingWindow, "and the flag is put back")
+    }
 }

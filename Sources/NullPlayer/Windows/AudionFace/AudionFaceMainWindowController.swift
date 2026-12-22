@@ -130,7 +130,9 @@ final class AudionFaceMainWindowController: NSWindowController, MainWindowProvid
     func applyUIScale(_ scale: CGFloat) {
         uiScale = max(0.1, scale)
         faceView.uiScale = uiScale
-        fitWindow()
+        // `applyDoubleSize` places the window after this; the fit's move is layout, not a drag or a
+        // snap (a free-scale drag holds the mouse button, so it would read as a window drag).
+        WindowManager.shared.withProgrammaticWindowFrameChange { fitWindow() }
     }
 
     /// The face's size times `scale`; the unskinned player keeps its own fixed size.

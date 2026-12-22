@@ -36,6 +36,15 @@ enum PixelArtSmoothing {
         devicePixelsPerPixel <= 2 ? 1 : (devicePixelsPerPixel <= 4 ? 2 : 3)
     }
 
+    /// `passes(for:)` for a `width`×`height` image, lowered until the magnified copy fits
+    /// `imageByteLimit`; 0 when even one pass does not, and the image is drawn as authored. A large
+    /// Audion face at 300% on a Retina display would otherwise ask for gigabytes.
+    static func passes(for devicePixelsPerPixel: CGFloat, width: Int, height: Int) -> Int {
+        var passes = passes(for: devicePixelsPerPixel)
+        while passes > 0, (width * height * 4) << (2 * passes) > imageByteLimit { passes -= 1 }
+        return passes
+    }
+
     // MARK: - Cache
 
     private struct Key: Hashable {
@@ -52,14 +61,19 @@ enum PixelArtSmoothing {
     /// Past this the cache empties, dropping skins and faces no longer drawn. One skin's sprites at
     /// 8x come to well under half of it.
     private static let byteLimit = 256 << 20
+    /// The most one magnified copy may take: a quarter of the cache, so a face's few large images stay
+    /// cached together, and the upscaler's working memory (about three times this) stays bounded.
+    private static let imageByteLimit = byteLimit / 4
 
     /// The pixels at `rect` of `image` (origin top-left; the whole image when nil), xBR-magnified
-    /// enough to draw at `devicePixelsPerPixel`, or nil when the rect reaches past the image or it
-    /// cannot be read. Cached by the image's identity, the rect and the passes. Thread-safe.
+    /// enough to draw at `devicePixelsPerPixel` (or less, for a large image), or nil when the rect
+    /// reaches past the image, it cannot be read, or it is too large to magnify at all.
+    /// Cached by the image's identity, the rect and the passes. Thread-safe.
     static func magnified(_ image: CGImage, rect: CGRect? = nil, devicePixelsPerPixel: CGFloat) -> CGImage? {
         let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         let pixelRect = rect?.integral ?? whole
-        let passes = passes(for: devicePixelsPerPixel)
+        let passes = passes(for: devicePixelsPerPixel, width: Int(pixelRect.width), height: Int(pixelRect.height))
+        guard passes > 0 else { return nil }
         let key = Key(image: ObjectIdentifier(image), x: Int(pixelRect.minX), y: Int(pixelRect.minY),
                       width: Int(pixelRect.width), height: Int(pixelRect.height), passes: passes)
         lock.lock()

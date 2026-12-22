@@ -7780,7 +7780,7 @@ class WindowManager {
         let preservedDetachedFrames = compactModeEnabled
             ? detachedWindowFrames(from: regularWindowSnapshot)
             : captureDetachedWindowFrames()
-        if drawnScale != 1 { uiScaleLevel = .p100 }
+        if drawnScale != 1 || freeUIScale != nil { uiScaleLevel = .p100 }
 
         // Compact Mode hides the underlying regular window layout and restores it *asynchronously*
         // on exit. When in Compact Mode, derive the layout to rebuild from the pre-compact capture

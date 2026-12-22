@@ -55,6 +55,22 @@ final class PixelArtUpscalerTests: XCTestCase {
         XCTAssertGreaterThan(Set(pixels(out)).count, 2)
     }
 
+    /// The edge decisions read the real colours: a red-on-black staircase is smoothed exactly as a
+    /// white-on-black one is (any two colours this far apart are "different" to xBR alike), so the
+    /// red channel blends in the same places by the same amounts. Read with the wrong byte order, red
+    /// and black come out the same colour and the staircase is blended differently.
+    func testTheEdgeDecisionsReadRedGreenAndBlue() throws {
+        func staircase(_ ink: (UInt8, UInt8, UInt8)) throws -> [UInt32] {
+            let source = image(8, 8) { x, y in x > y / 2 ? ink : (0, 0, 0) }
+            return pixels(try XCTUnwrap(PixelArtUpscaler.upscale(source, passes: 1)))
+        }
+        // `pixels` reads 0xRRGGBBAA; the red channel is the top byte.
+        let red = try staircase((255, 0, 0)).map { $0 >> 24 }
+        let white = try staircase((255, 255, 255)).map { $0 >> 24 }
+        XCTAssertEqual(red, white)
+        XCTAssertGreaterThan(Set(white).count, 2, "the staircase is blended, not only repeated")
+    }
+
     // MARK: - PixelArtSmoothing
 
     func testPassesAreTheLeastThatCoverTheDrawnSize() {
@@ -80,6 +96,62 @@ final class PixelArtUpscalerTests: XCTestCase {
         let sheet = NSImage(cgImage: bitmap, size: NSSize(width: 4, height: 4))
         XCTAssertTrue(sheet.cgImage(forProposedRect: nil, context: nil, hints: nil)
                       === sheet.cgImage(forProposedRect: nil, context: nil, hints: nil))
+    }
+
+    /// A large image gets fewer passes, down to none: a 1100×1100 Audion face at 300% on a Retina
+    /// display would otherwise ask for an 8800×8800 copy (310 MB) plus the upscaler's working memory.
+    func testALargeImageIsMagnifiedLessOrNotAtAll() throws {
+        XCTAssertEqual(PixelArtSmoothing.passes(for: 6, width: 275, height: 116), 3, "a classic sheet")
+        XCTAssertEqual(PixelArtSmoothing.passes(for: 6, width: 1100, height: 1100), 1)
+        XCTAssertEqual(PixelArtSmoothing.passes(for: 2, width: 4096, height: 4096), 0)
+
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4096, height: 4096, bitsPerComponent: 8,
+                                              bytesPerRow: 4096 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let huge = try XCTUnwrap(context.makeImage())
+        XCTAssertNil(PixelArtSmoothing.magnified(huge, devicePixelsPerPixel: 6),
+                     "drawn as authored instead")
+    }
+
+    /// The white text sheet (selected Library tabs, the compact footer's active label) is smoothed
+    /// as the green one is, not left as nearest-neighbour pixels beside it.
+    func testWhiteSkinTextIsSmoothedToo() throws {
+        // A TEXT.BMP whose every cell holds a green staircase, the edge xBR smooths.
+        let sheet = image(155, 18) { x, y in x % 5 > y % 6 ? (0, 255, 0) : (0, 0, 0) }
+        let base = SkinLoader.shared.loadDefault()
+        let skin = Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil,
+                        posbar: nil, shufrep: nil, text: NSImage(cgImage: sheet, size: NSSize(width: 155, height: 18)),
+                        titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil,
+                        libraryWindow: nil, nullPlayerLogo: nil, playlistColors: base.playlistColors,
+                        visColors: base.visColors, regions: nil, cursors: [:])
+        func drawn(white: Bool, smooth: Bool) throws -> [UInt32] {
+            let renderer = SkinRenderer(skin: skin, smoothPixelArt: smooth)
+            let size = 3 * 5 * 4
+            var out = [UInt32](repeating: 0, count: size * size)
+            try out.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: size, height: size,
+                                                      bitsPerComponent: 8, bytesPerRow: size * 4,
+                                                      space: CGColorSpaceCreateDeviceRGB(),
+                                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                NSGraphicsContext.saveGraphicsState()
+                defer { NSGraphicsContext.restoreGraphicsState() }
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+                context.scaleBy(x: 3, y: 3)
+                if white {
+                    renderer.drawSkinTextWhite("AAA", at: .zero, in: context)
+                } else {
+                    renderer.drawSkinText("AAA", at: .zero, in: context)
+                }
+            }
+            return out
+        }
+        func changed(white: Bool) throws -> Int {
+            let plain = try drawn(white: white, smooth: false)
+            XCTAssertTrue(plain.contains { $0 != 0 }, "the text drew")
+            return zip(plain, try drawn(white: white, smooth: true)).filter { $0 != $1 }.count
+        }
+        XCTAssertGreaterThan(try changed(white: false), 0, "green text is smoothed")
+        XCTAssertGreaterThan(try changed(white: true), 0, "and so is white")
     }
 
     func testARectPastTheImageIsNotMagnified() {

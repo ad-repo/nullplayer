@@ -51,6 +51,10 @@ class MainWindowController: NSWindowController, MainWindowProviding {
         mainView = MainWindowView(frame: NSRect(origin: .zero, size: Skin.mainWindowSize))
         mainView.controller = self
         window?.contentView = mainView
+        // The bottom-right corner band would otherwise take the free-scale grip for an edge resize.
+        (window as? ResizableWindow)?.excludesResize = { [weak mainView] point in
+            mainView?.isOnResizeGrip(windowPoint: point) ?? false
+        }
     }
     
     // MARK: - Public Methods

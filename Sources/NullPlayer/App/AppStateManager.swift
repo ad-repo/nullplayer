@@ -995,8 +995,9 @@ class AppStateManager {
                 NSLog("AppStateManager: Restored UI scale level: %@", scaleLevel.rawValue)
             }
             // A free scale goes on top of the level, before the sub-windows show, for the same
-            // reason; `setFreeUIScale` ignores it in a family without one.
-            if let savedFreeScale {
+            // reason; `setFreeUIScale` ignores it in a family without one. A mode switch during the
+            // delay drops it, as a switch drops a live one.
+            if let savedFreeScale, wm.uiMode == savedMode {
                 wm.setFreeUIScale(CGFloat(savedFreeScale), settle: true)
             }
             

@@ -965,6 +965,14 @@ class MainWindowView: NSView {
     }
     
     /// Get the original window size for hit testing (base skin dimensions)
+    /// Whether `windowPoint` (window coordinates) is on the free-scale grip where no control is:
+    /// `ResizableWindow` leaves a press there to this view (`excludesResize`), so the grip scales the
+    /// UI instead of stretching the window.
+    func isOnResizeGrip(windowPoint: NSPoint) -> Bool {
+        let point = convertToOriginalCoordinates(convert(windowPoint, from: nil))
+        return regionManager.hitTest(point: point, in: .main, windowSize: originalWindowSize) == .resizeGrip
+    }
+
     private var originalWindowSize: NSSize {
         return Skin.baseMainSize
     }
@@ -1794,6 +1802,13 @@ class MainWindowView: NSView {
         NSCursor.arrow.set()
     }
     
+    /// `ResizableWindow` sets the arrow before every move reaches the view; over the grip, where it
+    /// no longer edge-resizes, the cursor is the grip's.
+    override func mouseMoved(with event: NSEvent) {
+        guard isOnResizeGrip(windowPoint: event.locationInWindow) else { return super.mouseMoved(with: event) }
+        FreeScaleDrag.cursor.set()
+    }
+
     override func mouseEntered(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let cursor = regionManager.cursor(for: point, in: .main, windowSize: bounds.size)
