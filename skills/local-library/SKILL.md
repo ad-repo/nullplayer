@@ -258,7 +258,7 @@ of the library, the main thread included, for the whole pass on a slow network v
 `URL(string:)` accepts a bare path and returns a **schemeless, non-file** URL instead of nil, which
 silently disabled the legacy plain-path repair branch. The same defect hit every playlist loader —
 see `Playlist.resolveEntry`. A playlist entry's backslashes are read as path separators there, since Windows players write
-relative entries as `sub\track.m4a`; a "Not found" notice names the entry's resolved path.
+relative entries as `sub\track.m4a`, unless the literal path (with its `\`) exists; a "Not found" notice names the entry's resolved path.
 
 ## LocalFileDiscovery Utility
 
@@ -407,6 +407,10 @@ so `/private/tmp/x` reads `/tmp/x`) and its real path, which discovery stores in
 watch folder under `/private/tmp` or `/private/var` showed "0 items", and its rows read as orphans. Orphan cleanup and
 watch-folder removal both build a `WatchFolderRemovalPlan` (`orphans(…)` / `make(…)`) and drop it through
 `removeEntriesLocked`, so the four kinds are written once.
+
+The forms are resolved **outside** `dataQueue` (`realpath` blocks on an offline share): `withWatchFolderForms` takes the
+folder list, resolves each folder once, and runs the locked body only if the list is unchanged, retrying otherwise.
+Plan builders take the resolved folders as an argument; they never call `watchFolderForms` under the lock.
 
 ### Never call `dataQueue.sync` library methods from the main thread
 `MediaLibrary` serializes all mutable state on a private `dataQueue`, and an import scan holds that queue for *many seconds* (it does `dataQueue.sync` per 500-file batch). Any main-thread call into a `dataQueue.sync` method therefore blocks the UI with a beachball whenever a scan is running — and scans run exactly when the user has just added/rescanned a folder. The expensive offenders: `watchFolderSummaries()` (four full-array snapshots), `removalPlanForWatchFolder()`, `removeWatchFolder()`, and the bare `tracksSnapshot`/`moviesSnapshot`/`episodesSnapshot` copies. Dispatch these to `DispatchQueue.global(qos: .userInitiated)` (or compute them inside an existing `Task.detached`) and hop back to main only for UI updates. Reference: `WatchFolderManagerWindow.removeSelected()` / `.reload()` and `LibraryBrowserModel.buildLocalFolderItems()`. **Still on the main thread (lower-frequency paths, not yet hardened — tracked in #271):** `LibraryBrowserModel.loadLocalData()` and `confirmAndRestoreLibrary()` in `ContextMenuBuilder`.

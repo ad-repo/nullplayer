@@ -93,9 +93,9 @@ final class MediaLibraryStore {
 
     /// The folder `library.db` and its backups live in: Application Support, or under `swift test` a
     /// folder of the test process's own, so no test reads or writes the user's library (M145).
-    static let libraryDirectory: URL? = {
+    static let libraryDirectory: URL = {
         guard NSClassFromString("XCTestCase") != nil else {
-            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
                 .appendingPathComponent("NullPlayer", isDirectory: true)
         }
         let temp = FileManager.default.temporaryDirectory
@@ -110,10 +110,7 @@ final class MediaLibraryStore {
     }()
 
     func open() {
-        guard let dir = Self.libraryDirectory else {
-            NSLog("MediaLibraryStore: Cannot locate Application Support directory")
-            return
-        }
+        let dir = Self.libraryDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
         let dbPath = dir.appendingPathComponent("library.db").path

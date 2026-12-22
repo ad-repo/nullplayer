@@ -90,7 +90,7 @@ class MediaLibrary {
     
     private init() {
         // Create library directory
-        let libraryDir = MediaLibraryStore.libraryDirectory!
+        let libraryDir = MediaLibraryStore.libraryDirectory
         
         try? FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
         

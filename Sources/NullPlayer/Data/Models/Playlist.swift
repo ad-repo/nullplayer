@@ -55,8 +55,8 @@ extension Playlist {
     /// is not mistaken for a `c:` URL scheme.
     ///
     /// A path's backslashes are read as separators: Windows players (Winamp, foobar2000, MusicBee)
-    /// write relative entries as `sub\track.m4a`. A macOS filename may hold a `\`, but one named in
-    /// a playlist is far rarer than a playlist from Windows.
+    /// write relative entries as `sub\track.m4a`. A file literally named with a `\` on macOS still
+    /// resolves: the literal path wins when it exists.
     static func resolveEntry(_ entry: String, relativeTo directory: URL) -> URL? {
         let trimmed = entry.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return nil }
@@ -65,12 +65,16 @@ extension Playlist {
             return scheme == "file" ? URL(fileURLWithPath: parsed.path) : parsed
         }
 
-        let path = trimmed.replacingOccurrences(of: "\\", with: "/")
-        if path.hasPrefix("/") {
-            return URL(fileURLWithPath: path)
+        // `\` is a legal filename character on macOS: keep the literal path when that file exists, and
+        // read Windows separators as `/` otherwise.
+        func url(_ path: String) -> URL {
+            path.hasPrefix("/") ? URL(fileURLWithPath: path) : directory.appendingPathComponent(path).standardizedFileURL
         }
-
-        return directory.appendingPathComponent(path).standardizedFileURL
+        let literal = url(trimmed)
+        if trimmed.contains("\\"), FileManager.default.fileExists(atPath: literal.path) {
+            return literal
+        }
+        return url(trimmed.replacingOccurrences(of: "\\", with: "/"))
     }
 
     /// A playlist file's text. Windows players save `.m3u` and `.pls` as Windows-1252, so a file

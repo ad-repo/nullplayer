@@ -48,18 +48,34 @@ extension MediaLibrary {
     /// (overlap-safe with remaining watch folders).
     func removalPlanForWatchFolder(_ url: URL) -> WatchFolderRemovalPlan {
         let removedFolderPath = Self.normalizedPath(for: url)
-        return dataQueue.sync { removalPlanLocked(forFolderPath: removedFolderPath) }
+        return withWatchFolderForms { removalPlanLocked(forFolderPath: removedFolderPath, in: $0) }
+    }
+
+    /// The watch folders with their forms, resolved outside `dataQueue` (`watchFolderForms` touches the
+    /// filesystem). `forms[0]` is the normalized path. The body runs under the lock only if the folder list
+    /// is still the one resolved; otherwise the list is resolved again.
+    private func withWatchFolderForms<T>(_ body: ([(folder: URL, forms: [String])]) -> T) -> T {
+        while true {
+            let folders = watchFoldersSnapshot
+            let resolved = folders.map { (folder: $0, forms: Self.watchFolderForms($0)) }
+            let result: T? = dataQueue.sync {
+                guard watchFolders == folders else { return nil }
+                return body(resolved)
+            }
+            if let result { return result }
+        }
     }
 
     /// Caller must hold dataQueue.
-    private func removalPlanLocked(forFolderPath removedFolderPath: String) -> WatchFolderRemovalPlan {
+    private func removalPlanLocked(forFolderPath removedFolderPath: String,
+                                   in folders: [(folder: URL, forms: [String])]) -> WatchFolderRemovalPlan {
         // Match on url.path directly (resolved at scan time) — not normalizedPath() per entry,
         // which is an O(N) filesystem hit (~20s on a 60k-track library). Folder forms are per folder.
-        let removed = watchFolders.filter { Self.normalizedPath(for: $0) == removedFolderPath }
-        let remaining = watchFolders.filter { Self.normalizedPath(for: $0) != removedFolderPath }
+        let removed = folders.filter { $0.forms[0] == removedFolderPath }
+        let remaining = folders.filter { $0.forms[0] != removedFolderPath }
         return WatchFolderRemovalPlan.make(
-            removedFolderPaths: removed.isEmpty ? [removedFolderPath] : removed.flatMap(Self.watchFolderForms),
-            remainingFolderPaths: remaining.flatMap(Self.watchFolderForms),
+            removedFolderPaths: removed.isEmpty ? [removedFolderPath] : removed.flatMap(\.forms),
+            remainingFolderPaths: remaining.flatMap(\.forms),
             trackURLs: tracks.map(\.url),
             movieURLs: movies.map(\.url),
             episodeURLs: episodes.map(\.url),
@@ -68,9 +84,9 @@ extension MediaLibrary {
     }
 
     /// Entries under no watch folder, in either of its spellings. Caller must hold dataQueue.
-    private func orphanPlanLocked() -> WatchFolderRemovalPlan {
+    private func orphanPlanLocked(in folders: [(folder: URL, forms: [String])]) -> WatchFolderRemovalPlan {
         WatchFolderRemovalPlan.orphans(
-            watchFolderPaths: watchFolders.flatMap(Self.watchFolderForms),
+            watchFolderPaths: folders.flatMap(\.forms),
             trackURLs: tracks.map(\.url),
             movieURLs: movies.map(\.url),
             episodeURLs: episodes.map(\.url),
@@ -196,10 +212,8 @@ extension MediaLibrary {
         let normalized = Self.normalizedWatchFolderURL(url)
         let normalizedPath = Self.normalizedPath(for: normalized)
         var didAdd = false
-        dataQueue.sync {
-            let alreadyPresent = watchFolders.contains {
-                Self.normalizedPath(for: $0) == normalizedPath
-            }
+        withWatchFolderForms { folders in
+            let alreadyPresent = folders.contains { $0.forms[0] == normalizedPath }
             if !alreadyPresent {
                 watchFolders.append(normalized)
                 didAdd = true
@@ -231,19 +245,19 @@ extension MediaLibrary {
         var plan = WatchFolderRemovalPlan()
         var changedPlan: WatchFolderRemovalPlan?
 
-        dataQueue.sync {
-            guard watchFolders.contains(where: { Self.normalizedPath(for: $0) == removedFolderPath }) else {
+        withWatchFolderForms { folders in
+            guard folders.contains(where: { $0.forms[0] == removedFolderPath }) else {
                 return
             }
             if removeEntries {
-                plan = removalPlanLocked(forFolderPath: removedFolderPath)
+                plan = removalPlanLocked(forFolderPath: removedFolderPath, in: folders)
                 if let expected, plan != expected {
                     changedPlan = plan
                     return
                 }
             }
 
-            watchFolders.removeAll { Self.normalizedPath(for: $0) == removedFolderPath }
+            watchFolders = folders.filter { $0.forms[0] != removedFolderPath }.map(\.folder)
             didMutateWatchFolders = true
 
             guard removeEntries else { return }
@@ -270,7 +284,7 @@ extension MediaLibrary {
     /// "orphans" — typically left behind by an older buggy removal that deleted the
     /// watch folder but not its entries. Preview for `removeOrphanedEntries()`.
     func orphanedEntryCounts() -> (tracks: Int, movies: Int, episodes: Int, playlists: Int) {
-        dataQueue.sync { Self.counts(of: orphanPlanLocked()) }
+        withWatchFolderForms { Self.counts(of: orphanPlanLocked(in: $0)) }
     }
 
     /// Remove every library entry whose file is not inside any current watch folder.
@@ -278,8 +292,8 @@ extension MediaLibrary {
     /// removed. Files on disk are never touched.
     @discardableResult
     func removeOrphanedEntries() -> (tracks: Int, movies: Int, episodes: Int, playlists: Int) {
-        let plan = dataQueue.sync {
-            let plan = orphanPlanLocked()
+        let plan = withWatchFolderForms { folders in
+            let plan = orphanPlanLocked(in: folders)
             removeEntriesLocked(plan)
             return plan
         }
