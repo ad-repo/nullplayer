@@ -5301,6 +5301,8 @@ class WindowManager {
         // deck's transparent margin (`dockingFrame(of:)`; zero for every other family).
         let mainDockingFrame = dockingFrame(of: mainWindow)
         var nextY = mainDockingFrame.minY
+        // The right edge of the player and the visible windows stacked under it.
+        var columnMaxX = mainDockingFrame.maxX
         
         // EQ window - position below main window
         if let eqWindow = equalizerWindowController?.window {
@@ -5323,6 +5325,7 @@ class WindowManager {
                 )
                 eqWindow.setFrame(eqFrame, display: true, animate: false)
                 nextY = eqFrame.minY
+                columnMaxX = max(columnMaxX, eqFrame.maxX)
             } else {
                 eqWindow.setContentSize(eqAdjustedSize)
             }
@@ -5342,6 +5345,7 @@ class WindowManager {
                 let frame = NSRect(x: mainFrame.minX, y: nextY - size.height, width: size.width, height: size.height)
                 window.setFrame(frame, display: true, animate: false)
                 nextY = frame.minY
+                columnMaxX = max(columnMaxX, frame.maxX)
             } else {
                 window.setContentSize(size)
             }
@@ -5422,15 +5426,16 @@ class WindowManager {
         // window's visible edges (its docking frame; the full frame for every family but AIMP)
         let stackTopY = mainDockingFrame.maxY
         let stackHeight = stackTopY - nextY
-        // A side window whose own scale did not change, the player having shrunk alone, keeps its height.
-        let keepsSideHeight = family.shrinksSkinOnly && ratio == 1
-        func sideHeight(_ window: NSWindow) -> CGFloat { keepsSideHeight ? window.frame.height : stackHeight }
+        // When the player alone changed size, a side window keeps its height, and stands clear of the
+        // windows under the player, which may now be wider than it.
+        let onlyPlayerChanged = family.shrinksSkinOnly && ratio == 1
+        func sideHeight(_ window: NSWindow) -> CGFloat { onlyPlayerChanged ? window.frame.height : stackHeight }
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
             let newWidth = scaledSize(of: plexWindow).width
             let height = sideHeight(plexWindow)
             let plexFrame = NSRect(
-                x: mainDockingFrame.maxX,
+                x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX,
                 y: stackTopY - height,
                 width: newWidth,
                 height: height
