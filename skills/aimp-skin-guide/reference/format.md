@@ -185,8 +185,10 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
   `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame` (version 2:
   `Client`), `TOP`/`BTM` the playlist's `TopPanel`/`BottomPanel`, `ContainerN` a skin's own panel
-  (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`/`TCINFO` (tray),
-  `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
+  (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL` (picture
+  `TrayCtrl`; version 2: `[TC_PARENTS]` empty) is the Mini Player (`TrayControl`) and `TCINFO`
+  (`TrayInfo`; version 2: `INFO`) the strip 2 px over it (`TrayControlFlow`), as AIMP 5.40's
+  conversion of Azenis 2 writes them (#1170). `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
   `PlsTopDock`) are AIMP's windows. A panel clips what lies outside it.
 - **Layout.** Version 3: `MainLayout.xml` and `PlaylistLayout.xml`, sibling `<item Align Level
   Control>` elements with no root (`Control` a panel, `MainFrame`, `EqualizerFrame` or
@@ -201,7 +203,8 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   for unused objects. Version 2: `[SKIN_OBJS]` bounds, `[PARENTS]` (none for the equalizer's),
   `[SKIN_WIDTHS]` `<Object>_align`, `<Object>_HORIZONTAL`, `<Object>Digits` and the playlist's
   `Switch_*` colours, `[SKIN_FONTS]`, `[SKIN_TEXTALIGNS]`, `[SKIN_RECTS]` `<Panel>_TLC`/`_TRC`,
-  `[SKIN_VIRTUAL_OBJS]` (clones), `[TC_PARENTS]` (tray). Object names match AIMP 3's in any case;
+  `[SKIN_VIRTUAL_OBJS]` (clones), `[TC_PARENTS]` (tray). The list's body is `Switch_BK`, `Switch_SBK`
+  the selected row; a `Switch_BK` of -1 gives the body to `Switch_SBK` (Yellow v1.1; #1170). Object names match AIMP 3's in any case;
   AIMP 2's built-ins become AIMP 3.0's custom objects (`time`, `BRINFO`, `SRINFO`, `PlayerMode`,
   `Spectrum`, `seekbar`, `iTitle`/`iArtist`/`iAlbum`/`iGenre`; `ClassTextLabel;N` shows title,
   artist, album, year, genre for N 1–5, inferred from the labels' widths).

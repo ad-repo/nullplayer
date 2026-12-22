@@ -123,7 +123,7 @@ extension AIMPSkinAIMP3.Shape {
             return backed(screen)
         case .object(let key):
             guard aimpObject(key, thumb: thumb, orientation: object.orientation, into: &spec) else { return [] }
-            if ["infobar", "countlabel", "lengthlabel", "quicksearch", "dspbox"].contains(key) { spec.font = object.font }
+            if ["infobar", "trayrs", "countlabel", "lengthlabel", "quicksearch", "dspbox"].contains(key) { spec.font = object.font }
             // A quick search box with no picture of its own AIMP fills with its `Color` (Windows 7:
             // flat (235, 243, 250) over the "Поиск…" in the window's picture; Metro Evolution, Skumfuk
             // v1.3). One with a picture AIMP shows as it is (Aero Style, WMP Series, hm pure blue), and
@@ -162,6 +162,24 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .toggle
             spec.framesPerState = 3
             bind(action, "Action", "Action")
+        } else if let pin = Self.miniPlayerSwitches[key] {
+            // The Mini Player's own switches, lit by what they turn.
+            spec.type = .toggle
+            spec.framesPerState = 3
+            bind(AIMPFormRole.miniPlayerForm, pin, "Action")
+            bind(AIMPFormRole.miniPlayerForm, pin, "State")
+        } else if key == "trayroll" {
+            // The Mini Player's key back to the deck.
+            bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
+        } else if let pin = Self.miniPlayerLevels[key] {
+            // The Mini Player's level meters, the visualization menu on a right click.
+            spec.type = .gauge
+            spec.popupMenu = "pmDisplay"
+            bind("prvVisual", pin, "DisplayValue")
+        } else if key == "trayrs" {
+            // The Mini Player's running line: the playing file's line, as the player's `Infobar`
+            // shows, with no action of its own.
+            spec.type = .runningLine
         } else if let menu = Self.menus[key] {
             spec.popupMenu = menu
         } else if let provider = Self.sliders[key] ?? (key == "preamp" || key.hasPrefix("aimpslider") ? "prvEqualizer" : nil) {
@@ -212,11 +230,18 @@ extension AIMPSkinAIMP3.Shape {
         // search); help and sleep NullPlayer has not, so they come out dimmed (`AIMPSkinLayout.unavailable`).
         "aimpoptions": "acOptions", "filecopy": "acPlayableFileCopyFileToClipboard", "findbtn": "acSearchAdvanced",
         "helpbtn": "acHelp", "sleepbtn": "acOptionShutdown",
+        // The Mini Player's (AIMP 2's tray control), as AIMP 5.40's conversion of Azenis 2 binds them.
+        "trayplay": "acPlayerPlay", "traypause": "acPlayerPause", "traystop": "acPlayerStop",
+        "trayprev": "acPlayerPrevTrack", "traynext": "acPlayerNextTrack", "trayopen": "acMainOpenFiles", "trayopt": "acOptions",
     ]
     private static let switches = ["shuffle": "acPlayerShuffle", "repeat_": "acPlayerRepeat", "stayontop": "acMainStayOnTop",
-                                   "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch"]
+                                   "mutebtn": "acPlayerVolumeMute", "eqswitch": "acEqualizerSwitch",
+                                   "trayrep": "acPlayerRepeat", "trayrnd": "acPlayerShuffle"]
+    /// The Mini Player's switches of itself: on top, and its strip pinned open.
+    private static let miniPlayerSwitches = ["traysot": "StayOnTop", "traydhfi": "PinChildren"]
+    private static let miniPlayerLevels = ["traylc": "LevelL", "trayrc": "LevelR"]
     private static let sliders = ["volumebar": "prvVolume", "balanceslider": "prvBalance", "speedslider": "prvSpeed",
-                                  "temposlider": "prvTempo", "pitchslider": "prvPitch"]
+                                  "temposlider": "prvTempo", "pitchslider": "prvPitch", "trayvol": "prvVolume"]
     /// AIMP's sound-effect sliders: NullPlayer's effects (`AIMPSkinProvider.soundEffect`).
     private static let effects = Dictionary(uniqueKeysWithValues: SoundEffect.allCases.map { ($0.rawValue, $0.wireName) })
     private static let menus = ["menubtn": "pmMainMenu", "addbtn": "pmAdd", "delbtn": "pmDelete", "sortbtn": "pmSort",

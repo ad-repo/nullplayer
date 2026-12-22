@@ -7,6 +7,9 @@ extension AIMPSkinAIMP2 {
         "time": "ClassNumLabel;4", "brinfo": "ClassNumLabel;5", "srinfo": "ClassNumLabel;6",
         "playermode": "ClassStatusLabel;2", "spectrum": "ClassSpectrum", "seekbar": "ClassSeekBar",
         "ititle": "ClassTextLabel;1", "iartist": "ClassTextLabel;2", "ialbum": "ClassTextLabel;3", "igenre": "ClassTextLabel;5",
+        // The Mini Player's, as AIMP 5.40's conversion of Azenis 2 makes them.
+        "traytime": "ClassNumLabel;4", "traykbps": "ClassNumLabel;5", "traykhz": "ClassNumLabel;6",
+        "traystatus": "ClassStatusLabel;2", "trayseek": "ClassSeekBar",
     ]
     /// The equalizer panel's own names for sliders the player has too.
     private static let aliases = [("balance", "BalanceSlider"), ("speed", "SpeedSlider")]
@@ -141,6 +144,9 @@ extension AIMPSkinAIMP2 {
         case "eq": return "MainEquaFrame"
         case "top": return "TopPanel"
         case "btm": return "BottomPanel"
+        // The Mini Player (`TrayControl`) and the strip over it (`TrayControlFlow`).
+        case "tcctrl": return AIMPSkinAIMP2.miniPlayerPanel
+        case "tcinfo": return AIMPSkinAIMP2.miniPlayerInfoPanel
         case let container where container.hasPrefix("container"): return panel
         default: return nil
         }
@@ -160,14 +166,16 @@ extension AIMPSkinAIMP2 {
         }
     }
 
-    /// Version 2: bounds in `[SKIN_OBJS]`, the rest in sections of their own.
+    /// Version 2: bounds in `[SKIN_OBJS]`, the rest in sections of their own. A tray object's panel
+    /// is in `[TC_PARENTS]`: `INFO` the strip over the Mini Player, none the Mini Player itself.
     func version2Objects() -> [Placed] {
-        let tray = Set((ini["TC_PARENTS"]?.lines ?? []).map { $0.key.lowercased() })
+        let tray = Dictionary((ini["TC_PARENTS"]?.lines ?? []).map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
         return (ini["SKIN_OBJS"]?.lines ?? []).compactMap { name, value in
             let key = name.lowercased()
             let bounds = AIMPNode.numbers(value)
-            guard bounds.count == 4, !tray.contains(key), !Self.playlistParts.contains(key), !key.hasPrefix("qfi"),
-                  let item = Self.item(ofPanel: ini["PARENTS", key] ?? "EQ") else { return nil }
+            let panel = tray[key].map { $0.caseInsensitiveCompare("INFO") == .orderedSame ? "TCINFO" : "TCCTRL" } ?? ini["PARENTS", key] ?? "EQ"
+            guard bounds.count == 4, !Self.playlistParts.contains(key), !key.hasPrefix("qfi"),
+                  let item = Self.item(ofPanel: panel) else { return nil }
             var settings: [String: String] = [:]
             settings["font"] = ini["SKIN_FONTS", key]
             settings["textalign"] = ini["SKIN_TEXTALIGNS", key]
@@ -263,9 +271,11 @@ extension AIMPSkinAIMP2 {
                             minimumSize: least == .zero ? nil : least)
         }
         let switchOf = { (key: String) in ini["SKIN_WIDTHS", "switch_" + key] }
-        // The list's body is `Switch_SBK`, not `Switch_BK` (-1, a system white AIMP 5.40 does not paint);
-        // `BK` keeps `Switch_BK` only where a skin has no `Switch_SBK`.
-        let body = switchOf("SBK") ?? switchOf("BK")
+        // The list's body is `Switch_BK`, and `Switch_SBK` the selected row (AIMP 5.40 on Azenis 2:
+        // 0x282A2D under a blue selection). A `Switch_BK` of -1, a system colour AIMP 5.40 does not
+        // paint, gives the body to `Switch_SBK` (Yellow v1.1's 0x282828, Dark night v1.0.1's 0x696969).
+        let paintsBK: Bool = switchOf("BK").flatMap { Int64($0) }.map { $0 >= 0 } ?? false
+        let body: String? = paintsBK ? switchOf("BK") : (switchOf("SBK") ?? switchOf("BK"))
         var playlist: [String: String] = [:]
         for (key, value) in [("Nrm", switchOf("Nrm")), ("Act", switchOf("Act")), ("Sel", switchOf("Sel")),
                              ("BK", body), ("ABK", switchOf("ABK")), ("SBK", switchOf("SBK"))] {

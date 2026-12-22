@@ -8,9 +8,10 @@ import Foundation
 /// - **Panels.** An object's parent is a panel: `MAIN` the player (`MainClient` over the second
 ///   of `BottomDock`'s two stacked states, the one docked to the playlist), `EQ` the equalizer
 ///   (`MainEquaFrame`; version 2's `Client`), `TOP` and `BTM` the playlist's `TopPanel` and
-///   `BottomPanel`, `ContainerN` a skin's own panel. The tray control (`TCCTRL`, `TCINFO`), quick
-///   file info (`QFIClient`) and the detached playlist's title bar (`PlaylistFrame`, over
-///   `PlsTopDock`) are AIMP's windows and are left out.
+///   `BottomPanel`, `ContainerN` a skin's own panel. The tray control is the Mini Player
+///   (`TCCTRL`, its picture `TrayCtrl`) and the strip over it (`TCINFO`, `TrayInfo`). Quick file
+///   info (`QFIClient`) and the detached playlist's title bar (`PlaylistFrame`, over `PlsTopDock`)
+///   are AIMP's windows and are left out.
 /// - **Layout.** Version 3 has `MainLayout.xml` and `PlaylistLayout.xml`: sibling `<item Align
 ///   Level Control>` elements, the `Control` a panel; the playlist frame holds the playlist
 ///   layout inside `PlsLeftBar`, `PlsRightBar` and `PlsBottomBar`. Version 2 has none: the
@@ -52,6 +53,9 @@ struct AIMPSkinAIMP2 {
             var stem = String(file.dropLast(4))
             if isVersion2, stem.hasSuffix("_skin") { stem = String(stem.dropLast(5)) }
             if isVersion2, stem == "client" { stem = "mainequaframe" }
+            // The tray control's pictures, by its panels' names (`[Parents]` `TCCTRL`, `TCINFO`).
+            if stem == "trayctrl" { stem = "tcctrl" }
+            if stem == "trayinfo" { stem = "tcinfo" }
             return stem
         }
         var renamed: [String: AIMPSkinImage] = [:]
@@ -97,6 +101,10 @@ struct AIMPSkinAIMP2 {
     /// say and AIMP 2's own band is not known; 4 px is assumed.
     static let sizingEdge = "4"
     static let equalizerWindow = "EquaForm"
+    /// The tray control's panels, items of the Mini Player's two forms.
+    static let miniPlayerPanel = "TCCTRL", miniPlayerInfoPanel = "TCINFO"
+    /// The strip over the Mini Player, as AIMP 5.40's conversion of Azenis 2 places it: 2 px over it.
+    static let miniPlayerInfo = "TrayControlFlow"
 
     /// The main form's index, the equalizer window beside it when the layout leaves it out, and the
     /// pictures as the forms lay them out.
@@ -119,6 +127,23 @@ struct AIMPSkinAIMP2 {
             let equalizer = shape.form([Layout(name: "MainEquaFrame")], sizingEdge: settings.sizingEdge)
             companions.append((AIMPSkin.Companion(name: Self.equalizerWindow, title: "Equalizer", initiallyVisible: false, role: .other,
                                                   placement: .right), equalizer.root))
+        }
+        // The tray control is AIMP 5.40's Mini Player (`TrayControl`, with no master, hidden until the
+        // deck is minimized) and the strip shown over it (`TrayControlFlow`), as its conversion of
+        // Azenis 2 writes them.
+        if images[Self.miniPlayerPanel.lowercased() + ".img"] != nil {
+            var mini = AIMPSkin.Companion(name: AIMPFormRole.miniPlayerForm, title: AIMPFormRole.title(ofForm: AIMPFormRole.miniPlayerForm, role: .other),
+                                          initiallyVisible: false, role: .other)
+            mini.master = nil
+            companions.append((mini, shape.form([Layout(name: Self.miniPlayerPanel)], sizingEdge: nil).root))
+            if images[Self.miniPlayerInfoPanel.lowercased() + ".img"] != nil {
+                // Visible as a form, as an `.acs5` skin's children are: it shows while the Mini Player
+                // does and the pointer is over them or `PinChildren` pins it.
+                var info = AIMPSkin.Companion(name: Self.miniPlayerInfo, title: Self.miniPlayerInfo, initiallyVisible: true, role: .other)
+                info.master = AIMPFormRole.miniPlayerForm
+                info.declaredPlacement = .init(side: .above, margins: .init(left: 0, top: -2, right: 0, bottom: -2))
+                companions.append((info, shape.form([Layout(name: Self.miniPlayerInfoPanel)], sizingEdge: nil).root))
+            }
         }
         let index = AIMPSkinAIMP3.Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)
         return (index, companions.map(\.companion), images)
