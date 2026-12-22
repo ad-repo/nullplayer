@@ -43,7 +43,7 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
          scripts: WinampModernScriptRuntime,
          componentHost: WinampModernComponentHost,
          skinScale: @escaping () -> CGFloat,
-         playerWidth: @escaping () -> CGFloat? = { nil },
+         playerWidth: @escaping () -> CGFloat?,
          classicFallback: @escaping (WinampModernHostedWindowID, Bool) -> Void,
          instanceWillStartScripts: @escaping (MaterializedWindow) -> Void = { _ in },
          instanceWillTeardown: @escaping (MaterializedWindow) -> Void = { _ in },

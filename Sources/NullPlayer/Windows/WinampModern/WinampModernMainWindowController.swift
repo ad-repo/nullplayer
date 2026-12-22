@@ -2191,8 +2191,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         }
         scripts.hooks.uiScaleQuery = { [weak self] id in
             guard let self else { return 1 }
-            let view = id.flatMap { self.containerWindow(forID: $0) }?.contentView as? WinampModernMainView
-            return view?.skinScale ?? skinScale
+            // By id, not by window: a hosted window's scripts ask while it is still being built.
+            return id.flatMap(Self.matchingHostedWindowID) == nil ? skinScale : hostedWindowScale
         }
         // `System.getMonitorWidth/Height()` describe the display the skin is actually occupying,
         // including during startup before its borderless window becomes the application's main
@@ -2518,7 +2518,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
 
     func applyUIScale(_ scale: CGFloat) {
         let newScale = max(0.1, scale)
-        let changed = newScale != skinScale
+        let previousScales = viewsByContainer.mapValues(\.skinScale)
         skinScale = newScale
         skinView?.skinScale = skinScale
         if let size = skinView?.scaledCanvasSize { resizeWindow(to: size, reason: "uiScale=\(skinScale)") }
@@ -2532,8 +2532,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         hostedWindowMaterializer?.applySkinScale(hostedWindowScale)
         applyLayoutConstraints()
         skinView?.needsDisplay = true
-        guard changed else { return }
-        for view in viewsByContainer.values { view.dispatchScaleChanged(to: view.skinScale) }
+        // Below 100% a hosted window keeps its scale, and has no change to hear about.
+        for (id, view) in viewsByContainer where view.skinScale != previousScales[id] {
+            view.dispatchScaleChanged(to: view.skinScale)
+        }
     }
 
     private func resizeWindow(to size: NSSize, reason: String = "skin") {
