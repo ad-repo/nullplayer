@@ -252,13 +252,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
     Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
     controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
-163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
-    CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
-    `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;
-    `syncDeckWithMiniPlayer` then hides the deck, and the materializer makes no window for a docked form,
-    so nothing shows until the deck is restored. **Done when** a skin that docks `TrayControl` is found
-    and its menu item shows the Mini Player docked with the deck up (or the item is not offered), or
-    `showsMiniPlayer` requires an undocked form and the menu leaves a docked one out.
 
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
@@ -296,8 +289,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     **Done when** strikeout follows the resolved resource, a locally declared `Style` still winning.
 121. **A form above or below the deck takes the deck's width** (left by A99, 2026-12-13): a synthetic
     form with `Placement` 3 under Arctur's 874-px deck opens 846x169 in AIMP 5.40 (the deck's width
-    less the placement's side margins); NullPlayer opens it at its own width. No corpus skin seen to
-    need it. **Done when** a corpus case is found and matched.
+    less the placement's side margins); NullPlayer opens it at its own width. A corpus case, not yet
+    measured in AIMP (2026-12-22, #1157): AimpModern's Mini Player bar `TrayControlFlow` (`Placement` 1,
+    margins `0,-2,0,-2`) opens 401x25, its texture's size, over its 596x25 Mini Player, where the skin's
+    catalog screenshot shows it as wide as the Mini Player. Of the 209 skins with both forms sized, 201
+    bars differ from their Mini Player's width (Ora Mulih v2.5's 413 under 860, Elabore's 150 under 310),
+    so whether a Mini Player's child takes its width waits on AIMP 5.40 under Wine. **Done when** a
+    corpus case is found and matched.
 43. **Fixed page under a shared row client** (CodeRabbit round 9): `AIMPSkinWindowMeasure.fixedWidth(of:)`
     returns a fixed tab page's width (Bento's basic view) without checking for a shared row client
     above the page; a row form with two clients, one holding such a page, would be held to the

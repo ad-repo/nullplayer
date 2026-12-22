@@ -105,6 +105,13 @@ extension AIMPSkinPolicy {
     static func isPicture(_ image: AIMPSkinImage) -> Bool {
         image.hasPixels && image.frameSize.width >= pictureSide && image.frameSize.height >= pictureSide
     }
+
+    /// Whether `image` is a bar a window with no picture is sized by: a picture's side one way, more
+    /// than a 1-px tile the other (AimpModern's 596x25 Mini Player).
+    static func isBar(_ image: AIMPSkinImage) -> Bool {
+        let size = image.frameSize
+        return image.hasPixels && max(size.width, size.height) >= pictureSide && min(size.width, size.height) > 1
+    }
 }
 
 /// The stable `AM####` codes. Meaning is fixed once written; wording may improve.

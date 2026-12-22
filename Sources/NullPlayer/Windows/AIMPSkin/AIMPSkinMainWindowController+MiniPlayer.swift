@@ -37,9 +37,12 @@ extension AIMPSkinMainWindowController {
         }
     }
 
-    /// Whether `runtime`'s skin has a Mini Player drawing something and its state has it shown.
+    /// Whether `runtime`'s skin has a Mini Player drawing something, in a window of its own, and its
+    /// state has it shown: one docked in the deck shows with it (row 163).
     private func showsMiniPlayer(_ runtime: AIMPSkinRuntime) -> Bool {
-        runtime.skin.miniPlayer.map { runtime.flow.isVisible($0.name) && forms.hasContent($0.name) } ?? false
+        runtime.skin.miniPlayer.map {
+            runtime.flow.isVisible($0.name) && !runtime.flow.isDocked($0.name) && forms.hasContent($0.name)
+        } ?? false
     }
 
     /// A window shown while the Mini Player holds it (the Windows menu, the video's own toggle) is no

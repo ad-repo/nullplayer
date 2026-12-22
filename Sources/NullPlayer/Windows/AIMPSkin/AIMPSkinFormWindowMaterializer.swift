@@ -165,6 +165,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             if let form, flow.skin.isMiniPlayerChild(name), let master = windows[mini]?.window {
                 windows[name]?.hasBeenPlaced = true
                 place(window, as: form, besideMiniPlayer: master, scale: view.uiScale)
+            } else if name == mini {
+                windows[name]?.hasBeenPlaced = true
+                placeMiniPlayer(window, inPlaceOf: deck)
             } else if let offset {
                 windows[name]?.dockedOffset = nil
                 windows[name]?.hasBeenPlaced = true
@@ -297,7 +300,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// Keeps where the form's window stands as the user's place: its canvas from the deck's canvas,
     /// in skin pixels, so it reopens there at any UI scale.
     private func recordPlace(of name: String) {
-        guard let deck = deckWindow, let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return }
+        guard name != AIMPFormRole.miniPlayerForm, let deck = deckWindow, let window = windows[name]?.window, let scale = views[name]?.uiScale, scale > 0 else { return }
         let canvas = Self.canvasTopLeft(of: window), deckCanvas = Self.canvasTopLeft(of: deck)
         records?.setOffset(CGPoint(x: (canvas.x - deckCanvas.x) / scale, y: (canvas.y - deckCanvas.y) / scale), window: name)
     }
@@ -376,8 +379,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     /// The window's one placement: where the user last left it beside the deck; else where the skin opens it beside
     /// the deck (`clearOf` keeps it wholly on the deck's screen and off the skin's other windows,
-    /// unless the skin lets it past the screen's edge), the Mini Player in the screen's bottom-right
-    /// corner, by the tray, as AIMP 5.40 opens Red House's. Last, a window out of reach is moved onto
+    /// unless the skin lets it past the screen's edge). Last, a window out of reach is moved onto
     /// a screen. The user's places and a skin's margins are canvas on canvas, as AIMP's windows are
     /// canvases (`AIMPSkinMainView.canvasTopLeft`); the skin's other places are by the windows'
     /// visible edges (`WindowManager.dockingFrame(of:)`), as they dock: beside the deck is touching it.
@@ -388,10 +390,6 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         var origin: NSPoint
         if let offset = records?.offset(window: form.name) {
             origin = Self.origin(of: window, showing: view, at: offset, from: deckCanvas)
-        } else if form.name == AIMPFormRole.miniPlayerForm, let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
-            let size = manager.dockingFrame(of: window).size
-            let frame = NSRect(x: screen.maxX - size.width, y: screen.minY, width: size.width, height: size.height)
-            origin = DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin
         } else {
             let deckFrame = manager.dockingFrame(of: deck)
             var frame = manager.dockingFrame(of: window)
@@ -418,6 +416,20 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
+    }
+
+    /// The Mini Player opens where the deck stood, its visible top-left corner on the deck's, each time
+    /// it shows; the user moves it from there, and its place is not kept (the maintainer's call, #1163:
+    /// AIMP 5.40 opens Red House's in the screen's bottom-right corner, by the tray).
+    private func placeMiniPlayer(_ window: NSWindow, inPlaceOf deck: NSWindow) {
+        let manager = WindowManager.shared
+        let deckFrame = manager.dockingFrame(of: deck)
+        var frame = manager.dockingFrame(of: window)
+        frame.origin = NSPoint(x: deckFrame.minX, y: deckFrame.maxY - frame.height)
+        manager.withProgrammaticWindowFrameChange {
+            window.setFrameOrigin(DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin)
+            if let rescued = manager.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
+        }
     }
 
     /// A child of the Mini Player opens beside it as `Schema.xml` declares (Red House's floating bar on
@@ -501,9 +513,11 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// The forms that draw anything, checked while shown, for the context menu (AIMP lists them in
     /// its own), whether or not their window was ever made; choosing one shows or hides it.
     func menuItems(_ flow: AIMPSkinDataflow, toggle: @escaping (String, Bool) -> Void) -> [NSMenuItem] {
-        // The Mini Player's children show with it, not by the menu.
+        // The Mini Player's children show with it, not by the menu; a Mini Player docked in the deck
+        // shows with the deck, which it would hide (`syncDeckWithMiniPlayer`, row 163).
         flow.skin.companions.compactMap { form in
-            guard form.name == AIMPFormRole.miniPlayerForm || form.master == AIMPFormRole.mainForm, views[form.name]?.hasContent == true else { return nil }
+            let miniPlayer = form.name == AIMPFormRole.miniPlayerForm && !flow.isDocked(form.name)
+            guard miniPlayer || form.master == AIMPFormRole.mainForm, views[form.name]?.hasContent == true else { return nil }
             let visible = flow.isVisible(form.name)
             let item = ClosureMenuItem(title: form.title) { toggle(form.name, !visible) }
             item.state = visible ? .on : .off

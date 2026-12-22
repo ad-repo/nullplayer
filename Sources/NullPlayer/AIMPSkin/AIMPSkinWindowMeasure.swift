@@ -39,6 +39,13 @@ extension AIMPSkinRenderer {
             for docked in [docking.leastWindowSize(root), everyPage.leastWindowSize(root)]
             where docked.width >= AIMPSkinPolicy.leastWindowSide && docked.height >= AIMPSkinPolicy.leastWindowSide { return docked }
         }
+        // No picture and no minimum: the first bar the window is drawn on sizes it (AimpModern's
+        // 596x25 Mini Player, which opened at the unskinned 360x96, its art stretched down it, #1157).
+        if search.measured == nil {
+            let bars = NaturalSize(skin: skin, layout: docking, takesBars: true)
+            search = bars.search(root, revealing: false)
+            if search.measured == nil { search = bars.search(root, revealing: true) }
+        }
         guard var size = search.measured else { return nil }
         // The main form opens at what its parts add up to as docked (`AIMPSkinLayout.openingSize`):
         // AIMP 5.40 opens UrbanStyle at 628×665, its side panel beside its deck, where its 210-px
@@ -356,8 +363,11 @@ extension AIMPSkinRenderer {
             var found: [Key: Found] = [:]
         }
 
-        init(skin: AIMPSkin, layout: AIMPSkinLayout) {
-            (self.skin, self.layout) = (skin, layout)
+        /// A bar counts as a picture too (`AIMPSkinPolicy.isBar`): only where nothing else sizes the window.
+        let takesBars: Bool
+
+        init(skin: AIMPSkin, layout: AIMPSkinLayout, takesBars: Bool = false) {
+            (self.skin, self.layout, self.takesBars) = (skin, layout, takesBars)
         }
 
         /// What a search found: the size, when it met a picture (or a row of parts beside each
@@ -403,7 +413,7 @@ extension AIMPSkinRenderer {
             func grown(_ size: CGSize) -> CGSize {
                 CGSize(width: max(size.width + inset.width, floor.width), height: max(size.height + inset.height, floor.height))
             }
-            if item.isItem, let image = skin.image(item.texture), AIMPSkinPolicy.isPicture(image) {
+            if item.isItem, let image = skin.image(item.texture), AIMPSkinPolicy.isPicture(image) || takesBars && AIMPSkinPolicy.isBar(image) {
                 found.size = grown(image.frameSize)
                 found.pictured = true
                 return found

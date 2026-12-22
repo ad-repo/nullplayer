@@ -36,7 +36,9 @@
   AIMP's own converted copies of an older skin says to import the original skin instead. Tab rows over
   a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
   Playlist and Music Library tabs), DEFIX Hi-End's colour swatches show their colours,
-  and search boxes with no picture of their own are filled with their colour.
+  and search boxes with no picture of their own are filled with their colour. AimpModern's Mini
+  Player opens at its own size, no longer stretched, and every Mini Player opens where the player
+  stood (#1157, #1163).
 
 ### Local Library
 
