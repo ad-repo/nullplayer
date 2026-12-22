@@ -8,7 +8,10 @@
   waveform or seek thumb, and Golden Lady's cover art and visualization show while a track plays;
   AIMPshield's material plates, the gloss and frames of AIMP 3 skins' cover art, running lines that
   fade at their ends and search hints in a skin's theme colour are drawn; DEFIX Hi-End's colour
-  picker picks the colour under the pointer (#1144).
+  picker picks the colour under the pointer (#1144). Euphoria Lux Compact opens at its full width
+  with its running line and time; windows snapped beside a deck that widens or narrows follow its
+  edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
+  (#1146).
 
 ## 1.0.0
 
