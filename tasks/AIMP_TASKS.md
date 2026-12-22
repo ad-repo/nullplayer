@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **187**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **189**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,8 +13,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 20, 23, 27, 57,
-  96, 100, 104, 114, 115, 124, 132, 143, 144, 161, 177. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 57, 104,
+  115, 124, 132, 161. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -84,33 +84,36 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
+187. **A search box's `Color` is not drawn** (found closing row 177 as A157, 2026-12-21). No
+    `SearchEdit` fills with its `Color` (753 boxes declare one: 541 resources, 133 opaque numbers, 79
+    clear). AIMP 5.40 fills Equinox's navy (`Blue_100_30`) and Koyna RN's; it does not fill Arc's,
+    GOM Audio 7.10's or Luminescence AIO's (`Color` `0`) or Tristania_AIO's, UrbanStyle's and for granny
+    V22's, whose texture shows through. Filling every box with it was tried in two readings: as a
+    Delphi colour it blackened the `0` boxes, as ARGB it still filled Tristania's, UrbanStyle's and
+    for granny's opaque (corpus sweeps against the 2026-12-11 pairing). What decides whether AIMP fills
+    a box is not found. **Done when** a rule is found that fills Equinox's and Koyna's boxes and leaves
+    the others' texture, checked against their AIMP 5.40 captures.
+188. **DEFIX Hi-End's colour swatches are black at rest** (found closing row 144 as A159,
+    2026-12-21). In its Skin settings ▸ Manual setting ▸ Elements color, AIMP 5.40 shows the five
+    swatches (`Panel37`, `Panel41`, `Panel43`, `Panel44`, `Panel45`) in their `Color` (teal,
+    `0xFF006464` and others, written as a nested `Value`); NullPlayer draws them black until a
+    click on the picker sets one (`Set('Color')`, which shows). Not traced. **Done when** the
+    swatches show their colours on opening, as AIMP 5.40's do.
+
 2. **The skin's own info and lyrics frames**: they open NullPlayer's windows. Measured (forms never
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
    browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
-143. **`CoverFrame` on classes other than cover art, visualizations and panels is not drawn** (left
-    by PR #1032, 2026-12-17). 727 controls in 154 of the 788 installed skins name one ≥ 1: 522 text
-    displays, 147 running lines, 41 buttons, and a few spectrograms, waveform displays, gauges,
-    digit displays and sliders. NullPlayer draws only the frame the control shows, so a gloss or
-    frame meant over its text or value is missing. What AIMP 5.40 draws for each class (over the
-    text? over a button's pressed frame?) is not measured. **Done when** AIMP 5.40 is captured for a
-    text display, a running line and a button with a `CoverFrame`, and NullPlayer draws each the same.
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
     site; their key still opens NullPlayer's equalizer. **Done when** the key shows the skin's docked
     equalizer, as AIMP 5.40 does.
-96. **`prvPlayerState.Action` as a `Visibility` reads 0** (20 skins (53), left from A63). Golden Lady
-    v1.0 shows its cover art and visualization displays while it is non-zero, AimpModern its tray
-    seek bar; Akai GX-635D pins it to 0 by `Expression`. The 797-skin pairing (playing, no cover
-    art, visualization off) shows no difference on Golden Lady, so what AIMP 5.40 reads there is
-    unmeasured. **Done when** a skin gated by it is captured in AIMP 5.40 stopped and playing a
-    track with cover art, and NullPlayer reads the pin as AIMP does.
 11. **Counter scripts at load:** a `ScriptableOperatorCounter`'s script runs only when its input
     moves, so the state it sets up for position 0 is never set (LX-tix's `DownPanelView` hides its
     second info panel at 0; both now show side by side). AIMP runs it as the skin loads. One rule
-    for what runs as a skin loads covers this, 45, 23 and 9; gate each variant on the same skin set.
+    for what runs as a skin loads covers this, 45 and 9; gate each variant on the same skin set.
 45. **Unsquareable opens light, in its small view, on its playlist page** (live pass 2026-11-30;
     AIMP 5.40 under Wine, fresh skin state): AIMP opens it on `ChangeViewGroup`'s page 0 (the
     "playing now" page, `LayoutContainer54`, saved hidden, `AlignmentLevel` 0), dark, and its page 1
@@ -145,17 +148,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     and ALFA Evolution: AIMP 5.40 opens their equalizer window as a 10-19 px strip, NullPlayer at its
     full layout (54-138 px); something in their `EqFrame.xml` starts hidden. **Done when** the part
     that starts hidden is found and NullPlayer opens each at AIMP's height.
-114. **Empty cover slots A86's rule leaves wrong** (2026-12-13). With no artwork:
-    AIMPshield's slot shows, in AIMP 5.40, an olive plate with a small logo and no PRESS arrow,
-    neither its frame 0 (a black plate with PRESS) nor the silver plate drawn before. Traced
-    2026-12-13 to the skin's own keys over the slot, not the cover: `colormain`, `decalm`, `glassm`
-    and `sharpm`, each four frames a position of its counter (28, 64, 48, 24 frames; modules 7, 16,
-    12, 6). AIMP draws each at frame 4 × its `PositionDefault` (colormain 12, a white shield; decalm
-    20, the olive camouflage and logo), the layers making its plate; NullPlayer reads them as a frame
-    a position (`AIMPSkinLayout+Controls`, "AIMPshield's material overlays") and draws none. AyonPlayerBlack's
-    "Album Art" card carries a gloss arc in AIMP that NullPlayer's opaque frame 0 now covers (at most
-    23 levels); Comfortable New AIO frames its triangle in a dark vignette box NullPlayer does not
-    draw. **Done when** each is traced to the skin's own pictures or to AIMP's.
 26. **A skin's play state does not follow video playback** (K52). Real, small. **Done when** a
     skin's play/pause state and time follow a video playing in NullPlayer's video window.
 57. **Windows docked to the right of a main form that changes width** (#879 review, 2026-12-03). A
@@ -235,13 +227,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     (Bliss Dark SMod's and Green meadow's 1 px was their split view's splitter, settled
     2026-12-16.) **Done when** A4's least is 428x516 and `testAnAutoHidePartAndASplitterSetTheLeastSize`
     updated.
-144. **DEFIX Hi-End's colour picker passes `HSLToColor` a hue of 0–1** (left by PR #1032, 2026-12-17).
-    `ElCOLORPICKER` calls the built-in `HSLToColor(X / (ActualWidth - 1), 1, …)`; NullPlayer maps
-    `HSLToColor` onto `HSVToColorA` (`AIMPSkinScript+Builtins`), which reads hue as 0–360 and the
-    third argument as a value, not a lightness: the picker's colours likely differ from AIMP's (not
-    captured). Himera, Retrix and
-    Retrix2 define their own `HSLToColor` in-script and are not affected. **Done when** AIMP 5.40's
-    built-in `HSLToColor` is measured (hue range, lightness) on DEFIX's picker and NullPlayer matches it.
 61. **A library window's group pane and search box show the window's border texture** (Sento EQ
     fix, 2026-12-07). In the probe's render of FLAT DARK v2.1.2's `LibraryFrame`, nothing fills the
     group-tree pane or its search box, so the window texture shows through: black before, accent
@@ -303,14 +288,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
-177. **Bliss_AIO's search hint: unknown whether AIMP draws a resource-valued `HintTextColor`**
-    (found closing row 46 as A132, #1073; 2026-12-19). Its `pfeSearch` `SearchEdit` takes `HintTextColor` from
-    `Skin.pfeSearch.HintTextColor`, a `TACLResourceColor` whose Light and Dark values are opaque
-    (`Schema.xml`). `AIMPSkinSearchHint` reads only an ARGB value, so NullPlayer draws no hint there. The
-    2026-12-11 pairing's Bliss_AIO capture shows the Now Playing tab, with no search box. **Next:** capture
-    AIMP 5.40 on Bliss_AIO with the playlist's empty search box showing (Wine shot list). **Done when**
-    NullPlayer matches that capture: either it resolves the resource before the transparency check and
-    draws the hint, or it keeps drawing none.
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
     #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
     gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
@@ -332,13 +309,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
     sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
     turns Qodux purple where AIMP draws it green, so some skin relies on case today).
-20. **Unfocused list selection in AIMP mode:** the embedded library dims its selection while its
-    window is not key, upstream's rule for every family but `.wal` (`UnfocusedSelection`). Whether
-    AIMP 5.40 greys an unfocused selection is not yet checked under Wine; if it does not, `.aimp`
-    joins `.winampModern` there.
-23. **Unverified under Wine** (CodeRabbit #6 round 2, not applied): a scripted counter's first run
-    reading its default through `Module` (D12, turns Technics' amplifier knobs) and a follower
-    animator showing its leader's own frame (D22, Sharp GF-777's antenna).
 115. **Span pictures in shorter rects, and tiled ones** (left by A83, 2026-12-13). On a synthetic skin
     (`scripts/aimp_test_skin.py`, `draw` flags 0) AIMP 5.40 tiles a tile-filled picture with spans at
     its own size, spans unused, and draws a span picture in a rect shorter than it at its own size
@@ -376,14 +346,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 145. **A drag released before its handler answers can be lost** (K47; split from row 26,
     2026-12-18). Real, small; no corpus skin seen to lose one. **Done when** a release that lands
     before the handler answers is still delivered, checked with a test.
-100. **`Length` of a sparse array reads short** (the tone-control sweep, 2026-12-12). The script
-    engine counts an array's set elements (`AIMPSkinScript+Builtins.swift`, `.length`), so an array
-    declared `array[0..9]` with only some slots written reads its written count, where AIMP 5.40
-    reads the declared bounds (unverified). Sirius-REM-228S fills every slot before it reads, so
-    the sweep's 53 skins are unaffected; no corpus script is known to read a sparse array.
-    **Done when** AIMP 5.40's `Length` of a part-filled array is measured under Wine and the engine
-    keeps the declared bounds if AIMP reads them, or the row closes if a grep of the dumped
-    corpus scripts finds no `Length` read of an array before every slot is set.
 117. **Strikeout ignores a repointed font resource** (PR #1011 review, 2026-12-13). A control that
     inherits a font keeps that font's strikeout when a script repoints the resource to one with or
     without `fsStrikeOut` (`AIMPSkinFont.resolved(in:links:)`). No corpus skin is known to do it.
