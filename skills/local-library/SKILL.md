@@ -93,6 +93,8 @@ active filter.
 `id`, `url` (UNIQUE), `title`, `show_title`, `season_number`, `episode_number`, `duration`, `file_size`, `date_added`, `scan_file_size`, `scan_mod_date`.
 Index: `idx_episodes_show (show_title, season_number)`.
 
+A file is one kind of video. `upsertMovie`/`upsertEpisode` store the row and delete the file's row of the other kind in one transaction, so a movie-to-episode (or reverse) reclassification never leaves both durable. The scanner only drops the in-memory row.
+
 #### `library_watch_folders`
 `url` (PK), `added_at`.
 
@@ -623,7 +625,10 @@ The Library Browser's Data tab is the `.history` case (displayed as "Data"), bac
 
 Under `swift test`, `MediaLibraryStore.libraryDirectory` is a folder of the test process's own
 (`$TMPDIR/NullPlayerTestLibrary-<pid>`, removed by a later run once that process is gone), so a test that plays a
-track or touches `MediaLibrary.shared` never reads or writes the user's `library.db`, play history or backups.
+track or touches `MediaLibrary.shared` never reads or writes the user's `library.db`, play history or backups. `LocalRadioHistory` opens its
+`local_radio_history.db` in the same folder, so a test that plays a local track to completion does not write the
+user's radio history either. The other stores in Application Support (the radio station folders and ratings, the
+server radio histories, EQ profiles) are not redirected: a test must not touch `RadioManager.shared` or those stores.
 
 When touching local-library scanning/import or NAS performance, run these checks in addition to normal suites:
 

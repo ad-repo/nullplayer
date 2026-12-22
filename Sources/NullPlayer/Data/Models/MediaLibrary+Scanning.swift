@@ -648,7 +648,7 @@ extension MediaLibrary {
                 guard moviesByPath[path] == selected.movie, episodesByPath[path] == selected.episode else { return false }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
                 guard store.upsertEpisode(episode, sig: sig) else { return false }
-                dropVideoRowLocked(url, storingEpisode: true)
+                dropVideoRowLocked(url)
                 episodes.append(episode)
                 episodesByPath[path] = episode
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
@@ -664,7 +664,7 @@ extension MediaLibrary {
                 guard moviesByPath[path] == selected.movie, episodesByPath[path] == selected.episode else { return false }
                 let sig = signature ?? signatureFromFileSystem(url: url, fallbackFileSize: fileSize)
                 guard store.upsertMovie(movie, sig: sig) else { return false }
-                dropVideoRowLocked(url, storingEpisode: false)
+                dropVideoRowLocked(url)
                 movies.append(movie)
                 moviesByPath[path] = movie
                 scanSignaturesByPath[path] = sig ?? FileScanSignature(fileSize: fileSize, contentModificationDate: nil)
@@ -673,17 +673,14 @@ extension MediaLibrary {
         }
     }
 
-    /// Drops `url`'s row, of either kind, from memory before its replacement is stored. The store is written
-    /// only for a row of the other kind: the upsert that follows replaces a same-kind row by its URL.
-    /// Caller must hold dataQueue.
-    private func dropVideoRowLocked(_ url: URL, storingEpisode: Bool) {
+    /// Drops `url`'s row, of either kind, from memory before its replacement is stored. The store upsert
+    /// removes the other kind's row in the same transaction. Caller must hold dataQueue.
+    private func dropVideoRowLocked(_ url: URL) {
         let path = url.path
-        let hadMovie = moviesByPath.removeValue(forKey: path) != nil
-        let hadEpisode = episodesByPath.removeValue(forKey: path) != nil
-        if hadMovie { movies.removeAll { $0.url.path == path } }
-        if hadEpisode { episodes.removeAll { $0.url.path == path } }
-        if storingEpisode, hadMovie { store.deleteMovies(byURLs: [url]) }
-        if !storingEpisode, hadEpisode { store.deleteEpisodes(byURLs: [url]) }
+        moviesByPath[path] = nil
+        episodesByPath[path] = nil
+        movies.removeAll { $0.url.path == path }
+        episodes.removeAll { $0.url.path == path }
     }
 
     private func emitScanProgress(generation: Int, processed: Int, total: Int, force: Bool) {

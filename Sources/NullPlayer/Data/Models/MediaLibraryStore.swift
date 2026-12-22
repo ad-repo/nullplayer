@@ -1380,12 +1380,16 @@ final class MediaLibraryStore {
         return result
     }
 
+    /// Stores the movie and removes the file's episode row, if any, in one transaction: a file is one kind of video.
     /// False when the row was not stored (no database, or the write failed).
     @discardableResult
     func upsertMovie(_ movie: LocalVideo, sig: FileScanSignature?) -> Bool {
         guard let db = db else { return false }
         do {
-            try upsertMovieInternal(movie, sig: sig, connection: db)
+            try db.transaction {
+                try upsertMovieInternal(movie, sig: sig, connection: db)
+                try deleteVideoRowInternal(episodesTable, url: movie.url, connection: db)
+            }
             return true
         } catch {
             NSLog("MediaLibraryStore: upsertMovie failed: %@", error.localizedDescription)
@@ -1393,12 +1397,16 @@ final class MediaLibraryStore {
         }
     }
 
+    /// Stores the episode and removes the file's movie row, if any, in one transaction: a file is one kind of video.
     /// False when the row was not stored (no database, or the write failed).
     @discardableResult
     func upsertEpisode(_ episode: LocalEpisode, sig: FileScanSignature?) -> Bool {
         guard let db = db else { return false }
         do {
-            try upsertEpisodeInternal(episode, sig: sig, connection: db)
+            try db.transaction {
+                try upsertEpisodeInternal(episode, sig: sig, connection: db)
+                try deleteVideoRowInternal(moviesTable, url: episode.url, connection: db)
+            }
             return true
         } catch {
             NSLog("MediaLibraryStore: upsertEpisode failed: %@", error.localizedDescription)
@@ -2022,6 +2030,11 @@ final class MediaLibraryStore {
             colScanFileSize <- sig?.fileSize,
             colScanModDate <- sig?.contentModificationDate.map { $0.timeIntervalSince1970 }
         ))
+    }
+
+    /// Deletes the file's row from a video table, matching either URL form that `deleteRows` matches.
+    private func deleteVideoRowInternal(_ table: Table, url: URL, connection: Connection) throws {
+        try connection.run(table.filter([url.absoluteString, url.path].contains(colURL)).delete())
     }
 
     private func upsertPlaylistInternal(_ playlist: LocalPlaylist, sig: FileScanSignature?, connection: Connection) throws -> Int64 {

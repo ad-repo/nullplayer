@@ -123,6 +123,10 @@ class RadioManager {
     /// Timer for reconnect delay
     private var reconnectTimer: Timer?
 
+    /// The TrackVerb play epoch that started the current station. Reconnects keep it, and a later station start
+    /// replaces it, so a deferred start (playlist resolve, reconnect) acts only for the start that owns the station.
+    private var stationPlayEpoch = 0
+
     /// Poll timer for SomaFM metadata fallback when stream ICY metadata is unavailable.
     private var somaMetadataTimer: Timer?
 
@@ -1393,7 +1397,8 @@ class RadioManager {
     /// play still resolving, so a late local radio generation cannot replace this station.
     @MainActor
     func play(station: RadioStation) {
-        TrackVerb.supersedePendingPlays()
+        stationPlayEpoch = TrackVerb.supersedePendingPlays()
+        cancelReconnect()
         manualStopRequested = false
         currentStation = station
         connectionState = .connecting
@@ -1408,24 +1413,25 @@ class RadioManager {
     
     /// Internal playback start (used by play and reconnect)
     private func startPlayback(station: RadioStation) {
-        // Local radio and track plays do not change currentStation, so a later play is seen through the epoch.
-        let epoch = MainActor.assumeIsolated { TrackVerb.currentPlayEpoch }
+        let epoch = stationPlayEpoch
         // Check if URL is a playlist file that needs resolving
         let ext = station.url.pathExtension.lowercased()
         if ext == "pls" || ext == "m3u" || ext == "m3u8" {
             // Resolve playlist to get actual stream URL
             resolvePlaylistURL(station.url) { [weak self] resolvedURL in
                 guard let self = self else { return }
-                guard self.currentStation?.id == station.id else {
+                switch MainActor.assumeIsolated({ self.deferredStartAction(for: station, requestEpoch: epoch) }) {
+                case .ignore:
                     NSLog("RadioManager: Station changed during resolution, cancelling")
                     return
-                }
-                // A later play took over while the playlist resolved: drop this station rather than leave it
-                // showing "connecting" with nothing behind it.
-                guard MainActor.assumeIsolated({ TrackVerb.isCurrentPlay(epoch) }) else {
+                case .stop:
+                    // A non-radio play took over while the playlist resolved: drop this station rather than leave it
+                    // showing "connecting" with nothing behind it.
                     NSLog("RadioManager: Superseded during resolution, stopping")
                     self.stop()
                     return
+                case .proceed:
+                    break
                 }
                 
                 if let streamURL = resolvedURL {
@@ -1465,6 +1471,24 @@ class RadioManager {
         }
     }
     
+    /// What a deferred start of `station` (a playlist resolve or a reconnect) does when it runs.
+    @MainActor
+    private func deferredStartAction(for station: RadioStation, requestEpoch: Int) -> DeferredStartAction {
+        Self.deferredStartAction(stationID: station.id, currentStationID: currentStation?.id, requestEpoch: requestEpoch,
+                                 ownerEpoch: stationPlayEpoch, currentPlayEpoch: TrackVerb.currentPlayEpoch)
+    }
+
+    /// Outcome of a deferred station start.
+    enum DeferredStartAction: Equatable { case proceed, ignore, stop }
+
+    /// Only the start that owns the station may act. A newer start of the same station, or a station that
+    /// has since changed, is ignored. A non-radio play that superseded the owning start stops the station.
+    static func deferredStartAction(stationID: UUID, currentStationID: UUID?, requestEpoch: Int,
+                                    ownerEpoch: Int, currentPlayEpoch: Int) -> DeferredStartAction {
+        guard currentStationID == stationID, requestEpoch == ownerEpoch else { return .ignore }
+        return currentPlayEpoch == requestEpoch ? .proceed : .stop
+    }
+
     /// Resolve a playlist URL (.pls, .m3u, .m3u8) to get the actual stream URL
     private func resolvePlaylistURL(_ url: URL, completion: @escaping (URL?) -> Void) {
         NSLog("RadioManager: Resolving playlist URL: %@", url.redacted)
@@ -1599,6 +1623,7 @@ class RadioManager {
         guard let station = stations.first(where: { $0.url == url }) else { return }
         NSLog("RadioManager: Re-activating for station '%@' (played without RadioManager)", station.name)
         manualStopRequested = false
+        stationPlayEpoch = MainActor.assumeIsolated { TrackVerb.currentPlayEpoch }
         currentStation = station
         connectionState = .connecting
         // connectionState will update to .connected once streamDidConnect() fires
@@ -1738,9 +1763,16 @@ class RadioManager {
     }
     
     private func attemptReconnect(station: RadioStation) {
-        guard currentStation?.id == station.id else {
+        switch MainActor.assumeIsolated({ deferredStartAction(for: station, requestEpoch: stationPlayEpoch) }) {
+        case .ignore:
             NSLog("RadioManager: Station changed, cancelling reconnect")
             return
+        case .stop:
+            NSLog("RadioManager: Superseded before reconnect, stopping")
+            stop()
+            return
+        case .proceed:
+            break
         }
         
         NSLog("RadioManager: Attempting reconnect to '%@'", station.name)
