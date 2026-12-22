@@ -31,6 +31,49 @@ extension WindowManager {
                            by: deltaY)
     }
 
+    /// Keeps what is docked to the right of `window` attached after its width changed in place: every
+    /// snap target docked to the right of `oldDockingFrame` (directly or through one another) moves by
+    /// however far the window's docking right edge moved. For a skin window that widens and narrows
+    /// itself with its top-left held: Himera's deck, 1261 ↔ 907 as its playlist key docks and undocks
+    /// its playlist, with the Library Browser or the Art window snapped beside it.
+    func carryWindowsDockedRight(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
+        let deltaX = dockingFrame(of: window).maxX - oldDockingFrame.maxX
+        guard deltaX != 0 else { return }
+        let toMove = Self.windowsDocked(rightOf: oldDockingFrame, among: snapTargetWindows().filter { $0 !== window },
+                                        threshold: dockThreshold, dockingFrame: dockingFrame(of:))
+        guard !toMove.isEmpty else { return }
+        isSnappingWindow = true
+        defer { isSnappingWindow = false }
+        for win in toMove {
+            var moved = win.frame
+            moved.origin.x += deltaX
+            win.setFrame(moved, display: true, animate: false)
+        }
+        postLayoutChangeNotification()
+    }
+
+    /// The visible windows among `windows` docked to the right of `frame`, directly or through one
+    /// another: a window's left edge within `threshold` of the frame's right edge, the two overlapping
+    /// vertically (`windowsDocked(below:)`'s walk, turned on its side).
+    static func windowsDocked(rightOf frame: NSRect, among windows: [NSWindow], threshold: CGFloat,
+                              dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
+        var docked: [NSWindow] = []
+        var frontier: [NSRect] = [frame]
+        while !frontier.isEmpty {
+            let reference = frontier.removeFirst()
+            for win in windows where win.isVisible && !docked.contains(win) {
+                let winFrame = dockingFrame(win)
+                let gap = abs(winFrame.minX - reference.maxX)
+                let vertOverlap = winFrame.minY < reference.maxY && winFrame.maxY > reference.minY
+                if gap <= threshold && vertOverlap {
+                    docked.append(win)
+                    frontier.append(winFrame)
+                }
+            }
+        }
+        return docked
+    }
+
     /// Whether a window whose top edge is at `top` already follows a bottom edge that moved from
     /// `oldBottom` to `newBottom`: nearer the new edge than the old.
     static func isCarried(top: CGFloat, from oldBottom: CGFloat, to newBottom: CGFloat) -> Bool {
