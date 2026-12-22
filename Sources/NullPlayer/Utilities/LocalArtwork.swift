@@ -56,7 +56,6 @@ enum LocalArtwork {
     /// album cover from the iTunes Search API. Every other view stays offline on `image(for:)`.
     static func imageOrWeb(for track: Track) async -> NSImage? {
         if let image = await image(for: track.url) { return image }
-        guard AppDelegate.networkAllowed() else { return nil }
         if track.mediaType == .video { return await LibraryArtwork.moviePoster(title: track.title, year: nil) }
         return await LibraryArtwork.web(artist: track.artist, album: track.album, title: track.title)
     }

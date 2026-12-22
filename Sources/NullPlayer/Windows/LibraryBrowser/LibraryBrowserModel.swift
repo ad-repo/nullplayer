@@ -114,8 +114,14 @@ final class LibraryBrowserModel: NSObject {
         case failed(String)
     }
 
+    /// Counts each load that starts, so a load can tell whether the loading screen is still its own.
+    private(set) var loadCount = 0
+
     var loadState = LoadState.idle {
-        didSet { if loadState != oldValue { onChange?(.listState) } }
+        didSet {
+            if loadState == .loading { loadCount += 1 }
+            if loadState != oldValue { onChange?(.listState) }
+        }
     }
 
     var isLoading: Bool { loadState == .loading }

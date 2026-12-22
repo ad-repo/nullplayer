@@ -227,7 +227,7 @@ and after the fifth the station is `.failed` (about 2.5 minutes). That depends o
 `streamDidConnect()` firing only on real audio: called on `.playing`, it reset the attempt count on
 every try and the station never failed. See `audio-system` § *A Local Track That Will Not Open* (M87).
 
-Manual stop (user pressing Stop, loading non-radio content, switching stations) sets `manualStopRequested = true` and does **not** trigger reconnect.
+Manual stop (user pressing Stop, loading non-radio content, switching stations) sets `manualStopRequested = true` and does **not** trigger reconnect. A new station start cancels a pending reconnect, and a reconnect that a non-radio play has superseded stops the station rather than restarting it.
 
 ### Stream Metadata (ICY + Soma Fallback)
 
@@ -396,7 +396,7 @@ Sources/NullPlayer/
 │   ├── EmbyManager.swift            # createXxxRadio functions
 │   └── EmbyRadioHistory.swift       # SQLite play history
 ├── Data/Models/
-│   ├── MediaLibrary.swift           # createLocalXxxRadio functions
+│   ├── MediaLibrary+LocalRadio.swift # createLocalXxxRadio functions
 │   └── LocalRadioHistory.swift      # SQLite play history for local files
 └── Windows/LibraryBrowser/
     ├── LibraryRadioTypes.swift      # The Plex/Subsonic/Jellyfin/Emby/Local RadioType enums
@@ -437,8 +437,10 @@ Sources/NullPlayer/
 | `.decadeRadio(s,e,name)` | `createLocalDecadeRadio(start:end:)` |
 
 `MediaLibrary` also has `createLocalArtistRadio(artist:limit:)` for artist-seeded radio (prefers `albumArtist` over `artist`).
+`LocalRadioType.tracks()` reads `tracksSnapshot`, which waits on a running scan, so a station row's activation
+builds its queue on a detached task through `playRadio`, as the server stations do.
 
-**Local Track Radio:** `createLocalTrackRadio(from:limit:)` builds a `LocalTrackSimilarity(seed:)` (`Radio/LocalTrackSimilarity.swift`; the seed is normalized once) and calls `ranked(_:)` on the library: tracks whose tag similarity (artist via `LibraryTrack.artistNames`, genre-token Jaccard, year, BPM incl. half/double time, key, grouping) is below `minimumScore = 2.0` are dropped, rating/playCount nudges only reorder the rest, and `jitter` shuffles near-ties. `MediaLibrary` then filters local radio history, caps per artist and puts the seed first. A CLI seed is resolved by `CLISourceResolver.resolveLocalSeed` (`TitleMatch`: exact title wins, ambiguous titles fail listing candidates, `--artist`/`--album` narrow, curly apostrophes folded). Entry points: the `.localTrack` context menu item "Start Track Radio" (`LibraryBrowserActions+Menus.swift`, built on a detached task) and `CLISourceResolver.resolveLocalRadio`. Tags only. **Tests must not touch `MediaLibrary.shared` or `LocalRadioHistory.shared`** (they open the real databases); test `LocalTrackSimilarity` directly.
+**Local Track Radio:** `createLocalTrackRadio(from:limit:)` builds a `LocalTrackSimilarity(seed:)` (`Radio/LocalTrackSimilarity.swift`; the seed is normalized once) and calls `ranked(_:)` on the library: tracks whose tag similarity (artist via `LibraryTrack.artistNames`, genre-token Jaccard, year, BPM incl. half/double time, key, grouping) is below `minimumScore = 2.0` are dropped, rating/playCount nudges only reorder the rest, and `jitter` shuffles near-ties. `MediaLibrary` then filters local radio history, caps per artist and puts the seed first. A CLI seed is resolved by `CLISourceResolver.resolveLocalSeed` (`TitleMatch`: exact title wins, ambiguous titles fail listing candidates, `--artist`/`--album` narrow, curly apostrophes folded). Entry points: the `.localTrack` context menu item "Start Track Radio" (`LibraryBrowserActions+Menus.swift`, built on a detached task) and `CLISourceResolver.resolveLocalRadio`. Tags only. **Under `swift test`, `LocalRadioHistory.shared` and `MediaLibrary.shared` open a per-process test folder** (`local-library` § *Testing*); the other radio stores (station folders, ratings, server histories) do not, so tests must not touch `RadioManager.shared` or those stores; test `LocalTrackSimilarity` directly.
 
 ### RadioConfig
 
@@ -556,7 +558,9 @@ Standard radio: `maxPerArtist = 2`. Instant Mix / Similar: `maxPerArtist = 1` (m
 ### Race Condition Guards (Library Browser)
 
 - **`LibraryBrowserModel.radioLoadTask`**: cancelled when source/mode changes before a new genre fetch begins. Result is discarded if source or browseMode changed while awaiting.
-- **`LibraryBrowserActions.radioPlayTask`**: cancelled if user double-clicks another station before the previous radio generation completes.
+- **`LibraryBrowserActions.radioPlayTask`**: cancelled if user double-clicks another station before the previous radio generation completes. A generation also takes a `TrackVerb` play epoch (`supersedePendingPlays()`); its result loads only while `isCurrentPlay(_:)` still holds, so a track verb or a station started meanwhile wins. Every station start bumps it too: `RadioManager.play(station:)` is the one seam the browser, its menu, the CLI and MCP all call, and it calls `TrackVerb.supersedePendingPlays()`. A playlist station (`.pls`/`.m3u`) still resolving when a later play starts is dropped too. `RadioManager` owns the epoch of the current station start (`stationPlayEpoch`, set in `play(station:)` and `reactivateIfNeeded`), and reconnects keep it. A deferred start (playlist resolve or reconnect) acts only through `RadioManager.deferredStartAction`: an older start of the same station is ignored, and a non-radio play that superseded the owning start stops the station. Local radio does not change `currentStation`, so this epoch is the only way such a start is seen. MCP track plays claim their epoch before resolving their tracks, as `TrackVerb.run` does, so a late MCP resolve cannot supersede a newer browser radio. Each supersede posts `TrackVerb.playsSupersededNotification`,
+on which `LibraryBrowserActions` cancels a superseded generation and ends its loading screen at once (unless a later load has started since, per `LibraryBrowserModel.loadCount`), rather than
+when its `tracks()` returns (which can wait on a library scan).
 
 ---
 

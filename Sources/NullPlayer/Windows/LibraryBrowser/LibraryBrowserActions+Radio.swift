@@ -143,10 +143,7 @@ extension LibraryBrowserActions {
         Task { @MainActor [weak self] in
             do {
                 let (data, _) = try await URLSession.shared.data(from: url)
-                guard let content = String(data: data, encoding: .utf8) else {
-                    Self.warn("Playlist Error", "Could not read playlist content")
-                    return
-                }
+                let content = Playlist.text(decoding: data)
                 let stations = RadioStation.stations(inPlaylist: content, sourceURL: url)
                 guard !stations.isEmpty else {
                     Self.warn("Playlist Error", "No valid streams found in playlist")
@@ -192,10 +189,14 @@ extension LibraryBrowserActions {
             MediaLibrary.shared.addPlaylistFiles(urls: result.localFiles)
             model.showLocalPlaylists()
         }
+        if !result.unreadable.isEmpty {
+            let names = result.unreadable.map(\.lastPathComponent).joined(separator: ", ")
+            Self.warn("Playlist Error", "Could not read \(names).")
+        }
         if added > 0 {
             Self.warn("Playlist Imported",
                       "Added \(added) station\(added == 1 ? "" : "s") from the playlist\(fileCount == 1 ? "" : "s").")
-        } else if reportEmpty, result.localFiles.isEmpty {
+        } else if reportEmpty, result.localFiles.isEmpty, result.unreadable.isEmpty {
             Self.warn("Playlist Error", "No valid radio streams found in the selected file(s)")
         }
     }

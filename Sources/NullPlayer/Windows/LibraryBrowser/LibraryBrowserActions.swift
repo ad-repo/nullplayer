@@ -32,6 +32,10 @@ final class LibraryBrowserActions: NSObject {
 
     /// A server radio station's tracks loading; a newer station replaces it.
     var radioPlayTask: Task<Void, Never>?
+    /// The `TrackVerb` play epoch `radioPlayTask` owns.
+    private var radioPlayEpoch: Int?
+    /// The model's `loadCount` when the radio set its loading screen.
+    private var radioLoadCount = 0
     /// A picture override being looked up online or saved; a newer one replaces it.
     var pictureOverrideTask: Task<Void, Never>?
     /// Kept alive while their dialogs are open.
@@ -51,6 +55,23 @@ final class LibraryBrowserActions: NSObject {
         youtubeVideos.onFilesChanged = { [weak model] in model?.rebuildCurrentModeItems() }
         NotificationCenter.default.addObserver(self, selector: #selector(channelUploadsDidChange),
                                                name: YouTubeChannelUploads.didChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(playsSuperseded),
+                                               name: TrackVerb.playsSupersededNotification, object: nil)
+    }
+
+    /// A play started elsewhere (a track verb, a station) supersedes a radio generation still running: its
+    /// loading screen ends now rather than when its `tracks()` returns, which can wait on a library scan.
+    @objc private func playsSuperseded() {
+        guard let epoch = radioPlayEpoch, !TrackVerb.isCurrentPlay(epoch) else { return }
+        radioPlayTask?.cancel()
+        finishRadioPlay()
+    }
+
+    /// Ends the loading screen only if no later load has started since the radio set it: that load owns the screen now.
+    private func finishRadioPlay() {
+        if model.loadCount == radioLoadCount { model.endLoading() }
+        radioPlayTask = nil
+        radioPlayEpoch = nil
     }
 
     @objc private func channelUploadsDidChange() {
@@ -64,7 +85,7 @@ final class LibraryBrowserActions: NSObject {
 
     /// Drop every in-flight action before the view is torn down.
     func cancelAll() {
-        radioPlayTask?.cancel(); radioPlayTask = nil
+        radioPlayTask?.cancel(); radioPlayTask = nil; radioPlayEpoch = nil
         pictureOverrideTask?.cancel(); pictureOverrideTask = nil
         youtubeVideos.cancel()
     }
@@ -140,8 +161,8 @@ final class LibraryBrowserActions: NSObject {
         case .embyRadioStation(let radioType):
             playRadio { await radioType.tracks(from: EmbyManager.shared) }
         case .localRadioStation(let radioType):
-            let tracks = radioType.tracks()
-            if !tracks.isEmpty { WindowManager.shared.audioEngine.loadTracks(tracks) }
+            // Reading `tracksSnapshot` waits on a running scan; build the queue off main, as Track Radio does.
+            playRadio { await Task.detached(priority: .userInitiated) { radioType.tracks() }.value }
         }
     }
 
@@ -291,15 +312,18 @@ final class LibraryBrowserActions: NSObject {
     }
 
     /// A server radio station: its tracks load behind the loading screen, then replace the queue.
-    private func playRadio(_ tracks: @escaping @MainActor () async -> [Track]) {
-        radioPlayTask?.cancel()
+    func playRadio(_ tracks: @escaping @MainActor () async -> [Track]) {
+        // Superseding first ends the generation this one replaces (`playsSuperseded`).
+        let epoch = TrackVerb.supersedePendingPlays()
+        radioPlayEpoch = epoch
         model.loadState = .loading
+        radioLoadCount = model.loadCount
         radioPlayTask = Task { @MainActor [weak self] in
             let tracks = await tracks()
-            guard let self, !Task.isCancelled else { return }
+            // A track verb or a station started while this one generated supersedes it, as it would a verb's play.
+            guard let self, !Task.isCancelled, TrackVerb.isCurrentPlay(epoch) else { return }
             if !tracks.isEmpty { WindowManager.shared.audioEngine.loadTracks(tracks) }
-            self.model.endLoading()
-            self.radioPlayTask = nil
+            self.finishRadioPlay()
         }
     }
 

@@ -21,7 +21,7 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 | Playback + boundary detector + entry helper | `Audio/AudioEngine+TimeUpdates.swift` (boundary), `Audio/AudioEngine+Playlist.swift` (`tracksForCueOrSibling`) |
 | Part B discovery | `Utilities/LocalFileDiscovery.swift` (`cueExtensions` / `cueFiles` bucket) |
 | Part B splitter | `Utilities/CueAlbumSplitter.swift` |
-| Part B scan pre-pass + exclusion + pref threading | `Data/Models/MediaLibrary.swift` |
+| Part B scan pre-pass + exclusion + pref threading | `Data/Models/MediaLibrary+Scanning.swift` |
 | Part B toggle UI | `App/ContextMenuBuilder.swift` (`cueSplitOnImportEnabled`) |
 | Entry points (Part A) | `App/AppDelegate.swift`, `Windows/MainWindow/MainWindowView.swift`, `Windows/ModernMainWindow/ModernMainWindowView.swift`, `Windows/Playlist/PlaylistView.swift`, `Windows/ModernPlaylist/ModernPlaylistView.swift` |
 | Tests | `Tests/NullPlayerAppTests/CueSheetTests.swift`, `AudioEngineCueBoundaryDetectorTests.swift`, `CueAlbumSplitterTests.swift` |
@@ -50,7 +50,7 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 
 Gated by UserDefaults bool **`cueSplitOnImportEnabled`** (default `false`, mirrors the `includeLegacyWMA` scan-flag pattern). When off, `LocalFileDiscovery` does not collect `.cue` files and `MediaLibrary` excludes nothing.
 
-`LocalFileDiscovery` exposes a **separate** `cueExtensions = ["cue"]` / `cueFiles` bucket — do **not** reuse `playlistExtensions` (that would make cues into `LocalPlaylist` browser nodes). The `MediaLibrary` scan runs a pre-pass before the cleanup loop: for each cue, `CueAlbumSplitter.splitIfNeeded(cueURL:)` returns a `SplitOutcome { backingFileToExclude, trackFiles }`:
+`LocalFileDiscovery` exposes a **separate** `cueExtensions = ["cue"]` / `cueFiles` bucket — do **not** reuse `playlistExtensions` (that would make cues into `LocalPlaylist` browser nodes). The `MediaLibrary` scan runs a pre-pass before the cleanup loop. A library scan skips a cue whose watch folder was removed since the scan started (`MediaLibrary.mayCommit`, asked before each split, since a split writes files on disk); for each other cue, `CueAlbumSplitter.splitIfNeeded(cueURL:)` returns a `SplitOutcome { backingFileToExclude, trackFiles }`:
 
 1. `shouldPerformSplit` compares the **deterministic** expected output paths (`computeOutputPath(..., checkFilesystem: false)`) against disk. All present → idempotent skip, returns the backing file + existing track files. Any missing → split. A track reaches its final path only after it is tagged: each track is encoded and tagged in a hidden `.nullplayer-split-*` folder inside the album folder, and the whole album is moved in once every track is done, all or nothing: a move that fails takes back the tracks already moved (`CueAlbumSplitter.publish`), so no partial album is left. So a present file is a finished one, and a watcher scan never sees a partial album.
 2. **Per-album subdirectory:** outputs go into `<cueDir>/<Artist - Album>/` — named from the **source file's own `ALBUM`/`ARTIST` tags** read via `FileTags` (`sourceTags`), falling back to the cue's `PERFORMER`/`TITLE`, then the cue filename. (The cue's `TITLE` from the Stream Ripper is the video/show title — the *track* name — not the album, so the file tags are preferred.) `sourceTags` is deterministic, so `expectedOutputPaths` and `performSplit` compute the **same** folder → idempotency holds.

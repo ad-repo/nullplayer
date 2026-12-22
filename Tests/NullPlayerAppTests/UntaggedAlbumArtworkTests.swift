@@ -54,6 +54,27 @@ final class UntaggedAlbumArtworkTests: XCTestCase {
         XCTAssertNil(pipeBorrowed, "an untagged file borrowed art when its artist name contains \"|\"")
     }
 
+    /// An album keyed "albumArtist|album" whose album artist holds a "|" still lists its tracks (M130).
+    func testAnAlbumArtistWithAPipeListsItsTracks() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AlbumPipeTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = MediaLibraryStore.shared
+        store.open(at: folder.appendingPathComponent("library.sqlite"))
+        defer { store.close() }
+        let tracks = [
+            LibraryTrack(url: folder.appendingPathComponent("a.mp3"), title: "a", album: "X", albumArtist: "Some|Artist"),
+            LibraryTrack(url: folder.appendingPathComponent("b.mp3"), title: "b", album: "X", albumArtist: "Some|Artist"),
+            LibraryTrack(url: folder.appendingPathComponent("c.mp3"), title: "c", album: "Artist|X", albumArtist: "Other"),
+            LibraryTrack(url: folder.appendingPathComponent("d.mp3"), title: "d", album: "Y|Z"),
+        ]
+        store.upsertTracks(tracks.map { (track: $0, sig: nil) })
+
+        XCTAssertEqual(store.tracksForAlbum(MediaLibraryStore.albumId(of: tracks[0])).map(\.title), ["a", "b"])
+        XCTAssertEqual(store.tracksForAlbum(MediaLibraryStore.albumId(of: tracks[3])).map(\.title), ["d"])
+        XCTAssertEqual(store.tracksForAlbum("Other|Artist|X").map(\.title), ["c"])
+    }
+
     /// A "&" in an artist name must stay inside the search term (the iTunes lookup for an
     /// artless local track's cover, #1033).
     @MainActor
@@ -63,6 +84,16 @@ final class UntaggedAlbumArtworkTests: XCTestCase {
         let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         XCTAssertEqual(items.first { $0.name == "term" }?.value, term)
         XCTAssertEqual(items.first { $0.name == "entity" }?.value, "album")
+    }
+
+    /// A "&" in a movie title stays inside TMDb's `query` value (M131).
+    @MainActor
+    func testMoviePosterSearchKeepsAmpersandInsideTheTitle() throws {
+        let url = try XCTUnwrap(LibraryArtwork.tmdbMovieSearchURL(title: "Fast & Furious", year: 2009))
+        let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(items.map(\.name), ["query", "year"])
+        XCTAssertEqual(items.first { $0.name == "query" }?.value, "Fast & Furious")
+        XCTAssertEqual(items.first { $0.name == "year" }?.value, "2009")
     }
 
     func testUITestingLaunchesAllowNoArtworkNetwork() {

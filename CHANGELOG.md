@@ -14,6 +14,22 @@
   (#1146). Importing one of AIMP's own converted copies of an older skin says to import the original
   skin instead.
 
+### Local Library
+
+- **Playlists from Windows players load.** A relative entry written with backslashes
+  (`sub\track.m4a`) resolves, and a playlist saved as Windows-1252 loads its entries instead of being
+  refused; one that cannot be read at all says so. A missing entry's notice names the entry, not the
+  playlist file (#1147).
+- **An album whose album artist contains "|" lists its tracks and shows its art** (#1147).
+- **Manage Watch Folders counts a folder under `/private/tmp` or `/private/var`**, which showed
+  "0 items", and Remove Orphaned Entries no longer counts its rows as orphans (#1147).
+- **A watch folder removed during a scan gets nothing back:** a video already being read is not
+  stored, and a cue album in it is not split on disk (#1147).
+- **Starting a local radio station during a library scan no longer stalls the window**; its queue is
+  built off the main thread (#1147).
+- **A movie poster lookup keeps a title with "&" whole** (#1147).
+- A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
+
 ## 1.0.0
 
 ### AIMP skins

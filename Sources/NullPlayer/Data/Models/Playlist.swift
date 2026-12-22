@@ -53,6 +53,10 @@ extension Playlist {
     ///
     /// Only a scheme longer than one character counts, so a Windows drive letter (`C:\Music\…`)
     /// is not mistaken for a `c:` URL scheme.
+    ///
+    /// A path's backslashes are read as separators: Windows players (Winamp, foobar2000, MusicBee)
+    /// write relative entries as `sub\track.m4a`. A file literally named with a `\` on macOS still
+    /// resolves: the literal path wins when it exists.
     static func resolveEntry(_ entry: String, relativeTo directory: URL) -> URL? {
         let trimmed = entry.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return nil }
@@ -61,11 +65,29 @@ extension Playlist {
             return scheme == "file" ? URL(fileURLWithPath: parsed.path) : parsed
         }
 
-        if trimmed.hasPrefix("/") {
-            return URL(fileURLWithPath: trimmed)
+        // `\` is a legal filename character on macOS: keep the literal path when that file exists, and
+        // read Windows separators as `/` otherwise.
+        func url(_ path: String) -> URL {
+            path.hasPrefix("/") ? URL(fileURLWithPath: path) : directory.appendingPathComponent(path).standardizedFileURL
         }
+        let literal = url(trimmed)
+        if trimmed.contains("\\"), FileManager.default.fileExists(atPath: literal.path) {
+            return literal
+        }
+        return url(trimmed.replacingOccurrences(of: "\\", with: "/"))
+    }
 
-        return directory.appendingPathComponent(trimmed).standardizedFileURL
+    /// A playlist file's text. Windows players save `.m3u` and `.pls` as Windows-1252, so a file
+    /// that is not UTF-8 is read as that. The five bytes Windows-1252 leaves undefined fall back to
+    /// a lossy UTF-8 read, so this throws only when the file cannot be read.
+    static func text(of url: URL) throws -> String {
+        text(decoding: try Data(contentsOf: url))
+    }
+
+    static func text(decoding data: Data) -> String {
+        String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(decoding: data, as: UTF8.self)
     }
 
     /// The local entries that resolved to a file that is not there.
@@ -93,7 +115,7 @@ extension Playlist {
 extension Playlist {
     /// Create playlist from M3U file
     static func fromM3U(url: URL) throws -> Playlist {
-        let content = try String(contentsOf: url, encoding: .utf8)
+        let content = try text(of: url)
         let lines = content.components(separatedBy: .newlines)
         
         let baseURL = url.deletingLastPathComponent()
@@ -119,7 +141,7 @@ extension Playlist {
 extension Playlist {
     /// Create playlist from PLS file
     static func fromPLS(url: URL) throws -> Playlist {
-        let content = try String(contentsOf: url, encoding: .utf8)
+        let content = try text(of: url)
         let lines = content.components(separatedBy: .newlines)
         
         var trackURLs: [URL] = []

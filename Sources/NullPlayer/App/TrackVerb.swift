@@ -39,15 +39,29 @@ enum TrackVerb: CaseIterable {
     @MainActor private static var playEpoch = 0
 
     /// A play started outside the verbs (a film opened straight in the video player) supersedes a
-    /// verb's play still resolving, as a newer verb would.
+    /// verb's play still resolving, as a newer verb would. Returns the epoch the new play owns;
+    /// `isCurrentPlay(_:)` says whether a later play has started since.
+    @MainActor @discardableResult
+    static func supersedePendingPlays() -> Int {
+        playEpoch += 1
+        NotificationCenter.default.post(name: playsSupersededNotification, object: nil)
+        return playEpoch
+    }
+
+    /// Posted on main each time a play supersedes the ones still resolving.
+    static let playsSupersededNotification = Notification.Name("TrackVerbPlaysSuperseded")
+
     @MainActor
-    static func supersedePendingPlays() { playEpoch += 1 }
+    static func isCurrentPlay(_ epoch: Int) -> Bool { playEpoch == epoch }
+
+    /// The newest play's epoch, for a play that resolves later and checks `isCurrentPlay(_:)` before it starts.
+    @MainActor
+    static var currentPlayEpoch: Int { playEpoch }
 
     /// Resolve the tracks, then perform. A failed resolve is logged and does nothing.
     @MainActor
     func run(_ resolve: @escaping @MainActor () async throws -> [Track]) {
-        if startsPlayback { Self.playEpoch += 1 }
-        let epoch = Self.playEpoch
+        let epoch = startsPlayback ? Self.supersedePendingPlays() : Self.playEpoch
         Task { @MainActor in
             do {
                 let tracks = try await resolve()

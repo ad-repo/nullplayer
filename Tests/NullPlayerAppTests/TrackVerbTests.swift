@@ -35,4 +35,74 @@ final class TrackVerbTests: XCTestCase {
         await fulfillment(of: [allResolved], timeout: 2)
         XCTAssertEqual(resolved, TrackVerb.allCases.count)
     }
+
+    /// A play started after a radio generation began supersedes it; the radio's own epoch is still current until then.
+    func testALaterPlaySupersedesAPendingOne() {
+        let radio = TrackVerb.supersedePendingPlays()
+        XCTAssertTrue(TrackVerb.isCurrentPlay(radio))
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(TrackVerb.isCurrentPlay(radio))
+    }
+
+    /// A play that captured the newest epoch before resolving is superseded by a later play, not by its own capture.
+    func testACapturedPlayEpochIsSupersededByALaterPlay() {
+        let captured = TrackVerb.currentPlayEpoch
+        XCTAssertTrue(TrackVerb.isCurrentPlay(captured))
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(TrackVerb.isCurrentPlay(captured))
+    }
+
+    /// Each supersede is announced, so a radio generation's loading screen can end as soon as it is superseded (M151).
+    func testASupersedeIsAnnounced() {
+        let announced = expectation(forNotification: TrackVerb.playsSupersededNotification, object: nil)
+        TrackVerb.supersedePendingPlays()
+        wait(for: [announced], timeout: 1)
+    }
+
+    private func makeRadioActions() -> (LibraryBrowserModel, LibraryBrowserActions) {
+        let model = LibraryBrowserModel(keyPrefix: "TrackVerbSupersedeTests")
+        let actions = LibraryBrowserActions(
+            model: model,
+            host: .init(view: { NSView() }, presentLinkSheet: {}, ratingStarColor: { .yellow }, busyChanged: {}))
+        return (model, actions)
+    }
+
+    /// A superseded radio ends its own loading screen at once (M151). The generator never returns tracks,
+    /// so no station is started and nothing touches the radio stores.
+    func testASupersededRadioEndsItsLoadingScreen() {
+        let (model, actions) = makeRadioActions()
+        actions.playRadio { try? await Task.sleep(nanoseconds: 10_000_000_000); return [] }
+        XCTAssertTrue(model.isLoading)
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(model.isLoading)
+    }
+
+    /// A load that took the loading screen over after the radio began keeps it when the radio is superseded.
+    func testASupersededRadioLeavesALaterLoadingScreenAlone() {
+        let (model, actions) = makeRadioActions()
+        actions.playRadio { try? await Task.sleep(nanoseconds: 10_000_000_000); return [] }
+        model.loadState = .loading
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertTrue(model.isLoading)
+    }
+
+    /// Re-adding an indexed video file must not re-probe it or replace its row.
+    func testAddVideoFilesSkipsAnAlreadyIndexedFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("trackverb-\(UUID().uuidString).mp4")
+        try Data().write(to: url)
+        defer {
+            MediaLibrary.shared.removeMovies(urls: [url])
+            try? FileManager.default.removeItem(at: url)
+        }
+
+        MediaLibrary.shared.addVideoFiles(urls: [url])
+        let first = try XCTUnwrap(MediaLibrary.shared.moviesByPath[url.path])
+        MediaLibrary.shared.addVideoFiles(urls: [url])
+
+        XCTAssertEqual(MediaLibrary.shared.moviesByPath[url.path]?.id, first.id)
+    }
 }
