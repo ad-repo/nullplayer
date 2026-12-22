@@ -13,8 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 115, 132,
-  161. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 115, 132. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -35,7 +34,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `laClient` after an empty `laClient` filler); NullPlayer lays the three side by side (92 and 107 px
     wide), the credits cut to "Icons by ico…". Also seen 2026-12-20: its reset key reads "Cancel" where
     AIMP's reads "Reset settings", its two tint sliders lack AIMP's value labels ("2…", "5…"), and the
-    rule under its side keys is black where AIMP's is light grey. **Done when** both are measured in AIMP 5.40 and
+    rule under its side keys is black where AIMP's is light grey. Measured 2026-12-22: with the
+    480-px cap lifted, the window measures 731x648, AIMP's height; but the cap is not the rule, as
+    lifting it moved WMP12BS's main window from 714 to 911 tall (AIMP 515), WMP12BetaX's from 716 to
+    913 (AIMP 517) and M5's `opt` from 612 to 1211 (AIMP 526), and it is kept. The form is sizable
+    (`SizingHitTestAreaWidth` 5) with an `InitialSize` of 0,710, and no Soot script sets its height,
+    so what makes AIMP's 648 is still open. **Done when** both are measured in AIMP 5.40 and
     NullPlayer draws them the same.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
@@ -293,7 +297,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
     Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
     controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
-161. **The Mini Player's Minimize sends nothing to the Dock, and its deck comes back only through Windows ▸ Main Window** (PR #1061 CodeRabbit architecture finding, 2026-12-18; traced in code, not captured). With the Mini Player shown, its `MinimizedToTray` maps to `acMainMinimize` (`AIMPSkinControl+Input`); `showMiniPlayer` then returns false, so the closure hands it to `engineHost.perform(.mainMinimize)`, which minimizes only NullPlayer's visible windows. The deck and its `hiddenWithDeck` set are already ordered out, so they never reach the Dock, and the controller's restore set is not coordinated with that minimize. **Done when** AIMP 5.40 is captured minimizing its Mini Player to the tray under Wine (a skin with a `TrayControl` Mini Player, Red House among them) and the Mini Player's minimize matches it: the deck and its windows go to the Dock and come back from it, or the skin's key restores them. Reach not measured.
 163. **A Mini Player docked in the deck hides the deck when the context menu shows it** (PR #1061
     CodeRabbit, 2026-12-18; traced in code, not seen on a corpus skin). Minimize refuses a docked
     `TrayControl` (`showMiniPlayer`), but the context menu's "Mini Player" sets it visible directly;

@@ -179,11 +179,12 @@ extension AIMPSkinControl {
                 }
                 // Pin names are matched without regard to case, as AIMP reads them (`AIMPSkinSource`).
                 switch (source, link.pin?.lowercased()) {
-                // The Mini Player's own minimize is the deck's: shown, the Mini Player sends the
-                // windows to the Dock (`AIMPSkinMainWindowController.showMiniPlayer`).
-                case (AIMPFormRole.mainForm, "minimize"), (AIMPFormRole.miniPlayerForm, "minimizedtotray"): return .action(.mainMinimize)
+                case (AIMPFormRole.mainForm, "minimize"): return .action(.mainMinimize)
                 // The Mini Player's key back to the player: it hides, and the deck shows in its place.
-                case (AIMPFormRole.miniPlayerForm, "restorefromtray") where index.companions.contains(source): return .toggle(item: source)
+                // `MinimizedToTray` is the state the Mini Player stands for, which a press turns back:
+                // AIMP 5.40 brings 7themes' deck back on its Mini Player's `TCButtonRestore`.
+                case (AIMPFormRole.miniPlayerForm, "restorefromtray"), (AIMPFormRole.miniPlayerForm, "minimizedtotray")
+                    where index.companions.contains(source): return .toggle(item: source)
                 case (AIMPFormRole.miniPlayerForm, "pinchildren"): return .action(.miniPlayerPinChildren)
                 // A window's own maximize key: the window fills the screen and back (the WMP skins'
                 // main form, the playlist's or library's window).
