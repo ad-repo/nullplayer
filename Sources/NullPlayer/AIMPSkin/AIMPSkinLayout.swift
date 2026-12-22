@@ -84,7 +84,8 @@ final class AIMPSkinLayout {
         case scrollBar(thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?, track: CGRect, arrows: ScrollArrowPlacement?)
         /// A quick search box and the search shown in it, if any, over its `fill` (ARGB). `hint` is set
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
-        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil)
+        /// Left-aligned text starts `indent` in from the box's left edge.
+        case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, indent: CGFloat = 4)
         /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
         case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
         case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
@@ -817,6 +818,7 @@ extension AIMPSkinLayout {
         var mouseHandlers: [AIMPSkinFrame.MouseHandlers] = []
         var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
         var searchFont: AIMPSkinFont?
+        var searchIndent: CGFloat = 4
         /// The visualization displays' rects, as far as they draw (`AIMPSkinMainView+Effects`).
         var visualizations: [CGRect] = []
 
@@ -867,7 +869,7 @@ extension AIMPSkinLayout {
             // (`place`'s `cut`), as AIMP's child windows do.
             targets += placed.cut.map { Self.clipped(placed.targets, to: $0) } ?? placed.targets
             gauges.merge(placed.gauges) { $1 }
-            if case .search(_, let font, _, _) = placed.look { searchFont = font }
+            if case .search(_, let font, _, _, let indent) = placed.look { searchFont = font; searchIndent = indent }
             if case .visualization = placed.look {
                 let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
                 if !shown.isNull, !shown.isEmpty { visualizations.append(shown) }
@@ -907,7 +909,7 @@ extension AIMPSkinFrame {
     init(image: CGImage, layout: AIMPSkinLayout.Tree, scale: CGFloat = 1) {
         let offers = layout.offers
         self.init(image: image, targets: offers.targets, alpha: AIMPAlphaMask(image), hints: offers.hints, namedRects: offers.namedRects,
-                  mouseHandlers: offers.mouseHandlers, gauges: offers.gauges, searchFont: offers.searchFont,
+                  mouseHandlers: offers.mouseHandlers, gauges: offers.gauges, searchFont: offers.searchFont, searchIndent: offers.searchIndent,
                   autoHidden: layout.autoHidden, visualizations: offers.visualizations, scale: scale)
     }
 }

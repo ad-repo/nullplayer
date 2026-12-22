@@ -36,6 +36,8 @@ struct AIMPSkinFrame: Sendable {
     var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
     /// The quick search box's font, for the field the window types into over it.
     var searchFont: AIMPSkinFont?
+    /// How far in from the box's left edge its text starts (`AIMPSkinLayout.Look.search`).
+    var searchIndent: CGFloat = 4
     /// The items this layout hid (`AIMPSkinState.Script.autoHidden`), for the next frame's bindings.
     var autoHidden: Set<String> = []
     /// The visualization displays' rects, where an effects surface goes (`AIMPVisualMode.effects`).

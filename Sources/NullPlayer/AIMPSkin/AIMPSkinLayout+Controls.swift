@@ -279,7 +279,10 @@ extension AIMPSkinLayout {
             let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
             // Typing into it replaces the hint, and so does a caption.
             let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil
-            return (.search(shown, font: font, fill: fill, hint: hinted),
+            // Past its picture's left content margin, 4 px at least: AIMP 5.40 starts A4 Negative's
+            // "Quick search" 26 px in, clear of the magnifier its `SearchEdit.Skin` draws there.
+            let indent = CGFloat(max(4, image?.contentMargins.left ?? 0))
+            return (.search(shown, font: font, fill: fill, hint: hinted, indent: indent),
                     target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
