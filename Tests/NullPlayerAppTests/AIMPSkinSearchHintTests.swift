@@ -149,7 +149,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
     /// "Quick search" in `Skin.pfeSearch.HintTextColor`'s Light value (row 177).
     func testAResourceHintColourIsTheResourcesColour() throws {
         let skin = try AIMPCorpusSkin.load("Bliss_AIO.acs4")
-        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?, _, _) = box.kind else {
+        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, let declared?, _, _) = box.kind else {
             return XCTFail("no pfeSearch box with a hint")
         }
         XCTAssertEqual(declared.color, .resource("Skin.pfeSearch.HintTextColor"))
@@ -239,5 +239,6 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         XCTAssertNil(try fill("-16777088", picture: boxPicture(contentLeft: 0)), "its own picture shows instead")
         XCTAssertNil(try fill("0"), "clear")
         XCTAssertNil(try fill("-1"), "no colour")
+        XCTAssertEqual(try fill("4294967295"), 0xFFFF_FFFF, "a real white fills; only the integer -1 is no colour")
     }
 }

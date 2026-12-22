@@ -925,12 +925,3 @@ protocol AIMPSkinClippedArea {
 
 extension AIMPSkinTarget: AIMPSkinClippedArea {}
 extension AIMPSkinFrame.MouseHandlers: AIMPSkinClippedArea {}
-
-/// One tab of a `TabControl` over a tabbed group's pages: where it lies, its page's caption in the
-/// font it is drawn in, and whether its page is the one shown.
-struct AIMPSkinPageTab: Sendable {
-    let rect: CGRect
-    let caption: String
-    let font: AIMPSkinFont
-    let lit: Bool
-}

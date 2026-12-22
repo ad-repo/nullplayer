@@ -257,14 +257,14 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let declaredFill, let declared, let textAlign, let color):
+        case .search(let list, let declared, let textAlign, let color):
             // None where the colour is transparent (Soot's, Liada's): AIMP draws none there.
             let hint = declared.flatMap { flow.visibleColor($0.color) == nil ? nil : $0 }
             // A `SearchEdit`'s `Color` fills it only where its picture is empty, as an AIMP 3 box's
             // (`AIMPSkinAIMP3.aimpObject`): AIMP 5.40 fills Equinox's and Koyna RN's (no picture) and not
             // Tristania_AIO's or UrbanStyle's, whose texture shows instead.
             let pictured = image.map { $0.frameSize.width > 0 && $0.frameSize.height > 0 } ?? false
-            let fill = declaredFill ?? (pictured ? nil : flow.visibleColor(color))
+            let fill = pictured ? nil : flow.visibleColor(color)
             // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
             let font = control.text.font.resolved(in: skin.resources, links: state.script.resourceLinks)
             guard list == .playlist else { return (.search(nil, font: font, fill: fill), []) }
@@ -295,37 +295,8 @@ extension AIMPSkinLayout {
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
         case .playlistTabs(let tabs):
             return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
-        // As AIMP 5.40 draws Bliss_AIO's: a tab per page from the row's start, each its caption's width
-        // plus `TextOffsetsActive` either side (at least its picture's, at most `AutoSizeMaxWidth`), at its
-        // picture's height, the shown page's lit; a click on one shows its page.
         case .pageTabs(let tabs, let group):
-            let pages = flow.skin.index.groups[group] ?? []
-            guard let row = tabs.row(in: rect), !pages.isEmpty else { return (.pageTabs(tabs, []), []) }
-            let picture = flow.image(tabs.picture) ?? flow.image(tabs.optionsPicture)
-            let size = picture?.frameSize ?? CGSize(width: 0, height: row.height)
-            let shown = flow.activePage(group)
-            let links = flow.state.script.resourceLinks
-            var x = row.minX, y = row.minY
-            var pageTabs: [AIMPSkinPageTab] = []
-            for (i, page) in pages.enumerated() {
-                let caption = skin.index.pageCaptions[page] ?? page
-                let font = ((i == shown ? tabs.activeFont : tabs.idleFont) ?? tabs.activeFont).resolved(in: skin.resources, links: links)
-                let box: CGRect
-                if tabs.isVertical {
-                    box = CGRect(x: row.minX, y: y, width: row.width, height: size.height)
-                    y += size.height
-                } else {
-                    let text = AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + (tabs.offsets.map { CGFloat($0.left + $0.right) } ?? 12)
-                    let width = min(tabs.maxWidth ?? .greatestFiniteMagnitude, max(size.width, text.rounded(.up)))
-                    box = CGRect(x: x, y: row.minY, width: width, height: min(size.height, row.height))
-                    x += width
-                }
-                pageTabs.append(AIMPSkinPageTab(rect: box, caption: caption, font: font, lit: i == shown))
-            }
-            let cells = pageTabs.enumerated().flatMap { i, tab in
-                target(name, .page(group: group, step: AIMPSkinStep(String(i))), rect: tab.rect.intersection(row))
-            }
-            return (.pageTabs(tabs, pageTabs), cells)
+            return pageTabs(tabs, group: group, control: control, in: rect)
         case .playlistBox(let font, let centred):
             return (.playlistBox(font: font, centred: centred), [])
         // A filmstrip of needle positions; `DisplayValue` runs 0–100. Where the skin gives it

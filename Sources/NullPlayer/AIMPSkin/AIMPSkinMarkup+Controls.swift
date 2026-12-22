@@ -259,11 +259,13 @@ extension AIMPControlClass {
         case "Button": self = key(.button)
         case "Switch": self = key(.switch)
         case "SearchEdit":
-            // Its `Color` read as ARGB (AIMP 5.40 leaves Arc's and GOM Audio 7.10's `0` clear), `-1` as no
-            // colour, as an AIMP 3 box's: AIMP leaves for granny V22's unfilled.
+            // Its `Color` read as ARGB (AIMP 5.40 leaves Arc's and GOM Audio 7.10's `0` clear). The integer
+            // `-1` is no colour, as an AIMP 3 box's: AIMP leaves granny V22's unfilled. Tested on the raw
+            // integer, so a real white (`4294967295`) still fills.
             let list = bindings.links.first { $0.pin == "QuickSearch" }?.source.flatMap(AIMPSkinList.init(rawValue:))
+            let noColour = props["Color"].flatMap(AIMPSkinColor.number) == -1
             self = list.map { .search($0, hint: AIMPSkinSearchHint(props), textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference),
-                                      color: AIMPSkinColor(props["Color"]).flatMap { $0 == .argb(0xFFFF_FFFF) ? nil : $0 }) } ?? key(.picture)
+                                      color: noColour ? nil : AIMPSkinColor(props["Color"])) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
             let group = bindings.links.first { $0.target == "Action" && $0.pin == "Pages" }?.source
